@@ -68,7 +68,7 @@ fn listing(store: &Store) -> anyhow::Result<String> {
         let status = if store.is_present(sample) {
             match samples::pin(sample.kind, &store.sample_path(sample)) {
                 Err(_) => "invalid",
-                Ok(pin) if lock.matches(&sample.id, &pin) => "ok",
+                Ok(pin) if lock.matches(&sample.id, &pin, sample.subfolder.as_deref()) => "ok",
                 Ok(_) if lock.get(&sample.id).is_some() => "changed",
                 Ok(_) => "unlocked",
             }
@@ -196,15 +196,27 @@ fn fetch_one(
     let id = sample.id.as_str();
     let kind = sample.kind.as_str();
     let path = store.sample_path(sample);
+    let subfolder = sample.subfolder.as_deref();
+    if !force
+        && lock
+            .get(id)
+            .is_some_and(|entry| entry.subfolder.as_deref() != subfolder)
+    {
+        bail!(
+            "the archive subfolder differs from the lock; review it, then accept the change \
+             with `cargo xtask corpus fetch --source {} --id {id} --force`",
+            store.source()
+        );
+    }
 
-    if store.is_present(sample) && !force {
+    if store.is_present(sample) && !force && (subfolder.is_none() || lock.get(id).is_some()) {
         match samples::pin(sample.kind, &path) {
-            Ok(pin) if lock.matches(id, &pin) => {
+            Ok(pin) if lock.matches(id, &pin, subfolder) => {
                 eprintln!("{id}: up to date");
                 return Ok(());
             }
             Ok(pin) if lock.get(id).is_none() => {
-                lock.set(id, &pin);
+                lock.set(id, &pin, subfolder);
                 eprintln!("{id}: present; locked {kind} sha256 {}", pin.sha256);
                 return Ok(());
             }
@@ -220,7 +232,8 @@ fn fetch_one(
     let staged = staged_path(&path);
     remove(&staged)?;
     let staging = match sample.kind {
-        Kind::Folder => samples::unpack_folder(&bytes, &staged).map_err(anyhow::Error::from),
+        Kind::Folder => samples::unpack_folder_with_subfolder(&bytes, &staged, subfolder)
+            .map_err(anyhow::Error::from),
         Kind::File | Kind::Accdt => {
             fs::write(&staged, &bytes).with_context(|| format!("cannot write {}", staged.display()))
         }
@@ -240,18 +253,18 @@ fn fetch_one(
         .get(id)
         .map(|entry| (entry.kind.as_str(), entry.sha256.clone()))
     {
-        Some(_) if lock.matches(id, &pin) => {
+        Some(_) if lock.matches(id, &pin, subfolder) => {
             replace(&staged, &path)?;
             eprintln!("{id}: fetched {size} bytes; matches the lock");
         }
         None => {
             replace(&staged, &path)?;
-            lock.set(id, &pin);
+            lock.set(id, &pin, subfolder);
             eprintln!("{id}: fetched {size} bytes; locked {kind} sha256 {sha256}");
         }
         Some((was_kind, was)) if force => {
             replace(&staged, &path)?;
-            lock.set(id, &pin);
+            lock.set(id, &pin, subfolder);
             eprintln!(
                 "warning: {id}: the published sample changed; lock updated from {was_kind} \
                  sha256 {was} to {kind} sha256 {sha256} (--force)"
@@ -559,6 +572,76 @@ extension = "bin"
         assert!(fetch_bytes(&store, true, &escaping).0.is_err());
         assert!(!store.files_dir().join("outside.txt").exists());
         assert!(!store.files_dir().join("orders.part").exists());
+    }
+
+    #[test]
+    fn a_subfolder_pins_only_the_files_it_keeps() {
+        let manifest = ENTRY.replace(
+            "extension = \"bin\"",
+            "kind = \"folder\"\nsubfolder = \"release/samples\"",
+        );
+        let (_dir, store) = a_store(Some(&manifest));
+        let archive = |outside: &str| {
+            TwbxBuilder::new()
+                .directory("release/samples/")
+                .file("release\\samples\\nested\\report.json", "{}")
+                .file("release/samples-extra/report.json", outside)
+                .file("release/invalid:name.txt", outside)
+                .build()
+        };
+
+        let folder = store.files_dir().join("orders");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("unlocked.txt"), "not from the archive").unwrap();
+        fetch_bytes(&store, false, &archive("old")).0.unwrap();
+        assert_eq!(fs::read(folder.join("nested/report.json")).unwrap(), b"{}");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        let locked = lock_text(&store).unwrap();
+        assert!(locked.ends_with("bytes = 2\nsubfolder = \"release/samples\"\n"));
+
+        fs::remove_dir_all(&folder).unwrap();
+        fetch_bytes(&store, false, &archive("new and longer"))
+            .0
+            .unwrap();
+        assert_eq!(lock_text(&store).unwrap(), locked);
+    }
+
+    #[test]
+    fn changing_the_archive_selection_cannot_reuse_a_cached_digest() {
+        let manifest = |subfolder| {
+            ENTRY.replace(
+                "extension = \"bin\"",
+                &format!("kind = \"folder\"\nsubfolder = \"{subfolder}\""),
+            )
+        };
+        let (_dir, store) = a_store(Some(&manifest("first")));
+        let archive = TwbxBuilder::new()
+            .file("first/example.json", "{}")
+            .file("second/example.json", "{}")
+            .build();
+        fetch_bytes(&store, false, &archive).0.unwrap();
+        let before = store.lock().unwrap();
+
+        fs::write(store.manifest_path(), manifest("second")).unwrap();
+        assert!(listing(&store).unwrap().contains("orders  changed "));
+        let (refused, calls) = fetch_bytes(&store, false, &archive);
+        assert!(refused.is_err());
+        assert_eq!(calls, 0);
+        assert_eq!(store.lock().unwrap(), before);
+        let (accepted, calls) = fetch_bytes(&store, true, &archive);
+        accepted.unwrap();
+        assert_eq!(calls, 1);
+        let after = store.lock().unwrap();
+        assert_eq!(
+            after.get("orders").unwrap().subfolder.as_deref(),
+            Some("second")
+        );
+        assert_eq!(
+            before.get("orders").unwrap().sha256,
+            after.get("orders").unwrap().sha256
+        );
+        assert!(listing(&store).unwrap().contains("orders  ok "));
+        assert_eq!(fetch_bytes(&store, false, &[]).1, 0);
     }
 
     #[test]

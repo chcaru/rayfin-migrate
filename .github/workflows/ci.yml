@@ -47,6 +47,12 @@ jobs:
       - name: Fetch the corpus
         run: cargo xtask corpus fetch
 
+      - name: Cache the samples of the other sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: corpus/*/files
+          key: corpus-samples-${{ hashFiles('corpus/*/manifest.toml', 'corpus/*/manifest.lock.toml') }}
+
       # The samples of every other source that has a manifest (corpus/<source>/manifest.toml).
       # A source with no manifest, or with an empty one, has nothing to fetch, and the command
       # says so: a source's first sample needs no change here.

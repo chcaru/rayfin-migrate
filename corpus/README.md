@@ -156,14 +156,15 @@ One `[[sample]]` per sample:
 | `licence` | Its licence, or the terms under which it is fetched and used: a licence's name, or a plain statement of what its page says. Never empty |
 | `licence_url` | The page of the licence or the terms, when there is one (`https`) |
 | `kind` | `file` (the default), `folder` or `accdt`: below |
+| `subfolder` | Optional for `folder` samples only: a relative directory in the archive, with `/` between components |
 | `extension` | For a sample that is one file, the extension it is stored under, without the dot. Readers recognise a file by it |
 
 A field that is not in this table is an error, so a misspelt one is never ignored.
 
 ### What the lock pins
 
-The lock records, per sample, its kind, a digest and, for information, the size in bytes of what
-was fetched. The digest depends on the kind:
+The lock records, per sample, its kind, its archive `subfolder` if supplied, a digest and,
+for information, the size in bytes of what was fetched. The digest depends on the kind:
 
 | Kind | What is stored | The digest |
 |---|---|---|
@@ -173,6 +174,12 @@ was fetched. The digest depends on the kind:
 
 A folder is unpacked only inside its own directory: an archive with an entry that would be
 written anywhere else, or with a link, is refused whole.
+
+With `subfolder`, only that directory's contents are unpacked at the root of `files/<id>/` and pinned.
+Other entries are not opened or checked for links or unsafe paths.
+A missing directory, or a link or unsafe path within the selected directory, still fails the fetch.
+Use `--force` when adding, removing or changing `subfolder` for a sample that is already locked,
+even if the new selection contains files with identical paths and bytes.
 
 When a download no longer matches the lock, the publisher has changed the sample. `fetch` then
 exits with an error and leaves the local sample and the lock untouched, as it does for a

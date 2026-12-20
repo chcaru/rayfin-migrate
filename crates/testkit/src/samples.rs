@@ -96,6 +96,9 @@ pub struct Sample {
     /// What the sample is.
     #[serde(default)]
     pub kind: Kind,
+    /// For a folder sample, keep only the contents of this directory inside the archive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subfolder: Option<String>,
     /// The extension the fetched file is stored under (lowercase letters and digits, no dot),
     /// for a sample that is one file: readers recognise a file by it. A folder has none, and an
     /// Access template package is stored as `.accdt` unless this says otherwise.
@@ -127,8 +130,8 @@ impl Manifest {
     /// # Errors
     ///
     /// Returns an error if the text is not valid TOML of the expected shape, an id is malformed
-    /// or repeated, a URL is not `https`, a required text is empty, or a folder has an
-    /// extension.
+    /// or repeated, a URL is not `https`, a required text is empty, a folder has an extension,
+    /// or `subfolder` is not a relative archive directory on a folder sample.
     pub fn parse(text: &str) -> Result<Self, SamplesError> {
         let manifest: Self = toml::from_str(text).map_err(|e| SamplesError::Toml(e.to_string()))?;
         let mut seen = BTreeSet::new();
@@ -171,6 +174,7 @@ impl Manifest {
                     return Err(invalid(format!("`{id}` is a folder and has no extension")));
                 }
             }
+            validate_subfolder(sample.kind, sample.subfolder.as_deref(), id)?;
         }
         Ok(manifest)
     }
@@ -234,6 +238,9 @@ pub struct LockEntry {
     /// compared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
+    /// The directory selected from the archive before computing a folder digest, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subfolder: Option<String>,
 }
 
 impl Lock {
@@ -242,7 +249,7 @@ impl Lock {
     /// # Errors
     ///
     /// Returns an error if the text is not valid TOML of the expected shape, or an id or digest
-    /// is malformed or repeated.
+    /// is malformed or repeated, or a subfolder is not a relative archive path on a folder.
     pub fn parse(text: &str) -> Result<Self, SamplesError> {
         let mut lock: Self = toml::from_str(text).map_err(|e| SamplesError::Toml(e.to_string()))?;
         let mut seen = BTreeSet::new();
@@ -254,6 +261,7 @@ impl Lock {
                     entry.id
                 )));
             }
+            validate_subfolder(entry.kind, entry.subfolder.as_deref(), &entry.id)?;
             let hex = entry.sha256.len() == 64
                 && entry
                     .sha256
@@ -292,21 +300,25 @@ impl Lock {
         self.samples.iter().find(|entry| entry.id == id)
     }
 
-    /// Whether the lock pins exactly this digest, of this kind, for the sample. The size is not
-    /// compared.
+    /// Whether the lock pins this kind, archive selection and digest for the sample.
+    /// The size is not compared.
     #[must_use]
-    pub fn matches(&self, id: &str, pin: &Pin) -> bool {
-        self.get(id)
-            .is_some_and(|entry| entry.kind == pin.kind && entry.sha256 == pin.sha256)
+    pub fn matches(&self, id: &str, pin: &Pin, subfolder: Option<&str>) -> bool {
+        self.get(id).is_some_and(|entry| {
+            entry.kind == pin.kind
+                && entry.sha256 == pin.sha256
+                && entry.subfolder.as_deref() == subfolder
+        })
     }
 
     /// Pins a sample, replacing any previous entry.
-    pub fn set(&mut self, id: &str, pin: &Pin) {
+    pub fn set(&mut self, id: &str, pin: &Pin, subfolder: Option<&str>) {
         let entry = LockEntry {
             id: id.to_owned(),
             kind: pin.kind,
             sha256: pin.sha256.clone(),
             bytes: Some(pin.bytes),
+            subfolder: subfolder.map(str::to_owned),
         };
         match self
             .samples
@@ -341,9 +353,25 @@ impl Lock {
             if let Some(bytes) = entry.bytes {
                 let _ = writeln!(text, "bytes = {bytes}");
             }
+            if let Some(subfolder) = &entry.subfolder {
+                let _ = writeln!(
+                    text,
+                    "subfolder = {}",
+                    toml::Value::String(subfolder.clone())
+                );
+            }
         }
         text
     }
+}
+
+fn validate_subfolder(kind: Kind, subfolder: Option<&str>, id: &str) -> Result<(), SamplesError> {
+    if subfolder.is_some_and(|path| kind != Kind::Folder || !valid_archive_path(path)) {
+        return Err(invalid(format!(
+            "`subfolder` of `{id}` must be a relative archive directory on a folder sample"
+        )));
+    }
+    Ok(())
 }
 
 fn validate_id(id: &str) -> Result<(), SamplesError> {
@@ -785,6 +813,22 @@ pub fn accdt_digest(bytes: &[u8]) -> Result<String, SamplesError> {
 /// encrypted, the bounds are exceeded, or a file cannot be written. What was written before the
 /// error is left in `dir` for the caller to remove.
 pub fn unpack_folder(bytes: &[u8], dir: &Path) -> Result<(), SamplesError> {
+    unpack_folder_with_subfolder(bytes, dir, None)
+}
+
+/// Unpacks a folder sample, optionally taking only the contents of one archive directory.
+///
+/// The subfolder is a nonempty relative path using `/` between components. Its contents become
+/// the root of `dir`, which must not exist. Unselected entries are not opened or extracted.
+///
+/// # Errors
+///
+/// As [`unpack_folder`] for the selected entries, or if the subfolder is invalid or missing.
+pub fn unpack_folder_with_subfolder(
+    bytes: &[u8],
+    dir: &Path,
+    subfolder: Option<&str>,
+) -> Result<(), SamplesError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
     if archive.len() > MAX_ENTRIES {
         return Err(SamplesError::Digest(format!(
@@ -792,13 +836,23 @@ pub fn unpack_folder(bytes: &[u8], dir: &Path) -> Result<(), SamplesError> {
             archive.len()
         )));
     }
+    let indexes = if let Some(subfolder) = subfolder {
+        if !valid_archive_path(subfolder) {
+            return Err(invalid(
+                "subfolder must be a relative archive directory".to_owned(),
+            ));
+        }
+        subfolder_indexes(&archive, subfolder)?
+    } else {
+        (0..archive.len()).collect()
+    };
     let io = |path: &Path, source| SamplesError::Io {
         path: path.to_path_buf(),
         source,
     };
     std::fs::create_dir(dir).map_err(|e| io(dir, e))?;
     let mut budget = MAX_CONTENT_BYTES;
-    for index in 0..archive.len() {
+    for index in indexes {
         let mut entry = archive.by_index(index).map_err(archive_error)?;
         let name = entry.name().map_err(archive_error)?.into_owned();
         let unsafe_entry = || SamplesError::Digest(format!("unsafe entry {name:?}"));
@@ -807,14 +861,25 @@ pub fn unpack_folder(bytes: &[u8], dir: &Path) -> Result<(), SamplesError> {
         }
         let normalized = name.replace('\\', "/");
         let path_in_archive = normalized.strip_suffix('/').unwrap_or(&normalized);
-        let safe = !path_in_archive.is_empty()
-            && path_in_archive.split('/').all(|part| {
-                !part.is_empty() && part != "." && part != ".." && !part.contains([':', '\0'])
-            });
-        if !safe {
+        if !valid_archive_path(path_in_archive) {
             return Err(unsafe_entry());
         }
-        let target = path_in_archive
+        let path = if let Some(subfolder) = subfolder {
+            let path =
+                relative_to_subfolder(path_in_archive, subfolder).ok_or_else(unsafe_entry)?;
+            if path.is_empty() {
+                if entry.is_dir() {
+                    continue;
+                }
+                return Err(SamplesError::Digest(
+                    "selected archive subfolder is not a directory".to_owned(),
+                ));
+            }
+            path
+        } else {
+            path_in_archive
+        };
+        let target = path
             .split('/')
             .fold(dir.to_path_buf(), |path, part| path.join(part));
         if entry.is_dir() {
@@ -836,6 +901,48 @@ pub fn unpack_folder(bytes: &[u8], dir: &Path) -> Result<(), SamplesError> {
         budget -= written;
     }
     Ok(())
+}
+
+fn valid_archive_path(path: &str) -> bool {
+    path.split('/').all(|part| {
+        !part.is_empty() && !matches!(part, "." | "..") && !part.contains([':', '\0', '\\'])
+    })
+}
+
+fn relative_to_subfolder<'a>(path: &'a str, subfolder: &str) -> Option<&'a str> {
+    match path.strip_prefix(subfolder)? {
+        "" => Some(""),
+        suffix => suffix.strip_prefix('/'),
+    }
+}
+
+fn subfolder_indexes(
+    archive: &ZipArchive<Cursor<&[u8]>>,
+    subfolder: &str,
+) -> Result<Vec<usize>, SamplesError> {
+    let selected =
+        |name: &str| relative_to_subfolder(&name.replace('\\', "/"), subfolder).is_some();
+    let mut indexes = Vec::new();
+    // Select from the central directory before opening any entry.
+    for (index, (name, raw)) in archive
+        .file_names()
+        .zip(archive.file_names_raw())
+        .enumerate()
+    {
+        match name {
+            Ok(name) if selected(&name) => indexes.push(index),
+            Err(error) if selected(&String::from_utf8_lossy(raw)) => {
+                return Err(archive_error(error));
+            }
+            _ => {}
+        }
+    }
+    if indexes.is_empty() {
+        return Err(SamplesError::Digest(
+            "selected archive subfolder is missing".to_owned(),
+        ));
+    }
+    Ok(indexes)
 }
 
 /// Whether a part of a package is one that carries the time of saving.
@@ -1094,6 +1201,7 @@ licence = "The page states none; fetched by address and never committed."
     fn a_manifest_lists_samples_with_their_terms() {
         let full = format!(
             "{ENTRY}licence_url = \"https://example.com/terms\"\nkind = \"folder\"\n\
+             subfolder = \"release/samples\"\n\
              {}extension = \"accdt\"\nkind = \"accdt\"\n",
             ENTRY.replace("orders-1", "stock")
         );
@@ -1107,6 +1215,7 @@ licence = "The page states none; fetched by address and never committed."
             Some("https://example.com/terms")
         );
         assert_eq!(orders.kind, Kind::Folder);
+        assert_eq!(orders.subfolder.as_deref(), Some("release/samples"));
         assert_eq!(manifest.get("stock").unwrap().kind, Kind::Accdt);
         assert_eq!(manifest.get("absent"), None);
         // A sample is one file unless it says otherwise, and a licence need not have a page.
@@ -1175,10 +1284,22 @@ licence = "The page states none; fetched by address and never committed."
             format!("{ENTRY}extension = \".bin\"\n"),
             format!("{ENTRY}extension = \"\"\n"),
             format!("{ENTRY}kind = \"folder\"\nextension = \"zip\"\n"),
+            format!("{ENTRY}subfolder = \"release/samples\"\n"),
             format!("{ENTRY}default_view = \"Sheet\"\n"),
             "[[workbook]]\nid = \"a\"\n".to_owned(),
         ];
         for text in bad {
+            assert!(Manifest::parse(&text).is_err(), "{text}");
+        }
+        for subfolder in [
+            "",
+            "/samples",
+            "./samples",
+            "r/../samples",
+            "r//samples",
+            "r/samples/",
+        ] {
+            let text = format!("{ENTRY}kind = \"folder\"\nsubfolder = '{subfolder}'\n");
             assert!(Manifest::parse(&text).is_err(), "{text}");
         }
     }
@@ -1246,9 +1367,9 @@ licence = "The page states none; fetched by address and never committed."
         };
         let (a, b) = ("a".repeat(64), "b".repeat(64));
         let mut lock = Lock::default();
-        lock.set("zeta", &pin(Kind::File, &a, 1));
-        lock.set("alpha", &pin(Kind::Accdt, &a, 37_041));
-        lock.set("zeta", &pin(Kind::Folder, &b, 2));
+        lock.set("zeta", &pin(Kind::File, &a, 1), None);
+        lock.set("alpha", &pin(Kind::Accdt, &a, 37_041), None);
+        lock.set("zeta", &pin(Kind::Folder, &b, 2), None);
         let text = lock.to_toml("ledger");
         assert!(text.starts_with("# Generated by `cargo xtask corpus fetch --source ledger`;"));
         assert!(text.ends_with(&format!(
@@ -1260,10 +1381,29 @@ licence = "The page states none; fetched by address and never committed."
         assert_eq!(parsed.to_toml("ledger"), text);
 
         // The lock matches a digest of the same kind, whatever the size recorded with it.
-        assert!(parsed.matches("zeta", &pin(Kind::Folder, &b, 999)));
-        assert!(!parsed.matches("zeta", &pin(Kind::File, &b, 2)));
-        assert!(!parsed.matches("zeta", &pin(Kind::Folder, &a, 2)));
-        assert!(!parsed.matches("absent", &pin(Kind::Folder, &b, 2)));
+        assert!(parsed.matches("zeta", &pin(Kind::Folder, &b, 999), None));
+        assert!(!parsed.matches("zeta", &pin(Kind::File, &b, 2), None));
+        assert!(!parsed.matches("zeta", &pin(Kind::Folder, &a, 2), None));
+        assert!(!parsed.matches("absent", &pin(Kind::Folder, &b, 2), None));
+    }
+
+    #[test]
+    fn the_lock_round_trips_an_archive_selection_and_compares_it() {
+        let pin = Pin {
+            kind: Kind::Folder,
+            sha256: "a".repeat(64),
+            bytes: 2,
+        };
+        let selected = Some(r#"release/Example "quoted""#);
+        let mut lock = Lock::default();
+        lock.set("example", &pin, selected);
+        let text = lock.to_toml("ledger");
+        let parsed = Lock::parse(&text).unwrap();
+        assert_eq!(parsed.to_toml("ledger"), text);
+        assert!(parsed.matches("example", &pin, selected));
+        assert!(!parsed.matches("example", &pin, Some("release/other")));
+        assert!(!parsed.matches("example", &pin, None));
+        assert!(Lock::parse(&text.replace("kind = \"folder\"", "kind = \"file\"")).is_err());
     }
 
     #[test]
@@ -1740,9 +1880,9 @@ licence = "The page states none; fetched by address and never committed."
     }
 
     /// An archive that holds a file and, after it, an entry that is a link to `target`.
-    fn an_archive_with_a_link(name: &str, target: &str) -> Vec<u8> {
+    fn an_archive_with_a_link(file: &str, name: &str, target: &str) -> Vec<u8> {
         TwbxBuilder::new()
-            .file("ok.txt", "ok")
+            .file(file, "ok")
             .link(name, target)
             .build()
     }
@@ -1760,7 +1900,7 @@ licence = "The page states none; fetched by address and never committed."
             ("sub/link", "../ok.txt"),
             ("link.txt", "."),
         ] {
-            let archive = an_archive_with_a_link(name, target);
+            let archive = an_archive_with_a_link("ok.txt", name, target);
             // The entry is a link as the reader sees it: this is a test of the refusal.
             let mut read = ZipArchive::new(Cursor::new(&archive)).unwrap();
             assert!(read.by_index(1).unwrap().is_symlink(), "{name} -> {target}");
@@ -1784,7 +1924,8 @@ licence = "The page states none; fetched by address and never committed."
         }
         // A package is never unpacked, so a link in one is content like any other: its digest
         // changes with the link's target and nothing is followed.
-        let package = |target: &str| accdt_digest(&an_archive_with_a_link("link", target)).unwrap();
+        let package =
+            |target: &str| accdt_digest(&an_archive_with_a_link("ok.txt", "link", target)).unwrap();
         assert_ne!(package("../outside.txt"), package("ok.txt"));
         // What is digested for the link is its target's path, as the archive holds it. The
         // target here is a file that exists and holds other text: had the link been followed,
@@ -1798,6 +1939,70 @@ licence = "The page states none; fetched by address and never committed."
         }
         assert_eq!(package(&absolute), hex(&expected.finalize()));
         assert_eq!(std::fs::read_to_string(&outside).unwrap(), "untouched");
+    }
+
+    #[test]
+    fn a_subfolder_ignores_outside_links_but_refuses_links_it_would_keep() {
+        let dir = tempfile::tempdir().unwrap();
+        let subfolder = Some("release/samples");
+        let file = "release/samples/ok.txt";
+        let archive = an_archive_with_a_link(file, "release/extras/link", "document.txt");
+        let kept = dir.path().join("kept");
+        unpack_folder_with_subfolder(&archive, &kept, subfolder).unwrap();
+        assert_eq!(std::fs::read(kept.join("ok.txt")).unwrap(), b"ok");
+        assert_eq!(std::fs::read_dir(kept).unwrap().count(), 1);
+
+        let archive = an_archive_with_a_link(file, "release/samples/link", "ok.txt");
+        let error = unpack_folder_with_subfolder(&archive, &dir.path().join("refused"), subfolder)
+            .unwrap_err();
+        assert!(error.to_string().contains("unsafe entry"));
+    }
+
+    #[test]
+    fn subfolder_indexes_keep_archive_order_instead_of_name_order() {
+        let bytes = TwbxBuilder::new()
+            .file("release/other/z.txt", "outside")
+            .file("release/samples/z.txt", "last name")
+            .file("release/samples-extra/a.txt", "outside")
+            .directory("release/samples/")
+            .file("release/samples/a.txt", "first name")
+            .build();
+        let mut archive = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+        let names: Vec<_> = subfolder_indexes(&archive, "release/samples")
+            .unwrap()
+            .into_iter()
+            .map(|index| archive.by_index_raw(index).unwrap().name_raw().to_vec())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                b"release/samples/z.txt".as_slice(),
+                b"release/samples/",
+                b"release/samples/a.txt",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_subfolder_must_name_a_directory_with_safe_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        for (index, (file, reason)) in [
+            ("release/samples-other/ok.txt", "subfolder is missing"),
+            ("release/samples", "subfolder is not a directory"),
+            ("release/samples/invalid:name.txt", "unsafe entry"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let archive = TwbxBuilder::new().file(file, "ok").build();
+            let error = unpack_folder_with_subfolder(
+                &archive,
+                &dir.path().join(index.to_string()),
+                Some("release/samples"),
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains(reason), "{error}");
+        }
     }
 
     #[test]
