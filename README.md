@@ -15,8 +15,8 @@ conversion.
 Tableau workbooks are the first source, and today the only one that works. For a workbook
 (`.twb` or `.twbx`) the tool stages its extract data in a Fabric lakehouse, builds a Direct Lake
 semantic model, plans one DAX query per worksheet, generates an app that reproduces the workbook's
-dashboards, and checks it against Tableau through a series of gates. Power BI reports are planned
-and nothing is built for them. Access databases, the first data application, are in progress: one
+dashboards, and checks it against Tableau through a series of gates. Power BI report reading is
+in progress. Access databases, the first data application, are in progress: one
 command counts the parts of a database saved as a template, and nothing is migrated yet
 ([Sources](#sources)).
 
@@ -54,7 +54,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
-| Power BI reports | Planned, not started. Design proposal: [docs/sources/power-bi.md](docs/sources/power-bi.md) |
+| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports offline; no model reader or migration yet. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
 | Access databases | In progress: `rayfin-migrate access inventory` counts the parts of a database saved as a template (`.accdt`); nothing is migrated yet. The plan, with what was measured for it: [docs/sources/access.md](docs/sources/access.md) |
 
 The states are proposed, planned, in progress and supported
@@ -169,6 +169,10 @@ workbook next. Then read, in order:
 5. [Limits](docs/user/limits.md), [the plan](docs/user/plan.md),
    [reporting a finding](docs/user/reporting.md).
 
+For Power BI, run `rayfin-migrate power-bi inventory <path> [--summary]` on a local project.
+The full JSON is as sensitive as the report; use `--summary` for shareable counts and codes.
+See [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
+
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,
 coverage and diagnostics, plus engine counts and findings for a bundle. Use `--summary` for
@@ -180,6 +184,7 @@ counts and codes without the file's name, object names or SQL.
 |---|---|---|
 | `crates/cli` | `rayfin-migrate` | The command-line tool |
 | `crates/tableau` | `rfm-tableau` | Reader for `.twb` and `.twbx` files |
+| `crates/powerbi` | `rfm-powerbi` | Offline enhanced PBIR inventory, coverage and diagnostics; a source in progress |
 | `crates/access` | `rfm-access` | Inventory, coverage and diagnostics for Microsoft Access template packages (`.accdt`); a source in progress |
 | `crates/calc` | `rfm-calc` | Lexer and parser for the Tableau calculation language |
 | `crates/ir` | `rfm-ir` | Shared contracts: the workbook and semantic IR, plans, gate reports, scorecard |

@@ -725,6 +725,7 @@ dependencies = [
  "rfm-layout",
  "rfm-pipeline",
  "rfm-plan",
+ "rfm-powerbi",
  "rfm-resolve",
  "rfm-run",
  "rfm-tableau",
@@ -912,6 +913,19 @@ dependencies = [
  "rfm-ir",
  "rfm-resolve",
  "rfm-tableau",
+ "rfm-testkit",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rfm-powerbi"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "rfm-ir",
  "rfm-testkit",
  "serde",
  "serde_json",

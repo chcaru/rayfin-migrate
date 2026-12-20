@@ -1,0 +1,314 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0201",
+      "part": "Example.Report/definition/report.json",
+      "pointer": "/resourcePackages/0/items/0/path",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0401",
+      "part": "Example.Report/definition/report.json",
+      "pointer": "/themeCollection/customTheme/name",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0404",
+      "part": "Example.SemanticModel",
+      "pointer": "",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "refused_resources",
+  "format": "pbi-reference-expected/1",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "home"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": {
+          "name": "Absent.json",
+          "palette": null,
+          "themeName": null,
+          "type": "RegisteredResources"
+        }
+      }
+    },
+    {
+      "codes": [
+        "PBI0404"
+      ],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": false
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "id": [
+        "resource",
+        "RegisteredResources",
+        "Raster"
+      ],
+      "kind": "resource",
+      "location": "Example.Report/definition/report.json",
+      "order": 0,
+      "package": "RegisteredResources",
+      "parent": [
+        "report"
+      ],
+      "path": null,
+      "read": false,
+      "refusedBy": "PBI0201",
+      "resourceType": "Image"
+    },
+    {
+      "codes": [
+        "PBI0401"
+      ],
+      "id": [
+        "themeReference",
+        "custom"
+      ],
+      "kind": "themeReference",
+      "location": "Example.Report/definition/report.json",
+      "name": "Absent.json",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "read": false,
+      "refusedBy": "PBI0401",
+      "type": "RegisteredResources"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Page 1",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "home"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/first/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total-ref"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "card"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0201",
+          "pointer": "/resourcePackages/0/items/0/path",
+          "units": 1
+        }
+      ],
+      "units": 18
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 1,
+        "read": 0,
+        "total": 1
+      },
+      "themeReference": {
+        "notRead": 1,
+        "read": 0,
+        "total": 1
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0201": 1,
+        "PBI0401": 1,
+        "PBI0404": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 59,
+      "ignored": 0,
+      "total": 60,
+      "unhandled": 1
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 6,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

@@ -1,0 +1,541 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0404",
+      "part": "Example.SemanticModel",
+      "pointer": "",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "selector_sync",
+  "format": "pbi-reference-expected/1",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "another"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [
+        "PBI0404"
+      ],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": false
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Another page",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "another"
+      ],
+      "interactions": [
+        {
+          "source": "selector",
+          "target": "card",
+          "type": "NoFilter"
+        }
+      ],
+      "kind": "page",
+      "location": "Example.Report/definition/pages/another/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total-ref"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "another",
+        "visual",
+        "card"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/another/visuals/card-folder/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "another"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "column",
+              "name": "Region"
+            },
+            "queryRef": "region"
+          }
+        ]
+      },
+      "codes": [],
+      "content": {
+        "slicer": {
+          "mode": "Dropdown",
+          "sync": {
+            "fieldChanges": false,
+            "filterChanges": true,
+            "groupName": "a"
+          }
+        }
+      },
+      "hidden": false,
+      "id": [
+        "page",
+        "another",
+        "visual",
+        "selector"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/another/visuals/selector/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "another"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "slicer"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Sales",
+        "kind": "column",
+        "name": "Region"
+      },
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "another",
+        "visual",
+        "selector",
+        "filter",
+        "in-region"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/another/visuals/selector/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "another",
+        "visual",
+        "selector"
+      ],
+      "predicate": {
+        "in": [
+          {
+            "type": "string",
+            "value": "North's"
+          },
+          {
+            "type": "integer",
+            "value": 3
+          },
+          {
+            "type": "boolean",
+            "value": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Page 1",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "home"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/first/page.json",
+      "order": 1,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total-ref"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "card"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "column",
+              "name": "Region"
+            },
+            "queryRef": "region"
+          }
+        ]
+      },
+      "codes": [],
+      "content": {
+        "slicer": {
+          "mode": "Dropdown",
+          "sync": {
+            "fieldChanges": false,
+            "filterChanges": true,
+            "groupName": "a"
+          }
+        }
+      },
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "selector"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/selector/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "slicer"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Sales",
+        "kind": "column",
+        "name": "Region"
+      },
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "selector",
+        "filter",
+        "in-region"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/first/visuals/selector/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "home",
+        "visual",
+        "selector"
+      ],
+      "predicate": {
+        "in": [
+          {
+            "type": "string",
+            "value": "North's"
+          },
+          {
+            "type": "integer",
+            "value": 3
+          },
+          {
+            "type": "boolean",
+            "value": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "read": true,
+      "refusedBy": null
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/another/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 11
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/another/visuals/card-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/another/visuals/selector/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 81
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/selector/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 81
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "page": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 4,
+        "total": 4
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0404": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 240,
+      "ignored": 0,
+      "total": 240,
+      "unhandled": 0
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 10,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

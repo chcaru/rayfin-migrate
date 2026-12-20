@@ -1,0 +1,62 @@
+# Public enhanced PBIR samples, fetched from commit-pinned archives.
+
+[[sample]]
+id = "ripbi"
+title = "ripbi: Microsoft Power BI Desktop samples converted to PBIP"
+publisher = "bgarcevic"
+source_page = "https://github.com/bgarcevic/ripbi/tree/7846cdc12525efbca2573f3185cf92ba66bf949d/samples"
+download_url = "https://github.com/bgarcevic/ripbi/archive/7846cdc12525efbca2573f3185cf92ba66bf949d.zip"
+licence = "MIT (Microsoft)"
+licence_url = "https://github.com/bgarcevic/ripbi/blob/7846cdc12525efbca2573f3185cf92ba66bf949d/samples/README.md"
+kind = "folder"
+subfolder = "ripbi-7846cdc12525efbca2573f3185cf92ba66bf949d/samples"
+
+[[sample]]
+id = "deneb"
+title = "PowerBI-Deneb: Deneb templates for Power BI"
+publisher = "CSalcedoDataBI"
+source_page = "https://github.com/CSalcedoDataBI/PowerBI-Deneb/tree/014e71c0ab3b7518bbc601be5b0c70fa5a0a559d"
+download_url = "https://github.com/CSalcedoDataBI/PowerBI-Deneb/archive/014e71c0ab3b7518bbc601be5b0c70fa5a0a559d.zip"
+licence = "MIT"
+licence_url = "https://github.com/CSalcedoDataBI/PowerBI-Deneb/blob/014e71c0ab3b7518bbc601be5b0c70fa5a0a559d/LICENSE"
+kind = "folder"
+
+[[sample]]
+id = "pbinextstep"
+title = "workshops-pbinextstep2025"
+publisher = "RuiRomano"
+source_page = "https://github.com/RuiRomano/workshops-pbinextstep2025/tree/411b7061f9d6984dd1f0a497b44a04253ac25204"
+download_url = "https://github.com/RuiRomano/workshops-pbinextstep2025/archive/411b7061f9d6984dd1f0a497b44a04253ac25204.zip"
+licence = "MIT"
+licence_url = "https://github.com/RuiRomano/workshops-pbinextstep2025/blob/411b7061f9d6984dd1f0a497b44a04253ac25204/LICENSE"
+kind = "folder"
+
+[[sample]]
+id = "fabric-cli-gha"
+title = "fabric-cli-github-actions-sample"
+publisher = "kerski"
+source_page = "https://github.com/kerski/fabric-cli-github-actions-sample/tree/4b05e1518f735af0dd493825bae36a90d2717271"
+download_url = "https://github.com/kerski/fabric-cli-github-actions-sample/archive/4b05e1518f735af0dd493825bae36a90d2717271.zip"
+licence = "MIT"
+licence_url = "https://github.com/kerski/fabric-cli-github-actions-sample/blob/4b05e1518f735af0dd493825bae36a90d2717271/LICENSE"
+kind = "folder"
+
+[[sample]]
+id = "agentic-mcp"
+title = "github-agentic-workflow-power-bi-mcp-example"
+publisher = "clientfirsttech"
+source_page = "https://github.com/clientfirsttech/github-agentic-workflow-power-bi-mcp-example/tree/e1545167132099c0cad0df66b150c67eae7fde7a"
+download_url = "https://github.com/clientfirsttech/github-agentic-workflow-power-bi-mcp-example/archive/e1545167132099c0cad0df66b150c67eae7fde7a.zip"
+licence = "MIT"
+licence_url = "https://github.com/clientfirsttech/github-agentic-workflow-power-bi-mcp-example/blob/e1545167132099c0cad0df66b150c67eae7fde7a/LICENSE"
+kind = "folder"
+
+[[sample]]
+id = "oeai"
+title = "Open Education AI (OEAI)"
+publisher = "Open-Education-AI"
+source_page = "https://github.com/Open-Education-AI/OEAI/tree/d40e9868b18400158b63bb1d8fb0d48d64b6fb69"
+download_url = "https://github.com/Open-Education-AI/OEAI/archive/d40e9868b18400158b63bb1d8fb0d48d64b6fb69.zip"
+licence = "Apache-2.0"
+licence_url = "https://github.com/Open-Education-AI/OEAI/blob/d40e9868b18400158b63bb1d8fb0d48d64b6fb69/LICENSE"
+kind = "folder"

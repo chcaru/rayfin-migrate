@@ -1,0 +1,482 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0404",
+      "part": "Example.SemanticModel",
+      "pointer": "",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "field_bindings",
+  "format": "pbi-reference-expected/1",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "home"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [
+        "PBI0404"
+      ],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": false
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Page 1",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "home"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/first/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "clusteredBarChart"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/chart-1/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "clusteredBarChart"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "clusteredColumnChart"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/chart-0/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "clusteredColumnChart"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "lineChart"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/chart-2/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "lineChart"
+    },
+    {
+      "bindings": {
+        "Columns": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "column",
+              "name": "Channel"
+            },
+            "queryRef": "channel"
+          }
+        ],
+        "Rows": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "hierarchy": "Regions",
+              "kind": "hierarchyLevel",
+              "level": "Country"
+            },
+            "queryRef": "country"
+          }
+        ],
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "function": 0,
+              "kind": "aggregation",
+              "of": {
+                "entity": "Sales",
+                "kind": "column",
+                "name": "Amount"
+              }
+            },
+            "queryRef": "amount"
+          },
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "matrix"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "sort": [
+        {
+          "direction": "Descending",
+          "field": {
+            "entity": "Sales",
+            "kind": "measure",
+            "name": "Total"
+          }
+        }
+      ],
+      "visualType": "pivotTable"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "tableEx"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/chart-3/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "tableEx"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 70
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/chart-0/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/chart-1/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/chart-2/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/chart-3/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 5,
+        "total": 5
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0404": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 183,
+      "ignored": 0,
+      "total": 183,
+      "unhandled": 0
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 10,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

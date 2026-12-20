@@ -26,6 +26,7 @@ rfm-ir = { workspace = true }
 rfm-layout = { workspace = true }
 rfm-pipeline = { workspace = true }
 rfm-plan = { workspace = true }
+rfm-powerbi = { workspace = true }
 rfm-resolve = { workspace = true }
 rfm-run = { workspace = true }
 rfm-tableau = { workspace = true }

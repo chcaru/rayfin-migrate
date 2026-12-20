@@ -23,6 +23,7 @@ mod layout;
 mod licences;
 mod migrate;
 mod oracle;
+mod power_bi;
 mod repair;
 mod resolve;
 mod run;
@@ -92,6 +93,8 @@ enum Command {
     Licences(licences::Args),
     /// List the sources the tool knows, with the state and the page of each, as JSON.
     Sources(sources::Args),
+    /// Read an enhanced PBIR Power BI report (in progress: see docs/sources/power-bi.md).
+    PowerBi(power_bi::Args),
     /// Read a Microsoft Access template package (in progress: see docs/sources/access.md).
     Access(access::Args),
 }
@@ -140,6 +143,7 @@ fn main() -> ExitCode {
         },
         Command::Licences(args) => licences::run(args),
         Command::Sources(args) => sources::run(args),
+        Command::PowerBi(args) => power_bi::run(args),
         Command::Access(args) => access::run(args),
     };
     match result {

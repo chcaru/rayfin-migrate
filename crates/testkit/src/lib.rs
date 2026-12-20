@@ -11,6 +11,7 @@
 //!   never need third-party content checked into the repository.
 //! - [`access`] builds synthetic Access template packages the same way.
 //! - [`bounded`] checks charged output and visits Rust sources for bounded-reader tests.
+//! - [`powerbi`] builds synthetic Power BI project folders.
 //!
 //! Helpers here panic with a descriptive message instead of returning errors, because a panic
 //! is how a test reports failure.
@@ -27,6 +28,7 @@ pub mod conformance;
 pub mod corpus;
 mod fixture;
 pub mod maps;
+pub mod powerbi;
 pub mod samples;
 
 use std::path::{Path, PathBuf};

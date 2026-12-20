@@ -1,0 +1,294 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0402",
+      "part": "Example.Report/definition.pbir",
+      "pointer": "/datasetReference/byConnection",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Example.Report/definition/report.json",
+      "pointer": "/summaryUnknownProperty",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "summary_redaction",
+  "format": "pbi-reference-expected/1",
+  "objects": [
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "SummaryPageName"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [
+        "PBI0402"
+      ],
+      "external": true,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byConnection",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": null,
+      "read": true,
+      "refusedBy": null,
+      "scanned": false
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Summary Page Label",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "SummaryPageName"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/summary-page-folder/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "content": {
+        "tileShape": null
+      },
+      "hidden": false,
+      "id": [
+        "page",
+        "SummaryPageName",
+        "visual",
+        "SummaryVisualName"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/summary-page-folder/visuals/summary-visual-folder/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "SummaryPageName"
+      ],
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "title": "SummaryLiteralText",
+      "undecided": [
+        "shape.tileShape"
+      ],
+      "visualType": "shape"
+    },
+    {
+      "codes": [],
+      "dataType": "Integer",
+      "expression": "2 + 3 /* SummaryDaxExpression */",
+      "extension": "SummaryExtension",
+      "formatString": null,
+      "hidden": null,
+      "id": [
+        "measure",
+        "SummaryEntity",
+        "SummaryMeasure"
+      ],
+      "kind": "measure",
+      "location": "Example.Report/definition/reportExtensions.json",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0402",
+          "pointer": "/datasetReference/byConnection",
+          "units": 2
+        }
+      ],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [
+        {
+          "pointer": "/annotations",
+          "rule": "authoringMetadata",
+          "units": 4
+        }
+      ],
+      "path": "Example.Report/definition/pages/summary-page-folder/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 10
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/summary-page-folder/visuals/summary-visual-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 26
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/summaryUnknownProperty",
+          "units": 1
+        }
+      ],
+      "units": 3
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/reportExtensions.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 10
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0101": 1,
+        "PBI0402": 1
+      }
+    },
+    "external": 1,
+    "jsonUnits": {
+      "consumed": 55,
+      "ignored": 4,
+      "total": 62,
+      "unhandled": 3
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 7,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "undecided": 1
+  }
+}

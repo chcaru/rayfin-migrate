@@ -1,7 +1,8 @@
 # Adding a source
 
-**Status: one source works.** Tableau workbooks are the only source the tool migrates. Power BI
-reports are planned and nothing is built for them. Access databases are in progress: a first
+**Status: one source works.** Tableau workbooks are the only source the tool migrates.
+Power BI report reading is in progress: an offline command inventories enhanced PBIR reports.
+Access databases are in progress: a first
 command reads a database saved as a template, and nothing is migrated yet. This page says what
 adding a source takes, in the order the work goes. Several shared parts of the tool were
 built for the first source and are not yet general; [What is not general
@@ -335,8 +336,8 @@ the reader now reads a list only where it was measured.
 
 #### The inventory's shape
 
-- One command, `rayfin-migrate <source> inventory <file>` (`rayfin-migrate access inventory`),
-  JSON on stdout, errors on stderr.
+- One command, `rayfin-migrate <source> inventory <path>`, with JSON on stdout and errors on stderr.
+  Examples are `rayfin-migrate access inventory` and `rayfin-migrate power-bi inventory`.
 - `counts` (objects read per kind, `notRead`, the external and undecided counts); one list per
   kind of object, sorted by name, then the unread entries by position; `coverage` with its
   totals and lists; `diagnostics` and `diagnosticCounts`.

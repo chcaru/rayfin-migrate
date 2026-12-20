@@ -1,0 +1,202 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0404",
+      "part": "Example.SemanticModel",
+      "pointer": "",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "cli_page",
+  "format": "pbi-reference-expected/1",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "SummaryPageName"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [
+        "PBI0404"
+      ],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": false
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Summary Page Label",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "SummaryPageName"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/summary-page-folder/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [
+        {
+          "pointer": "/annotations",
+          "rule": "authoringMetadata",
+          "units": 4
+        }
+      ],
+      "path": "Example.Report/definition/pages/summary-page-folder/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 10
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0404": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 21,
+      "ignored": 4,
+      "total": 25,
+      "unhandled": 0
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 5,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

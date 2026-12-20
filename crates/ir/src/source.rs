@@ -261,10 +261,10 @@ static REGISTRY: LazyLock<Vec<Source>> = LazyLock::new(|| {
         declare(
             "power-bi",
             "Power BI reports",
-            SourceStatus::Planned,
+            SourceStatus::InProgress,
             &["pbip", "pbir", "pbit", "pbix"],
             &[],
-            &[],
+            &["PBI"],
             "docs/sources/power-bi.md",
         ),
         // Both database formats start with the same four bytes and the engine's name. A

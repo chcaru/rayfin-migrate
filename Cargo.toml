@@ -25,6 +25,7 @@ rfm-layout = { path = "crates/layout" }
 rfm-model = { path = "crates/model" }
 rfm-pipeline = { path = "crates/pipeline" }
 rfm-plan = { path = "crates/plan" }
+rfm-powerbi = { path = "crates/powerbi" }
 rfm-resolve = { path = "crates/resolve" }
 rfm-run = { path = "crates/run" }
 rfm-tableau = { path = "crates/tableau" }

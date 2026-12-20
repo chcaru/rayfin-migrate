@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-20: Power BI report inventory
+
+`rayfin-migrate power-bi inventory <path>` reads an enhanced PBIR report offline from a local project.
+It prints the full inventory as JSON; `--summary` prints only counts and diagnostic codes.
+
 ## 2026-12-20: Access databases, the forms' assembly input; the kit's exact numbers and Access's formats
 
 **No result changes for someone who reruns a workbook.** These are the foundations for drawing

@@ -1,9 +1,10 @@
 # Power BI reports as a source
 
-**Status: planned; this page is its proposal, and nothing is built.** No part of the tool reads a
-Power BI report today, and nothing here has been run. This document says what reading one would
-take, so that someone can start. Where a fact about Power BI's formats or APIs has not yet been
-checked against what the tool needs, it says "to be established".
+**Status: in progress.** The offline reader inventories enhanced PBIR report definitions.
+The semantic model reader and migration are not built.
+See the [current reader](#current-offline-reader); the rest of this page describes the proposal.
+Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
+needs, it says "to be established".
 
 Terms used here:
 
@@ -23,6 +24,302 @@ Terms used here:
 - **PBIR** is Power BI's enhanced report format, in which a report's definition is a folder of
   JSON files. **TMDL** is the text format of a semantic model's definition. A **field well** is a
   role of a Power BI visual (axis, values, legend and so on) into which fields are placed.
+
+## Current offline reader
+
+```text
+rayfin-migrate power-bi inventory <path> [--summary]
+```
+
+Pass a project folder with one `.pbip` shortcut, a path to a shortcut, or a path to `definition.pbir`.
+The command runs offline and writes one JSON document to stdout.
+It exits with 1 and a coded error on stderr if the report cannot be opened, or with 2 for invalid usage.
+Recoverable refusals keep their codes and positions in the full inventory and do not change the exit code.
+
+The full inventory is as sensitive as the report, and its JSON shape can change while the source is in progress.
+Use `--summary` for shareable object counts (`counts`), coverage totals (`coverage`) and counts by diagnostic code (`diagnostics.byCode`).
+The summary counts unread objects, external model bindings and undecided values without including names, paths or report text.
+`counts.notRead` counts refused objects, including refused filters. A read model pointer does not
+add to it: an external model is counted in `counts.external` and an unscanned local model in coverage.
+`counts.undecided` counts values marked undecided, not diagnostic occurrences.
+
+[`rfm-powerbi`](../../crates/powerbi) takes a local project root and either its only `.pbip`
+shortcut, an explicit shortcut, or an explicit `definition.pbir`. It opens only the selected
+report and identifies its local `byPath` model folder without scanning it. A `byConnection`
+pointer leaves the model unavailable; its connection string is not decoded, retained, or
+included in the content key. No model fields are resolved and no queries or actions are run.
+
+The reader accepts only the revisions below from the
+[public Power BI schema catalog](https://github.com/microsoft/json-schemas/tree/9466033818aa238128c918ea1082d5421a2d92d8/fabric/item/report/definition).
+The reader does not look up schemas at runtime. Other revisions receive `PBI0002`, among them
+`visualContainer` 2.15.0 and `report` 3.4.0, which a public sample declares and the catalog above
+does not contain.
+
+| Part | Schema revision |
+|---|---|
+| `.pbip` | `pbipProperties` 1.0.0; payload `1.0` |
+| `definition.pbir` | `definitionProperties` 2.0.0; payload `4.0` |
+| `definition/version.json` | `versionMetadata` 1.0.0; payload `2.0.0` |
+| Report | `report` 3.3.0, 3.0.0 |
+| Page index | `pagesMetadata` 1.1.0, 1.0.0 |
+| Page | `page` 2.1.0, 2.0.0, 1.4.0 |
+| Desktop visual | `visualContainer` 2.13.0, 2.12.0, 2.11.0, 2.10.0, 2.9.0, 2.8.0, 2.4.0, 2.3.0, 2.2.0, 2.1.0 |
+| Bookmark | `bookmark` 2.1.0, 1.4.0 |
+| Bookmark index and report extension | `bookmarksMetadata` 1.0.0 and `reportExtension` 1.0.0 |
+| Embedded visual, filter, field and formatting objects | `visualConfiguration` 2.8.0, `filterConfiguration` 1.3.0, `semanticQuery` 1.4.0 and `formattingObjectDefinitions` 1.5.0 |
+| Local theme name and palette | [Desktop theme schema 2.149]; no schema declaration is required |
+
+Each predecessor listed here was compared with its pin, including referenced schemas. No
+property was removed or renamed. Apart from the schema identifiers, the validation changes
+were optional additions and relaxed requirements, with one exception. `page` 1.4.0 reaches an
+older `semanticQuery` that does not constrain `QuerySortClause.Direction`; the pin limits it
+to 1 or 2. The reader refuses semantic subqueries, including their sorts. It reads the
+separate visual sort direction only as `Ascending` or `Descending`.
+Acceptance assumes a property whose schema did not change kept its meaning.
+
+### Sources for reader vocabulary
+
+The schemas describe more than the reader handles. A listed but unmapped construct receives
+`PBI0103`; a member with no rule receives `PBI0101`. An open formatting object is not
+permission to interpret an arbitrary property. The paths below refer to the linked schemas.
+An unknown member blocks its owner only in a data-bearing scope, such as a query, filter,
+field binding, or model binding. Elsewhere its subtree is unhandled without refusing the owner.
+
+| Reader vocabulary | Public source and schema paths |
+|---|---|
+| Shortcut and report pointers, payload version | [pbipProperties 1.0.0], [definitionProperties 2.0.0], and [versionMetadata 1.0.0]: root `properties` and the referenced artifact, settings and dataset reference definitions |
+| Report settings, themes, custom visuals and resource declarations | [report 3.3.0]: root `/properties`; `/definitions/ExplorationSettings`, `/definitions/FieldParameterReportSettings`, `/definitions/ExplorationSlowDataSourceSettings`, `/definitions/ThemeCollection`, `/definitions/ThemeMetadata`, `/definitions/ThemeVersion`, `/definitions/OrganizationCustomVisual`, `/definitions/ResourcePackage*` |
+| Page order, canvas, visibility, binding and interactions | [pagesMetadata 1.1.0] and [page 2.1.0]: root `/properties`; page `/definitions/PageBinding`, `/definitions/BindingParameter`, `/definitions/VisualInteraction` and referenced types |
+| Visual identity, rectangle and group layout | [visualContainer 2.13.0]: root `/properties`; `/definitions/VisualContainerPosition`, `/definitions/VisualGroupConfig`, `/definitions/GroupLayoutMode` and `/definitions/VisualGroupFormattingObjects` |
+| Visual kinds, including recognized kinds with no reader | [Desktop theme schema 2.149]: `/properties/visualStyles/properties`; [available built-in visuals] |
+| Visual-level configuration, sync, projection roles, fields and sort | [visualConfiguration 2.8.0]: root `/properties`; `/definitions/VisualSyncGroup`, `/definitions/Query`, `/definitions/ProjectionState`, `/definitions/RoleProjection`, `/definitions/SortDefinition`, `/definitions/QuerySort`, `/definitions/SortDirection` |
+| Format entries, selectors, expressions, asset references and literals | [formattingObjectDefinitions 1.5.0]: `/definitions/DataViewObjectDefinitions`, `/definitions/Selector`; [semanticQuery 1.4.0]: `/definitions/QueryExpressionContainer` and its literal and resource package item definitions |
+| Visual formatting and action properties | [visualConfiguration 2.8.0]: `/definitions/VisualContainerFormattingObjects`, `/definitions/Title`, `/definitions/SubTitle`, `/definitions/Background`, `/definitions/VisualLink` and `/definitions/VisualTooltip`; [Desktop theme schema 2.149]: `/definitions/commonCards/properties`, including the `type/oneOf` choice lists for `visualLink` and `visualTooltip` under `items/properties` |
+| Shape, image, button, text and slicer objects | [Desktop theme schema 2.149]: `/definitions/visual-{shape,image,actionButton,textbox,slicer}`; `shape.tileShape`, `general.imageUrl`, `icon.shapeType` and text runs within their named objects. `image.sourceFile` in the theme schema is not a PBIR image binding read by this reader. |
+| Page and report formatting | [page 2.1.0] and [report 3.3.0]: `/properties/objects` and their referenced formatting definitions; [Desktop theme schema 2.149]: `/properties/visualStyles/properties/page` |
+| Field expressions and filter operands | [semanticQuery 1.4.0]: `/definitions/QueryExpressionContainer`, `/definitions/FilterDefinition` and the referenced field, source, literal and condition definitions |
+| Filter scope, category and pane members | [filterConfiguration 1.3.0]: `/properties/filters`, `/properties/filterSortOrder` and `/definitions/FilterContainer/properties` |
+| Bookmark order, options and saved state | [bookmarksMetadata 1.0.0] and [bookmark 2.1.0]: `/properties/items`, `/properties/options`, `/properties/explorationState` and referenced item and state definitions |
+| Report-local measures | [reportExtension 1.0.0]: `/properties/entities` and its measure definitions |
+| Authoring metadata | [PBIR folder and metadata] section on annotations; [report 3.3.0] `/properties/reportSource`; [filterConfiguration 1.3.0] `/definitions/FilterContainer/properties/howCreated`; [semanticQuery 1.4.0] `/definitions/QueryExpressionContainer/properties/Annotations` |
+| Local theme name, palette and unmapped theme slots | [Desktop theme schema 2.149]: `/properties` |
+| Directory layout, mobile files, editor state and payloads | [PBIR folder and metadata]: PBIR folder tree, `mobileState.json` and multiple `.pbir` files; [semantic model folder]: `.pbi`, `diagramLayout.json`, `DAXQueries` and `TMDLScripts` |
+
+[pbipProperties 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json
+[definitionProperties 2.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json
+[versionMetadata 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/versionMetadata/1.0.0/schema.json
+[report 3.3.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.3.0/schema.json
+[pagesMetadata 1.1.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json
+[page 2.1.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json
+[visualContainer 2.13.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json
+[visualConfiguration 2.8.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualConfiguration/2.8.0/schema.json
+[formattingObjectDefinitions 1.5.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/formattingObjectDefinitions/1.5.0/schema.json
+[semanticQuery 1.4.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/semanticQuery/1.4.0/schema.json
+[filterConfiguration 1.3.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/filterConfiguration/1.3.0/schema.json
+[bookmarksMetadata 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmarksMetadata/1.0.0/schema.json
+[bookmark 2.1.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/bookmark/2.1.0/schema.json
+[reportExtension 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/reportExtension/1.0.0/schema.json
+[Desktop theme schema 2.149]: https://github.com/microsoft/powerbi-desktop-samples/blob/1130d5bb8e58da13136028e9896d8d5a8ec9d887/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.149.json
+[available built-in visuals]: https://learn.microsoft.com/en-us/javascript/api/overview/powerbi/create-add-visual#available-out-of-the-box-visual-types
+[PBIR folder and metadata]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-report
+[semantic model folder]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-dataset
+
+### What the inventory retains
+
+The inventory keeps pages, visual positions and group hierarchy, field wells and sort,
+supported saved categorical filters, static content, navigation, bookmarks, report-local
+measures, resource registrations and a subset of literal formatting and local theme palettes.
+Theme palettes keep `#RGB`, `#RRGGBB` and eight-digit hexadecimal colours in their original order and report invalid entries without discarding the theme.
+A local theme reference uses the registered item's path. The pinned `ripbi` sample
+registers referenced JSON themes as `Image`; the reader accepts those paths only when
+they end in `.json`, ignoring ASCII case. A dangling theme receives `PBI0401` at its
+reference and remains unresolved without refusing the report. A missing theme file receives
+`PBI0001` at the file and refuses both the registration and the theme reference. References
+to refused theme or image resources inherit the resource's code, with no extra
+dangling-reference finding.
+Images refer to registered resources through `general.imageUrl`, the property observed in the
+public samples. Other image URLs are refused, not fetched.
+Referenced PNG and JPEG files appear as their SHA-256 digest, byte length and media type, not their contents.
+The public samples use `shape.tileShape` for a shape visual and `icon.shapeType` for an
+action button icon. An icon is formatting, not a separate shape visual.
+A `shape.tileShape` value outside the [Desktop theme schema 2.149] choice list is marked
+undecided without retaining its spelling.
+Action types in `visualLink.type` are matched after decoding the quoted string in their
+literal expression. The two quote characters `''` encode one apostrophe; a backslash has
+no escape meaning in a PBIR literal. A `visualTooltip` of type `Canvas` names a tooltip page.
+These are descriptions of what was saved, not evidence that an app renders or produces the
+same results. Mobile files, editor state and unused resource bodies are skipped by named rules.
+Known but unmapped cosmetic formatting in report, page, visual and theme files receives a
+non-blocking `PBI0103` at its value and is counted as unhandled. Formatting and visual content
+findings do not discard sibling properties or a readable query. Three members of page
+`objects` in [page 2.1.0] still refuse the page: `pageInformation` can change labels and tooltip
+eligibility, `pageRefresh` controls when to refresh data, and `personalizeVisual` controls
+whether viewers can change visual fields. Unread page binding parameters also refuse the page.
+A query with an unread field well or sort is not emitted as a partial query. Unread saved filters
+still refuse their scope; other filters and visual layout remain available. If a filter has an
+unsupported condition, that condition is unhandled; the interpreted parts of the predicate
+still count as read.
+A refused page, visual or bookmark remains listed at its source position.
+A bookmark is read only when its saved `explorationState` contains no `filters` or `objects`.
+The reader can retain the state version, active page and section names, but not saved group
+state, data-source variables or nonempty visual container state. All 26 bookmarks in the public
+samples are refused with `PBI0103`: each has `objects` at the state root and `filters` at the
+root or in a section. Reading a bookmark's saved filters and formatting is a later slice.
+A negative visual width or height refuses the rectangle and the visual, but retains its
+identity and type. The finding points to the dimension and only that value is unhandled.
+For an unmapped visual type, only the visual body is unhandled. The container identity
+and position still count as read.
+
+The reader preserves explicit settings that change displayed data, labels or interactions,
+without supplying defaults for omitted values. Keeping a value does not mean the app can
+honour it. Known but unmapped host settings receive non-blocking `PBI0103`; unknown
+members receive non-blocking `PBI0101`. A wrongly typed setting receives `PBI0201` at
+its own key without refusing the report or dropping other settings.
+These settings are the `ExplorationSettings`,
+`FieldParameterReportSettings` and `ExplorationSlowDataSourceSettings` of [report 3.3.0].
+
+| Setting | Disposition and reason |
+|---|---|
+| `defaultDrillFilterOtherVisuals` | Read: determines filtering after drilling |
+| `defaultDisplayUnitsToNone` | Read: whether display units default to none |
+| `defaultFilterActionIsDataFilter` | Read: whether a selection filters rather than highlights other visuals |
+| `fieldParameterReportSettings.skipHierarchyLevelPersistence` | Read: controls persistence of hierarchy level and expand/collapse state on parameter changes |
+| `isPersistentUserStateDisabled` | Read: whether viewers' slicer and filter changes are saved |
+| `locale` | Read: the report-specific locale that takes precedence over the host locale |
+| `useDefaultAggregateDisplayName` | Read: whether summarized field labels show the default aggregate |
+| `slowDataSourceSettings.isCrossHighlightingDisabled` | Read: whether cross highlighting is disabled |
+| `slowDataSourceSettings.isSlicerSelectionsButtonEnabled` | Read: whether slicers have an apply button |
+| `slowDataSourceSettings.isFilterSelectionsButtonEnabled` | Read: whether filters have an apply button |
+| `slowDataSourceSettings.isFieldWellButtonEnabled` | Read: whether changes to field wells have an apply button |
+| `slowDataSourceSettings.isApplyAllButtonEnabled` | Read: whether there is an apply-all button |
+| `allowAutomatedInsightsNotification` | Non-blocking: background service notifications |
+| `allowChangeFilterTypes` | Non-blocking: filter editor affordance, not a saved filter |
+| `allowInlineExploration` | Non-blocking: ad hoc personalization, not the saved definition |
+| `customMemoryLimit` | Non-blocking: host query resource limit |
+| `customTimeoutLimit` | Non-blocking: host query time limit |
+| `defaultDataExplorePerspective` | Non-blocking: exploration UI, not a saved field binding |
+| `disableFilterPaneSearch` | Non-blocking: filter pane search interface |
+| `enableDeveloperMode` | Non-blocking: custom visual authoring |
+| `exportDataMode` | Non-blocking: host data export permission |
+| `filterPaneHiddenInEditMode` | Non-blocking: filter pane chrome, not saved filter state |
+| `hideVisualContainerHeader` | Non-blocking: host visual toolbar visibility |
+| `isReportAnnotationsDisabled` | Non-blocking: host commenting |
+| `pagesPosition` | Non-blocking: host page navigation placement, not page order or targets |
+| `pauseQueries` | Non-blocking: editing workflow |
+| `queryLimitOption` | Non-blocking: host query resource policy |
+| `useCrossReportDrillthrough` | Non-blocking: navigation from reports outside the selected project |
+| `useEnhancedTooltips` | Non-blocking: host tooltip style and controls, not saved tooltip bindings |
+| `useScaledTooltips` | Non-blocking: host tooltip scaling with canvas zoom |
+| `useStylableVisualContainerHeader` | Non-blocking: host visual toolbar style |
+
+A refused resource item stays listed with its code and position. It does not refuse
+the report or other resources. A visual that depends on an unusable raster still
+refuses its own reference.
+
+Bounds on file reads, JSON depth and tokens, paths, retention and work are configurable in `rfm_powerbi::Limits`.
+Directory traversal assumes the input is not changed during the read and rejects symbolic links and junctions in selected paths.
+Part names and the `.pbip` suffix must match exactly.
+Sibling names whose lowercase spellings match, including both forms of Greek sigma, are
+both excluded. The selection is refused only if it would use an excluded entry.
+This check folds case only. It does not apply Unicode normalization.
+An unselected entry with a nonportable or undecodable name is excluded at a diagnostic path marked with `?` and percent escapes.
+A nonportable name that would select a part refuses its listing.
+Diagnostic spans count bytes from the start of the file, including any UTF-8 byte order mark, which does not occupy a column.
+The content key hashes the sorted project-relative paths and bytes of read report parts; it
+excludes the shortcut, deferred model and skipped payloads.
+
+Saved page order comes first; remaining pages sort by display name and internal name.
+Visuals precede their children, and siblings sort by `z` and internal name, independently
+of tab order. Report-local measures sort by entity and name. Inventory JSON, including
+diagnostics and the content key, is independent of the host root and directory enumeration
+order for the same portable relative paths and file bytes.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `PBI0001` | Error | Required part missing or unreadable |
+| `PBI0002` | Error | Schema or payload version outside the accepted profile |
+| `PBI0003` | Error | A named resource bound was reached |
+| `PBI0004` | Error | Legacy single-file report; save as enhanced PBIR |
+| `PBI0005` | Error | Unsupported or ambiguous project layout |
+| `PBI0006` | Error | Unsafe or nonportable part path |
+| `PBI0007` | Error | Internal coverage accounting failure; stops the read rather than diagnosing input |
+| `PBI0101` | Warning | No rule for an element or part |
+| `PBI0102` | Warning | Unrecognized visual type |
+| `PBI0103` | Warning | Known construct without a reader mapping |
+| `PBI0104` | Error | Duplicate identity in a scope |
+| `PBI0201` | Error | Required field missing, wrong shape, duplicate JSON member, or a read number outside its supported range |
+| `PBI0301` | Error | Malformed JSON or invalid text encoding |
+| `PBI0401` | Error | No unique local target for a reference |
+| `PBI0402` | Warning | No local model binding |
+| `PBI0403` | Error | Visual group cycle |
+| `PBI0404` | Warning | Local semantic model was not scanned |
+
+### Reader limits
+
+Bounds were measured on 2026-12-20 across the 38 projects of the six samples in
+[`corpus/power-bi/manifest.toml`](../../corpus/power-bi/manifest.toml).
+The reader's allocation, work and diagnostic maxima include all shortcut reads, including
+attempts that stopped at a refusal.
+The observed maxima are measurements of those inputs, not format limits.
+The usual margin is at least 20 times the measured maximum, rounded up to a power of two.
+
+| Bound | Default | Measured maximum | Margin and reason |
+|---|---:|---:|---|
+| Part bytes | 33,554,432 | 1,046,004 | 32.1x for larger embedded literals and registered resources |
+| Total bytes | 67,108,864 | 2,253,334 | 29.8x for more pages and resources |
+| Charged bytes kept | 536,870,912 | 25,303,467 | 21.2x for working and retained allocations, including file buffers |
+| Work steps | 134,217,728 | 4,815,355 | 27.9x for added traversal, parsing and lookups |
+| Directory entries | 16,384 | 547 | 30.0x for more visual folders and parts |
+| Opened parts | 8,192 | 300 | 27.3x for more pages and visuals |
+| Relative path bytes | 4,096 | 160 | 25.6x for longer author-chosen names |
+| Path components | 16 | 7 | 2.3x over the report layout to allow nested resource folders |
+| JSON depth | 128 | 28 | 4.6x for nested expressions; the recursion guard is tested on a 1 MiB stack |
+| JSON tokens per part | 1,048,576 | 28,222 | 37.2x for larger expressions and formatting objects |
+| Ordinary diagnostic details | 32,768 | 930 | 35.2x for more findings; summary counts and first refusals remain after the cap |
+
+The allocation charge covers decoded values and diagnostics as well as file buffers; it is
+separate from the limit on bytes read from files. Library callers can change the limits, but
+cannot raise the JSON depth past the recursion guard.
+The writing test checks that inventory text and lists pass through charged types and that the
+fixtures give identical output at the exact byte and step budgets. One less in either budget
+refuses the read. The field-type allow-list covers values the fixtures do not serialize.
+The dependency-version audit pins `serde_json` and its scalar support libraries in `Cargo.lock`.
+The reader passes only individually charged string and number tokens to that parser.
+Recheck the scalar decoding charges when changing an audited dependency.
+
+### Samples
+
+The public samples and their terms are listed in the
+[Power BI corpus manifest](../../corpus/power-bi/manifest.toml).
+Each archive is pinned to a commit. The lock pins the unpacked files.
+Neither the sample files nor their contents are committed.
+
+| Corpus ID | Licence |
+|---|---|
+| `ripbi` | MIT (only the Desktop samples are kept) |
+| `deneb` | MIT |
+| `pbinextstep` | MIT |
+| `fabric-cli-gha` | MIT |
+| `agentic-mcp` | MIT |
+| `oeai` | Apache-2.0 |
+
+```sh
+cargo xtask corpus fetch --source power-bi
+cargo test -p rfm-powerbi --test samples
+```
+
+The archives total 192 MiB in download size, and the files kept after unpacking
+total 215 MiB.
+
+The test opens every `.pbip` shortcut in the fetched samples. It checks the coverage totals
+for report parts and JSON values, or checks that the reader returns a documented refusal code.
+It also compares the numbers of opened and read reports, read pages and visuals, and refused
+projects per sample.
+Missing samples are skipped locally; CI sets `RFM_REQUIRE_CORPUS=1` to require them.
+
+With these pins, on 2026-12-20 the reader opened 30 reports out of 38 shortcuts and
+marked all 30 reports, 78 of 96 pages and 543 visuals read. Eight projects were refused, seven for
+revisions. A read report can still contain recoverable refusals.
 
 ## Goal
 

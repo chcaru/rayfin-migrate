@@ -1,0 +1,25 @@
+//! Offline reader for Power BI projects. Open a selected local report and its model
+//! pointer; no service, executable, or schema lookup is needed.
+
+#![deny(clippy::disallowed_types, clippy::disallowed_methods)]
+
+mod budget;
+mod decode;
+mod error;
+mod json;
+mod limits;
+mod order;
+mod project;
+mod query;
+mod read;
+mod report_json;
+mod visual;
+
+pub mod codes;
+pub mod inventory;
+
+pub use budget::{List, Text};
+pub use error::Error;
+pub use limits::{Bound, Limit, Limits};
+pub use project::{ContentKey, Entry, ModelBinding, Project, open, open_with};
+pub use read::{open_inventory, open_inventory_with};
