@@ -1,0 +1,9 @@
+{
+  "columns": [{ "name": "[Region]" }, { "name": "[SUM(Sales)]" }],
+  "rows": [
+    ["Central", 501240.25],
+    ["East", 678781.5],
+    ["South", 391721.75],
+    ["West", 725458]
+  ]
+}

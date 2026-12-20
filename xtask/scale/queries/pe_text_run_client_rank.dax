@@ -1,0 +1,35 @@
+// A run of text (a range filter on a text column between two members), compared by the column's
+// rank: the planner's text for the worksheet with the column's collation declared binary,
+// written by `migrate plan` and not by hand: each end's rank is read once, the
+// staged rank column is filtered directly, with the guard that raises when an end has no rank.
+// The scale model has no `(rank)` column, so a column standing for it is read in its place: a
+// proxy for the cost. 'Scale'[Fixed Client] (one value per client, the client's total) stands for
+// `Client (rank)`. A client's total falls as its number rises (the fixture's products are skewed
+// to the low numbers), so the ends are given high to low to keep a run of about the same width;
+// the members it keeps are not the text form's.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    VAR __filter1 =
+        VAR __runEnd1 = CALCULATE(MIN('Scale'[Fixed Client]), REMOVEFILTERS('Scale'), 'Scale'[Client] == "Product 00900") VAR __runEnd2 = CALCULATE(MIN('Scale'[Fixed Client]), REMOVEFILTERS('Scale'), 'Scale'[Client] == "Product 00100") RETURN CALCULATETABLE(VALUES('Scale'[Client]), REMOVEFILTERS('Scale'), FILTER(ALL('Scale'[Fixed Client]), NOT ISBLANK('Scale'[Fixed Client]) && (ISBLANK(__runEnd1) || 'Scale'[Fixed Client] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Scale'[Fixed Client] <= __runEnd2)))
+    VAR __runEnds1 =
+        NOT ISBLANK(CALCULATE(MIN('Scale'[Fixed Client]), REMOVEFILTERS('Scale'), 'Scale'[Client] == "Product 00900")) && NOT ISBLANK(CALCULATE(MIN('Scale'[Fixed Client]), REMOVEFILTERS('Scale'), 'Scale'[Client] == "Product 00100"))
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            IF(__runEnds1, TRUE(), ERROR("an end of a run of text is not a member of the column, and where it falls in the column's collation is not established"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Scale'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]

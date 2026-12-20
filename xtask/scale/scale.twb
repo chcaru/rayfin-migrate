@@ -1,0 +1,2792 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- The scale fixture's workbook (cargo xtask scale): worksheets of the planner's fixture workbooks, composed over one data source whose extract is the generated table. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption="Pick Year" datatype="integer" name="[Parameter PA1]" param-domain-type="list" role="measure" type="quantitative" value="2023">
+        <calculation class="tableau" formula="2023" />
+        <members>
+          <member value="2022" />
+          <member value="2023" />
+          <member value="2024" />
+        </members>
+      </column>
+      <column caption="Breakdown" datatype="string" name="[Parameter PA2]" param-domain-type="list" role="measure" type="nominal" value="&quot;Channel&quot;">
+        <calculation class="tableau" formula="&quot;Channel&quot;" />
+        <members>
+          <member value="&quot;Area&quot;" />
+          <member value="&quot;Channel&quot;" />
+          <member value="&quot;Client&quot;" />
+        </members>
+      </column>
+      <column caption="Factor" datatype="real" name="[Parameter PA3]" param-domain-type="any" role="measure" type="quantitative" value="1.5">
+        <calculation class="tableau" formula="1.5" />
+      </column>
+      <column caption="Grain" datatype="string" name="[Parameter PA4]" param-domain-type="list" role="measure" type="nominal" value="&quot;quarter&quot;">
+        <calculation class="tableau" formula="&quot;quarter&quot;" />
+        <members>
+          <member value="&quot;year&quot;" />
+          <member value="&quot;quarter&quot;" />
+          <member value="&quot;month&quot;" />
+        </members>
+      </column>
+      <column caption="Top N" datatype="integer" name="[Parameter PA5]" param-domain-type="range" role="measure" type="quantitative" value="5">
+        <calculation class="tableau" formula="5" />
+        <range granularity="1" max="20" min="1" />
+      </column>
+      <column caption="Show All" datatype="boolean" name="[Parameter PA6]" param-domain-type="list" role="measure" type="nominal" value="true">
+        <calculation class="tableau" formula="true" />
+        <members>
+          <member value="true" />
+          <member value="false" />
+        </members>
+      </column>
+      <column caption="Odd &quot;Label&quot; ]" datatype="string" name="[Parameter PA7]" param-domain-type="list" role="measure" type="nominal" value="&quot;a\&quot;b]'); EVALUATE {1} --&#10;x&quot;">
+        <calculation class="tableau" formula="&quot;a&quot;&quot;b]'); EVALUATE {1} --&#10;x&quot;" />
+        <members>
+          <member value="&quot;a\&quot;b]'); EVALUATE {1} --&#10;x&quot;" />
+          <member value="&quot;plain&quot;" />
+        </members>
+      </column>
+      <column caption="Since" datatype="date" name="[Parameter PA8]" param-domain-type="any" role="measure" type="quantitative" value="#2023-06-01#">
+        <calculation class="tableau" formula="#2023-06-01#" />
+      </column>
+      <column caption="Big Range" datatype="integer" name="[Parameter PA9]" param-domain-type="range" role="measure" type="quantitative" value="10">
+        <calculation class="tableau" formula="10" />
+        <range granularity="1" max="100" min="1" />
+      </column>
+      <column caption="Pick Client" datatype="string" name="[Parameter PA10]" param-domain-type="any" role="measure" type="nominal" value="&quot;q\&quot;z]'); EVALUATE {2} --&#10;y&quot;">
+        <calculation class="tableau" formula="&quot;q&quot;&quot;z]'); EVALUATE {2} --&#10;y&quot;" />
+      </column>
+      <column caption="Pick Area" datatype="string" name="[Parameter SC1]" param-domain-type="any" role="measure" type="nominal" value="&quot;North&quot;"><calculation class="tableau" formula="&quot;North&quot;" /></column>
+      <column caption="Pick Client" datatype="string" name="[Parameter SC2]" param-domain-type="any" role="measure" type="nominal" value="&quot;Product 00042&quot;"><calculation class="tableau" formula="&quot;Product 00042&quot;" /></column>
+      <column caption="Pick Customer" datatype="string" name="[Parameter SC3]" param-domain-type="any" role="measure" type="nominal" value="&quot;C00001234&quot;"><calculation class="tableau" formula="&quot;C00001234&quot;" /></column>
+      <column caption="Pick Units" datatype="integer" name="[Parameter SC4]" param-domain-type="any" role="measure" type="quantitative" value="42"><calculation class="tableau" formula="42" /></column>
+      <column caption="Pick Date Key" datatype="integer" name="[Parameter SC5]" param-domain-type="any" role="measure" type="quantitative" value="20200615"><calculation class="tableau" formula="20200615" /></column>
+      <column caption="Pick Customer Key" datatype="integer" name="[Parameter SC6]" param-domain-type="any" role="measure" type="quantitative" value="1234"><calculation class="tableau" formula="1234" /></column>
+    </datasource>
+    <datasource caption='Scale' inline='true' name='federated.scale' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Client]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Customer]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Line]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column aggregation='Sum' datatype='integer' name='[Units]' role='measure' type='quantitative' />
+      <column aggregation='Sum' datatype='real' name='[Rating]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+      <column datatype='datetime' name='[Sold At]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Date Key]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Customer Key]' role='dimension' type='ordinal' />
+      <column datatype='boolean' name='[Returned]' role='dimension' type='nominal' />
+      <column caption="Orders" datatype="table" name="[__tableau_internal_object_id__].[Orders_0A1B2C3D4E5F]" role="measure" type="quantitative" />
+      <column caption="Calc_SC_MinReturned" datatype="boolean" name="[Calc_SC_MinReturned]" role="measure" type="nominal"><calculation class="tableau" formula="MIN([Returned])" /></column>
+      <column caption="Calc_SC_MaxReturned" datatype="boolean" name="[Calc_SC_MaxReturned]" role="measure" type="nominal"><calculation class="tableau" formula="MAX([Returned])" /></column>
+      <column caption="Calc_SC_AttrReturned" datatype="boolean" name="[Calc_SC_AttrReturned]" role="measure" type="nominal"><calculation class="tableau" formula="ATTR([Returned])" /></column>
+      <column caption="Index" datatype="integer" name="[Calc_TC_Index]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="INDEX()" />
+      </column>
+      <column caption="Running Average" datatype="real" name="[Calc_TC_RunAvg]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="RUNNING_AVG(SUM([Amount]))" />
+      </column>
+      <column caption="Moving Sum" datatype="real" name="[Calc_TC_Moving]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="WINDOW_SUM(SUM([Amount]), -2, 0)" />
+      </column>
+      <column caption="Change" datatype="real" name="[Calc_TC_Change]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM([Amount]) - LOOKUP(SUM([Amount]), -1)" />
+      </column>
+      <column caption="Rank" datatype="integer" name="[Calc_TC_Rank]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="RANK(SUM([Amount]), 'desc')" />
+      </column>
+      <column caption="Share" datatype="real" name="[Calc_TC_Share]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM([Amount]) / TOTAL(SUM([Amount]))" />
+      </column>
+      <column caption="Window Average" datatype="real" name="[Calc_TC_WinAvg]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="WINDOW_AVG(SUM([Amount]))" />
+      </column>
+      <column caption="Running Sum" datatype="real" name="[Calc_TC_RunSum]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="RUNNING_SUM(SUM([Amount]))" />
+      </column>
+      <column caption="Band" datatype="string" name="[Calc_TC_Band]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Amount] &gt; 100 THEN 'Big' ELSE 'Small' END" />
+      </column>
+      <column caption="Share Percent" datatype="real" name="[Calc_TC_Nested]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="[Calc_TC_Share] * 100" />
+      </column>
+      <column caption="Max &quot;Window&quot; ]] 'q'" datatype="real" name="[Calc_TC_Hostile]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="WINDOW_MAX(SUM([Amount]))" />
+      </column>
+      <column caption="Rare Amount" datatype="real" name="[Calc_TC_Rare]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF [Amount] &gt; 1000000 THEN [Amount] END" />
+      </column>
+      <column caption="Rare Window" datatype="real" name="[Calc_TC_RareWin]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="WINDOW_SUM(SUM([Calc_TC_Rare]))" />
+      </column>
+      <column caption="Rare Median" datatype="real" name="[Calc_TC_RareMed]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="WINDOW_MEDIAN(SUM([Calc_TC_Rare]))" />
+      </column>
+      <column caption="Bucket" datatype="string" name="[Calc_TC_Bucket]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF INDEX() &gt; 2 THEN 'Late' ELSE 'Early' END" />
+      </column>
+      <column caption="Odd &quot;Value&quot; ]] 'q'" datatype="real" name="[Calc_GR_Odd]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="[Amount] * 2" />
+      </column>
+      <column caption="Big" datatype="boolean" name="[Calc_GR_Big]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Amount] &gt; 10" />
+      </column>
+      <column caption="Any Big" datatype="boolean" name="[Calc_GR_Any_Big]" role="measure" type="nominal">
+        <calculation class="tableau" formula="ISNULL(SUM([Amount]))" />
+      </column>
+      <column caption="Odd &quot;Value&quot; ]] 'q'" datatype="real" name="[Calc_SH_Odd]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="[Amount] * 2" />
+      </column>
+      <column caption="Fixed Area" datatype="real" name="[Calc_LO_FixRegion]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Area] : SUM([Amount])}" />
+      </column>
+      <column caption="Fixed Client" datatype="real" name="[Calc_LO_FixCustomer]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Client] : SUM([Amount])}" />
+      </column>
+      <column caption="Fixed Area Channel" datatype="real" name="[Calc_LO_FixRegionSegment]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Area], [Channel] : SUM([Amount])}" />
+      </column>
+      <column caption="First Order" datatype="date" name="[Calc_LO_FirstOrder]" role="dimension" type="ordinal">
+        <calculation class="tableau" formula="{FIXED [Client] : MIN([Sold On])}" />
+      </column>
+      <column caption="Include Client" datatype="real" name="[Calc_LO_IncCustomer]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{INCLUDE [Client] : SUM([Amount])}" />
+      </column>
+      <column caption="Exclude Channel" datatype="real" name="[Calc_LO_ExcSegment]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{EXCLUDE [Channel] : SUM([Amount])}" />
+      </column>
+      <column caption="Rare Amount" datatype="real" name="[Calc_LO_Rare]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF [Amount] &gt; 1000000 THEN [Amount] END" />
+      </column>
+      <column caption="Latest Amount" datatype="real" name="[Calc_PL_Latest]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF [Sold On] = {MAX([Sold On])} THEN [Amount] END" />
+      </column>
+      <column caption="Clients On Latest" datatype="integer" name="[Calc_PL_CountLatest]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="COUNT(IF [Sold On] = { MAX([Sold On]) } THEN [Client] END)" />
+      </column>
+      <column caption="Above Area Average" datatype="real" name="[Calc_PL_AboveArea]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF [Amount] &gt; {FIXED [Area] : AVG([Amount])} THEN [Amount] END" />
+      </column>
+      <column caption="Year Amount" datatype="real" name="[Calc_PL_ByYear]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+      </column>
+      <column caption="Share Of Year" datatype="real" name="[Calc_PL_ShareOfYear]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="[Amount] / {FIXED DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+      </column>
+      <column caption="Ratio To Total" datatype="real" name="[Calc_PL_Ratio]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM([Amount]) / MIN({SUM([Amount])})" />
+      </column>
+      <column caption="Include Year" datatype="real" name="[Calc_PL_IncludeExpr]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{INCLUDE DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+      </column>
+      <column caption="Nested Average" datatype="real" name="[Calc_PL_Nested]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Area] : AVG({FIXED [Client] : SUM([Amount])})}" />
+      </column>
+      <column caption="Conditioned Amount" datatype="real" name="[Calc_PA_CondAmount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] AND [Units] &gt; 2 THEN [Amount] END)" />
+      </column>
+      <column caption="Prior Year Clients" datatype="integer" name="[Calc_PA_PriorClients]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="COUNTD(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] - 1 THEN [Client] END)" />
+      </column>
+      <column caption="Year Row Amount" datatype="real" name="[Calc_PA_YearRow]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] END" />
+      </column>
+      <column caption="Since Amount" datatype="real" name="[Calc_PA_SinceAmount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF [Sold On] &gt;= [Parameters].[Parameter PA8] THEN [Amount] END)" />
+      </column>
+      <column caption="Units Over Factor" datatype="integer" name="[Calc_PA_UnitsOver]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF [Amount] &gt; [Parameters].[Parameter PA3] THEN [Units] END)" />
+      </column>
+      <column caption="Hostile Count" datatype="integer" name="[Calc_PA_HostileCount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="COUNT(IF [Client] = [Parameters].[Parameter PA7] THEN [Amount] END)" />
+      </column>
+      <column caption="Two Condition Units" datatype="integer" name="[Calc_PA_TwoCond]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] AND [Amount] &gt; [Parameters].[Parameter PA3] THEN [Units] END)" />
+      </column>
+      <column caption="Year Share" datatype="real" name="[Calc_PA_Share]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] END) / SUM([Amount])" />
+      </column>
+      <column caption="Else Amount" datatype="real" name="[Calc_PA_ElseAmount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] ELSE 0 END)" />
+      </column>
+      <column caption="Or Amount" datatype="real" name="[Calc_PA_OrAmount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] OR [Units] &gt; 2 THEN [Amount] END)" />
+      </column>
+      <column caption="Scaled Amount" datatype="real" name="[Calc_PA_Scaled]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM([Amount]) * [Parameters].[Parameter PA3]" />
+      </column>
+      <column caption="Breakdown Field" datatype="string" name="[Calc_PA_Switch]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="CASE [Parameters].[Parameter PA2] WHEN &quot;Area&quot; THEN [Area] WHEN &quot;Channel&quot; THEN [Channel] ELSE [Client] END" />
+      </column>
+      <column caption="Year Amount" datatype="real" name="[Calc_PA_YearAmount]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] END)" />
+      </column>
+      <column caption="Is Picked Year" datatype="boolean" name="[Calc_PA_IsYear]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="YEAR([Sold On]) = [Parameters].[Parameter PA1]" />
+      </column>
+      <column caption="Year And Units" datatype="boolean" name="[Calc_PA_YearFilter]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="YEAR([Sold On]) = [Parameters].[Parameter PA1] AND [Units] &gt; [Parameters].[Parameter PA1] - 2020" />
+      </column>
+      <column caption="All Or Big" datatype="boolean" name="[Calc_PA_AllOr]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Parameters].[Parameter PA6] OR [Amount] &gt; 100" />
+      </column>
+      <column caption="Never" datatype="boolean" name="[Calc_PA_Never]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Parameters].[Parameter PA1] &lt; 2000" />
+      </column>
+      <column caption="Truncated Date" datatype="date" name="[Calc_PA_Trunc]" role="dimension" type="ordinal">
+        <calculation class="tableau" formula="DATETRUNC([Parameters].[Parameter PA4], [Sold On])" />
+      </column>
+      <column caption="Above Factor" datatype="boolean" name="[Calc_PA_OverFactor]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Amount] &gt; [Parameters].[Parameter PA3]" />
+      </column>
+      <column caption="Factored Sum" datatype="real" name="[Calc_PA_FactorSum]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM([Amount] * [Parameters].[Parameter PA3])" />
+      </column>
+      <column caption="Since Date" datatype="boolean" name="[Calc_PA_Since]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Sold On] &gt;= [Parameters].[Parameter PA8]" />
+      </column>
+      <column caption="Above Big Range" datatype="boolean" name="[Calc_PA_BigRange]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Units] &gt; [Parameters].[Parameter PA9]" />
+      </column>
+      <column caption="Hostile Label" datatype="string" name="[Calc_PA_Hostile]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Units] &gt; 3 THEN [Parameters].[Parameter PA7] ELSE [Area] END" />
+      </column>
+      <column caption="Hostile Measure" datatype="string" name="[Calc_PA_HostileMeasure]" role="measure" type="nominal">
+        <calculation class="tableau" formula="IF SUM([Amount]) &gt; 0 THEN [Parameters].[Parameter PA7] ELSE &quot;none&quot; END" />
+      </column>
+      <column caption="Two Parameters" datatype="string" name="[Calc_PA_Two]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Parameters].[Parameter PA6] AND [Parameters].[Parameter PA1] = 2023 THEN [Area] ELSE [Channel] END" />
+      </column>
+      <column caption="Fixed Year Amount" datatype="real" name="[Calc_PA_FixedYear]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Area] : SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] END)}" />
+      </column>
+      <column caption="Folded Measure" datatype="real" name="[Calc_PA_Folded]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="IF [Parameters].[Parameter PA6] THEN SUM([Amount]) ELSE SUM([Units]) END" />
+      </column>
+      <column caption="Client Area" datatype="string" name="[Calc_PA_ClientArea]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Client] = [Parameters].[Parameter PA10] THEN [Area] END" />
+      </column>
+      <column caption="Odd ]Year' &quot;Band&quot;" datatype="string" name="[Calc_PA_YearBand]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF YEAR([Sold On]) &gt;= [Parameters].[Parameter PA9] + 2000 THEN &quot;recent&quot; ELSE &quot;old&quot; END" />
+      </column>
+      <column caption="Area Total" datatype="real" name="[Calc_PA_AreaTotal]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="{FIXED [Area] : SUM([Amount])}" />
+      </column>
+      <column caption="Kind In Set" datatype="boolean" name="[Calc_MO_KindIn]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Kind] IN [Kind Set]" />
+      </column>
+      <column caption="Kind Label" datatype="string" name="[Calc_MO_KindCase]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Kind Set] THEN &quot;in&quot; ELSE &quot;out&quot; END" />
+      </column>
+      <column caption="Product Flag" datatype="boolean" name="[Calc_MO_ProductFlag]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Product Set]" />
+      </column>
+      <column caption="Zone Flag" datatype="boolean" name="[Calc_MO_ZoneFlag]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Zone Set] = TRUE" />
+      </column>
+      <column caption="All Flag" datatype="boolean" name="[Calc_MO_AllFlag]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[All Kinds]" />
+      </column>
+      <column caption="Other In" datatype="boolean" name="[Calc_MO_OtherIn]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Product] IN [Kind Set]" />
+      </column>
+      <column caption="Quoted Flag" datatype="boolean" name="[Calc_MO_QuotedFlag]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="NOT [Quoted Set]" />
+      </column>
+      <column caption="Cond Flag" datatype="boolean" name="[Calc_MO_CondFlag]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="[Big Products]" />
+      </column>
+      <column caption="Both Missing" datatype="boolean" name="[Calc_MO_BothMissing]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="ISNULL([Manager]) AND ISNULL([Zone])" />
+      </column>
+      <column caption="One" datatype="integer" name="[Calc_MO_One]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="MIN(1)" />
+      </column>
+      <column caption="Half" datatype="real" name="[Calc_MO_Half]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="AVG(1) / 2" />
+      </column>
+      <column caption="Counted" datatype="integer" name="[Calc_MO_Counted]" role="measure" type="quantitative">
+        <calculation class="tableau" formula="SUM(1)" />
+      </column>
+      <column caption="Customer Area" datatype="string" name="[Calc_PA_CustomerArea]" role="dimension" type="nominal">
+        <calculation class="tableau" formula="IF [Customer] = [Parameters].[Parameter PA10] THEN [Area] END" />
+      </column>
+      <column caption="Calc_SC_EqualArea" datatype="real" name="[Calc_SC_EqualArea]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Area] = [Parameters].[Parameter SC1] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_EqualClient" datatype="real" name="[Calc_SC_EqualClient]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Client] = [Parameters].[Parameter SC2] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_EqualCustomer" datatype="real" name="[Calc_SC_EqualCustomer]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer] = [Parameters].[Parameter SC3] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_EqualUnits" datatype="real" name="[Calc_SC_EqualUnits]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Units] = [Parameters].[Parameter SC4] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_BelowUnits" datatype="real" name="[Calc_SC_BelowUnits]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Units] &lt; [Parameters].[Parameter SC4] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_EqualDateKey" datatype="real" name="[Calc_SC_EqualDateKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Date Key] = [Parameters].[Parameter SC5] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_BelowDateKey" datatype="real" name="[Calc_SC_BelowDateKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Date Key] &lt; [Parameters].[Parameter SC5] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_EqualCustomerKey" datatype="real" name="[Calc_SC_EqualCustomerKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer Key] = [Parameters].[Parameter SC6] THEN [Amount] END)" /></column>
+      <column caption="Calc_SC_BelowCustomerKey" datatype="real" name="[Calc_SC_BelowCustomerKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer Key] &lt; [Parameters].[Parameter SC6] THEN [Amount] END)" /></column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/scale.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Channel</remote-name>
+              <local-name>[Channel]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Client</remote-name>
+              <local-name>[Client]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer</remote-name>
+              <local-name>[Customer]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Line</remote-name>
+              <local-name>[Line]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Units</remote-name>
+              <local-name>[Units]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Rating</remote-name>
+              <local-name>[Rating]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold On</remote-name>
+              <local-name>[Sold On]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold At</remote-name>
+              <local-name>[Sold At]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>datetime</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Date Key</remote-name>
+              <local-name>[Date Key]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Customer Key</remote-name>
+              <local-name>[Customer Key]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Returned</remote-name>
+              <local-name>[Returned]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>boolean</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource caption='Related' inline='true' name='federated.rel' version='18.1'>
+      <connection class='federated'>
+        <relation type='collection'>
+          <relation connection='db.one' name='Sales' table='[dbo].[Sales]' type='table' />
+          <relation connection='db.one' name='Products' table='[dbo].[Products]' type='table' />
+        </relation>
+      </connection>
+      <column datatype='integer' name='[Product Key]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='integer' name='[Product Key (Products)]' role='dimension' type='ordinal' />
+      <column datatype='string' name='[Department]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Brand]' role='dimension' type='nominal' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/rel.hyper' schema='Extract' tablename='Extract'>
+          <relation type='collection'>
+            <relation name='Sales_0A1B' table='[Extract].[Sales_0A1B]' type='table' />
+            <relation name='Products_2C3D' table='[Extract].[Products_2C3D]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Product Key</remote-name>
+              <local-name>[Product Key]</local-name>
+              <parent-name>[Sales_0A1B]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Sales_0A1B]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Product Key</remote-name>
+              <local-name>[Product Key (Products)]</local-name>
+              <parent-name>[Products_2C3D]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Department</remote-name>
+              <local-name>[Department]</local-name>
+              <parent-name>[Products_2C3D]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Brand</remote-name>
+              <local-name>[Brand]</local-name>
+              <parent-name>[Products_2C3D]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Sales' id='Sales_0A1B'>
+            <properties context=''>
+              <relation connection='db.one' name='Sales' table='[dbo].[Sales]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Sales_0A1B' table='[Extract].[Sales_0A1B]' type='table' />
+            </properties>
+          </object>
+          <object caption='Products' id='Products_2C3D'>
+            <properties context=''>
+              <relation connection='db.one' name='Products' table='[dbo].[Products]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Products_2C3D' table='[Extract].[Products_2C3D]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Product Key]' />
+              <expression op='[Product Key (Products)]' />
+            </expression>
+            <first-end-point object-id='Sales_0A1B' />
+            <second-end-point object-id='Products_2C3D' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name="TC Share Down">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[pcto:sum:Amount:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" type="PctTotal" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Index Down">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column caption="Index" datatype="integer" name="[Calc_TC_Index]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="INDEX()" />
+            </column>
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Calc_TC_Index]" derivation="User" name="[usr:Calc_TC_Index:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[yr:Sold On:ok]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Running Average Down">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column caption="Running Average" datatype="real" name="[Calc_TC_RunAvg]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="RUNNING_AVG(SUM([Amount]))" />
+            </column>
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Calc_TC_RunAvg]" derivation="User" name="[usr:Calc_TC_RunAvg:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[yr:Sold On:ok]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_RunAvg:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Moving Sum Down">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column caption="Moving Sum" datatype="real" name="[Calc_TC_Moving]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="WINDOW_SUM(SUM([Amount]), -2, 0)" />
+            </column>
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Calc_TC_Moving]" derivation="User" name="[usr:Calc_TC_Moving:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[yr:Sold On:ok]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_Moving:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Change Down">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column caption="Change" datatype="real" name="[Calc_TC_Change]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM([Amount]) - LOOKUP(SUM([Amount]), -1)" />
+            </column>
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Calc_TC_Change]" derivation="User" name="[usr:Calc_TC_Change:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[yr:Sold On:ok]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_Change:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Rank By Area">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Rank" datatype="integer" name="[Calc_TC_Rank]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="RANK(SUM([Amount]), 'desc')" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_TC_Rank]" derivation="User" name="[usr:Calc_TC_Rank:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_Rank:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Share Of Total">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Share" datatype="real" name="[Calc_TC_Share]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM([Amount]) / TOTAL(SUM([Amount]))" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_TC_Share]" derivation="User" name="[usr:Calc_TC_Share:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[usr:Calc_TC_Share:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Running Sum Quick">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[cum:sum:Amount:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Columns" type="CumTotal" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[yr:Sold On:ok]</rows>
+        <cols>[federated.scale].[cum:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="TC Window Average Within Area">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column caption="Window Average" datatype="real" name="[Calc_TC_WinAvg]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="WINDOW_AVG(SUM([Amount]))" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Calc_TC_WinAvg]" derivation="User" name="[usr:Calc_TC_WinAvg:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Field">
+                <order field="[federated.scale].[yr:Sold On:ok]" />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[yr:Sold On:ok])</rows>
+        <cols>[federated.scale].[usr:Calc_TC_WinAvg:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Layer Copies">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" y-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="2" y-axis-name="[federated.scale].[sum:Amount:qk]" y-index="1">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[sum:Amount:qk] + [federated.scale].[sum:Amount:qk])</rows>
+        <cols>[federated.scale].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Measure Filter">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="quantitative" column="[federated.scale].[sum:Amount:qk]" included-values="in-range">
+            <min>10.5</min>
+          </filter>
+          <slices>
+            <column>[federated.scale].[sum:Amount:qk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Running Sum">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Sum" name="[cum:sum:Amount:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Rows" type="CumTotal" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[cum:sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[cum:sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Percent Of Total">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Sum" name="[pcto:sum:Amount:qk]" pivot="key" type="quantitative">
+              <table-calc ordering-type="Rows" type="PctTotal" />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[pcto:sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[pcto:sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Date Padded">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column-instance column="[Sold On]" derivation="Month-Trunc" name="[tmn:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[tmn:Sold On:ok]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Boolean Padded">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column caption="Big" datatype="boolean" name="[Calc_GR_Big]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="[Amount] &gt; 10" />
+            </column>
+            <column-instance column="[Calc_GR_Big]" derivation="None" name="[none:Calc_GR_Big:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Calc_GR_Big:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grains Boolean Measure">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column caption="Any Big" datatype="boolean" name="[Calc_GR_Any_Big]" role="measure" type="nominal">
+              <calculation class="tableau" formula="ISNULL(SUM([Amount]))" />
+            </column>
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column-instance column="[Calc_GR_Any_Big]" derivation="User" name="[usr:Calc_GR_Any_Big:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <text column="[federated.scale].[usr:Calc_GR_Any_Big:nk]" />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Grand Totals">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows total="true">[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="GR Subtotals">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[none:Channel:nk])</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+        <subtotals>
+          <column>[federated.scale].[none:Area:nk]</column>
+        </subtotals>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="SH Measures Side By Side">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[:Measure Names]">
+            <groupfilter function="union" user:op="manual">
+              <groupfilter function="member" level="[:Measure Names]" member="&quot;[federated.scale].[sum:Amount:qk]&quot;" />
+              <groupfilter function="member" level="[:Measure Names]" member="&quot;[federated.scale].[avg:Amount:qk]&quot;" />
+            </groupfilter>
+          </filter>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[:Measure Names])</rows>
+        <cols>[federated.scale].[Multiple Values]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="SH Two Grains">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="SH Same Grain Panes">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+          <pane id="1" x-axis-name="[federated.scale].[sum:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+          <pane id="2" x-axis-name="[federated.scale].[avg:Amount:qk]">
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+            <encodings>
+              <color column="[federated.scale].[none:Channel:nk]" />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>([federated.scale].[sum:Amount:qk] + [federated.scale].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name="SH Row Count">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" semantic-role="[State].[Name]" type="nominal" />
+            <column caption="Orders" datatype="table" name="[__tableau_internal_object_id__].[Orders_0A1B2C3D4E5F]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[__tableau_internal_object_id__].[Orders_0A1B2C3D4E5F]" derivation="Count" name="[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="SH Every Hour">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold At]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Sold At]" derivation="Hour" name="[hr:Sold At:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[hr:Sold At:ok]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+        <show-full-range>
+          <column>[federated.scale].[Sold At]</column>
+        </show-full-range>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="FI Context Members">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Area:nk]" context="true">
+            <groupfilter function="union" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate">
+              <groupfilter function="member" level="[none:Area:nk]" member="&quot;North&quot;" />
+              <groupfilter function="member" level="[none:Area:nk]" member="&quot;South&quot;" />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Area:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Channel:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="FI Member Range Text">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Client:nk]">
+            <groupfilter from="&quot;Product 00100&quot;" function="range" level="[none:Client:nk]" to="&quot;Product 00900&quot;" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate" />
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Client:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Client:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="FI Range Row">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Amount]" derivation="None" name="[none:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="quantitative" column="[federated.scale].[none:Amount:qk]" included-values="in-range">
+            <min>10</min>
+            <max>500.5</max>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Amount:qk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="FI Date Range">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Sold On]" derivation="None" name="[none:Sold On:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="quantitative" column="[federated.scale].[none:Sold On:qk]" included-values="in-range">
+            <min>#2021-03-01#</min>
+            <max>#2021-09-30#</max>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Sold On:qk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="FI Measure Shown">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Avg" name="[avg:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="quantitative" column="[federated.scale].[avg:Amount:qk]" included-values="in-range">
+            <min>2000</min>
+            <max>2600</max>
+          </filter>
+          <slices>
+            <column>[federated.scale].[avg:Amount:qk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[avg:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="FI Null Exclude">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Line]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Line]" derivation="None" name="[none:Line:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Line:nk]">
+            <groupfilter function="except" user:ui-domain="database" user:ui-enumeration="exclusive" user:ui-marker="enumerate">
+              <groupfilter function="level-members" level="[none:Line:nk]" />
+              <groupfilter function="union">
+                <groupfilter function="member" level="[none:Line:nk]" member="%null%" />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Line:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Line:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="FI Month Day Year">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Sold On]" derivation="MDY" name="[md:Sold On:ok]" pivot="key" type="ordinal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[md:Sold On:ok]">
+            <groupfilter function="except" user:ui-domain="database" user:ui-enumeration="exclusive" user:ui-marker="enumerate">
+              <groupfilter function="level-members" level="[md:Sold On:ok]" />
+              <groupfilter function="union">
+                <groupfilter function="member" level="[md:Sold On:ok]" member="20211114" />
+                <groupfilter function="member" level="[md:Sold On:ok]" member="20211115" />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[md:Sold On:ok]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[md:Sold On:ok]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="LO Equal Grain">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Fixed Area" datatype="real" name="[Calc_LO_FixRegion]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area] : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_FixRegion]" derivation="Sum" name="[sum:Calc_LO_FixRegion:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_LO_FixRegion:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="LO Finer Grain">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Fixed Client" datatype="real" name="[Calc_LO_FixCustomer]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Client] : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_FixCustomer]" derivation="Avg" name="[avg:Calc_LO_FixCustomer:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[avg:Calc_LO_FixCustomer:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="LO Coarser Grain">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column caption="Fixed Area" datatype="real" name="[Calc_LO_FixRegion]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area] : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_FixRegion]" derivation="Sum" name="[sum:Calc_LO_FixRegion:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[none:Channel:nk])</rows>
+        <cols>[federated.scale].[sum:Calc_LO_FixRegion:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="LO Overlapping Grain">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Line]" role="dimension" type="nominal" />
+            <column caption="Fixed Area Channel" datatype="real" name="[Calc_LO_FixRegionSegment]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area], [Channel] : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Line]" derivation="None" name="[none:Line:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_FixRegionSegment]" derivation="Avg" name="[avg:Calc_LO_FixRegionSegment:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[none:Line:nk])</rows>
+        <cols>[federated.scale].[avg:Calc_LO_FixRegionSegment:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="LO Fixed Context Filter">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column caption="Fixed Area" datatype="real" name="[Calc_LO_FixRegion]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area] : SUM([Amount])}" />
+            </column>
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_FixRegion]" derivation="Sum" name="[sum:Calc_LO_FixRegion:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Area:nk]" context="true">
+            <groupfilter function="member" level="[none:Area:nk]" member="&quot;North&quot;" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate" />
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Area:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Channel:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_LO_FixRegion:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="LO Include Filter On Included">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Include Client" datatype="real" name="[Calc_LO_IncCustomer]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{INCLUDE [Client] : SUM([Amount])}" />
+            </column>
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_IncCustomer]" derivation="Avg" name="[avg:Calc_LO_IncCustomer:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Client:nk]">
+            <groupfilter function="union" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate">
+              <groupfilter function="member" level="[none:Client:nk]" member="&quot;Product 00001&quot;" />
+              <groupfilter function="member" level="[none:Client:nk]" member="&quot;Product 00002&quot;" />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Client:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[avg:Calc_LO_IncCustomer:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="LO Exclude Filter On Excluded">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column caption="Exclude Channel" datatype="real" name="[Calc_LO_ExcSegment]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{EXCLUDE [Channel] : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Channel]" derivation="None" name="[none:Channel:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_LO_ExcSegment]" derivation="Attribute" name="[attr:Calc_LO_ExcSegment:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Channel:nk]">
+            <groupfilter function="union" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate">
+              <groupfilter function="member" level="[none:Channel:nk]" member="&quot;Retail&quot;" />
+              <groupfilter function="member" level="[none:Channel:nk]" member="&quot;Wholesale&quot;" />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Channel:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>([federated.scale].[none:Area:nk] / [federated.scale].[none:Channel:nk])</rows>
+        <cols>[federated.scale].[attr:Calc_LO_ExcSegment:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Latest">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Latest Amount" datatype="real" name="[Calc_PL_Latest]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="IF [Sold On] = {MAX([Sold On])} THEN [Amount] END" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_Latest]" derivation="Sum" name="[sum:Calc_PL_Latest:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_Latest:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="PL Latest Context Filter">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Latest Amount" datatype="real" name="[Calc_PL_Latest]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="IF [Sold On] = {MAX([Sold On])} THEN [Amount] END" />
+            </column>
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_Latest]" derivation="Sum" name="[sum:Calc_PL_Latest:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Area:nk]" context="true">
+            <groupfilter function="member" level="[none:Area:nk]" member="&quot;North&quot;" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate" />
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Area:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Client:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_Latest:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Above Area Average">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Above Area Average" datatype="real" name="[Calc_PL_AboveArea]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="IF [Amount] &gt; {FIXED [Area] : AVG([Amount])} THEN [Amount] END" />
+            </column>
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_AboveArea]" derivation="Sum" name="[sum:Calc_PL_AboveArea:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Client:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_AboveArea:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Year Amount">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Year Amount" datatype="real" name="[Calc_PL_ByYear]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_ByYear]" derivation="Sum" name="[sum:Calc_PL_ByYear:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_ByYear:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Share Of Year">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Share Of Year" datatype="real" name="[Calc_PL_ShareOfYear]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="[Amount] / {FIXED DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_ShareOfYear]" derivation="Sum" name="[sum:Calc_PL_ShareOfYear:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_ShareOfYear:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Ratio To Total">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Ratio To Total" datatype="real" name="[Calc_PL_Ratio]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM([Amount]) / MIN({SUM([Amount])})" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_Ratio]" derivation="User" name="[usr:Calc_PL_Ratio:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[usr:Calc_PL_Ratio:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Include Year">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Include Year" datatype="real" name="[Calc_PL_IncludeExpr]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{INCLUDE DATETRUNC('year', [Sold On]) : SUM([Amount])}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_IncludeExpr]" derivation="Sum" name="[sum:Calc_PL_IncludeExpr:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_IncludeExpr:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PL Nested Average">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Place" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Nested Average" datatype="real" name="[Calc_PL_Nested]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area] : AVG({FIXED [Client] : SUM([Amount])})}" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PL_Nested]" derivation="Sum" name="[sum:Calc_PL_Nested:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PL_Nested:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="PA Parameter Filter">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Year" datatype="integer" name="[Parameter PA1]" param-domain-type="list" role="measure" type="quantitative" value="2023">
+              <calculation class="tableau" formula="2023" />
+              <members>
+                <member value="2022" />
+                <member value="2023" />
+                <member value="2024" />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column caption="Year And Units" datatype="boolean" name="[Calc_PA_YearFilter]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="YEAR([Sold On]) = [Parameters].[Parameter PA1] AND [Units] &gt; [Parameters].[Parameter PA1] - 2020" />
+            </column>
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="integer" name="[Units]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Calc_PA_YearFilter]" derivation="None" name="[none:Calc_PA_YearFilter:nk]" pivot="key" type="nominal" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Calc_PA_YearFilter:nk]">
+            <groupfilter function="member" level="[none:Calc_PA_YearFilter:nk]" member="true" user:ui-domain="database" user:ui-enumeration="inclusive" user:ui-marker="enumerate" />
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Calc_PA_YearFilter:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="PA Top N Parameter">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Top N" datatype="integer" name="[Parameter PA5]" param-domain-type="range" role="measure" type="quantitative" value="5">
+              <calculation class="tableau" formula="5" />
+              <range granularity="1" max="20" min="1" />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <filter class="categorical" column="[federated.scale].[none:Area:nk]">
+            <groupfilter count="[Parameters].[Parameter PA5]" end="top" function="end" units="records" user:ui-marker="end" user:ui-top-by-field="true">
+              <groupfilter direction="DESC" expression="SUM([Amount])" function="order" user:ui-marker="order">
+                <groupfilter function="level-members" level="[none:Area:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.scale].[none:Area:nk]</column>
+          </slices>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Parameter In Fixed">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Year" datatype="integer" name="[Parameter PA1]" param-domain-type="list" role="measure" type="quantitative" value="2023">
+              <calculation class="tableau" formula="2023" />
+              <members>
+                <member value="2022" />
+                <member value="2023" />
+                <member value="2024" />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Fixed Year Amount" datatype="real" name="[Calc_PA_FixedYear]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="{FIXED [Area] : SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] THEN [Amount] END)}" />
+            </column>
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PA_FixedYear]" derivation="Sum" name="[sum:Calc_PA_FixedYear:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[sum:Calc_PA_FixedYear:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Conditioned Aggregate">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Year" datatype="integer" name="[Parameter PA1]" param-domain-type="list" role="measure" type="quantitative" value="2023">
+              <calculation class="tableau" formula="2023" />
+              <members>
+                <member value="2022" />
+                <member value="2023" />
+                <member value="2024" />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column aggregation="Sum" datatype="integer" name="[Units]" role="measure" type="quantitative" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column caption="Conditioned Amount" datatype="real" name="[Calc_PA_CondAmount]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM(IF YEAR([Sold On]) = [Parameters].[Parameter PA1] AND [Units] &gt; 2 THEN [Amount] END)" />
+            </column>
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PA_CondAmount]" derivation="User" name="[usr:Calc_PA_CondAmount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[usr:Calc_PA_CondAmount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Computed Dimension">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Client" datatype="string" name="[Parameter PA10]" param-domain-type="any" role="measure" type="nominal" value="&quot;q\&quot;z]'); EVALUATE {2} --&#10;y&quot;">
+              <calculation class="tableau" formula="&quot;q&quot;&quot;z]'); EVALUATE {2} --&#10;y&quot;" />
+            </column>
+            <column caption="Big Range" datatype="integer" name="[Parameter PA9]" param-domain-type="range" role="measure" type="quantitative" value="10">
+              <calculation class="tableau" formula="10" />
+              <range granularity="1" max="100" min="1" />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Client Area" datatype="string" name="[Calc_PA_ClientArea]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="IF [Client] = [Parameters].[Parameter PA10] THEN [Area] END" />
+            </column>
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Calc_PA_ClientArea]" derivation="None" name="[none:Calc_PA_ClientArea:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Calc_PA_ClientArea:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Year Dimension">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Year" datatype="integer" name="[Parameter PA1]" param-domain-type="list" role="measure" type="quantitative" value="2023">
+              <calculation class="tableau" formula="2023" />
+              <members>
+                <member value="2022" />
+                <member value="2023" />
+                <member value="2024" />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Is Picked Year" datatype="boolean" name="[Calc_PA_IsYear]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="YEAR([Sold On]) = [Parameters].[Parameter PA1]" />
+            </column>
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column datatype="date" name="[Sold On]" role="dimension" type="ordinal" />
+            <column-instance column="[Calc_PA_IsYear]" derivation="None" name="[none:Calc_PA_IsYear:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Calc_PA_IsYear:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Switch Field">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Breakdown" datatype="string" name="[Parameter PA2]" param-domain-type="list" role="measure" type="nominal" value="&quot;Channel&quot;">
+              <calculation class="tableau" formula="&quot;Channel&quot;" />
+              <members>
+                <member value="&quot;Area&quot;" />
+                <member value="&quot;Channel&quot;" />
+                <member value="&quot;Client&quot;" />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Breakdown Field" datatype="string" name="[Calc_PA_Switch]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="CASE [Parameters].[Parameter PA2] WHEN &quot;Area&quot; THEN [Area] WHEN &quot;Channel&quot; THEN [Channel] ELSE [Client] END" />
+            </column>
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Channel]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Client]" role="dimension" type="nominal" />
+            <column-instance column="[Calc_PA_Switch]" derivation="None" name="[none:Calc_PA_Switch:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Calc_PA_Switch:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Large Domain Dimension">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Big Range" datatype="integer" name="[Parameter PA9]" param-domain-type="range" role="measure" type="quantitative" value="10">
+              <calculation class="tableau" formula="10" />
+              <range granularity="1" max="100" min="1" />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Above Big Range" datatype="boolean" name="[Calc_PA_BigRange]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="[Units] &gt; [Parameters].[Parameter PA9]" />
+            </column>
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column aggregation="Sum" datatype="integer" name="[Units]" role="measure" type="quantitative" />
+            <column-instance column="[Calc_PA_BigRange]" derivation="None" name="[none:Calc_PA_BigRange:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Calc_PA_BigRange:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="PA Literal In Aggregate">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Factor" datatype="real" name="[Parameter PA3]" param-domain-type="any" role="measure" type="quantitative" value="1.5">
+              <calculation class="tableau" formula="1.5" />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column caption="Scaled Amount" datatype="real" name="[Calc_PA_Scaled]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM([Amount]) * [Parameters].[Parameter PA3]" />
+            </column>
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Calc_PA_Scaled]" derivation="User" name="[usr:Calc_PA_Scaled:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Area:nk]</rows>
+        <cols>[federated.scale].[usr:Calc_PA_Scaled:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="MO Constants">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Store" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="One" datatype="integer" name="[Calc_MO_One]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="MIN(1)" />
+            </column>
+            <column caption="Half" datatype="real" name="[Calc_MO_Half]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="AVG(1) / 2" />
+            </column>
+            <column-instance column="[Calc_MO_Half]" derivation="User" name="[usr:Calc_MO_Half:qk]" pivot="key" type="quantitative" />
+            <column-instance column="[Calc_MO_One]" derivation="User" name="[usr:Calc_MO_One:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Line" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[usr:Calc_MO_One:qk]</rows>
+        <cols>[federated.scale].[usr:Calc_MO_Half:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="MO Counted Constant">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Store" name="federated.scale" />
+          </datasources>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Counted" datatype="integer" name="[Calc_MO_Counted]" role="measure" type="quantitative">
+              <calculation class="tableau" formula="SUM(1)" />
+            </column>
+            <column-instance column="[Calc_MO_Counted]" derivation="User" name="[usr:Calc_MO_Counted:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[usr:Calc_MO_Counted:qk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name="SC Computed Dimension Customer">
+      <table>
+        <view>
+          <datasources>
+            <datasource caption="Shop" name="federated.scale" />
+            <datasource name="Parameters" />
+          </datasources>
+          <datasource-dependencies datasource="Parameters">
+            <column caption="Pick Customer" datatype="string" name="[Parameter PA10]" param-domain-type="any" role="measure" type="nominal" value="&quot;q\&quot;z]'); EVALUATE {2} --&#10;y&quot;">
+              <calculation class="tableau" formula="&quot;q&quot;&quot;z]'); EVALUATE {2} --&#10;y&quot;" />
+            </column>
+            <column caption="Big Range" datatype="integer" name="[Parameter PA9]" param-domain-type="range" role="measure" type="quantitative" value="10">
+              <calculation class="tableau" formula="10" />
+              <range granularity="1" max="100" min="1" />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource="federated.scale">
+            <column caption="Customer Area" datatype="string" name="[Calc_PA_CustomerArea]" role="dimension" type="nominal">
+              <calculation class="tableau" formula="IF [Customer] = [Parameters].[Parameter PA10] THEN [Area] END" />
+            </column>
+            <column datatype="string" name="[Customer]" role="dimension" type="nominal" />
+            <column datatype="string" name="[Area]" role="dimension" type="nominal" />
+            <column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" />
+            <column-instance column="[Calc_PA_CustomerArea]" derivation="None" name="[none:Calc_PA_CustomerArea:nk]" pivot="key" type="nominal" />
+            <column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" />
+          </datasource-dependencies>
+          <aggregation value="true" />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value="auto" />
+            </view>
+            <mark class="Bar" />
+          </pane>
+        </panes>
+        <rows>[federated.scale].[none:Calc_PA_CustomerArea:nk]</rows>
+        <cols>[federated.scale].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name="SC Distinct Area"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column-instance column="[Area]" derivation="CountD" name="[ctd:Area:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows /><cols>[federated.scale].[ctd:Area:qk]</cols></table></worksheet>
+    <worksheet name="SC Distinct Client"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Client]" role="dimension" type="nominal" /><column-instance column="[Client]" derivation="CountD" name="[ctd:Client:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows /><cols>[federated.scale].[ctd:Client:qk]</cols></table></worksheet>
+    <worksheet name="SC Distinct Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column-instance column="[Customer]" derivation="CountD" name="[ctd:Customer:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows /><cols>[federated.scale].[ctd:Customer:qk]</cols></table></worksheet>
+    <worksheet name="SC By Line"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Line]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Line]" derivation="None" name="[none:Line:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Line:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC By Client"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Client]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Client:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC By Month"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="date" name="[Sold On]" role="dimension" type="ordinal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Sold On]" derivation="Month-Trunc" name="[tmn:Sold On:ok]" pivot="key" type="ordinal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[tmn:Sold On:ok]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC By Year Area"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="date" name="[Sold On]" role="dimension" type="ordinal" /><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Sold On]" derivation="Year" name="[yr:Sold On:ok]" pivot="key" type="ordinal" /><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[yr:Sold On:ok] / [federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC Returned Dimension"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="boolean" name="[Returned]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Returned]" derivation="None" name="[none:Returned:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Returned:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC Returned Min"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column caption="Calc_SC_MinReturned" datatype="boolean" name="[Calc_SC_MinReturned]" role="measure" type="nominal"><calculation class="tableau" formula="MIN([Returned])" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_MinReturned]" derivation="User" name="[usr:Calc_SC_MinReturned:nk]" pivot="key" type="nominal" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_MinReturned:nk]</cols></table></worksheet>
+    <worksheet name="SC Returned Max"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column caption="Calc_SC_MaxReturned" datatype="boolean" name="[Calc_SC_MaxReturned]" role="measure" type="nominal"><calculation class="tableau" formula="MAX([Returned])" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_MaxReturned]" derivation="User" name="[usr:Calc_SC_MaxReturned:nk]" pivot="key" type="nominal" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_MaxReturned:nk]</cols></table></worksheet>
+    <worksheet name="SC Returned Attr"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column caption="Calc_SC_AttrReturned" datatype="boolean" name="[Calc_SC_AttrReturned]" role="measure" type="nominal"><calculation class="tableau" formula="ATTR([Returned])" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_AttrReturned]" derivation="User" name="[usr:Calc_SC_AttrReturned:nk]" pivot="key" type="nominal" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_AttrReturned:nk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Area"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Area" datatype="string" name="[Parameter SC1]" param-domain-type="any" role="measure" type="nominal" value="&quot;North&quot;"><calculation class="tableau" formula="&quot;North&quot;" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualArea" datatype="real" name="[Calc_SC_EqualArea]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Area] = [Parameters].[Parameter SC1] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualArea]" derivation="User" name="[usr:Calc_SC_EqualArea:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualArea:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Client"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Client" datatype="string" name="[Parameter SC2]" param-domain-type="any" role="measure" type="nominal" value="&quot;Product 00042&quot;"><calculation class="tableau" formula="&quot;Product 00042&quot;" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Client]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualClient" datatype="real" name="[Calc_SC_EqualClient]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Client] = [Parameters].[Parameter SC2] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualClient]" derivation="User" name="[usr:Calc_SC_EqualClient:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualClient:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Customer" datatype="string" name="[Parameter SC3]" param-domain-type="any" role="measure" type="nominal" value="&quot;C00001234&quot;"><calculation class="tableau" formula="&quot;C00001234&quot;" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualCustomer" datatype="real" name="[Calc_SC_EqualCustomer]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer] = [Parameters].[Parameter SC3] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualCustomer]" derivation="User" name="[usr:Calc_SC_EqualCustomer:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualCustomer:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Units"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Units" datatype="integer" name="[Parameter SC4]" param-domain-type="any" role="measure" type="quantitative" value="42"><calculation class="tableau" formula="42" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Units]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualUnits" datatype="real" name="[Calc_SC_EqualUnits]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Units] = [Parameters].[Parameter SC4] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualUnits]" derivation="User" name="[usr:Calc_SC_EqualUnits:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualUnits:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Below Units"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Units" datatype="integer" name="[Parameter SC4]" param-domain-type="any" role="measure" type="quantitative" value="42"><calculation class="tableau" formula="42" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Units]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_BelowUnits" datatype="real" name="[Calc_SC_BelowUnits]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Units] &lt; [Parameters].[Parameter SC4] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_BelowUnits]" derivation="User" name="[usr:Calc_SC_BelowUnits:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_BelowUnits:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Date Key"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Date Key" datatype="integer" name="[Parameter SC5]" param-domain-type="any" role="measure" type="quantitative" value="20200615"><calculation class="tableau" formula="20200615" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Date Key]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualDateKey" datatype="real" name="[Calc_SC_EqualDateKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Date Key] = [Parameters].[Parameter SC5] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualDateKey]" derivation="User" name="[usr:Calc_SC_EqualDateKey:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualDateKey:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Below Date Key"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Date Key" datatype="integer" name="[Parameter SC5]" param-domain-type="any" role="measure" type="quantitative" value="20200615"><calculation class="tableau" formula="20200615" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Date Key]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_BelowDateKey" datatype="real" name="[Calc_SC_BelowDateKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Date Key] &lt; [Parameters].[Parameter SC5] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_BelowDateKey]" derivation="User" name="[usr:Calc_SC_BelowDateKey:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_BelowDateKey:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Equal Customer Key"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Customer Key" datatype="integer" name="[Parameter SC6]" param-domain-type="any" role="measure" type="quantitative" value="1234"><calculation class="tableau" formula="1234" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Customer Key]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_EqualCustomerKey" datatype="real" name="[Calc_SC_EqualCustomerKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer Key] = [Parameters].[Parameter SC6] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_EqualCustomerKey]" derivation="User" name="[usr:Calc_SC_EqualCustomerKey:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_EqualCustomerKey:qk]</cols></table></worksheet>
+    <worksheet name="SC Parameter Below Customer Key"><table><view><datasources><datasource caption="Scale" name="federated.scale" /><datasource name="Parameters" /></datasources><datasource-dependencies datasource="Parameters"><column caption="Pick Customer Key" datatype="integer" name="[Parameter SC6]" param-domain-type="any" role="measure" type="quantitative" value="1234"><calculation class="tableau" formula="1234" /></column></datasource-dependencies><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="integer" name="[Customer Key]" role="measure" type="quantitative" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column caption="Calc_SC_BelowCustomerKey" datatype="real" name="[Calc_SC_BelowCustomerKey]" role="measure" type="quantitative"><calculation class="tableau" formula="SUM(IF [Customer Key] &lt; [Parameters].[Parameter SC6] THEN [Amount] END)" /></column><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Calc_SC_BelowCustomerKey]" derivation="User" name="[usr:Calc_SC_BelowCustomerKey:qk]" pivot="key" type="quantitative" /></datasource-dependencies><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[usr:Calc_SC_BelowCustomerKey:qk]</cols></table></worksheet>
+    <worksheet name='SC Across Relationship'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Related' name='federated.rel' />
+          </datasources>
+          <datasource-dependencies datasource='federated.rel'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Department]' role='dimension' type='nominal' />
+            <column-instance column='[Department]' derivation='None' name='[none:Department:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.rel].[none:Department:nk]</rows>
+        <cols>[federated.rel].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="SC Top Client"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Client]" role="dimension" type="nominal" /><column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Client]" derivation="None" name="[none:Client:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><filter class="categorical" column="[federated.scale].[none:Client:nk]"><groupfilter count="10" end="top" function="end" units="records" user:ui-marker="end" user:ui-top-by-field="true"><groupfilter direction="DESC" expression="SUM([Amount])" function="order" user:ui-marker="order"><groupfilter function="level-members" level="[none:Client:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" /></groupfilter></groupfilter></filter><slices><column>[federated.scale].[none:Client:nk]</column></slices><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Client:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet xmlns:user="http://www.tableausoftware.com/xml/user" name="SC Top Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column aggregation="Sum" datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Customer]" derivation="None" name="[none:Customer:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><filter class="categorical" column="[federated.scale].[none:Customer:nk]"><groupfilter count="10" end="top" function="end" units="records" user:ui-marker="end" user:ui-top-by-field="true"><groupfilter direction="DESC" expression="SUM([Amount])" function="order" user:ui-marker="order"><groupfilter function="level-members" level="[none:Customer:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" /></groupfilter></groupfilter></filter><slices><column>[federated.scale].[none:Customer:nk]</column></slices><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Customer:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC Domain Database Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Customer]" derivation="None" name="[none:Customer:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><filter class="categorical" column="[federated.scale].[none:Customer:nk]"><groupfilter function="level-members" level="[none:Customer:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" /></filter><slices><column>[federated.scale].[none:Customer:nk]</column></slices><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC Domain Rows Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Customer]" derivation="None" name="[none:Customer:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><filter class="categorical" column="[federated.scale].[none:Area:nk]"><groupfilter function="member" level="[none:Area:nk]" member="&quot;North&quot;" user:ui-domain="relevant" user:ui-enumeration="inclusive" user:ui-marker="enumerate" /></filter><filter class="categorical" column="[federated.scale].[none:Customer:nk]"><groupfilter function="level-members" level="[none:Customer:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" /></filter><slices><column>[federated.scale].[none:Area:nk]</column><column>[federated.scale].[none:Customer:nk]</column></slices><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Area:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+    <worksheet name="SC Domain Marks Customer"><table><view><datasources><datasource caption="Scale" name="federated.scale" /></datasources><datasource-dependencies datasource="federated.scale"><column datatype="string" name="[Area]" role="dimension" type="nominal" /><column datatype="string" name="[Customer]" role="dimension" type="nominal" /><column datatype="real" name="[Amount]" role="measure" type="quantitative" /><column-instance column="[Area]" derivation="None" name="[none:Area:nk]" pivot="key" type="nominal" /><column-instance column="[Customer]" derivation="None" name="[none:Customer:nk]" pivot="key" type="nominal" /><column-instance column="[Amount]" derivation="Sum" name="[sum:Amount:qk]" pivot="key" type="quantitative" /></datasource-dependencies><filter class="categorical" column="[federated.scale].[none:Customer:nk]"><groupfilter function="level-members" level="[none:Customer:nk]" user:ui-enumeration="all" user:ui-marker="enumerate" /></filter><filter class="quantitative" column="[federated.scale].[sum:Amount:qk]" included-values="in-range"><min>100</min></filter><slices><column>[federated.scale].[none:Customer:nk]</column></slices><aggregation value="true" /></view><style /><panes><pane><view><breakdown value="auto" /></view><mark class="Bar" /></pane></panes><rows>[federated.scale].[none:Customer:nk]</rows><cols>[federated.scale].[sum:Amount:qk]</cols></table></worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='1282' id='2' name='TC Share Down' w='100000' x='0' y='0' />
+          <zone h='1282' id='3' name='TC Index Down' w='100000' x='0' y='1282' />
+          <zone h='1282' id='4' name='TC Running Average Down' w='100000' x='0' y='2564' />
+          <zone h='1282' id='5' name='TC Moving Sum Down' w='100000' x='0' y='3846' />
+          <zone h='1282' id='6' name='TC Change Down' w='100000' x='0' y='5128' />
+          <zone h='1282' id='7' name='TC Rank By Area' w='100000' x='0' y='6410' />
+          <zone h='1282' id='8' name='TC Share Of Total' w='100000' x='0' y='7692' />
+          <zone h='1282' id='9' name='TC Running Sum Quick' w='100000' x='0' y='8974' />
+          <zone h='1282' id='10' name='TC Window Average Within Area' w='100000' x='0' y='10256' />
+          <zone h='1282' id='11' name='GR Layer Copies' w='100000' x='0' y='11538' />
+          <zone h='1282' id='12' name='GR Grains Measure Filter' w='100000' x='0' y='12820' />
+          <zone h='1282' id='13' name='GR Grains Running Sum' w='100000' x='0' y='14102' />
+          <zone h='1282' id='14' name='GR Grains Percent Of Total' w='100000' x='0' y='15384' />
+          <zone h='1282' id='15' name='GR Grains Date Padded' w='100000' x='0' y='16666' />
+          <zone h='1282' id='16' name='GR Grains Boolean Padded' w='100000' x='0' y='17948' />
+          <zone h='1282' id='17' name='GR Grains Boolean Measure' w='100000' x='0' y='19230' />
+          <zone h='1282' id='18' name='GR Grand Totals' w='100000' x='0' y='20512' />
+          <zone h='1282' id='19' name='GR Subtotals' w='100000' x='0' y='21794' />
+          <zone h='1282' id='20' name='SH Measures Side By Side' w='100000' x='0' y='23076' />
+          <zone h='1282' id='21' name='SH Two Grains' w='100000' x='0' y='24358' />
+          <zone h='1282' id='22' name='SH Same Grain Panes' w='100000' x='0' y='25640' />
+          <zone h='1282' id='23' name='SH Row Count' w='100000' x='0' y='26922' />
+          <zone h='1282' id='24' name='SH Every Hour' w='100000' x='0' y='28204' />
+          <zone h='1282' id='25' name='FI Context Members' w='100000' x='0' y='29486' />
+          <zone h='1282' id='26' name='FI Member Range Text' w='100000' x='0' y='30768' />
+          <zone h='1282' id='27' name='FI Range Row' w='100000' x='0' y='32050' />
+          <zone h='1282' id='28' name='FI Date Range' w='100000' x='0' y='33332' />
+          <zone h='1282' id='29' name='FI Measure Shown' w='100000' x='0' y='34614' />
+          <zone h='1282' id='30' name='FI Null Exclude' w='100000' x='0' y='35896' />
+          <zone h='1282' id='31' name='FI Month Day Year' w='100000' x='0' y='37178' />
+          <zone h='1282' id='32' name='LO Equal Grain' w='100000' x='0' y='38460' />
+          <zone h='1282' id='33' name='LO Finer Grain' w='100000' x='0' y='39742' />
+          <zone h='1282' id='34' name='LO Coarser Grain' w='100000' x='0' y='41024' />
+          <zone h='1282' id='35' name='LO Overlapping Grain' w='100000' x='0' y='42306' />
+          <zone h='1282' id='36' name='LO Fixed Context Filter' w='100000' x='0' y='43588' />
+          <zone h='1282' id='37' name='LO Include Filter On Included' w='100000' x='0' y='44870' />
+          <zone h='1282' id='38' name='LO Exclude Filter On Excluded' w='100000' x='0' y='46152' />
+          <zone h='1282' id='39' name='PL Latest' w='100000' x='0' y='47434' />
+          <zone h='1282' id='40' name='PL Latest Context Filter' w='100000' x='0' y='48716' />
+          <zone h='1282' id='41' name='PL Above Area Average' w='100000' x='0' y='49998' />
+          <zone h='1282' id='42' name='PL Year Amount' w='100000' x='0' y='51280' />
+          <zone h='1282' id='43' name='PL Share Of Year' w='100000' x='0' y='52562' />
+          <zone h='1282' id='44' name='PL Ratio To Total' w='100000' x='0' y='53844' />
+          <zone h='1282' id='45' name='PL Include Year' w='100000' x='0' y='55126' />
+          <zone h='1282' id='46' name='PL Nested Average' w='100000' x='0' y='56408' />
+          <zone h='1282' id='47' name='PA Parameter Filter' w='100000' x='0' y='57690' />
+          <zone h='1282' id='48' name='PA Top N Parameter' w='100000' x='0' y='58972' />
+          <zone h='1282' id='49' name='PA Parameter In Fixed' w='100000' x='0' y='60254' />
+          <zone h='1282' id='50' name='PA Conditioned Aggregate' w='100000' x='0' y='61536' />
+          <zone h='1282' id='51' name='PA Computed Dimension' w='100000' x='0' y='62818' />
+          <zone h='1282' id='52' name='PA Year Dimension' w='100000' x='0' y='64100' />
+          <zone h='1282' id='53' name='PA Switch Field' w='100000' x='0' y='65382' />
+          <zone h='1282' id='54' name='PA Large Domain Dimension' w='100000' x='0' y='66664' />
+          <zone h='1282' id='55' name='PA Literal In Aggregate' w='100000' x='0' y='67946' />
+          <zone h='1282' id='56' name='MO Constants' w='100000' x='0' y='69228' />
+          <zone h='1282' id='57' name='MO Counted Constant' w='100000' x='0' y='70510' />
+          <zone h='1282' id='58' name='SC Computed Dimension Customer' w='100000' x='0' y='71792' />
+          <zone h='1282' id='59' name='SC Distinct Area' w='100000' x='0' y='73074' />
+          <zone h='1282' id='60' name='SC Distinct Client' w='100000' x='0' y='74356' />
+          <zone h='1282' id='61' name='SC Distinct Customer' w='100000' x='0' y='75638' />
+          <zone h='1282' id='62' name='SC By Line' w='100000' x='0' y='76920' />
+          <zone h='1282' id='63' name='SC By Client' w='100000' x='0' y='78202' />
+          <zone h='1282' id='64' name='SC By Month' w='100000' x='0' y='79484' />
+          <zone h='1282' id='65' name='SC By Year Area' w='100000' x='0' y='80766' />
+          <zone h='1282' id='66' name='SC Returned Dimension' w='100000' x='0' y='82048' />
+          <zone h='1282' id='67' name='SC Returned Min' w='100000' x='0' y='83330' />
+          <zone h='1282' id='68' name='SC Returned Max' w='100000' x='0' y='84612' />
+          <zone h='1282' id='69' name='SC Returned Attr' w='100000' x='0' y='85894' />
+          <zone h='1282' id='70' name='SC Parameter Equal Area' w='100000' x='0' y='87176' />
+          <zone h='1282' id='71' name='SC Parameter Equal Client' w='100000' x='0' y='88458' />
+          <zone h='1282' id='72' name='SC Parameter Equal Customer' w='100000' x='0' y='89740' />
+          <zone h='1282' id='73' name='SC Parameter Equal Units' w='100000' x='0' y='91022' />
+          <zone h='1282' id='74' name='SC Parameter Below Units' w='100000' x='0' y='92304' />
+          <zone h='1282' id='75' name='SC Parameter Equal Date Key' w='100000' x='0' y='93586' />
+          <zone h='1282' id='76' name='SC Parameter Below Date Key' w='100000' x='0' y='94868' />
+          <zone h='1282' id='77' name='SC Parameter Equal Customer Key' w='100000' x='0' y='96150' />
+          <zone h='1282' id='78' name='SC Parameter Below Customer Key' w='100000' x='0' y='97432' />
+          <zone h='1282' id='79' name='SC Across Relationship' w='100000' x='0' y='98714' />
+          <zone h='1282' id='80' name='SC Top Client' w='100000' x='0' y='99996' />
+          <zone h='1282' id='81' name='SC Top Customer' w='100000' x='0' y='101278' />
+          <zone h='1282' id='82' name='SC Domain Database Customer' w='100000' x='0' y='102560' />
+          <zone h='1282' id='83' name='SC Domain Rows Customer' w='100000' x='0' y='103842' />
+          <zone h='1282' id='84' name='SC Domain Marks Customer' w='100000' x='0' y='105124' />
+          <zone h='1282' id='85' mode='checkdropdown' name='SC Domain Database Customer' param='[federated.scale].[none:Customer:nk]' type-v2='filter' values='database' w='100000' x='0' y='106406' />
+          <zone h='1282' id='86' mode='checkdropdown' name='SC Domain Rows Customer' param='[federated.scale].[none:Customer:nk]' type-v2='filter' values='relevant' w='100000' x='0' y='107688' />
+          <zone h='1282' id='87' mode='checkdropdown' name='SC Domain Marks Customer' param='[federated.scale].[none:Customer:nk]' type-v2='filter' values='relevant' w='100000' x='0' y='108970' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='TC Share Down' />
+    <window class='worksheet' hidden='true' name='TC Index Down' />
+    <window class='worksheet' hidden='true' name='TC Running Average Down' />
+    <window class='worksheet' hidden='true' name='TC Moving Sum Down' />
+    <window class='worksheet' hidden='true' name='TC Change Down' />
+    <window class='worksheet' hidden='true' name='TC Rank By Area' />
+    <window class='worksheet' hidden='true' name='TC Share Of Total' />
+    <window class='worksheet' hidden='true' name='TC Running Sum Quick' />
+    <window class='worksheet' hidden='true' name='TC Window Average Within Area' />
+    <window class='worksheet' hidden='true' name='GR Layer Copies' />
+    <window class='worksheet' hidden='true' name='GR Grains Measure Filter' />
+    <window class='worksheet' hidden='true' name='GR Grains Running Sum' />
+    <window class='worksheet' hidden='true' name='GR Grains Percent Of Total' />
+    <window class='worksheet' hidden='true' name='GR Grains Date Padded' />
+    <window class='worksheet' hidden='true' name='GR Grains Boolean Padded' />
+    <window class='worksheet' hidden='true' name='GR Grains Boolean Measure' />
+    <window class='worksheet' hidden='true' name='GR Grand Totals' />
+    <window class='worksheet' hidden='true' name='GR Subtotals' />
+    <window class='worksheet' hidden='true' name='SH Measures Side By Side' />
+    <window class='worksheet' hidden='true' name='SH Two Grains' />
+    <window class='worksheet' hidden='true' name='SH Same Grain Panes' />
+    <window class='worksheet' hidden='true' name='SH Row Count' />
+    <window class='worksheet' hidden='true' name='SH Every Hour' />
+    <window class='worksheet' hidden='true' name='FI Context Members' />
+    <window class='worksheet' hidden='true' name='FI Member Range Text' />
+    <window class='worksheet' hidden='true' name='FI Range Row' />
+    <window class='worksheet' hidden='true' name='FI Date Range' />
+    <window class='worksheet' hidden='true' name='FI Measure Shown' />
+    <window class='worksheet' hidden='true' name='FI Null Exclude' />
+    <window class='worksheet' hidden='true' name='FI Month Day Year' />
+    <window class='worksheet' hidden='true' name='LO Equal Grain' />
+    <window class='worksheet' hidden='true' name='LO Finer Grain' />
+    <window class='worksheet' hidden='true' name='LO Coarser Grain' />
+    <window class='worksheet' hidden='true' name='LO Overlapping Grain' />
+    <window class='worksheet' hidden='true' name='LO Fixed Context Filter' />
+    <window class='worksheet' hidden='true' name='LO Include Filter On Included' />
+    <window class='worksheet' hidden='true' name='LO Exclude Filter On Excluded' />
+    <window class='worksheet' hidden='true' name='PL Latest' />
+    <window class='worksheet' hidden='true' name='PL Latest Context Filter' />
+    <window class='worksheet' hidden='true' name='PL Above Area Average' />
+    <window class='worksheet' hidden='true' name='PL Year Amount' />
+    <window class='worksheet' hidden='true' name='PL Share Of Year' />
+    <window class='worksheet' hidden='true' name='PL Ratio To Total' />
+    <window class='worksheet' hidden='true' name='PL Include Year' />
+    <window class='worksheet' hidden='true' name='PL Nested Average' />
+    <window class='worksheet' hidden='true' name='PA Parameter Filter' />
+    <window class='worksheet' hidden='true' name='PA Top N Parameter' />
+    <window class='worksheet' hidden='true' name='PA Parameter In Fixed' />
+    <window class='worksheet' hidden='true' name='PA Conditioned Aggregate' />
+    <window class='worksheet' hidden='true' name='PA Computed Dimension' />
+    <window class='worksheet' hidden='true' name='PA Year Dimension' />
+    <window class='worksheet' hidden='true' name='PA Switch Field' />
+    <window class='worksheet' hidden='true' name='PA Large Domain Dimension' />
+    <window class='worksheet' hidden='true' name='PA Literal In Aggregate' />
+    <window class='worksheet' hidden='true' name='MO Constants' />
+    <window class='worksheet' hidden='true' name='MO Counted Constant' />
+    <window class='worksheet' hidden='true' name='SC Computed Dimension Customer' />
+    <window class='worksheet' hidden='true' name='SC Distinct Area' />
+    <window class='worksheet' hidden='true' name='SC Distinct Client' />
+    <window class='worksheet' hidden='true' name='SC Distinct Customer' />
+    <window class='worksheet' hidden='true' name='SC By Line' />
+    <window class='worksheet' hidden='true' name='SC By Client' />
+    <window class='worksheet' hidden='true' name='SC By Month' />
+    <window class='worksheet' hidden='true' name='SC By Year Area' />
+    <window class='worksheet' hidden='true' name='SC Returned Dimension' />
+    <window class='worksheet' hidden='true' name='SC Returned Min' />
+    <window class='worksheet' hidden='true' name='SC Returned Max' />
+    <window class='worksheet' hidden='true' name='SC Returned Attr' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Area' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Client' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Customer' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Units' />
+    <window class='worksheet' hidden='true' name='SC Parameter Below Units' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Date Key' />
+    <window class='worksheet' hidden='true' name='SC Parameter Below Date Key' />
+    <window class='worksheet' hidden='true' name='SC Parameter Equal Customer Key' />
+    <window class='worksheet' hidden='true' name='SC Parameter Below Customer Key' />
+    <window class='worksheet' hidden='true' name='SC Across Relationship' />
+    <window class='worksheet' hidden='true' name='SC Top Client' />
+    <window class='worksheet' hidden='true' name='SC Top Customer' />
+    <window class='worksheet' hidden='true' name='SC Domain Database Customer' />
+    <window class='worksheet' hidden='true' name='SC Domain Rows Customer' />
+    <window class='worksheet' hidden='true' name='SC Domain Marks Customer' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

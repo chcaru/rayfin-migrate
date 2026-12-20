@@ -1,0 +1,4 @@
+// The same group-by without the existence column.
+EVALUATE
+    SUMMARIZECOLUMNS('Scale'[Client], "a", SUM('Scale'[Amount]))
+ORDER BY 'Scale'[Client]

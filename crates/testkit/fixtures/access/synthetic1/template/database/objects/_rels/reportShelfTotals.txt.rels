@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="reportShelfTotals_Metadata.xml" Type="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata" Target="properties/reportShelfTotals_Metadata.xml"/><Relationship Id="reportShelfTotals_Properties.axl" Type="http://schemas.microsoft.com/office/2007/relationships/ObjectProperties" Target="properties/reportShelfTotals_Properties.axl"/></Relationships>

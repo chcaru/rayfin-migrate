@@ -1,0 +1,25 @@
+DEFINE
+    MEASURE 'Orders'[SUM(Profit)] =
+        SUM('Orders'[Profit])
+    VAR __filter1 =
+        TREATAS({"Nowhere"}, 'Orders'[Region])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Orders'[Order Date (Year)],
+            'Orders'[Segment],
+            'Orders'[Region],
+            'Orders'[Order Date (Quarter)],
+            __filter1,
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [SUM(Profit)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Order Date (Year)", 'Orders'[Order Date (Year)],
+        "Segment", 'Orders'[Segment],
+        "Region", 'Orders'[Region],
+        "Order Date (Quarter)", 'Orders'[Order Date (Quarter)],
+        "SUM(Profit)", [@m1]
+    )
+ORDER BY [Order Date (Year)], [Segment], [Region], [Order Date (Quarter)]

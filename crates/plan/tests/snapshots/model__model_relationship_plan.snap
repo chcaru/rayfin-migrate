@@ -1,0 +1,626 @@
+---
+source: crates/plan/tests/model.rs
+expression: "(store, sheet(&plan, \"Across Tables\"))"
+---
+[
+  {
+    "datasource": "federated.store",
+    "tables": [
+      {
+        "name": "Sales",
+        "sourceTable": "sales_0a1b",
+        "deltaTable": "sales_0a1b_model",
+        "columns": [
+          {
+            "name": "Amount",
+            "deltaName": "amount",
+            "valueType": "real",
+            "definition": {
+              "kind": "copy",
+              "column": "amount"
+            },
+            "represents": [
+              "fld:federated.store/Amount"
+            ]
+          },
+          {
+            "name": "Product",
+            "deltaName": "product",
+            "valueType": "string",
+            "definition": {
+              "kind": "copy",
+              "column": "product"
+            },
+            "represents": [
+              "fld:federated.store/Product",
+              "inst:Product Set/federated.store/none:Product:nk"
+            ]
+          },
+          {
+            "name": "Zone",
+            "deltaName": "zone",
+            "valueType": "string",
+            "definition": {
+              "kind": "copy",
+              "column": "zone"
+            },
+            "represents": [
+              "fld:federated.store/Zone",
+              "inst:Fact Only/federated.store/none:Zone:nk"
+            ]
+          },
+          {
+            "name": "Kind In Set",
+            "deltaName": "kind_in_set",
+            "valueType": "boolean",
+            "definition": {
+              "kind": "derived",
+              "expr": {
+                "valueType": "boolean",
+                "nullable": false,
+                "node": {
+                  "kind": "if",
+                  "branches": [
+                    {
+                      "when": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "call",
+                          "function": {
+                            "name": "isNull"
+                          },
+                          "args": [
+                            {
+                              "valueType": "string",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "kind"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "then": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "valueType": "boolean",
+                    "nullable": false,
+                    "node": {
+                      "kind": "unary",
+                      "op": "not",
+                      "operand": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "call",
+                          "function": {
+                            "name": "inMembers"
+                          },
+                          "args": [
+                            {
+                              "valueType": "string",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "kind"
+                              }
+                            },
+                            {
+                              "valueType": "string",
+                              "nullable": false,
+                              "node": {
+                                "kind": "literal",
+                                "value": {
+                                  "kind": "string",
+                                  "value": "Alpha"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "represents": [
+              "fld:federated.store/Calc_KindIn",
+              "inst:Kind Sets/federated.store/none:Calc_KindIn:nk"
+            ]
+          },
+          {
+            "name": "Kind Label",
+            "deltaName": "kind_label",
+            "valueType": "string",
+            "definition": {
+              "kind": "derived",
+              "expr": {
+                "valueType": "string",
+                "nullable": false,
+                "node": {
+                  "kind": "if",
+                  "branches": [
+                    {
+                      "when": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "if",
+                          "branches": [
+                            {
+                              "when": {
+                                "valueType": "boolean",
+                                "nullable": false,
+                                "node": {
+                                  "kind": "call",
+                                  "function": {
+                                    "name": "isNull"
+                                  },
+                                  "args": [
+                                    {
+                                      "valueType": "string",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "kind"
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "then": {
+                                "valueType": "boolean",
+                                "nullable": false,
+                                "node": {
+                                  "kind": "literal",
+                                  "value": {
+                                    "kind": "boolean",
+                                    "value": false
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "otherwise": {
+                            "valueType": "boolean",
+                            "nullable": false,
+                            "node": {
+                              "kind": "unary",
+                              "op": "not",
+                              "operand": {
+                                "valueType": "boolean",
+                                "nullable": false,
+                                "node": {
+                                  "kind": "call",
+                                  "function": {
+                                    "name": "inMembers"
+                                  },
+                                  "args": [
+                                    {
+                                      "valueType": "string",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "kind"
+                                      }
+                                    },
+                                    {
+                                      "valueType": "string",
+                                      "nullable": false,
+                                      "node": {
+                                        "kind": "literal",
+                                        "value": {
+                                          "kind": "string",
+                                          "value": "Alpha"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "then": {
+                        "valueType": "string",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "string",
+                            "value": "in"
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "valueType": "string",
+                    "nullable": false,
+                    "node": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "string",
+                        "value": "out"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "represents": [
+              "fld:federated.store/Calc_KindCase",
+              "inst:Kind Sets/federated.store/none:Calc_KindCase:nk"
+            ]
+          },
+          {
+            "name": "Product Flag",
+            "deltaName": "product_flag",
+            "valueType": "boolean",
+            "definition": {
+              "kind": "derived",
+              "expr": {
+                "valueType": "boolean",
+                "nullable": false,
+                "node": {
+                  "kind": "if",
+                  "branches": [
+                    {
+                      "when": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "call",
+                          "function": {
+                            "name": "isNull"
+                          },
+                          "args": [
+                            {
+                              "valueType": "string",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "product"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "then": {
+                        "valueType": "boolean",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "boolean",
+                            "value": false
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "valueType": "boolean",
+                    "nullable": false,
+                    "node": {
+                      "kind": "call",
+                      "function": {
+                        "name": "inMembers"
+                      },
+                      "args": [
+                        {
+                          "valueType": "string",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "product"
+                          }
+                        },
+                        {
+                          "valueType": "string",
+                          "nullable": false,
+                          "node": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "string",
+                              "value": "Ink's"
+                            }
+                          }
+                        },
+                        {
+                          "valueType": "string",
+                          "nullable": false,
+                          "node": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "string",
+                              "value": "Pen"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "represents": [
+              "fld:federated.store/Calc_ProductFlag",
+              "inst:Product Set/federated.store/none:Calc_ProductFlag:nk"
+            ]
+          },
+          {
+            "name": "Staff Key",
+            "deltaName": "staff_key",
+            "valueType": "integer",
+            "definition": {
+              "kind": "key",
+              "column": "zone",
+              "table": "staff_2c3d",
+              "key": "zone"
+            }
+          },
+          {
+            "name": "True (constant)",
+            "deltaName": "true_constant",
+            "valueType": "boolean",
+            "definition": {
+              "kind": "derived",
+              "expr": {
+                "valueType": "boolean",
+                "nullable": false,
+                "node": {
+                  "kind": "literal",
+                  "value": {
+                    "kind": "boolean",
+                    "value": true
+                  }
+                }
+              }
+            },
+            "represents": [
+              "fld:federated.store/Calc_AllFlag",
+              "inst:Product Set/federated.store/none:Calc_AllFlag:nk"
+            ]
+          },
+          {
+            "name": "Zone Flag",
+            "deltaName": "zone_flag",
+            "valueType": "boolean",
+            "definition": {
+              "kind": "derived",
+              "expr": {
+                "valueType": "boolean",
+                "nullable": false,
+                "node": {
+                  "kind": "binary",
+                  "op": "eq",
+                  "left": {
+                    "valueType": "boolean",
+                    "nullable": false,
+                    "node": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "boolean",
+                        "value": false
+                      }
+                    }
+                  },
+                  "right": {
+                    "valueType": "boolean",
+                    "nullable": false,
+                    "node": {
+                      "kind": "literal",
+                      "value": {
+                        "kind": "boolean",
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "represents": [
+              "fld:federated.store/Calc_ZoneFlag",
+              "inst:Product Set/federated.store/none:Calc_ZoneFlag:nk"
+            ]
+          },
+          {
+            "name": "Kind",
+            "deltaName": "kind",
+            "valueType": "string",
+            "definition": {
+              "kind": "copy",
+              "column": "kind"
+            },
+            "represents": [
+              "fld:federated.store/Kind"
+            ],
+            "finishing": true
+          }
+        ]
+      },
+      {
+        "name": "Staff",
+        "sourceTable": "staff_2c3d",
+        "deltaTable": "staff_2c3d_model",
+        "columns": [
+          {
+            "name": "Manager",
+            "deltaName": "manager",
+            "valueType": "string",
+            "definition": {
+              "kind": "copy",
+              "column": "manager"
+            },
+            "represents": [
+              "fld:federated.store/Manager",
+              "inst:Across Tables/federated.store/none:Manager:nk",
+              "inst:Dimension Only/federated.store/none:Manager:nk"
+            ]
+          },
+          {
+            "name": "Staff Key",
+            "deltaName": "staff_key",
+            "valueType": "integer",
+            "definition": {
+              "kind": "key",
+              "column": "zone",
+              "table": "staff_2c3d",
+              "key": "zone"
+            }
+          },
+          {
+            "name": "Zone (Staff)",
+            "deltaName": "zone",
+            "valueType": "string",
+            "definition": {
+              "kind": "copy",
+              "column": "zone"
+            },
+            "represents": [
+              "fld:federated.store/Zone (Staff)"
+            ],
+            "finishing": true
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "from": {
+          "table": "Sales",
+          "column": "Staff Key"
+        },
+        "to": {
+          "table": "Staff",
+          "column": "Staff Key"
+        }
+      }
+    ]
+  },
+  {
+    "worksheet": "ws:Across Tables",
+    "name": "Across Tables",
+    "datasource": "federated.store",
+    "query": {
+      "table": "Sales",
+      "groupBy": [
+        {
+          "table": "Staff",
+          "column": "Manager"
+        }
+      ],
+      "measures": [
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Across Tables/federated.store/sum:Amount:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Amount"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "rowExistence": {
+        "rule": "rows",
+        "column": "@rows"
+      },
+      "result": [
+        {
+          "name": "Manager",
+          "instance": "inst:Across Tables/federated.store/none:Manager:nk",
+          "oracleField": "[federated.store].[none:Manager:nk]",
+          "valueType": "string",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            }
+          }
+        },
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Across Tables/federated.store/sum:Amount:qk",
+          "oracleField": "[federated.store].[sum:Amount:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Amount)"
+          }
+        }
+      ]
+    },
+    "module": {
+      "status": "complete",
+      "variants": [
+        {
+          "status": "served",
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Staff'[Manager],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Manager\", 'Staff'[Manager],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Manager]\n"
+              }
+            ]
+          },
+          "result": [
+            {
+              "name": "Manager",
+              "instance": "inst:Across Tables/federated.store/none:Manager:nk",
+              "oracleField": "[federated.store].[none:Manager:nk]",
+              "valueType": "string",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Staff",
+                  "column": "Manager"
+                }
+              }
+            },
+            {
+              "name": "SUM(Amount)",
+              "instance": "inst:Across Tables/federated.store/sum:Amount:qk",
+              "oracleField": "[federated.store].[sum:Amount:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Amount)"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

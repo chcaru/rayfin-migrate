@@ -1,0 +1,24 @@
+{
+  "name": "rayfin-migrate-packages",
+  "private": true,
+  "license": "MIT",
+  "description": "TypeScript workspace of rayfin-migrate: the component library used by generated apps, and example apps that use it.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "examples/*/packages/*"
+  ],
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:kit": "npm run build -w @rayfin-migrate/kit",
+    "pretest": "npm run build:kit",
+    "prelint": "npm run build:kit",
+    "pretypecheck": "npm run build:kit"
+  }
+}

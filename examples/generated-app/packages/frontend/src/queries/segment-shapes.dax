@@ -1,0 +1,22 @@
+DEFINE
+    MEASURE 'Orders'[SUM(Profit)] =
+        SUM('Orders'[Profit])
+    MEASURE 'Orders'[SUM(Sales)] =
+        SUM('Orders'[Sales])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Orders'[Segment],
+            'Orders'[Region],
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [SUM(Profit)],
+            "@m2", [SUM(Sales)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Segment", 'Orders'[Segment],
+        "Region", 'Orders'[Region],
+        "SUM(Profit)", [@m1],
+        "SUM(Sales)", [@m2]
+    )
+ORDER BY [Segment], [Region]

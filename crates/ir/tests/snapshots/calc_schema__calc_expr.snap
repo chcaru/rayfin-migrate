@@ -1,0 +1,1159 @@
+---
+source: crates/ir/tests/calc_schema.rs
+expression: "json_schema::<Expr>()"
+---
+{
+  "$defs": {
+    "BinaryExpr": {
+      "description": "A binary operation.",
+      "properties": {
+        "left": {
+          "$ref": "#",
+          "description": "The left operand."
+        },
+        "op": {
+          "$ref": "#/$defs/BinaryOp",
+          "description": "The operator."
+        },
+        "right": {
+          "$ref": "#",
+          "description": "The right operand."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from the start of the left operand to the end of the right."
+        }
+      },
+      "required": [
+        "span",
+        "op",
+        "left",
+        "right"
+      ],
+      "type": "object"
+    },
+    "BinaryOp": {
+      "description": "A binary operator. Operators with two spellings keep the one that was written; use\n[`BinaryOp::normalized`] to compare meaning.",
+      "oneOf": [
+        {
+          "const": "or",
+          "description": "`OR`.",
+          "type": "string"
+        },
+        {
+          "const": "and",
+          "description": "`AND`.",
+          "type": "string"
+        },
+        {
+          "const": "eq",
+          "description": "`=`.",
+          "type": "string"
+        },
+        {
+          "const": "eqEq",
+          "description": "`==`, a synonym of `=`.",
+          "type": "string"
+        },
+        {
+          "const": "ne",
+          "description": "`!=`.",
+          "type": "string"
+        },
+        {
+          "const": "ltGt",
+          "description": "`<>`, a synonym of `!=`.",
+          "type": "string"
+        },
+        {
+          "const": "lt",
+          "description": "`<`.",
+          "type": "string"
+        },
+        {
+          "const": "le",
+          "description": "`<=`.",
+          "type": "string"
+        },
+        {
+          "const": "gt",
+          "description": "`>`.",
+          "type": "string"
+        },
+        {
+          "const": "ge",
+          "description": "`>=`.",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "`+` (addition, string concatenation or date arithmetic).",
+          "type": "string"
+        },
+        {
+          "const": "sub",
+          "description": "`-`.",
+          "type": "string"
+        },
+        {
+          "const": "mul",
+          "description": "`*`.",
+          "type": "string"
+        },
+        {
+          "const": "div",
+          "description": "`/`.",
+          "type": "string"
+        },
+        {
+          "const": "mod",
+          "description": "`%` (modulo).",
+          "type": "string"
+        },
+        {
+          "const": "pow",
+          "description": "`^` (power).",
+          "type": "string"
+        }
+      ]
+    },
+    "BooleanLiteral": {
+      "description": "`TRUE` or `FALSE`.",
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        },
+        "value": {
+          "description": "The value.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "span",
+        "value"
+      ],
+      "type": "object"
+    },
+    "CallExpr": {
+      "description": "A function call.",
+      "properties": {
+        "args": {
+          "description": "The arguments.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": "array"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResolvedFunction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The entry of the function table that the name and argument count resolve to. Absent for\nnames that are not in the table; such names are never mapped to another function."
+        },
+        "name": {
+          "description": "The function name exactly as written (function names are case-insensitive).",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from the name to the closing parenthesis."
+        }
+      },
+      "required": [
+        "span",
+        "name",
+        "args"
+      ],
+      "type": "object"
+    },
+    "CaseArm": {
+      "description": "One `WHEN … THEN …` arm.",
+      "properties": {
+        "result": {
+          "$ref": "#",
+          "description": "The value when the test matches."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from `WHEN` to the end of the result."
+        },
+        "test": {
+          "$ref": "#/$defs/CaseTest",
+          "description": "What the subject is compared with."
+        }
+      },
+      "required": [
+        "span",
+        "test",
+        "result"
+      ],
+      "type": "object"
+    },
+    "CaseExpr": {
+      "description": "`CASE subject WHEN … THEN … [ELSE …] END`.",
+      "properties": {
+        "arms": {
+          "description": "The `WHEN` arms, in order.",
+          "items": {
+            "$ref": "#/$defs/CaseArm"
+          },
+          "type": "array"
+        },
+        "else": {
+          "anyOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The `ELSE` value."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from `CASE` to `END`."
+        },
+        "subject": {
+          "$ref": "#",
+          "description": "The value compared."
+        }
+      },
+      "required": [
+        "span",
+        "subject",
+        "arms"
+      ],
+      "type": "object"
+    },
+    "CaseTest": {
+      "description": "The test of a [`CaseArm`].",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "`WHEN value`: the subject equals the value.",
+          "properties": {
+            "value": {
+              "$ref": "#"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`WHEN IN …`: the subject is a member of the list or set.",
+          "properties": {
+            "in": {
+              "$ref": "#/$defs/InTarget"
+            }
+          },
+          "required": [
+            "in"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DateLiteral": {
+      "description": "A date or date-time literal.",
+      "properties": {
+        "raw": {
+          "description": "The literal exactly as written, including the `#` signs.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, including the `#` signs."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value, when the text has a locale-independent reading: ISO `YYYY-MM-DD` or an\nEnglish month name (`January 31, 2024`), optionally followed by a time. Absent for other\nforms, such as `#3/4/2024#`, whose meaning depends on the locale of the author."
+        }
+      },
+      "required": [
+        "span",
+        "raw"
+      ],
+      "type": "object"
+    },
+    "DateValue": {
+      "description": "A calendar date with an optional time of day, as read from a [`DateLiteral`].",
+      "properties": {
+        "day": {
+          "description": "Day of the month, 1-31.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "month": {
+          "description": "Month, 1-12.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeOfDay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Time of day, when the literal has one."
+        },
+        "year": {
+          "description": "Year.",
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "year",
+        "month",
+        "day"
+      ],
+      "type": "object"
+    },
+    "FieldRef": {
+      "description": "A reference to a field of the calculation's data source.",
+      "properties": {
+        "bare": {
+          "description": "Whether the reference was written as a bare identifier, without brackets.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The field name, without brackets and with `]]` decoded to `]`.",
+          "type": "string"
+        },
+        "raw": {
+          "description": "The reference exactly as written: `[Sales]`, `[a]]b]` or `Sales`.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        }
+      },
+      "required": [
+        "span",
+        "raw",
+        "name"
+      ],
+      "type": "object"
+    },
+    "FunctionCategory": {
+      "description": "The category of a function in Tableau's function reference.",
+      "oneOf": [
+        {
+          "const": "aggregate",
+          "description": "Aggregates rows: `SUM`, `COUNTD`, `ATTR`, …",
+          "type": "string"
+        },
+        {
+          "const": "tableCalculation",
+          "description": "Computed over the rows of the view: `WINDOW_SUM`, `RANK`, `INDEX`, …",
+          "type": "string"
+        },
+        {
+          "const": "date",
+          "description": "Dates and times: `DATEADD`, `DATETRUNC`, `TODAY`, …",
+          "type": "string"
+        },
+        {
+          "const": "string",
+          "description": "Strings, including regular expressions: `LEFT`, `CONTAINS`, `REGEXP_MATCH`, …",
+          "type": "string"
+        },
+        {
+          "const": "number",
+          "description": "Numbers: `ABS`, `ROUND`, `ZN`, …",
+          "type": "string"
+        },
+        {
+          "const": "logical",
+          "description": "Logic: `IIF`, `IFNULL`, `ISNULL`, …",
+          "type": "string"
+        },
+        {
+          "const": "typeConversion",
+          "description": "Type conversion: `INT`, `STR`, `DATE`, …",
+          "type": "string"
+        },
+        {
+          "const": "user",
+          "description": "The signed-in user: `USERNAME`, `ISMEMBEROF`, …",
+          "type": "string"
+        },
+        {
+          "const": "spatial",
+          "description": "Spatial: `MAKEPOINT`, `DISTANCE`, `BUFFER`, …",
+          "type": "string"
+        },
+        {
+          "const": "passThrough",
+          "description": "Passed to the database or to an external service: `RAWSQL_*`, `SCRIPT_*`,\n`MODEL_EXTENSION_*`.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Specific to one kind of data source, such as Hive or Google BigQuery.",
+          "type": "string"
+        }
+      ]
+    },
+    "IfBranch": {
+      "description": "One `IF` or `ELSEIF` branch.",
+      "properties": {
+        "condition": {
+          "$ref": "#",
+          "description": "The condition."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from `IF` or `ELSEIF` to the end of the value."
+        },
+        "then": {
+          "$ref": "#",
+          "description": "The value when the condition is true."
+        }
+      },
+      "required": [
+        "span",
+        "condition",
+        "then"
+      ],
+      "type": "object"
+    },
+    "IfExpr": {
+      "description": "`IF … THEN … [ELSEIF … THEN …]… [ELSE …] END`.",
+      "properties": {
+        "branches": {
+          "description": "The `IF` branch followed by the `ELSEIF` branches, in order. Never empty in a parsed\ntree.",
+          "items": {
+            "$ref": "#/$defs/IfBranch"
+          },
+          "type": "array"
+        },
+        "else": {
+          "anyOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The `ELSE` value."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from `IF` to `END`."
+        }
+      },
+      "required": [
+        "span",
+        "branches"
+      ],
+      "type": "object"
+    },
+    "InExpr": {
+      "description": "A membership test.",
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        },
+        "target": {
+          "$ref": "#/$defs/InTarget",
+          "description": "What it is tested against."
+        },
+        "value": {
+          "$ref": "#",
+          "description": "The value tested."
+        }
+      },
+      "required": [
+        "span",
+        "value",
+        "target"
+      ],
+      "type": "object"
+    },
+    "InList": {
+      "description": "A parenthesized list of values.",
+      "properties": {
+        "items": {
+          "description": "The values.",
+          "items": {
+            "$ref": "#"
+          },
+          "type": "array"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, including the parentheses."
+        }
+      },
+      "required": [
+        "span",
+        "items"
+      ],
+      "type": "object"
+    },
+    "InTarget": {
+      "description": "The right-hand side of `IN`, also used by `CASE … WHEN IN …`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A parenthesized list, even of one element: `IN (1, 2, 3)`.",
+          "properties": {
+            "list": {
+              "$ref": "#/$defs/InList"
+            }
+          },
+          "required": [
+            "list"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Any other operand, normally a set or a combined field: `IN [My Set]`.",
+          "properties": {
+            "expr": {
+              "$ref": "#"
+            }
+          },
+          "required": [
+            "expr"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InvalidExpr": {
+      "description": "Input that could not be parsed.",
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range of the input skipped (possibly empty)."
+        }
+      },
+      "required": [
+        "span"
+      ],
+      "type": "object"
+    },
+    "LodExpr": {
+      "description": "A level-of-detail expression.",
+      "properties": {
+        "body": {
+          "$ref": "#",
+          "description": "The aggregate expression after the colon."
+        },
+        "dimensions": {
+          "description": "The dimension expressions between the keyword and the colon; empty for\n`{ FIXED : … }` and always empty for [`LodKind::Table`].",
+          "items": {
+            "$ref": "#"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/LodKind",
+          "description": "The keyword, or [`LodKind::Table`] when there is none."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from `{` to `}`."
+        }
+      },
+      "required": [
+        "span",
+        "kind",
+        "dimensions",
+        "body"
+      ],
+      "type": "object"
+    },
+    "LodKind": {
+      "description": "The kind of a level-of-detail expression.",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "`{ FIXED … : … }`.",
+          "type": "string"
+        },
+        {
+          "const": "include",
+          "description": "`{ INCLUDE … : … }`.",
+          "type": "string"
+        },
+        {
+          "const": "exclude",
+          "description": "`{ EXCLUDE … : … }`.",
+          "type": "string"
+        },
+        {
+          "const": "table",
+          "description": "`{ … }` without a keyword: computed at the level of the whole table, like `FIXED` with no\ndimensions.",
+          "type": "string"
+        }
+      ]
+    },
+    "NullLiteral": {
+      "description": "`NULL`.",
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        }
+      },
+      "required": [
+        "span"
+      ],
+      "type": "object"
+    },
+    "NumberKind": {
+      "description": "Whether a number literal is an integer or a real.",
+      "oneOf": [
+        {
+          "const": "integer",
+          "description": "Digits only, such as `42`.",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "description": "With a decimal point or an exponent, such as `4.2`, `.5` or `1e3`.",
+          "type": "string"
+        }
+      ]
+    },
+    "NumberLiteral": {
+      "description": "A number literal. The value is kept as text so that no precision is lost before translation.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/NumberKind",
+          "description": "Integer or real."
+        },
+        "raw": {
+          "description": "The literal exactly as written (never signed: `-1` is a negation of `1`).",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        }
+      },
+      "required": [
+        "span",
+        "raw",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ParameterRef": {
+      "description": "A reference to a parameter: a qualified reference whose qualifier is exactly `Parameters`.",
+      "properties": {
+        "name": {
+          "description": "The parameter name, without brackets and with `]]` decoded.",
+          "type": "string"
+        },
+        "raw": {
+          "description": "The reference exactly as written, such as `[Parameters].[Top N]`.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        }
+      },
+      "required": [
+        "span",
+        "raw",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ParenExpr": {
+      "description": "An expression in explicit parentheses.",
+      "properties": {
+        "inner": {
+          "$ref": "#",
+          "description": "The expression inside."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, including the parentheses."
+        }
+      },
+      "required": [
+        "span",
+        "inner"
+      ],
+      "type": "object"
+    },
+    "QualifiedRef": {
+      "description": "A reference to a field qualified by a data source other than `Parameters`.",
+      "properties": {
+        "name": {
+          "description": "The field name, without brackets and with `]]` decoded.",
+          "type": "string"
+        },
+        "qualifier": {
+          "description": "The qualifier (normally a data source name), without brackets and with `]]` decoded.",
+          "type": "string"
+        },
+        "raw": {
+          "description": "The reference exactly as written, such as `[Orders].[Sales]`.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula."
+        }
+      },
+      "required": [
+        "span",
+        "raw",
+        "qualifier",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Quote": {
+      "description": "The quote character of a string literal.",
+      "oneOf": [
+        {
+          "const": "single",
+          "description": "`'…'`.",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "`\"…\"`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResolvedFunction": {
+      "description": "What the function table says about a called function.",
+      "properties": {
+        "aggregate": {
+          "description": "Whether the call aggregates rows (`SUM(x)`, but not `MAX(a, b)`).",
+          "type": "boolean"
+        },
+        "category": {
+          "$ref": "#/$defs/FunctionCategory",
+          "description": "The documentation category of the overload called."
+        },
+        "clock": {
+          "description": "Whether the result depends on the clock (`NOW()`, `TODAY()`).",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The canonical (upper-case) name.",
+          "type": "string"
+        },
+        "tableCalculation": {
+          "description": "Whether the call is a table calculation, computed over the rows of the view.",
+          "type": "boolean"
+        },
+        "user": {
+          "description": "Whether the result depends on the signed-in user (`USERNAME()`, `ISMEMBEROF(…)`).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "aggregate",
+        "tableCalculation",
+        "clock",
+        "user"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "description": "A half-open byte range `[start, end)` in a source document.",
+      "properties": {
+        "end": {
+          "description": "Offset one past the last byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Offset of the first byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "StringLiteral": {
+      "description": "A string literal.\n\nThe only escape is a doubled quote character: `'it''s'` is `it's`. Backslashes are ordinary\ncharacters, and the string may span lines.",
+      "properties": {
+        "quote": {
+          "$ref": "#/$defs/Quote",
+          "description": "The quote character."
+        },
+        "raw": {
+          "description": "The literal exactly as written, including the quotes.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, including the quotes."
+        },
+        "value": {
+          "description": "The decoded value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "span",
+        "raw",
+        "value",
+        "quote"
+      ],
+      "type": "object"
+    },
+    "TimeOfDay": {
+      "description": "A time of day on the 24-hour clock.",
+      "properties": {
+        "hour": {
+          "description": "Hour, 0-23.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minute": {
+          "description": "Minute, 0-59.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "second": {
+          "description": "Second, 0-59.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hour",
+        "minute",
+        "second"
+      ],
+      "type": "object"
+    },
+    "UnaryExpr": {
+      "description": "A prefix operation.",
+      "properties": {
+        "op": {
+          "$ref": "#/$defs/UnaryOp",
+          "description": "The operator."
+        },
+        "operand": {
+          "$ref": "#",
+          "description": "The operand."
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range in the formula, from the operator to the end of the operand."
+        }
+      },
+      "required": [
+        "span",
+        "op",
+        "operand"
+      ],
+      "type": "object"
+    },
+    "UnaryOp": {
+      "description": "A prefix operator.",
+      "oneOf": [
+        {
+          "const": "neg",
+          "description": "`-x`.",
+          "type": "string"
+        },
+        {
+          "const": "not",
+          "description": "`NOT x`.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An expression of the calculation language.\n\nSerialized as an object whose `type` field names the variant.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/NumberLiteral",
+      "description": "An integer or real number, such as `42`, `0.5` or `1.5E-3`.",
+      "properties": {
+        "type": {
+          "const": "number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/StringLiteral",
+      "description": "A string in single or double quotes.",
+      "properties": {
+        "type": {
+          "const": "string",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/BooleanLiteral",
+      "description": "`TRUE` or `FALSE`.",
+      "properties": {
+        "type": {
+          "const": "boolean",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/NullLiteral",
+      "description": "`NULL`.",
+      "properties": {
+        "type": {
+          "const": "null",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/DateLiteral",
+      "description": "A date or date-time between `#` signs, such as `#2024-01-31#`.",
+      "properties": {
+        "type": {
+          "const": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/FieldRef",
+      "description": "A field, written `[Name]` or as a bare identifier.",
+      "properties": {
+        "type": {
+          "const": "field",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/QualifiedRef",
+      "description": "A field qualified by its data source, `[Data Source].[Field]`.",
+      "properties": {
+        "type": {
+          "const": "qualified",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/ParameterRef",
+      "description": "A parameter, `[Parameters].[Name]`.",
+      "properties": {
+        "type": {
+          "const": "parameter",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/UnaryExpr",
+      "description": "A prefix operator: `-x` or `NOT x`.",
+      "properties": {
+        "type": {
+          "const": "unary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/BinaryExpr",
+      "description": "A binary operator.",
+      "properties": {
+        "type": {
+          "const": "binary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/InExpr",
+      "description": "`x IN (a, b, …)` or `x IN [Set]`.",
+      "properties": {
+        "type": {
+          "const": "in",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/IfExpr",
+      "description": "`IF … THEN … [ELSEIF … THEN …]… [ELSE …] END`.",
+      "properties": {
+        "type": {
+          "const": "if",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/CaseExpr",
+      "description": "`CASE … WHEN … THEN … [ELSE …] END`.",
+      "properties": {
+        "type": {
+          "const": "case",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/CallExpr",
+      "description": "A function call, including `IIF`.",
+      "properties": {
+        "type": {
+          "const": "call",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/LodExpr",
+      "description": "A level-of-detail expression, `{ FIXED [a] : SUM([b]) }`.",
+      "properties": {
+        "type": {
+          "const": "lod",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/ParenExpr",
+      "description": "An expression in explicit parentheses.",
+      "properties": {
+        "type": {
+          "const": "paren",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    {
+      "$ref": "#/$defs/InvalidExpr",
+      "description": "A placeholder for input that could not be parsed. Only present in trees whose parse\nreported errors.",
+      "properties": {
+        "type": {
+          "const": "invalid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Expr"
+}

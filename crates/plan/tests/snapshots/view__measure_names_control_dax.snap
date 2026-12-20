@@ -1,0 +1,56 @@
+---
+source: crates/plan/tests/view.rs
+expression: "dax(&wired, CONTROL_SHEET)"
+---
+DEFINE
+    MEASURE 'Shop'[SUM(Alpha)] =
+        SUM('Shop'[Alpha])
+    MEASURE 'Shop'[SUM(Beta)] =
+        SUM('Shop'[Beta])
+    MEASURE 'Shop'[SUM(Gamma)] =
+        SUM('Shop'[Gamma])
+    MEASURE 'Shop'[SUM(Low)] =
+        SUM('Shop'[Low])
+    MEASURE 'Shop'[SUM(Low adjusted)] =
+        SUM('Shop'[Low adjusted])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Alpha)],
+            "@m2", [SUM(Beta)],
+            "@m3", [SUM(Gamma)],
+            "@m4", [SUM(Low)],
+            "@m5", [SUM(Low adjusted)]
+        )
+EVALUATE
+    FILTER(
+        UNION(
+            SELECTCOLUMNS(
+                __result,
+                "Measure Names", "[federated.x].[sum:Alpha:qk]",
+                "Measure Values", [@m1]
+            ),
+            SELECTCOLUMNS(
+                __result,
+                "Measure Names", "[federated.x].[sum:Beta:qk]",
+                "Measure Values", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __result,
+                "Measure Names", "[federated.x].[sum:Gamma:qk]",
+                "Measure Values", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __result,
+                "Measure Names", "[federated.x].[sum:Low:qk]",
+                "Measure Values", [@m4]
+            ),
+            SELECTCOLUMNS(
+                __result,
+                "Measure Names", "[federated.x].[sum:Low adjusted:qk]",
+                "Measure Values", [@m5]
+            )
+        ),
+        [Measure Names] IN {"[federated.x].[sum:Alpha:qk]", "[federated.x].[sum:Beta:qk]", "[federated.x].[sum:Gamma:qk]"}
+    )
+ORDER BY [Measure Names]

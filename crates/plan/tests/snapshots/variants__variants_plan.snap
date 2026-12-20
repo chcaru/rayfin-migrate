@@ -1,0 +1,3358 @@
+---
+source: crates/plan/tests/variants.rs
+expression: data_plan()
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.shop",
+      "tables": [
+        {
+          "name": "Shop",
+          "sourceTable": "extract",
+          "deltaTable": "extract_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.shop/Amount"
+              ]
+            },
+            {
+              "name": "Area",
+              "deltaName": "area",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "area"
+              },
+              "represents": [
+                "fld:federated.shop/Area",
+                "inst:Coarser Grain/federated.shop/none:Area:nk",
+                "inst:Equal Grain/federated.shop/none:Area:nk",
+                "inst:Exclude Absent Dimension/federated.shop/none:Area:nk",
+                "inst:Exclude Filter On Excluded/federated.shop/none:Area:nk",
+                "inst:Exclude Filter On Unrelated/federated.shop/none:Area:nk",
+                "inst:Finer Grain/federated.shop/none:Area:nk",
+                "inst:Fixed Context Filter/federated.shop/none:Area:nk",
+                "inst:Fixed Filter On Fixed Dimension/federated.shop/none:Area:nk",
+                "inst:Include Filter On Included/federated.shop/none:Area:nk",
+                "inst:Include Filter On Unrelated/federated.shop/none:Area:nk",
+                "inst:Null Only Measure/federated.shop/none:Area:nk",
+                "inst:Overlapping Grain/federated.shop/none:Area:nk"
+              ]
+            },
+            {
+              "name": "Channel",
+              "deltaName": "channel",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "channel"
+              },
+              "represents": [
+                "fld:federated.shop/Channel",
+                "inst:Coarser Grain/federated.shop/none:Channel:nk",
+                "inst:Exclude Filter On Excluded/federated.shop/none:Channel:nk",
+                "inst:Exclude Filter On Unrelated/federated.shop/none:Channel:nk",
+                "inst:Fixed Context Filter/federated.shop/none:Channel:nk",
+                "inst:Fixed Filter On Fixed Dimension/federated.shop/none:Channel:nk",
+                "inst:Fixed Without Filter/federated.shop/none:Channel:nk",
+                "inst:Include Filter On Unrelated/federated.shop/none:Channel:nk"
+              ]
+            },
+            {
+              "name": "Client",
+              "deltaName": "client",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "client"
+              },
+              "represents": [
+                "fld:federated.shop/Client",
+                "inst:Include Filter On Included/federated.shop/none:Client:nk"
+              ]
+            },
+            {
+              "name": "Line",
+              "deltaName": "line",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "line"
+              },
+              "represents": [
+                "fld:federated.shop/Line",
+                "inst:Exclude Filter On Unrelated/federated.shop/none:Line:nk",
+                "inst:Overlapping Grain/federated.shop/none:Line:nk"
+              ]
+            },
+            {
+              "name": "First Order (Year)",
+              "deltaName": "first_order_year",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "datePart",
+                      "part": "year"
+                    },
+                    "args": [
+                      {
+                        "valueType": "date",
+                        "nullable": true,
+                        "node": {
+                          "kind": "window",
+                          "function": "min",
+                          "arg": {
+                            "valueType": "date",
+                            "nullable": true,
+                            "node": {
+                              "kind": "source",
+                              "column": "sold_on"
+                            }
+                          },
+                          "partitionBy": [
+                            {
+                              "valueType": "string",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "client"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_FirstOrder",
+                "inst:Fixed Date Dimension/federated.shop/yr:Calc_FirstOrder:ok"
+              ]
+            },
+            {
+              "name": "Fixed Area",
+              "deltaName": "fixed_area",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "partitionBy": [
+                      {
+                        "valueType": "string",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "area"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_FixRegion"
+              ]
+            },
+            {
+              "name": "Fixed Area Channel",
+              "deltaName": "fixed_area_channel",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "partitionBy": [
+                      {
+                        "valueType": "string",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "area"
+                        }
+                      },
+                      {
+                        "valueType": "string",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "channel"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_FixRegionSegment"
+              ]
+            },
+            {
+              "name": "Fixed Client",
+              "deltaName": "fixed_client",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "partitionBy": [
+                      {
+                        "valueType": "string",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "client"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_FixCustomer"
+              ]
+            },
+            {
+              "name": "Rare Amount",
+              "deltaName": "rare_amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "gt",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "amount"
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "literal",
+                                "value": {
+                                  "kind": "integer",
+                                  "value": 1000000
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "amount"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_Rare"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Coarser Grain",
+      "name": "Coarser Grain",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Coarser Grain/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Coarser Grain/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        MIN('Shop'[Fixed Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Fixed Area)\", [@m1]\n    )\nORDER BY [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Coarser Grain/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Coarser Grain/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Equal Grain",
+      "name": "Equal Grain",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Equal Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Equal Grain/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Equal Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        MIN('Shop'[Fixed Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Fixed Area)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Equal Grain/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Equal Grain/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Exclude Absent Dimension",
+      "name": "Exclude Absent Dimension",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Exclude Channel (lod)",
+            "calc": "fld:federated.shop/Calc_ExcSegment",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Exclude Channel)",
+            "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Exclude Channel (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Exclude Absent Dimension/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Exclude Channel)",
+            "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+            "oracleField": "[federated.shop].[sum:Calc_ExcSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Exclude Channel)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Exclude Channel (lod)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Exclude Channel)] =\n        [Exclude Channel (lod)]\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Exclude Channel)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Exclude Channel)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Exclude Absent Dimension/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Exclude Channel)",
+                "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+                "oracleField": "[federated.shop].[sum:Calc_ExcSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Exclude Channel)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Exclude Filter On Excluded",
+      "name": "Exclude Filter On Excluded",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Exclude Filter On Excluded/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Retail"
+                },
+                {
+                  "kind": "string",
+                  "value": "Wholesale"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Exclude Channel (lod)",
+            "calc": "fld:federated.shop/Calc_ExcSegment",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Shop",
+                  "column": "Channel"
+                }
+              ],
+              "reapply": [
+                "filter:Exclude Filter On Excluded/1"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "ATTR(Exclude Channel)",
+            "instance": "inst:Exclude Filter On Excluded/federated.shop/attr:Calc_ExcSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "attribute",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Exclude Channel (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Exclude Filter On Excluded/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Exclude Filter On Excluded/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "ATTR(Exclude Channel)",
+            "instance": "inst:Exclude Filter On Excluded/federated.shop/attr:Calc_ExcSegment:qk",
+            "oracleField": "[federated.shop].[attr:Calc_ExcSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "ATTR(Exclude Channel)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Exclude Channel (lod)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Channel]),\n            TREATAS({\"Retail\", \"Wholesale\"}, 'Shop'[Channel])\n        )\n    MEASURE 'Shop'[ATTR(Exclude Channel)] =\n        [Exclude Channel (lod)]\n    VAR __filter1 =\n        TREATAS({\"Retail\", \"Wholesale\"}, 'Shop'[Channel])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [ATTR(Exclude Channel)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Channel\", 'Shop'[Channel],\n        \"ATTR(Exclude Channel)\", [@m1]\n    )\nORDER BY [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Exclude Filter On Excluded/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Exclude Filter On Excluded/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "ATTR(Exclude Channel)",
+                "instance": "inst:Exclude Filter On Excluded/federated.shop/attr:Calc_ExcSegment:qk",
+                "oracleField": "[federated.shop].[attr:Calc_ExcSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "ATTR(Exclude Channel)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Exclude Filter On Unrelated",
+      "name": "Exclude Filter On Unrelated",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Exclude Filter On Unrelated/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Line"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Tools"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Exclude Channel (lod)",
+            "calc": "fld:federated.shop/Calc_ExcSegment",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Shop",
+                  "column": "Channel"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "ATTR(Exclude Channel)",
+            "instance": "inst:Exclude Filter On Unrelated/federated.shop/attr:Calc_ExcSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "attribute",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Exclude Channel (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Exclude Filter On Unrelated/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Exclude Filter On Unrelated/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "ATTR(Exclude Channel)",
+            "instance": "inst:Exclude Filter On Unrelated/federated.shop/attr:Calc_ExcSegment:qk",
+            "oracleField": "[federated.shop].[attr:Calc_ExcSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "ATTR(Exclude Channel)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Exclude Channel (lod)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Channel])\n        )\n    MEASURE 'Shop'[ATTR(Exclude Channel)] =\n        [Exclude Channel (lod)]\n    VAR __filter1 =\n        TREATAS({\"Tools\"}, 'Shop'[Line])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [ATTR(Exclude Channel)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Channel\", 'Shop'[Channel],\n        \"ATTR(Exclude Channel)\", [@m1]\n    )\nORDER BY [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Exclude Filter On Unrelated/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Exclude Filter On Unrelated/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "ATTR(Exclude Channel)",
+                "instance": "inst:Exclude Filter On Unrelated/federated.shop/attr:Calc_ExcSegment:qk",
+                "oracleField": "[federated.shop].[attr:Calc_ExcSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "ATTR(Exclude Channel)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Finer Grain",
+      "name": "Finer Grain",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Client (lod)",
+            "calc": "fld:federated.shop/Calc_FixCustomer",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Client"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Fixed Client)",
+            "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Client (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Finer Grain/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "AVG(Fixed Client)",
+            "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+            "oracleField": "[federated.shop].[avg:Calc_FixCustomer:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Fixed Client)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Fixed Client)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Fixed Client]), 'Shop'[Fixed Client])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Fixed Client)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"AVG(Fixed Client)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Finer Grain/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Fixed Client)",
+                "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+                "oracleField": "[federated.shop].[avg:Calc_FixCustomer:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Fixed Client)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Fixed Context Filter",
+      "name": "Fixed Context Filter",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Fixed Context Filter/1",
+            "stage": "contextFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Shop",
+                  "column": "Channel"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Context Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Channel",
+            "instance": "inst:Fixed Context Filter/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Context Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Fixed Area (lod)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Channel])\n        )\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        SUMX(SUMMARIZE('Shop', 'Shop'[Area]), [Fixed Area (lod)])\n    VAR __filter1 =\n        TREATAS({\"North\"}, 'Shop'[Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Fixed Area)\", [@m1]\n    )\nORDER BY [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Channel",
+                "instance": "inst:Fixed Context Filter/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Fixed Context Filter/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Fixed Date Dimension",
+      "name": "Fixed Date Dimension",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "First Order (Year)"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Fixed Date Dimension/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "First Order (Year)"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "integer",
+                  "value": 2023
+                },
+                {
+                  "kind": "integer",
+                  "value": 2024
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fixed Date Dimension/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "First Order (Year)",
+            "instance": "inst:Fixed Date Dimension/federated.shop/yr:Calc_FirstOrder:ok",
+            "oracleField": "[federated.shop].[yr:Calc_FirstOrder:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "First Order (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fixed Date Dimension/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS({2023, 2024}, 'Shop'[First Order (Year)])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[First Order (Year)],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"First Order (Year)\", 'Shop'[First Order (Year)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [First Order (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "First Order (Year)",
+                "instance": "inst:Fixed Date Dimension/federated.shop/yr:Calc_FirstOrder:ok",
+                "oracleField": "[federated.shop].[yr:Calc_FirstOrder:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "First Order (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Fixed Date Dimension/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Fixed Filter On Fixed Dimension",
+      "name": "Fixed Filter On Fixed Dimension",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Fixed Filter On Fixed Dimension/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Filter On Fixed Dimension/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Channel",
+            "instance": "inst:Fixed Filter On Fixed Dimension/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Filter On Fixed Dimension/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        SUMX(SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Fixed Area]), 'Shop'[Fixed Area])\n    VAR __filter1 =\n        TREATAS({\"North\"}, 'Shop'[Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Fixed Area)\", [@m1]\n    )\nORDER BY [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Channel",
+                "instance": "inst:Fixed Filter On Fixed Dimension/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Fixed Filter On Fixed Dimension/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Fixed Without Filter",
+      "name": "Fixed Without Filter",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Channel",
+            "instance": "inst:Fixed Without Filter/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        SUMX(SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Fixed Area]), 'Shop'[Fixed Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Fixed Area)\", [@m1]\n    )\nORDER BY [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Channel",
+                "instance": "inst:Fixed Without Filter/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Include Filter On Included",
+      "name": "Include Filter On Included",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Include Filter On Included/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Client A"
+                },
+                {
+                  "kind": "string",
+                  "value": "Client B"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Include Client (lod)",
+            "calc": "fld:federated.shop/Calc_IncCustomer",
+            "kind": "include",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Include Client)",
+            "instance": "inst:Include Filter On Included/federated.shop/avg:Calc_IncCustomer:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Include Client (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Include Filter On Included/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "AVG(Include Client)",
+            "instance": "inst:Include Filter On Included/federated.shop/avg:Calc_IncCustomer:qk",
+            "oracleField": "[federated.shop].[avg:Calc_IncCustomer:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Include Client)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Include Client (lod)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[AVG(Include Client)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client]), [Include Client (lod)])\n    VAR __filter1 =\n        TREATAS({\"Client A\", \"Client B\"}, 'Shop'[Client])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Include Client)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"AVG(Include Client)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Include Filter On Included/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Include Client)",
+                "instance": "inst:Include Filter On Included/federated.shop/avg:Calc_IncCustomer:qk",
+                "oracleField": "[federated.shop].[avg:Calc_IncCustomer:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Include Client)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Include Filter On Unrelated",
+      "name": "Include Filter On Unrelated",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Include Filter On Unrelated/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Retail"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Include Client (lod)",
+            "calc": "fld:federated.shop/Calc_IncCustomer",
+            "kind": "include",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Include Client)",
+            "instance": "inst:Include Filter On Unrelated/federated.shop/avg:Calc_IncCustomer:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Include Client (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Include Filter On Unrelated/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "AVG(Include Client)",
+            "instance": "inst:Include Filter On Unrelated/federated.shop/avg:Calc_IncCustomer:qk",
+            "oracleField": "[federated.shop].[avg:Calc_IncCustomer:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Include Client)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Include Client (lod)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[AVG(Include Client)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client]), [Include Client (lod)])\n    VAR __filter1 =\n        TREATAS({\"Retail\"}, 'Shop'[Channel])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Include Client)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"AVG(Include Client)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Include Filter On Unrelated/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Include Client)",
+                "instance": "inst:Include Filter On Unrelated/federated.shop/avg:Calc_IncCustomer:qk",
+                "oracleField": "[federated.shop].[avg:Calc_IncCustomer:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Include Client)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Null Only Measure",
+      "name": "Null Only Measure",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Rare Amount)",
+            "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Rare Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Null Only Measure/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Rare Amount)",
+            "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+            "oracleField": "[federated.shop].[sum:Calc_Rare:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Rare Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Rare Amount)] =\n        SUM('Shop'[Rare Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Rare Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Rare Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Null Only Measure/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Rare Amount)",
+                "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+                "oracleField": "[federated.shop].[sum:Calc_Rare:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Rare Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Overlapping Grain",
+      "name": "Overlapping Grain",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Line"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Fixed Area Channel (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegionSegment",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area Channel"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Fixed Area Channel)",
+            "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area Channel (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Overlapping Grain/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Line",
+            "instance": "inst:Overlapping Grain/federated.shop/none:Line:nk",
+            "oracleField": "[federated.shop].[none:Line:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Line"
+              }
+            }
+          },
+          {
+            "name": "AVG(Fixed Area Channel)",
+            "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+            "oracleField": "[federated.shop].[avg:Calc_FixRegionSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Fixed Area Channel)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Fixed Area Channel)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Channel], 'Shop'[Fixed Area Channel]), 'Shop'[Fixed Area Channel])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Line],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Fixed Area Channel)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Line\", 'Shop'[Line],\n        \"AVG(Fixed Area Channel)\", [@m1]\n    )\nORDER BY [Area], [Line]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Overlapping Grain/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Line",
+                "instance": "inst:Overlapping Grain/federated.shop/none:Line:nk",
+                "oracleField": "[federated.shop].[none:Line:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Line"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Fixed Area Channel)",
+                "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+                "oracleField": "[federated.shop].[avg:Calc_FixRegionSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Fixed Area Channel)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "dashboard": "db:Board",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          },
+          {
+            "table": "Shop",
+            "column": "Line"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Exclude Channel (lod)",
+            "calc": "fld:federated.shop/Calc_ExcSegment",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Fixed Area (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          },
+          {
+            "name": "Fixed Area (lod) (2)",
+            "calc": "fld:federated.shop/Calc_FixRegion",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area"
+              }
+            }
+          },
+          {
+            "name": "Fixed Area Channel (lod)",
+            "calc": "fld:federated.shop/Calc_FixRegionSegment",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Area Channel"
+              }
+            }
+          },
+          {
+            "name": "Fixed Client (lod)",
+            "calc": "fld:federated.shop/Calc_FixCustomer",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Shop",
+                "column": "Client"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Shop",
+                "column": "Fixed Client"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Exclude Channel)",
+            "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Exclude Channel (lod)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "AVG(Fixed Client)",
+            "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Client (lod)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area) (2)",
+            "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area (lod) (2)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Rare Amount)",
+            "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Rare Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "AVG(Fixed Area Channel)",
+            "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Fixed Area Channel (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "measures": [
+              "SUM(Fixed Area)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Fixed Area)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Exclude Channel)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "AVG(Fixed Client)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "measures": [
+              "SUM(Fixed Area) (2)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Rare Amount)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Line"
+              }
+            ],
+            "measures": [
+              "AVG(Fixed Area Channel)"
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Coarser Grain/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Coarser Grain/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "Line",
+            "instance": "inst:Overlapping Grain/federated.shop/none:Line:nk",
+            "oracleField": "[federated.shop].[none:Line:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Line"
+              }
+            }
+          },
+          {
+            "name": "SUM(Fixed Area)",
+            "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area)"
+            }
+          },
+          {
+            "name": "SUM(Exclude Channel)",
+            "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+            "oracleField": "[federated.shop].[sum:Calc_ExcSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Exclude Channel)"
+            }
+          },
+          {
+            "name": "AVG(Fixed Client)",
+            "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+            "oracleField": "[federated.shop].[avg:Calc_FixCustomer:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Fixed Client)"
+            }
+          },
+          {
+            "name": "SUM(Fixed Area) (2)",
+            "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+            "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Fixed Area) (2)"
+            }
+          },
+          {
+            "name": "SUM(Rare Amount)",
+            "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+            "oracleField": "[federated.shop].[sum:Calc_Rare:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Rare Amount)"
+            }
+          },
+          {
+            "name": "AVG(Fixed Area Channel)",
+            "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+            "oracleField": "[federated.shop].[avg:Calc_FixRegionSegment:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Fixed Area Channel)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "db:Board",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "members": [
+        {
+          "worksheet": "ws:Coarser Grain",
+          "grain": 1,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "Channel",
+              "fused": "Channel"
+            },
+            {
+              "member": "SUM(Fixed Area)",
+              "fused": "SUM(Fixed Area)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Equal Grain",
+          "grain": 2,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Fixed Area)",
+              "fused": "SUM(Fixed Area)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Exclude Absent Dimension",
+          "grain": 3,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Exclude Channel)",
+              "fused": "SUM(Exclude Channel)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Finer Grain",
+          "grain": 4,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "AVG(Fixed Client)",
+              "fused": "AVG(Fixed Client)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Fixed Without Filter",
+          "grain": 5,
+          "columns": [
+            {
+              "member": "Channel",
+              "fused": "Channel"
+            },
+            {
+              "member": "SUM(Fixed Area)",
+              "fused": "SUM(Fixed Area) (2)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Null Only Measure",
+          "grain": 6,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Rare Amount)",
+              "fused": "SUM(Rare Amount)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Overlapping Grain",
+          "grain": 7,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "Line",
+              "fused": "Line"
+            },
+            {
+              "member": "AVG(Fixed Area Channel)",
+              "fused": "AVG(Fixed Area Channel)"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "always",
+        "variants": [
+          {
+            "status": "fused",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[Exclude Channel (lod)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        MIN('Shop'[Fixed Area])\n    MEASURE 'Shop'[SUM(Exclude Channel)] =\n        [Exclude Channel (lod)]\n    MEASURE 'Shop'[AVG(Fixed Client)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Fixed Client]), 'Shop'[Fixed Client])\n    MEASURE 'Shop'[SUM(Fixed Area) (2)] =\n        SUMX(SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Fixed Area]), 'Shop'[Fixed Area])\n    MEASURE 'Shop'[SUM(Rare Amount)] =\n        SUM('Shop'[Rare Amount])\n    MEASURE 'Shop'[AVG(Fixed Area Channel)] =\n        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Channel], 'Shop'[Fixed Area Channel]), 'Shop'[Fixed Area Channel])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)]\n        )\n    VAR __grain3 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [SUM(Exclude Channel)]\n        )\n    VAR __grain4 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m3\", [AVG(Fixed Client)]\n        )\n    VAR __grain5 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m4\", [SUM(Fixed Area) (2)]\n        )\n    VAR __grain6 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m5\", [SUM(Rare Amount)]\n        )\n    VAR __grain7 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Line],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m6\", [AVG(Fixed Area Channel)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", 'Shop'[Channel],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain4,\n                \"@grain\", 4,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", [@m3],\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain5,\n                \"@grain\", 5,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Shop'[Channel],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", [@m4],\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain6,\n                \"@grain\", 6,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", [@m5],\n                \"@m6\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain7,\n                \"@grain\", 7,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", 'Shop'[Line],\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", [@m6]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"Channel\", [@g2],\n        \"Line\", [@g3],\n        \"SUM(Fixed Area)\", [@m1],\n        \"SUM(Exclude Channel)\", [@m2],\n        \"AVG(Fixed Client)\", [@m3],\n        \"SUM(Fixed Area) (2)\", [@m4],\n        \"SUM(Rare Amount)\", [@m5],\n        \"AVG(Fixed Area Channel)\", [@m6],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area], [Channel], [Line]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Coarser Grain/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Coarser Grain/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "Line",
+                "instance": "inst:Overlapping Grain/federated.shop/none:Line:nk",
+                "oracleField": "[federated.shop].[none:Line:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Line"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Fixed Area)",
+                "instance": "inst:Coarser Grain/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area)"
+                }
+              },
+              {
+                "name": "SUM(Exclude Channel)",
+                "instance": "inst:Exclude Absent Dimension/federated.shop/sum:Calc_ExcSegment:qk",
+                "oracleField": "[federated.shop].[sum:Calc_ExcSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Exclude Channel)"
+                }
+              },
+              {
+                "name": "AVG(Fixed Client)",
+                "instance": "inst:Finer Grain/federated.shop/avg:Calc_FixCustomer:qk",
+                "oracleField": "[federated.shop].[avg:Calc_FixCustomer:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Fixed Client)"
+                }
+              },
+              {
+                "name": "SUM(Fixed Area) (2)",
+                "instance": "inst:Fixed Without Filter/federated.shop/sum:Calc_FixRegion:qk",
+                "oracleField": "[federated.shop].[sum:Calc_FixRegion:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Fixed Area) (2)"
+                }
+              },
+              {
+                "name": "SUM(Rare Amount)",
+                "instance": "inst:Null Only Measure/federated.shop/sum:Calc_Rare:qk",
+                "oracleField": "[federated.shop].[sum:Calc_Rare:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Rare Amount)"
+                }
+              },
+              {
+                "name": "AVG(Fixed Area Channel)",
+                "instance": "inst:Overlapping Grain/federated.shop/avg:Calc_FixRegionSegment:qk",
+                "oracleField": "[federated.shop].[avg:Calc_FixRegionSegment:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Fixed Area Channel)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "db:Board",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ],
+            "members": [
+              {
+                "worksheet": "ws:Coarser Grain",
+                "grain": 1,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "Channel",
+                    "fused": "Channel"
+                  },
+                  {
+                    "member": "SUM(Fixed Area)",
+                    "fused": "SUM(Fixed Area)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Equal Grain",
+                "grain": 2,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Fixed Area)",
+                    "fused": "SUM(Fixed Area)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Exclude Absent Dimension",
+                "grain": 3,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Exclude Channel)",
+                    "fused": "SUM(Exclude Channel)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Finer Grain",
+                "grain": 4,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "AVG(Fixed Client)",
+                    "fused": "AVG(Fixed Client)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Fixed Without Filter",
+                "grain": 5,
+                "columns": [
+                  {
+                    "member": "Channel",
+                    "fused": "Channel"
+                  },
+                  {
+                    "member": "SUM(Fixed Area)",
+                    "fused": "SUM(Fixed Area) (2)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Null Only Measure",
+                "grain": 6,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Rare Amount)",
+                    "fused": "SUM(Rare Amount)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Overlapping Grain",
+                "grain": 7,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "Line",
+                    "fused": "Line"
+                  },
+                  {
+                    "member": "AVG(Fixed Area Channel)",
+                    "fused": "AVG(Fixed Area Channel)"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "fused",
+              "fused": "fused-1"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Fixed Date Dimension"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Include Filter On Included"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Include Filter On Unrelated"
+            }
+          ]
+        },
+        {
+          "name": "request-2",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Exclude Filter On Excluded"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Fixed Context Filter"
+            }
+          ]
+        },
+        {
+          "name": "request-3",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Exclude Filter On Unrelated"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Fixed Filter On Fixed Dimension"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

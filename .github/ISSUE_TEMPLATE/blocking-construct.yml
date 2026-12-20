@@ -1,0 +1,37 @@
+name: A construct that blocks a worksheet
+description: The tool refuses a worksheet by a construct name, and you have counted how often it blocks.
+labels: ["blocking construct"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Look first in `docs/backlog.md`: if the construct is listed, your counts still help: they say how often it blocks outside public workbooks. Search the open issues first. **Do not paste workbook content** (names, calculations, values, screenshots); counts and the tool's names are enough.
+  - type: input
+    id: construct
+    attributes:
+      label: The construct, as printed
+      description: The blocker name from `migrate plan` or the census, with its suffix (for example `function:DATEPARSE(12-hour clock)`, `selectionFilter:`).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The tool's version line
+      description: The output of `rayfin-migrate --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: counts
+    attributes:
+      label: The counts from your census
+      description: From `report.md`, the construct's row of "Blocking constructs" (workbooks, worksheets, sole blocker) and how many workbooks you ran. Leave out the workbook ids.
+      placeholder: "| `construct` | area | workbooks | worksheets | sole | of N workbooks"
+    validations:
+      required: false
+  - type: textarea
+    id: shape
+    attributes:
+      label: What the worksheets do, in Tableau terms
+      description: The kind of worksheet (for example "a running total sorted by another measure"), without names. Optional.
+    validations:
+      required: false

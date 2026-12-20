@@ -1,0 +1,796 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<ModuleConformanceReport>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "ColumnRef": {
+      "description": "A column of a model table.",
+      "properties": {
+        "column": {
+          "description": "The model column.",
+          "type": "string"
+        },
+        "table": {
+          "description": "The model table.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "column"
+      ],
+      "type": "object"
+    },
+    "FilterPredicate": {
+      "description": "What a query filter keeps.",
+      "oneOf": [
+        {
+          "description": "Rows whose value is one of these, or lies in one of `ranges`.",
+          "properties": {
+            "kind": {
+              "const": "in",
+              "type": "string"
+            },
+            "ranges": {
+              "description": "Runs of members in the column's order, sorted and disjoint; none holds a value of\n`values`. A run never holds null.",
+              "items": {
+                "$ref": "#/$defs/ValueSpan"
+              },
+              "type": "array"
+            },
+            "values": {
+              "description": "The values, sorted.",
+              "items": {
+                "$ref": "#/$defs/Literal"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Rows whose value is none of these and lies in none of `ranges`.",
+          "properties": {
+            "kind": {
+              "const": "notIn",
+              "type": "string"
+            },
+            "ranges": {
+              "description": "As for [`FilterPredicate::In`].",
+              "items": {
+                "$ref": "#/$defs/ValueSpan"
+              },
+              "type": "array"
+            },
+            "values": {
+              "description": "The values, sorted.",
+              "items": {
+                "$ref": "#/$defs/Literal"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Rows whose value lies between the bounds, both inclusive; an absent bound does not\nlimit. Null fails the bounds, and is kept only with `keepNull`; with neither bound, the\npredicate keeps the rows that are not null (and, with `keepNull`, every row).",
+          "properties": {
+            "keepNull": {
+              "description": "Whether null passes.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "range",
+              "type": "string"
+            },
+            "max": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Literal"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The upper bound."
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Literal"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The lower bound."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "No row.",
+          "properties": {
+            "kind": {
+              "const": "empty",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Rows whose values of the filter's column and of `with`, in that order, form one of\n`rows` (with `exclude`, form none of them): what a filter action keeps on a target when\nseveral fields of the selected marks are mapped. Never null: a tuple with a null is not\nplanned. As a filter input's state, `with` is empty: the slot form carries the columns.",
+          "properties": {
+            "exclude": {
+              "description": "Whether the rows whose values form none of `rows` are kept instead.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "tuples",
+              "type": "string"
+            },
+            "rows": {
+              "description": "The tuples, one value per column (the filter's column first), sorted and distinct.",
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/Literal"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "with": {
+              "description": "The columns after the filter's own, in order; non-empty in a query filter.",
+              "items": {
+                "$ref": "#/$defs/ColumnRef"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Every row: a filter the viewer can change that, in this state, keeps everything. It is\nrecorded for its origin; the engines apply nothing for it.",
+          "properties": {
+            "kind": {
+              "const": "all",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A top-N filter: the rows whose value is one of the `count` values of the column that\nrank first by a measure, descending, where the measure is evaluated per value of the\ncolumn over the rows that pass the query filters `within` only. A value with a blank\nmeasure ranks last; values that tie are ranked by the value itself, ascending, so at most\n`count` values are kept.",
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/NodeId",
+              "description": "The measure that ranks the values: the column instance of a [`Measure`] of the\nquery ([`Measure::instance`]), which the result need not show."
+            },
+            "count": {
+              "description": "N.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "countParameter": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The parameter whose value in this state is N, when a parameter sets it."
+            },
+            "kind": {
+              "const": "top",
+              "type": "string"
+            },
+            "within": {
+              "description": "The query filters the ranking is computed under, sorted: the context filters.",
+              "items": {
+                "$ref": "#/$defs/NodeId"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "count",
+            "by"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "InputValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Literal",
+          "description": "A parameter's or the clock's value."
+        },
+        {
+          "$ref": "#/$defs/FilterPredicate",
+          "description": "A filter's state."
+        }
+      ],
+      "description": "The value of an input in a state: a parameter's or the clock's [`Literal`], or a filter's\n[`FilterPredicate`]. Both are tagged by `kind`, with disjoint tags."
+    },
+    "LeftOut": {
+      "description": "States of a module left out of the check.",
+      "properties": {
+        "reason": {
+          "description": "Why, in the planner's words (`rfm_plan::template::ExcessStates::reason`; several joined\nby `; `).",
+          "type": "string"
+        },
+        "states": {
+          "description": "How many.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "states",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Literal": {
+      "description": "A literal value.",
+      "oneOf": [
+        {
+          "description": "Null.",
+          "properties": {
+            "kind": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A boolean.",
+          "properties": {
+            "kind": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An integer.",
+          "properties": {
+            "kind": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A real number, as decimal text (kept as text so the plan stays exactly comparable).",
+          "properties": {
+            "kind": {
+              "const": "real",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value, as written.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Text.",
+          "properties": {
+            "kind": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date, `YYYY-MM-DD`.",
+          "properties": {
+            "kind": {
+              "const": "date",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date-time, `YYYY-MM-DDTHH:MM:SS`.",
+          "properties": {
+            "kind": {
+              "const": "dateTime",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModuleAnswer": {
+      "description": "What a module gives for a state.",
+      "oneOf": [
+        {
+          "description": "A query text.",
+          "properties": {
+            "kind": {
+              "const": "query",
+              "type": "string"
+            },
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An answered state with no rows and no query text.",
+          "properties": {
+            "kind": {
+              "const": "empty",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The state is unserved.",
+          "properties": {
+            "check": {
+              "description": "The module's check that left it unserved (`module:<case>`); the plan's side has none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "constructs": {
+              "description": "The constructs that serving it needs.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "unserved",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "constructs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The module threw, or the plan has no answer.",
+          "properties": {
+            "kind": {
+              "const": "error",
+              "type": "string"
+            },
+            "message": {
+              "description": "What went wrong.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "message"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ModuleConformance": {
+      "description": "One query module of the app, or one fused query or request module: a fused module is checked\nby its query and the members it answers in each state (`fused` in `conformance.json`), a\nrequest by its text and the statements it issues (`requests`); where a fused module is\nunfused, or a request issues nothing, its answer is [`ModuleAnswer::Unserved`] with no\nconstruct.",
+      "properties": {
+        "agree": {
+          "description": "Of which the app's module answers as the plan's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "changedByHand": {
+          "description": "The file differs from what the assembler writes for the app's input.",
+          "type": "boolean"
+        },
+        "differences": {
+          "description": "The states where it does not.",
+          "items": {
+            "$ref": "#/$defs/StateDifference"
+          },
+          "type": "array"
+        },
+        "failure": {
+          "description": "Why the module could not be run at all.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "The module's file, relative to the app: `packages/frontend/src/queries/<name>.ts`, or\n`<name>.dax` there for a query that reads no input.",
+          "type": "string"
+        },
+        "leftOut": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeftOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The planner's states for the worksheet that are not in `conformance.json` (past the\nplanner's bounds, its `excess`), and why (not among [`ModuleConformance::states`])."
+        },
+        "notRun": {
+          "description": "Why the module is not checked: the app has no sheet for the worksheet (hidden, shown only\nin a tooltip) or its sheet is a placeholder; either issues no query.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The module's name (its file under `queries/`): a query's, a fused query's or a request's.",
+          "type": "string"
+        },
+        "states": {
+          "description": "The states the planner checks the worksheet's module under.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheet": {
+          "description": "The worksheet; for a fused query or a request, its dashboard.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "worksheet",
+        "file",
+        "changedByHand",
+        "states",
+        "agree"
+      ],
+      "type": "object"
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "StateDifference": {
+      "description": "A state where the app's module and the plan's answer differently.",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/ModuleAnswer",
+          "description": "The plan's module's answer."
+        },
+        "got": {
+          "$ref": "#/$defs/ModuleAnswer",
+          "description": "The app's module's answer."
+        },
+        "label": {
+          "description": "The state's label in `conformance.json`.",
+          "type": "string"
+        },
+        "position": {
+          "description": "For two texts, the offset of the first character that differs, in UTF-16 code units.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "additionalProperties": {
+            "$ref": "#/$defs/InputValue"
+          },
+          "description": "The state: a value per input id (a literal, or a filter input's predicate).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "label",
+        "state",
+        "expected",
+        "got"
+      ],
+      "type": "object"
+    },
+    "ValueSpan": {
+      "description": "A run of members in a column's order, both ends inclusive ([`FilterPredicate::In`]); never\nholds null.",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Literal",
+          "description": "The last member."
+        },
+        "min": {
+          "$ref": "#/$defs/Literal",
+          "description": "The first member."
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Conformance of every query module of a generated app.",
+  "properties": {
+    "agree": {
+      "description": "Of which the app's module answers as the plan's.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "leftOut": {
+      "description": "The states left out of every module ([`ModuleConformance::left_out`]).",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "modules": {
+      "default": [],
+      "description": "Each module, by query name.",
+      "items": {
+        "$ref": "#/$defs/ModuleConformance"
+      },
+      "type": "array"
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing was checked, when the outcome is not evaluable."
+    },
+    "notRun": {
+      "description": "The states of the modules not checked ([`ModuleConformance::not_run`]).",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every module checked answers as the plan's module in every state; fail when one\ndiffers or cannot be run; not evaluable when nothing could be checked."
+    },
+    "states": {
+      "description": "The states of the modules checked.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "outcome",
+    "states",
+    "agree",
+    "notRun"
+  ],
+  "title": "ModuleConformanceReport",
+  "type": "object"
+}

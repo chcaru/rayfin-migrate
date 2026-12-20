@@ -1,0 +1,700 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G3Report>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "DataMode": {
+      "description": "Where the rendered app's query results came from.",
+      "oneOf": [
+        {
+          "const": "fixture",
+          "description": "The rows Tableau showed, recorded as the app's fixtures.",
+          "type": "string"
+        },
+        {
+          "const": "live",
+          "description": "The generated DAX run on the deployed model through the gate harness's validation endpoint.",
+          "type": "string"
+        }
+      ]
+    },
+    "Evidence": {
+      "description": "The strength of a G1 pass ([`G1Report::evidence`]).",
+      "properties": {
+        "strength": {
+          "$ref": "#/$defs/Strength",
+          "description": "The strength."
+        },
+        "trivial": {
+          "description": "On [`Strength::Constant`] only: every constant is 0, 1, 100 or missing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "strength"
+      ],
+      "type": "object"
+    },
+    "FailureReason": {
+      "description": "Machine-readable reason of a [`Failure`].",
+      "oneOf": [
+        {
+          "const": "storyContained",
+          "description": "The worksheet is shown by a story point; Tableau's Embedding API returns no summary data\nfor such worksheets.",
+          "type": "string"
+        },
+        {
+          "const": "noColumns",
+          "description": "Tableau returned a result without columns.",
+          "type": "string"
+        },
+        {
+          "const": "timeout",
+          "description": "An Embedding API call did not complete in time.",
+          "type": "string"
+        },
+        {
+          "const": "apiError",
+          "description": "An Embedding API call failed; the message holds Tableau's error.",
+          "type": "string"
+        },
+        {
+          "const": "rowCountMismatch",
+          "description": "The rows read do not add up to the row count Tableau reported.",
+          "type": "string"
+        },
+        {
+          "const": "rowCountLimited",
+          "description": "Tableau reported that it capped the rows it returns, so the data is incomplete.",
+          "type": "string"
+        },
+        {
+          "const": "invalidResult",
+          "description": "Tableau returned something the harness could not interpret.",
+          "type": "string"
+        },
+        {
+          "const": "resetFailed",
+          "description": "The view could not be restored to its original state before the scenario.",
+          "type": "string"
+        },
+        {
+          "const": "stepFailed",
+          "description": "A step did not take effect (for example a parameter kept its old value).",
+          "type": "string"
+        },
+        {
+          "const": "noMatch",
+          "description": "A selection or filter step matched nothing.",
+          "type": "string"
+        },
+        {
+          "const": "sheetNotFound",
+          "description": "A sheet or worksheet named by the request or a step does not exist.",
+          "type": "string"
+        },
+        {
+          "const": "viewError",
+          "description": "Tableau shows an error in place of the sheet (for example: its data source cannot be\nread); the message holds Tableau's text. What is on screen is not the view.",
+          "type": "string"
+        },
+        {
+          "const": "noModel",
+          "description": "Tableau's application model, which the rendered evidence reads some sections from, was\nnot found on the page.",
+          "type": "string"
+        },
+        {
+          "const": "notFound",
+          "description": "Tableau's model has nothing for the object read (for example no scene for a zone).",
+          "type": "string"
+        },
+        {
+          "const": "inconsistent",
+          "description": "What Tableau's model holds contradicts itself (for example a mark that names no pane).",
+          "type": "string"
+        },
+        {
+          "const": "tooMany",
+          "description": "There is more than the harness reads; nothing was recorded rather than a part.",
+          "type": "string"
+        },
+        {
+          "const": "serverRendered",
+          "description": "Tableau rendered the view on its server as images: the page holds no scene to read.",
+          "type": "string"
+        }
+      ]
+    },
+    "G3Check": {
+      "description": "The checks of gate G3 on a sheet.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "An affected sheet issued no text, or a text other than the planner's (the first difference\nis named).",
+          "type": "string"
+        },
+        {
+          "const": "drawn",
+          "description": "An affected sheet issued the planner's text but did not draw its result (the query failed,\nor the result was never drawn).",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "An affected sheet issued the planner's text and the query refused in this state: one of\nthe text's guards (`ERROR(…)`) fired, as G1 fails it, with the guard's message. Unlike\n[`Self::Drawn`] it is not a defect of the app, and a named person may accept it.",
+          "type": "string"
+        },
+        {
+          "const": "values",
+          "description": "The rows drawn are not Tableau's by G1's rules.",
+          "type": "string"
+        },
+        {
+          "const": "silent",
+          "description": "A sheet whose module reads no changed input issued a query.",
+          "type": "string"
+        },
+        {
+          "const": "unserved",
+          "description": "An unserved state did not show as unserved, or issued a query.",
+          "type": "string"
+        },
+        {
+          "const": "highlight",
+          "description": "The chart's highlighting is not Tableau's.",
+          "type": "string"
+        }
+      ]
+    },
+    "G3Clicked": {
+      "description": "A selection gate G3 made by clicking marks.",
+      "properties": {
+        "marks": {
+          "description": "How many marks were clicked (Shift held for each after the first).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheet": {
+          "description": "The worksheet whose marks were clicked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worksheet",
+        "marks"
+      ],
+      "type": "object"
+    },
+    "G3Expected": {
+      "description": "What a sheet must do after the change.",
+      "oneOf": [
+        {
+          "description": "Issue this text (the planner's query in the scenario's state) and draw its result.",
+          "properties": {
+            "kind": {
+              "const": "query",
+              "type": "string"
+            },
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Show an empty result without issuing a query.",
+          "properties": {
+            "kind": {
+              "const": "empty",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Show that the state is unserved and issue nothing.",
+          "properties": {
+            "constructs": {
+              "description": "The constructs serving it needs.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "unserved",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "constructs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Issue nothing: its module reads no changed input.",
+          "properties": {
+            "kind": {
+              "const": "silent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not checked: the sheet is a placeholder and issues no query.",
+          "properties": {
+            "kind": {
+              "const": "notRun",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "G3Finding": {
+      "description": "One failed check of a sheet.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/G3Check",
+          "description": "The check."
+        },
+        "message": {
+          "description": "What happened, for humans.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G3NotScenario": {
+      "description": "A captured scenario that is not a scenario (see [`G3Report::not_scenarios`]).",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/FailureReason",
+          "description": "The capture's reason: `apiError` or `noMatch`."
+        },
+        "message": {
+          "description": "What Tableau or the harness said.",
+          "type": "string"
+        },
+        "scenario": {
+          "description": "The scenario's id in the capture.",
+          "type": "string"
+        },
+        "step": {
+          "description": "The step that failed, from 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scenario",
+        "cause",
+        "step",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G3Scenario": {
+      "description": "One scenario on one dashboard.",
+      "properties": {
+        "changed": {
+          "description": "The inputs the scenario sets to a value other than the saved one, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "clicked": {
+          "description": "The selections the harness made by clicking marks on their charts, in order, so that the\napp's own actions set the inputs they write. Empty when the store set every input.",
+          "items": {
+            "$ref": "#/$defs/G3Clicked"
+          },
+          "type": "array"
+        },
+        "dashboard": {
+          "description": "The dashboard.",
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the app could not be driven into the scenario (a failure), or why the scenario's state\nis not known (not evaluable).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "The scenario's outcome on this dashboard."
+        },
+        "scenario": {
+          "description": "The scenario's id in the capture.",
+          "type": "string"
+        },
+        "settleMs": {
+          "description": "How long the app took to answer the scenario, in milliseconds: summed over the waits after\nits inputs were set and after each click, each from its start to the last query event the\npage logged before it was quiet (the quiet period the gate then waits is not counted). A\nmeasurement, not part of the outcome; absent when the scenario was not driven to its end.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sheets": {
+          "default": [],
+          "description": "Each sheet of the dashboard.",
+          "items": {
+            "$ref": "#/$defs/G3Sheet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scenario",
+        "dashboard",
+        "changed",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "G3Sheet": {
+      "description": "One sheet in one scenario.",
+      "properties": {
+        "affected": {
+          "description": "Whether its module reads an input the scenario changes.",
+          "type": "boolean"
+        },
+        "expected": {
+          "$ref": "#/$defs/G3Expected",
+          "description": "What it must do."
+        },
+        "findings": {
+          "description": "What failed.",
+          "items": {
+            "$ref": "#/$defs/G3Finding"
+          },
+          "type": "array"
+        },
+        "highlight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the chart keeps the same marks undimmed as Tableau."
+        },
+        "highlightNullAxis": {
+          "description": "How many marks Tableau lists as highlighted on the chart and draws in no pane, for a null\non a continuous axis: counted apart and left out of the comparison, which is of drawn\nmarks only. Absent when there are none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "highlightReason": {
+          "description": "Why the highlighting could not be judged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issued": {
+          "description": "The texts it issued after the change, in order (an unaffected sheet's, which must be none,\nincluded).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "The sheet's outcome."
+        },
+        "query": {
+          "description": "The sheet's query module.",
+          "type": "string"
+        },
+        "values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the rows it drew are Tableau's by G1's rules (live mode)."
+        },
+        "valuesEvidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strength of G1's pass on the rows (when [`Self::values`] is `pass`)."
+        },
+        "valuesReason": {
+          "description": "Why G1 could not judge the rows (when [`Self::values`] is `notEvaluable`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "worksheet": {
+          "description": "The worksheet's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worksheet",
+        "query",
+        "affected",
+        "expected",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "Strength": {
+      "description": "How much a G1 pass shows, weakest first: a pass stays a pass whatever its strength.",
+      "oneOf": [
+        {
+          "const": "keysOnly",
+          "description": "No numeric measure was compared: the rows agree on their keys (and texts) only.",
+          "type": "string"
+        },
+        {
+          "const": "single",
+          "description": "One row: every measure is one number, which a wrong calculation can still equal.",
+          "type": "string"
+        },
+        {
+          "const": "constant",
+          "description": "Two or more rows and every numeric measure takes one value on Tableau's side: the\ngrouping is shown right, a measure that would vary under another calculation is not.",
+          "type": "string"
+        },
+        {
+          "const": "varying",
+          "description": "Two or more rows and at least one numeric measure takes more than one value.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The report of gate G3 for one generated app, in one data mode.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "atSavedState": {
+      "description": "The scenarios whose steps leave every input at its saved state (a filter set and then\ncleared, say): there is no interaction to drive, and the saved state is G1's and G4's.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mode": {
+      "$ref": "#/$defs/DataMode",
+      "description": "Where the app's results came from."
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing was checked."
+    },
+    "notScenarios": {
+      "description": "The captured scenarios that are not scenarios: a step that the Embedding API refused\n(`apiError`) or that matched no mark (`noMatch`), as the capture records it. A scenario is\na user action Tableau accepted and whose resulting state was read; these are neither, so\nthey are never judged, and are counted here with their cause rather than dropped.",
+      "items": {
+        "$ref": "#/$defs/G3NotScenario"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Fail when any sheet fails in any scenario; pass when every sheet checked passes; not\nevaluable when nothing was checked."
+    },
+    "scenarios": {
+      "default": [],
+      "description": "Each scenario on each dashboard, in the capture's order.",
+      "items": {
+        "$ref": "#/$defs/G3Scenario"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "mode",
+    "outcome"
+  ],
+  "title": "G3Report",
+  "type": "object"
+}

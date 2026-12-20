@@ -1,0 +1,135 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-582712029
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =2
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x66239bb4d3a4e640
+    End
+    GUID = Begin
+        0xa5e6b64aef56a4439e4c3d63fb0d7f18
+    End
+    NameMap = Begin
+        0x0acc0e550000000055b9d0d941425d40a4a764299ee88c990000000066239bb4 ,
+        0xd3a4e6400000000000000000500061007200630065006c00000000000000f34c ,
+        0x241bcd51f54894d33810c0c7a92c0700000055b9d0d941425d40a4a764299ee8 ,
+        0x8c99520065006d00610072006b00000000000000000000000000000000000000 ,
+        0x000000000c000000050000000000000000000000000000000000
+    End
+    RecordSource ="Parcel"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x9a0654deac601f4db0a09fe357fb822c
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1500
+                    Top =100
+                    Width =2500
+                    Height =300
+                    Name ="txtRemark"
+                    ControlSource ="Remark"
+                    GUID = Begin
+                        0xfdd635860a32754cb21f441f286ae008
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =4000
+                    LayoutCachedHeight =400
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =100
+                            Top =100
+                            Width =1300
+                            Height =300
+                            Name ="lblRemark"
+                            Caption ="Remark"
+                            GUID = Begin
+                                0x22f5596f2add194fbd4331526b9d9500
+                            End
+                            LayoutCachedLeft =100
+                            LayoutCachedTop =100
+                            LayoutCachedWidth =1400
+                            LayoutCachedHeight =400
+                        End
+                    End
+                End
+            End
+        End
+    End
+End

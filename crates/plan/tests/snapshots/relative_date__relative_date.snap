@@ -1,0 +1,253 @@
+---
+source: crates/plan/tests/relative_date.rs
+expression: out
+---
+-- Context anchor
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2024, 3, 1) && 'rel'[D] <= DATE(2024, 3, 31))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Date-time days
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[T (Date)]), NOT ISBLANK('rel'[T (Date)]) && 'rel'[T (Date)] >= DATE(2024, 3, 14) + TIME(0, 0, 0) && 'rel'[T (Date)] <= DATE(2024, 3, 15) + TIME(0, 0, 0))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Days
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2024, 3, 9) && 'rel'[D] <= DATE(2024, 3, 15))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Fiscal quarters
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('fy'[D]), NOT ISBLANK('fy'[D]) && 'fy'[D] >= DATE(2023, 11, 1) && 'fy'[D] <= DATE(2024, 4, 30))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'fy'[Id],
+            __filter1,
+            "@rows", COUNTROWS('fy')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'fy'[Id]
+    )
+ORDER BY [Id]
+
+-- Fiscal year
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('fy'[D]), NOT ISBLANK('fy'[D]) && 'fy'[D] >= DATE(2024, 2, 1) && 'fy'[D] <= DATE(2025, 1, 31))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'fy'[Id],
+            __filter1,
+            "@rows", COUNTROWS('fy')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'fy'[Id]
+    )
+ORDER BY [Id]
+
+-- Last year
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2023, 1, 1) && 'rel'[D] <= DATE(2023, 12, 31))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Months
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2024, 1, 1) && 'rel'[D] <= DATE(2024, 3, 31))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Today, 30 years, nulls
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), ISBLANK('rel'[D]) || ('rel'[D] >= (VAR __a2 = (-30) VAR __a3 = (VAR __d1 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__d1), BLANK(), DATE(YEAR(__d1), 1, 1))) RETURN EDATE(__a3, 12 * __a2))))
+    VAR __filter2 =
+        FILTER(ALL('rel'[D]), ISBLANK('rel'[D]) || ('rel'[D] <= DATE(2024, 3, 15)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Today, date-time week
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('fy'[T (Date)]), NOT ISBLANK('fy'[T (Date)]) && 'fy'[T (Date)] >= (VAR __a2 = (-1) VAR __a3 = (VAR __a1 = DATE(2024, 3, 15) RETURN (DATE(YEAR(__a1), MONTH(__a1), DAY(__a1)) - MOD(WEEKDAY(__a1, 1) - 2, 7))) RETURN (__a3 + 7 * __a2)))
+    VAR __filter2 =
+        FILTER(ALL('fy'[T (Date)]), NOT ISBLANK('fy'[T (Date)]) && 'fy'[T (Date)] <= (VAR __a4 = (-1) VAR __a5 = (VAR __a2 = 1 VAR __a3 = (VAR __a1 = DATE(2024, 3, 15) RETURN (DATE(YEAR(__a1), MONTH(__a1), DAY(__a1)) - MOD(WEEKDAY(__a1, 1) - 2, 7))) RETURN (__a3 + 7 * __a2)) RETURN (__a5 + __a4)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'fy'[Id],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('fy')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'fy'[Id]
+    )
+ORDER BY [Id]
+
+-- Today, fiscal quarter
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('fy'[D]), NOT ISBLANK('fy'[D]) && 'fy'[D] >= (VAR __a1 = DATE(2024, 3, 15) RETURN DATE(YEAR(__a1), MONTH(__a1) - MOD(MONTH(__a1) - 2, 3), 1)))
+    VAR __filter2 =
+        FILTER(ALL('fy'[D]), NOT ISBLANK('fy'[D]) && 'fy'[D] <= (VAR __a4 = (-1) VAR __a5 = (VAR __a2 = 1 VAR __a3 = (VAR __a1 = DATE(2024, 3, 15) RETURN DATE(YEAR(__a1), MONTH(__a1) - MOD(MONTH(__a1) - 2, 3), 1)) RETURN EDATE(__a3, 3 * __a2)) RETURN (__a5 + __a4)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'fy'[Id],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('fy')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'fy'[Id]
+    )
+ORDER BY [Id]
+
+-- Today, months
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= (VAR __a2 = (-2) VAR __a3 = (VAR __d1 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__d1), BLANK(), DATE(YEAR(__d1), MONTH(__d1), 1))) RETURN EDATE(__a3, __a2)))
+    VAR __filter2 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] <= (VAR __a4 = (-1) VAR __a5 = (VAR __a2 = 1 VAR __a3 = (VAR __d1 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__d1), BLANK(), DATE(YEAR(__d1), MONTH(__d1), 1))) RETURN EDATE(__a3, __a2)) RETURN (__a5 + __a4)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Week from Monday
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('fy'[D]), NOT ISBLANK('fy'[D]) && 'fy'[D] >= DATE(2024, 3, 11) && 'fy'[D] <= DATE(2024, 3, 17))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'fy'[Id],
+            __filter1,
+            "@rows", COUNTROWS('fy')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'fy'[Id]
+    )
+ORDER BY [Id]
+
+-- Written form
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2024, 1, 1) && 'rel'[D] <= DATE(2024, 3, 31))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]
+
+-- Year to date
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('rel'[D]), NOT ISBLANK('rel'[D]) && 'rel'[D] >= DATE(2024, 1, 1) && 'rel'[D] <= DATE(2024, 3, 15))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rel'[Id],
+            __filter1,
+            "@rows", COUNTROWS('rel')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rel'[Id]
+    )
+ORDER BY [Id]

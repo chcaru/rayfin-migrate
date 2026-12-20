@@ -1,0 +1,347 @@
+---
+source: crates/ir/tests/visual_schema.rs
+expression: "json_schema::<Comparison>()"
+---
+{
+  "$defs": {
+    "ComparisonSummary": {
+      "description": "Totals of a [`Comparison`].",
+      "properties": {
+        "agreeing": {
+          "description": "Of those, agreeing in everything compared.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "disagreements": {
+          "description": "Disagreements by kind, sorted by kind.",
+          "items": {
+            "$ref": "#/$defs/KindCount"
+          },
+          "type": "array"
+        },
+        "inference": {
+          "$ref": "#/$defs/InferenceAccuracy",
+          "description": "How well the inference rule predicts Tableau's automatic mark types."
+        },
+        "planned": {
+          "description": "Worksheets planned.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "withReport": {
+          "description": "Of those, with a report.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "planned",
+        "withReport",
+        "agreeing",
+        "inference"
+      ],
+      "type": "object"
+    },
+    "Disagreement": {
+      "description": "A difference between the plan and Tableau's report.",
+      "properties": {
+        "channel": {
+          "description": "The channel, when the difference is on one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/DisagreementKind",
+          "description": "What differs."
+        },
+        "layer": {
+          "description": "The layer (marks card), when the difference is in one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "planned": {
+          "description": "What the plan says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reported": {
+          "description": "What Tableau reports.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "DisagreementKind": {
+      "description": "The kind of a [`Disagreement`].",
+      "oneOf": [
+        {
+          "const": "layerCount",
+          "description": "The number of marks cards.",
+          "type": "string"
+        },
+        {
+          "const": "markType",
+          "description": "The mark type of a marks card.",
+          "type": "string"
+        },
+        {
+          "const": "channelField",
+          "description": "A channel holds a different field.",
+          "type": "string"
+        },
+        {
+          "const": "missingChannel",
+          "description": "Tableau reports a channel binding the plan lacks.",
+          "type": "string"
+        },
+        {
+          "const": "extraChannel",
+          "description": "The plan has a channel binding Tableau does not report.",
+          "type": "string"
+        },
+        {
+          "const": "rowFields",
+          "description": "The fields on rows.",
+          "type": "string"
+        },
+        {
+          "const": "columnFields",
+          "description": "The fields on columns.",
+          "type": "string"
+        },
+        {
+          "const": "continuity",
+          "description": "A field is discrete in one and continuous in the other.",
+          "type": "string"
+        }
+      ]
+    },
+    "InferenceAccuracy": {
+      "description": "The inference rule measured against Tableau: over marks cards whose mark type the workbook\nleaves automatic and for which Tableau reports the resolved type.",
+      "properties": {
+        "agreeing": {
+          "description": "Of those, where the rule gives the reported type.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cards": {
+          "description": "Automatic marks cards with a reported type.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "misses": {
+          "description": "The misses, by inferred and reported type, sorted.",
+          "items": {
+            "$ref": "#/$defs/InferenceMiss"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cards",
+        "agreeing"
+      ],
+      "type": "object"
+    },
+    "InferenceMiss": {
+      "description": "Automatic marks cards for which the rule gives one type and Tableau reports another.",
+      "properties": {
+        "count": {
+          "description": "How many cards.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inferred": {
+          "$ref": "#/$defs/MarkType",
+          "description": "What the rule gives."
+        },
+        "reported": {
+          "description": "What Tableau reports, as it names it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inferred",
+        "reported",
+        "count"
+      ],
+      "type": "object"
+    },
+    "KindCount": {
+      "description": "A count of disagreements of one kind.",
+      "properties": {
+        "count": {
+          "description": "How many.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/DisagreementKind",
+          "description": "The kind."
+        }
+      },
+      "required": [
+        "kind",
+        "count"
+      ],
+      "type": "object"
+    },
+    "MarkType": {
+      "description": "A mark type.",
+      "oneOf": [
+        {
+          "const": "bar",
+          "description": "Bars from zero (or stacked on the previous bar).",
+          "type": "string"
+        },
+        {
+          "const": "line",
+          "description": "A line through the marks, in path order.",
+          "type": "string"
+        },
+        {
+          "const": "area",
+          "description": "A filled area under a line.",
+          "type": "string"
+        },
+        {
+          "const": "square",
+          "description": "A square, filling the cell in a heat map or a highlight table.",
+          "type": "string"
+        },
+        {
+          "const": "circle",
+          "description": "A circle.",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "A shape from a shape palette.",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "Text.",
+          "type": "string"
+        },
+        {
+          "const": "pie",
+          "description": "A pie, its wedges sized by the angle channel.",
+          "type": "string"
+        },
+        {
+          "const": "gantt",
+          "description": "A Gantt bar: a bar starting at the position and as long as the size.",
+          "type": "string"
+        },
+        {
+          "const": "polygon",
+          "description": "A polygon, its vertices in path order.",
+          "type": "string"
+        },
+        {
+          "const": "filledMap",
+          "description": "A filled geographic area.",
+          "type": "string"
+        },
+        {
+          "const": "density",
+          "description": "A density (heat) map.",
+          "type": "string"
+        }
+      ]
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "ReportStatus": {
+      "description": "Whether Tableau's report of a worksheet is available.",
+      "oneOf": [
+        {
+          "const": "available",
+          "description": "Captured.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The capture tried and failed.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The capture did not visit the worksheet.",
+          "type": "string"
+        }
+      ]
+    },
+    "WorksheetComparison": {
+      "description": "One worksheet's plan compared with the report.",
+      "properties": {
+        "disagreements": {
+          "description": "Every difference; empty when the plan agrees (or no report is available).",
+          "items": {
+            "$ref": "#/$defs/Disagreement"
+          },
+          "type": "array"
+        },
+        "report": {
+          "$ref": "#/$defs/ReportStatus",
+          "description": "Whether a report is available."
+        },
+        "worksheet": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The worksheet."
+        }
+      },
+      "required": [
+        "worksheet",
+        "report"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A plan compared with Tableau's own report of the rendered views.",
+  "properties": {
+    "summary": {
+      "$ref": "#/$defs/ComparisonSummary",
+      "description": "Totals."
+    },
+    "worksheets": {
+      "description": "Per planned worksheet, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/WorksheetComparison"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "worksheets",
+    "summary"
+  ],
+  "title": "Comparison",
+  "type": "object"
+}

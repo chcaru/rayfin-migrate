@@ -1,0 +1,7 @@
+---
+source: crates/plan/tests/finishing.rs
+expression: "first.join(\"\\n\")"
+---
+# Joined Tables
+
+**Data: incomplete.** The model lacks 1 of the 2 columns of data this worksheet reads, so it cannot be finished against this model alone: Note (the staged copy has no column for it).

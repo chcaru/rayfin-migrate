@@ -1,0 +1,2179 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: layers and grains of the view. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+      <column caption='Orders' datatype='table' name='[__tableau_internal_object_id__].[Orders_0A1B2C3D4E5F]' role='measure' type='quantitative' />
+      <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Amount] * 2' />
+      </column>
+      <column caption='Big' datatype='boolean' name='[Calc_Big]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Amount] &gt; 10' />
+      </column>
+      <column caption='Any Big' datatype='boolean' name='[Calc_Any_Big]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='ISNULL(SUM([Amount]))' />
+      </column>
+      <column caption='Step' datatype='integer' name='[Calc_Step]' role='dimension' type='quantitative'>
+        <calculation class='tableau' formula='INT([Amount])' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Channel</remote-name>
+              <local-name>[Channel]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold On</remote-name>
+              <local-name>[Sold On]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>datetime</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Layer Copies'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>([federated.shop].[none:Area:nk] * [federated.shop].[tmn:Sold On:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layer Copies Filtered'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='quantitative' column='[federated.shop].[sum:Amount:qk]' included-values='in-range'>
+            <min>10.5</min>
+          </filter>
+          <slices>
+            <column>[federated.shop].[sum:Amount:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>([federated.shop].[none:Area:nk] * [federated.shop].[tmn:Sold On:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Merged'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Merged Ranked'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Quarter-Trunc' name='[tqr:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[rank:sum:Amount:qk:3]' pivot='key' type='quantitative'>
+              <table-calc ordering-field='[federated.shop].[Channel]' ordering-type='Field' rank-options='Competition,Descending' type='Rank' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[rank:sum:Amount:qk:3]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[rank:sum:Amount:qk:3]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[rank:sum:Amount:qk:3]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[rank:sum:Amount:qk:3] + [federated.shop].[rank:sum:Amount:qk:3])</rows>
+        <cols>[federated.shop].[tqr:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Merged Summed'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Quarter-Trunc' name='[tqr:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[tqr:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Unknown'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Both'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Measure Filter'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='quantitative' column='[federated.shop].[sum:Amount:qk]' included-values='in-range'>
+            <min>10.5</min>
+          </filter>
+          <slices>
+            <column>[federated.shop].[sum:Amount:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Running Sum'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[cum:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='CumTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[cum:sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[cum:sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Percent Of Total'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[pcto:sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[pcto:sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Names Across Grains'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.shop].[:Measure Names]'>
+            <groupfilter function='union' user:op='manual'>
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.shop].[sum:Amount:qk]&quot;' />
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.shop].[sum:Calc_Odd:qk]&quot;' />
+            </groupfilter>
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[Multiple Values]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[Multiple Values] + [federated.shop].[avg:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Date Padded'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='None' name='[none:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Sold On:ok]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Boolean Padded'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Big' datatype='boolean' name='[Calc_Big]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[Amount] &gt; 10' />
+            </column>
+            <column-instance column='[Calc_Big]' derivation='None' name='[none:Calc_Big:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Calc_Big:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Boolean Measure'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Any Big' datatype='boolean' name='[Calc_Any_Big]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='ISNULL(SUM([Amount]))' />
+            </column>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column-instance column='[Calc_Any_Big]' derivation='User' name='[usr:Calc_Any_Big:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Any_Big:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grand Totals'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows total='true'>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Subtotals'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[none:Channel:nk])</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+        <subtotals>
+          <column>[federated.shop].[none:Area:nk]</column>
+        </subtotals>
+      </table>
+    </worksheet>
+    <worksheet name='Name Layers'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Max' name='[max:Sold On:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.shop].[:Measure Names]'>
+            <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.shop].[sum:Calc_Odd:qk]&quot;' user:op='manual' />
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Name Layers Partly Shared'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Max' name='[max:Sold On:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='3' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='2'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Side By Side'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Scatter'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[avg:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Detail'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Step' datatype='integer' name='[Calc_Step]' role='dimension' type='quantitative'>
+              <calculation class='tableau' formula='INT([Amount])' />
+            </column>
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Step]' derivation='None' name='[none:Calc_Step:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols>[federated.shop].[none:Calc_Step:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Donut'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <text column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Layers Donut One Measure'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <text column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Amount:qk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Layers Donut On Detail'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Layers Donut Alike'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+              <text column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Over Time'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>([federated.shop].[none:Area:nk] * [federated.shop].[tmn:Sold On:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grains Folded Merge'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Amount] * 2' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+          <pane id='3' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='2'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Name Layers Axis Shared'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Max' name='[max:Sold On:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+              <tooltip column='[federated.shop].[sum:Calc_Odd:qk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+              <tooltip column='[federated.shop].[sum:Calc_Odd:qk]' />
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[:Measure Names]' />
+              <lod column='[federated.shop].[max:Sold On:ok]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+              <tooltip column='[federated.shop].[sum:Calc_Odd:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend Named Marks'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Area' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend Measure Colour'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Area' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.shop].[avg:Amount:qk]' />
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend Other Colour'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[min:Amount:qk]' />
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend Named Other Colour'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Area' />
+            <encodings>
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.shop].[min:Amount:qk]' />
+              <lod column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Measures Trend Coloured'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Month-Trunc' name='[tmn:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.shop].[sum:Amount:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>
+        <cols>[federated.shop].[tmn:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Dimensions'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Step' datatype='integer' name='[Calc_Step]' role='dimension' type='quantitative'>
+              <calculation class='tableau' formula='INT([Amount])' />
+            </column>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='None' name='[none:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Step]' derivation='None' name='[none:Calc_Step:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='0' field='[federated.shop].[none:Calc_Step:qk]' field-type='quantitative' fold='true' scope='cols' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[none:Sold On:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[none:Calc_Step:qk]' x-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+              <tooltip column='[federated.shop].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[none:Sold On:qk] + [federated.shop].[none:Calc_Step:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layers Two Dimensions Bare'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Step' datatype='integer' name='[Calc_Step]' role='dimension' type='quantitative'>
+              <calculation class='tableau' formula='INT([Amount])' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='None' name='[none:Sold On:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Step]' derivation='None' name='[none:Calc_Step:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='0' field='[federated.shop].[none:Calc_Step:qk]' field-type='quantitative' fold='true' scope='cols' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[none:Sold On:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[none:Calc_Step:qk]' x-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Gantt' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>([federated.shop].[none:Sold On:qk] + [federated.shop].[none:Calc_Step:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Name Layers Shared Count'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='CountD' name='[ctd:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[ctd:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[ctd:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[ctd:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Name Layers Shared Minimum'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Odd &quot;Value&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Odd]' role='measure' type='quantitative'>
+                <calculation class='tableau' formula='[Amount] * 2' />
+              </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Odd]' derivation='Sum' name='[sum:Calc_Odd:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='1' y-axis-name='[federated.shop].[sum:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.shop].[sum:Calc_Odd:qk]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[min:Amount:qk]' />
+              <color column='[federated.shop].[:Measure Names]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[sum:Calc_Odd:qk])</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='9090' id='2' name='Layer Copies' w='100000' x='0' y='0' />
+          <zone h='9090' id='3' name='Layer Copies Filtered' w='100000' x='0' y='9090' />
+          <zone h='9090' id='4' name='Layers Merged' w='100000' x='0' y='18180' />
+          <zone h='9090' id='5' name='Layers Unknown' w='100000' x='0' y='27270' />
+          <zone h='9090' id='6' name='Layers Both' w='100000' x='0' y='36360' />
+          <zone h='9090' id='7' name='Grains Measure Filter' w='100000' x='0' y='45450' />
+          <zone h='9090' id='8' name='Grains Running Sum' w='100000' x='0' y='54540' />
+          <zone h='9090' id='9' name='Grains Percent Of Total' w='100000' x='0' y='63630' />
+          <zone h='9090' id='10' name='Names Across Grains' w='100000' x='0' y='72720' />
+          <zone h='9090' id='11' name='Grand Totals' w='100000' x='0' y='81810' />
+          <zone h='9090' id='12' name='Subtotals' w='100000' x='0' y='90900' />
+          <zone h='9090' id='13' name='Grains Date Padded' w='100000' x='0' y='90900' />
+          <zone h='9090' id='14' name='Grains Boolean Padded' w='100000' x='0' y='90900' />
+          <zone h='9090' id='15' name='Grains Boolean Measure' w='100000' x='0' y='90900' />
+          <zone h='9090' id='16' name='Name Layers' w='100000' x='0' y='90900' />
+          <zone h='9090' id='17' name='Name Layers Partly Shared' w='100000' x='0' y='90900' />
+          <zone h='9090' id='18' name='Layers Side By Side' w='100000' x='0' y='90900' />
+          <zone h='9090' id='19' name='Layers Scatter' w='100000' x='0' y='90900' />
+          <zone h='9090' id='20' name='Layers Detail' w='100000' x='0' y='90900' />
+          <zone h='9090' id='21' name='Layers Two Measures' w='100000' x='0' y='90900' />
+          <zone h='9090' id='22' name='Layers Two Measures Over Time' w='100000' x='0' y='90900' />
+          <zone h='9090' id='23' name='Grains Folded Merge' w='100000' x='0' y='90900' />
+<zone h='9090' id='24' name='Name Layers Axis Shared' w='100000' x='0' y='90900' />
+          <zone h='9090' id='25' name='Layers Two Measures Trend' w='100000' x='0' y='90900' />
+          <zone h='9090' id='26' name='Layers Two Measures Trend Coloured' w='100000' x='0' y='90900' />
+          <zone h='9090' id='35' name='Layers Two Measures Trend Named Marks' w='100000' x='0' y='90900' />
+          <zone h='9090' id='36' name='Layers Two Measures Trend Measure Colour' w='100000' x='0' y='90900' />
+          <zone h='9090' id='37' name='Layers Two Measures Trend Other Colour' w='100000' x='0' y='90900' />
+          <zone h='9090' id='38' name='Layers Two Measures Trend Named Other Colour' w='100000' x='0' y='90900' />
+          <zone h='9090' id='27' name='Layers Two Dimensions' w='100000' x='0' y='90900' />
+          <zone h='9090' id='28' name='Layers Two Dimensions Bare' w='100000' x='0' y='90900' />
+          <zone h='9090' id='29' name='Name Layers Shared Count' w='100000' x='0' y='90900' />
+          <zone h='9090' id='30' name='Name Layers Shared Minimum' w='100000' x='0' y='90900' />
+          <zone h='9090' id='31' name='Layers Donut' w='100000' x='0' y='90900' />
+          <zone h='9090' id='32' name='Layers Donut One Measure' w='100000' x='0' y='90900' />
+          <zone h='9090' id='33' name='Layers Donut On Detail' w='100000' x='0' y='90900' />
+          <zone h='9090' id='34' name='Layers Donut Alike' w='100000' x='0' y='90900' />
+          <zone h='9090' id='39' name='Layers Merged Ranked' w='100000' x='0' y='90900' />
+          <zone h='9090' id='40' name='Layers Merged Summed' w='100000' x='0' y='90900' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Grains Boolean Measure' />
+    <window class='worksheet' hidden='true' name='Grains Boolean Padded' />
+    <window class='worksheet' hidden='true' name='Grains Date Padded' />
+    <window class='worksheet' hidden='true' name='Layer Copies' />
+    <window class='worksheet' hidden='true' name='Layer Copies Filtered' />
+    <window class='worksheet' hidden='true' name='Layers Merged' />
+    <window class='worksheet' hidden='true' name='Layers Unknown' />
+    <window class='worksheet' hidden='true' name='Layers Both' />
+    <window class='worksheet' hidden='true' name='Grains Measure Filter' />
+    <window class='worksheet' hidden='true' name='Grains Running Sum' />
+    <window class='worksheet' hidden='true' name='Grains Percent Of Total' />
+    <window class='worksheet' hidden='true' name='Names Across Grains' />
+    <window class='worksheet' hidden='true' name='Grand Totals' />
+    <window class='worksheet' hidden='true' name='Subtotals' />
+    <window class='worksheet' hidden='true' name='Name Layers' />
+    <window class='worksheet' hidden='true' name='Name Layers Partly Shared' />
+    <window class='worksheet' hidden='true' name='Layers Side By Side' />
+    <window class='worksheet' hidden='true' name='Layers Scatter' />
+    <window class='worksheet' hidden='true' name='Layers Detail' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Over Time' />
+    <window class='worksheet' hidden='true' name='Grains Folded Merge' />
+    <window class='worksheet' hidden='true' name='Name Layers Axis Shared' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend Coloured' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend Named Marks' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend Measure Colour' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend Other Colour' />
+    <window class='worksheet' hidden='true' name='Layers Two Measures Trend Named Other Colour' />
+    <window class='worksheet' hidden='true' name='Layers Two Dimensions' />
+    <window class='worksheet' hidden='true' name='Layers Two Dimensions Bare' />
+    <window class='worksheet' hidden='true' name='Name Layers Shared Count' />
+    <window class='worksheet' hidden='true' name='Name Layers Shared Minimum' />
+    <window class='worksheet' hidden='true' name='Layers Donut' />
+    <window class='worksheet' hidden='true' name='Layers Donut One Measure' />
+    <window class='worksheet' hidden='true' name='Layers Donut On Detail' />
+    <window class='worksheet' hidden='true' name='Layers Donut Alike' />
+    <window class='worksheet' hidden='true' name='Layers Merged Ranked' />
+    <window class='worksheet' hidden='true' name='Layers Merged Summed' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

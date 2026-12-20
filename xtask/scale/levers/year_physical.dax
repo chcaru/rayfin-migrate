@@ -1,0 +1,2 @@
+// Group by the year as a physical column.
+EVALUATE SUMMARIZECOLUMNS('F'[sold_year], "a", SUM('F'[amount]))

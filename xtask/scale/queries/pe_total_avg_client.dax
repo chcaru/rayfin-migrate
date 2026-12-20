@@ -1,0 +1,20 @@
+// A totals worksheet: AVG(Amount) by Client with a grand total on the rows; the view's statement.
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+DEFINE
+    MEASURE 'Scale'[AVG(Amount)] =
+        AVERAGE('Scale'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [AVG(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Scale'[Client],
+        "AVG(Amount)", [@m1]
+    )
+ORDER BY [Client]

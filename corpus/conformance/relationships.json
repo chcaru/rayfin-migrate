@@ -1,0 +1,50 @@
+{
+  "workbook": "Relationships.twb",
+  "collation": "binary",
+  "files": [],
+  "extracts": [
+    { "datasource": "federated.relationships", "file": "Data/Extracts/relationships.hyper", "tables": [{ "name": "Fact_00000000000000000000000000000001", "data": "relationships-fact" }, { "name": "Dim_00000000000000000000000000000002", "data": "relationships-dim" }] },
+    { "datasource": "federated.relationships_filtered", "file": "Data/Extracts/relationships_filtered.hyper", "tables": [{ "name": "Fact_00000000000000000000000000000001", "data": "relationships-fact" }, { "name": "Dim_00000000000000000000000000000002", "data": "relationships-dim" }] },
+    { "datasource": "federated.relationships_empty", "file": "Data/Extracts/relationships_empty.hyper", "tables": [{ "name": "Fact_00000000000000000000000000000001", "data": "relationships-fact" }, { "name": "Dim_00000000000000000000000000000002", "data": "relationships-dim-empty" }] }
+  ],
+  "data": {
+    "relationships-fact": {
+      "columns": [
+        { "name": "Key", "type": "string" },
+        { "name": "Amount", "type": "integer" }
+      ],
+      "rows": [
+        ["A", 1],
+        ["A", 2],
+        ["B", 4],
+        ["b", 8],
+        ["C", 16],
+        [null, 32],
+        ["D", 64],
+        ["A ", 128]
+      ]
+    },
+    "relationships-dim": {
+      "columns": [
+        { "name": "Key", "type": "string" },
+        { "name": "Name", "type": "string" },
+        { "name": "Weight", "type": "integer" }
+      ],
+      "rows": [
+        ["A", "Alpha", 1],
+        ["B", "Beta", 2],
+        ["D", "Delta", 3],
+        ["D", "Delta2", 4],
+        ["E", "Echo", 5]
+      ]
+    },
+    "relationships-dim-empty": {
+      "columns": [
+        { "name": "Key", "type": "string" },
+        { "name": "Name", "type": "string" },
+        { "name": "Weight", "type": "integer" }
+      ],
+      "rows": []
+    }
+  }
+}

@@ -1,0 +1,804 @@
+---
+source: crates/ir/tests/catalog_schema.rs
+expression: "json_schema::<CatalogEntry>()"
+---
+{
+  "$defs": {
+    "CalcFingerprint": {
+      "description": "The fingerprint of one calculation.",
+      "properties": {
+        "calc": {
+          "description": "The calculation's caption.",
+          "type": "string"
+        },
+        "template": {
+          "description": "The template fingerprint: the expression with field names and literals abstracted.",
+          "type": "string"
+        },
+        "templateText": {
+          "description": "The canonical template it is the digest of.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "calc",
+        "template",
+        "templateText"
+      ],
+      "type": "object"
+    },
+    "CatalogData": {
+      "description": "The data the app reads.",
+      "properties": {
+        "lakehouse": {
+          "description": "The lakehouse's name.",
+          "type": "string"
+        },
+        "model": {
+          "description": "The semantic model's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "lakehouse"
+      ],
+      "type": "object"
+    },
+    "CatalogGate": {
+      "description": "One gate in one data mode.",
+      "properties": {
+        "gate": {
+          "$ref": "#/$defs/GateId",
+          "description": "The gate."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data mode, for the gates that have one."
+        },
+        "outcome": {
+          "$ref": "#/$defs/CatalogOutcome",
+          "description": "The outcome."
+        }
+      },
+      "required": [
+        "gate",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "CatalogOutcome": {
+      "description": "The outcome of a gate, or that it did not run.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "Passed.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "Failed.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "Could not be evaluated. Never a pass.",
+          "type": "string"
+        },
+        {
+          "const": "notRun",
+          "description": "Did not run.",
+          "type": "string"
+        }
+      ]
+    },
+    "CatalogSource": {
+      "description": "The source workbook.",
+      "properties": {
+        "contentSha256": {
+          "description": "The digest of the workbook's content (`rfm_tableau::content_sha256`): the same for two\ndownloads of the same workbook, unlike the digest of the file's bytes. Absent only on an\nentry upgraded from format 1, which did not record it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fileSha256": {
+          "description": "The digest of the workbook file's bytes, as format 1 recorded it: on upgraded entries\nonly. Two downloads of the same workbook differ here.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "view": {
+          "description": "The published view's address on Tableau, when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workbook": {
+          "description": "The workbook's file name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workbook"
+      ],
+      "type": "object"
+    },
+    "DataMode": {
+      "description": "Where the rendered app's query results came from.",
+      "oneOf": [
+        {
+          "const": "fixture",
+          "description": "The rows Tableau showed, recorded as the app's fixtures.",
+          "type": "string"
+        },
+        {
+          "const": "live",
+          "description": "The generated DAX run on the deployed model through the gate harness's validation endpoint.",
+          "type": "string"
+        }
+      ]
+    },
+    "Fingerprints": {
+      "description": "The structural fingerprints of an app (architecture, section 11).",
+      "properties": {
+        "calcs": {
+          "default": [],
+          "description": "One per calculation, in calculation order.",
+          "items": {
+            "$ref": "#/$defs/CalcFingerprint"
+          },
+          "type": "array"
+        },
+        "patterns": {
+          "description": "The fingerprints of the other levels (workbook, data source, zone group, dashboard, asset\nand style), by kind, in the order they were computed.",
+          "items": {
+            "$ref": "#/$defs/PatternFingerprint"
+          },
+          "type": "array"
+        },
+        "scheme": {
+          "description": "The fingerprint scheme: fingerprints of different schemes are not comparable.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vocabulary": {
+          "default": 0,
+          "description": "The version of the vocabulary the texts were written in: what the tool that wrote them\ndraws and plans, which moves with the tool even when the scheme does not. Texts of\ndifferent vocabularies are not comparable; 0 for an entry written before vocabularies were\nversioned.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheets": {
+          "default": [],
+          "description": "One per worksheet, in worksheet order.",
+          "items": {
+            "$ref": "#/$defs/WorksheetFingerprint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "scheme"
+      ],
+      "type": "object"
+    },
+    "GateId": {
+      "description": "A gate.",
+      "oneOf": [
+        {
+          "const": "g0",
+          "description": "G0: the staged data equal the extract.",
+          "type": "string"
+        },
+        {
+          "const": "g1",
+          "description": "G1: each worksheet query returns Tableau's rows.",
+          "type": "string"
+        },
+        {
+          "const": "g2",
+          "description": "G2: the app's formats write Tableau's summary data as Tableau did.",
+          "type": "string"
+        },
+        {
+          "const": "g6",
+          "description": "G6: the app's code health.",
+          "type": "string"
+        },
+        {
+          "const": "g4b",
+          "description": "G4b: render and layout.",
+          "type": "string"
+        },
+        {
+          "const": "g4a",
+          "description": "G4a: chart bindings and the data bound to marks.",
+          "type": "string"
+        },
+        {
+          "const": "g4c",
+          "description": "G4c: rendered fidelity, what each zone shows against Tableau's rendered view.",
+          "type": "string"
+        },
+        {
+          "const": "liveData",
+          "description": "The live-data check: each query module's fields read Tableau's values from the live\nresult.",
+          "type": "string"
+        },
+        {
+          "const": "g5",
+          "description": "G5: speed.",
+          "type": "string"
+        },
+        {
+          "const": "connector",
+          "description": "The deployed connector path returns the validation endpoint's rows for each query.",
+          "type": "string"
+        },
+        {
+          "const": "g3",
+          "description": "G3: after a captured interaction, the app sends the planner's query for the new state and\ndraws Tableau's rows.",
+          "type": "string"
+        },
+        {
+          "const": "modules",
+          "description": "The app's query modules: each complete (a partial module fails one check per unserved\ncase), and each answering as the plan's module in every conformance state.",
+          "type": "string"
+        },
+        {
+          "const": "domains",
+          "description": "The domain gate: each filter control lists the values Tableau's control shows. It judges\nthe values the control's domain query returns, counted in filter controls; what the app's\ncontrol draws is G4c's (`controlMembers`, `controlValue`).",
+          "type": "string"
+        }
+      ]
+    },
+    "GateRef": {
+      "description": "A gate in a data mode, without an outcome.",
+      "properties": {
+        "gate": {
+          "$ref": "#/$defs/GateId",
+          "description": "The gate."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data mode, for the gates that have one."
+        }
+      },
+      "required": [
+        "gate"
+      ],
+      "type": "object"
+    },
+    "Generation": {
+      "description": "What generated the app.",
+      "properties": {
+        "baseline": {
+          "description": "The git tree id of the tool's untouched output for the app (its files at the tree's root,\nthe scorecard left out): the base of the next regeneration's merge. The tree is kept on\nthe fleet's `generated/<slug>` branch.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "library": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The component library the app was built and gated with."
+        },
+        "merge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MergeRecord"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the output was combined with the app on `main`."
+        },
+        "tool": {
+          "$ref": "#/$defs/ToolIdentity",
+          "description": "The tool."
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "type": "object"
+    },
+    "LibraryIdentity": {
+      "description": "A component library build.",
+      "properties": {
+        "commit": {
+          "description": "The tool commit the library was built from.",
+          "type": "string"
+        },
+        "package": {
+          "description": "The package name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The package version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "package",
+        "version",
+        "commit"
+      ],
+      "type": "object"
+    },
+    "LifecycleState": {
+      "description": "The lifecycle of a source workbook and its app (architecture, section 10). The tool writes\n`profiled`, `generated` and `validated`; the later states are set by review, deployment and\nownership, outside the tool.",
+      "oneOf": [
+        {
+          "const": "discovered",
+          "description": "The workbook is known to exist.",
+          "type": "string"
+        },
+        {
+          "const": "profiled",
+          "description": "The workbook was read and fingerprinted; no app was generated.",
+          "type": "string"
+        },
+        {
+          "const": "generated",
+          "description": "An app was generated and landed; it did not pass every gate, or what landed is not the\ngenerated output alone (hand edits were merged, or conflicts await resolution).",
+          "type": "string"
+        },
+        {
+          "const": "validated",
+          "description": "The generated app passed every gate that ran (or every remaining failure is an accepted\ndeviation, and the verdict says so), and landed as generated.",
+          "type": "string"
+        },
+        {
+          "const": "accepted",
+          "description": "A person accepted the app (its pull request merged after review).",
+          "type": "string"
+        },
+        {
+          "const": "published",
+          "description": "The app is deployed for its users.",
+          "type": "string"
+        },
+        {
+          "const": "owned",
+          "description": "The app's owners maintain it; regeneration is by their request.",
+          "type": "string"
+        },
+        {
+          "const": "retired",
+          "description": "The app is retired.",
+          "type": "string"
+        }
+      ]
+    },
+    "MergeMethod": {
+      "description": "How the output reached the branch.",
+      "oneOf": [
+        {
+          "const": "first",
+          "description": "The first generation: no app on `main`.",
+          "type": "string"
+        },
+        {
+          "const": "threeWay",
+          "description": "Merged three ways from the previous baseline.",
+          "type": "string"
+        },
+        {
+          "const": "twoWay",
+          "description": "Merged two ways (an empty base): the app on `main` had no recorded baseline.",
+          "type": "string"
+        }
+      ]
+    },
+    "MergeRecord": {
+      "description": "How a regeneration was combined with the app on `main`.",
+      "properties": {
+        "method": {
+          "$ref": "#/$defs/MergeMethod",
+          "description": "The merge."
+        },
+        "previousBaseline": {
+          "description": "The baseline the merge started from (three-way merges).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "type": "object"
+    },
+    "PatternFingerprint": {
+      "description": "The fingerprint of an item at a level other than worksheet and calculation.",
+      "properties": {
+        "fingerprint": {
+          "description": "The fingerprint.",
+          "type": "string"
+        },
+        "item": {
+          "description": "The item: a data source's or a dashboard's name, a zone group's dashboard and zone, an\nimage's file name, a color scale's name, or `fonts`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/PatternKind",
+          "description": "The level."
+        },
+        "text": {
+          "description": "The canonical text it is the digest of.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "item",
+        "fingerprint",
+        "text"
+      ],
+      "type": "object"
+    },
+    "PatternKind": {
+      "description": "What a fingerprint describes.",
+      "oneOf": [
+        {
+          "const": "structural",
+          "description": "A worksheet's structural fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "coarse",
+          "description": "A worksheet's coarse fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "calc",
+          "description": "A calculation's template fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "workbook",
+          "description": "A workbook's content: two entries with one are the same workbook.",
+          "type": "string"
+        },
+        {
+          "const": "dataSource",
+          "description": "A data source: connection class, relation shape and column schema, without names.",
+          "type": "string"
+        },
+        {
+          "const": "zoneGroup",
+          "description": "A sub-tree of a dashboard's tiled layout with two or more leaves, sheets by their coarse\nfingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "dashboard",
+          "description": "A dashboard's layout skeleton: containers and leaf kinds.",
+          "type": "string"
+        },
+        {
+          "const": "style",
+          "description": "An image's content, or an app's palettes or font families.",
+          "type": "string"
+        }
+      ]
+    },
+    "Support": {
+      "description": "How much of the workbook the app supports.",
+      "properties": {
+        "blockers": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Blocked worksheets by `<lane> <construct>`, the lane `data` (planning) or `drawing`, as\nthe portfolio counts them. Written by profiling.",
+          "type": "object"
+        },
+        "dashboards": {
+          "description": "Dashboards.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "drawn": {
+          "description": "Worksheets drawn as a chart rather than a placeholder.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layers": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Worksheets per library layer.",
+          "type": "object"
+        },
+        "placeholders": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Placeholders per reason.",
+          "type": "object"
+        },
+        "planned": {
+          "description": "Worksheets planned.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ready": {
+          "description": "Worksheets the tool handles today: planned, with a query, and drawn without a drawing\nblocker. Written by profiling (`fleet organize`), which plans and draws offline; absent\nfrom entries a run wrote, whose gates say more.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "withQuery": {
+          "description": "Worksheets with a query.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheets": {
+          "description": "Worksheets in the app.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "worksheets",
+        "planned",
+        "withQuery",
+        "drawn",
+        "dashboards"
+      ],
+      "type": "object"
+    },
+    "ToolIdentity": {
+      "description": "The tool that ran.",
+      "properties": {
+        "commit": {
+          "description": "The commit the tool was built from, with `-dirty` when its sources differed from it;\n`unknown` when not known.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The tool's version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "commit"
+      ],
+      "type": "object"
+    },
+    "Upgraded": {
+      "description": "What an entry upgraded from an earlier format did not have.",
+      "properties": {
+        "fromVersion": {
+          "description": "The format version the entry was written in.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "default": [],
+          "description": "The fields the earlier format did not record, as paths in this format\n(`generation.baseline`, `source.contentSha256`; `gates[\"<label>\"]` for a gate the earlier\nentry named in a way this format cannot read): absent, or filled with a stated default,\nuntil the workbook is migrated again.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fromVersion"
+      ],
+      "type": "object"
+    },
+    "Verdict": {
+      "description": "The overall result of the run that wrote the entry.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "Every gate that ran passed, and every step completed.",
+          "type": "string"
+        },
+        {
+          "const": "passWithAcceptedDeviations",
+          "description": "Every remaining failure is a check a named person accepted as a deviation, with a\nreason (`apps/<slug>/accepted-deviations.yaml` on `main`); nothing else failed.",
+          "type": "string"
+        },
+        {
+          "const": "notFullyEvaluated",
+          "description": "Nothing failed, but a gate was not evaluated in the run (`notEvaluated` lists them): one\nof [`REQUIRED_GATES`], a gate the app's previous entry evaluated (the deployed path, once\nthe app has been deployed), or a gate on how the app looks or behaves that the run could\nnot evaluate for want of an input the user can give (the run's result is then `passed,\nnot fully evaluated`). Not a pass.",
+          "type": "string"
+        },
+        {
+          "const": "notPassing",
+          "description": "A gate failed or could not be evaluated, or a step failed: the app needs repair.",
+          "type": "string"
+        },
+        {
+          "const": "notRun",
+          "description": "No gate ran (a profiled entry).",
+          "type": "string"
+        }
+      ]
+    },
+    "WorksheetFingerprint": {
+      "description": "The fingerprints of one worksheet.",
+      "properties": {
+        "coarse": {
+          "description": "The coarse fingerprint: marks and channel kinds only.",
+          "type": "string"
+        },
+        "coarseText": {
+          "description": "The canonical text it is the digest of.",
+          "type": "string"
+        },
+        "component": {
+          "description": "The library composite that draws the worksheet in the generated app, when one does;\nabsent when the chart grammar or a placeholder draws it, and on profiled entries.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "structural": {
+          "description": "The structural fingerprint: marks, encodings and field roles, without names.",
+          "type": "string"
+        },
+        "structuralText": {
+          "description": "The canonical text it is the digest of.",
+          "type": "string"
+        },
+        "worksheet": {
+          "description": "The worksheet's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worksheet",
+        "structural",
+        "structuralText",
+        "coarse",
+        "coarseText"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The catalog entry of one source workbook and the app migrated from it.",
+  "properties": {
+    "data": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CatalogData"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The data the app reads, by name."
+    },
+    "fingerprints": {
+      "$ref": "#/$defs/Fingerprints",
+      "description": "The structural fingerprints of the app's worksheets and calculations."
+    },
+    "gates": {
+      "default": [],
+      "description": "The gates, by identifier and data mode, in the order the run reports them.",
+      "items": {
+        "$ref": "#/$defs/CatalogGate"
+      },
+      "type": "array"
+    },
+    "generation": {
+      "$ref": "#/$defs/Generation",
+      "description": "What generated the app, and its untouched output."
+    },
+    "notEvaluated": {
+      "description": "The gates a `validated` entry requires that the run did not evaluate (neither passed nor\nfailed), when the verdict is [`Verdict::NotFullyEvaluated`]; see [`CatalogEntry::settle`].",
+      "items": {
+        "$ref": "#/$defs/GateRef"
+      },
+      "type": "array"
+    },
+    "slug": {
+      "description": "The app's slug: its directory under `apps/` and this file's name.",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/CatalogSource",
+      "description": "The source workbook."
+    },
+    "state": {
+      "$ref": "#/$defs/LifecycleState",
+      "description": "Where the app is in its lifecycle."
+    },
+    "support": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Support"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How much of the workbook the app supports."
+    },
+    "title": {
+      "description": "The app's title.",
+      "type": "string"
+    },
+    "upgraded": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Upgraded"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Present when the entry was upgraded from an earlier format (by `fleet upgrade`) rather\nthan written by a migration: what it was, and what the earlier format did not record. The\nnext migration of the workbook writes a full entry without it."
+    },
+    "verdict": {
+      "$ref": "#/$defs/Verdict",
+      "description": "Whether the run that produced this entry passed every gate it ran."
+    },
+    "version": {
+      "description": "The format's version, [`CATALOG_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "slug",
+    "title",
+    "state",
+    "verdict",
+    "source",
+    "generation",
+    "fingerprints"
+  ],
+  "title": "CatalogEntry",
+  "type": "object"
+}

@@ -1,0 +1,129 @@
+# Limits
+
+What the tool does not do today, and the platform limits you will meet when you run it. The
+[README's Status](../../README.md#status) has the current census counts, measured on 2026-12-18.
+The tool's figures below are as of the merge of 2026-12-15 (a census of 300 public workbooks and
+a batch of the 8 samples, on the tree as merged), unless a line gives another date.
+
+## What the tool does not support
+
+1. **Capture from Tableau Server or Tableau Cloud with a sign-in.** It is designed, not built.
+   Capture works signed-out on Tableau Public only. Without a capture the tool plans and generates
+   an app, but cannot check the app against Tableau.
+2. **Data that is not an extract inside the workbook**: published data sources and live
+   connections (`unstagedSource:notExtract`). No workbook of the census has one as the only
+   source of a worksheet, so the census cannot measure how often it blocks. The census's 128
+   worksheets in 25 of 300 workbooks blocked by `unstagedSource` all have an extract the tool
+   cannot read: 112 worksheets in 22 workbooks an extract in the older `.tde` format, which
+   refreshing the extract in a current version of Tableau upgrades, and 16 in 3 a Hyper extract
+   without the metadata records that map its fields ([blockers.md](blockers.md)).
+3. **Row-level security and user filters.** They are not migrated. The app's connector queries
+   the semantic model as the viewer, so row-level security defined on the model applies once
+   someone defines it.
+4. **Maps** only behind `--experimental-maps`. The bundled gazetteer lacks small places outside
+   the US.
+5. **A worksheet inside a tooltip, stories, forecasts, extensions.**
+6. **The agent step for what is left.** It is designed, not built. Today the scorecard's named
+   list is the hand-off to a person or an agent.
+7. **Two workspaces in one live batch** is unit-tested only. Several site time zones is a
+   setting in the manifest (`time_zones`); the tool does not discover them.
+
+## What is not verified
+
+- **Interactions.** As of the merge of 2026-12-15, the interaction gate (G3) could not be
+  evaluated on any of the 8 samples. Parameter and filter controls are generated. Filter actions
+  are mostly not served: on the 8 samples, 160 interaction states on 36 worksheets in 2 workbooks
+  are refused, each by name.
+- **Visual identity.** No sample passes every gate. As of the merge of 2026-12-15, the strict
+  visual comparison (G4c) finds 213 failing checks with Tableau's data as fixtures and 196 on the
+  deployed model, on the 7 samples it could compare; layout (G4b) passes on 4 of 8 with fixtures
+  and 3 of 8 on the deployed model. See [reading-results.md](reading-results.md).
+- **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
+  Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
+  its numbers are right
+  ([reading-results.md](reading-results.md#tooltips-why-a-worksheet-with-the-right-numbers-can-fail)).
+  As of the merge of 2026-12-15, on the 8 samples 565 of 592 compared tooltips agree. By
+  worksheet: 68 agreeing, 3 differing, none where the app shows none, 13 switched off on both
+  sides, and 32 not evaluated (12 where the hover missed, 11 not drawn, 9 without evidence). Each
+  of the 3 that differ fails its worksheet with its numbers right. A worksheet published only as a
+  tab is compared on its own page, from the hovers the capture made on that tab, like one on a
+  dashboard.
+- **The edges of a text range under a case-insensitive collation.** Whether Tableau keeps a member
+  beside an end of a text range ("Alabama to Wyoming") where its collation and the model's
+  comparison weigh punctuation or accents differently is not measured; a run with Tableau's data
+  catches a difference in the value gate, and a run without it reads `passed, not fully
+  evaluated`.
+- **A FIXED MIN or MAX of text answers only where each partition holds one text.** Elsewhere the
+  query refuses and the worksheet is blocked at run (`textExtremeUndecided`). The check reads the
+  whole staged table, not the rows the view keeps, so a partition the view filters out can refuse
+  the query; evaluating the check under the query's filters would narrow it, and is not built.
+- **`DATEPARSE` reads text as Tableau's extract engine (Hyper) does.** Its rules were measured on
+  Hyper itself, in English (United States) and English (United Kingdom); names in another workbook
+  locale block (`function:DATEPARSE(locale)`). A workbook on a live connection has Tableau hand
+  `DATEPARSE` to its database, whose reading is not measured. Month names, quarter names and the
+  12-hour clock are not yet compared with Tableau's view; a year below 1900 (DAX) or below 1 (Spark),
+  which Hyper reads, is null.
+- **An area chart beside a table calculation is not padded.** Tableau adds an empty mark where a
+  series lacks a point of the axis; whether a table calculation, a measure filter, a computed
+  dimension or missing values shown sees those marks is not measured. So the query is not
+  padded, and it checks that every series has a value at every point of the axis; where one does
+  not, the query refuses and the worksheet is blocked at run (`areaPaddingNeeded`). A line or
+  area chart over headers (or lines and areas together) is padded along its innermost header when
+  its marks card holds one colour field and nothing else; with more on the card, or beside such a
+  calculation, it is checked the same way.
+- **A position-based table calculation over a grid Tableau completes is not padded.** Before
+  `INDEX`, `FIRST`, `LAST`, `SIZE`, `LOOKUP` or a moving window over discrete dimensions on the
+  shelves, Tableau adds an empty mark for every combination of their members that has no data,
+  and those marks count for positions. The query adds none: it checks that every combination
+  already has its row, and where one does not, the query refuses and the worksheet is blocked at
+  run (`domainCompletionNeeded`).
+- **Speed at your scale.** Load speed is measured on two dashboards. It is not measured across
+  many apps or at your data sizes.
+- **Your portfolio.** Every number in this repository is measured on public workbooks. Nobody
+  knows yet whether yours is easier or harder.
+
+## Platform limits you will meet
+
+These are limits of Microsoft Fabric and its APIs, as its public documentation states them or as
+observed from outside while running the tool. This project does not speak for the platform.
+
+| Limit | What it means for you | Source |
+|---|---|---|
+| A workspace holds at most 1,000 items. | Observed while running the tool: a deployed workbook leaves 3 items (the semantic model, the app backend and the connector). So one workspace holds at most 332 deployed workbooks, and 5,000 workbooks need at least 16 workspaces. | Public documentation: the "Workspaces" article, section "Considerations and limitations" ([learn.microsoft.com](https://learn.microsoft.com/en-us/fabric/fundamentals/workspaces)). The 3 items per workbook are observed. |
+| Deleted items stay in the workspace's recycle bin for a retention period (3 to 90 days, set by the tenant's administrator) and count toward the 1,000. | With soft deletes and one run a week, a workspace holds about 166 workbooks. | Public documentation: the "Workspaces" article, section "Workspace recycle bin" ([learn.microsoft.com](https://learn.microsoft.com/en-us/fabric/fundamentals/workspaces)); [Items - Delete Item](https://learn.microsoft.com/en-us/rest/api/fabric/core/items/delete-item). The 166 is computed from the observed 3 items per workbook. |
+| Only workspace admins can delete items permanently. | The tool deletes its job notebooks permanently (`hardDelete`) and `fabric clean` deletes permanently. Give the account that runs the tool the workspace **Admin** role, or deleted notebooks fill the recycle bin. | Public documentation: the "Workspaces" article, section "Workspace recycle bin" ([learn.microsoft.com](https://learn.microsoft.com/en-us/fabric/fundamentals/workspaces)). |
+| 120 query requests per minute per user on the Execute Queries API. | A gate run, which reads the model through that API, can be throttled when it sends many queries. The tool paces itself under the documented limit. | [Datasets - Execute Queries: limitations](https://learn.microsoft.com/en-us/rest/api/power-bi/datasets/execute-queries) |
+| A result of 1,000,000 rows or more is treated as possibly incomplete. | The tool reports such a query as failed rather than compare it. | The tool's own guard (`MAX_STATEMENT_ROWS`). With no `resultSetRowCountLimit` the connector returns every row ([Semantic models](https://rayfin.ai/docs/connectors/semantic-models)). |
+| The first load after an idle pause can take several seconds. | The first viewer after a quiet period waits. | Observed while running the tool; not documented. |
+
+## Capacity and time
+
+Measured before the merge of 2026-12-15; not remeasured since.
+
+- Runs were made on F8 and F16 capacities.
+- About 5 minutes per workbook in a wave of 12 (59.8 minutes for 12 workbooks); about 11 minutes
+  for one workbook from scratch; seconds when run again unchanged. Capturing the evidence for the
+  visual comparison takes 1.5 to 3.5 minutes per workbook.
+- On 100 million rows on an F16: of 103 query forms, 67 were within budget, 14 at the edge, 9 over
+  and 13 failed (12 of the 13 group by about ten million members). The planner now refuses such
+  queries by name (`groupingMembers`).
+
+## Open problems in the tool
+
+- On a fresh clone, `npm run build` builds the component library before anything that needs it.
+  Building one example app alone (`npm run build -w <its package>`) does not: run
+  `npm run build:kit` first (see [getting-started.md](getting-started.md)).
+- The census over your own folder is one command (`census run --from`). What remains rough: its
+  default time limit of 180 seconds per stage is close to what the largest workbooks need (in the
+  census of the merge of 2026-12-15 the slowest plan took 159.5 seconds; before that merge one
+  public workbook's plan took 5 minutes), so pass `--timeout 1200` on a portfolio; and
+  `report.json` gives up to three workbook ids per cause as examples, taken from your file names,
+  so share the tables of `report.md` rather than the JSON.
+- Without an evidence capture (`oracle evidence`, passed to `run` with `--evidence`), the strict
+  visual comparison G4c is not evaluable: the run reads `passed, not fully evaluated` (exit code
+  5) at best, never `passed`. See [getting-started.md](getting-started.md#6-end-to-end-on-microsoft-fabric).
+
+Licensing and notices still open (see [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)):
+
+- A binary release would need generated notices for the Rust dependencies it links (including the
+  `webpki-roots` and `unicode-ident` licence texts); none are generated yet.

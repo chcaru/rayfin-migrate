@@ -1,0 +1,5 @@
+// Top N over the grouped result (an approved form the planner does not emit yet): the ten
+// clients with the largest SUM(Amount).
+EVALUATE
+    TOPN(10, SUMMARIZECOLUMNS('Scale'[Client], "a", SUM('Scale'[Amount])), [a], DESC)
+ORDER BY [a] DESC

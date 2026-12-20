@@ -1,0 +1,100 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-2132407627
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =1
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x1e641dffd0a4e640
+    End
+    GUID = Begin
+        0x06b4557df182d5468a5088d94ae6460d
+    End
+    NameMap = Begin
+        0x0acc0e55000000000a6107b2d8cef44f8f52baeff451da98000000008b701dff ,
+        0xd0a4e64000000000000000004900740065006d00540061006700000000000000 ,
+        0x75f16c07909eb24b8c9b04c61c1d16d3070000000a6107b2d8cef44f8f52baef ,
+        0xf451da9854006100670000000000000000000000000000000000000000000000 ,
+        0x0c000000050000000000000000000000000000000000
+    End
+    RecordSource ="ItemTag"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x90510dfccef54f4b86378196878af2da
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =300
+                    Top =100
+                    Width =2000
+                    Height =300
+                    Name ="txtTag"
+                    ControlSource ="Tag"
+                    GUID = Begin
+                        0xbdc697c66cf7054388de44a38d67bfdb
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =2300
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+    End
+End

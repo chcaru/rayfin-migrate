@@ -1,0 +1,957 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`determinism > whole spec: bar-stacked 1`] = `
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "autosize": {
+    "contains": "padding",
+    "type": "fit",
+  },
+  "config": {
+    "axis": {
+      "domainColor": "#f5f5f5",
+      "gridColor": "#f2f2f2",
+      "labelColor": "#333333",
+      "titleColor": "#333333",
+    },
+    "customFormatTypes": true,
+    "font": ""Tableau Book", sans-serif",
+    "view": {
+      "stroke": "transparent",
+    },
+  },
+  "data": {
+    "name": "rows",
+  },
+  "height": 300,
+  "layer": [
+    {
+      "encoding": {
+        "color": {
+          "field": "fruit",
+          "legend": null,
+          "scale": {
+            "domain": [
+              "apple",
+              "pear",
+              "plum",
+            ],
+            "range": [
+              "#59a14f",
+              "#edc948",
+              "#b07aa1",
+            ],
+            "type": "ordinal",
+          },
+          "type": "nominal",
+        },
+        "opacity": {
+          "condition": {
+            "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+            "value": 1,
+          },
+          "value": 0.2,
+        },
+        "order": {
+          "field": "__rfm_order_0",
+          "type": "quantitative",
+        },
+        "stroke": {
+          "condition": {
+            "test": "datum.__rfm_row === rfm_focus",
+            "value": "#1a1a1a",
+          },
+          "value": null,
+        },
+        "strokeWidth": {
+          "condition": {
+            "test": "datum.__rfm_row === rfm_focus",
+            "value": 2,
+          },
+          "value": 0,
+        },
+        "tooltip": {
+          "field": "__rfm_tooltip_0",
+          "type": "nominal",
+        },
+        "x": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.text",
+            "formatType": "rfmFormat",
+            "grid": false,
+            "labelAngle": 0,
+            "ticks": false,
+            "title": "Region",
+            "titleBaseline": "bottom",
+            "titleY": {
+              "expr": "-height - 4",
+            },
+          },
+          "field": "region",
+          "sort": null,
+          "type": "nominal",
+        },
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "units",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "stack": "zero",
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "type": "bar",
+      },
+      "name": "rfm_layer_0_0",
+    },
+    {
+      "encoding": {
+        "detail": [
+          {
+            "field": "fruit",
+            "type": "nominal",
+          },
+        ],
+        "opacity": {
+          "condition": {
+            "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+            "value": 1,
+          },
+          "value": 0.2,
+        },
+        "order": {
+          "field": "__rfm_order_0",
+          "type": "quantitative",
+        },
+        "text": {
+          "field": "__rfm_label_0",
+          "type": "nominal",
+        },
+        "x": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.text",
+            "formatType": "rfmFormat",
+            "grid": false,
+            "labelAngle": 0,
+            "ticks": false,
+            "title": "Region",
+            "titleBaseline": "bottom",
+            "titleY": {
+              "expr": "-height - 4",
+            },
+          },
+          "field": "region",
+          "sort": null,
+          "type": "nominal",
+        },
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "units",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "stack": "zero",
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "align": "center",
+        "baseline": "middle",
+        "color": "#000000",
+        "fontSize": 11,
+        "lineBreak": "
+",
+        "type": "text",
+      },
+      "name": "rfm_layer_0_1_label",
+    },
+  ],
+  "padding": 0,
+  "params": [
+    {
+      "name": "rfm_selected",
+      "value": [],
+    },
+    {
+      "name": "rfm_focus",
+      "value": -1,
+    },
+  ],
+  "width": 400,
+}
+`;
+
+exports[`determinism > whole spec: dual-axis 1`] = `
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "autosize": {
+    "contains": "padding",
+    "type": "fit",
+  },
+  "config": {
+    "axis": {
+      "domainColor": "#f5f5f5",
+      "gridColor": "#f2f2f2",
+      "labelColor": "#333333",
+      "titleColor": "#333333",
+    },
+    "customFormatTypes": true,
+    "font": ""Tableau Book", sans-serif",
+    "view": {
+      "stroke": "transparent",
+    },
+  },
+  "data": {
+    "name": "rows",
+  },
+  "height": 300,
+  "layer": [
+    {
+      "layer": [
+        {
+          "encoding": {
+            "opacity": {
+              "condition": {
+                "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+                "value": 1,
+              },
+              "value": 0.2,
+            },
+            "order": {
+              "field": "__rfm_order_0",
+              "type": "quantitative",
+            },
+            "stroke": {
+              "condition": {
+                "test": "datum.__rfm_row === rfm_focus",
+                "value": "#1a1a1a",
+              },
+              "value": null,
+            },
+            "strokeWidth": {
+              "condition": {
+                "test": "datum.__rfm_row === rfm_focus",
+                "value": 2,
+              },
+              "value": 0,
+            },
+            "x": {
+              "axis": {
+                "domain": false,
+                "format": "rfm.month",
+                "formatType": "rfmFormat",
+                "grid": false,
+                "labelAngle": 0,
+                "ticks": false,
+                "title": "Month",
+                "titleBaseline": "bottom",
+                "titleY": {
+                  "expr": "-height - 4",
+                },
+              },
+              "field": "month",
+              "sort": null,
+              "type": "ordinal",
+            },
+            "y": {
+              "axis": {
+                "domain": false,
+                "format": "rfm.integer",
+                "formatType": "rfmFormat",
+                "grid": true,
+                "labelFlush": true,
+                "tickCount": {
+                  "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+                },
+                "title": "Units",
+              },
+              "field": "units",
+              "scale": {
+                "domainMin": 0,
+                "nice": false,
+                "padding": {
+                  "expr": "height * 0.045454545454545456",
+                },
+                "zero": true,
+              },
+              "stack": "zero",
+              "type": "quantitative",
+            },
+          },
+          "mark": {
+            "color": "#a0cbe8",
+            "type": "bar",
+          },
+          "name": "rfm_layer_0_0",
+        },
+      ],
+    },
+    {
+      "layer": [
+        {
+          "encoding": {
+            "opacity": {
+              "condition": {
+                "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+                "value": 1,
+              },
+              "value": 0.2,
+            },
+            "x": {
+              "axis": {
+                "domain": false,
+                "format": "rfm.month",
+                "formatType": "rfmFormat",
+                "grid": false,
+                "labelAngle": 0,
+                "ticks": false,
+                "title": "Month",
+                "titleBaseline": "bottom",
+                "titleY": {
+                  "expr": "-height - 4",
+                },
+              },
+              "field": "month",
+              "sort": null,
+              "type": "ordinal",
+            },
+            "y": {
+              "axis": {
+                "domain": false,
+                "format": "rfm.currency-compact",
+                "formatType": "rfmFormat",
+                "grid": true,
+                "labelFlush": true,
+                "orient": "right",
+                "tickCount": {
+                  "expr": "rfmTickCount(rfmDomain, height, "rfm.currency-compact", false)",
+                },
+                "title": "Revenue",
+              },
+              "field": "revenue",
+              "scale": {
+                "nice": false,
+                "padding": {
+                  "expr": "height * 0.045454545454545456",
+                },
+                "zero": true,
+              },
+              "stack": null,
+              "type": "quantitative",
+            },
+          },
+          "mark": {
+            "color": "#f28e2b",
+            "interpolate": "linear",
+            "invalid": "filter",
+            "strokeWidth": 3,
+            "type": "line",
+          },
+          "name": "rfm_layer_1_1",
+        },
+      ],
+    },
+  ],
+  "padding": 0,
+  "params": [
+    {
+      "name": "rfm_selected",
+      "value": [],
+    },
+    {
+      "name": "rfm_focus",
+      "value": -1,
+    },
+  ],
+  "resolve": {
+    "axis": {
+      "y": "independent",
+    },
+    "scale": {
+      "y": "independent",
+    },
+  },
+  "width": 400,
+}
+`;
+
+exports[`determinism > whole spec: facet-columns 1`] = `
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "autosize": {
+    "type": "pad",
+  },
+  "config": {
+    "axis": {
+      "domainColor": "#f5f5f5",
+      "gridColor": "#f2f2f2",
+      "labelColor": "#333333",
+      "titleColor": "#333333",
+    },
+    "customFormatTypes": true,
+    "font": ""Tableau Book", sans-serif",
+    "view": {
+      "stroke": "transparent",
+    },
+  },
+  "data": {
+    "name": "rows",
+  },
+  "facet": {
+    "column": {
+      "field": "region",
+      "header": {
+        "format": "rfm.text",
+        "formatType": "rfmFormat",
+        "labelAngle": 0,
+        "labelBaseline": "top",
+        "labelPadding": 0,
+        "title": "Region",
+      },
+      "sort": {
+        "field": "__rfm_ord_region",
+        "op": "min",
+      },
+      "type": "nominal",
+    },
+  },
+  "padding": 0,
+  "params": [
+    {
+      "name": "rfm_selected",
+      "value": [],
+    },
+    {
+      "name": "rfm_focus",
+      "value": -1,
+    },
+  ],
+  "spacing": 8,
+  "spec": {
+    "height": 240,
+    "layer": [
+      {
+        "encoding": {
+          "opacity": {
+            "condition": {
+              "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+              "value": 1,
+            },
+            "value": 0.2,
+          },
+          "x": {
+            "axis": {
+              "domain": false,
+              "format": "rfm.month",
+              "formatType": "rfmFormat",
+              "grid": false,
+              "tickCount": 3,
+              "tickMinStep": 2678400000,
+              "title": "Month",
+            },
+            "field": "month",
+            "scale": {
+              "type": "utc",
+            },
+            "type": "temporal",
+          },
+          "y": {
+            "axis": {
+              "domain": false,
+              "format": "rfm.integer",
+              "formatType": "rfmFormat",
+              "grid": true,
+              "labelFlush": true,
+              "tickCount": {
+                "expr": "rfmTickCount(rfmDomain, 240, "rfm.integer", false)",
+              },
+              "title": "Units",
+            },
+            "field": "units",
+            "scale": {
+              "nice": false,
+              "padding": 10.90909090909091,
+              "zero": true,
+            },
+            "stack": null,
+            "type": "quantitative",
+          },
+        },
+        "mark": {
+          "color": "#4e79a7",
+          "interpolate": "linear",
+          "invalid": "filter",
+          "strokeWidth": 2.6,
+          "type": "line",
+        },
+        "name": "rfm_layer_0_0",
+        "transform": [
+          {
+            "filter": "datum.__rfm_placeholder !== true",
+          },
+        ],
+      },
+      {
+        "encoding": {},
+        "mark": {
+          "aria": false,
+          "text": "",
+          "type": "text",
+        },
+        "name": "rfm_keep",
+      },
+    ],
+    "width": 55,
+  },
+}
+`;
+
+exports[`determinism > whole spec: reference-lines 1`] = `
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "autosize": {
+    "contains": "padding",
+    "type": "fit",
+  },
+  "config": {
+    "axis": {
+      "domainColor": "#f5f5f5",
+      "gridColor": "#f2f2f2",
+      "labelColor": "#333333",
+      "titleColor": "#333333",
+    },
+    "customFormatTypes": true,
+    "font": ""Tableau Book", sans-serif",
+    "view": {
+      "stroke": "transparent",
+    },
+  },
+  "data": {
+    "name": "rows",
+  },
+  "height": 300,
+  "layer": [
+    {
+      "encoding": {
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "__rfm_ref_band_0_0",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+        "y2": {
+          "field": "__rfm_ref_band_0_1",
+        },
+      },
+      "mark": {
+        "color": "#c8c8c8",
+        "opacity": 0.35,
+        "type": "rect",
+      },
+      "name": "rfm_ref_band_0_0",
+      "transform": [
+        {
+          "aggregate": [
+            {
+              "as": "__rfm_ref_band_0_0",
+              "field": "low",
+              "op": "min",
+            },
+            {
+              "as": "__rfm_ref_band_0_1",
+              "field": "high",
+              "op": "min",
+            },
+          ],
+          "groupby": [],
+        },
+      ],
+    },
+    {
+      "encoding": {
+        "opacity": {
+          "condition": {
+            "test": "length(rfm_selected) == 0 || indexof(rfm_selected, datum.__rfm_row) >= 0",
+            "value": 1,
+          },
+          "value": 0.2,
+        },
+        "order": {
+          "field": "__rfm_order_0",
+          "type": "quantitative",
+        },
+        "stroke": {
+          "condition": {
+            "test": "datum.__rfm_row === rfm_focus",
+            "value": "#1a1a1a",
+          },
+          "value": null,
+        },
+        "strokeWidth": {
+          "condition": {
+            "test": "datum.__rfm_row === rfm_focus",
+            "value": 2,
+          },
+          "value": 0,
+        },
+        "x": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.text",
+            "formatType": "rfmFormat",
+            "grid": false,
+            "labelAngle": 0,
+            "ticks": false,
+            "title": "Region",
+            "titleBaseline": "bottom",
+            "titleY": {
+              "expr": "-height - 4",
+            },
+          },
+          "field": "region",
+          "sort": null,
+          "type": "nominal",
+        },
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "units",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "stack": "zero",
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "color": "#9c755f",
+        "type": "bar",
+      },
+      "name": "rfm_layer_0_1",
+    },
+    {
+      "encoding": {
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "datum": 0,
+          "field": undefined,
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "color": "#8c8c8c",
+        "strokeWidth": 1,
+        "type": "rule",
+      },
+    },
+    {
+      "encoding": {
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "__rfm_ref_line_0_0",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "color": "#404040",
+        "strokeDash": [
+          3,
+          1,
+        ],
+        "strokeWidth": 1,
+        "type": "rule",
+      },
+      "name": "rfm_ref_line_0_2",
+      "transform": [
+        {
+          "aggregate": [
+            {
+              "as": "__rfm_ref_line_0_0",
+              "field": "target",
+              "op": "min",
+            },
+          ],
+          "groupby": [],
+        },
+      ],
+    },
+    {
+      "encoding": {
+        "text": {
+          "field": "__rfm_ref_line_0_label",
+          "type": "nominal",
+        },
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "__rfm_ref_line_0_0",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "align": "right",
+        "baseline": "bottom",
+        "color": "#404040",
+        "dy": -2,
+        "fontSize": 10,
+        "type": "text",
+        "x": {
+          "expr": "width",
+        },
+      },
+      "name": "rfm_ref_line_0_2_label",
+      "transform": [
+        {
+          "aggregate": [
+            {
+              "as": "__rfm_ref_line_0_0",
+              "field": "target",
+              "op": "min",
+            },
+          ],
+          "groupby": [],
+        },
+        {
+          "as": "__rfm_ref_line_0_label",
+          "calculate": ""Target " + rfmFormat(datum.__rfm_ref_line_0_0, "rfm.integer") + """,
+        },
+      ],
+    },
+    {
+      "encoding": {
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "__rfm_ref_line_1_0",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "color": "#e15759",
+        "strokeWidth": 1,
+        "type": "rule",
+      },
+      "name": "rfm_ref_line_1_3",
+      "transform": [
+        {
+          "aggregate": [
+            {
+              "as": "__rfm_n",
+              "op": "count",
+            },
+          ],
+          "groupby": [],
+        },
+        {
+          "as": "__rfm_ref_line_1_0",
+          "calculate": "100",
+        },
+      ],
+    },
+    {
+      "encoding": {
+        "text": {
+          "value": "100",
+        },
+        "y": {
+          "axis": {
+            "domain": false,
+            "format": "rfm.integer",
+            "formatType": "rfmFormat",
+            "grid": true,
+            "labelFlush": true,
+            "tickCount": {
+              "expr": "rfmTickCount(rfmDomain, height, "rfm.integer", false)",
+            },
+            "title": "Units",
+          },
+          "field": "__rfm_ref_line_1_0",
+          "scale": {
+            "domainMin": 0,
+            "nice": false,
+            "padding": {
+              "expr": "height * 0.045454545454545456",
+            },
+            "zero": true,
+          },
+          "type": "quantitative",
+        },
+      },
+      "mark": {
+        "align": "right",
+        "baseline": "bottom",
+        "color": "#e15759",
+        "dy": -2,
+        "fontSize": 10,
+        "type": "text",
+        "x": {
+          "expr": "width",
+        },
+      },
+      "name": "rfm_ref_line_1_3_label",
+      "transform": [
+        {
+          "aggregate": [
+            {
+              "as": "__rfm_n",
+              "op": "count",
+            },
+          ],
+          "groupby": [],
+        },
+        {
+          "as": "__rfm_ref_line_1_0",
+          "calculate": "100",
+        },
+      ],
+    },
+  ],
+  "padding": 0,
+  "params": [
+    {
+      "name": "rfm_selected",
+      "value": [],
+    },
+    {
+      "name": "rfm_focus",
+      "value": -1,
+    },
+  ],
+  "width": 400,
+}
+`;

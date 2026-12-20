@@ -1,0 +1,26 @@
+[package]
+name = "rfm-tableau"
+description = "Reader for Tableau workbooks (.twb and .twbx)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+rfm-ir = { workspace = true }
+png = { workspace = true }
+roxmltree = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+rfm-testkit = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

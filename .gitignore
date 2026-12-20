@@ -1,0 +1,37 @@
+# Rust build output
+/target/
+
+# Corpus workbooks are fetched by `cargo xtask corpus fetch` and never committed
+/corpus/workbooks/
+
+# Oracle captures of the corpus views are written by `cargo xtask corpus capture`, never committed
+/corpus/captures/
+
+# Samples of a source other than Tableau workbooks are fetched by
+# `cargo xtask corpus fetch --source <id>` into corpus/<id>/files and never committed
+/corpus/*/files/
+
+# The packaged conformance workbook is built from the committed files by build_twbx.py
+/corpus/conformance/*.twbx
+
+# Node
+node_modules/
+packages/*/dist/
+packages/*/dist.source.json
+packages/kit/bench/.out/
+
+# insta snapshots awaiting review
+*.pending-snap
+*.snap.new
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,245 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: the fields of tooltips (on the tooltip shelf, in the tooltip text, a parameter, a field written without a derivation, and over panes at different grains). Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='integer' name='[Year]' role='dimension' type='ordinal' />
+      <column caption='Area (copy)' datatype='string' name='[Calc_Area_Copy]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Area]' />
+      </column>
+      <column caption='Tag One' datatype='string' name='[Calc_Tag_One]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&apos;tag&apos;' />
+      </column>
+      <column caption='Tag Two' datatype='string' name='[Calc_Tag_Two]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&apos;tag&apos;' />
+      </column>
+      <column caption='Tag Three' datatype='string' name='[Calc_Tag_Three]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&apos;tag&apos;' />
+      </column>
+      <column caption='Check One' datatype='boolean' name='[Calc_Check_One]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='1 = 1' />
+      </column>
+      <column caption='Check Two' datatype='boolean' name='[Calc_Check_Two]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='1 = 1' />
+      </column>
+      <column caption='Check Three' datatype='boolean' name='[Calc_Check_Three]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='1 = 1' />
+      </column>
+      <column caption='Per Channel' datatype='real' name='[Calc_Per_Channel]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Amount]) / COUNTD([Channel])' />
+      </column>
+      <column caption='Channels' datatype='integer' name='[Calc_Channels]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='COUNTD([Channel])' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Channel</remote-name>
+              <local-name>[Channel]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Year</remote-name>
+              <local-name>[Year]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Target' datatype='real' name='[Parameter 1]' param-domain-type='any' role='measure' type='quantitative' value='500.0'>
+        <calculation class='tableau' formula='500.0' />
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Tooltip Fields'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='Parameters' />
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Target' datatype='real' name='[Parameter 1]' param-domain-type='any' role='measure' type='quantitative' value='500.0'>
+              <calculation class='tableau' formula='500.0' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <tooltip column='[federated.shop].[avg:Amount:qk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run>Area: </run>
+                <run>&lt;[federated.shop].[none:Area:nk]&gt;</run>
+                <run>&#10;Area again: </run>
+                <run>&lt;[federated.shop].[Area]&gt;</run>
+                <run>&#10;Amount: </run>
+                <run>&lt;[federated.shop].[sum:Amount:qk]&gt;</run>
+                <run>&#10;Channel: </run>
+                <run>&lt;[federated.shop].[none:Channel:nk]&gt;</run>
+                <run>&#10;Target: </run>
+                <run>&lt;[Parameters].[Parameter 1]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Area:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Tooltip Across Grains'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Per Channel' datatype='real' name='[Calc_Per_Channel]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Amount]) / COUNTD([Channel])' />
+            </column>
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Count' name='[cnt:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Per_Channel]' derivation='User' name='[usr:Calc_Per_Channel:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+          </pane>
+          <pane id='1' x-axis-name='[federated.shop].[avg:Amount:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Pie' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+              <wedge-size column='[federated.shop].[cnt:Amount:qk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run>Channel: </run>
+                <run>&lt;[federated.shop].[none:Channel:nk]&gt;</run>
+                <run>&#10;Per channel: </run>
+                <run>&lt;[federated.shop].[usr:Calc_Per_Channel:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+          </pane>
+          <pane id='2' x-axis-name='[federated.shop].[usr:Calc_Per_Channel:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <customized-tooltip>
+              <formatted-text>
+                <run>Count: </run>
+                <run>&lt;[federated.shop].[cnt:Amount:qk]&gt;</run>
+                <run>&#10;Channel: </run>
+                <run>&lt;[federated.shop].[none:Channel:nk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+          </pane>
+        </panes>
+        <rows />
+        <cols>([federated.shop].[avg:Amount:qk] + [federated.shop].[usr:Calc_Per_Channel:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Count KPI'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Count' name='[cnt:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.shop].[cnt:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' name='Tooltip Fields' w='100000' x='0' y='0' />
+          <zone h='50000' id='3' name='Tooltip Across Grains' w='100000' x='0' y='50000' />
+          <zone h='1000' id='4' name='Count KPI' w='100000' x='0' y='99000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Tooltip Fields' />
+    <window class='worksheet' hidden='true' name='Tooltip Across Grains' />
+    <window class='worksheet' hidden='true' name='Count KPI' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

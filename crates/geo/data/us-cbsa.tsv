@@ -1,0 +1,936 @@
+level	id	parent	latitude	longitude	spellings
+cbsa	USM-10100		45.5194	-98.7007	10100|Aberdeen, SD|Aberdeen, SD Micro Area
+cbsa	USM-10140		47.1137	-123.8267	10140|Aberdeen, WA|Aberdeen, WA Micro Area
+cbsa	USM-10180		32.4520	-99.7187	10180|Abilene, TX|Abilene, TX Metro Area
+cbsa	USM-10220		34.7214	-96.6920	10220|Ada, OK|Ada, OK Micro Area
+cbsa	USM-10300		41.8960	-84.0744	10300|Adrian, MI|Adrian, MI Micro Area
+cbsa	USM-10380		18.3570	-67.0079	10380|Aguadilla, PR|Aguadilla, PR Metro Area|Aguadilla-Isabela, PR|Aguadilla-Isabela, PR Metro Area
+cbsa	USM-10420		41.1466	-81.3501	10420|Akron, OH|Akron, OH Metro Area
+cbsa	USM-10460		32.6156	-105.7513	10460|Alamogordo, NM|Alamogordo, NM Micro Area
+cbsa	USM-10480		37.3226	-105.7742	10480|Alamosa, CO|Alamosa, CO Micro Area
+cbsa	USM-10500		31.5893	-84.1749	10500|Albany, GA|Albany, GA Metro Area
+cbsa	USM-10540		44.4889	-122.5372	10540|Albany, OR|Albany, OR Metro Area
+cbsa	USM-10580		42.7879	-73.9423	10580|Albany-Schenectady-Troy, NY|Albany-Schenectady-Troy, NY Metro Area
+cbsa	USM-10620		35.3104	-80.2544	10620|Albemarle, NC|Albemarle, NC Micro Area
+cbsa	USM-10660		43.6742	-93.3503	10660|Albert Lea, MN|Albert Lea, MN Micro Area
+cbsa	USM-10700		34.3096	-86.3217	10700|Albertville, AL|Albertville, AL Micro Area
+cbsa	USM-10740		35.1235	-106.4584	10740|Albuquerque, NM|Albuquerque, NM Metro Area
+cbsa	USM-10760		32.8633	-85.7996	10760|Alexander City, AL|Alexander City, AL Micro Area
+cbsa	USM-10780		31.3253	-92.5468	10780|Alexandria, LA|Alexandria, LA Metro Area
+cbsa	USM-10820		45.9368	-95.4622	10820|Alexandria, MN|Alexandria, MN Micro Area
+cbsa	USM-10860		27.7335	-98.0908	10860|Alice, TX|Alice, TX Micro Area
+cbsa	USM-10900		40.7893	-75.3982	10900|Allentown-Bethlehem-Easton, PA-NJ|Allentown-Bethlehem-Easton, PA-NJ Metro Area
+cbsa	USM-10940		43.2923	-84.6047	10940|Alma, MI|Alma, MI Micro Area
+cbsa	USM-10980		44.8950	-83.4266	10980|Alpena, MI|Alpena, MI Micro Area
+cbsa	USM-11020		40.4979	-78.3106	11020|Altoona, PA|Altoona, PA Metro Area
+cbsa	USM-11060		34.5940	-99.4122	11060|Altus, OK|Altus, OK Micro Area
+cbsa	USM-11100		35.2479	-101.9086	11100|Amarillo, TX|Amarillo, TX Metro Area
+cbsa	USM-11140		32.0984	-84.2243	11140|Americus, GA|Americus, GA Micro Area
+cbsa	USM-11180		42.0375	-93.4661	11180|Ames, IA|Ames, IA Metro Area
+cbsa	USM-11200		42.3395	-72.6637	11200|Amherst Town-Northampton, MA|Amherst Town-Northampton, MA Metro Area
+cbsa	USM-11220		42.9009	-74.4354	11220|Amsterdam, NY|Amsterdam, NY Micro Area
+cbsa	USM-11260		62.2128	-149.6782	11260|Anchorage, AK|Anchorage, AK Metro Area
+cbsa	USM-11360		35.3687	-78.8717	11360|Anderson Creek, NC|Anderson Creek, NC Micro Area
+cbsa	USM-11380		32.3123	-102.6402	11380|Andrews, TX|Andrews, TX Micro Area
+cbsa	USM-11420		41.6435	-85.0024	11420|Angola, IN|Angola, IN Micro Area
+cbsa	USM-11460		42.2522	-83.8434	11460|Ann Arbor, MI|Ann Arbor, MI Metro Area
+cbsa	USM-11500		33.7717	-85.8225	11500|Anniston-Oxford, AL|Anniston-Oxford, AL Metro Area|Anniston-Oxford-Jacksonville, AL|Anniston-Oxford-Jacksonville, AL Metro Area
+cbsa	USM-11540		44.2906	-88.3723	11540|Appleton, WI|Appleton, WI Metro Area
+cbsa	USM-11580		27.1906	-81.8063	11580|Arcadia, FL|Arcadia, FL Micro Area
+cbsa	USM-11620		34.2518	-97.2879	11620|Ardmore, OK|Ardmore, OK Micro Area
+cbsa	USM-11640		18.4392	-66.7600	11640|Arecibo, PR|Arecibo, PR Metro Area
+cbsa	USM-11660		34.0533	-93.1762	11660|Arkadelphia, AR|Arkadelphia, AR Micro Area
+cbsa	USM-11680		37.2345	-96.8372	11680|Arkansas City-Winfield, KS|Arkansas City-Winfield, KS Micro Area
+cbsa	USM-11700		35.5957	-82.6816	11700|Asheville, NC|Asheville, NC Metro Area
+cbsa	USM-11740		40.8433	-82.2701	11740|Ashland, OH|Ashland, OH Micro Area
+cbsa	USM-11820		46.0245	-123.7050	11820|Astoria, OR|Astoria, OR Micro Area
+cbsa	USM-11860		39.5325	-95.3134	11860|Atchison, KS|Atchison, KS Micro Area
+cbsa	USM-11900		39.3326	-82.0458	11900|Athens, OH|Athens, OH Micro Area
+cbsa	USM-11940		35.4245	-84.6199	11940|Athens, TN|Athens, TN Micro Area
+cbsa	USM-11980		32.2116	-95.8534	11980|Athens, TX|Athens, TX Micro Area
+cbsa	USM-12020		33.9440	-83.2139	12020|Athens-Clarke County, GA|Athens-Clarke County, GA Metro Area
+cbsa	USM-12060		33.6937	-84.3999	12060|Atlanta-Sandy Springs-Roswell, GA|Atlanta-Sandy Springs-Roswell, GA Metro Area
+cbsa	USM-12100		39.4694	-74.6338	12100|Atlantic City-Hammonton, NJ|Atlantic City-Hammonton, NJ Metro Area
+cbsa	USM-12140		41.4012	-85.0002	12140|Auburn, IN|Auburn, IN Micro Area
+cbsa	USM-12180		43.0085	-76.5746	12180|Auburn, NY|Auburn, NY Micro Area
+cbsa	USM-12220		32.6041	-85.3530	12220|Auburn-Opelika, AL|Auburn-Opelika, AL Metro Area
+cbsa	USM-12260		33.4604	-81.9828	12260|Augusta-Richmond County, GA-SC|Augusta-Richmond County, GA-SC Metro Area
+cbsa	USM-12300		44.4170	-69.7658	12300|Augusta-Waterville, ME|Augusta-Waterville, ME Micro Area
+cbsa	USM-12380		43.6662	-92.7595	12380|Austin, MN|Austin, MN Micro Area
+cbsa	USM-12420		30.2395	-97.6913	12420|Austin-Round Rock, TX|Austin-Round Rock, TX Metro Area|Austin-Round Rock-San Marcos, TX|Austin-Round Rock-San Marcos, TX Metro Area
+cbsa	USM-12460		30.8806	-84.5839	12460|Bainbridge, GA|Bainbridge, GA Micro Area
+cbsa	USM-12520		44.7034	-117.6919	12520|Baker City, OR|Baker City, OR Micro Area
+cbsa	USM-12540		35.3466	-118.7295	12540|Bakersfield, CA|Bakersfield, CA Metro Area|Bakersfield-Delano, CA|Bakersfield-Delano, CA Metro Area
+cbsa	USM-12580		39.3044	-76.5495	12580|Baltimore-Columbia-Towson, MD|Baltimore-Columbia-Towson, MD Metro Area
+cbsa	USM-12620		45.4093	-68.6666	12620|Bangor, ME|Bangor, ME Metro Area
+cbsa	USM-12660		43.4280	-89.9433	12660|Baraboo, WI|Baraboo, WI Micro Area
+cbsa	USM-12700		41.7990	-70.2119	12700|Barnstable Town, MA|Barnstable Town, MA Metro Area
+cbsa	USM-12740		44.2750	-72.6095	12740|Barre, VT|Barre, VT Micro Area
+cbsa	USM-12780		36.7044	-95.9062	12780|Bartlesville, OK|Bartlesville, OK Micro Area
+cbsa	USM-12860		43.0009	-78.1928	12860|Batavia, NY|Batavia, NY Micro Area
+cbsa	USM-12900		35.7375	-91.5599	12900|Batesville, AR|Batesville, AR Micro Area
+cbsa	USM-12940		30.5709	-91.1345	12940|Baton Rouge, LA|Baton Rouge, LA Metro Area
+cbsa	USM-12980		42.2430	-85.0124	12980|Battle Creek, MI|Battle Creek, MI Metro Area
+cbsa	USM-13020		43.6997	-83.9787	13020|Bay City, MI|Bay City, MI Metro Area
+cbsa	USM-13060		28.7748	-96.0015	13060|Bay City, TX|Bay City, TX Micro Area
+cbsa	USM-13100		40.2552	-96.6835	13100|Beatrice, NE|Beatrice, NE Micro Area
+cbsa	USM-13140		30.3478	-94.1204	13140|Beaumont-Port Arthur, TX|Beaumont-Port Arthur, TX Metro Area
+cbsa	USM-13180		43.4227	-88.7044	13180|Beaver Dam, WI|Beaver Dam, WI Micro Area
+cbsa	USM-13220		37.9053	-81.1644	13220|Beckley, WV|Beckley, WV Metro Area
+cbsa	USM-13260		38.8398	-86.4878	13260|Bedford, IN|Bedford, IN Micro Area
+cbsa	USM-13300		28.4161	-97.7426	13300|Beeville, TX|Beeville, TX Micro Area
+cbsa	USM-13340		40.3876	-83.7663	13340|Bellefontaine, OH|Bellefontaine, OH Micro Area
+cbsa	USM-13380		48.8427	-121.8364	13380|Bellingham, WA|Bellingham, WA Metro Area
+cbsa	USM-13420		47.8795	-95.0050	13420|Bemidji, MN|Bemidji, MN Micro Area
+cbsa	USM-13460		43.9151	-121.2256	13460|Bend, OR|Bend, OR Metro Area|Bend-Redmond, OR|Bend-Redmond, OR Metro Area
+cbsa	USM-13540		43.0353	-73.1115	13540|Bennington, VT|Bennington, VT Micro Area
+cbsa	USM-13660		43.6353	-85.3328	13660|Big Rapids, MI|Big Rapids, MI Micro Area
+cbsa	USM-13700		32.0918	-101.4676	13700|Big Spring, TX|Big Spring, TX Micro Area
+cbsa	USM-13740		45.7752	-108.7265	13740|Billings, MT|Billings, MT Metro Area
+cbsa	USM-13780		42.1639	-76.0229	13780|Binghamton, NY|Binghamton, NY Metro Area
+cbsa	USM-13820		33.4624	-86.8143	13820|Birmingham, AL|Birmingham, AL Metro Area|Birmingham-Hoover, AL|Birmingham-Hoover, AL Metro Area
+cbsa	USM-13860		36.5622	-117.4042	13860|Bishop, CA|Bishop, CA Micro Area
+cbsa	USM-13900		46.7266	-100.9961	13900|Bismarck, ND|Bismarck, ND Metro Area
+cbsa	USM-13940		43.2164	-112.3992	13940|Blackfoot, ID|Blackfoot, ID Micro Area
+cbsa	USM-13980		37.1214	-80.5315	13980|Blacksburg-Christiansburg-Radford, VA|Blacksburg-Christiansburg-Radford, VA Metro Area
+cbsa	USM-14010		40.4056	-88.8613	14010|Bloomington, IL|Bloomington, IL Metro Area
+cbsa	USM-14020		39.2417	-86.6718	14020|Bloomington, IN|Bloomington, IN Metro Area
+cbsa	USM-14100		41.0404	-76.4617	14100|Bloomsburg-Berwick, PA|Bloomsburg-Berwick, PA Metro Area|Bloomsburg-Berwick, PA Micro Area
+cbsa	USM-14140		37.2485	-81.3594	14140|Bluefield, WV-VA|Bluefield, WV-VA Micro Area
+cbsa	USM-14180		35.7669	-90.0522	14180|Blytheville, AR|Blytheville, AR Micro Area
+cbsa	USM-14220		30.8521	-90.0463	14220|Bogalusa, LA|Bogalusa, LA Micro Area
+cbsa	USM-14260		43.0066	-116.1419	14260|Boise City, ID|Boise City, ID Metro Area
+cbsa	USM-14300		33.5912	-96.1050	14300|Bonham, TX|Bonham, TX Micro Area
+cbsa	USM-14380		36.2354	-81.7099	14380|Boone, NC|Boone, NC Micro Area
+cbsa	USM-14420		35.8370	-101.3627	14420|Borger, TX|Borger, TX Micro Area
+cbsa	USM-14460		42.5176	-71.0220	14460|Boston-Cambridge-Newton, MA-NH|Boston-Cambridge-Newton, MA-NH Metro Area
+cbsa	USM-14500		40.0950	-105.3977	14500|Boulder, CO|Boulder, CO Metro Area
+cbsa	USM-14540		37.0468	-86.3971	14540|Bowling Green, KY|Bowling Green, KY Metro Area
+cbsa	USM-14580		45.5181	-111.1639	14580|Bozeman, MT|Bozeman, MT Metro Area|Bozeman, MT Micro Area
+cbsa	USM-14620		41.8146	-78.5725	14620|Bradford, PA|Bradford, PA Micro Area
+cbsa	USM-14660		46.7673	-94.2239	14660|Brainerd, MN|Brainerd, MN Micro Area
+cbsa	USM-14700		36.6950	-93.2236	14700|Branson, MO|Branson, MO Micro Area
+cbsa	USM-14710		42.9953	-72.7219	14710|Brattleboro, VT|Brattleboro, VT Micro Area
+cbsa	USM-14720		39.6210	-106.1376	14720|Breckenridge, CO|Breckenridge, CO Micro Area
+cbsa	USM-14740		47.6397	-122.6496	14740|Bremerton-Silverdale, WA|Bremerton-Silverdale, WA Metro Area|Bremerton-Silverdale-Port Orchard, WA|Bremerton-Silverdale-Port Orchard, WA Metro Area
+cbsa	USM-14780		30.2151	-96.4103	14780|Brenham, TX|Brenham, TX Micro Area
+cbsa	USM-14820		35.2101	-82.8167	14820|Brevard, NC|Brevard, NC Micro Area
+cbsa	USM-14860		41.2274	-73.3671	14860|Bridgeport-Stamford-Danbury, CT|Bridgeport-Stamford-Danbury, CT Metro Area|Bridgeport-Stamford-Norwalk, CT|Bridgeport-Stamford-Norwalk, CT Metro Area
+cbsa	USM-14940		41.6226	-113.0603	14940|Brigham City, UT-ID|Brigham City, UT-ID Micro Area
+cbsa	USM-15020		31.5352	-90.4536	15020|Brookhaven, MS|Brookhaven, MS Micro Area
+cbsa	USM-15060		42.4664	-124.2109	15060|Brookings, OR|Brookings, OR Micro Area
+cbsa	USM-15100		44.3767	-96.7978	15100|Brookings, SD|Brookings, SD Micro Area
+cbsa	USM-15180		26.1029	-97.4790	15180|Brownsville-Harlingen, TX|Brownsville-Harlingen, TX Metro Area
+cbsa	USM-15220		31.7641	-98.9985	15220|Brownwood, TX|Brownwood, TX Micro Area
+cbsa	USM-15260		31.3017	-81.5889	15260|Brunswick, GA|Brunswick, GA Metro Area|Brunswick-Saint Simons, GA|Brunswick-Saint Simons, GA Metro Area|Brunswick-St. Simons, GA|Brunswick-St. Simons, GA Metro Area
+cbsa	USM-15340		40.8485	-82.9248	15340|Bucyrus, OH|Bucyrus, OH Micro Area
+cbsa	USM-15380		43.0444	-78.7773	15380|Buffalo-Cheektowaga, NY|Buffalo-Cheektowaga, NY Metro Area|Buffalo-Cheektowaga-Niagara Falls, NY|Buffalo-Cheektowaga-Niagara Falls, NY Metro Area
+cbsa	USM-15420		42.3692	-113.6424	15420|Burley, ID|Burley, ID Micro Area
+cbsa	USM-15460		40.8675	-91.0643	15460|Burlington, IA-IL|Burlington, IA-IL Micro Area
+cbsa	USM-15500		36.0440	-79.4006	15500|Burlington, NC|Burlington, NC Metro Area
+cbsa	USM-15540		44.6891	-73.0412	15540|Burlington-South Burlington, VT|Burlington-South Burlington, VT Metro Area
+cbsa	USM-15580		45.8962	-112.6601	15580|Butte-Silver Bow, MT|Butte-Silver Bow, MT Micro Area
+cbsa	USM-15620		44.3287	-85.3264	15620|Cadillac, MI|Cadillac, MI Micro Area
+cbsa	USM-15660		34.5097	-84.8739	15660|Calhoun, GA|Calhoun, GA Micro Area
+cbsa	USM-15700		38.4292	-76.0474	15700|Cambridge, MD|Cambridge, MD Micro Area
+cbsa	USM-15740		40.0567	-81.4979	15740|Cambridge, OH|Cambridge, OH Micro Area
+cbsa	USM-15780		33.5675	-92.7082	15780|Camden, AR|Camden, AR Micro Area
+cbsa	USM-15820		37.3662	-85.3281	15820|Campbellsville, KY|Campbellsville, KY Micro Area
+cbsa	USM-15860		38.4552	-105.4250	15860|Canon City, CO|Canon City, CO Micro Area|Cañon City, CO|Cañon City, CO Micro Area
+cbsa	USM-15900		40.4652	-90.2023	15900|Canton, IL|Canton, IL Micro Area
+cbsa	USM-15940		40.7111	-81.2615	15940|Canton-Massillon, OH|Canton-Massillon, OH Metro Area
+cbsa	USM-15980		26.5590	-81.8920	15980|Cape Coral-Fort Myers, FL|Cape Coral-Fort Myers, FL Metro Area|Cape Coral-Ft. Myers, FL|Cape Coral-Ft. Myers, FL Metro Area
+cbsa	USM-16020		37.3259	-89.7626	16020|Cape Girardeau, MO-IL|Cape Girardeau, MO-IL Metro Area
+cbsa	USM-16060		37.7573	-89.1932	16060|Carbondale, IL|Carbondale, IL Micro Area|Carbondale-Marion, IL|Carbondale-Marion, IL Metro Area
+cbsa	USM-16100		32.4578	-104.3064	16100|Carlsbad-Artesia, NM|Carlsbad-Artesia, NM Micro Area
+cbsa	USM-16140		42.0395	-94.8676	16140|Carroll, IA|Carroll, IA Micro Area
+cbsa	USM-16180		39.1531	-119.7474	16180|Carson City, NV|Carson City, NV Metro Area
+cbsa	USM-16220		42.9776	-106.7682	16220|Casper, WY|Casper, WY Metro Area
+cbsa	USM-16260		37.9093	-113.3067	16260|Cedar City, UT|Cedar City, UT Micro Area
+cbsa	USM-16300		42.0863	-91.6311	16300|Cedar Rapids, IA|Cedar Rapids, IA Metro Area
+cbsa	USM-16340		33.9960	-85.1883	16340|Cedartown, GA|Cedartown, GA Micro Area
+cbsa	USM-16380		40.5353	-84.6321	16380|Celina, OH|Celina, OH Micro Area
+cbsa	USM-16460		38.6481	-88.9205	16460|Centralia, IL|Centralia, IL Micro Area
+cbsa	USM-16500		46.5801	-122.3774	16500|Centralia, WA|Centralia, WA Micro Area
+cbsa	USM-16540		39.9268	-77.7245	16540|Chambersburg, PA|Chambersburg, PA Metro Area|Chambersburg-Waynesboro, PA|Chambersburg-Waynesboro, PA Metro Area
+cbsa	USM-16580		40.2345	-88.2986	16580|Champaign-Urbana, IL|Champaign-Urbana, IL Metro Area
+cbsa	USM-16620		38.2832	-81.4926	16620|Charleston, WV|Charleston, WV Metro Area
+cbsa	USM-16660		39.4232	-88.2422	16660|Charleston-Mattoon, IL|Charleston-Mattoon, IL Micro Area
+cbsa	USM-16700		33.0220	-80.0120	16700|Charleston-North Charleston, SC|Charleston-North Charleston, SC Metro Area
+cbsa	USM-16740		35.1873	-80.8675	16740|Charlotte-Concord-Gastonia, NC-SC|Charlotte-Concord-Gastonia, NC-SC Metro Area
+cbsa	USM-16820		37.8546	-78.5783	16820|Charlottesville, VA|Charlottesville, VA Metro Area
+cbsa	USM-16860		35.0494	-85.3612	16860|Chattanooga, TN-GA|Chattanooga, TN-GA Metro Area
+cbsa	USM-16940		41.2928	-104.6604	16940|Cheyenne, WY|Cheyenne, WY Metro Area
+cbsa	USM-16980		41.8235	-87.8283	16980|Chicago-Naperville-Elgin, IL-IN|Chicago-Naperville-Elgin, IL-IN Metro Area|Chicago-Naperville-Elgin, IL-IN-WI|Chicago-Naperville-Elgin, IL-IN-WI Metro Area
+cbsa	USM-17020		39.6660	-121.6019	17020|Chico, CA|Chico, CA Metro Area
+cbsa	USM-17060		39.3239	-83.0595	17060|Chillicothe, OH|Chillicothe, OH Micro Area
+cbsa	USM-17140		39.0695	-84.4272	17140|Cincinnati, OH-KY-IN|Cincinnati, OH-KY-IN Metro Area
+cbsa	USM-17220		39.2884	-80.4315	17220|Clarksburg, WV|Clarksburg, WV Micro Area
+cbsa	USM-17260		34.2287	-90.6032	17260|Clarksdale, MS|Clarksdale, MS Micro Area
+cbsa	USM-17300		36.7492	-87.5583	17300|Clarksville, TN-KY|Clarksville, TN-KY Metro Area
+cbsa	USM-17340		39.0948	-122.7468	17340|Clearlake, CA|Clearlake, CA Micro Area
+cbsa	USM-17380		33.7991	-90.8841	17380|Cleveland, MS|Cleveland, MS Micro Area
+cbsa	USM-17410		41.6675	-81.4305	17410|Cleveland, OH|Cleveland, OH Metro Area
+cbsa	USM-17420		35.1381	-84.6551	17420|Cleveland, TN|Cleveland, TN Metro Area
+cbsa	USM-17500		26.5400	-81.1521	17500|Clewiston, FL|Clewiston, FL Micro Area
+cbsa	USM-17540		41.8981	-90.5342	17540|Clinton, IA|Clinton, IA Micro Area
+cbsa	USM-17580		34.5730	-103.3461	17580|Clovis, NM|Clovis, NM Micro Area
+cbsa	USM-17620		18.1038	-66.3576	17620|Coamo, PR|Coamo, PR Micro Area
+cbsa	USM-17640		17.9715	-66.2623	17640|Coco, PR|Coco, PR Micro Area
+cbsa	USM-17650		44.4924	-109.5936	17650|Cody, WY|Cody, WY Micro Area
+cbsa	USM-17660		47.6760	-116.6959	17660|Coeur d'Alene, ID|Coeur d'Alene, ID Metro Area
+cbsa	USM-17740		41.9185	-85.0669	17740|Coldwater, MI|Coldwater, MI Micro Area
+cbsa	USM-17780		30.7544	-96.4885	17780|College Station-Bryan, TX|College Station-Bryan, TX Metro Area
+cbsa	USM-17820		38.8455	-104.6387	17820|Colorado Springs, CO|Colorado Springs, CO Metro Area
+cbsa	USM-17860		38.9899	-92.3102	17860|Columbia, MO|Columbia, MO Metro Area
+cbsa	USM-17900		34.0776	-81.0378	17900|Columbia, SC|Columbia, SC Metro Area
+cbsa	USM-17980		32.4368	-84.9009	17980|Columbus, GA-AL|Columbus, GA-AL Metro Area
+cbsa	USM-18020		39.2058	-85.8980	18020|Columbus, IN|Columbus, IN Metro Area
+cbsa	USM-18060		33.4714	-88.4397	18060|Columbus, MS|Columbus, MS Micro Area
+cbsa	USM-18100		41.5769	-97.5135	18100|Columbus, NE|Columbus, NE Micro Area
+cbsa	USM-18140		39.9686	-82.8359	18140|Columbus, OH|Columbus, OH Metro Area
+cbsa	USM-18180		43.2996	-71.6800	18180|Concord, NH|Concord, NH Micro Area
+cbsa	USM-18220		39.6397	-85.1850	18220|Connersville, IN|Connersville, IN Micro Area
+cbsa	USM-18260		36.2773	-85.4685	18260|Cookeville, TN|Cookeville, TN Micro Area
+cbsa	USM-18300		43.1859	-124.0941	18300|Coos Bay, OR|Coos Bay, OR Micro Area|Coos Bay-North Bend, OR|Coos Bay-North Bend, OR Micro Area
+cbsa	USM-18340		36.9859	-83.9661	18340|Corbin, KY|Corbin, KY Micro Area
+cbsa	USM-18380		31.9151	-83.7535	18380|Cordele, GA|Cordele, GA Micro Area
+cbsa	USM-18420		34.8866	-88.5811	18420|Corinth, MS|Corinth, MS Micro Area
+cbsa	USM-18460		34.6344	-83.5259	18460|Cornelia, GA|Cornelia, GA Micro Area
+cbsa	USM-18500		42.2667	-77.3855	18500|Corning, NY|Corning, NY Micro Area
+cbsa	USM-18580		27.8989	-97.4012	18580|Corpus Christi, TX|Corpus Christi, TX Metro Area
+cbsa	USM-18620		32.0484	-96.4769	18620|Corsicana, TX|Corsicana, TX Micro Area
+cbsa	USM-18660		42.5940	-76.0762	18660|Cortland, NY|Cortland, NY Micro Area
+cbsa	USM-18700		44.4939	-123.4247	18700|Corvallis, OR|Corvallis, OR Metro Area
+cbsa	USM-18740		40.2967	-81.9301	18740|Coshocton, OH|Coshocton, OH Micro Area
+cbsa	USM-18820		40.0403	-86.8927	18820|Crawfordsville, IN|Crawfordsville, IN Micro Area
+cbsa	USM-18860		41.7640	-124.0036	18860|Crescent City, CA|Crescent City, CA Micro Area
+cbsa	USM-18880		30.6411	-86.3677	18880|Crestview-Fort Walton Beach-Destin, FL|Crestview-Fort Walton Beach-Destin, FL Metro Area|Crestview-Ft. Walton Beach-Destin, FL|Crestview-Ft. Walton Beach-Destin, FL Metro Area
+cbsa	USM-18900		35.9524	-84.9948	18900|Crossville, TN|Crossville, TN Micro Area
+cbsa	USM-18980		34.1319	-86.8693	18980|Cullman, AL|Cullman, AL Micro Area
+cbsa	USM-19060		39.5322	-78.8071	19060|Cumberland, MD-WV|Cumberland, MD-WV Metro Area|Cumberland, MD-WV Micro Area
+cbsa	USM-19100		32.8226	-97.0251	19100|Dallas-Fort Worth-Arlington, TX|Dallas-Fort Worth-Arlington, TX Metro Area|Dallas-Ft. Worth-Arlington, TX|Dallas-Ft. Worth-Arlington, TX Metro Area
+cbsa	USM-19140		34.7970	-84.8563	19140|Dalton, GA|Dalton, GA Metro Area
+cbsa	USM-19180		40.1868	-87.7268	19180|Danville, IL|Danville, IL Metro Area|Danville, IL Micro Area
+cbsa	USM-19220		37.5078	-84.7357	19220|Danville, KY|Danville, KY Micro Area
+cbsa	USM-19260		36.8119	-79.4001	19260|Danville, VA|Danville, VA Micro Area
+cbsa	USM-19300		30.6592	-87.7461	19300|Daphne-Fairhope-Foley, AL|Daphne-Fairhope-Foley, AL Metro Area
+cbsa	USM-19340		41.3917	-90.4601	19340|Davenport-Moline-Rock Island, IA-IL|Davenport-Moline-Rock Island, IA-IL Metro Area
+cbsa	USM-19430		39.8297	-84.1410	19430|Dayton-Kettering-Beavercreek, OH|Dayton-Kettering-Beavercreek, OH Metro Area
+cbsa	USM-19460		34.4894	-87.0971	19460|Decatur, AL|Decatur, AL Metro Area
+cbsa	USM-19500		39.8602	-88.9615	19500|Decatur, IL|Decatur, IL Metro Area
+cbsa	USM-19540		40.7457	-84.9361	19540|Decatur, IN|Decatur, IN Micro Area
+cbsa	USM-19580		41.3217	-84.4864	19580|Defiance, OH|Defiance, OH Micro Area
+cbsa	USM-19620		29.8753	-101.1433	19620|Del Rio, TX|Del Rio, TX Micro Area
+cbsa	USM-19660		29.1789	-81.1890	19660|Deltona-Daytona Beach-Ormond Beach, FL|Deltona-Daytona Beach-Ormond Beach, FL Metro Area
+cbsa	USM-19700		32.1845	-107.7472	19700|Deming, NM|Deming, NM Micro Area
+cbsa	USM-19740		39.4347	-104.9012	19740|Denver-Aurora-Centennial, CO|Denver-Aurora-Centennial, CO Metro Area|Denver-Aurora-Lakewood, CO|Denver-Aurora-Lakewood, CO Metro Area
+cbsa	USM-19760		30.6450	-93.3403	19760|DeRidder, LA|DeRidder, LA Micro Area
+cbsa	USM-19780		41.5449	-93.9435	19780|Des Moines-West Des Moines, IA|Des Moines-West Des Moines, IA Metro Area
+cbsa	USM-19810		46.9376	-95.7418	19810|Detroit Lakes, MN|Detroit Lakes, MN Micro Area
+cbsa	USM-19820		42.7218	-83.2008	19820|Detroit-Warren-Dearborn, MI|Detroit-Warren-Dearborn, MI Metro Area
+cbsa	USM-19860		46.8170	-102.6620	19860|Dickinson, ND|Dickinson, ND Micro Area
+cbsa	USM-19940		41.7474	-89.2994	19940|Dixon, IL|Dixon, IL Micro Area
+cbsa	USM-19980		37.6884	-99.8847	19980|Dodge City, KS|Dodge City, KS Micro Area
+cbsa	USM-20020		31.2455	-85.4692	20020|Dothan, AL|Dothan, AL Metro Area
+cbsa	USM-20060		31.5492	-82.8449	20060|Douglas, GA|Douglas, GA Micro Area
+cbsa	USM-20100		39.0971	-75.5030	20100|Dover, DE|Dover, DE Metro Area
+cbsa	USM-20140		32.5303	-82.8566	20140|Dublin, GA|Dublin, GA Micro Area
+cbsa	USM-20180		41.0002	-78.4737	20180|DuBois, PA|DuBois, PA Micro Area
+cbsa	USM-20220		42.4635	-90.8788	20220|Dubuque, IA|Dubuque, IA Metro Area
+cbsa	USM-20260		47.3297	-92.3763	20260|Duluth, MN-WI|Duluth, MN-WI Metro Area
+cbsa	USM-20300		35.8357	-101.8905	20300|Dumas, TX|Dumas, TX Micro Area
+cbsa	USM-20340		34.4814	-97.8556	20340|Duncan, OK|Duncan, OK Micro Area
+cbsa	USM-20420		37.2874	-107.8397	20420|Durango, CO|Durango, CO Micro Area
+cbsa	USM-20460		33.9640	-96.2641	20460|Durant, OK|Durant, OK Micro Area
+cbsa	USM-20500		35.9955	-79.0970	20500|Durham-Chapel Hill, NC|Durham-Chapel Hill, NC Metro Area
+cbsa	USM-20540		36.0542	-89.3983	20540|Dyersburg, TN|Dyersburg, TN Micro Area
+cbsa	USM-20580		28.7298	-100.3167	20580|Eagle Pass, TX|Eagle Pass, TX Metro Area|Eagle Pass, TX Micro Area
+cbsa	USM-20660		38.7483	-76.1785	20660|Easton, MD|Easton, MD Micro Area
+cbsa	USM-20700		41.0562	-75.3291	20700|East Stroudsburg, PA|East Stroudsburg, PA Metro Area|East Stroudsburg, PA Micro Area
+cbsa	USM-20740		44.9387	-91.2843	20740|Eau Claire, WI|Eau Claire, WI Metro Area
+cbsa	USM-20780		39.6270	-106.6952	20780|Edwards, CO|Edwards, CO Micro Area
+cbsa	USM-20820		39.0479	-88.5928	20820|Effingham, IL|Effingham, IL Micro Area
+cbsa	USM-20900		29.2785	-96.2297	20900|El Campo, TX|El Campo, TX Micro Area
+cbsa	USM-20940		33.0408	-115.3554	20940|El Centro, CA|El Centro, CA Metro Area
+cbsa	USM-20980		33.1682	-92.5981	20980|El Dorado, AR|El Dorado, AR Micro Area
+cbsa	USM-21020		36.2652	-76.2607	21020|Elizabeth City, NC|Elizabeth City, NC Micro Area
+cbsa	USM-21060		37.7330	-85.9722	21060|Elizabethtown, KY|Elizabethtown, KY Metro Area|Elizabethtown-Fort Knox, KY|Elizabethtown-Fort Knox, KY Metro Area|Elizabethtown-Ft. Knox, KY|Elizabethtown-Ft. Knox, KY Metro Area
+cbsa	USM-21120		35.2706	-99.6901	21120|Elk City, OK|Elk City, OK Micro Area
+cbsa	USM-21140		41.6007	-85.8640	21140|Elkhart-Goshen, IN|Elkhart-Goshen, IN Metro Area
+cbsa	USM-21180		38.7811	-79.8678	21180|Elkins, WV|Elkins, WV Micro Area
+cbsa	USM-21220		40.9061	-115.5546	21220|Elko, NV|Elko, NV Micro Area
+cbsa	USM-21260		47.1244	-120.6767	21260|Ellensburg, WA|Ellensburg, WA Micro Area
+cbsa	USM-21300		42.1553	-76.7472	21300|Elmira, NY|Elmira, NY Metro Area
+cbsa	USM-21340		31.5274	-105.5213	21340|El Paso, TX|El Paso, TX Metro Area
+cbsa	USM-21380		38.4554	-96.1616	21380|Emporia, KS|Emporia, KS Micro Area
+cbsa	USM-21420		36.3783	-97.7877	21420|Enid, OK|Enid, OK Metro Area
+cbsa	USM-21460		31.4023	-85.9896	21460|Enterprise, AL|Enterprise, AL Micro Area
+cbsa	USM-21500		42.1180	-80.0964	21500|Erie, PA|Erie, PA Metro Area
+cbsa	USM-21540		45.8052	-86.9019	21540|Escanaba, MI|Escanaba, MI Micro Area
+cbsa	USM-21580		36.5097	-106.6940	21580|Espanola, NM|Espanola, NM Micro Area|Española, NM|Española, NM Micro Area
+cbsa	USM-21640		31.8673	-85.3350	21640|Eufaula, AL-GA|Eufaula, AL-GA Micro Area
+cbsa	USM-21660		43.9283	-122.8977	21660|Eugene, OR|Eugene, OR Metro Area|Eugene-Springfield, OR|Eugene-Springfield, OR Metro Area
+cbsa	USM-21700		40.7067	-123.9262	21700|Eureka-Arcata, CA|Eureka-Arcata, CA Micro Area|Eureka-Arcata-Fortuna, CA|Eureka-Arcata-Fortuna, CA Micro Area
+cbsa	USM-21740		41.2847	-110.5589	21740|Evanston, WY|Evanston, WY Micro Area|Evanston, WY-UT|Evanston, WY-UT Micro Area
+cbsa	USM-21780		38.0201	-87.5862	21780|Evansville, IN|Evansville, IN Metro Area|Evansville, IN-KY|Evansville, IN-KY Metro Area
+cbsa	USM-21820		64.6760	-146.5482	21820|Fairbanks, AK|Fairbanks, AK Metro Area|Fairbanks-College, AK|Fairbanks-College, AK Metro Area
+cbsa	USM-21860		43.6771	-94.5373	21860|Fairmont, MN|Fairmont, MN Micro Area
+cbsa	USM-21900		39.5058	-80.2434	21900|Fairmont, WV|Fairmont, WV Micro Area
+cbsa	USM-21980		39.5377	-118.2642	21980|Fallon, NV|Fallon, NV Micro Area
+cbsa	USM-22020		46.9149	-96.9602	22020|Fargo, ND-MN|Fargo, ND-MN Metro Area
+cbsa	USM-22060		44.3507	-93.2985	22060|Faribault-Northfield, MN|Faribault-Northfield, MN Micro Area
+cbsa	USM-22100		37.8107	-90.4739	22100|Farmington, MO|Farmington, MO Micro Area
+cbsa	USM-22140		36.5116	-108.3246	22140|Farmington, NM|Farmington, NM Metro Area
+cbsa	USM-22180		35.0380	-78.9822	22180|Fayetteville, NC|Fayetteville, NC Metro Area
+cbsa	USM-22190		35.1428	-86.5934	22190|Fayetteville, TN|Fayetteville, TN Micro Area
+cbsa	USM-22220		36.1976	-94.1199	22220|Fayetteville-Springdale-Rogers, AR|Fayetteville-Springdale-Rogers, AR Metro Area|Fayetteville-Springdale-Rogers, AR-MO|Fayetteville-Springdale-Rogers, AR-MO Metro Area
+cbsa	USM-22260		46.4057	-95.7146	22260|Fergus Falls, MN|Fergus Falls, MN Micro Area
+cbsa	USM-22300		41.0005	-83.6660	22300|Findlay, OH|Findlay, OH Micro Area
+cbsa	USM-22340		31.7408	-83.1472	22340|Fitzgerald, GA|Fitzgerald, GA Micro Area
+cbsa	USM-22380		35.8297	-111.7737	22380|Flagstaff, AZ|Flagstaff, AZ Metro Area
+cbsa	USM-22420		43.0211	-83.7064	22420|Flint, MI|Flint, MI Metro Area
+cbsa	USM-22500		34.1549	-79.8076	22500|Florence, SC|Florence, SC Metro Area
+cbsa	USM-22520		34.7993	-87.7194	22520|Florence-Muscle Shoals, AL|Florence-Muscle Shoals, AL Metro Area
+cbsa	USM-22540		43.7547	-88.4933	22540|Fond du Lac, WI|Fond du Lac, WI Metro Area
+cbsa	USM-22580		35.4027	-81.9196	22580|Forest City, NC|Forest City, NC Micro Area
+cbsa	USM-22620		35.0140	-90.7421	22620|Forrest City, AR|Forrest City, AR Micro Area
+cbsa	USM-22660		40.6581	-105.4868	22660|Fort Collins, CO|Fort Collins, CO Metro Area|Fort Collins-Loveland, CO|Fort Collins-Loveland, CO Metro Area|Ft. Collins, CO|Ft. Collins, CO Metro Area|Ft. Collins-Loveland, CO|Ft. Collins-Loveland, CO Metro Area
+cbsa	USM-22700		42.4336	-94.1758	22700|Fort Dodge, IA|Fort Dodge, IA Micro Area|Ft. Dodge, IA|Ft. Dodge, IA Micro Area
+cbsa	USM-22780		37.8248	-92.2070	22780|Fort Leonard Wood, MO|Fort Leonard Wood, MO Micro Area|Ft. Leonard Wood, MO|Ft. Leonard Wood, MO Micro Area
+cbsa	USM-22800		40.4783	-91.4094	22800|Fort Madison, IA|Fort Madison, IA Micro Area|Fort Madison-Keokuk, IA-IL-MO|Fort Madison-Keokuk, IA-IL-MO Micro Area|Ft. Madison, IA|Ft. Madison, IA Micro Area|Ft. Madison-Keokuk, IA-IL-MO|Ft. Madison-Keokuk, IA-IL-MO Micro Area
+cbsa	USM-22820		40.2632	-103.8122	22820|Fort Morgan, CO|Fort Morgan, CO Micro Area|Ft. Morgan, CO|Ft. Morgan, CO Micro Area
+cbsa	USM-22840		34.4609	-85.8040	22840|Fort Payne, AL|Fort Payne, AL Micro Area|Ft. Payne, AL|Ft. Payne, AL Micro Area
+cbsa	USM-22900		35.1955	-94.5625	22900|Fort Smith, AR-OK|Fort Smith, AR-OK Metro Area|Ft. Smith, AR-OK|Ft. Smith, AR-OK Metro Area
+cbsa	USM-23060		41.0070	-85.2164	23060|Fort Wayne, IN|Fort Wayne, IN Metro Area|Ft. Wayne, IN|Ft. Wayne, IN Metro Area
+cbsa	USM-23140		40.3059	-86.4776	23140|Frankfort, IN|Frankfort, IN Micro Area
+cbsa	USM-23180		38.1205	-84.9383	23180|Frankfort, KY|Frankfort, KY Micro Area
+cbsa	USM-23190		36.7409	-86.5818	23190|Franklin, KY|Franklin, KY Micro Area
+cbsa	USM-23240		30.3251	-98.9419	23240|Fredericksburg, TX|Fredericksburg, TX Micro Area
+cbsa	USM-23300		42.3497	-89.6660	23300|Freeport, IL|Freeport, IL Micro Area
+cbsa	USM-23340		41.5770	-96.6459	23340|Fremont, NE|Fremont, NE Micro Area
+cbsa	USM-23380		41.3553	-83.1428	23380|Fremont, OH|Fremont, OH Micro Area
+cbsa	USM-23420		36.7610	-119.6550	23420|Fresno, CA|Fresno, CA Metro Area
+cbsa	USM-23460		34.0476	-86.0343	23460|Gadsden, AL|Gadsden, AL Metro Area
+cbsa	USM-23500		35.0498	-81.6076	23500|Gaffney, SC|Gaffney, SC Micro Area
+cbsa	USM-23540		29.6780	-82.4799	23540|Gainesville, FL|Gainesville, FL Metro Area
+cbsa	USM-23580		34.3176	-83.8185	23580|Gainesville, GA|Gainesville, GA Metro Area
+cbsa	USM-23620		33.6392	-97.2103	23620|Gainesville, TX|Gainesville, TX Micro Area
+cbsa	USM-23660		40.9309	-90.2138	23660|Galesburg, IL|Galesburg, IL Micro Area
+cbsa	USM-23680		38.8170	-82.3017	23680|Gallipolis, OH|Gallipolis, OH Micro Area
+cbsa	USM-23700		35.5839	-108.2533	23700|Gallup, NM|Gallup, NM Micro Area
+cbsa	USM-23780		38.0255	-100.9707	23780|Garden City, KS|Garden City, KS Micro Area
+cbsa	USM-23820		38.9051	-119.6090	23820|Gardnerville Ranchos, NV|Gardnerville Ranchos, NV Micro Area|Gardnerville Ranchos, NV-CA|Gardnerville Ranchos, NV-CA Micro Area
+cbsa	USM-23900		39.8695	-77.2177	23900|Gettysburg, PA|Gettysburg, PA Metro Area
+cbsa	USM-23940		44.1920	-105.5170	23940|Gillette, WY|Gillette, WY Micro Area
+cbsa	USM-23980		36.9676	-85.8155	23980|Glasgow, KY|Glasgow, KY Micro Area
+cbsa	USM-24020		43.4404	-73.6368	24020|Glens Falls, NY|Glens Falls, NY Metro Area
+cbsa	USM-24100		43.1156	-74.4237	24100|Gloversville, NY|Gloversville, NY Micro Area
+cbsa	USM-24140		35.3542	-78.0087	24140|Goldsboro, NC|Goldsboro, NC Metro Area
+cbsa	USM-24180		32.4301	-97.8317	24180|Granbury, TX|Granbury, TX Micro Area
+cbsa	USM-24220		47.8359	-96.8427	24220|Grand Forks, ND-MN|Grand Forks, ND-MN Metro Area
+cbsa	USM-24260		41.0386	-98.2728	24260|Grand Island, NE|Grand Island, NE Metro Area
+cbsa	USM-24300		39.0194	-108.4619	24300|Grand Junction, CO|Grand Junction, CO Metro Area
+cbsa	USM-24330		47.4908	-93.6111	24330|Grand Rapids, MN|Grand Rapids, MN Micro Area
+cbsa	USM-24340		42.9786	-85.8112	24340|Grand Rapids-Wyoming, MI|Grand Rapids-Wyoming, MI Metro Area|Grand Rapids-Wyoming-Kentwood, MI|Grand Rapids-Wyoming-Kentwood, MI Metro Area
+cbsa	USM-24420		42.3870	-123.5716	24420|Grants Pass, OR|Grants Pass, OR Metro Area
+cbsa	USM-24460		38.4812	-98.7678	24460|Great Bend, KS|Great Bend, KS Micro Area
+cbsa	USM-24500		47.3166	-111.3503	24500|Great Falls, MT|Great Falls, MT Metro Area
+cbsa	USM-24540		40.5560	-104.3837	24540|Greeley, CO|Greeley, CO Metro Area
+cbsa	USM-24580		44.4740	-87.9961	24580|Green Bay, WI|Green Bay, WI Metro Area
+cbsa	USM-24600		39.6655	-86.8534	24600|Greencastle, IN|Greencastle, IN Micro Area
+cbsa	USM-24620		36.1795	-82.8475	24620|Greeneville, TN|Greeneville, TN Micro Area
+cbsa	USM-24640		42.5845	-72.5918	24640|Greenfield Town, MA|Greenfield Town, MA Micro Area|Greenfield, MA|Greenfield, MA Micro Area
+cbsa	USM-24660		36.0252	-79.7926	24660|Greensboro-High Point, NC|Greensboro-High Point, NC Metro Area
+cbsa	USM-24700		39.3060	-85.4998	24700|Greensburg, IN|Greensburg, IN Micro Area
+cbsa	USM-24740		33.2732	-90.9444	24740|Greenville, MS|Greenville, MS Micro Area
+cbsa	USM-24780		35.5925	-77.3727	24780|Greenville, NC|Greenville, NC Metro Area
+cbsa	USM-24820		40.1315	-84.6212	24820|Greenville, OH|Greenville, OH Micro Area
+cbsa	USM-24860		34.6837	-82.4134	24860|Greenville-Anderson-Greer, SC|Greenville-Anderson-Greer, SC Metro Area|Greenville-Anderson-Mauldin, SC|Greenville-Anderson-Mauldin, SC Metro Area
+cbsa	USM-24900		33.4913	-90.1136	24900|Greenwood, MS|Greenwood, MS Micro Area
+cbsa	USM-24940		34.1908	-82.2967	24940|Greenwood, SC|Greenwood, SC Micro Area
+cbsa	USM-24980		33.7700	-89.8027	24980|Grenada, MS|Grenada, MS Micro Area
+cbsa	USM-25020		17.9792	-66.0695	25020|Guayama, PR|Guayama, PR Metro Area
+cbsa	USM-25060		30.4302	-88.9797	25060|Gulfport-Biloxi, MS|Gulfport-Biloxi, MS Metro Area|Gulfport-Biloxi-Pascagoula, MS|Gulfport-Biloxi-Pascagoula, MS Metro Area
+cbsa	USM-25100		36.7463	-101.4839	25100|Guymon, OK|Guymon, OK Micro Area
+cbsa	USM-25180		39.5422	-77.8998	25180|Hagerstown-Martinsburg, MD-WV|Hagerstown-Martinsburg, MD-WV Metro Area
+cbsa	USM-25200		43.3255	-114.1973	25200|Hailey, ID|Hailey, ID Micro Area
+cbsa	USM-25220		30.6215	-90.4066	25220|Hammond, LA|Hammond, LA Metro Area
+cbsa	USM-25260		36.0725	-119.8155	25260|Hanford-Corcoran, CA|Hanford-Corcoran, CA Metro Area
+cbsa	USM-25300		39.6641	-91.5792	25300|Hannibal, MO|Hannibal, MO Micro Area
+cbsa	USM-25420		40.3359	-77.0505	25420|Harrisburg-Carlisle, PA|Harrisburg-Carlisle, PA Metro Area
+cbsa	USM-25460		36.0878	-93.1621	25460|Harrison, AR|Harrison, AR Micro Area
+cbsa	USM-25500		38.5076	-78.8853	25500|Harrisonburg, VA|Harrisonburg, VA Metro Area
+cbsa	USM-25540		41.7186	-72.5739	25540|Hartford-West Hartford-East Hartford, CT|Hartford-West Hartford-East Hartford, CT Metro Area
+cbsa	USM-25580		40.5206	-98.5000	25580|Hastings, NE|Hastings, NE Micro Area
+cbsa	USM-25620		31.1884	-89.2327	25620|Hattiesburg, MS|Hattiesburg, MS Metro Area
+cbsa	USM-25700		38.9146	-99.3173	25700|Hays, KS|Hays, KS Micro Area
+cbsa	USM-25720		40.3349	-111.1616	25720|Heber, UT|Heber, UT Micro Area
+cbsa	USM-25740		46.8114	-112.2840	25740|Helena, MT|Helena, MT Metro Area|Helena, MT Micro Area
+cbsa	USM-25770		41.3259	-75.0315	25770|Hemlock Farms, PA|Hemlock Farms, PA Micro Area
+cbsa	USM-25775		37.6771	-87.6262	25775|Henderson, KY|Henderson, KY Micro Area
+cbsa	USM-25780		36.3655	-78.4054	25780|Henderson, NC|Henderson, NC Micro Area
+cbsa	USM-25820		34.9408	-102.6076	25820|Hereford, TX|Hereford, TX Micro Area
+cbsa	USM-25840		45.5446	-119.0762	25840|Hermiston-Pendleton, OR|Hermiston-Pendleton, OR Micro Area
+cbsa	USM-25850		41.3000	-80.2528	25850|Hermitage, PA|Hermitage, PA Micro Area
+cbsa	USM-25860		35.8146	-81.4571	25860|Hickory-Lenoir-Morganton, NC|Hickory-Lenoir-Morganton, NC Metro Area
+cbsa	USM-25880		41.9275	-84.6375	25880|Hillsdale, MI|Hillsdale, MI Micro Area
+cbsa	USM-25900		19.5978	-155.5024	25900|Hilo, HI|Hilo, HI Micro Area|Hilo-Kailua, HI|Hilo-Kailua, HI Micro Area
+cbsa	USM-25940		32.3868	-80.8309	25940|Hilton Head Island-Bluffton-Beaufort, SC|Hilton Head Island-Bluffton-Beaufort, SC Metro Area|Hilton Head Island-Bluffton-Port Royal, SC|Hilton Head Island-Bluffton-Port Royal, SC Metro Area
+cbsa	USM-25980		31.7788	-81.5765	25980|Hinesville, GA|Hinesville, GA Metro Area
+cbsa	USM-26020		32.7957	-103.4133	26020|Hobbs, NM|Hobbs, NM Micro Area
+cbsa	USM-26090		42.5958	-86.6347	26090|Holland, MI|Holland, MI Micro Area
+cbsa	USM-26140		28.8436	-82.5248	26140|Homosassa Springs, FL|Homosassa Springs, FL Metro Area
+cbsa	USM-26220		45.5118	-121.6560	26220|Hood River, OR|Hood River, OR Micro Area
+cbsa	USM-26300		34.5789	-93.1469	26300|Hot Springs, AR|Hot Springs, AR Metro Area
+cbsa	USM-26340		47.6820	-88.1488	26340|Houghton, MI|Houghton, MI Micro Area
+cbsa	USM-26380		29.3341	-90.8437	26380|Houma-Bayou Cane-Thibodaux, LA|Houma-Bayou Cane-Thibodaux, LA Metro Area|Houma-Thibodaux, LA|Houma-Thibodaux, LA Metro Area
+cbsa	USM-26420		29.7496	-95.3536	26420|Houston-Pasadena-The Woodlands, TX|Houston-Pasadena-The Woodlands, TX Metro Area|Houston-The Woodlands-Sugar Land, TX|Houston-The Woodlands-Sugar Land, TX Metro Area
+cbsa	USM-26460		42.2477	-73.6268	26460|Hudson, NY|Hudson, NY Micro Area
+cbsa	USM-26500		40.4223	-77.9686	26500|Huntingdon, PA|Huntingdon, PA Micro Area
+cbsa	USM-26540		40.8264	-85.4786	26540|Huntington, IN|Huntington, IN Micro Area
+cbsa	USM-26580		38.3737	-82.3852	26580|Huntington-Ashland, WV-KY-OH|Huntington-Ashland, WV-KY-OH Metro Area
+cbsa	USM-26620		34.7833	-86.7349	26620|Huntsville, AL|Huntsville, AL Metro Area
+cbsa	USM-26660		30.9098	-95.3693	26660|Huntsville, TX|Huntsville, TX Micro Area
+cbsa	USM-26700		44.4183	-98.2794	26700|Huron, SD|Huron, SD Micro Area
+cbsa	USM-26740		37.9482	-98.0783	26740|Hutchinson, KS|Hutchinson, KS Micro Area
+cbsa	USM-26780		44.8217	-94.2723	26780|Hutchinson, MN|Hutchinson, MN Micro Area
+cbsa	USM-26820		43.6204	-112.4209	26820|Idaho Falls, ID|Idaho Falls, ID Metro Area
+cbsa	USM-26860		40.6514	-79.0875	26860|Indiana, PA|Indiana, PA Micro Area
+cbsa	USM-26900		39.7487	-86.2124	26900|Indianapolis-Carmel-Anderson, IN|Indianapolis-Carmel-Anderson, IN Metro Area|Indianapolis-Carmel-Greenwood, IN|Indianapolis-Carmel-Greenwood, IN Metro Area
+cbsa	USM-26980		41.5178	-91.6479	26980|Iowa City, IA|Iowa City, IA Metro Area
+cbsa	USM-27020		45.9477	-88.0810	27020|Iron Mountain, MI-WI|Iron Mountain, MI-WI Micro Area
+cbsa	USM-27060		42.4530	-76.4735	27060|Ithaca, NY|Ithaca, NY Metro Area
+cbsa	USM-27100		42.2485	-84.4209	27100|Jackson, MI|Jackson, MI Metro Area
+cbsa	USM-27140		32.3160	-90.2208	27140|Jackson, MS|Jackson, MS Metro Area
+cbsa	USM-27180		35.6109	-88.8539	27180|Jackson, TN|Jackson, TN Metro Area
+cbsa	USM-27220		44.0487	-110.4261	27220|Jackson, WY-ID|Jackson, WY-ID Micro Area
+cbsa	USM-27260		30.2341	-81.7561	27260|Jacksonville, FL|Jacksonville, FL Metro Area
+cbsa	USM-27300		39.6940	-90.2850	27300|Jacksonville, IL|Jacksonville, IL Micro Area
+cbsa	USM-27340		34.7631	-77.4995	27340|Jacksonville, NC|Jacksonville, NC Metro Area
+cbsa	USM-27380		31.8439	-95.1563	27380|Jacksonville, TX|Jacksonville, TX Micro Area
+cbsa	USM-27420		46.9722	-98.9561	27420|Jamestown, ND|Jamestown, ND Micro Area
+cbsa	USM-27460		42.3042	-79.4076	27460|Jamestown-Dunkirk, NY|Jamestown-Dunkirk, NY Micro Area|Jamestown-Dunkirk-Fredonia, NY|Jamestown-Dunkirk-Fredonia, NY Micro Area
+cbsa	USM-27500		42.6699	-89.0753	27500|Janesville-Beloit, WI|Janesville-Beloit, WI Metro Area
+cbsa	USM-27540		38.3842	-87.0360	27540|Jasper, IN|Jasper, IN Micro Area
+cbsa	USM-27600		34.1309	-83.5626	27600|Jefferson, GA|Jefferson, GA Micro Area
+cbsa	USM-27620		38.6371	-92.0892	27620|Jefferson City, MO|Jefferson City, MO Metro Area
+cbsa	USM-27700		31.5478	-81.9124	27700|Jesup, GA|Jesup, GA Micro Area
+cbsa	USM-27740		36.2658	-82.3327	27740|Johnson City, TN|Johnson City, TN Metro Area
+cbsa	USM-27780		40.5102	-78.7105	27780|Johnstown, PA|Johnstown, PA Metro Area
+cbsa	USM-27860		35.6970	-90.6502	27860|Jonesboro, AR|Jonesboro, AR Metro Area
+cbsa	USM-27900		37.0555	-94.3397	27900|Joplin, MO|Joplin, MO Metro Area|Joplin, MO-KS|Joplin, MO-KS Metro Area
+cbsa	USM-27940		58.3729	-134.1784	27940|Juneau, AK|Juneau, AK Micro Area
+cbsa	USM-27980		20.8559	-156.6016	27980|Kahului-Wailuku, HI|Kahului-Wailuku, HI Metro Area|Kahului-Wailuku-Lahaina, HI|Kahului-Wailuku-Lahaina, HI Metro Area
+cbsa	USM-28020		42.2689	-86.0374	28020|Kalamazoo-Portage, MI|Kalamazoo-Portage, MI Metro Area
+cbsa	USM-28060		48.3147	-114.0543	28060|Kalispell, MT|Kalispell, MT Micro Area
+cbsa	USM-28100		41.1395	-87.8611	28100|Kankakee, IL|Kankakee, IL Metro Area
+cbsa	USM-28140		38.9318	-94.4438	28140|Kansas City, MO-KS|Kansas City, MO-KS Metro Area
+cbsa	USM-28180		22.0120	-159.7060	28180|Kapaa, HI|Kapaa, HI Micro Area
+cbsa	USM-28260		40.7391	-99.0316	28260|Kearney, NE|Kearney, NE Micro Area
+cbsa	USM-28300		42.9255	-72.2482	28300|Keene, NH|Keene, NH Micro Area
+cbsa	USM-28340		41.4047	-85.4173	28340|Kendallville, IN|Kendallville, IN Micro Area
+cbsa	USM-28380		36.3069	-90.0654	28380|Kennett, MO|Kennett, MO Micro Area
+cbsa	USM-28420		46.3640	-119.2540	28420|Kennewick-Richland, WA|Kennewick-Richland, WA Metro Area
+cbsa	USM-28450		42.5875	-87.8800	28450|Kenosha, WI|Kenosha, WI Metro Area
+cbsa	USM-28500		30.0600	-99.3533	28500|Kerrville, TX|Kerrville, TX Micro Area
+cbsa	USM-28540		55.4499	-131.1067	28540|Ketchikan, AK|Ketchikan, AK Micro Area
+cbsa	USM-28580		24.7689	-80.9533	28580|Key West, FL|Key West, FL Micro Area|Key West-Key Largo, FL|Key West-Key Largo, FL Micro Area
+cbsa	USM-28620		35.6971	-75.8347	28620|Kill Devil Hills, NC|Kill Devil Hills, NC Micro Area
+cbsa	USM-28660		31.2027	-97.7896	28660|Killeen-Temple, TX|Killeen-Temple, TX Metro Area
+cbsa	USM-28680		30.9134	-81.6420	28680|Kingsland, GA|Kingsland, GA Micro Area
+cbsa	USM-28700		36.6042	-82.4401	28700|Kingsport-Bristol, TN-VA|Kingsport-Bristol, TN-VA Metro Area|Kingsport-Bristol-Bristol, TN-VA|Kingsport-Bristol-Bristol, TN-VA Metro Area
+cbsa	USM-28740		41.9472	-74.2655	28740|Kingston, NY|Kingston, NY Metro Area
+cbsa	USM-28780		27.1139	-97.5685	28780|Kingsville, TX|Kingsville, TX Micro Area
+cbsa	USM-28820		35.2401	-77.6355	28820|Kinston, NC|Kinston, NC Micro Area
+cbsa	USM-28860		40.2845	-92.5651	28860|Kirksville, MO|Kirksville, MO Micro Area
+cbsa	USM-28880		41.5753	-74.0339	28880|Kiryas Joel-Poughkeepsie-Newburgh, NY|Kiryas Joel-Poughkeepsie-Newburgh, NY Metro Area
+cbsa	USM-28900		42.6838	-121.6462	28900|Klamath Falls, OR|Klamath Falls, OR Micro Area
+cbsa	USM-28940		36.0445	-84.1361	28940|Knoxville, TN|Knoxville, TN Metro Area
+cbsa	USM-29020		40.4835	-86.1141	29020|Kokomo, IN|Kokomo, IN Metro Area
+cbsa	USM-29060		43.5191	-71.4254	29060|Laconia, NH|Laconia, NH Micro Area
+cbsa	USM-29100		43.7832	-91.3187	29100|La Crosse-Onalaska, WI-MN|La Crosse-Onalaska, WI-MN Metro Area
+cbsa	USM-29180		29.9578	-92.0494	29180|Lafayette, LA|Lafayette, LA Metro Area
+cbsa	USM-29200		40.5147	-86.9305	29200|Lafayette-West Lafayette, IN|Lafayette-West Lafayette, IN Metro Area
+cbsa	USM-29260		45.3041	-117.9991	29260|La Grande, OR|La Grande, OR Micro Area
+cbsa	USM-29300		33.0345	-85.0284	29300|LaGrange, GA|LaGrange, GA Micro Area|LaGrange, GA-AL|LaGrange, GA-AL Micro Area
+cbsa	USM-29340		29.9788	-93.2532	29340|Lake Charles, LA|Lake Charles, LA Metro Area
+cbsa	USM-29380		30.2212	-82.6231	29380|Lake City, FL|Lake City, FL Micro Area
+cbsa	USM-29420		35.7177	-113.7497	29420|Lake Havasu City-Kingman, AZ|Lake Havasu City-Kingman, AZ Metro Area
+cbsa	USM-29460		27.9536	-81.6935	29460|Lakeland-Winter Haven, FL|Lakeland-Winter Haven, FL Metro Area
+cbsa	USM-29470		38.2493	-78.0111	29470|Lake of the Woods, VA|Lake of the Woods, VA Micro Area
+cbsa	USM-29540		40.0420	-76.2502	29540|Lancaster, PA|Lancaster, PA Metro Area
+cbsa	USM-29620		42.7137	-84.6054	29620|Lansing-East Lansing, MI|Lansing-East Lansing, MI Metro Area
+cbsa	USM-29660		41.6655	-105.7219	29660|Laramie, WY|Laramie, WY Micro Area
+cbsa	USM-29700		27.7608	-99.3408	29700|Laredo, TX|Laredo, TX Metro Area
+cbsa	USM-29720		18.2769	-66.8696	29720|Lares, PR|Lares, PR Micro Area
+cbsa	USM-29740		32.3499	-106.8350	29740|Las Cruces, NM|Las Cruces, NM Metro Area
+cbsa	USM-29780		35.4769	-104.8035	29780|Las Vegas, NM|Las Vegas, NM Micro Area
+cbsa	USM-29820		36.2143	-115.0138	29820|Las Vegas-Henderson-North Las Vegas, NV|Las Vegas-Henderson-North Las Vegas, NV Metro Area|Las Vegas-Henderson-Paradise, NV|Las Vegas-Henderson-Paradise, NV Metro Area
+cbsa	USM-29860		31.8255	-89.1481	29860|Laurel, MS|Laurel, MS Micro Area
+cbsa	USM-29900		34.8400	-79.4773	29900|Laurinburg, NC|Laurinburg, NC Micro Area
+cbsa	USM-29940		38.8964	-95.2909	29940|Lawrence, KS|Lawrence, KS Metro Area
+cbsa	USM-29980		35.2205	-87.3965	29980|Lawrenceburg, TN|Lawrenceburg, TN Micro Area
+cbsa	USM-30020		34.5291	-98.4309	30020|Lawton, OK|Lawton, OK Metro Area
+cbsa	USM-30060		37.6597	-92.5948	30060|Lebanon, MO|Lebanon, MO Micro Area
+cbsa	USM-30140		40.3716	-76.4649	30140|Lebanon, PA|Lebanon, PA Metro Area
+cbsa	USM-30150		43.7857	-72.1591	30150|Lebanon-Claremont, NH-VT|Lebanon-Claremont, NH-VT Micro Area
+cbsa	USM-30180		42.7376	-96.2159	30180|Le Mars, IA|Le Mars, IA Micro Area
+cbsa	USM-30260		40.9622	-77.0555	30260|Lewisburg, PA|Lewisburg, PA Micro Area
+cbsa	USM-30280		35.4683	-86.7659	30280|Lewisburg, TN|Lewisburg, TN Micro Area
+cbsa	USM-30300		46.2517	-116.9250	30300|Lewiston, ID-WA|Lewiston, ID-WA Metro Area
+cbsa	USM-30340		44.1677	-70.2074	30340|Lewiston-Auburn, ME|Lewiston-Auburn, ME Metro Area
+cbsa	USM-30380		40.6016	-77.6519	30380|Lewistown, PA|Lewistown, PA Micro Area
+cbsa	USM-30420		40.7568	-99.8220	30420|Lexington, NE|Lexington, NE Micro Area
+cbsa	USM-30460		38.1029	-84.4385	30460|Lexington-Fayette, KY|Lexington-Fayette, KY Metro Area
+cbsa	USM-30500		38.3127	-76.5279	30500|Lexington Park, MD|Lexington Park, MD Metro Area
+cbsa	USM-30580		37.1810	-100.8553	30580|Liberal, KS|Liberal, KS Micro Area
+cbsa	USM-30620		40.7716	-84.1061	30620|Lima, OH|Lima, OH Metro Area
+cbsa	USM-30660		40.1293	-89.3653	30660|Lincoln, IL|Lincoln, IL Micro Area
+cbsa	USM-30700		40.8175	-96.8687	30700|Lincoln, NE|Lincoln, NE Metro Area
+cbsa	USM-30780		34.7558	-92.4006	30780|Little Rock-North Little Rock-Conway, AR|Little Rock-North Little Rock-Conway, AR Metro Area
+cbsa	USM-30820		41.2626	-77.6964	30820|Lock Haven, PA|Lock Haven, PA Micro Area
+cbsa	USM-30860		41.8836	-111.7843	30860|Logan, UT-ID|Logan, UT-ID Metro Area
+cbsa	USM-30900		40.7538	-86.3552	30900|Logansport, IN|Logansport, IN Micro Area
+cbsa	USM-30980		32.3646	-94.8199	30980|Longview, TX|Longview, TX Metro Area
+cbsa	USM-31020		46.1968	-122.6785	31020|Longview, WA|Longview, WA Metro Area|Longview-Kelso, WA|Longview-Kelso, WA Metro Area
+cbsa	USM-31060		35.8700	-106.3080	31060|Los Alamos, NM|Los Alamos, NM Micro Area
+cbsa	USM-31080		34.1087	-118.1827	31080|Los Angeles-Long Beach-Anaheim, CA|Los Angeles-Long Beach-Anaheim, CA Metro Area
+cbsa	USM-31140		38.3352	-85.6689	31140|Louisville/Jefferson County, KY-IN|Louisville/Jefferson County, KY-IN Metro Area
+cbsa	USM-31180		33.4703	-101.6488	31180|Lubbock, TX|Lubbock, TX Metro Area
+cbsa	USM-31220		43.9966	-86.7508	31220|Ludington, MI|Ludington, MI Micro Area
+cbsa	USM-31260		31.2520	-94.6111	31260|Lufkin, TX|Lufkin, TX Micro Area
+cbsa	USM-31300		34.6392	-79.1009	31300|Lumberton, NC|Lumberton, NC Micro Area
+cbsa	USM-31340		37.3649	-79.2167	31340|Lynchburg, VA|Lynchburg, VA Metro Area
+cbsa	USM-31380		40.4558	-90.6790	31380|Macomb, IL|Macomb, IL Micro Area
+cbsa	USM-31420		32.8562	-83.7143	31420|Macon-Bibb County, GA|Macon-Bibb County, GA Metro Area
+cbsa	USM-31500		38.7836	-85.4401	31500|Madison, IN|Madison, IN Micro Area
+cbsa	USM-31540		43.0843	-89.5972	31540|Madison, WI|Madison, WI Metro Area
+cbsa	USM-31580		37.3111	-87.5422	31580|Madisonville, KY|Madisonville, KY Micro Area
+cbsa	USM-31620		33.2230	-93.2328	31620|Magnolia, AR|Magnolia, AR Micro Area
+cbsa	USM-31680		34.3152	-92.9441	31680|Malvern, AR|Malvern, AR Micro Area
+cbsa	USM-31700		42.9115	-71.7231	31700|Manchester-Nashua, NH|Manchester-Nashua, NH Metro Area
+cbsa	USM-31740		39.3411	-96.5099	31740|Manhattan, KS|Manhattan, KS Metro Area
+cbsa	USM-31820		44.1044	-87.3155	31820|Manitowoc, WI|Manitowoc, WI Micro Area
+cbsa	USM-31860		44.1548	-94.1478	31860|Mankato, MN|Mankato, MN Metro Area|Mankato-North Mankato, MN|Mankato-North Mankato, MN Metro Area
+cbsa	USM-31900		40.7742	-82.5428	31900|Mansfield, OH|Mansfield, OH Metro Area
+cbsa	USM-31930		39.4507	-81.4906	31930|Marietta, OH|Marietta, OH Micro Area
+cbsa	USM-31940		45.4353	-87.7692	31940|Marinette, WI-MI|Marinette, WI-MI Micro Area
+cbsa	USM-31980		40.5158	-85.6549	31980|Marion, IN|Marion, IN Micro Area
+cbsa	USM-32000		35.6823	-82.0480	32000|Marion, NC|Marion, NC Micro Area
+cbsa	USM-32020		40.5880	-83.1688	32020|Marion, OH|Marion, OH Micro Area
+cbsa	USM-32060		37.7304	-88.9300	32060|Marion-Herrin, IL|Marion-Herrin, IL Micro Area
+cbsa	USM-32100		46.6566	-87.5840	32100|Marquette, MI|Marquette, MI Micro Area
+cbsa	USM-32140		44.4092	-95.8473	32140|Marshall, MN|Marshall, MN Micro Area
+cbsa	USM-32180		39.1358	-93.2042	32180|Marshall, MO|Marshall, MO Micro Area
+cbsa	USM-32260		42.0417	-92.9815	32260|Marshalltown, IA|Marshalltown, IA Micro Area
+cbsa	USM-32280		36.3036	-88.7212	32280|Martin, TN|Martin, TN Micro Area
+cbsa	USM-32300		36.6825	-79.8726	32300|Martinsville, VA|Martinsville, VA Micro Area
+cbsa	USM-32340		40.3611	-94.8831	32340|Maryville, MO|Maryville, MO Micro Area
+cbsa	USM-32380		43.2137	-93.2743	32380|Mason City, IA|Mason City, IA Micro Area
+cbsa	USM-32390		44.4881	-75.0743	32390|Massena-Ogdensburg, NY|Massena-Ogdensburg, NY Micro Area
+cbsa	USM-32420		18.1641	-67.8933	32420|Mayaguez, PR|Mayaguez, PR Metro Area|Mayagüez, PR|Mayagüez, PR Metro Area
+cbsa	USM-32460		36.7233	-88.6499	32460|Mayfield, KY|Mayfield, KY Micro Area
+cbsa	USM-32540		34.9255	-95.7481	32540|McAlester, OK|McAlester, OK Micro Area
+cbsa	USM-32580		26.3964	-98.1810	32580|McAllen-Edinburg-Mission, TX|McAllen-Edinburg-Mission, TX Metro Area
+cbsa	USM-32620		31.1781	-90.6555	32620|McComb, MS|McComb, MS Micro Area
+cbsa	USM-32660		35.6782	-85.7773	32660|McMinnville, TN|McMinnville, TN Micro Area
+cbsa	USM-32700		38.3958	-97.6475	32700|McPherson, KS|McPherson, KS Micro Area
+cbsa	USM-32740		41.6879	-80.1078	32740|Meadville, PA|Meadville, PA Micro Area
+cbsa	USM-32780		42.4116	-122.6757	32780|Medford, OR|Medford, OR Metro Area
+cbsa	USM-32820		35.0086	-89.8218	32820|Memphis, TN-MS-AR|Memphis, TN-MS-AR Metro Area
+cbsa	USM-32860		44.9478	-91.8976	32860|Menomonie, WI|Menomonie, WI Micro Area
+cbsa	USM-32900		37.1948	-120.7228	32900|Merced, CA|Merced, CA Metro Area
+cbsa	USM-32940		32.4107	-88.6619	32940|Meridian, MS|Meridian, MS Micro Area
+cbsa	USM-33020		39.2145	-91.8434	33020|Mexico, MO|Mexico, MO Micro Area
+cbsa	USM-33060		36.8358	-94.8027	33060|Miami, OK|Miami, OK Micro Area
+cbsa	USM-33100		26.1018	-80.4788	33100|Miami-Fort Lauderdale-West Palm Beach, FL|Miami-Fort Lauderdale-West Palm Beach, FL Metro Area|Miami-Ft. Lauderdale-West Palm Beach, FL|Miami-Ft. Lauderdale-West Palm Beach, FL Metro Area
+cbsa	USM-33140		41.5490	-86.7447	33140|Michigan City-La Porte, IN|Michigan City-La Porte, IN Metro Area
+cbsa	USM-33180		36.7227	-83.6810	33180|Middlesborough, KY|Middlesborough, KY Micro Area
+cbsa	USM-33220		43.6482	-84.3794	33220|Midland, MI|Midland, MI Metro Area
+cbsa	USM-33260		32.0924	-101.9945	33260|Midland, TX|Midland, TX Metro Area
+cbsa	USM-33300		33.1985	-83.0911	33300|Milledgeville, GA|Milledgeville, GA Micro Area
+cbsa	USM-33340		43.0177	-87.4816	33340|Milwaukee-Waukesha, WI|Milwaukee-Waukesha, WI Metro Area|Milwaukee-Waukesha-West Allis, WI|Milwaukee-Waukesha-West Allis, WI Metro Area
+cbsa	USM-33380		32.7322	-93.3398	33380|Minden, LA|Minden, LA Micro Area
+cbsa	USM-33420		32.7522	-98.3180	33420|Mineral Wells, TX|Mineral Wells, TX Micro Area
+cbsa	USM-33460		45.0610	-93.3514	33460|Minneapolis-Saint Paul-Bloomington, MN-WI|Minneapolis-Saint Paul-Bloomington, MN-WI Metro Area|Minneapolis-St. Paul-Bloomington, MN-WI|Minneapolis-St. Paul-Bloomington, MN-WI Metro Area
+cbsa	USM-33500		48.3202	-101.1980	33500|Minot, ND|Minot, ND Metro Area|Minot, ND Micro Area
+cbsa	USM-33540		47.0273	-113.8927	33540|Missoula, MT|Missoula, MT Metro Area
+cbsa	USM-33580		43.6750	-97.9669	33580|Mitchell, SD|Mitchell, SD Micro Area
+cbsa	USM-33620		39.4392	-92.4930	33620|Moberly, MO|Moberly, MO Micro Area
+cbsa	USM-33660		30.6846	-88.1966	33660|Mobile, AL|Mobile, AL Metro Area
+cbsa	USM-33700		37.5623	-121.0028	33700|Modesto, CA|Modesto, CA Metro Area
+cbsa	USM-33740		32.6905	-92.2628	33740|Monroe, LA|Monroe, LA Metro Area
+cbsa	USM-33780		41.9161	-83.4871	33780|Monroe, MI|Monroe, MI Metro Area
+cbsa	USM-33860		32.3656	-86.4046	33860|Montgomery, AL|Montgomery, AL Metro Area
+cbsa	USM-33900		40.7510	-86.8643	33900|Monticello, IN|Monticello, IN Micro Area
+cbsa	USM-33910		41.7200	-74.7716	33910|Monticello, NY|Monticello, NY Micro Area
+cbsa	USM-33940		38.4075	-108.2663	33940|Montrose, CO|Montrose, CO Micro Area
+cbsa	USM-33980		34.8583	-76.5359	33980|Morehead City, NC|Morehead City, NC Micro Area
+cbsa	USM-34020		29.6293	-91.4638	34020|Morgan City, LA|Morgan City, LA Micro Area
+cbsa	USM-34060		39.5252	-79.8019	34060|Morgantown, WV|Morgantown, WV Metro Area
+cbsa	USM-34100		36.1155	-83.3765	34100|Morristown, TN|Morristown, TN Metro Area
+cbsa	USM-34140		46.8189	-116.7310	34140|Moscow, ID|Moscow, ID Micro Area
+cbsa	USM-34180		47.2136	-119.4678	34180|Moses Lake, WA|Moses Lake, WA Micro Area
+cbsa	USM-34220		31.1897	-83.7698	34220|Moultrie, GA|Moultrie, GA Micro Area
+cbsa	USM-34260		36.2803	-92.3299	34260|Mountain Home, AR|Mountain Home, AR Micro Area
+cbsa	USM-34300		43.3947	-115.4712	34300|Mountain Home, ID|Mountain Home, ID Micro Area
+cbsa	USM-34340		36.4154	-80.6865	34340|Mount Airy, NC|Mount Airy, NC Micro Area|Mt. Airy, NC|Mt. Airy, NC Micro Area
+cbsa	USM-34380		43.6452	-84.8394	34380|Mount Pleasant, MI|Mount Pleasant, MI Micro Area|Mt. Pleasant, MI|Mt. Pleasant, MI Micro Area
+cbsa	USM-34420		33.2146	-94.9668	34420|Mount Pleasant, TX|Mount Pleasant, TX Micro Area|Mt. Pleasant, TX|Mt. Pleasant, TX Micro Area
+cbsa	USM-34460		38.0243	-83.7410	34460|Mount Sterling, KY|Mount Sterling, KY Micro Area|Mt. Sterling, KY|Mt. Sterling, KY Micro Area
+cbsa	USM-34500		38.3008	-88.9242	34500|Mount Vernon, IL|Mount Vernon, IL Micro Area|Mt. Vernon, IL|Mt. Vernon, IL Micro Area
+cbsa	USM-34540		40.4036	-82.4224	34540|Mount Vernon, OH|Mount Vernon, OH Micro Area|Mt. Vernon, OH|Mt. Vernon, OH Micro Area
+cbsa	USM-34580		48.4933	-121.8158	34580|Mount Vernon-Anacortes, WA|Mount Vernon-Anacortes, WA Metro Area|Mt. Vernon-Anacortes, WA|Mt. Vernon-Anacortes, WA Metro Area
+cbsa	USM-34620		40.2275	-85.3993	34620|Muncie, IN|Muncie, IN Metro Area
+cbsa	USM-34660		36.6210	-88.2741	34660|Murray, KY|Murray, KY Micro Area
+cbsa	USM-34680		33.4175	-79.2963	34680|Murrells Inlet, SC|Murrells Inlet, SC Micro Area
+cbsa	USM-34700		41.4838	-91.1187	34700|Muscatine, IA|Muscatine, IA Micro Area
+cbsa	USM-34740		43.2893	-86.7519	34740|Muskegon, MI|Muskegon, MI Metro Area|Muskegon-Norton Shores, MI|Muskegon-Norton Shores, MI Metro Area
+cbsa	USM-34780		35.6176	-95.3839	34780|Muskogee, OK|Muskogee, OK Micro Area
+cbsa	USM-34820		33.9691	-78.6127	34820|Myrtle Beach-Conway-North Myrtle Beach, SC|Myrtle Beach-Conway-North Myrtle Beach, SC Metro Area|Myrtle Beach-Conway-North Myrtle Beach, SC-NC|Myrtle Beach-Conway-North Myrtle Beach, SC-NC Metro Area
+cbsa	USM-34860		31.6206	-94.6202	34860|Nacogdoches, TX|Nacogdoches, TX Micro Area
+cbsa	USM-34880		41.2934	-70.1022	34880|Nantucket, MA|Nantucket, MA Micro Area
+cbsa	USM-34900		38.5071	-122.3259	34900|Napa, CA|Napa, CA Metro Area
+cbsa	USM-34940		26.1188	-81.4010	34940|Naples-Immokalee-Marco Island, FL|Naples-Immokalee-Marco Island, FL Metro Area|Naples-Marco Island, FL|Naples-Marco Island, FL Metro Area
+cbsa	USM-34980		36.0916	-86.7230	34980|Nashville-Davidson--Murfreesboro--Franklin, TN|Nashville-Davidson--Murfreesboro--Franklin, TN Metro Area
+cbsa	USM-35020		31.4818	-91.5253	35020|Natchez, MS-LA|Natchez, MS-LA Micro Area
+cbsa	USM-35060		31.7326	-93.0826	35060|Natchitoches, LA|Natchitoches, LA Micro Area
+cbsa	USM-35100		35.1168	-77.0813	35100|New Bern, NC|New Bern, NC Metro Area|New Bern, NC Micro Area
+cbsa	USM-35140		34.2899	-81.5997	35140|Newberry, SC|Newberry, SC Micro Area
+cbsa	USM-35220		39.9296	-85.3974	35220|New Castle, IN|New Castle, IN Micro Area
+cbsa	USM-35300		41.3497	-72.9002	35300|New Haven, CT|New Haven, CT Metro Area|New Haven-Milford, CT|New Haven-Milford, CT Metro Area
+cbsa	USM-35340		29.6060	-91.8427	35340|New Iberia, LA|New Iberia, LA Micro Area
+cbsa	USM-35380		29.8055	-89.7014	35380|New Orleans-Metairie, LA|New Orleans-Metairie, LA Metro Area
+cbsa	USM-35420		40.4475	-81.4711	35420|New Philadelphia-Dover, OH|New Philadelphia-Dover, OH Micro Area
+cbsa	USM-35440		44.6411	-123.9112	35440|Newport, OR|Newport, OR Micro Area
+cbsa	USM-35460		35.9162	-83.1192	35460|Newport, TN|Newport, TN Micro Area
+cbsa	USM-35580		44.2465	-94.7336	35580|New Ulm, MN|New Ulm, MN Micro Area
+cbsa	USM-35620		40.8988	-73.9031	35620|New York-Newark-Jersey City, NY-NJ|New York-Newark-Jersey City, NY-NJ Metro Area|New York-Newark-Jersey City, NY-NJ-PA|New York-Newark-Jersey City, NY-NJ-PA Metro Area
+cbsa	USM-35660		41.7914	-86.7425	35660|Niles, MI|Niles, MI Metro Area|Niles-Benton Harbor, MI|Niles-Benton Harbor, MI Metro Area
+cbsa	USM-35700		31.5257	-110.8452	35700|Nogales, AZ|Nogales, AZ Micro Area
+cbsa	USM-35740		42.0431	-97.4880	35740|Norfolk, NE|Norfolk, NE Micro Area
+cbsa	USM-35820		41.2306	-100.7833	35820|North Platte, NE|North Platte, NE Micro Area
+cbsa	USM-35840		27.3642	-82.3193	35840|North Port-Bradenton-Sarasota, FL|North Port-Bradenton-Sarasota, FL Metro Area|North Port-Sarasota-Bradenton, FL|North Port-Sarasota-Bradenton, FL Metro Area
+cbsa	USM-35900		36.2089	-81.1661	35900|North Wilkesboro, NC|North Wilkesboro, NC Micro Area
+cbsa	USM-35940		41.1451	-82.5946	35940|Norwalk, OH|Norwalk, OH Micro Area
+cbsa	USM-35980		41.4727	-72.1086	35980|Norwich-New London, CT|Norwich-New London, CT Metro Area|Norwich-New London-Willimantic, CT|Norwich-New London-Willimantic, CT Metro Area
+cbsa	USM-36020		48.1586	-122.6706	36020|Oak Harbor, WA|Oak Harbor, WA Micro Area
+cbsa	USM-36100		29.2028	-82.0431	36100|Ocala, FL|Ocala, FL Metro Area
+cbsa	USM-36180		38.2221	-75.3099	36180|Ocean Pines, MD|Ocean Pines, MD Micro Area
+cbsa	USM-36220		31.8653	-102.5425	36220|Odessa, TX|Odessa, TX Metro Area
+cbsa	USM-36260		41.3005	-113.1268	36260|Ogden, UT|Ogden, UT Metro Area|Ogden-Clearfield, UT|Ogden-Clearfield, UT Metro Area
+cbsa	USM-36340		41.4007	-79.7658	36340|Oil City, PA|Oil City, PA Micro Area
+cbsa	USM-36380		27.3856	-80.8874	36380|Okeechobee, FL|Okeechobee, FL Micro Area
+cbsa	USM-36420		35.4310	-97.5070	36420|Oklahoma City, OK|Oklahoma City, OK Metro Area
+cbsa	USM-36460		42.2391	-78.6623	36460|Olean, NY|Olean, NY Micro Area
+cbsa	USM-36500		46.9358	-122.8302	36500|Olympia-Lacey-Tumwater, WA|Olympia-Lacey-Tumwater, WA Metro Area|Olympia-Tumwater, WA|Olympia-Tumwater, WA Metro Area
+cbsa	USM-36540		41.2905	-96.0000	36540|Omaha, NE-IA|Omaha, NE-IA Metro Area|Omaha-Council Bluffs, NE-IA|Omaha-Council Bluffs, NE-IA Metro Area
+cbsa	USM-36580		42.6298	-75.0288	36580|Oneonta, NY|Oneonta, NY Micro Area
+cbsa	USM-36620		43.2259	-117.6199	36620|Ontario, OR-ID|Ontario, OR-ID Micro Area
+cbsa	USM-36660		30.5834	-91.9893	36660|Opelousas, LA|Opelousas, LA Micro Area
+cbsa	USM-36700		33.4361	-80.8029	36700|Orangeburg, SC|Orangeburg, SC Micro Area
+cbsa	USM-36740		28.4344	-81.3561	36740|Orlando-Kissimmee-Sanford, FL|Orlando-Kissimmee-Sanford, FL Metro Area
+cbsa	USM-36780		44.0857	-88.6681	36780|Oshkosh-Neenah, WI|Oshkosh-Neenah, WI Metro Area
+cbsa	USM-36820		41.3308	-92.6364	36820|Oskaloosa, IA|Oskaloosa, IA Micro Area
+cbsa	USM-36830		47.0112	-118.5129	36830|Othello, WA|Othello, WA Micro Area
+cbsa	USM-36837		41.3565	-89.1734	36837|Ottawa, IL|Ottawa, IL Micro Area
+cbsa	USM-36840		38.5580	-95.2790	36840|Ottawa, KS|Ottawa, KS Micro Area
+cbsa	USM-36900		40.8785	-92.4164	36900|Ottumwa, IA|Ottumwa, IA Micro Area
+cbsa	USM-36940		44.0153	-93.2205	36940|Owatonna, MN|Owatonna, MN Micro Area
+cbsa	USM-36980		37.6937	-87.0771	36980|Owensboro, KY|Owensboro, KY Metro Area
+cbsa	USM-37020		42.9515	-84.1464	37020|Owosso, MI|Owosso, MI Micro Area
+cbsa	USM-37060		34.3493	-89.4859	37060|Oxford, MS|Oxford, MS Micro Area
+cbsa	USM-37100		34.3587	-119.1331	37100|Oxnard-Thousand Oaks-Ventura, CA|Oxnard-Thousand Oaks-Ventura, CA Metro Area
+cbsa	USM-37120		31.4307	-85.6095	37120|Ozark, AL|Ozark, AL Micro Area
+cbsa	USM-37140		37.1342	-88.6567	37140|Paducah, KY-IL|Paducah, KY-IL Metro Area|Paducah, KY-IL Micro Area
+cbsa	USM-37220		37.9659	-116.4590	37220|Pahrump, NV|Pahrump, NV Micro Area
+cbsa	USM-37260		29.5939	-81.7320	37260|Palatka, FL|Palatka, FL Micro Area
+cbsa	USM-37300		31.8413	-95.6617	37300|Palestine, TX|Palestine, TX Micro Area
+cbsa	USM-37340		28.2987	-80.7005	37340|Palm Bay-Melbourne-Titusville, FL|Palm Bay-Melbourne-Titusville, FL Metro Area
+cbsa	USM-37420		35.4025	-100.8124	37420|Pampa, TX|Pampa, TX Micro Area
+cbsa	USM-37460		30.1011	-85.4750	37460|Panama City, FL|Panama City, FL Metro Area|Panama City-Panama City Beach, FL|Panama City-Panama City Beach, FL Metro Area
+cbsa	USM-37500		36.1206	-90.5663	37500|Paragould, AR|Paragould, AR Micro Area
+cbsa	USM-37540		36.3253	-88.3003	37540|Paris, TN|Paris, TN Micro Area
+cbsa	USM-37580		33.6673	-95.5703	37580|Paris, TX|Paris, TX Micro Area
+cbsa	USM-37620		39.1415	-81.4604	37620|Parkersburg-Vienna, WV|Parkersburg-Vienna, WV Metro Area
+cbsa	USM-37740		33.7896	-110.8119	37740|Payson, AZ|Payson, AZ Micro Area
+cbsa	USM-37800		41.3315	-93.0938	37800|Pella, IA|Pella, IA Micro Area
+cbsa	USM-37860		30.6554	-87.1618	37860|Pensacola-Ferry Pass-Brent, FL|Pensacola-Ferry Pass-Brent, FL Metro Area
+cbsa	USM-37900		40.7883	-89.5147	37900|Peoria, IL|Peoria, IL Metro Area
+cbsa	USM-37940		40.7729	-86.0443	37940|Peru, IN|Peru, IN Micro Area
+cbsa	USM-37950		45.5901	-84.9868	37950|Petoskey, MI|Petoskey, MI Micro Area
+cbsa	USM-37980		39.8949	-75.3120	37980|Philadelphia-Camden-Wilmington, PA-NJ-DE-MD|Philadelphia-Camden-Wilmington, PA-NJ-DE-MD Metro Area
+cbsa	USM-38060		33.1858	-112.0679	38060|Phoenix-Mesa-Chandler, AZ|Phoenix-Mesa-Chandler, AZ Metro Area|Phoenix-Mesa-Scottsdale, AZ|Phoenix-Mesa-Scottsdale, AZ Metro Area
+cbsa	USM-38100		30.7748	-89.5869	38100|Picayune, MS|Picayune, MS Micro Area
+cbsa	USM-38180		44.4985	-100.3705	38180|Pierre, SD|Pierre, SD Micro Area
+cbsa	USM-38210		37.4994	-82.5098	38210|Pikeville, KY|Pikeville, KY Micro Area
+cbsa	USM-38220		34.0812	-91.9457	38220|Pine Bluff, AR|Pine Bluff, AR Metro Area|Pine Bluff, AR Micro Area
+cbsa	USM-38240		35.3083	-79.4927	38240|Pinehurst-Southern Pines, NC|Pinehurst-Southern Pines, NC Metro Area|Pinehurst-Southern Pines, NC Micro Area
+cbsa	USM-38260		37.5058	-94.8539	38260|Pittsburg, KS|Pittsburg, KS Micro Area
+cbsa	USM-38300		40.4343	-79.8281	38300|Pittsburgh, PA|Pittsburgh, PA Metro Area
+cbsa	USM-38340		42.3715	-73.2179	38340|Pittsfield, MA|Pittsfield, MA Metro Area
+cbsa	USM-38380		34.0684	-101.8229	38380|Plainview, TX|Plainview, TX Micro Area
+cbsa	USM-38420		42.8700	-90.6942	38420|Platteville, WI|Platteville, WI Micro Area
+cbsa	USM-38460		44.7527	-73.7056	38460|Plattsburgh, NY|Plattsburgh, NY Micro Area
+cbsa	USM-38500		41.3250	-86.2690	38500|Plymouth, IN|Plymouth, IN Micro Area
+cbsa	USM-38540		42.6929	-112.2290	38540|Pocatello, ID|Pocatello, ID Metro Area
+cbsa	USM-38620		36.8149	-97.1439	38620|Ponca City, OK|Ponca City, OK Micro Area
+cbsa	USM-38660		18.0138	-66.6751	38660|Ponce, PR|Ponce, PR Metro Area
+cbsa	USM-38700		40.8944	-88.5529	38700|Pontiac, IL|Pontiac, IL Micro Area
+cbsa	USM-38740		36.7152	-90.4031	38740|Poplar Bluff, MO|Poplar Bluff, MO Micro Area
+cbsa	USM-38820		48.1109	-123.8899	38820|Port Angeles, WA|Port Angeles, WA Micro Area
+cbsa	USM-38860		43.6514	-70.4184	38860|Portland-South Portland, ME|Portland-South Portland, ME Metro Area
+cbsa	USM-38900		45.6006	-122.4843	38900|Portland-Vancouver-Hillsboro, OR-WA|Portland-Vancouver-Hillsboro, OR-WA Metro Area
+cbsa	USM-38920		28.4417	-96.5796	38920|Port Lavaca, TX|Port Lavaca, TX Micro Area
+cbsa	USM-38940		27.2327	-80.4268	38940|Port Saint Lucie, FL|Port Saint Lucie, FL Metro Area|Port St. Lucie, FL|Port St. Lucie, FL Metro Area
+cbsa	USM-39020		38.8149	-82.9987	39020|Portsmouth, OH|Portsmouth, OH Micro Area
+cbsa	USM-39040		47.8057	-123.5271	39040|Port Townsend, WA|Port Townsend, WA Micro Area
+cbsa	USM-39060		40.7037	-76.2178	39060|Pottsville, PA|Pottsville, PA Micro Area
+cbsa	USM-39150		34.6311	-112.5772	39150|Prescott Valley-Prescott, AZ|Prescott Valley-Prescott, AZ Metro Area
+cbsa	USM-39220		39.6733	-110.5885	39220|Price, UT|Price, UT Micro Area
+cbsa	USM-39300		41.7068	-71.2866	39300|Providence-Warwick, RI-MA|Providence-Warwick, RI-MA Metro Area
+cbsa	USM-39340		39.8721	-112.3591	39340|Provo-Orem, UT|Provo-Orem, UT Metro Area|Provo-Orem-Lehi, UT|Provo-Orem-Lehi, UT Metro Area
+cbsa	USM-39380		38.1707	-104.4899	39380|Pueblo, CO|Pueblo, CO Metro Area
+cbsa	USM-39420		46.9059	-117.5354	39420|Pullman, WA|Pullman, WA Micro Area
+cbsa	USM-39460		26.8690	-81.9413	39460|Punta Gorda, FL|Punta Gorda, FL Metro Area
+cbsa	USM-39480		41.8424	-71.9727	39480|Putnam, CT|Putnam, CT Micro Area
+cbsa	USM-39500		40.0272	-91.3898	39500|Quincy, IL-MO|Quincy, IL-MO Micro Area
+cbsa	USM-39540		42.7541	-87.4209	39540|Racine, WI|Racine, WI Metro Area|Racine-Mount Pleasant, WI|Racine-Mount Pleasant, WI Metro Area|Racine-Mt. Pleasant, WI|Racine-Mt. Pleasant, WI Metro Area
+cbsa	USM-39580		35.7567	-78.4604	39580|Raleigh, NC|Raleigh, NC Metro Area|Raleigh-Cary, NC|Raleigh-Cary, NC Metro Area
+cbsa	USM-39660		44.1951	-102.9166	39660|Rapid City, SD|Rapid City, SD Metro Area
+cbsa	USM-39700		26.4819	-97.5947	39700|Raymondville, TX|Raymondville, TX Micro Area
+cbsa	USM-39740		40.4140	-75.9269	39740|Reading, PA|Reading, PA Metro Area
+cbsa	USM-39780		40.1262	-122.2323	39780|Red Bluff, CA|Red Bluff, CA Micro Area
+cbsa	USM-39820		40.7605	-122.0436	39820|Redding, CA|Redding, CA Metro Area
+cbsa	USM-39860		44.4062	-92.7160	39860|Red Wing, MN|Red Wing, MN Micro Area
+cbsa	USM-39900		40.5008	-119.7312	39900|Reno, NV|Reno, NV Metro Area
+cbsa	USM-39940		44.1428	-111.5081	39940|Rexburg, ID|Rexburg, ID Micro Area
+cbsa	USM-39960		45.4372	-91.8529	39960|Rice Lake, WI|Rice Lake, WI Micro Area
+cbsa	USM-39980		39.8631	-85.0067	39980|Richmond, IN|Richmond, IN Micro Area
+cbsa	USM-40060		37.4601	-77.4739	40060|Richmond, VA|Richmond, VA Metro Area
+cbsa	USM-40080		37.5717	-84.2963	40080|Richmond-Berea, KY|Richmond-Berea, KY Micro Area
+cbsa	USM-40090		39.5095	-107.6673	40090|Rifle, CO|Rifle, CO Micro Area
+cbsa	USM-40100		26.5309	-98.7402	40100|Rio Grande City, TX|Rio Grande City, TX Micro Area|Rio Grande City-Roma, TX|Rio Grande City-Roma, TX Micro Area
+cbsa	USM-40140		34.5375	-116.1309	40140|Riverside-San Bernardino-Ontario, CA|Riverside-San Bernardino-Ontario, CA Metro Area
+cbsa	USM-40180		43.0548	-108.6089	40180|Riverton, WY|Riverton, WY Micro Area
+cbsa	USM-40220		37.2862	-79.9469	40220|Roanoke, VA|Roanoke, VA Metro Area
+cbsa	USM-40260		36.3206	-77.5428	40260|Roanoke Rapids, NC|Roanoke Rapids, NC Micro Area
+cbsa	USM-40300		42.0419	-89.3202	40300|Rochelle, IL|Rochelle, IL Micro Area
+cbsa	USM-40340		43.9496	-92.3361	40340|Rochester, MN|Rochester, MN Metro Area
+cbsa	USM-40380		43.1480	-77.5233	40380|Rochester, NY|Rochester, NY Metro Area
+cbsa	USM-40420		42.3312	-89.0429	40420|Rockford, IL|Rockford, IL Metro Area
+cbsa	USM-40460		35.0046	-79.7557	40460|Rockingham, NC|Rockingham, NC Micro Area
+cbsa	USM-40540		41.6603	-108.8757	40540|Rock Springs, WY|Rock Springs, WY Micro Area
+cbsa	USM-40580		35.9410	-77.7985	40580|Rocky Mount, NC|Rocky Mount, NC Metro Area
+cbsa	USM-40620		37.8663	-91.7903	40620|Rolla, MO|Rolla, MO Micro Area
+cbsa	USM-40660		34.2637	-85.2137	40660|Rome, GA|Rome, GA Metro Area
+cbsa	USM-40700		43.2863	-123.1545	40700|Roseburg, OR|Roseburg, OR Micro Area
+cbsa	USM-40740		33.3616	-104.4698	40740|Roswell, NM|Roswell, NM Micro Area
+cbsa	USM-40760		33.7408	-105.4498	40760|Ruidoso, NM|Ruidoso, NM Micro Area
+cbsa	USM-40770		34.4420	-87.8428	40770|Russellville, AL|Russellville, AL Micro Area
+cbsa	USM-40780		35.1996	-93.2528	40780|Russellville, AR|Russellville, AR Micro Area
+cbsa	USM-40820		32.6018	-92.6623	40820|Ruston, LA|Ruston, LA Micro Area
+cbsa	USM-40860		43.5809	-73.0382	40860|Rutland, VT|Rutland, VT Micro Area
+cbsa	USM-40900		38.7897	-121.0058	40900|Sacramento--Roseville--Arden-Arcade, CA|Sacramento--Roseville--Arden-Arcade, CA Metro Area|Sacramento-Roseville-Folsom, CA|Sacramento-Roseville-Folsom, CA Metro Area
+cbsa	USM-40940		32.9318	-109.8783	40940|Safford, AZ|Safford, AZ Micro Area
+cbsa	USM-40980		43.3283	-84.0554	40980|Saginaw, MI|Saginaw, MI Metro Area
+cbsa	USM-41060		45.5930	-94.4884	41060|Saint Cloud, MN|Saint Cloud, MN Metro Area|St. Cloud, MN|St. Cloud, MN Metro Area
+cbsa	USM-41100		37.2625	-113.4878	41100|Saint George, UT|Saint George, UT Metro Area|St. George, UT|St. George, UT Metro Area
+cbsa	USM-41140		39.8348	-94.7838	41140|Saint Joseph, MO-KS|Saint Joseph, MO-KS Metro Area|St. Joseph, MO-KS|St. Joseph, MO-KS Metro Area
+cbsa	USM-41180		38.7404	-90.3460	41180|Saint Louis, MO-IL|Saint Louis, MO-IL Metro Area|St. Louis, MO-IL|St. Louis, MO-IL Metro Area
+cbsa	USM-41260		41.4273	-78.6539	41260|Saint Marys, PA|Saint Marys, PA Micro Area|St. Marys, PA|St. Marys, PA Micro Area
+cbsa	USM-41400		40.7701	-80.7785	41400|Salem, OH|Salem, OH Micro Area
+cbsa	USM-41420		44.9034	-122.9018	41420|Salem, OR|Salem, OR Metro Area
+cbsa	USM-41460		38.9646	-97.6634	41460|Salina, KS|Salina, KS Micro Area
+cbsa	USM-41500		36.2401	-121.3156	41500|Salinas, CA|Salinas, CA Metro Area
+cbsa	USM-41540		38.3995	-75.4783	41540|Salisbury, MD|Salisbury, MD Metro Area|Salisbury, MD-DE|Salisbury, MD-DE Metro Area
+cbsa	USM-41620		40.5729	-112.9533	41620|Salt Lake City, UT|Salt Lake City, UT Metro Area|Salt Lake City-Murray, UT|Salt Lake City-Murray, UT Metro Area
+cbsa	USM-41660		31.3653	-100.6594	41660|San Angelo, TX|San Angelo, TX Metro Area
+cbsa	USM-41700		29.4331	-98.6070	41700|San Antonio-New Braunfels, TX|San Antonio-New Braunfels, TX Metro Area
+cbsa	USM-41740		33.0236	-116.7761	41740|San Diego-Carlsbad, CA|San Diego-Carlsbad, CA Metro Area|San Diego-Chula Vista-Carlsbad, CA|San Diego-Chula Vista-Carlsbad, CA Metro Area
+cbsa	USM-41760		48.3168	-116.6124	41760|Sandpoint, ID|Sandpoint, ID Micro Area
+cbsa	USM-41780		41.5540	-82.5259	41780|Sandusky, OH|Sandusky, OH Metro Area|Sandusky, OH Micro Area
+cbsa	USM-41820		35.4763	-79.1721	41820|Sanford, NC|Sanford, NC Micro Area
+cbsa	USM-41860		37.7737	-122.2744	41860|San Francisco-Oakland-Fremont, CA|San Francisco-Oakland-Fremont, CA Metro Area|San Francisco-Oakland-Hayward, CA|San Francisco-Oakland-Hayward, CA Metro Area
+cbsa	USM-41940		36.9085	-121.3714	41940|San Jose-Sunnyvale-Santa Clara, CA|San Jose-Sunnyvale-Santa Clara, CA Metro Area
+cbsa	USM-41980		18.2945	-66.0368	41980|San Juan-Bayamon-Caguas, PR|San Juan-Bayamon-Caguas, PR Metro Area|San Juan-Bayamón-Caguas, PR|San Juan-Bayamón-Caguas, PR Metro Area|San Juan-Carolina-Caguas, PR|San Juan-Carolina-Caguas, PR Metro Area
+cbsa	USM-42020		35.3852	-120.4475	42020|San Luis Obispo-Paso Robles, CA|San Luis Obispo-Paso Robles, CA Metro Area|San Luis Obispo-Paso Robles-Arroyo Grande, CA|San Luis Obispo-Paso Robles-Arroyo Grande, CA Metro Area
+cbsa	USM-42100		37.0125	-122.0072	42100|Santa Cruz-Watsonville, CA|Santa Cruz-Watsonville, CA Metro Area
+cbsa	USM-42140		35.5145	-105.9640	42140|Santa Fe, NM|Santa Fe, NM Metro Area
+cbsa	USM-42200		34.5371	-120.0400	42200|Santa Maria-Santa Barbara, CA|Santa Maria-Santa Barbara, CA Metro Area
+cbsa	USM-42220		38.5252	-122.9261	42220|Santa Rosa, CA|Santa Rosa, CA Metro Area|Santa Rosa-Petaluma, CA|Santa Rosa-Petaluma, CA Metro Area
+cbsa	USM-42300		46.3218	-84.5206	42300|Sault Sainte Marie, MI|Sault Sainte Marie, MI Micro Area|Sault Ste. Marie, MI|Sault Ste. Marie, MI Micro Area
+cbsa	USM-42340		32.1092	-81.2731	42340|Savannah, GA|Savannah, GA Metro Area
+cbsa	USM-42380		41.7915	-76.5021	42380|Sayre, PA|Sayre, PA Micro Area
+cbsa	USM-42420		42.1633	-103.7345	42420|Scottsbluff, NE|Scottsbluff, NE Micro Area
+cbsa	USM-42460		34.7641	-85.9801	42460|Scottsboro, AL|Scottsboro, AL Micro Area
+cbsa	USM-42540		41.3229	-75.8982	42540|Scranton--Wilkes-Barre, PA|Scranton--Wilkes-Barre, PA Metro Area|Scranton--Wilkes-Barre--Hazleton, PA|Scranton--Wilkes-Barre--Hazleton, PA Metro Area
+cbsa	USM-42580		38.6732	-75.3370	42580|Seaford, DE|Seaford, DE Micro Area
+cbsa	USM-42620		35.2551	-91.7530	42620|Searcy, AR|Searcy, AR Micro Area
+cbsa	USM-42660		47.4906	-121.8340	42660|Seattle-Tacoma-Bellevue, WA|Seattle-Tacoma-Bellevue, WA Metro Area
+cbsa	USM-42680		27.7005	-80.5748	42680|Sebastian-Vero Beach, FL|Sebastian-Vero Beach, FL Metro Area|Sebastian-Vero Beach-West Vero Corridor, FL|Sebastian-Vero Beach-West Vero Corridor, FL Metro Area
+cbsa	USM-42700		27.3411	-81.3424	42700|Sebring, FL|Sebring, FL Metro Area
+cbsa	USM-42740		38.7274	-93.2852	42740|Sedalia, MO|Sedalia, MO Micro Area
+cbsa	USM-42780		40.7554	-77.0729	42780|Selinsgrove, PA|Selinsgrove, PA Micro Area
+cbsa	USM-42820		32.3335	-87.1144	42820|Selma, AL|Selma, AL Micro Area
+cbsa	USM-42860		34.7488	-83.0615	42860|Seneca, SC|Seneca, SC Micro Area
+cbsa	USM-42900		42.7823	-76.8271	42900|Seneca Falls, NY|Seneca Falls, NY Micro Area
+cbsa	USM-42940		35.7953	-83.5185	42940|Sevierville, TN|Sevierville, TN Micro Area
+cbsa	USM-42980		38.9120	-86.0425	42980|Seymour, IN|Seymour, IN Micro Area
+cbsa	USM-43020		44.8516	-88.7455	43020|Shawano, WI|Shawano, WI Micro Area
+cbsa	USM-43060		35.2114	-96.9570	43060|Shawnee, OK|Shawnee, OK Micro Area
+cbsa	USM-43100		43.7412	-87.7315	43100|Sheboygan, WI|Sheboygan, WI Metro Area
+cbsa	USM-43140		35.3346	-81.5571	43140|Shelby, NC|Shelby, NC Micro Area|Shelby-Kings Mountain, NC|Shelby-Kings Mountain, NC Micro Area
+cbsa	USM-43180		35.5137	-86.4583	43180|Shelbyville, TN|Shelbyville, TN Micro Area
+cbsa	USM-43220		47.3541	-123.1739	43220|Shelton, WA|Shelton, WA Micro Area
+cbsa	USM-43260		44.7814	-106.8812	43260|Sheridan, WY|Sheridan, WY Micro Area
+cbsa	USM-43300		33.6245	-96.6757	43300|Sherman-Denison, TX|Sherman-Denison, TX Metro Area
+cbsa	USM-43320		35.3908	-110.3210	43320|Show Low, AZ|Show Low, AZ Micro Area
+cbsa	USM-43340		32.4906	-93.6712	43340|Shreveport-Bossier City, LA|Shreveport-Bossier City, LA Metro Area
+cbsa	USM-43380		40.3367	-84.2041	43380|Sidney, OH|Sidney, OH Micro Area
+cbsa	USM-43420		31.8401	-109.7752	43420|Sierra Vista-Douglas, AZ|Sierra Vista-Douglas, AZ Metro Area
+cbsa	USM-43460		37.0478	-89.5681	43460|Sikeston, MO|Sikeston, MO Micro Area
+cbsa	USM-43500		32.7321	-108.3815	43500|Silver City, NM|Silver City, NM Micro Area
+cbsa	USM-43580		42.5806	-96.3760	43580|Sioux City, IA-NE-SD|Sioux City, IA-NE-SD Metro Area
+cbsa	USM-43620		43.4954	-96.9953	43620|Sioux Falls, SD|Sioux Falls, SD Metro Area|Sioux Falls, SD-MN|Sioux Falls, SD-MN Metro Area
+cbsa	USM-43640		30.4100	-89.9520	43640|Slidell-Mandeville-Covington, LA|Slidell-Mandeville-Covington, LA Metro Area
+cbsa	USM-43660		32.7444	-100.9133	43660|Snyder, TX|Snyder, TX Micro Area
+cbsa	USM-43700		37.1083	-84.5802	43700|Somerset, KY|Somerset, KY Micro Area
+cbsa	USM-43740		39.9813	-79.0285	43740|Somerset, PA|Somerset, PA Micro Area
+cbsa	USM-43760		38.0214	-119.9647	43760|Sonora, CA|Sonora, CA Micro Area
+cbsa	USM-43780		41.7750	-86.1230	43780|South Bend-Mishawaka, IN-MI|South Bend-Mishawaka, IN-MI Metro Area
+cbsa	USM-43890		43.9452	-90.6200	43890|Sparta, WI|Sparta, WI Micro Area
+cbsa	USM-43900		34.8346	-81.8424	43900|Spartanburg, SC|Spartanburg, SC Metro Area
+cbsa	USM-43940		44.3488	-103.8049	43940|Spearfish, SD|Spearfish, SD Micro Area
+cbsa	USM-43980		43.0812	-95.1499	43980|Spencer, IA|Spencer, IA Micro Area
+cbsa	USM-44020		43.3896	-95.1961	44020|Spirit Lake, IA|Spirit Lake, IA Micro Area
+cbsa	USM-44060		48.1890	-117.5732	44060|Spokane-Spokane Valley, WA|Spokane-Spokane Valley, WA Metro Area
+cbsa	USM-44100		39.8286	-89.6962	44100|Springfield, IL|Springfield, IL Metro Area
+cbsa	USM-44140		42.2478	-72.6321	44140|Springfield, MA|Springfield, MA Metro Area
+cbsa	USM-44180		37.3609	-93.1803	44180|Springfield, MO|Springfield, MO Metro Area
+cbsa	USM-44220		39.9170	-83.7837	44220|Springfield, OH|Springfield, OH Metro Area
+cbsa	USM-44260		33.4223	-88.8762	44260|Starkville, MS|Starkville, MS Micro Area
+cbsa	USM-44300		40.9091	-77.8479	44300|State College, PA|State College, PA Metro Area
+cbsa	USM-44340		32.3917	-81.7440	44340|Statesboro, GA|Statesboro, GA Micro Area
+cbsa	USM-44420		38.1610	-79.1276	44420|Staunton-Stuarts Draft, VA|Staunton-Stuarts Draft, VA Metro Area|Staunton-Waynesboro, VA|Staunton-Waynesboro, VA Metro Area
+cbsa	USM-44460		40.4837	-106.9877	44460|Steamboat Springs, CO|Steamboat Springs, CO Micro Area
+cbsa	USM-44500		32.2367	-98.2205	44500|Stephenville, TX|Stephenville, TX Micro Area
+cbsa	USM-44540		40.7281	-103.0905	44540|Sterling, CO|Sterling, CO Micro Area
+cbsa	USM-44580		41.7506	-89.9110	44580|Sterling, IL|Sterling, IL Micro Area
+cbsa	USM-44620		44.4762	-89.4981	44620|Stevens Point, WI|Stevens Point, WI Micro Area|Stevens Point-Plover, WI|Stevens Point-Plover, WI Micro Area
+cbsa	USM-44660		36.0792	-96.9753	44660|Stillwater, OK|Stillwater, OK Micro Area
+cbsa	USM-44700		37.9350	-121.2722	44700|Stockton-Lodi, CA|Stockton-Lodi, CA Metro Area
+cbsa	USM-44740		42.7415	-95.1414	44740|Storm Lake, IA|Storm Lake, IA Micro Area
+cbsa	USM-44780		41.9115	-85.5229	44780|Sturgis, MI|Sturgis, MI Micro Area
+cbsa	USM-44860		33.1490	-95.5654	44860|Sulphur Springs, TX|Sulphur Springs, TX Micro Area
+cbsa	USM-44900		34.4742	-85.3453	44900|Summerville, GA|Summerville, GA Micro Area
+cbsa	USM-44940		33.9161	-80.3824	44940|Sumter, SC|Sumter, SC Metro Area
+cbsa	USM-44980		40.8515	-76.7099	44980|Sunbury, PA|Sunbury, PA Micro Area
+cbsa	USM-45000		40.7211	-120.6300	45000|Susanville, CA|Susanville, CA Micro Area
+cbsa	USM-45020		32.3123	-100.4181	45020|Sweetwater, TX|Sweetwater, TX Micro Area
+cbsa	USM-45060		43.0065	-76.1961	45060|Syracuse, NY|Syracuse, NY Metro Area
+cbsa	USM-45140		35.9044	-94.9968	45140|Tahlequah, OK|Tahlequah, OK Micro Area
+cbsa	USM-45180		33.1861	-86.1978	45180|Talladega-Sylacauga, AL|Talladega-Sylacauga, AL Micro Area
+cbsa	USM-45220		30.3864	-84.2804	45220|Tallahassee, FL|Tallahassee, FL Metro Area
+cbsa	USM-45300		28.1259	-82.4653	45300|Tampa-Saint Petersburg-Clearwater, FL|Tampa-Saint Petersburg-Clearwater, FL Metro Area|Tampa-St. Petersburg-Clearwater, FL|Tampa-St. Petersburg-Clearwater, FL Metro Area
+cbsa	USM-45340		36.5765	-105.6380	45340|Taos, NM|Taos, NM Micro Area
+cbsa	USM-45380		39.5455	-89.2796	45380|Taylorville, IL|Taylorville, IL Micro Area
+cbsa	USM-45460		39.3924	-87.3471	45460|Terre Haute, IN|Terre Haute, IN Metro Area
+cbsa	USM-45500		33.4784	-94.2072	45500|Texarkana, TX-AR|Texarkana, TX-AR Metro Area
+cbsa	USM-45520		45.1645	-121.1651	45520|The Dalles, OR|The Dalles, OR Micro Area
+cbsa	USM-45580		32.8818	-84.2923	45580|Thomaston, GA|Thomaston, GA Micro Area
+cbsa	USM-45620		30.8646	-83.9198	45620|Thomasville, GA|Thomasville, GA Micro Area
+cbsa	USM-45660		41.1200	-83.1275	45660|Tiffin, OH|Tiffin, OH Micro Area
+cbsa	USM-45700		31.4570	-83.5259	45700|Tifton, GA|Tifton, GA Micro Area
+cbsa	USM-45740		34.5529	-83.2902	45740|Toccoa, GA|Toccoa, GA Micro Area
+cbsa	USM-45780		41.5444	-83.6908	45780|Toledo, OH|Toledo, OH Metro Area
+cbsa	USM-45820		39.0414	-95.8026	45820|Topeka, KS|Topeka, KS Metro Area
+cbsa	USM-45860		41.7919	-73.2354	45860|Torrington, CT|Torrington, CT Micro Area
+cbsa	USM-45880		31.3084	-103.7127	45880|Town of Pecos, TX|Town of Pecos, TX Micro Area
+cbsa	USM-45900		44.9523	-85.9083	45900|Traverse City, MI|Traverse City, MI Metro Area|Traverse City, MI Micro Area
+cbsa	USM-45940		40.2825	-74.7037	45940|Trenton, NJ|Trenton, NJ Metro Area|Trenton-Princeton, NJ|Trenton-Princeton, NJ Metro Area
+cbsa	USM-45980		31.7987	-85.9416	45980|Troy, AL|Troy, AL Micro Area
+cbsa	USM-46020		39.2975	-120.7713	46020|Truckee-Grass Valley, CA|Truckee-Grass Valley, CA Micro Area
+cbsa	USM-46060		32.1280	-111.7837	46060|Tucson, AZ|Tucson, AZ Metro Area
+cbsa	USM-46100		35.3031	-86.1119	46100|Tullahoma-Manchester, TN|Tullahoma-Manchester, TN Micro Area
+cbsa	USM-46140		36.2544	-96.1773	46140|Tulsa, OK|Tulsa, OK Metro Area
+cbsa	USM-46180		34.2683	-88.6829	46180|Tupelo, MS|Tupelo, MS Micro Area
+cbsa	USM-46220		33.1606	-87.7152	46220|Tuscaloosa, AL|Tuscaloosa, AL Metro Area
+cbsa	USM-46300		42.4404	-114.5687	46300|Twin Falls, ID|Twin Falls, ID Metro Area
+cbsa	USM-46340		32.3751	-95.2689	46340|Tyler, TX|Tyler, TX Metro Area
+cbsa	USM-46380		39.4324	-123.4429	46380|Ukiah, CA|Ukiah, CA Micro Area
+cbsa	USM-46460		36.4088	-89.1627	46460|Union City, TN|Union City, TN Micro Area|Union City, TN-KY|Union City, TN-KY Micro Area
+cbsa	USM-46500		40.1328	-83.7676	46500|Urbana, OH|Urbana, OH Micro Area
+cbsa	USM-46520		21.5800	-158.1234	46520|Urban Honolulu, HI|Urban Honolulu, HI Metro Area
+cbsa	USM-46540		43.3323	-75.1732	46540|Utica-Rome, NY|Utica-Rome, NY Metro Area
+cbsa	USM-46580		18.2709	-66.7030	46580|Utuado, PR|Utuado, PR Micro Area
+cbsa	USM-46620		29.3503	-99.7684	46620|Uvalde, TX|Uvalde, TX Micro Area
+cbsa	USM-46660		30.8296	-83.2406	46660|Valdosta, GA|Valdosta, GA Metro Area
+cbsa	USM-46700		38.2672	-121.9396	46700|Vallejo, CA|Vallejo, CA Metro Area|Vallejo-Fairfield, CA|Vallejo-Fairfield, CA Metro Area
+cbsa	USM-46780		40.8555	-84.5858	46780|Van Wert, OH|Van Wert, OH Micro Area
+cbsa	USM-46820		42.9162	-96.9805	46820|Vermillion, SD|Vermillion, SD Micro Area
+cbsa	USM-46860		40.1259	-109.5177	46860|Vernal, UT|Vernal, UT Micro Area
+cbsa	USM-46900		34.0849	-99.2424	46900|Vernon, TX|Vernon, TX Micro Area
+cbsa	USM-46980		32.1818	-90.8761	46980|Vicksburg, MS|Vicksburg, MS Micro Area
+cbsa	USM-47020		28.7315	-97.1970	47020|Victoria, TX|Victoria, TX Metro Area
+cbsa	USM-47080		32.1542	-82.4114	47080|Vidalia, GA|Vidalia, GA Micro Area
+cbsa	USM-47180		38.6884	-87.4204	47180|Vincennes, IN|Vincennes, IN Micro Area
+cbsa	USM-47220		39.3284	-75.1216	47220|Vineland, NJ|Vineland, NJ Metro Area|Vineland-Bridgeton, NJ|Vineland-Bridgeton, NJ Metro Area
+cbsa	USM-47240		41.3810	-70.7015	47240|Vineyard Haven, MA|Vineyard Haven, MA Micro Area
+cbsa	USM-47260		36.8561	-76.3738	47260|Virginia Beach-Chesapeake-Norfolk, VA-NC|Virginia Beach-Chesapeake-Norfolk, VA-NC Metro Area|Virginia Beach-Norfolk-Newport News, VA-NC|Virginia Beach-Norfolk-Newport News, VA-NC Metro Area
+cbsa	USM-47300		36.2288	-118.7811	47300|Visalia, CA|Visalia, CA Metro Area|Visalia-Porterville, CA|Visalia-Porterville, CA Metro Area
+cbsa	USM-47340		40.8437	-85.7952	47340|Wabash, IN|Wabash, IN Micro Area
+cbsa	USM-47380		31.4272	-97.0935	47380|Waco, TX|Waco, TX Metro Area
+cbsa	USM-47420		46.2940	-96.7907	47420|Wahpeton, ND-MN|Wahpeton, ND-MN Micro Area
+cbsa	USM-47460		46.2635	-118.2559	47460|Walla Walla, WA|Walla Walla, WA Metro Area
+cbsa	USM-47540		40.5613	-84.2240	47540|Wapakoneta, OH|Wapakoneta, OH Micro Area
+cbsa	USM-47580		32.4016	-83.6351	47580|Warner Robins, GA|Warner Robins, GA Metro Area
+cbsa	USM-47620		41.8343	-79.2982	47620|Warren, PA|Warren, PA Micro Area
+cbsa	USM-47660		38.7415	-93.8119	47660|Warrensburg, MO|Warrensburg, MO Micro Area
+cbsa	USM-47700		41.2443	-85.8616	47700|Warsaw, IN|Warsaw, IN Micro Area
+cbsa	USM-47780		38.6961	-87.0769	47780|Washington, IN|Washington, IN Micro Area
+cbsa	USM-47820		35.4823	-76.8420	47820|Washington, NC|Washington, NC Micro Area
+cbsa	USM-47900		38.8169	-77.4482	47900|Washington-Arlington-Alexandria, DC-VA-MD-WV|Washington-Arlington-Alexandria, DC-VA-MD-WV Metro Area
+cbsa	USM-47920		39.5552	-83.4619	47920|Washington Court House, OH|Washington Court House, OH Micro Area
+cbsa	USM-47930		41.5189	-73.0879	47930|Waterbury-Shelton, CT|Waterbury-Shelton, CT Metro Area
+cbsa	USM-47940		42.5368	-92.4716	47940|Waterloo-Cedar Falls, IA|Waterloo-Cedar Falls, IA Metro Area
+cbsa	USM-47980		44.9663	-97.1988	47980|Watertown, SD|Watertown, SD Micro Area
+cbsa	USM-48020		43.0138	-88.7740	48020|Watertown-Fort Atkinson, WI|Watertown-Fort Atkinson, WI Micro Area|Watertown-Ft. Atkinson, WI|Watertown-Ft. Atkinson, WI Micro Area
+cbsa	USM-48060		43.9964	-76.0530	48060|Watertown-Fort Drum, NY|Watertown-Fort Drum, NY Metro Area|Watertown-Ft. Drum, NY|Watertown-Ft. Drum, NY Metro Area
+cbsa	USM-48140		44.8980	-89.7578	48140|Wausau, WI|Wausau, WI Metro Area
+cbsa	USM-48180		31.1331	-82.3687	48180|Waycross, GA|Waycross, GA Micro Area
+cbsa	USM-48200		35.5589	-82.9813	48200|Waynesville, NC|Waynesville, NC Micro Area
+cbsa	USM-48220		35.6456	-98.9974	48220|Weatherford, OK|Weatherford, OK Micro Area
+cbsa	USM-48260		40.3889	-80.7020	48260|Weirton-Steubenville, WV-OH|Weirton-Steubenville, WV-OH Metro Area
+cbsa	USM-48300		47.7661	-120.2702	48300|Wenatchee, WA|Wenatchee, WA Metro Area|Wenatchee-East Wenatchee, WA|Wenatchee-East Wenatchee, WA Metro Area
+cbsa	USM-48460		36.7744	-91.8874	48460|West Plains, MO|West Plains, MO Micro Area
+cbsa	USM-48540		39.9755	-80.8470	48540|Wheeling, WV-OH|Wheeling, WV-OH Metro Area
+cbsa	USM-48580		42.6681	-88.5417	48580|Whitewater-Elkhorn, WI|Whitewater-Elkhorn, WI Micro Area
+cbsa	USM-48620		37.6298	-97.3988	48620|Wichita, KS|Wichita, KS Metro Area
+cbsa	USM-48660		33.7761	-98.5019	48660|Wichita Falls, TX|Wichita Falls, TX Metro Area
+cbsa	USM-48680		28.7140	-82.0697	48680|Wildwood-The Villages, FL|Wildwood-The Villages, FL Metro Area
+cbsa	USM-48700		41.3439	-77.0553	48700|Williamsport, PA|Williamsport, PA Metro Area
+cbsa	USM-48780		48.3558	-103.5013	48780|Williston, ND|Williston, ND Micro Area
+cbsa	USM-48820		45.1527	-95.0050	48820|Willmar, MN|Willmar, MN Micro Area
+cbsa	USM-48900		34.4260	-77.8896	48900|Wilmington, NC|Wilmington, NC Metro Area
+cbsa	USM-48940		39.4303	-83.7955	48940|Wilmington, OH|Wilmington, OH Micro Area
+cbsa	USM-48980		35.7004	-77.9216	48980|Wilson, NC|Wilson, NC Micro Area
+cbsa	USM-49010		35.1559	-86.0992	49010|Winchester, TN|Winchester, TN Micro Area
+cbsa	USM-49020		39.2730	-78.4718	49020|Winchester, VA-WV|Winchester, VA-WV Metro Area
+cbsa	USM-49080		41.4079	-118.1276	49080|Winnemucca, NV|Winnemucca, NV Micro Area
+cbsa	USM-49100		43.9823	-91.7767	49100|Winona, MN|Winona, MN Micro Area
+cbsa	USM-49180		36.0789	-80.3451	49180|Winston-Salem, NC|Winston-Salem, NC Metro Area
+cbsa	USM-49220		44.4614	-90.0388	49220|Wisconsin Rapids-Marshfield, WI|Wisconsin Rapids-Marshfield, WI Micro Area
+cbsa	USM-49260		36.4256	-99.2737	49260|Woodward, OK|Woodward, OK Micro Area
+cbsa	USM-49300		40.8297	-81.8872	49300|Wooster, OH|Wooster, OH Micro Area
+cbsa	USM-49340		42.2173	-71.9255	49340|Worcester, MA|Worcester, MA Metro Area|Worcester, MA-CT|Worcester, MA-CT Metro Area
+cbsa	USM-49380		43.6777	-95.7631	49380|Worthington, MN|Worthington, MN Micro Area
+cbsa	USM-49420		46.4566	-120.7401	49420|Yakima, WA|Yakima, WA Metro Area
+cbsa	USM-49460		43.0066	-97.3884	49460|Yankton, SD|Yankton, SD Micro Area
+cbsa	USM-49620		39.9218	-76.7289	49620|York-Hanover, PA|York-Hanover, PA Metro Area
+cbsa	USM-49660		41.2365	-80.5618	49660|Youngstown-Warren, OH|Youngstown-Warren, OH Metro Area|Youngstown-Warren-Boardman, OH-PA|Youngstown-Warren-Boardman, OH-PA Metro Area
+cbsa	USM-49700		39.1610	-121.5118	49700|Yuba City, CA|Yuba City, CA Metro Area
+cbsa	USM-49740		32.7739	-113.9109	49740|Yuma, AZ|Yuma, AZ Metro Area
+cbsa	USM-49780		39.9660	-81.9435	49780|Zanesville, OH|Zanesville, OH Micro Area
+cbsa	USM-49820		26.9970	-99.1826	49820|Zapata, TX|Zapata, TX Micro Area

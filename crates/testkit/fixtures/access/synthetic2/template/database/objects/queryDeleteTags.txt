@@ -1,0 +1,6 @@
+dbMemo "SQL" ="DELETE *\015\012FROM ItemTag\015\012WHERE Tag = 'old';\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

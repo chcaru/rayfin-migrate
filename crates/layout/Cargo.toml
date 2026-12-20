@@ -1,0 +1,22 @@
+[package]
+name = "rfm-layout"
+description = "Layout planner: the rectangle of every dashboard zone, in CSS pixels."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+rfm-ir = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+rfm-resolve = { workspace = true }
+rfm-tableau = { workspace = true }
+rfm-testkit = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

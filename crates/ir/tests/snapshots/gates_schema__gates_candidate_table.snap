@@ -1,0 +1,182 @@
+---
+source: crates/ir/tests/gates_schema.rs
+expression: "json_schema::<CandidateTable>()"
+---
+{
+  "$defs": {
+    "CandidateColumn": {
+      "additionalProperties": false,
+      "description": "A column of a [`CandidateTable`].",
+      "properties": {
+        "name": {
+          "description": "Column name, unique in the table.",
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The declared type, when the producer knows it. It lets text cells be read as dates and\nis checked against the oracle column's type."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Cell": {
+      "anyOf": [
+        {
+          "description": "No value.",
+          "type": "null"
+        },
+        {
+          "description": "A boolean.",
+          "type": "boolean"
+        },
+        {
+          "description": "An integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "description": "A finite real number.",
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "description": "A string.",
+          "type": "string"
+        },
+        {
+          "description": "A calendar date.",
+          "properties": {
+            "date": {
+              "description": "ISO 8601 date, `YYYY-MM-DD`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "date"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date and wall-clock time.",
+          "properties": {
+            "dateTime": {
+              "description": "ISO 8601 local date and time, `YYYY-MM-DDTHH:MM:SS[.fffffffff]`, without a zone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "dateTime"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A number that JSON cannot represent.",
+          "properties": {
+            "nonFinite": {
+              "$ref": "#/$defs/NonFinite",
+              "description": "Which non-finite number."
+            }
+          },
+          "required": [
+            "nonFinite"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "One value of a table the gates compare.\n\nThe JSON form is the same as the oracle's [`NativeValue`], so an oracle cell is also a valid\ncandidate cell:\n\n| Value | JSON |\n|---|---|\n| missing (Tableau null, DAX blank) | `null` |\n| boolean | `true` |\n| integer | `12` (any JSON number without a fraction or exponent that fits in 64 bits) |\n| real | `0.5`, `12.0`, `1e3` |\n| text | `\"text\"` |\n| date | `{\"date\": \"2024-01-31\"}` |\n| date and time | `{\"dateTime\": \"2024-01-31T13:45:00\"}` (wall-clock time, no zone) |\n| non-finite number | `{\"nonFinite\": \"NaN\"}`, `\"Infinity\"` or `\"-Infinity\"` |\n\nReading checks dates and date-times (see [`temporal`]). A [`Cell::Real`] that is not finite\nis written as `{\"nonFinite\": …}`; [`Cell::real`] builds that form directly."
+    },
+    "NonFinite": {
+      "description": "A number that JSON cannot represent.",
+      "oneOf": [
+        {
+          "const": "NaN",
+          "description": "Not a number.",
+          "type": "string"
+        },
+        {
+          "const": "Infinity",
+          "description": "Positive infinity.",
+          "type": "string"
+        },
+        {
+          "const": "-Infinity",
+          "description": "Negative infinity.",
+          "type": "string"
+        }
+      ]
+    },
+    "ValueType": {
+      "description": "The type of a column, as declared by a candidate or forced by a mapping.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "Text, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "Integers, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "description": "Real numbers, compared within a tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "Booleans.",
+          "type": "string"
+        },
+        {
+          "const": "date",
+          "description": "Calendar dates.",
+          "type": "string"
+        },
+        {
+          "const": "dateTime",
+          "description": "Dates with a wall-clock time.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A table produced by the migrated app for one worksheet and scenario, for example the result\nof the worksheet's DAX query.\n\n```json\n{\n  \"columns\": [{ \"name\": \"Kind\", \"type\": \"text\" }, { \"name\": \"Amount\" }],\n  \"rows\": [[\"a\", 10.5], [\"b\", null]]\n}\n```\n\nEvery row has one cell per column, in column order. Column names are unique.",
+  "properties": {
+    "columns": {
+      "description": "The columns, in result order.",
+      "items": {
+        "$ref": "#/$defs/CandidateColumn"
+      },
+      "type": "array"
+    },
+    "rows": {
+      "default": [],
+      "description": "The rows, in result order (which does not matter to the comparison).",
+      "items": {
+        "items": {
+          "$ref": "#/$defs/Cell"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "columns"
+  ],
+  "title": "CandidateTable",
+  "type": "object"
+}

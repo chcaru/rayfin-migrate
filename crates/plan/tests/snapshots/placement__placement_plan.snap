@@ -1,0 +1,2933 @@
+---
+source: crates/plan/tests/placement.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.place",
+      "tables": [
+        {
+          "name": "Place",
+          "sourceTable": "extract",
+          "deltaTable": "extract_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              }
+            },
+            {
+              "name": "Area",
+              "deltaName": "area",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "area"
+              },
+              "represents": [
+                "fld:federated.place/Area",
+                "inst:Clients On Latest/federated.place/none:Area:nk",
+                "inst:Latest Context Filter/federated.place/none:Area:nk",
+                "inst:Latest Dimension Filter/federated.place/none:Area:nk",
+                "inst:Latest/federated.place/none:Area:nk",
+                "inst:Nested Average/federated.place/none:Area:nk",
+                "inst:Ratio To Total/federated.place/none:Area:nk",
+                "inst:Share Of Year/federated.place/none:Area:nk",
+                "inst:Year Amount/federated.place/none:Area:nk"
+              ]
+            },
+            {
+              "name": "Client",
+              "deltaName": "client",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "client"
+              },
+              "represents": [
+                "dsinst:federated.place/Client",
+                "fld:federated.place/Client",
+                "inst:Above Area Average/federated.place/none:Client:nk",
+                "inst:Latest Context Filter/federated.place/none:Client:nk",
+                "inst:Latest Dimension Filter/federated.place/none:Client:nk"
+              ]
+            },
+            {
+              "name": "Sold On",
+              "deltaName": "sold_on",
+              "valueType": "date",
+              "definition": {
+                "kind": "copy",
+                "column": "sold_on"
+              }
+            },
+            {
+              "name": "Above Area Average",
+              "deltaName": "above_area_average",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "gt",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "amount"
+                              }
+                            },
+                            "right": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "window",
+                                "function": "avg",
+                                "arg": {
+                                  "valueType": "real",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "source",
+                                    "column": "amount"
+                                  }
+                                },
+                                "partitionBy": [
+                                  {
+                                    "valueType": "string",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "area"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "amount"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_AboveArea"
+              ]
+            },
+            {
+              "name": "Clients On Latest (value)",
+              "deltaName": "clients_on_latest_value",
+              "valueType": "string",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "eq",
+                            "left": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "sold_on"
+                              }
+                            },
+                            "right": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "window",
+                                "function": "max",
+                                "arg": {
+                                  "valueType": "date",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "source",
+                                    "column": "sold_on"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "string",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "client"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "name": "Latest Amount",
+              "deltaName": "latest_amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "eq",
+                            "left": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "sold_on"
+                              }
+                            },
+                            "right": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "window",
+                                "function": "max",
+                                "arg": {
+                                  "valueType": "date",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "source",
+                                    "column": "sold_on"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "amount"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_Latest"
+              ]
+            },
+            {
+              "name": "Nested Average",
+              "deltaName": "nested_average",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "avg",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "window",
+                        "function": "sum",
+                        "arg": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "amount"
+                          }
+                        },
+                        "partitionBy": [
+                          {
+                            "valueType": "string",
+                            "nullable": true,
+                            "node": {
+                              "kind": "source",
+                              "column": "client"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "partitionBy": [
+                      {
+                        "valueType": "string",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "area"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_Nested"
+              ]
+            },
+            {
+              "name": "Ratio To Total",
+              "deltaName": "ratio_to_total",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_Ratio"
+              ]
+            },
+            {
+              "name": "Share Of Year",
+              "deltaName": "share_of_year",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "binary",
+                    "op": "div",
+                    "left": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "right": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "window",
+                        "function": "sum",
+                        "arg": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "amount"
+                          }
+                        },
+                        "partitionBy": [
+                          {
+                            "valueType": "date",
+                            "nullable": true,
+                            "node": {
+                              "kind": "call",
+                              "function": {
+                                "name": "dateTrunc",
+                                "part": "year"
+                              },
+                              "args": [
+                                {
+                                  "valueType": "date",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "source",
+                                    "column": "sold_on"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_ShareOfYear"
+              ]
+            },
+            {
+              "name": "Sold On (Start of Year)",
+              "deltaName": "sold_on_start_of_year",
+              "valueType": "date",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "date",
+                  "nullable": true,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "dateTrunc",
+                      "part": "year"
+                    },
+                    "args": [
+                      {
+                        "valueType": "date",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "sold_on"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_ByYear"
+              ]
+            },
+            {
+              "name": "Top Client",
+              "deltaName": "top_client",
+              "valueType": "string",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "eq",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "window",
+                                "function": "max",
+                                "arg": {
+                                  "valueType": "real",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "window",
+                                    "function": "sum",
+                                    "arg": {
+                                      "valueType": "real",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "amount"
+                                      }
+                                    },
+                                    "partitionBy": [
+                                      {
+                                        "valueType": "string",
+                                        "nullable": true,
+                                        "node": {
+                                          "kind": "source",
+                                          "column": "area"
+                                        }
+                                      },
+                                      {
+                                        "valueType": "string",
+                                        "nullable": true,
+                                        "node": {
+                                          "kind": "source",
+                                          "column": "client"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "partitionBy": [
+                                  {
+                                    "valueType": "string",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "area"
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "right": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "window",
+                                "function": "sum",
+                                "arg": {
+                                  "valueType": "real",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "source",
+                                    "column": "amount"
+                                  }
+                                },
+                                "partitionBy": [
+                                  {
+                                    "valueType": "string",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "area"
+                                    }
+                                  },
+                                  {
+                                    "valueType": "string",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "client"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "string",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "client"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_TopClient",
+                "inst:Top Client/federated.place/none:Calc_TopClient:nk"
+              ]
+            },
+            {
+              "name": "Year Amount",
+              "deltaName": "year_amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "window",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "partitionBy": [
+                      {
+                        "valueType": "date",
+                        "nullable": true,
+                        "node": {
+                          "kind": "call",
+                          "function": {
+                            "name": "dateTrunc",
+                            "part": "year"
+                          },
+                          "args": [
+                            {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "sold_on"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.place/Calc_ByYear"
+              ]
+            }
+          ],
+          "rowFilters": [
+            {
+              "filter": "filter:federated.place/1",
+              "column": "Client",
+              "predicate": {
+                "kind": "notIn",
+                "values": [
+                  {
+                    "kind": "string",
+                    "value": "Test Client"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Above Area Average",
+      "name": "Above Area Average",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Client"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Above Area Average)",
+            "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Above Area Average"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Above Area Average/federated.place/none:Client:nk",
+            "oracleField": "[federated.place].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Above Area Average)",
+            "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+            "oracleField": "[federated.place].[sum:Calc_AboveArea:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Above Area Average)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Above Area Average)] =\n        SUM('Place'[Above Area Average])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Client],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Above Area Average)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Place'[Client],\n        \"SUM(Above Area Average)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Above Area Average/federated.place/none:Client:nk",
+                "oracleField": "[federated.place].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Above Area Average)",
+                "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+                "oracleField": "[federated.place].[sum:Calc_AboveArea:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Above Area Average)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Clients On Latest",
+      "name": "Clients On Latest",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Clients On Latest",
+            "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "count",
+                "arg": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Clients On Latest (value)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Clients On Latest/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Clients On Latest",
+            "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+            "oracleField": "[federated.place].[usr:Calc_CountLatest:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "Clients On Latest"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[Clients On Latest] =\n        COALESCE(COUNTA('Place'[Clients On Latest (value)]), 0)\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [Clients On Latest]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"Clients On Latest\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Clients On Latest/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Clients On Latest",
+                "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+                "oracleField": "[federated.place].[usr:Calc_CountLatest:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "Clients On Latest"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Include Year",
+      "name": "Include Year",
+      "datasource": "federated.place",
+      "blockers": [
+        {
+          "code": "PLN0210",
+          "construct": "lodDimensionExpression",
+          "node": "fld:federated.place/Calc_IncludeExpr",
+          "message": "an INCLUDE or EXCLUDE dimension is an expression"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.place/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Place",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.place/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Place",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.place/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Place",
+              "column": "Client"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.place/Sold On",
+            "caption": "Sold On",
+            "column": {
+              "table": "Place",
+              "column": "Sold On"
+            },
+            "valueType": "date"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.place/Calc_IncludeExpr",
+            "caption": "Include Year",
+            "kind": "calculated",
+            "formula": "{INCLUDE DATETRUNC('year', [Sold On]) : SUM([Amount])}",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.place/Amount",
+              "fld:federated.place/Sold On"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:federated.place/1",
+            "field": "fld:federated.place/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "dataSource",
+              "datasource": "federated.place"
+            },
+            "stage": "dataSourceFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "exclude",
+              "members": [
+                "\"Test Client\""
+              ]
+            },
+            "appliedIn": [
+              "Place"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.place/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.place/Calc_IncludeExpr",
+            "caption": "Include Year",
+            "instance": "[sum:Calc_IncludeExpr:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Latest",
+      "name": "Latest",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Latest Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Latest/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+            "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Latest Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Latest Amount)] =\n        SUM('Place'[Latest Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Latest Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"SUM(Latest Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Latest/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Latest Amount)",
+                "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+                "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Latest Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Latest Context Filter",
+      "name": "Latest Context Filter",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Latest Context Filter/1",
+            "stage": "contextFilter",
+            "column": {
+              "table": "Place",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "lods": [
+          {
+            "name": "Latest Amount (lod)",
+            "calc": "fld:federated.place/Calc_Latest",
+            "kind": "fixed",
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "date",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "max",
+                  "arg": {
+                    "valueType": "date",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Place",
+                        "column": "Sold On"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Place",
+                  "column": "Client"
+                },
+                {
+                  "table": "Place",
+                  "column": "Area"
+                }
+              ],
+              "reapply": [
+                "filter:Latest Context Filter/1"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest Context Filter/federated.place/sum:Calc_Latest:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "eq",
+                            "left": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "column",
+                                "column": {
+                                  "table": "Place",
+                                  "column": "Sold On"
+                                }
+                              }
+                            },
+                            "right": {
+                              "valueType": "date",
+                              "nullable": true,
+                              "node": {
+                                "kind": "lod",
+                                "name": "Latest Amount (lod)"
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "column",
+                            "column": {
+                              "table": "Place",
+                              "column": "Amount"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Latest Context Filter/federated.place/none:Client:nk",
+            "oracleField": "[federated.place].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest Context Filter/federated.place/sum:Calc_Latest:qk",
+            "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Latest Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[Latest Amount (lod)] =\n        CALCULATE(\n            MAX('Place'[Sold On]),\n            REMOVEFILTERS('Place'[Client], 'Place'[Area]),\n            TREATAS({\"North\"}, 'Place'[Area])\n        )\n    MEASURE 'Place'[SUM(Latest Amount)] =\n        (VAR __f1 = [Latest Amount (lod)] RETURN CALCULATE(SUM('Place'[Amount]), KEEPFILTERS(FILTER(ALL('Place'[Sold On]), (NOT((ISBLANK('Place'[Sold On]) || ISBLANK(__f1))) && ('Place'[Sold On] = __f1))))))\n    VAR __filter1 =\n        TREATAS({\"North\"}, 'Place'[Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Latest Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Place'[Client],\n        \"SUM(Latest Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Latest Context Filter/federated.place/none:Client:nk",
+                "oracleField": "[federated.place].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Latest Amount)",
+                "instance": "inst:Latest Context Filter/federated.place/sum:Calc_Latest:qk",
+                "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Latest Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Latest Dimension Filter",
+      "name": "Latest Dimension Filter",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Latest Dimension Filter/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Place",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest Dimension Filter/federated.place/sum:Calc_Latest:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Latest Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Latest Dimension Filter/federated.place/none:Client:nk",
+            "oracleField": "[federated.place].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest Dimension Filter/federated.place/sum:Calc_Latest:qk",
+            "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Latest Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Latest Amount)] =\n        SUM('Place'[Latest Amount])\n    VAR __filter1 =\n        TREATAS({\"North\"}, 'Place'[Area])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Latest Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Place'[Client],\n        \"SUM(Latest Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Latest Dimension Filter/federated.place/none:Client:nk",
+                "oracleField": "[federated.place].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Latest Amount)",
+                "instance": "inst:Latest Dimension Filter/federated.place/sum:Calc_Latest:qk",
+                "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Latest Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Nested Average",
+      "name": "Nested Average",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Nested Average (lod)",
+            "calc": "fld:federated.place/Calc_Nested",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Nested Average"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Nested Average)",
+            "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Nested Average (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Nested Average/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Nested Average)",
+            "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+            "oracleField": "[federated.place].[sum:Calc_Nested:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Nested Average)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Nested Average)] =\n        MIN('Place'[Nested Average])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Nested Average)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"SUM(Nested Average)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Nested Average/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Nested Average)",
+                "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+                "oracleField": "[federated.place].[sum:Calc_Nested:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Nested Average)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Ratio To Total",
+      "name": "Ratio To Total",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Ratio To Total (lod)",
+            "calc": "fld:federated.place/Calc_Ratio",
+            "kind": "fixed",
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Ratio To Total"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Ratio To Total (2)",
+            "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Place",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "min",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "lod",
+                        "name": "Ratio To Total (lod)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Ratio To Total/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Ratio To Total (2)",
+            "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+            "oracleField": "[federated.place].[usr:Calc_Ratio:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "Ratio To Total (2)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[Ratio To Total (2)] =\n        DIVIDE(SUM('Place'[Amount]), MIN('Place'[Ratio To Total]))\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [Ratio To Total (2)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"Ratio To Total (2)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Ratio To Total/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Ratio To Total (2)",
+                "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+                "oracleField": "[federated.place].[usr:Calc_Ratio:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "Ratio To Total (2)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Share Of Year",
+      "name": "Share Of Year",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Share Of Year)",
+            "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Share Of Year"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Share Of Year/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Share Of Year)",
+            "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+            "oracleField": "[federated.place].[sum:Calc_ShareOfYear:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Share Of Year)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Share Of Year)] =\n        SUM('Place'[Share Of Year])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Share Of Year)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"SUM(Share Of Year)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Share Of Year/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Share Of Year)",
+                "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+                "oracleField": "[federated.place].[sum:Calc_ShareOfYear:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Share Of Year)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Client",
+      "name": "Top Client",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Top Client"
+          }
+        ],
+        "measures": [
+          {
+            "name": "COUNTD(Area)",
+            "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "countD",
+                "arg": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Area"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Top Client",
+            "instance": "inst:Top Client/federated.place/none:Calc_TopClient:nk",
+            "oracleField": "[federated.place].[none:Calc_TopClient:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Top Client"
+              }
+            }
+          },
+          {
+            "name": "COUNTD(Area)",
+            "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+            "oracleField": "[federated.place].[ctd:Area:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "COUNTD(Area)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[COUNTD(Area)] =\n        COALESCE(DISTINCTCOUNTNOBLANK('Place'[Area]), 0)\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Top Client],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [COUNTD(Area)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Top Client\", 'Place'[Top Client],\n        \"COUNTD(Area)\", [@m1]\n    )\nORDER BY [Top Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Top Client",
+                "instance": "inst:Top Client/federated.place/none:Calc_TopClient:nk",
+                "oracleField": "[federated.place].[none:Calc_TopClient:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Top Client"
+                  }
+                }
+              },
+              {
+                "name": "COUNTD(Area)",
+                "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+                "oracleField": "[federated.place].[ctd:Area:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "COUNTD(Area)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Year Amount",
+      "name": "Year Amount",
+      "datasource": "federated.place",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Year Amount (lod)",
+            "calc": "fld:federated.place/Calc_ByYear",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Place",
+                "column": "Sold On (Start of Year)"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Place",
+                "column": "Sold On (Start of Year)"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Year Amount"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Year Amount)",
+            "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Year Amount (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Year Amount/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Year Amount)",
+            "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+            "oracleField": "[federated.place].[sum:Calc_ByYear:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Year Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Year Amount)] =\n        SUMX(SUMMARIZE('Place', 'Place'[Sold On (Start of Year)], 'Place'[Year Amount]), 'Place'[Year Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Year Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Place'[Area],\n        \"SUM(Year Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Year Amount/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Year Amount)",
+                "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+                "oracleField": "[federated.place].[sum:Calc_ByYear:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Year Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "dashboard": "db:Board",
+      "query": {
+        "table": "Place",
+        "groupBy": [
+          {
+            "table": "Place",
+            "column": "Client"
+          },
+          {
+            "table": "Place",
+            "column": "Area"
+          },
+          {
+            "table": "Place",
+            "column": "Top Client"
+          }
+        ],
+        "lods": [
+          {
+            "name": "Nested Average (lod)",
+            "calc": "fld:federated.place/Calc_Nested",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Nested Average"
+              }
+            }
+          },
+          {
+            "name": "Ratio To Total (lod)",
+            "calc": "fld:federated.place/Calc_Ratio",
+            "kind": "fixed",
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Ratio To Total"
+              }
+            }
+          },
+          {
+            "name": "Year Amount (lod)",
+            "calc": "fld:federated.place/Calc_ByYear",
+            "kind": "fixed",
+            "dimensions": [
+              {
+                "table": "Place",
+                "column": "Sold On (Start of Year)"
+              }
+            ],
+            "iterate": [
+              {
+                "table": "Place",
+                "column": "Sold On (Start of Year)"
+              }
+            ],
+            "realization": {
+              "kind": "column",
+              "column": {
+                "table": "Place",
+                "column": "Year Amount"
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Above Area Average)",
+            "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Above Area Average"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Clients On Latest",
+            "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "count",
+                "arg": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Clients On Latest (value)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Latest Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Nested Average)",
+            "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Nested Average (lod)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Ratio To Total (2)",
+            "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Place",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "min",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "lod",
+                        "name": "Ratio To Total (lod)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Share Of Year)",
+            "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Share Of Year"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "COUNTD(Area)",
+            "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "countD",
+                "arg": {
+                  "valueType": "string",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Place",
+                      "column": "Area"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Year Amount)",
+            "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "lod",
+                    "name": "Year Amount (lod)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Client"
+              }
+            ],
+            "measures": [
+              "SUM(Above Area Average)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "Clients On Latest"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Latest Amount)",
+              "SUM(Share Of Year)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Nested Average)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "Ratio To Total (2)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Top Client"
+              }
+            ],
+            "measures": [
+              "COUNTD(Area)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Place",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Year Amount)"
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Above Area Average/federated.place/none:Client:nk",
+            "oracleField": "[federated.place].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "Area",
+            "instance": "inst:Clients On Latest/federated.place/none:Area:nk",
+            "oracleField": "[federated.place].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Top Client",
+            "instance": "inst:Top Client/federated.place/none:Calc_TopClient:nk",
+            "oracleField": "[federated.place].[none:Calc_TopClient:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Place",
+                "column": "Top Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Above Area Average)",
+            "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+            "oracleField": "[federated.place].[sum:Calc_AboveArea:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Above Area Average)"
+            }
+          },
+          {
+            "name": "Clients On Latest",
+            "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+            "oracleField": "[federated.place].[usr:Calc_CountLatest:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "Clients On Latest"
+            }
+          },
+          {
+            "name": "SUM(Latest Amount)",
+            "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+            "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Latest Amount)"
+            }
+          },
+          {
+            "name": "SUM(Nested Average)",
+            "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+            "oracleField": "[federated.place].[sum:Calc_Nested:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Nested Average)"
+            }
+          },
+          {
+            "name": "Ratio To Total (2)",
+            "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+            "oracleField": "[federated.place].[usr:Calc_Ratio:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "Ratio To Total (2)"
+            }
+          },
+          {
+            "name": "SUM(Share Of Year)",
+            "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+            "oracleField": "[federated.place].[sum:Calc_ShareOfYear:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Share Of Year)"
+            }
+          },
+          {
+            "name": "COUNTD(Area)",
+            "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+            "oracleField": "[federated.place].[ctd:Area:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "COUNTD(Area)"
+            }
+          },
+          {
+            "name": "SUM(Year Amount)",
+            "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+            "oracleField": "[federated.place].[sum:Calc_ByYear:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Year Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "db:Board",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "members": [
+        {
+          "worksheet": "ws:Above Area Average",
+          "grain": 1,
+          "columns": [
+            {
+              "member": "Client",
+              "fused": "Client"
+            },
+            {
+              "member": "SUM(Above Area Average)",
+              "fused": "SUM(Above Area Average)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Clients On Latest",
+          "grain": 2,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "Clients On Latest",
+              "fused": "Clients On Latest"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Latest",
+          "grain": 3,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Latest Amount)",
+              "fused": "SUM(Latest Amount)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Nested Average",
+          "grain": 4,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Nested Average)",
+              "fused": "SUM(Nested Average)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Ratio To Total",
+          "grain": 5,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "Ratio To Total (2)",
+              "fused": "Ratio To Total (2)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Share Of Year",
+          "grain": 3,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Share Of Year)",
+              "fused": "SUM(Share Of Year)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Top Client",
+          "grain": 6,
+          "columns": [
+            {
+              "member": "Top Client",
+              "fused": "Top Client"
+            },
+            {
+              "member": "COUNTD(Area)",
+              "fused": "COUNTD(Area)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Year Amount",
+          "grain": 7,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Year Amount)",
+              "fused": "SUM(Year Amount)"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "always",
+        "variants": [
+          {
+            "status": "fused",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Place'[SUM(Above Area Average)] =\n        SUM('Place'[Above Area Average])\n    MEASURE 'Place'[Clients On Latest] =\n        COALESCE(COUNTA('Place'[Clients On Latest (value)]), 0)\n    MEASURE 'Place'[SUM(Latest Amount)] =\n        SUM('Place'[Latest Amount])\n    MEASURE 'Place'[SUM(Nested Average)] =\n        MIN('Place'[Nested Average])\n    MEASURE 'Place'[Ratio To Total (2)] =\n        DIVIDE(SUM('Place'[Amount]), MIN('Place'[Ratio To Total]))\n    MEASURE 'Place'[SUM(Share Of Year)] =\n        SUM('Place'[Share Of Year])\n    MEASURE 'Place'[COUNTD(Area)] =\n        COALESCE(DISTINCTCOUNTNOBLANK('Place'[Area]), 0)\n    MEASURE 'Place'[SUM(Year Amount)] =\n        SUMX(SUMMARIZE('Place', 'Place'[Sold On (Start of Year)], 'Place'[Year Amount]), 'Place'[Year Amount])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Place'[Client],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m1\", [SUM(Above Area Average)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m2\", [Clients On Latest]\n        )\n    VAR __grain3 =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m3\", [SUM(Latest Amount)],\n            \"@m6\", [SUM(Share Of Year)]\n        )\n    VAR __grain4 =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m4\", [SUM(Nested Average)]\n        )\n    VAR __grain5 =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m5\", [Ratio To Total (2)]\n        )\n    VAR __grain6 =\n        SUMMARIZECOLUMNS(\n            'Place'[Top Client],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m7\", [COUNTD(Area)]\n        )\n    VAR __grain7 =\n        SUMMARIZECOLUMNS(\n            'Place'[Area],\n            \"@rows\", COUNTROWS('Place'),\n            \"@m8\", [SUM(Year Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Place'[Client],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Place'[Area],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Place'[Area],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", [@m3],\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", [@m6],\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain4,\n                \"@grain\", 4,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Place'[Area],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", [@m4],\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain5,\n                \"@grain\", 5,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Place'[Area],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", [@m5],\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain6,\n                \"@grain\", 6,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", 'Place'[Top Client],\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", [@m7],\n                \"@m8\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain7,\n                \"@grain\", 7,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Place'[Area],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE),\n                \"@m5\", CONVERT(BLANK(), DOUBLE),\n                \"@m6\", CONVERT(BLANK(), DOUBLE),\n                \"@m7\", CONVERT(BLANK(), INTEGER),\n                \"@m8\", [@m8]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", [@g1],\n        \"Area\", [@g2],\n        \"Top Client\", [@g3],\n        \"SUM(Above Area Average)\", [@m1],\n        \"Clients On Latest\", [@m2],\n        \"SUM(Latest Amount)\", [@m3],\n        \"SUM(Nested Average)\", [@m4],\n        \"Ratio To Total (2)\", [@m5],\n        \"SUM(Share Of Year)\", [@m6],\n        \"COUNTD(Area)\", [@m7],\n        \"SUM(Year Amount)\", [@m8],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Client], [Area], [Top Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Above Area Average/federated.place/none:Client:nk",
+                "oracleField": "[federated.place].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "Area",
+                "instance": "inst:Clients On Latest/federated.place/none:Area:nk",
+                "oracleField": "[federated.place].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Top Client",
+                "instance": "inst:Top Client/federated.place/none:Calc_TopClient:nk",
+                "oracleField": "[federated.place].[none:Calc_TopClient:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Place",
+                    "column": "Top Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Above Area Average)",
+                "instance": "inst:Above Area Average/federated.place/sum:Calc_AboveArea:qk",
+                "oracleField": "[federated.place].[sum:Calc_AboveArea:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Above Area Average)"
+                }
+              },
+              {
+                "name": "Clients On Latest",
+                "instance": "inst:Clients On Latest/federated.place/usr:Calc_CountLatest:qk",
+                "oracleField": "[federated.place].[usr:Calc_CountLatest:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "Clients On Latest"
+                }
+              },
+              {
+                "name": "SUM(Latest Amount)",
+                "instance": "inst:Latest/federated.place/sum:Calc_Latest:qk",
+                "oracleField": "[federated.place].[sum:Calc_Latest:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Latest Amount)"
+                }
+              },
+              {
+                "name": "SUM(Nested Average)",
+                "instance": "inst:Nested Average/federated.place/sum:Calc_Nested:qk",
+                "oracleField": "[federated.place].[sum:Calc_Nested:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Nested Average)"
+                }
+              },
+              {
+                "name": "Ratio To Total (2)",
+                "instance": "inst:Ratio To Total/federated.place/usr:Calc_Ratio:qk",
+                "oracleField": "[federated.place].[usr:Calc_Ratio:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "Ratio To Total (2)"
+                }
+              },
+              {
+                "name": "SUM(Share Of Year)",
+                "instance": "inst:Share Of Year/federated.place/sum:Calc_ShareOfYear:qk",
+                "oracleField": "[federated.place].[sum:Calc_ShareOfYear:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Share Of Year)"
+                }
+              },
+              {
+                "name": "COUNTD(Area)",
+                "instance": "inst:Top Client/federated.place/ctd:Area:qk",
+                "oracleField": "[federated.place].[ctd:Area:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "COUNTD(Area)"
+                }
+              },
+              {
+                "name": "SUM(Year Amount)",
+                "instance": "inst:Year Amount/federated.place/sum:Calc_ByYear:qk",
+                "oracleField": "[federated.place].[sum:Calc_ByYear:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Year Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "db:Board",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ],
+            "members": [
+              {
+                "worksheet": "ws:Above Area Average",
+                "grain": 1,
+                "columns": [
+                  {
+                    "member": "Client",
+                    "fused": "Client"
+                  },
+                  {
+                    "member": "SUM(Above Area Average)",
+                    "fused": "SUM(Above Area Average)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Clients On Latest",
+                "grain": 2,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "Clients On Latest",
+                    "fused": "Clients On Latest"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Latest",
+                "grain": 3,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Latest Amount)",
+                    "fused": "SUM(Latest Amount)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Nested Average",
+                "grain": 4,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Nested Average)",
+                    "fused": "SUM(Nested Average)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Ratio To Total",
+                "grain": 5,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "Ratio To Total (2)",
+                    "fused": "Ratio To Total (2)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Share Of Year",
+                "grain": 3,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Share Of Year)",
+                    "fused": "SUM(Share Of Year)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Top Client",
+                "grain": 6,
+                "columns": [
+                  {
+                    "member": "Top Client",
+                    "fused": "Top Client"
+                  },
+                  {
+                    "member": "COUNTD(Area)",
+                    "fused": "COUNTD(Area)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Year Amount",
+                "grain": 7,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Year Amount)",
+                    "fused": "SUM(Year Amount)"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "fused",
+              "fused": "fused-1"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Latest Dimension Filter"
+            }
+          ]
+        },
+        {
+          "name": "request-2",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Latest Context Filter"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

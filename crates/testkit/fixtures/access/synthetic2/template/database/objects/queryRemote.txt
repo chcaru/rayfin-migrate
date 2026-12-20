@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT 1 AS One"
+dbMemo "Connect" ="ODBC;DSN=NoSuchSource"
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

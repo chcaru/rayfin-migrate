@@ -1,0 +1,144 @@
+---
+source: crates/plan/tests/model.rs
+expression: queries
+---
+-- Across Tables
+-- blocked: PLN0003 multipleTables
+
+-- Across Tables In Calc
+-- blocked: PLN0003 multipleTables
+
+-- Computed Set
+-- blocked: PLN0103 set
+
+-- Constants
+DEFINE
+    MEASURE 'Sales'[Half] =
+        DIVIDE((VAR __a1 = 1 RETURN CONVERT(__a1, DOUBLE)), 2)
+    MEASURE 'Sales'[One] =
+        1
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [Half],
+            "@m2", [One]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Half", [@m1],
+        "One", [@m2]
+    )
+
+-- Counted Constant
+DEFINE
+    MEASURE 'Sales'[Counted] =
+        1
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [Counted]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Counted", [@m1]
+    )
+
+-- Dimension Only
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Staff'[Manager],
+            "@rows", COUNTROWS('Staff')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Manager", 'Staff'[Manager]
+    )
+ORDER BY [Manager]
+
+-- Fact Only
+DEFINE
+    MEASURE 'Sales'[SUM(Amount)] =
+        SUM('Sales'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Sales'[Zone],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Zone", 'Sales'[Zone],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Zone]
+
+-- In Other Value
+-- blocked: PLN0214 inSet
+
+-- Joined Tables
+-- blocked: PLN0003 multipleTables
+
+-- Kind Sets
+DEFINE
+    MEASURE 'Sales'[SUM(Amount)] =
+        SUM('Sales'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Sales'[Kind In Set],
+            'Sales'[Kind Label],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind In Set", 'Sales'[Kind In Set],
+        "Kind Label", 'Sales'[Kind Label],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind In Set], [Kind Label]
+
+-- Product Set
+DEFINE
+    MEASURE 'Sales'[SUM(Amount)] =
+        SUM('Sales'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Sales'[Product],
+            'Sales'[Product Flag],
+            'Sales'[Zone Flag],
+            'Sales'[True (constant)],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Product", 'Sales'[Product],
+        "Product Flag", 'Sales'[Product Flag],
+        "Zone Flag", 'Sales'[Zone Flag],
+        "True (constant)", 'Sales'[True (constant)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Product], [Product Flag], [Zone Flag], [True (constant)]
+
+-- Quoted Member
+-- blocked: PLN0103 set
+
+-- Set On Shelf
+-- blocked: PLN0103 setMembership

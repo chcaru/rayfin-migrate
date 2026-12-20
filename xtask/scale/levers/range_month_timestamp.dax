@@ -1,0 +1,2 @@
+// The same month on the timestamp column.
+EVALUATE SUMMARIZECOLUMNS('F'[region], FILTER(ALL('F'[sold_at]), NOT ISBLANK('F'[sold_at]) && 'F'[sold_at] >= DATE(2020, 3, 1) && 'F'[sold_at] < DATE(2020, 4, 1)), "a", SUM('F'[amount]))

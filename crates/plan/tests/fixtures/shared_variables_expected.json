@@ -1,0 +1,724 @@
+{
+  "body-if-group": {
+    "counter": "raises",
+    "full": [
+      {
+        "G": "g1",
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "probe": 2001
+      },
+      {
+        "G": "g5",
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "probe": 3001
+      }
+    ],
+    "shared": [
+      {
+        "G": "g1",
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "probe": 2001
+      },
+      {
+        "G": "g5",
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "probe": 3001
+      }
+    ]
+  },
+  "body-if-row": {
+    "counter": "raises",
+    "full": [
+      {
+        "Id": 1,
+        "probe": 7001
+      },
+      {
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "Id": 11,
+        "probe": null
+      },
+      {
+        "Id": 12,
+        "probe": 3001
+      },
+      {
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "Id": 3,
+        "probe": 7001
+      },
+      {
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "Id": 5,
+        "probe": 2001
+      },
+      {
+        "Id": 6,
+        "probe": 2001
+      },
+      {
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "Id": 8,
+        "probe": 2001
+      },
+      {
+        "Id": 9,
+        "probe": 1001
+      }
+    ],
+    "shared": "raises"
+  },
+  "body-switch-group": {
+    "counter": "raises",
+    "full": [
+      {
+        "G": "g1",
+        "probe": "excluded"
+      },
+      {
+        "G": "g2",
+        "probe": "excluded"
+      },
+      {
+        "G": "g3",
+        "probe": "excluded"
+      },
+      {
+        "G": "g4",
+        "probe": "excluded"
+      },
+      {
+        "G": "g5",
+        "probe": "excluded"
+      },
+      {
+        "G": "g6",
+        "probe": "|"
+      }
+    ],
+    "shared": "raises"
+  },
+  "body-switch-row": {
+    "counter": "raises",
+    "full": [
+      {
+        "Id": 1,
+        "probe": "Wo|Wo"
+      },
+      {
+        "Id": 10,
+        "probe": "excluded"
+      },
+      {
+        "Id": 11,
+        "probe": "|"
+      },
+      {
+        "Id": 12,
+        "probe": "excluded"
+      },
+      {
+        "Id": 2,
+        "probe": "excluded"
+      },
+      {
+        "Id": 3,
+        "probe": "|"
+      },
+      {
+        "Id": 4,
+        "probe": "excluded"
+      },
+      {
+        "Id": 5,
+        "probe": "null"
+      },
+      {
+        "Id": 6,
+        "probe": "excluded"
+      },
+      {
+        "Id": 7,
+        "probe": "|"
+      },
+      {
+        "Id": 8,
+        "probe": "excluded"
+      },
+      {
+        "Id": 9,
+        "probe": "x|x"
+      }
+    ],
+    "shared": "raises"
+  },
+  "lod-if-row": {
+    "counter": "raises",
+    "full": [
+      {
+        "G": "g1",
+        "Id": 1,
+        "probe": null
+      },
+      {
+        "G": "g1",
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 3,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 5,
+        "probe": 2001
+      },
+      {
+        "G": "g3",
+        "Id": 6,
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "Id": 7,
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "Id": 8,
+        "probe": 2001
+      },
+      {
+        "G": "g5",
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 9,
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "Id": 11,
+        "probe": 3001
+      },
+      {
+        "G": "g6",
+        "Id": 12,
+        "probe": 3001
+      }
+    ],
+    "shared": [
+      {
+        "G": "g1",
+        "Id": 1,
+        "probe": null
+      },
+      {
+        "G": "g1",
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 3,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 5,
+        "probe": 2001
+      },
+      {
+        "G": "g3",
+        "Id": 6,
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "Id": 7,
+        "probe": 2001
+      },
+      {
+        "G": "g4",
+        "Id": 8,
+        "probe": 2001
+      },
+      {
+        "G": "g5",
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 9,
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "Id": 11,
+        "probe": 3001
+      },
+      {
+        "G": "g6",
+        "Id": 12,
+        "probe": 3001
+      }
+    ]
+  },
+  "lod-switch-row": {
+    "counter": "raises",
+    "full": [
+      {
+        "G": "g1",
+        "Id": 1,
+        "probe": "excluded"
+      },
+      {
+        "G": "g1",
+        "Id": 2,
+        "probe": "excluded"
+      },
+      {
+        "G": "g2",
+        "Id": 3,
+        "probe": "excluded"
+      },
+      {
+        "G": "g2",
+        "Id": 4,
+        "probe": "excluded"
+      },
+      {
+        "G": "g3",
+        "Id": 5,
+        "probe": "excluded"
+      },
+      {
+        "G": "g3",
+        "Id": 6,
+        "probe": "excluded"
+      },
+      {
+        "G": "g4",
+        "Id": 7,
+        "probe": "excluded"
+      },
+      {
+        "G": "g4",
+        "Id": 8,
+        "probe": "excluded"
+      },
+      {
+        "G": "g5",
+        "Id": 10,
+        "probe": "excluded"
+      },
+      {
+        "G": "g5",
+        "Id": 9,
+        "probe": "excluded"
+      },
+      {
+        "G": "g6",
+        "Id": 11,
+        "probe": "|"
+      },
+      {
+        "G": "g6",
+        "Id": 12,
+        "probe": "|"
+      }
+    ],
+    "shared": "raises"
+  },
+  "makedate-branch-row": {
+    "counter": "raises",
+    "full": [
+      {
+        "Id": 1,
+        "probe": "2007-03-01T00:00:00"
+      },
+      {
+        "Id": 10,
+        "probe": "1999-03-01T00:00:00"
+      },
+      {
+        "Id": 11,
+        "probe": "2010-03-01T00:00:00"
+      },
+      {
+        "Id": 12,
+        "probe": "2003-03-01T00:00:00"
+      },
+      {
+        "Id": 2,
+        "probe": "1993-03-01T00:00:00"
+      },
+      {
+        "Id": 3,
+        "probe": "2007-03-01T00:00:00"
+      },
+      {
+        "Id": 4,
+        "probe": "1993-03-01T00:00:00"
+      },
+      {
+        "Id": 5,
+        "probe": null
+      },
+      {
+        "Id": 6,
+        "probe": "2000-02-29T00:00:00"
+      },
+      {
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "Id": 8,
+        "probe": "2000-02-29T00:00:00"
+      },
+      {
+        "Id": 9,
+        "probe": "2001-03-01T00:00:00"
+      }
+    ],
+    "shared": "raises"
+  },
+  "safe-body-if-row": {
+    "full": [
+      {
+        "Id": 1,
+        "probe": 0.8571428571428571
+      },
+      {
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "Id": 11,
+        "probe": null
+      },
+      {
+        "Id": 12,
+        "probe": 1.5
+      },
+      {
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "Id": 3,
+        "probe": 0.0
+      },
+      {
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "Id": 5,
+        "probe": null
+      },
+      {
+        "Id": 6,
+        "probe": null
+      },
+      {
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "Id": 8,
+        "probe": null
+      },
+      {
+        "Id": 9,
+        "probe": null
+      }
+    ],
+    "shared": [
+      {
+        "Id": 1,
+        "probe": 0.8571428571428571
+      },
+      {
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "Id": 11,
+        "probe": null
+      },
+      {
+        "Id": 12,
+        "probe": 1.5
+      },
+      {
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "Id": 3,
+        "probe": 0.0
+      },
+      {
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "Id": 5,
+        "probe": null
+      },
+      {
+        "Id": 6,
+        "probe": null
+      },
+      {
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "Id": 8,
+        "probe": null
+      },
+      {
+        "Id": 9,
+        "probe": null
+      }
+    ]
+  },
+  "safe-body-switch-group": {
+    "full": [
+      {
+        "G": "g1",
+        "probe": "excluded"
+      },
+      {
+        "G": "g2",
+        "probe": "excluded"
+      },
+      {
+        "G": "g3",
+        "probe": "|"
+      },
+      {
+        "G": "g4",
+        "probe": "|"
+      },
+      {
+        "G": "g5",
+        "probe": "excluded"
+      },
+      {
+        "G": "g6",
+        "probe": "0.666666666666667|0.666666666666667"
+      }
+    ],
+    "shared": [
+      {
+        "G": "g1",
+        "probe": "excluded"
+      },
+      {
+        "G": "g2",
+        "probe": "excluded"
+      },
+      {
+        "G": "g3",
+        "probe": "|"
+      },
+      {
+        "G": "g4",
+        "probe": "|"
+      },
+      {
+        "G": "g5",
+        "probe": "excluded"
+      },
+      {
+        "G": "g6",
+        "probe": "0.666666666666667|0.666666666666667"
+      }
+    ]
+  },
+  "safe-lod-if-row": {
+    "full": [
+      {
+        "G": "g1",
+        "Id": 1,
+        "probe": null
+      },
+      {
+        "G": "g1",
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 3,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 5,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 6,
+        "probe": null
+      },
+      {
+        "G": "g4",
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "G": "g4",
+        "Id": 8,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 9,
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "Id": 11,
+        "probe": 2.0
+      },
+      {
+        "G": "g6",
+        "Id": 12,
+        "probe": 2.0
+      }
+    ],
+    "shared": [
+      {
+        "G": "g1",
+        "Id": 1,
+        "probe": null
+      },
+      {
+        "G": "g1",
+        "Id": 2,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 3,
+        "probe": null
+      },
+      {
+        "G": "g2",
+        "Id": 4,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 5,
+        "probe": null
+      },
+      {
+        "G": "g3",
+        "Id": 6,
+        "probe": null
+      },
+      {
+        "G": "g4",
+        "Id": 7,
+        "probe": null
+      },
+      {
+        "G": "g4",
+        "Id": 8,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 10,
+        "probe": null
+      },
+      {
+        "G": "g5",
+        "Id": 9,
+        "probe": null
+      },
+      {
+        "G": "g6",
+        "Id": 11,
+        "probe": 2.0
+      },
+      {
+        "G": "g6",
+        "Id": 12,
+        "probe": 2.0
+      }
+    ]
+  }
+}

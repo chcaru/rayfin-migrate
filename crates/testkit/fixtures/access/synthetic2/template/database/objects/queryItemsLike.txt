@@ -1,0 +1,8 @@
+dbMemo "SQL" ="SELECT Title, IIf([Active], 'yes', 'no') AS IsActive, Nz([Price], 0) AS PriceOrZ"
+    "ero, Format([Added], 'yyyy-mm') AS AddedMonth\015\012FROM Item\015\012WHERE Titl"
+    "e Like 'C*' OR Added > #2026-01-31#;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

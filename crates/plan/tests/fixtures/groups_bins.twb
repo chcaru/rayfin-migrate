@@ -1,0 +1,375 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: groups (with and without "Other", a null member, a value two groups list, a text group of integers, a text group of reals) and bins (a written size, a parameter's size, a peg). Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Bin Size' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <members>
+          <member value='5' />
+          <member value='10' />
+        </members>
+      </column>
+    </datasource>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column datatype='integer' name='[Age]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='string' name='[Region]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Area]' default='&quot;Other&quot;' new-bin='true'>
+          <bin default-name='false' value='&quot;North&quot;'>
+            <value>&quot;N1&quot;</value>
+            <value>&quot;N2&quot;</value>
+          </bin>
+          <bin default-name='false' value='&quot;South&quot;'>
+            <value>&quot;S1&quot;</value>
+            <value>%null%</value>
+          </bin>
+          <bin default-name='false' value='&quot;Twice&quot;'>
+            <value>&quot;N2&quot;</value>
+            <value>&quot;W1&quot;</value>
+          </bin>
+        </calculation>
+      </column>
+      <column datatype='string' name='[Area Group]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Area]' new-bin='true'>
+          <bin default-name='false' value='&quot;East&quot;'>
+            <value>&quot;E1&quot;</value>
+            <value>&quot;E2&quot;</value>
+          </bin>
+        </calculation>
+        <aliases>
+          <alias key='&quot;East&quot;' value='Eastern' />
+        </aliases>
+      </column>
+      <column datatype='string' name='[Age Band]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Age]' new-bin='true'>
+          <bin default-name='false' value='&quot;Young&quot;'>
+            <value>18</value>
+            <value>19</value>
+            <value>20</value>
+          </bin>
+        </calculation>
+      </column>
+      <column aggregation='None' datatype='integer' name='[Age (bin)]' role='dimension' type='ordinal'>
+        <calculation class='bin' decimals='0' formula='[Age]' peg='0' size='5' />
+        <aliases>
+          <alias key='4' value='20-24' />
+        </aliases>
+      </column>
+      <column aggregation='None' datatype='integer' name='[Amount (bin)]' role='dimension' type='ordinal'>
+        <calculation class='bin' decimals='0' formula='[Amount]' peg='0' size='10' size-parameter='[Parameters].[Parameter 1]' />
+      </column>
+      <column aggregation='None' datatype='integer' name='[Pegged (bin)]' role='dimension' type='ordinal'>
+        <calculation class='bin' decimals='0' formula='[Age]' peg='3' size='5' />
+      </column>
+      <column datatype='string' name='[Amount Band]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Amount]' new-bin='true'>
+          <bin default-name='false' value='&quot;Small&quot;'>
+            <value>1.5</value>
+          </bin>
+        </calculation>
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Age</remote-name>
+              <local-name>[Age]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Region Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Region]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Area]' default='&quot;Other&quot;' new-bin='true'>
+                <bin default-name='false' value='&quot;North&quot;'>
+                  <value>&quot;N1&quot;</value>
+                  <value>&quot;N2&quot;</value>
+                </bin>
+                <bin default-name='false' value='&quot;South&quot;'>
+                  <value>&quot;S1&quot;</value>
+                  <value>%null%</value>
+                </bin>
+                <bin default-name='false' value='&quot;Twice&quot;'>
+                  <value>&quot;N2&quot;</value>
+                  <value>&quot;W1&quot;</value>
+                </bin>
+              </calculation>
+            </column>
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Region:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Area Group Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Area Group]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Area]' new-bin='true'>
+                <bin default-name='false' value='&quot;East&quot;'>
+                  <value>&quot;E1&quot;</value>
+                  <value>&quot;E2&quot;</value>
+                </bin>
+              </calculation>
+              <aliases>
+                <alias key='&quot;East&quot;' value='Eastern' />
+              </aliases>
+            </column>
+            <column-instance column='[Area Group]' derivation='None' name='[none:Area Group:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Area Group:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Age Band Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Age Band]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Age]' new-bin='true'>
+                <bin default-name='false' value='&quot;Young&quot;'>
+                  <value>18</value>
+                  <value>19</value>
+                  <value>20</value>
+                </bin>
+              </calculation>
+            </column>
+            <column-instance column='[Age Band]' derivation='None' name='[none:Age Band:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Age Band:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Age Bin Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column aggregation='None' datatype='integer' name='[Age (bin)]' role='dimension' type='ordinal'>
+              <calculation class='bin' decimals='0' formula='[Age]' peg='0' size='5' />
+              <aliases>
+                <alias key='4' value='20-24' />
+              </aliases>
+            </column>
+            <column-instance column='[Age (bin)]' derivation='None' name='[none:Age (bin):ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Age (bin):ok]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Amount Bin Count'>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='Parameters' />
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Bin Size' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='10'>
+              <calculation class='tableau' formula='10' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column aggregation='None' datatype='integer' name='[Amount (bin)]' role='dimension' type='ordinal'>
+              <calculation class='bin' decimals='0' formula='[Amount]' peg='0' size='10' size-parameter='[Parameters].[Parameter 1]' />
+            </column>
+            <column-instance column='[Amount (bin)]' derivation='None' name='[none:Amount (bin):ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Amount (bin):ok]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Pegged Bin Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column aggregation='None' datatype='integer' name='[Pegged (bin)]' role='dimension' type='ordinal'>
+              <calculation class='bin' decimals='0' formula='[Age]' peg='3' size='5' />
+            </column>
+            <column-instance column='[Pegged (bin)]' derivation='None' name='[none:Pegged (bin):ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Pegged (bin):ok]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Amount Band Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Amount Band]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Amount]' new-bin='true'>
+                <bin default-name='false' value='&quot;Small&quot;'>
+                  <value>1.5</value>
+                </bin>
+              </calculation>
+            </column>
+            <column-instance column='[Amount Band]' derivation='None' name='[none:Amount Band:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[sum:Amount:qk]</rows>
+        <cols>[federated.shop].[none:Amount Band:nk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='10000' id='2' name='Region Sales' w='100000' x='0' y='0' />
+          <zone h='10000' id='3' name='Area Group Sales' w='100000' x='0' y='10000' />
+          <zone h='10000' id='4' name='Age Band Sales' w='100000' x='0' y='20000' />
+          <zone h='10000' id='5' name='Age Bin Sales' w='100000' x='0' y='30000' />
+          <zone h='10000' id='6' name='Amount Bin Count' w='100000' x='0' y='40000' />
+          <zone h='10000' id='7' name='Pegged Bin Sales' w='100000' x='0' y='50000' />
+          <zone h='10000' id='8' name='Amount Band Sales' w='100000' x='0' y='60000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Region Sales' />
+    <window class='worksheet' hidden='true' name='Area Group Sales' />
+    <window class='worksheet' hidden='true' name='Age Band Sales' />
+    <window class='worksheet' hidden='true' name='Age Bin Sales' />
+    <window class='worksheet' hidden='true' name='Amount Bin Count' />
+    <window class='worksheet' hidden='true' name='Pegged Bin Sales' />
+    <window class='worksheet' hidden='true' name='Amount Band Sales' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

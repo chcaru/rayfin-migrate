@@ -1,0 +1,2 @@
+// Equality on one member of the high-cardinality text column.
+EVALUATE SUMMARIZECOLUMNS('F'[region], TREATAS({"C00001234"}, 'F'[customer]), "a", SUM('F'[amount]))

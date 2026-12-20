@@ -1,0 +1,31 @@
+// A run of text (a range filter on a text column between two members), compared by the column's
+// rank, in an alternative form (no per-value lookup):
+// each end's rank is read once, the staged rank column (on the fact table, beside the text) is
+// filtered to the run directly, and the text's values come from the rows the rank keeps. The
+// guard is the rank form's. 'Scale'[Customer Key] stands for `Customer (rank)`, as in
+// pe_text_run_customer_rank_count: the same 8,000 members, counted to one row.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    VAR __runEnd1 =
+        CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00010000")
+    VAR __runEnd2 =
+        CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00017999")
+    VAR __filter1 =
+        FILTER(CALCULATETABLE(VALUES('Scale'[Customer]), REMOVEFILTERS('Scale'), FILTER(ALL('Scale'[Customer Key]), (ISBLANK(__runEnd1) || 'Scale'[Customer Key] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Scale'[Customer Key] <= __runEnd2))), NOT ISBLANK('Scale'[Customer]))
+    VAR __runEnds1 =
+        NOT ISBLANK(__runEnd1) && NOT ISBLANK(__runEnd2)
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            __filter1,
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            IF(__runEnds1, TRUE(), ERROR("an end of a run of text is not a member of the column, and where it falls in the column's collation is not established"))
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__result), "v", SUMX(__result, [@m1]))

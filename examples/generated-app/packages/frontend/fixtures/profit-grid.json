@@ -1,0 +1,10 @@
+{
+  "columns": [
+    { "name": "[Order Date (Year)]" },
+    { "name": "[Segment]" },
+    { "name": "[Region]" },
+    { "name": "[Order Date (Quarter)]" },
+    { "name": "[SUM(Profit)]" }
+  ],
+  "rows": []
+}

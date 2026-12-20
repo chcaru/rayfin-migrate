@@ -1,0 +1,613 @@
+---
+source: crates/ir/tests/oracle_schema.rs
+expression: "json_schema::<Scenario>()"
+---
+{
+  "$defs": {
+    "ClickTarget": {
+      "description": "Which mark a [`Step::SelectByClick`] clicks.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The mark whose fields hold these values (field caption to value; `null` is the mark of\nTableau's null member). The harness clicks the marks it finds on the worksheet's canvas\nuntil Tableau reports this one selected. Fields the worksheet's marks do not carry fail\nthe step.",
+          "properties": {
+            "values": {
+              "additionalProperties": {
+                "$ref": "#/$defs/NativeValue"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A point in CSS pixels from the top-left corner of the worksheet's zone.",
+          "properties": {
+            "point": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "required": [
+            "point"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DatePeriod": {
+      "description": "The unit of a relative-date filter's range (Tableau's `PeriodType`).",
+      "oneOf": [
+        {
+          "const": "years",
+          "description": "Years.",
+          "type": "string"
+        },
+        {
+          "const": "quarters",
+          "description": "Quarters.",
+          "type": "string"
+        },
+        {
+          "const": "months",
+          "description": "Months.",
+          "type": "string"
+        },
+        {
+          "const": "weeks",
+          "description": "Weeks.",
+          "type": "string"
+        },
+        {
+          "const": "days",
+          "description": "Days.",
+          "type": "string"
+        },
+        {
+          "const": "hours",
+          "description": "Hours.",
+          "type": "string"
+        },
+        {
+          "const": "minutes",
+          "description": "Minutes.",
+          "type": "string"
+        },
+        {
+          "const": "seconds",
+          "description": "Seconds.",
+          "type": "string"
+        }
+      ]
+    },
+    "DateRange": {
+      "description": "Which periods a relative-date filter keeps (Tableau's `DateRangeType`).",
+      "oneOf": [
+        {
+          "const": "last",
+          "description": "The period before the anchor's.",
+          "type": "string"
+        },
+        {
+          "const": "lastN",
+          "description": "The `rangeN` periods up to and including the anchor's.",
+          "type": "string"
+        },
+        {
+          "const": "next",
+          "description": "The period after the anchor's.",
+          "type": "string"
+        },
+        {
+          "const": "nextN",
+          "description": "The `rangeN` periods from the anchor's on.",
+          "type": "string"
+        },
+        {
+          "const": "current",
+          "description": "The anchor's period.",
+          "type": "string"
+        },
+        {
+          "const": "toDate",
+          "description": "The anchor's period up to the anchor.",
+          "type": "string"
+        }
+      ]
+    },
+    "FilterUpdateMode": {
+      "description": "How categorical filter values combine with the current filter.",
+      "oneOf": [
+        {
+          "const": "replace",
+          "description": "Replace the filter's values.",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "Add the values.",
+          "type": "string"
+        },
+        {
+          "const": "remove",
+          "description": "Remove the values.",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "Select every value (the given values are ignored).",
+          "type": "string"
+        }
+      ]
+    },
+    "NativeValue": {
+      "anyOf": [
+        {
+          "description": "No value (Tableau's null).",
+          "type": "null"
+        },
+        {
+          "description": "A boolean.",
+          "type": "boolean"
+        },
+        {
+          "description": "A finite number, exactly as Tableau's JavaScript produced it.",
+          "type": "number"
+        },
+        {
+          "description": "A string.",
+          "type": "string"
+        },
+        {
+          "description": "A calendar date.",
+          "properties": {
+            "date": {
+              "description": "ISO 8601 date, `YYYY-MM-DD`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "date"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date and wall-clock time.",
+          "properties": {
+            "dateTime": {
+              "description": "ISO 8601 local date and time, `YYYY-MM-DDTHH:MM:SS[.fff]`, without a zone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "dateTime"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A number that JSON cannot represent.",
+          "properties": {
+            "nonFinite": {
+              "$ref": "#/$defs/NonFinite",
+              "description": "Which non-finite number."
+            }
+          },
+          "required": [
+            "nonFinite"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A native value.\n\nSerializes as plain JSON where JSON can represent the value unambiguously (`null`, booleans,\nnumbers, strings) and as a single-key object otherwise, so a date is never confused with a\nstring and a non-finite number is never lost:\n\n| Value | JSON |\n|---|---|\n| missing | `null` |\n| boolean | `true` |\n| number | `12`, `0.5` (as Tableau's JavaScript produced it) |\n| string | `\"text\"` |\n| date | `{\"date\": \"2024-01-31\"}` |\n| date and time | `{\"dateTime\": \"2024-01-31T13:45:00\"}` (wall-clock time, no zone) |\n| non-finite number | `{\"nonFinite\": \"NaN\"}`, `\"Infinity\"` or `\"-Infinity\"` |"
+    },
+    "NonFinite": {
+      "description": "A number that JSON cannot represent.",
+      "oneOf": [
+        {
+          "const": "NaN",
+          "description": "Not a number.",
+          "type": "string"
+        },
+        {
+          "const": "Infinity",
+          "description": "Positive infinity.",
+          "type": "string"
+        },
+        {
+          "const": "-Infinity",
+          "description": "Negative infinity.",
+          "type": "string"
+        }
+      ]
+    },
+    "Point": {
+      "description": "A point in CSS pixels.",
+      "properties": {
+        "x": {
+          "description": "Horizontal coordinate.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Vertical coordinate.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "RangeNullOption": {
+      "description": "Which null values a range filter keeps.",
+      "oneOf": [
+        {
+          "const": "nullValues",
+          "description": "Only null values.",
+          "type": "string"
+        },
+        {
+          "const": "nonNullValues",
+          "description": "Only non-null values.",
+          "type": "string"
+        },
+        {
+          "const": "allValues",
+          "description": "Null and non-null values.",
+          "type": "string"
+        }
+      ]
+    },
+    "SelectionMode": {
+      "description": "How a mark selection combines with the current selection.",
+      "oneOf": [
+        {
+          "const": "replace",
+          "description": "Replace the current selection.",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "Add to the current selection.",
+          "type": "string"
+        },
+        {
+          "const": "remove",
+          "description": "Remove from the current selection.",
+          "type": "string"
+        }
+      ]
+    },
+    "Step": {
+      "description": "One interaction, applied through Tableau's Embedding API.\n\nWorksheets are looked up by name on the sheet that is active when the step runs (for a story,\nthe sheet of the active story point). Field names are Tableau's field captions as they appear\nin summary data columns.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Make a published sheet the active sheet.",
+          "properties": {
+            "op": {
+              "const": "activateSheet",
+              "type": "string"
+            },
+            "sheet": {
+              "description": "Name of the published sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "sheet"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Change a parameter's value. Verified afterwards: the parameter must report the new value.",
+          "properties": {
+            "name": {
+              "description": "Parameter name.",
+              "type": "string"
+            },
+            "op": {
+              "const": "setParameter",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/NativeValue",
+              "description": "The new value, native (for example `2022`) or as a string Tableau accepts."
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Select the marks whose `field` has one of `values`. Tableau matches each value against\nthe text it shows for the field's members (an alias, a month name), not their native\nvalues. Verified afterwards: at least one mark must be selected (or a parameter action\nmust have taken the selection), and every value must match a selected mark.",
+          "properties": {
+            "field": {
+              "description": "Field caption.",
+              "type": "string"
+            },
+            "mode": {
+              "$ref": "#/$defs/SelectionMode",
+              "default": "replace",
+              "description": "How the selection combines with the current one."
+            },
+            "op": {
+              "const": "selectMarks",
+              "type": "string"
+            },
+            "values": {
+              "description": "Values to match.",
+              "items": {
+                "$ref": "#/$defs/NativeValue"
+              },
+              "type": "array"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "field",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Select one mark by clicking it in the page, as a viewer does, instead of through the\nEmbedding API (whose selection calls cannot select a mark by a null value). The click\nreplaces the current selection. Verified afterwards: Tableau must report a selection of\none mark on `worksheet` (one on each marks layer, for a chart with several axes), which\nfor [`ClickTarget::Values`] holds those values.",
+          "properties": {
+            "mark": {
+              "$ref": "#/$defs/ClickTarget",
+              "description": "The mark to click."
+            },
+            "op": {
+              "const": "selectByClick",
+              "type": "string"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "mark"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Clear the selection on a worksheet.",
+          "properties": {
+            "op": {
+              "const": "clearSelection",
+              "type": "string"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Apply a categorical filter.",
+          "properties": {
+            "exclude": {
+              "default": false,
+              "description": "Exclude the values instead of keeping them.",
+              "type": "boolean"
+            },
+            "field": {
+              "description": "Field caption.",
+              "type": "string"
+            },
+            "mode": {
+              "$ref": "#/$defs/FilterUpdateMode",
+              "default": "replace",
+              "description": "How the values combine with the current filter."
+            },
+            "op": {
+              "const": "applyCategoricalFilter",
+              "type": "string"
+            },
+            "values": {
+              "description": "Values to keep (or to exclude, with `exclude`).",
+              "items": {
+                "$ref": "#/$defs/NativeValue"
+              },
+              "type": "array"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "field",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Clear a filter on a field.",
+          "properties": {
+            "field": {
+              "description": "Field caption.",
+              "type": "string"
+            },
+            "op": {
+              "const": "clearFilter",
+              "type": "string"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Apply a range filter to a quantitative or date field.",
+          "properties": {
+            "field": {
+              "description": "Field caption.",
+              "type": "string"
+            },
+            "max": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NativeValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Upper bound, inclusive."
+            },
+            "min": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NativeValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lower bound, inclusive."
+            },
+            "nullOption": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RangeNullOption"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which null values to keep."
+            },
+            "op": {
+              "const": "applyRangeFilter",
+              "type": "string"
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Apply a relative-date filter to a date field, as a viewer's relative-date control does\n(`Last 3 months`, `Year to date`). Verified afterwards: the worksheet must report a\nrelative-date filter on `field` with this period and range (and `rangeN`).",
+          "properties": {
+            "anchorDate": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NativeValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The date the range is counted from; Tableau's default (today) when absent. A date\ninside the data pins the filtered rows independently of when the capture is taken."
+            },
+            "field": {
+              "description": "Field caption.",
+              "type": "string"
+            },
+            "op": {
+              "const": "applyRelativeDateFilter",
+              "type": "string"
+            },
+            "period": {
+              "$ref": "#/$defs/DatePeriod",
+              "description": "The unit of the range."
+            },
+            "range": {
+              "$ref": "#/$defs/DateRange",
+              "description": "Which periods the filter keeps, counted from the anchor."
+            },
+            "rangeN": {
+              "description": "How many periods, for [`DateRange::LastN`] and [`DateRange::NextN`] only.",
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "worksheet": {
+              "description": "Worksheet on the active sheet.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "worksheet",
+            "field",
+            "period",
+            "range"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One fully specified dashboard state: the view as it opens, reset to its original state, then\nthe steps applied in order.",
+  "properties": {
+    "id": {
+      "description": "Identifier, unique within a capture: ASCII letters, digits, `.`, `_` and `-`, 1 to 64\ncharacters (see [`Scenario::is_valid_id`]).",
+      "type": "string"
+    },
+    "steps": {
+      "default": [],
+      "description": "The steps, applied in order after the reset. Empty for the default scenario.",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

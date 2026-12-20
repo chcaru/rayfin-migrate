@@ -1,0 +1,2 @@
+// Distinct count of the long text column no view reads.
+EVALUATE ROW("n", DISTINCTCOUNT('F'[note]))

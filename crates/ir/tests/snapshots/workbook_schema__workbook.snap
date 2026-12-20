@@ -1,0 +1,6769 @@
+---
+source: crates/ir/tests/workbook_schema.rs
+expression: "json_schema::<Workbook>()"
+---
+{
+  "$defs": {
+    "Action": {
+      "description": "An action (`<action>`, `<edit-parameter-action>` or `<edit-group-action>`).",
+      "properties": {
+        "activation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Activation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What triggers the action (`activation@type`)."
+        },
+        "autoClear": {
+          "description": "Whether clearing the selection clears the action's effect (`activation@auto-clear`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`action:<name without brackets>`)."
+        },
+        "kind": {
+          "$ref": "#/$defs/ActionKind",
+          "description": "What the action does."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The action element."
+        },
+        "name": {
+          "description": "Internal name (`name`), with brackets.",
+          "type": "string"
+        },
+        "params": {
+          "description": "All parameters of the action (`command/param` or `params/param`), verbatim and in\ndocument order. The typed fields of [`ActionKind`] are read from these.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/ActionSource",
+          "description": "Where the action is triggered."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "source",
+        "params",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ActionKind": {
+      "description": "What an action does.",
+      "oneOf": [
+        {
+          "description": "Filter the target sheets (`command='tsc:tsl-filter'`).",
+          "properties": {
+            "exclude": {
+              "description": "Target sheets excluded (`exclude` parameter, comma-separated).",
+              "items": {
+                "$ref": "#/$defs/SheetRef"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "filter",
+              "type": "string"
+            },
+            "link": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ActionLink"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The link (`<link>`), when the action has one."
+            },
+            "mappings": {
+              "description": "Explicit field mappings, parsed from the link expression.",
+              "items": {
+                "$ref": "#/$defs/FieldMapping"
+              },
+              "type": "array"
+            },
+            "specialFields": {
+              "description": "Fields filtered (`special-fields` parameter): `all` for all fields, absent for\nthe fields in [`ActionKind::Filter::mappings`].",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SheetRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Target sheet or dashboard (`target` parameter)."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Highlight marks in the target sheets (`command='tsc:brush'`).",
+          "properties": {
+            "exclude": {
+              "description": "Target sheets excluded (`exclude` parameter, comma-separated).",
+              "items": {
+                "$ref": "#/$defs/SheetRef"
+              },
+              "type": "array"
+            },
+            "fieldCaptions": {
+              "description": "Selected fields by caption (`field-captions` parameter, comma-separated).",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "highlight",
+              "type": "string"
+            },
+            "link": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ActionLink"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The link, when the action has one."
+            },
+            "specialFields": {
+              "description": "Fields highlighted (`special-fields` parameter).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SheetRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Target sheet or dashboard (`target` parameter)."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open a URL (a `<link>` that is not a `tsl:` filter expression).",
+          "properties": {
+            "kind": {
+              "const": "url",
+              "type": "string"
+            },
+            "link": {
+              "$ref": "#/$defs/ActionLink",
+              "description": "The link."
+            }
+          },
+          "required": [
+            "kind",
+            "link"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Go to a sheet (`command='tsc:goto-sheet'`).",
+          "properties": {
+            "kind": {
+              "const": "navigation",
+              "type": "string"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SheetRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Target sheet (`target` parameter)."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Set a parameter from the selected marks (`<edit-parameter-action>`).",
+          "properties": {
+            "aggregation": {
+              "description": "Aggregation of the source field across selected marks (`agg-type@type`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clearOption": {
+              "description": "What happens when the selection is cleared (`clear-option@type`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clearValue": {
+              "description": "The value set on clearing (`clear-option@value`), when there is one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            },
+            "sourceField": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field whose value is used (`source-field` parameter)."
+            },
+            "targetParameter": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Parameter set (`target-parameter` parameter)."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Change the members of a set from the selected marks (`<edit-group-action>`).",
+          "properties": {
+            "behavior": {
+              "description": "`assign`, `add` or `remove` (`add-or-remove-marks@value`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clearOption": {
+              "description": "What happens when the selection is cleared (`selection-clear-set-option`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "set",
+              "type": "string"
+            },
+            "targetSet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The set (`target-group` parameter)."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An `<action>` with a command that is not recognized (reported).",
+          "properties": {
+            "command": {
+              "description": "The command (`command@command`), or empty when there is none.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "other",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ActionLink": {
+      "description": "The link of an action (`<link>`).",
+      "properties": {
+        "caption": {
+          "description": "`caption`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delimiter": {
+          "description": "Separator of multiple values (`delimiter`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "escape": {
+          "description": "Escape character (`escape`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expression": {
+          "description": "The expression (`expression`), verbatim: a URL template or a `tsl:` filter\nexpression. URL templates embed fields as `<[ds].[field]>`.",
+          "type": "string"
+        },
+        "includeNull": {
+          "description": "`include-null`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "multiSelect": {
+          "description": "`multi-select`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "target": {
+          "description": "`target`: where a URL opens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "urlEscape": {
+          "description": "`url-escape`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "type": "object"
+    },
+    "ActionSource": {
+      "description": "The source of an action (`<source>`).",
+      "properties": {
+        "dashboard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dashboard (`dashboard`); the action applies to the sheets of this dashboard."
+        },
+        "datasource": {
+          "description": "The data source (`datasource`) when the source type is `datasource`: every sheet using\nit is a source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "excludeSheets": {
+          "description": "Sheets excluded as sources (`exclude-sheet@name`).",
+          "items": {
+            "$ref": "#/$defs/SheetRef"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "Source type (`type`), for example `sheet` or `datasource`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "worksheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The worksheet (`worksheet`); absent when every sheet of the dashboard is a source."
+        }
+      },
+      "type": "object"
+    },
+    "Activation": {
+      "description": "What triggers an action (`activation@type`). Tableau writes a tooltip-menu action with\nno type, or with no `<activation>` element: absent, not [`Activation::Menu`].",
+      "oneOf": [
+        {
+          "const": "select",
+          "description": "`on-select`",
+          "type": "string"
+        },
+        {
+          "const": "hover",
+          "description": "`on-hover`",
+          "type": "string"
+        },
+        {
+          "const": "menu",
+          "description": "`on-menu`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Aggregation": {
+      "description": "Default aggregation of a column (`aggregation`).",
+      "oneOf": [
+        {
+          "const": "sum",
+          "description": "`Sum`",
+          "type": "string"
+        },
+        {
+          "const": "avg",
+          "description": "`Avg`",
+          "type": "string"
+        },
+        {
+          "const": "min",
+          "description": "`Min`",
+          "type": "string"
+        },
+        {
+          "const": "max",
+          "description": "`Max`",
+          "type": "string"
+        },
+        {
+          "const": "count",
+          "description": "`Count`",
+          "type": "string"
+        },
+        {
+          "const": "countD",
+          "description": "`CountD`",
+          "type": "string"
+        },
+        {
+          "const": "median",
+          "description": "`Median`",
+          "type": "string"
+        },
+        {
+          "const": "attribute",
+          "description": "`Attribute` (ATTR)",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "`None`: not aggregated.",
+          "type": "string"
+        },
+        {
+          "const": "year",
+          "description": "`Year`: date fields default to a year level.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Annotation": {
+      "description": "An annotation (`<annotation>`).",
+      "properties": {
+        "annotationId": {
+          "description": "Annotation id (`id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "description": "Position of the text box (`body@x`, `body@y`).",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "class": {
+          "description": "Class (`class`): `mark`, `point` or `area`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`annot:<worksheet>/<position>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<annotation>` element."
+        },
+        "markPosition": {
+          "description": "`mark-position`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenericElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The annotated point (`point`): a visual coordinate. Generic."
+        },
+        "pullback": {
+          "description": "`pullback`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text."
+        },
+        "textWidth": {
+          "description": "`text-width`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location"
+      ],
+      "type": "object"
+    },
+    "AssetKind": {
+      "description": "The kind of a packaged file, decided from its path only.",
+      "oneOf": [
+        {
+          "const": "extract",
+          "description": "A data extract (`.hyper` or `.tde`).",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "A custom shape (a file under a `Shapes/` directory).",
+          "type": "string"
+        },
+        {
+          "const": "image",
+          "description": "An image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.svg`), for example a dashboard\nimage object.",
+          "type": "string"
+        },
+        {
+          "const": "cache",
+          "description": "A cache file Tableau writes for faster loading (under `TwbxExternalCache/`).",
+          "type": "string"
+        },
+        {
+          "const": "data",
+          "description": "A packaged data file (`.csv`, `.txt`, `.xls`, `.xlsx`, `.json` and similar under\n`Data/`).",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Anything else.",
+          "type": "string"
+        }
+      ]
+    },
+    "Button": {
+      "description": "A button (`<button>`): navigation, show/hide or download.",
+      "properties": {
+        "action": {
+          "description": "The action command (`action`), verbatim, for example\n`tabdoc:goto-sheet window-id=\"{...}\"`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "activeState": {
+          "description": "`active-visual-state-index`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "buttonType": {
+          "description": "`button-type`: `text` or image.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "states": {
+          "description": "Visual states (`button-visual-state`), in document order: one for a plain button,\ntwo (off, on) for a show/hide button.",
+          "items": {
+            "$ref": "#/$defs/ButtonState"
+          },
+          "type": "array"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The sheet a navigation button goes to, resolved from the window id in\n[`Button::action`]."
+        },
+        "toggleAction": {
+          "description": "The show/hide command (`toggle-action`), verbatim.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "toggledZones": {
+          "description": "Zone ids a show/hide button toggles, from [`Button::toggle_action`].",
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "states"
+      ],
+      "type": "object"
+    },
+    "ButtonState": {
+      "description": "A visual state of a button (`<button-visual-state>`).",
+      "properties": {
+        "caption": {
+          "description": "Caption (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "font": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Caption font (`button-caption-font-style`), by attribute name.",
+          "type": "object"
+        },
+        "image": {
+          "description": "Image (`image-path`), a packaged file.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tooltip": {
+          "description": "Tooltip (`tooltip-text`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Calculation": {
+      "description": "A calculation (`<calculation>`): a formula, a bin or a group.",
+      "properties": {
+        "bins": {
+          "description": "Members of a categorical bin (`bin`), in document order.",
+          "items": {
+            "$ref": "#/$defs/CategoricalBin"
+          },
+          "type": "array"
+        },
+        "class": {
+          "$ref": "#/$defs/CalculationClass",
+          "description": "Class (`class`)."
+        },
+        "column": {
+          "description": "Source column (`column`) of a bin or group.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decimals": {
+          "description": "Decimals (`decimals`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {
+          "description": "The value of a categorical bin for members no `bin` lists (`default`), a Tableau\nliteral: Tableau's \"Include Other\". Absent, such a member keeps its own value.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "formula": {
+          "description": "The formula exactly as written (`formula`), for `tableau` calculations. Not parsed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newBin": {
+          "description": "`new-bin`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "peg": {
+          "description": "Bin origin (`peg`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "Bin size (`size`), for numeric bins.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sizeParameter": {
+          "description": "Parameter that sets the bin size (`size-parameter`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tableCalc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderingType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Addressing of a table calculation used in the formula (`table-calc@ordering-type`)."
+        }
+      },
+      "required": [
+        "class"
+      ],
+      "type": "object"
+    },
+    "CalculationClass": {
+      "description": "Class of a calculation (`calculation@class`).",
+      "oneOf": [
+        {
+          "const": "tableau",
+          "description": "`tableau`: a formula in the Tableau calculation language.",
+          "type": "string"
+        },
+        {
+          "const": "bin",
+          "description": "`bin`: a numeric bin over a column.",
+          "type": "string"
+        },
+        {
+          "const": "categoricalBin",
+          "description": "`categorical-bin`: a group of dimension members.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Card": {
+      "description": "A card shown around a worksheet view (`<card>`): a shelf, a legend or a control.",
+      "properties": {
+        "cardType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the card is (`type`)."
+        },
+        "edge": {
+          "description": "The edge of the window the card is docked to (`edge@name`), for example `left`.",
+          "type": "string"
+        },
+        "fields": {
+          "description": "The fields, parameters or column instances the card is about (`param`), in order. A\nlegend for a combined encoding lists several, one per line.",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "description": "Control style (`mode`), for example `checkdropdown`, `slider`, `compact` or `type_in`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "paneSpecificationId": {
+          "description": "Pane a legend belongs to (`pane-specification-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "showAll": {
+          "description": "`show-all`",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showDomain": {
+          "description": "`show-domain`",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showNullControls": {
+          "description": "`show-null-ctrls`",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "showTitle": {
+          "description": "`show-title`",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "stripSize": {
+          "description": "The size of the strip the card is in (`strip@size`): for a strip docked to the left or\nright edge, the width of its column of cards (Tableau draws the column 5 pixels wider).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "values": {
+          "description": "Which values a filter card lists (`values`), as written: for example `relevant`,\n`database` or `cascading`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "edge"
+      ],
+      "type": "object"
+    },
+    "CardType": {
+      "description": "What a card around a worksheet view is (`card@type`).",
+      "oneOf": [
+        {
+          "const": "pages",
+          "description": "`pages`: the Pages shelf.",
+          "type": "string"
+        },
+        {
+          "const": "marks",
+          "description": "`marks`: the Marks card.",
+          "type": "string"
+        },
+        {
+          "const": "filters",
+          "description": "`filters`: the Filters shelf.",
+          "type": "string"
+        },
+        {
+          "const": "columns",
+          "description": "`columns`: the Columns shelf.",
+          "type": "string"
+        },
+        {
+          "const": "rows",
+          "description": "`rows`: the Rows shelf.",
+          "type": "string"
+        },
+        {
+          "const": "measures",
+          "description": "`measures`: the Measure Values shelf.",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "description": "`title`: the view title.",
+          "type": "string"
+        },
+        {
+          "const": "caption",
+          "description": "`caption`: the view caption.",
+          "type": "string"
+        },
+        {
+          "const": "summary",
+          "description": "`summary`: the summary card.",
+          "type": "string"
+        },
+        {
+          "const": "color",
+          "description": "`color`: a color legend.",
+          "type": "string"
+        },
+        {
+          "const": "size",
+          "description": "`size`: a size legend.",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "`shape`: a shape legend.",
+          "type": "string"
+        },
+        {
+          "const": "map",
+          "description": "`map`: a map legend.",
+          "type": "string"
+        },
+        {
+          "const": "filter",
+          "description": "`filter`: a filter control.",
+          "type": "string"
+        },
+        {
+          "const": "parameter",
+          "description": "`parameter`: a parameter control.",
+          "type": "string"
+        },
+        {
+          "const": "setMembership",
+          "description": "`setMembership`: a set control.",
+          "type": "string"
+        },
+        {
+          "const": "highlighter",
+          "description": "`highlighter`: a highlighter control.",
+          "type": "string"
+        },
+        {
+          "const": "currentPage",
+          "description": "`currpage`: the current page of the Pages shelf (the page player).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CategoricalBin": {
+      "description": "A group of members in a categorical bin (`<bin>`).",
+      "properties": {
+        "defaultName": {
+          "description": "Name shown for the group (`default-name`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "description": "Members (`value` children), Tableau literals in document order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "value": {
+          "description": "Group value (`value`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "members"
+      ],
+      "type": "object"
+    },
+    "ColorPalette": {
+      "description": "A color palette (`<color-palette>`).",
+      "properties": {
+        "colors": {
+          "description": "Colors in order, for example `#4e79a7`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "custom": {
+          "description": "`custom`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "paletteType": {
+          "description": "Type (`type`): `regular`, `ordered-sequential` or `ordered-diverging`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "colors"
+      ],
+      "type": "object"
+    },
+    "Column": {
+      "description": "A column (`<column>`), in a data source or in a dependency block.",
+      "properties": {
+        "aggregateRoleFrom": {
+          "description": "Where an aggregate's role comes from (`aggregate-role-from`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "aggregation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Aggregation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default aggregation (`aggregation`)."
+        },
+        "alias": {
+          "description": "Display alias of the current value (`alias`), for parameter columns.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "aliases": {
+          "description": "Member aliases (`aliases/alias`), in document order.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "calculation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calculation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The calculation, for calculated fields, bins and groups."
+        },
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "datatype": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Data type (`datatype`)."
+        },
+        "datatypeCustomized": {
+          "description": "Whether the user changed the data type (`datatype-customized`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "dateBin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Derivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The truncation of a custom date (`user:agg-type` on a column built by the date-bin\nbuilder, `user:ui-builder='date-bin-builder'`), such as `Week-Trunc`: Tableau shows the\nfield's values as it shows that truncation. Also kept, verbatim, in [`Column::user`]."
+        },
+        "defaultFormat": {
+          "description": "Default number or date format (`default-format`), verbatim.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "defaultValueField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a parameter column, the field whose value it takes when the workbook opens\n(`default-value-field`)."
+        },
+        "fieldType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Measurement type (`type`)."
+        },
+        "fiscalYearStart": {
+          "description": "First month of the fiscal year of a date field (`fiscal-year-start`, the field's\nDefault Properties > Fiscal Year Start), as written, when the field sets its own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hidden": {
+          "description": "Whether the field is hidden (`hidden`).",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`col:<owner>/<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<column>` element."
+        },
+        "members": {
+          "description": "List members (`members/member`), for list parameters.",
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Name (`name`), with brackets, for example `[Sales]` or `[Calculation_123]`.",
+          "type": "string"
+        },
+        "paramDomainType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamDomainType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Domain type (`param-domain-type`), for parameter columns."
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Range (`range`), for range parameters."
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Role (`role`)."
+        },
+        "semanticRole": {
+          "description": "Semantic (geographic) role (`semantic-role`), for example `[State].[Name]`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "semanticValues": {
+          "description": "Members matched by hand to a place in \"Edit Locations\" (`semantic-values/semantic-value`:\nthe member as a Tableau literal in `key`, the place in `value`), in document order.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "sourceField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a parameter column, the field whose values its list (or bounds its range) are\nread from when the workbook opens (`source-field`, Tableau's \"When workbook opens\"\noption); the document then holds no members (no bounds)."
+        },
+        "user": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Tableau UI hints in the `user:` namespace (`user:auto-column`, `user:base-field` and\nso on), by local name. Generic.",
+          "type": "object"
+        },
+        "value": {
+          "description": "Current value (`value`) as a Tableau literal, for parameter columns.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visualTotals": {
+          "description": "How the view's totals aggregate the field (`visual-totals`: `Sum`, `Avg`, …), as\nwritten; absent for automatic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "ColumnInstance": {
+      "description": "A column instance (`<column-instance>`): a field as used on a shelf, with a derivation.",
+      "properties": {
+        "column": {
+          "description": "Base column (`column`), with brackets.",
+          "type": "string"
+        },
+        "derivation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Derivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Derivation (`derivation`)."
+        },
+        "fieldType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Measurement type (`type`)."
+        },
+        "forecastColumnBase": {
+          "description": "Forecast base column (`forecast-column-base`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "forecastColumnType": {
+          "description": "Forecast column type (`forecast-column-type`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`ci:<owner>/<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<column-instance>` element."
+        },
+        "name": {
+          "description": "Name (`name`), with brackets, for example `[sum:Sales:qk]`.",
+          "type": "string"
+        },
+        "pivot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pivot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pivot (`pivot`)."
+        },
+        "tableCalcs": {
+          "description": "Table calculation settings (`table-calc`), in document order. A quick table\ncalculation has one; a calculated field with nested table calculations has one per\nnested calculation, each naming it in [`TableCalc::field`].",
+          "items": {
+            "$ref": "#/$defs/TableCalc"
+          },
+          "type": "array"
+        },
+        "visualTotals": {
+          "description": "How the view's totals aggregate the instance (`visual-totals`), as written; absent for\nautomatic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "column"
+      ],
+      "type": "object"
+    },
+    "Connection": {
+      "description": "A connection (`<connection>`). Credentials are never read: `username`, `password` and\nsimilar attributes are ignored.",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/ConnectionClass",
+          "description": "Connector class (`class`)."
+        },
+        "columnMap": {
+          "description": "Column mapping (`cols/map`): field name to qualified remote column.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "dbname": {
+          "description": "Database, or the file of a file-based connector (`dbname`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "directory": {
+          "description": "Directory of a file-based connector (`directory`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filename": {
+          "description": "File name of a file-based connector (`filename`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`conn:<ds>/connection[/<named connection>]`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<connection>` element."
+        },
+        "metadataRecords": {
+          "description": "Metadata records (`metadata-records/metadata-record`), in document order.",
+          "items": {
+            "$ref": "#/$defs/MetadataRecord"
+          },
+          "type": "array"
+        },
+        "namedConnections": {
+          "description": "Named connections of a federated connection, in document order.",
+          "items": {
+            "$ref": "#/$defs/NamedConnection"
+          },
+          "type": "array"
+        },
+        "port": {
+          "description": "Server port (`port`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relations": {
+          "description": "The physical layer: the top-level relations of the connection, in document order\n(usually one, possibly a join or union tree).",
+          "items": {
+            "$ref": "#/$defs/Relation"
+          },
+          "type": "array"
+        },
+        "schema": {
+          "description": "Schema (`schema`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "description": "Server host (`server`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tablename": {
+          "description": "Table (`tablename`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warehouse": {
+          "description": "Warehouse (`warehouse`), for cloud warehouses.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "class",
+        "namedConnections",
+        "relations",
+        "columnMap",
+        "metadataRecords"
+      ],
+      "type": "object"
+    },
+    "ConnectionClass": {
+      "description": "Connector class of a connection (`connection@class`).",
+      "oneOf": [
+        {
+          "const": "federated",
+          "description": "`federated`: the wrapper that holds named connections.",
+          "type": "string"
+        },
+        {
+          "const": "hyper",
+          "description": "`hyper`: a Hyper extract.",
+          "type": "string"
+        },
+        {
+          "const": "dataEngine",
+          "description": "`dataengine`: an extract, as older versions of Tableau wrote its class: a legacy\n`.tde` file or a `.hyper` file.",
+          "type": "string"
+        },
+        {
+          "const": "excelDirect",
+          "description": "`excel-direct`",
+          "type": "string"
+        },
+        {
+          "const": "textScan",
+          "description": "`textscan`: a text file.",
+          "type": "string"
+        },
+        {
+          "const": "sqlServer",
+          "description": "`sqlserver`",
+          "type": "string"
+        },
+        {
+          "const": "postgres",
+          "description": "`postgres`",
+          "type": "string"
+        },
+        {
+          "const": "mySql",
+          "description": "`mysql`",
+          "type": "string"
+        },
+        {
+          "const": "oracle",
+          "description": "`oracle`",
+          "type": "string"
+        },
+        {
+          "const": "snowflake",
+          "description": "`snowflake`",
+          "type": "string"
+        },
+        {
+          "const": "bigQuery",
+          "description": "`bigquery`",
+          "type": "string"
+        },
+        {
+          "const": "databricks",
+          "description": "`databricks`",
+          "type": "string"
+        },
+        {
+          "const": "sqlProxy",
+          "description": "`sqlproxy`: a published data source.",
+          "type": "string"
+        },
+        {
+          "const": "googleSheets",
+          "description": "`google-sheets`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Dashboard": {
+      "description": "A dashboard (`<dashboard>` other than a storyboard).",
+      "properties": {
+        "datasources": {
+          "description": "Data sources the dashboard uses directly (`datasources`), for filter and parameter\ncontrols.",
+          "items": {
+            "$ref": "#/$defs/DataSourceUse"
+          },
+          "type": "array"
+        },
+        "dependencies": {
+          "description": "Fields the dashboard uses directly (`datasource-dependencies`).",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "type": "array"
+        },
+        "deviceLayouts": {
+          "description": "Device layouts (phone, tablet), in document order.",
+          "items": {
+            "$ref": "#/$defs/DeviceLayout"
+          },
+          "type": "array"
+        },
+        "enableSortZoneTaborder": {
+          "description": "`enable-sort-zone-taborder`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`db:<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<dashboard>` element."
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": "string"
+        },
+        "sizing": {
+          "$ref": "#/$defs/Sizing",
+          "description": "Size."
+        },
+        "style": {
+          "description": "The dashboard's style rules, in document order.",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom title (`layout-options/title`)."
+        },
+        "uuid": {
+          "description": "Sheet id (`simple-id@uuid`). Navigation buttons refer to the window id instead\n([`Window::uuid`](super::Window::uuid)).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zones": {
+          "description": "The zone tree: the top-level zones in document order. The first is the tiled root\nlayout; the others are floating (see [`Zone::floating`]).",
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "sizing",
+        "zones",
+        "style"
+      ],
+      "type": "object"
+    },
+    "DataSource": {
+      "description": "A data source (`<datasource>`).",
+      "properties": {
+        "aliasesEnabled": {
+          "description": "Whether member aliases are enabled (`aliases@enabled`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "columnInstances": {
+          "description": "Column instances defined on the data source (for example, the quick table\ncalculations a calculated field refers to).",
+          "items": {
+            "$ref": "#/$defs/ColumnInstance"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Columns, in document order. Includes calculated fields, bins and groups\n(`calculation` present) and Tableau-generated fields.",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Connection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The connection (`<connection>`), absent for the `Parameters` data source."
+        },
+        "defaultSorts": {
+          "description": "Default sort orders of fields (`default-sorts`).",
+          "items": {
+            "$ref": "#/$defs/Sort"
+          },
+          "type": "array"
+        },
+        "dependencies": {
+          "description": "Fields of other data sources this one uses (`datasource-dependencies`), typically\nparameters referred to by calculations.",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "type": "array"
+        },
+        "drillPaths": {
+          "description": "Hierarchies (`<drill-paths>`).",
+          "items": {
+            "$ref": "#/$defs/DrillPath"
+          },
+          "type": "array"
+        },
+        "extract": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Extract"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The extract (`<extract>`), when the data source has one."
+        },
+        "fieldSort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldSortInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Order of fields in the data pane (`field-sort-info`)."
+        },
+        "filters": {
+          "description": "Data source filters, in document order.",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "fiscalYearStart": {
+          "description": "First month of the fiscal year (`date-options@fiscal-year-start`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "folders": {
+          "description": "Folders of the data pane (`<folders-common>`).",
+          "items": {
+            "$ref": "#/$defs/Folder"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "Groups, sets and combined fields (`<group>`).",
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "hasConnection": {
+          "description": "`hasconnection`: `false` for a data source without a live connection.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`ds:<name>`)."
+        },
+        "inline": {
+          "description": "Whether the data source is embedded in the workbook (`inline`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "isParameters": {
+          "description": "Whether this is the `Parameters` pseudo data source. Its columns are moved to\n[`Workbook::parameters`](super::Workbook::parameters) and [`DataSource::columns`] is\nempty.",
+          "type": "boolean"
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<datasource>` element."
+        },
+        "name": {
+          "description": "Internal name (`name`), for example `federated.0a1b2c`; fields refer to it.",
+          "type": "string"
+        },
+        "objectGraph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectGraph"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The logical layer (`<object-graph>`): logical tables and their relationships."
+        },
+        "semanticValues": {
+          "description": "Geographic role defaults (`semantic-values/semantic-value`), in document order.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "startOfWeek": {
+          "description": "First day of the week (`date-options@start-of-week`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "style": {
+          "description": "Data source style rules: default colors, shapes and formats of fields.",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "Data source format version (`version`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "isParameters",
+        "filters",
+        "columns",
+        "columnInstances",
+        "groups",
+        "drillPaths",
+        "folders",
+        "semanticValues",
+        "defaultSorts",
+        "style",
+        "dependencies"
+      ],
+      "type": "object"
+    },
+    "DataSourceUse": {
+      "description": "A data source a sheet uses (`<datasources>/<datasource>`).",
+      "properties": {
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Data source name (`name`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "DataType": {
+      "description": "Data type of a field (`datatype`).",
+      "oneOf": [
+        {
+          "const": "string",
+          "description": "`string`",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "`integer`",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "description": "`real`",
+          "type": "string"
+        },
+        {
+          "const": "date",
+          "description": "`date`",
+          "type": "string"
+        },
+        {
+          "const": "dateTime",
+          "description": "`datetime`",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "`boolean`",
+          "type": "string"
+        },
+        {
+          "const": "spatial",
+          "description": "`spatial`",
+          "type": "string"
+        },
+        {
+          "const": "table",
+          "description": "`table`: the count-of-rows pseudo field of a logical table.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Dependency": {
+      "description": "The fields of one data source that a sheet, dashboard, data source or action uses\n(`<datasource-dependencies>`). Columns here are copies of the data source's columns (with\nformulas), plus the column instances the owner uses.",
+      "properties": {
+        "columnInstances": {
+          "description": "Column instances, in document order.",
+          "items": {
+            "$ref": "#/$defs/ColumnInstance"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Columns, in document order.",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "datasource": {
+          "description": "Data source name (`datasource`).",
+          "type": "string"
+        },
+        "groups": {
+          "description": "Groups, in document order.",
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`dep:<owner>/<datasource>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<datasource-dependencies>` element."
+        },
+        "style": {
+          "description": "Style rules local to the dependency (field color maps).",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "datasource",
+        "columns",
+        "columnInstances"
+      ],
+      "type": "object"
+    },
+    "Derivation": {
+      "description": "How a column instance derives from its column (`derivation`): an aggregation, a date\npart or truncation, or none.",
+      "oneOf": [
+        {
+          "const": "none",
+          "description": "`None`: the column as is (a dimension, or a disaggregated measure).",
+          "type": "string"
+        },
+        {
+          "const": "user",
+          "description": "`User`: a calculation that aggregates by itself.",
+          "type": "string"
+        },
+        {
+          "const": "sum",
+          "description": "`Sum`",
+          "type": "string"
+        },
+        {
+          "const": "avg",
+          "description": "`Avg`",
+          "type": "string"
+        },
+        {
+          "const": "min",
+          "description": "`Min`",
+          "type": "string"
+        },
+        {
+          "const": "max",
+          "description": "`Max`",
+          "type": "string"
+        },
+        {
+          "const": "count",
+          "description": "`Count`",
+          "type": "string"
+        },
+        {
+          "const": "countD",
+          "description": "`CountD`",
+          "type": "string"
+        },
+        {
+          "const": "median",
+          "description": "`Median`",
+          "type": "string"
+        },
+        {
+          "const": "attribute",
+          "description": "`Attribute` (ATTR)",
+          "type": "string"
+        },
+        {
+          "const": "collect",
+          "description": "`Collect` (spatial collect)",
+          "type": "string"
+        },
+        {
+          "const": "inOut",
+          "description": "`InOut` (set membership)",
+          "type": "string"
+        },
+        {
+          "const": "stdev",
+          "description": "`Stdev`",
+          "type": "string"
+        },
+        {
+          "const": "stdevP",
+          "description": "`StdevP`",
+          "type": "string"
+        },
+        {
+          "const": "var",
+          "description": "`Var`",
+          "type": "string"
+        },
+        {
+          "const": "varP",
+          "description": "`VarP`",
+          "type": "string"
+        },
+        {
+          "const": "year",
+          "description": "`Year` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "quarter",
+          "description": "`Quarter` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "month",
+          "description": "`Month` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "week",
+          "description": "`Week` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "weekday",
+          "description": "`Weekday` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "day",
+          "description": "`Day` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "hour",
+          "description": "`Hour` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "minute",
+          "description": "`Minute` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "second",
+          "description": "`Second` (date part)",
+          "type": "string"
+        },
+        {
+          "const": "my",
+          "description": "`MY` (month and year)",
+          "type": "string"
+        },
+        {
+          "const": "mdy",
+          "description": "`MDY` (month, day, year)",
+          "type": "string"
+        },
+        {
+          "const": "yearTrunc",
+          "description": "`Year-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "quarterTrunc",
+          "description": "`Quarter-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "monthTrunc",
+          "description": "`Month-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "weekTrunc",
+          "description": "`Week-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "dayTrunc",
+          "description": "`Day-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "hourTrunc",
+          "description": "`Hour-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "minuteTrunc",
+          "description": "`Minute-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "const": "secondTrunc",
+          "description": "`Second-Trunc` (date truncation)",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DeviceLayout": {
+      "description": "A device layout (`<devicelayout>`): an alternative zone tree for phones or tablets.",
+      "properties": {
+        "autoGenerated": {
+          "description": "Whether Tableau generated it (`auto-generated`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`layout:<dashboard>/<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<devicelayout>` element."
+        },
+        "name": {
+          "description": "Name (`name`), for example `Phone`.",
+          "type": "string"
+        },
+        "sizing": {
+          "$ref": "#/$defs/Sizing",
+          "description": "Size."
+        },
+        "zones": {
+          "description": "The zone tree.",
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "sizing",
+        "zones"
+      ],
+      "type": "object"
+    },
+    "DocumentPath": {
+      "description": "The name of one document of a source that has many: the part's path within the source. Relative, with `/` between its components; no component is empty, `.` or `..` (so it neither starts nor ends with `/`), and it holds no `:` and no `\\`. Otherwise an opaque name.",
+      "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+      "type": "string"
+    },
+    "DrillPath": {
+      "description": "A hierarchy (`<drill-path>`).",
+      "properties": {
+        "fields": {
+          "description": "Levels, top first: field names with brackets.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`drill:<ds>/<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<drill-path>` element."
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "Encoding": {
+      "description": "An encoding (`encodings/<channel column='...'>`): a field on the Marks card.",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/EncodingChannel",
+          "description": "Channel."
+        },
+        "field": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "The field (`column`)."
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`enc:<worksheet>/<pane>/<channel>/<position>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The encoding element."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "channel",
+        "field"
+      ],
+      "type": "object"
+    },
+    "EncodingChannel": {
+      "description": "Encoding channel of a pane (`encodings/<channel>`).",
+      "oneOf": [
+        {
+          "const": "color",
+          "description": "`color`",
+          "type": "string"
+        },
+        {
+          "const": "size",
+          "description": "`size`",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "`shape`",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`text` (label)",
+          "type": "string"
+        },
+        {
+          "const": "tooltip",
+          "description": "`tooltip`",
+          "type": "string"
+        },
+        {
+          "const": "lod",
+          "description": "`lod` (detail)",
+          "type": "string"
+        },
+        {
+          "const": "path",
+          "description": "`path`",
+          "type": "string"
+        },
+        {
+          "const": "angle",
+          "description": "`wedge-size` (pie angle)",
+          "type": "string"
+        },
+        {
+          "const": "geometry",
+          "description": "`geometry`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EncodingMap": {
+      "description": "A map from field values to a visual value (`<map to='...'>`).",
+      "properties": {
+        "buckets": {
+          "description": "Field values (`bucket`), Tableau literals in document order. A `multibucket` (a tuple\nof values) is one entry per bucket inside it, listed in\n[`EncodingMap::multi_buckets`] instead.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "multiBuckets": {
+          "description": "Tuples of values (`multibucket`), in document order.",
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "priority": {
+          "description": "Whether this is a priority map (`map-pri`).",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The visual value (`to`), for example a color.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "priority",
+        "buckets"
+      ],
+      "type": "object"
+    },
+    "Expression": {
+      "description": "An expression tree in Tableau's relational XML (`<expression op='...'>`): an operator with\noperands, or a leaf whose `op` is a field such as `[Orders].[Region]`.",
+      "properties": {
+        "op": {
+          "description": "Operator or leaf operand (`op`), verbatim.",
+          "type": "string"
+        },
+        "operands": {
+          "description": "Operands, in document order.",
+          "items": {
+            "$ref": "#/$defs/Expression"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "type": "object"
+    },
+    "Extract": {
+      "description": "An extract (`<extract>`).",
+      "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Connection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The extract's own connection (normally `hyper`)."
+        },
+        "count": {
+          "description": "Row limit (`count`, `-1` for all) and its unit (`units`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "description": "Whether the extract is in use (`enabled`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "filters": {
+          "description": "Extract filters, in document order.",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`extract:<ds>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<extract>` element."
+        },
+        "objectId": {
+          "description": "Logical object the extract is for (`object-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "units": {
+          "description": "Unit of [`Extract::count`] (`units`), for example `records`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "userSpecific": {
+          "description": "`user-specific`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "filters"
+      ],
+      "type": "object"
+    },
+    "FieldMapping": {
+      "description": "A field mapping of a filter action: the selected value of the source field filters the\ntarget field.",
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field on the source sheet."
+        },
+        "target": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "The field filtered on the target sheets."
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "type": "object"
+    },
+    "FieldRef": {
+      "description": "A reference to a field, column instance or parameter, as Tableau writes it:\n`[datasource].[name]`, or `[name]` inside a data source.\n\nThe data source is unbracketed (it compares equal to `datasource@name`); the name keeps its\nbrackets and may itself be compound, such as `[table].[cnt:Rows:qk]` (it compares equal to\n`column@name` or `column-instance@name`). Parameters are fields of the `Parameters` data\nsource.",
+      "properties": {
+        "datasource": {
+          "description": "Data source name, absent for a reference local to a data source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Field name, with brackets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "FieldSortInfo": {
+      "description": "The data pane order of fields (`<field-sort-info>`).",
+      "properties": {
+        "fields": {
+          "description": "Fields in order (`field-sort-custom-order@field`), names without brackets.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "orderType": {
+          "description": "Order type (`field-sort-order-type`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
+    },
+    "FieldType": {
+      "description": "Measurement type of a field or column instance (`type`).",
+      "oneOf": [
+        {
+          "const": "quantitative",
+          "description": "`quantitative` (continuous)",
+          "type": "string"
+        },
+        {
+          "const": "nominal",
+          "description": "`nominal` (discrete, unordered)",
+          "type": "string"
+        },
+        {
+          "const": "ordinal",
+          "description": "`ordinal` (discrete, ordered)",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Filter": {
+      "description": "A filter (`<filter>`), on a worksheet, a data source or an extract.",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/FilterClass",
+          "description": "Class (`class`)."
+        },
+        "context": {
+          "description": "Whether this is a context filter (`context`).",
+          "type": "boolean"
+        },
+        "field": {
+          "$ref": "#/$defs/FieldRef",
+          "description": "Filtered field (`column`)."
+        },
+        "filterGroup": {
+          "description": "Filter group (`filter-group`): filters with the same group are applied together.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fromAction": {
+          "description": "Whether the filter is driven by a filter action (a group filter marked\n`user:ui-action-filter`).",
+          "type": "boolean"
+        },
+        "hidden": {
+          "description": "Whether the filter hides members rather than excluding them (`kind='hide'`, written by\n\"Hide\" on a header): their marks are removed after every table calculation, so they still\ncount in a total of the view.",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`filter:<owner>/<position>`)."
+        },
+        "includeNull": {
+          "description": "Whether null values pass the filter (`include-null`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "includedValues": {
+          "description": "Quantitative filter: which values are kept (`included-values`), for example\n`in-range` or `non-null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<filter>` element."
+        },
+        "max": {
+          "description": "Quantitative filter maximum (`max`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "Quantitative filter minimum (`min`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relativeDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelativeDate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Relative-date filter: the period window."
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GroupFilter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Categorical filter: the member selection."
+        },
+        "shownAsControl": {
+          "description": "Whether a filter control for this filter is shown: a `filter` card in the worksheet's\nwindow, or a `filter` zone on a dashboard naming this worksheet and field.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "class",
+        "field",
+        "context",
+        "fromAction",
+        "shownAsControl"
+      ],
+      "type": "object"
+    },
+    "FilterClass": {
+      "description": "Class of a filter (`filter@class`).",
+      "oneOf": [
+        {
+          "const": "categorical",
+          "description": "`categorical`",
+          "type": "string"
+        },
+        {
+          "const": "quantitative",
+          "description": "`quantitative`",
+          "type": "string"
+        },
+        {
+          "const": "relativeDate",
+          "description": "`relative-date`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Flipboard": {
+      "description": "The story point navigator (`<flipboard>`).",
+      "properties": {
+        "activeId": {
+          "description": "Story point shown (`active-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "navType": {
+          "description": "Navigator style (`nav-type`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "showNavArrows": {
+          "description": "`show-nav-arrows`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Folder": {
+      "description": "A folder of the data pane (`<folder>`).",
+      "properties": {
+        "folders": {
+          "description": "Sub-folders, in document order.",
+          "items": {
+            "$ref": "#/$defs/Folder"
+          },
+          "type": "array"
+        },
+        "items": {
+          "description": "Items, in document order.",
+          "items": {
+            "$ref": "#/$defs/FolderItem"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "items"
+      ],
+      "type": "object"
+    },
+    "FolderItem": {
+      "description": "An item of a folder (`<folder-item>`).",
+      "properties": {
+        "kind": {
+          "description": "Item type (`type`), for example `field`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Field name (`name`), with brackets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Format": {
+      "description": "One format setting (`<format>`), also used for zone styles (`zone-style/format`).",
+      "properties": {
+        "attr": {
+          "description": "Attribute (`attr`), for example `font-family`, `color`, `border-style`.",
+          "type": "string"
+        },
+        "class": {
+          "description": "`class`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataClass": {
+          "description": "`data-class`, for example `total` or `subtotal`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "description": "Field the setting applies to (`field`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "formatId": {
+          "description": "`id`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "Scope (`scope`), for example `rows` or `cols`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Formatted text value (for example a custom axis title)."
+        },
+        "value": {
+          "description": "Value (`value`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "attr"
+      ],
+      "type": "object"
+    },
+    "FormattedText": {
+      "description": "Formatted text (`<formatted-text>`): runs of text with font attributes, and the references\nembedded in the text.",
+      "properties": {
+        "references": {
+          "description": "References embedded in the text (`<[ds].[field]>`, `<Sheet Name>` and the like), in\norder. They are found in the concatenation of the runs, because Tableau may split a\nreference across runs.",
+          "items": {
+            "$ref": "#/$defs/TextReference"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "description": "Runs, in document order, verbatim (including the `Æ` character Tableau uses as a\nparagraph mark and the line breaks).",
+          "items": {
+            "$ref": "#/$defs/TextRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "runs"
+      ],
+      "type": "object"
+    },
+    "GenericElement": {
+      "description": "An XML element kept without interpretation: used where a construct is preserved but not\nmodelled (each use says so).",
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Attributes by qualified name (`user:` for the Tableau user namespace).",
+          "type": "object"
+        },
+        "children": {
+          "description": "Child elements in document order.",
+          "items": {
+            "$ref": "#/$defs/GenericElement"
+          },
+          "type": "array"
+        },
+        "tag": {
+          "description": "Element name (local name; feature-flag prefixes removed).",
+          "type": "string"
+        },
+        "text": {
+          "description": "Text content, if any non-whitespace text is present.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tag"
+      ],
+      "type": "object"
+    },
+    "Group": {
+      "description": "A group, set or combined field (`<group>`).",
+      "properties": {
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "filter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GroupFilter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The membership definition (the root `groupfilter`)."
+        },
+        "hidden": {
+          "description": "Whether the group is hidden (`hidden`).",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`group:<owner>/<name>`)."
+        },
+        "kind": {
+          "$ref": "#/$defs/GroupKind",
+          "description": "What the group is, derived from its UI hints and shape (see [`GroupKind`])."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<group>` element."
+        },
+        "name": {
+          "description": "Name (`name`), with brackets.",
+          "type": "string"
+        },
+        "nameStyle": {
+          "description": "`name-style`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "user": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Tableau UI hints in the `user:` namespace, by local name. Generic.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "kind",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "GroupFilter": {
+      "description": "A node of a member selection (`<groupfilter>`): Tableau's set algebra over members.\n\n- `member`: one member ([`GroupFilter::member`]) of a level.\n- `union`, `intersection`, `except`, `crossjoin`: combine the children.\n- `level-members`: all members of a level (\"all\").\n- `range`: members from [`GroupFilter::from`] to [`GroupFilter::to`].\n- `end`: top or bottom N ([`GroupFilter::end`], [`GroupFilter::count`]) of the child.\n- `order`: the child ordered by an expression.\n- `filter`: members satisfying a condition ([`GroupFilter::expression`]).",
+      "properties": {
+        "children": {
+          "description": "Children, in document order.",
+          "items": {
+            "$ref": "#/$defs/GroupFilter"
+          },
+          "type": "array"
+        },
+        "count": {
+          "description": "Number of members for top or bottom N (`count`), a literal or a parameter.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "description": "Direction of an `order` (`direction`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "end": {
+          "description": "`top` or `bottom` (`end`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expression": {
+          "description": "Formula of an `order` or a `filter` (`expression`), verbatim. Not parsed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "description": "Range start (`from`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "function": {
+          "$ref": "#/$defs/GroupFilterFunction",
+          "description": "Function (`function`)."
+        },
+        "level": {
+          "description": "Level (`level`), a field name with brackets.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "member": {
+          "description": "Member (`member`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "Range end (`to`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "units": {
+          "description": "`units`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "user": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Tableau UI hints in the `user:` namespace (`ui-enumeration`, `ui-marker`,\n`ui-domain`, `ui-action-filter`, `ui-top-by-field`, `op` and so on), by local name.\nGeneric.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "function"
+      ],
+      "type": "object"
+    },
+    "GroupFilterFunction": {
+      "description": "Function of a group filter node (`groupfilter@function`).",
+      "oneOf": [
+        {
+          "const": "member",
+          "description": "`member`: a single member.",
+          "type": "string"
+        },
+        {
+          "const": "levelMembers",
+          "description": "`level-members`: all members of a level.",
+          "type": "string"
+        },
+        {
+          "const": "emptyLevel",
+          "description": "`empty-level`: no members of a level.",
+          "type": "string"
+        },
+        {
+          "const": "union",
+          "description": "`union`",
+          "type": "string"
+        },
+        {
+          "const": "intersection",
+          "description": "`intersection`",
+          "type": "string"
+        },
+        {
+          "const": "except",
+          "description": "`except`: the first child minus the others.",
+          "type": "string"
+        },
+        {
+          "const": "crossjoin",
+          "description": "`crossjoin`",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "`range`: members between `from` and `to`.",
+          "type": "string"
+        },
+        {
+          "const": "end",
+          "description": "`end`: top or bottom N.",
+          "type": "string"
+        },
+        {
+          "const": "order",
+          "description": "`order`: members ordered by an expression.",
+          "type": "string"
+        },
+        {
+          "const": "filter",
+          "description": "`filter`: members satisfying a condition.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GroupKind": {
+      "description": "What a `<group>` is. Derived, in order: `user:ui-builder='filter-group'` is a set;\n`user:auto-column='sheet_link'` holds the selection of a filter action;\n`user:auto-column` `include` or `exclude` holds members kept or excluded from the view;\na root `crossjoin` is a combined field; anything else is [`GroupKind::Other`].",
+      "oneOf": [
+        {
+          "const": "set",
+          "description": "A set.",
+          "type": "string"
+        },
+        {
+          "const": "actionFilter",
+          "description": "The selection of a filter action.",
+          "type": "string"
+        },
+        {
+          "const": "inclusions",
+          "description": "\"Keep only\" members.",
+          "type": "string"
+        },
+        {
+          "const": "exclusions",
+          "description": "\"Exclude\" members.",
+          "type": "string"
+        },
+        {
+          "const": "combinedField",
+          "description": "A combined field.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Not recognized.",
+          "type": "string"
+        }
+      ]
+    },
+    "JoinClause": {
+      "description": "A join clause (`<clause>`).",
+      "properties": {
+        "expression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The condition."
+        },
+        "type": {
+          "description": "Clause type (`type`), for example `join`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "JoinType": {
+      "description": "Join type (`relation@join`).",
+      "oneOf": [
+        {
+          "const": "inner",
+          "description": "`inner`",
+          "type": "string"
+        },
+        {
+          "const": "left",
+          "description": "`left`",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`right`",
+          "type": "string"
+        },
+        {
+          "const": "full",
+          "description": "`full`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "KeyValue": {
+      "description": "A name and a value, kept in document order.",
+      "properties": {
+        "key": {
+          "description": "The name or key.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "type": "object"
+    },
+    "LayoutDirection": {
+      "description": "Direction of a flow layout container (`param` of a `layout-flow` zone).",
+      "oneOf": [
+        {
+          "const": "horizontal",
+          "description": "`horz`",
+          "type": "string"
+        },
+        {
+          "const": "vertical",
+          "description": "`vert`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LogicalObject": {
+      "description": "A logical table (`<object>`).",
+      "properties": {
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`obj:<ds>/<object id>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<object>` element."
+        },
+        "objectId": {
+          "description": "Object id (`id`), which relationships and `__tableau_internal_object_id__` fields\nrefer to.",
+          "type": "string"
+        },
+        "properties": {
+          "description": "Physical definitions by context (`properties`), in document order.",
+          "items": {
+            "$ref": "#/$defs/ObjectProperties"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "objectId",
+        "properties"
+      ],
+      "type": "object"
+    },
+    "MarkClass": {
+      "description": "Mark type of a pane (`mark@class`).",
+      "oneOf": [
+        {
+          "const": "automatic",
+          "description": "`Automatic`",
+          "type": "string"
+        },
+        {
+          "const": "bar",
+          "description": "`Bar`",
+          "type": "string"
+        },
+        {
+          "const": "line",
+          "description": "`Line`",
+          "type": "string"
+        },
+        {
+          "const": "area",
+          "description": "`Area`",
+          "type": "string"
+        },
+        {
+          "const": "square",
+          "description": "`Square`",
+          "type": "string"
+        },
+        {
+          "const": "circle",
+          "description": "`Circle`",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "`Shape`",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`Text`",
+          "type": "string"
+        },
+        {
+          "const": "multipolygon",
+          "description": "`Multipolygon`: a filled map.",
+          "type": "string"
+        },
+        {
+          "const": "pie",
+          "description": "`Pie`",
+          "type": "string"
+        },
+        {
+          "const": "ganttBar",
+          "description": "`GanttBar`",
+          "type": "string"
+        },
+        {
+          "const": "polygon",
+          "description": "`Polygon`",
+          "type": "string"
+        },
+        {
+          "const": "density",
+          "description": "`Density`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Member": {
+      "description": "A list member of a parameter (`<member>`).",
+      "properties": {
+        "alias": {
+          "description": "Display alias (`alias`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Value (`value`), a Tableau literal.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "MetadataRecord": {
+      "description": "A metadata record (`<metadata-record>`): what the connection reports about a remote column.\nGeneric: leaf children are kept as a map.",
+      "properties": {
+        "class": {
+          "description": "Record class (`class`), for example `column` or `capability`.",
+          "type": "string"
+        },
+        "elements": {
+          "description": "Other children (`collation`, `attributes` and the like), in document order.",
+          "items": {
+            "$ref": "#/$defs/GenericElement"
+          },
+          "type": "array"
+        },
+        "values": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Children without attributes or children, by tag, with their text (for example\n`remote-name`, `local-name`, `parent-name`, `local-type`, `aggregation`).",
+          "type": "object"
+        }
+      },
+      "required": [
+        "class",
+        "values"
+      ],
+      "type": "object"
+    },
+    "NamedConnection": {
+      "description": "A named connection inside a federated connection.",
+      "properties": {
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "connection": {
+          "$ref": "#/$defs/Connection",
+          "description": "The connection."
+        },
+        "name": {
+          "description": "Name (`name`) that relations refer to in their `connection` attribute.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "connection"
+      ],
+      "type": "object"
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "ObjectGraph": {
+      "description": "The logical layer of a data source (`<object-graph>`).",
+      "properties": {
+        "objects": {
+          "description": "Logical tables, in document order.",
+          "items": {
+            "$ref": "#/$defs/LogicalObject"
+          },
+          "type": "array"
+        },
+        "relationships": {
+          "description": "Relationships between logical tables, in document order.",
+          "items": {
+            "$ref": "#/$defs/Relationship"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objects",
+        "relationships"
+      ],
+      "type": "object"
+    },
+    "ObjectProperties": {
+      "description": "The physical definition of a logical table in one context (`<properties>`).",
+      "properties": {
+        "context": {
+          "description": "Context (`context`): empty for the live connection, `extract` for the extract.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Relation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The relation."
+        }
+      },
+      "type": "object"
+    },
+    "OrderingType": {
+      "description": "Addressing of a table calculation (`ordering-type`): the direction it computes along.",
+      "oneOf": [
+        {
+          "const": "rows",
+          "description": "`Rows`: table across.",
+          "type": "string"
+        },
+        {
+          "const": "columns",
+          "description": "`Columns`: table down.",
+          "type": "string"
+        },
+        {
+          "const": "table",
+          "description": "`Table`",
+          "type": "string"
+        },
+        {
+          "const": "pane",
+          "description": "`Pane`",
+          "type": "string"
+        },
+        {
+          "const": "cellInPane",
+          "description": "`CellInPane`",
+          "type": "string"
+        },
+        {
+          "const": "field",
+          "description": "`Field`: specific fields, listed in the `order` children.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PackagedAsset": {
+      "description": "A file packaged alongside the workbook in a `.twbx`.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/AssetKind",
+          "description": "What the file is, from its path (see [`AssetKind`])."
+        },
+        "name": {
+          "description": "Path inside the archive, with `/` separators.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Uncompressed size in bytes, as declared by the archive.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Pane": {
+      "description": "A pane (`<pane>`): the marks of the view, or of one measure axis.",
+      "properties": {
+        "breakdown": {
+          "description": "`view/breakdown@value`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dropLines": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Drop lines (`dropline`), by attribute name. Generic.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "encodings": {
+          "description": "Encodings, in document order.",
+          "items": {
+            "$ref": "#/$defs/Encoding"
+          },
+          "type": "array"
+        },
+        "generatedTitle": {
+          "description": "`generated-title`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`pane:<worksheet>/<position>`)."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom label (`customized-label`)."
+        },
+        "labelData": {
+          "description": "Fields whose values label marks (`label-data@column`).",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<pane>` element."
+        },
+        "mark": {
+          "$ref": "#/$defs/MarkClass",
+          "description": "Mark type (`mark@class`)."
+        },
+        "markSizing": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Mark sizing settings (`mark-sizing`), by attribute name. Generic.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "paneId": {
+          "description": "Pane id (`id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "referenceLines": {
+          "description": "Reference lines, in document order.",
+          "items": {
+            "$ref": "#/$defs/ReferenceLine"
+          },
+          "type": "array"
+        },
+        "selectionRelaxation": {
+          "description": "`selection-relaxation-option`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "style": {
+          "description": "The pane's style rules, in document order.",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "tooltip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom tooltip (`customized-tooltip`)."
+        },
+        "tooltipShowButtons": {
+          "description": "`customized-tooltip@show-buttons`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "trendLine": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Trend line (`trend-line`), by attribute name, for example `fit` (`linear`, `log`,\n`exp`, `polynomial`, `power`). Generic: there is none in the reference corpus.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "xAxis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field of the column axis this pane belongs to (`x-axis-name`)."
+        },
+        "xIndex": {
+          "description": "Position of the column axis (`x-index`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "yAxis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field of the row axis this pane belongs to (`y-axis-name`)."
+        },
+        "yIndex": {
+          "description": "Position of the row axis (`y-index`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "mark",
+        "encodings",
+        "style"
+      ],
+      "type": "object"
+    },
+    "ParamDomainType": {
+      "description": "Domain of a parameter (`param-domain-type`).",
+      "oneOf": [
+        {
+          "const": "all",
+          "description": "`any`: any value of the data type.",
+          "type": "string"
+        },
+        {
+          "const": "list",
+          "description": "`list`: a list of members.",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "`range`: a numeric or date range.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Parameter": {
+      "description": "A parameter: a column of the `Parameters` data source.",
+      "properties": {
+        "alias": {
+          "description": "Display alias of the current value (`alias`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "aliases": {
+          "description": "Member aliases (`aliases/alias`), in document order.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "caption": {
+          "description": "Display name (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "datatype": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Data type (`datatype`)."
+        },
+        "defaultFormat": {
+          "description": "Display format (`default-format`), verbatim.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "domainField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field whose values Tableau reads the list (or the range's bounds) from when the\nworkbook opens (`source-field`); the document then holds no members (no bounds), and\n[`Parameter::aliases`] only caption some of the field's values."
+        },
+        "domainType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamDomainType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Domain type (`param-domain-type`)."
+        },
+        "fieldType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Measurement type (`type`)."
+        },
+        "formula": {
+          "description": "The value as a formula (`calculation@formula`); normally the same literal as\n[`Parameter::value`].",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`param:<name without brackets>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<column>` element in the `Parameters` data source."
+        },
+        "members": {
+          "description": "List members, in document order.",
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Name (`name`), with brackets, for example `[Parameter 1]`. Fields refer to the\nparameter as `[Parameters].[Parameter 1]`.",
+          "type": "string"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Range: minimum, maximum and step."
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Role (`role`)."
+        },
+        "value": {
+          "description": "Current value (`value`), a Tableau literal such as `\"East\"`, `10` or `#2024-01-01#`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valueField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field whose value Tableau gives the parameter when the workbook opens\n(`default-value-field`); [`Parameter::value`] is its value when the workbook was saved."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Pivot": {
+      "description": "Pivot of a column instance (`pivot`).",
+      "oneOf": [
+        {
+          "const": "key",
+          "description": "`key`",
+          "type": "string"
+        },
+        {
+          "const": "value",
+          "description": "`value`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "QuickOptions": {
+      "description": "The options of a quick table calculation (`table-calc` attributes and children), as\nwritten; the planner reads them.",
+      "properties": {
+        "address": {
+          "description": "The offsets of a relative difference (`address/value`, e.g. `-1` for the previous\nmark).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "diff": {
+          "description": "What a difference is computed from (`diff-options`, e.g. `Relative`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "description": "The first row of a moving calculation, relative to the current one (`from`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "levelAddress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The level a difference is computed at (`level-address`)."
+        },
+        "rank": {
+          "description": "The kind and direction of a rank (`rank-options`, e.g. `Competition,Descending`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "The last row of a moving calculation (`to`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "window": {
+          "description": "The options of a moving calculation (`window-options`, e.g. `IncludeCurrent`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ReferenceLine": {
+      "description": "A reference line or band (`<reference-line>`).",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis (`axis-column`)."
+        },
+        "formula": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceLineFormula"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Computation (`formula`)."
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`refline:<worksheet>/<pane>/<position>`)."
+        },
+        "instantAnalytics": {
+          "description": "`enable-instant-analytics`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "labelType": {
+          "description": "Label type (`label-type`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lineId": {
+          "description": "Line id (`id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<reference-line>` element."
+        },
+        "pairedId": {
+          "description": "The other line of a band (`paired-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "probability": {
+          "description": "Confidence or percentile (`probability`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceLineScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Scope (`scope`)."
+        },
+        "symmetric": {
+          "description": "`symmetric`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "tooltip": {
+          "description": "Custom tooltip (`tooltip`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tooltipType": {
+          "description": "Tooltip type (`tooltip-type`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Constant value (`value`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valueField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The computed field (`value-column`)."
+        },
+        "zOrder": {
+          "description": "Drawing order (`z-order`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location"
+      ],
+      "type": "object"
+    },
+    "ReferenceLineFormula": {
+      "description": "Computation of a reference line (`reference-line@formula`).",
+      "oneOf": [
+        {
+          "const": "constant",
+          "description": "`constant`",
+          "type": "string"
+        },
+        {
+          "const": "average",
+          "description": "`average`",
+          "type": "string"
+        },
+        {
+          "const": "median",
+          "description": "`median`",
+          "type": "string"
+        },
+        {
+          "const": "min",
+          "description": "`min`",
+          "type": "string"
+        },
+        {
+          "const": "max",
+          "description": "`max`",
+          "type": "string"
+        },
+        {
+          "const": "sum",
+          "description": "`sum`",
+          "type": "string"
+        },
+        {
+          "const": "total",
+          "description": "`total`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ReferenceLineScope": {
+      "description": "Scope of a reference line (`reference-line@scope`).",
+      "oneOf": [
+        {
+          "const": "perTable",
+          "description": "`per-table`",
+          "type": "string"
+        },
+        {
+          "const": "perPane",
+          "description": "`per-pane`",
+          "type": "string"
+        },
+        {
+          "const": "perCell",
+          "description": "`per-cell`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Relation": {
+      "description": "A relation of the physical layer (`<relation>`): a table, custom SQL, a join or a union.\nA value object: its location is covered by its connection or logical object.",
+      "properties": {
+        "children": {
+          "description": "Child relations (the sides of a join, the members of a union), in document order.",
+          "items": {
+            "$ref": "#/$defs/Relation"
+          },
+          "type": "array"
+        },
+        "clauses": {
+          "description": "Join clauses, in document order.",
+          "items": {
+            "$ref": "#/$defs/JoinClause"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelationColumns"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The column layout of a text or Excel file (`columns`)."
+        },
+        "connection": {
+          "description": "Named connection the relation reads from (`connection`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "join": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JoinType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Join type (`join`), for joins."
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sql": {
+          "description": "Custom SQL text, verbatim, for `text` relations.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "table": {
+          "description": "Qualified table (`table`), for example `[dbo].[Orders]` or `[Sheet1$]`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/RelationType",
+          "description": "Relation type (`type`)."
+        }
+      },
+      "required": [
+        "type",
+        "clauses",
+        "children"
+      ],
+      "type": "object"
+    },
+    "RelationColumn": {
+      "description": "A column of a file relation.",
+      "properties": {
+        "datatype": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Data type (`datatype`)."
+        },
+        "dateParseFormat": {
+          "description": "Date parse format (`date-parse-format`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Column name (`name`).",
+          "type": "string"
+        },
+        "ordinal": {
+          "description": "Position in the file (`ordinal`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "RelationColumns": {
+      "description": "The column layout of a file relation (`<columns>`).",
+      "properties": {
+        "columns": {
+          "description": "The columns, in document order.",
+          "items": {
+            "$ref": "#/$defs/RelationColumn"
+          },
+          "type": "array"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "File format settings (`header`, `separator`, `character-set`, `locale`, `gridOrigin`,\n`outcome`), by attribute name. Generic.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "settings",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "RelationType": {
+      "description": "Type of a relation (`relation@type`).",
+      "oneOf": [
+        {
+          "const": "table",
+          "description": "`table`",
+          "type": "string"
+        },
+        {
+          "const": "join",
+          "description": "`join`",
+          "type": "string"
+        },
+        {
+          "const": "union",
+          "description": "`union`",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`text`: custom SQL.",
+          "type": "string"
+        },
+        {
+          "const": "collection",
+          "description": "`collection`: the tables of a logical layer.",
+          "type": "string"
+        },
+        {
+          "const": "storedProc",
+          "description": "`stored-proc`",
+          "type": "string"
+        },
+        {
+          "const": "pivot",
+          "description": "`pivot`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Relationship": {
+      "description": "A relationship between two logical tables (`<relationship>`).",
+      "properties": {
+        "expression": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The matching condition."
+        },
+        "first": {
+          "description": "Object id of the first table (`first-end-point@object-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "second": {
+          "description": "Object id of the second table (`second-end-point@object-id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RelativeDate": {
+      "description": "The window of a relative-date filter: periods `first_period..=last_period` of `period_type`\ncounted from the anchor (today when absent). For example, `-2..=0` months is \"last 3\nmonths\".",
+      "properties": {
+        "anchor": {
+          "description": "Anchor date (`period-anchor`, else `anchor`), a Tableau literal such as\n`#2024-03-15 00:00:00#`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "firstPeriod": {
+          "description": "First period relative to the anchor (`first-period`).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "includeFuture": {
+          "description": "Whether dates after the window are kept (`include-future`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "lastPeriod": {
+          "description": "Last period relative to the anchor (`last-period`).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "periodType": {
+          "description": "Period unit (`period-type-v2`, else `period-type`), for example `year`, `quarter`,\n`month`, `week` or `day`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Role": {
+      "description": "Role of a field (`role`).",
+      "oneOf": [
+        {
+          "const": "dimension",
+          "description": "`dimension`",
+          "type": "string"
+        },
+        {
+          "const": "measure",
+          "description": "`measure`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ShapeFact": {
+      "description": "A fact about one custom shape's image, decided from its pixels and never from its name.",
+      "properties": {
+        "blank": {
+          "description": "`Some(true)`: decoded, and no pixel has an alpha above zero, so the shape draws\nnothing. `None`: the image could not be decoded (no bytes, not a PNG, or a decode\nerror). `Some(false)` is not listed: see [`Workbook::shape_facts`].",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The shape's name, as in `custom_shapes`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SheetRef": {
+      "description": "A reference to a sheet by name: a worksheet, a dashboard or a story, as the context says.",
+      "type": "string"
+    },
+    "Shelf": {
+      "description": "A shelf (rows or columns): the original text and its parse.",
+      "properties": {
+        "expr": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShelfExpr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parsed shelf, absent when the shelf is empty or does not parse (which is reported)."
+        },
+        "includeEmpty": {
+          "description": "Whether the view shows empty rows or columns along this shelf (`include-empty`, \"Show\nEmpty Rows\" or \"Show Empty Columns\").",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The shelf text exactly as written, empty for an empty shelf.",
+          "type": "string"
+        },
+        "total": {
+          "description": "Whether the view shows a grand total across this shelf's dimensions (`total`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "ShelfExpr": {
+      "description": "A parsed shelf expression. Tableau writes `a / b` for nesting, `a * b` for crossing and\n`a + b` for concatenation (side by side), with parentheses for grouping; nesting binds\ntightest and concatenation loosest. Chains of one operator are n-ary; parentheses are kept\nas structure.",
+      "oneOf": [
+        {
+          "description": "A field (a column instance, `[ds].[sum:Sales:qk]`) or a generated field such as\n`[:Measure Names]`.",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The field."
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`a + b + ...`: side by side.",
+          "properties": {
+            "kind": {
+              "const": "concat",
+              "type": "string"
+            },
+            "operands": {
+              "description": "Operands, left to right.",
+              "items": {
+                "$ref": "#/$defs/ShelfExpr"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`a * b * ...`: crossed.",
+          "properties": {
+            "kind": {
+              "const": "cross",
+              "type": "string"
+            },
+            "operands": {
+              "description": "Operands, left to right.",
+              "items": {
+                "$ref": "#/$defs/ShelfExpr"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`a / b / ...`: nested.",
+          "properties": {
+            "kind": {
+              "const": "nest",
+              "type": "string"
+            },
+            "operands": {
+              "description": "Operands, outer to inner.",
+              "items": {
+                "$ref": "#/$defs/ShelfExpr"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Sizing": {
+      "description": "The size of a dashboard, story or device layout.",
+      "properties": {
+        "explicit": {
+          "description": "Whether [`Sizing::mode`] was written (`sizing-mode`) rather than derived.",
+          "type": "boolean"
+        },
+        "maxHeight": {
+          "description": "`maxheight`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxWidth": {
+          "description": "`maxwidth`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minHeight": {
+          "description": "`minheight`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minWidth": {
+          "description": "`minwidth`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "$ref": "#/$defs/SizingMode",
+          "description": "The sizing mode: `sizing-mode` when written; otherwise `automatic` without a `<size>`\nelement, `fixed` when the minimum and maximum sizes are equal, and `range` when they\nare not."
+        },
+        "presetIndex": {
+          "description": "Preset (`preset-index`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "explicit"
+      ],
+      "type": "object"
+    },
+    "SizingMode": {
+      "description": "Sizing mode of a dashboard or device layout (`size@sizing-mode`).",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "`fixed`",
+          "type": "string"
+        },
+        {
+          "const": "automatic",
+          "description": "`automatic`",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "`range`",
+          "type": "string"
+        },
+        {
+          "const": "verticalScroll",
+          "description": "`vscroll`: fit width, scroll vertically (device layouts).",
+          "type": "string"
+        },
+        {
+          "const": "horizontalScroll",
+          "description": "`hscroll`: fit height, scroll horizontally.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Sort": {
+      "description": "A sort.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`sort:<owner>/<position>`)."
+        },
+        "kind": {
+          "$ref": "#/$defs/SortKind",
+          "description": "The sort."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The sort element."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "SortDirection": {
+      "description": "Sort direction (`direction`).",
+      "oneOf": [
+        {
+          "const": "ascending",
+          "description": "`ASC`",
+          "type": "string"
+        },
+        {
+          "const": "descending",
+          "description": "`DESC`",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SortKind": {
+      "description": "The kinds of sort.\n\nData-source-order sorts are not modelled: the sample corpus has none, so their XML form\nis not known; an unmodelled sort element is reported as unhandled.",
+      "oneOf": [
+        {
+          "description": "Sort by a field's value (`computed-sort`; `sort class='computed'` in workbooks of\nversion 10.5 and earlier).",
+          "properties": {
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direction (`direction`)."
+            },
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The sorted field (`column`)."
+            },
+            "kind": {
+              "const": "computed",
+              "type": "string"
+            },
+            "using": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sort by (`using`)."
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Manual order (`manual-sort`; `sort class='manual'` in workbooks of version 10.5 and\nearlier).",
+          "properties": {
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direction (`direction`)."
+            },
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The sorted field (`column`)."
+            },
+            "kind": {
+              "const": "manual",
+              "type": "string"
+            },
+            "members": {
+              "description": "Members in order (`dictionary/bucket`), Tableau literals.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "field",
+            "members"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Alphabetic order of the members (`alphabetic-sort`; `sort class='alphabetic'` in\nworkbooks of version 10.5 and earlier).",
+          "properties": {
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direction (`direction`)."
+            },
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The sorted field (`column`)."
+            },
+            "kind": {
+              "const": "alphabetic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The data source's order of the members, Tableau's \"Data source order\"\n(`natural-sort`; `sort class='natural'` in workbooks of version 10.5 and earlier).",
+          "properties": {
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direction (`direction`)."
+            },
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The sorted field (`column`)."
+            },
+            "kind": {
+              "const": "natural",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A sort set from the toolbar on a shelf (`shelf-sorts/shelf-sort-v2`).",
+          "properties": {
+            "direction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SortDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Direction (`direction`)."
+            },
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The sorted dimension (`dimension-to-sort`)."
+            },
+            "innermost": {
+              "description": "`is-on-innermost-dimension`.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "shelf",
+              "type": "string"
+            },
+            "shelf": {
+              "description": "Shelf (`shelf`), `rows` or `columns`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "using": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sort by (`measure-to-sort-by`)."
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SourceIdentity": {
+      "description": "Identifies the file a workbook was extracted from.",
+      "properties": {
+        "contentSha256": {
+          "description": "The content digest (`rfm_tableau::content_sha256`): independent of archive metadata, so\ntwo downloads of the same workbook have the same digest. Absent when the extractor was\nnot given it (it needs the original file, which the extractor does not read).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fileName": {
+          "description": "File name, without any directory.",
+          "type": "string"
+        },
+        "packaged": {
+          "description": "Whether the file is a packaged workbook (`.twbx`).",
+          "type": "boolean"
+        },
+        "sha256": {
+          "description": "Lowercase hexadecimal SHA-256 of the file as read (the archive, for a `.twbx`).",
+          "type": "string"
+        },
+        "twbBytes": {
+          "description": "Size in bytes of the workbook XML as stored.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fileName",
+        "packaged",
+        "twbBytes",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "SourceLocation": {
+      "description": "Where an IR node came from in its source: which document, and where in it.\n\nA source that is one document leaves [`document`](Self::document) unset; the document is\nthen the one the source's reader returns. For a workbook it is the workbook XML as returned\nby `rfm-tableau`, so for a packaged workbook the offsets refer to the `.twb` inside the\narchive, not to the archive itself. A source that is a package or a folder of many parts\nsets `document` on every location.\n\nOffsets, lines and columns refer to the document's text as its reader decodes it: UTF-8,\nwithout a byte-order mark, whatever the encoding of the file.\n\nThe location says where a construct is. What the construct is (an object, or a table and its\nfield) is the [`NodeId`](crate::NodeId) beside it, the diagnostic's\n[`node`](crate::Diagnostic::node), never a part of the location.\n\nLocations order by their fields in the order below, so the diagnostics of a source of many\ndocuments sort by document, then by position in it.",
+      "properties": {
+        "column": {
+          "description": "1-based column of `span.start`, counted in Unicode scalar values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document, for a source of many: the part's path within the source, relative, with\n`/` separators. Absent for a source that is one document.\n\nIt is an opaque name: nothing parses it. It is never a path on the machine that read the\nsource. [`DocumentPath`] refuses one that is absolute or climbs out of the source, so a\nsource's reader refuses such a part before it reports anything located in it."
+        },
+        "line": {
+          "description": "1-based line of `span.start`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the construct in the document's own structure: the format's names for its\nelements or blocks, with 1-based positions among same-named siblings, for example\n`/workbook/worksheets/worksheet[3]`. Empty for the document as a whole, and where the\ndocument has no such structure.\n\nIt holds the format's vocabulary only. A name that the author of the file gave (an\nobject, a control, a field) belongs in the node's identifier, not here.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range of the construct in the document. Empty, at the start, for the document as a\nwhole."
+        }
+      },
+      "required": [
+        "span",
+        "line",
+        "column",
+        "path"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "description": "A half-open byte range `[start, end)` in a source document.",
+      "properties": {
+        "end": {
+          "description": "Offset one past the last byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Offset of the first byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Story": {
+      "description": "A story (`<dashboard type='storyboard'>`).",
+      "properties": {
+        "datasources": {
+          "description": "Data sources the story uses directly.",
+          "items": {
+            "$ref": "#/$defs/DataSourceUse"
+          },
+          "type": "array"
+        },
+        "dependencies": {
+          "description": "Fields the story uses directly.",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "type": "array"
+        },
+        "deviceLayouts": {
+          "description": "Device layouts, in document order.",
+          "items": {
+            "$ref": "#/$defs/DeviceLayout"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`story:<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<dashboard>` element."
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": "string"
+        },
+        "points": {
+          "description": "Story points, in order.",
+          "items": {
+            "$ref": "#/$defs/StoryPoint"
+          },
+          "type": "array"
+        },
+        "sizing": {
+          "$ref": "#/$defs/Sizing",
+          "description": "Size."
+        },
+        "style": {
+          "description": "The story's style rules.",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom title (`layout-options/title`)."
+        },
+        "uuid": {
+          "description": "Sheet id (`simple-id@uuid`). Navigation buttons refer to the window id instead\n([`Window::uuid`](super::Window::uuid)).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zones": {
+          "description": "The zone tree (title, navigator and the story point area).",
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "sizing",
+        "zones",
+        "points",
+        "style"
+      ],
+      "type": "object"
+    },
+    "StoryPoint": {
+      "description": "A story point (`<story-point>`).",
+      "properties": {
+        "caption": {
+          "description": "Caption (`caption`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "capturedDeltas": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenericElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Changes captured with the story point (`capturedDeltas`): filter, parameter and zone\nstate of the shown sheet. Generic."
+        },
+        "currentDeltas": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenericElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Unsaved changes (`currentDeltas`). Generic."
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`point:<story>/<id>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<story-point>` element."
+        },
+        "pointId": {
+          "description": "Story point id (`id`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The worksheet or dashboard shown (`captured-sheet`)."
+        }
+      },
+      "required": [
+        "id",
+        "location"
+      ],
+      "type": "object"
+    },
+    "StyleEncoding": {
+      "description": "An encoding in a style rule (`<encoding>`). Generic.",
+      "properties": {
+        "attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "All attributes (`attr`, `field`, `type`, `palette`, axis range settings and so on),\nby name.",
+          "type": "object"
+        },
+        "maps": {
+          "description": "Value-to-visual maps (`map`, `map-pri`), in document order.",
+          "items": {
+            "$ref": "#/$defs/EncodingMap"
+          },
+          "type": "array"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorPalette"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A custom palette (`color-palette`)."
+        }
+      },
+      "required": [
+        "attributes"
+      ],
+      "type": "object"
+    },
+    "StyleRule": {
+      "description": "A style rule (`<style-rule element='...'>`): formatting of one element of a view, sheet,\nzone or data source.",
+      "properties": {
+        "element": {
+          "description": "The styled element (`element`), for example `cell`, `header`, `axis`, `title`, `mark`.",
+          "type": "string"
+        },
+        "encodings": {
+          "description": "Encodings (`<encoding>`): axis, color and shape settings, in document order.",
+          "items": {
+            "$ref": "#/$defs/StyleEncoding"
+          },
+          "type": "array"
+        },
+        "formats": {
+          "description": "Format settings (`<format>`), in document order.",
+          "items": {
+            "$ref": "#/$defs/Format"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element"
+      ],
+      "type": "object"
+    },
+    "StyleTheme": {
+      "description": "The style theme of a workbook (`<style-theme>`).",
+      "properties": {
+        "name": {
+          "description": "Theme name (`name`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "`value`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TableCalc": {
+      "description": "Table calculation settings (`<table-calc>`).\n\nPartitioning fields are not written by Tableau: they are the view's fields that are not\naddressing fields, which a later stage derives. Restart-every and level settings are not\nmodelled (no instance in the sample corpus); if present they are reported as unhandled\nattributes.",
+      "properties": {
+        "addressing": {
+          "description": "Addressing fields (`order@field`), in order, when [`TableCalc::ordering_type`] is\n`Field`.",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "aggregation": {
+          "description": "Aggregation (`aggregation`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "calcType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableCalcType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Quick table calculation type (`type`)."
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The nested calculation these settings apply to (`field`)."
+        },
+        "options": {
+          "$ref": "#/$defs/QuickOptions",
+          "description": "The options of a quick table calculation, as written."
+        },
+        "orderingField": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Field of a \"relative to\" or ordering setting (`ordering-field`)."
+        },
+        "orderingType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderingType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Addressing (`ordering-type`)."
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableCalcSort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom sort (`sort`)."
+        }
+      },
+      "type": "object"
+    },
+    "TableCalcSort": {
+      "description": "The custom sort of a table calculation (`<sort>`).",
+      "properties": {
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SortDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Direction (`direction`)."
+        },
+        "using": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Field sorted by (`using`)."
+        }
+      },
+      "type": "object"
+    },
+    "TableCalcType": {
+      "description": "Kind of a quick table calculation (`table-calc@type`).",
+      "oneOf": [
+        {
+          "const": "pctTotal",
+          "description": "`PctTotal`: percent of total.",
+          "type": "string"
+        },
+        {
+          "const": "cumTotal",
+          "description": "`CumTotal`: running total.",
+          "type": "string"
+        },
+        {
+          "const": "difference",
+          "description": "`Difference`",
+          "type": "string"
+        },
+        {
+          "const": "pctDiff",
+          "description": "`PctDiff`: percent difference.",
+          "type": "string"
+        },
+        {
+          "const": "pctValue",
+          "description": "`PctValue`: percent of.",
+          "type": "string"
+        },
+        {
+          "const": "rank",
+          "description": "`Rank`",
+          "type": "string"
+        },
+        {
+          "const": "pctile",
+          "description": "`Pctile`: percentile.",
+          "type": "string"
+        },
+        {
+          "const": "windowTotal",
+          "description": "`WindowTotal`: moving calculation.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextReference": {
+      "description": "A reference embedded in formatted text, between `<` and `>`.",
+      "properties": {
+        "end": {
+          "description": "Byte offset just after the `>` in [`FormattedText::plain_text`].",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "firstRun": {
+          "description": "Index of the run that holds the `<`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lastRun": {
+          "description": "Index of the run that holds the `>`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Byte offset of the `<` in [`FormattedText::plain_text`].",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target": {
+          "$ref": "#/$defs/TextReferenceTarget",
+          "description": "What is referenced."
+        }
+      },
+      "required": [
+        "target",
+        "start",
+        "end",
+        "firstRun",
+        "lastRun"
+      ],
+      "type": "object"
+    },
+    "TextReferenceTarget": {
+      "description": "The target of a [`TextReference`].",
+      "oneOf": [
+        {
+          "description": "A field or parameter: `<[ds].[sum:Sales:qk]>` or `<[Parameters].[P1]>`.",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The field."
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A placeholder Tableau fills in: `<Sheet Name>`, `<Page Name>`, `<Full Name>` and the\nlike, by name as written.",
+          "properties": {
+            "kind": {
+              "const": "placeholder",
+              "type": "string"
+            },
+            "name": {
+              "description": "The placeholder name, for example `Sheet Name`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextRun": {
+      "description": "A run of formatted text (`<run>`).",
+      "properties": {
+        "autoUrl": {
+          "description": "Whether URLs in the text become links (`auto-url`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "bold": {
+          "description": "`bold`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fontAlignment": {
+          "description": "Alignment (`fontalignment`): `0` left, `1` center, `2` right.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontColor": {
+          "description": "Color (`fontcolor`), for example `#333333`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontName": {
+          "description": "Font family (`fontname`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontSize": {
+          "description": "Font size in points (`fontsize`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hyperlink": {
+          "description": "Link target (`hyperlink`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "italic": {
+          "description": "`italic`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text, verbatim.",
+          "type": "string"
+        },
+        "underline": {
+          "description": "`underline`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "ValueRange": {
+      "description": "The range of a range parameter (`<range>`).",
+      "properties": {
+        "granularity": {
+          "description": "Step size (`granularity`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max": {
+          "description": "Maximum (`max`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "Minimum (`min`), a Tableau literal.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ViewZoom": {
+      "description": "How a window fits a sheet to the room it has (`viewpoint/zoom@type`): a dashboard window,\neach sheet to its zone; a worksheet's own tab, the view to the window. Absent: standard,\nthe sheet's own size, scrolling within its zone.",
+      "oneOf": [
+        {
+          "const": "entireView",
+          "description": "`entire-view`: the whole view squeezed into the zone.",
+          "type": "string"
+        },
+        {
+          "const": "fitWidth",
+          "description": "`fit-width`: the zone's width; taller views scroll.",
+          "type": "string"
+        },
+        {
+          "const": "fitHeight",
+          "description": "`fit-height`: the zone's height; wider views scroll.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Viewpoint": {
+      "description": "A sheet shown in a dashboard window, and how the window sizes it (`<viewpoint>`).",
+      "properties": {
+        "sheet": {
+          "$ref": "#/$defs/SheetRef",
+          "description": "The sheet (`name`)."
+        },
+        "zoom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewZoom"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The zoom (`zoom@type`); absent: standard, the sheet's own size, scrolling in its zone."
+        }
+      },
+      "required": [
+        "sheet"
+      ],
+      "type": "object"
+    },
+    "Window": {
+      "description": "A window (`<window>`): one tab of the workbook.",
+      "properties": {
+        "cards": {
+          "description": "Cards around the view (`cards/edge/strip/card`), in document order.",
+          "items": {
+            "$ref": "#/$defs/Card"
+          },
+          "type": "array"
+        },
+        "class": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WindowClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What kind of sheet it shows (`class`). Story windows have class `dashboard`, as a\nstory is a dashboard of type `storyboard` in the XML."
+        },
+        "hidden": {
+          "description": "Whether the tab is hidden (`hidden`), as for worksheets used only in dashboards.",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`window:<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<window>` element."
+        },
+        "maximized": {
+          "description": "Whether the window is maximized (`maximized`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "sheet": {
+          "$ref": "#/$defs/SheetRef",
+          "description": "The worksheet, dashboard or story shown (`name`)."
+        },
+        "tabColor": {
+          "description": "Tab color (`tab-color`), for example `#17927d`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uuid": {
+          "description": "Window id (`simple-id@uuid`), which navigation buttons refer to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "viewpoints": {
+          "description": "How a dashboard window sizes each sheet it shows (`viewpoints/viewpoint`), in document\norder; empty for other windows.",
+          "items": {
+            "$ref": "#/$defs/Viewpoint"
+          },
+          "type": "array"
+        },
+        "zoom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewZoom"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a worksheet's own tab fits the view to the window (`viewpoint/zoom@type`); absent:\nstandard, the sheet's own size. Absent for other windows."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "sheet",
+        "hidden",
+        "cards"
+      ],
+      "type": "object"
+    },
+    "WindowClass": {
+      "description": "What a window shows (`window@class`).",
+      "oneOf": [
+        {
+          "const": "worksheet",
+          "description": "`worksheet`",
+          "type": "string"
+        },
+        {
+          "const": "dashboard",
+          "description": "`dashboard`",
+          "type": "string"
+        },
+        {
+          "const": "storyboard",
+          "description": "`storyboard` (a story)",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WorkbookStyle": {
+      "description": "Workbook-level styles, palettes and preferences.",
+      "properties": {
+        "colorPalettes": {
+          "description": "Custom color palettes (`preferences/color-palette`), in document order.",
+          "items": {
+            "$ref": "#/$defs/ColorPalette"
+          },
+          "type": "array"
+        },
+        "preferences": {
+          "description": "Preferences (`preferences/preference`), in document order.",
+          "items": {
+            "$ref": "#/$defs/KeyValue"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "description": "Workbook style rules (`workbook/style/style-rule`), in document order. Default fonts\nand colors live here (for example `format attr='font-family'`).",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "theme": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StyleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Style theme (`style-theme`), for example `clean`."
+        }
+      },
+      "required": [
+        "rules",
+        "colorPalettes",
+        "preferences"
+      ],
+      "type": "object"
+    },
+    "Worksheet": {
+      "description": "A worksheet (`<worksheet>`).",
+      "properties": {
+        "aggregateMeasures": {
+          "description": "Whether measures are aggregated (`view/aggregation@value`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "annotations": {
+          "description": "Annotations, in document order.",
+          "items": {
+            "$ref": "#/$defs/Annotation"
+          },
+          "type": "array"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Caption (`layout-options/caption`)."
+        },
+        "cols": {
+          "$ref": "#/$defs/Shelf",
+          "description": "The columns shelf."
+        },
+        "customizationAxis": {
+          "description": "`panes@customization-axis`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "datasources": {
+          "description": "Data sources the sheet uses (`view/datasources`), in document order.",
+          "items": {
+            "$ref": "#/$defs/DataSourceUse"
+          },
+          "type": "array"
+        },
+        "dependencies": {
+          "description": "Fields used, per data source (`view/datasource-dependencies`), in document order.",
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "type": "array"
+        },
+        "filters": {
+          "description": "Filters (`view/filter`), in document order.",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          },
+          "type": "array"
+        },
+        "forecast": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Forecast settings (`forecast-specification`). Generic.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`ws:<name>`)."
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<worksheet>` element."
+        },
+        "mapSources": {
+          "description": "Map sources the view uses (`view/mapsources/mapsource@name`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Name (`name`).",
+          "type": "string"
+        },
+        "panes": {
+          "description": "Panes, in document order. The first pane is the default for the whole view; others\napply to one axis (a measure on rows or columns).",
+          "items": {
+            "$ref": "#/$defs/Pane"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "$ref": "#/$defs/Shelf",
+          "description": "The rows shelf."
+        },
+        "showFullRange": {
+          "description": "Fields whose full range is shown (`show-full-range/column`).",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "slices": {
+          "description": "Fields in the view's level of detail that are on no shelf (`view/slices/column`), in\ndocument order: filter fields and the like.",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "sorts": {
+          "description": "Sorts (`view/computed-sort`, `view/manual-sort`, `view/shelf-sorts`), in document\norder.",
+          "items": {
+            "$ref": "#/$defs/Sort"
+          },
+          "type": "array"
+        },
+        "style": {
+          "description": "The sheet's style rules (`table/style`), in document order.",
+          "items": {
+            "$ref": "#/$defs/StyleRule"
+          },
+          "type": "array"
+        },
+        "subtotals": {
+          "description": "Dimensions the view shows subtotals of (`subtotals/column`).",
+          "items": {
+            "$ref": "#/$defs/FieldRef"
+          },
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Custom title (`layout-options/title`)."
+        },
+        "tooltipMode": {
+          "description": "Tooltip mode (`tooltip-style@tooltip-mode`), for example `none`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uuid": {
+          "description": "Sheet id (`simple-id@uuid`). Navigation buttons refer to the window id instead\n([`Window::uuid`](super::Window::uuid)).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "name",
+        "datasources",
+        "dependencies",
+        "filters",
+        "slices",
+        "sorts",
+        "rows",
+        "cols",
+        "panes",
+        "style"
+      ],
+      "type": "object"
+    },
+    "Zone": {
+      "description": "A zone of a dashboard or story (`<zone>`).\n\nCoordinates are in Tableau's layout units: the root zone spans 0 to 100000 on each axis,\nregardless of the dashboard size in pixels.",
+      "properties": {
+        "altText": {
+          "description": "Alternative text (`alt-text`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "button": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Button"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The button of a `dashboard-object` zone."
+        },
+        "children": {
+          "description": "Child zones, in document order.",
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LayoutDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Direction of a flow container (`param` of a `layout-flow` zone)."
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field or parameter of a control or legend (`param` of `filter`, `paramctrl`,\n`color`, `size`, `shape`, `map` and `highlighter` zones). A `color` zone of a color by\nseveral fields lists them one per line; this is the first."
+        },
+        "fixedSize": {
+          "description": "Fixed size along the parent's direction (`fixed-size`), in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "flipboard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Flipboard"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The story point navigator of a `flipboard` zone. Its story points are in\n[`Story::points`]."
+        },
+        "floating": {
+          "description": "Whether the zone floats. Tableau writes no attribute for this: floating zones are the\ntop-level zones after the first (the tiled root). Zones inside containers never float.",
+          "type": "boolean"
+        },
+        "h": {
+          "description": "`h`.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hidden": {
+          "description": "Hidden by the user (`hidden-by-user`).",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "Node id (`zone:<dashboard>[/<layout>]/<zone id>`)."
+        },
+        "isFixed": {
+          "description": "Whether the zone has a fixed size (`is-fixed`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "The `<zone>` element."
+        },
+        "mode": {
+          "description": "Control mode (`mode`), for example `dropdown`, `checkdropdown`, `slider`, `radiolist`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "`name`: the worksheet shown, for a worksheet zone; the worksheet a control or legend\nbelongs to, for filter, parameter and legend zones; otherwise a label.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "options": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Other display options (`forceUpdate`, `hide-readout`, `is-centered`, `is-scaled`,\n`removable`, `show-domain`, `show-null-ctrls`, `show-apply`, `leg-item-layout`,\n`single-line`, `show-caption`, `custom-title`, `layout-strategy-id`,\n`paired-zone-id`, `pane-specification-id`), by attribute name. Generic.",
+          "type": "object"
+        },
+        "param": {
+          "description": "`param` of any other zone type, verbatim (for example the image path of a `bitmap`\nzone).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "showTitle": {
+          "description": "Whether the title is shown (`show-title`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "style": {
+          "description": "The zone's style (`zone-style/format`): borders, background, margins.",
+          "items": {
+            "$ref": "#/$defs/Format"
+          },
+          "type": "array"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Text of a `text` or `title` zone."
+        },
+        "url": {
+          "description": "URL of a `web` zone, or link of an image (`url`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "description": "Which values a filter control lists (`values`), for example `relevant` or `database`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "w": {
+          "description": "`w`.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "worksheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The worksheet shown, for worksheet zones."
+        },
+        "x": {
+          "description": "`x`.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "y": {
+          "description": "`y`.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "zoneId": {
+          "description": "Zone id (`id`).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "zoneType": {
+          "$ref": "#/$defs/ZoneType",
+          "description": "Zone type: `type-v2`, else `type`, else a worksheet when `name` is set. A zone with\nnone of these is reported and typed `Unknown(\"\")`."
+        }
+      },
+      "required": [
+        "id",
+        "location",
+        "zoneType",
+        "floating",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "ZoneType": {
+      "description": "Kind of a dashboard zone (`type-v2`, or `type` in older documents).",
+      "oneOf": [
+        {
+          "const": "worksheet",
+          "description": "A worksheet: written without a type, with the sheet in `name`.",
+          "type": "string"
+        },
+        {
+          "const": "layoutBasic",
+          "description": "`layout-basic`: the root tiled container.",
+          "type": "string"
+        },
+        {
+          "const": "layoutFlow",
+          "description": "`layout-flow`: a horizontal or vertical container.",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "`text`",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "description": "`title`",
+          "type": "string"
+        },
+        {
+          "const": "bitmap",
+          "description": "`bitmap`: an image.",
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "`empty`: a blank spacer.",
+          "type": "string"
+        },
+        {
+          "const": "web",
+          "description": "`web`: a web page.",
+          "type": "string"
+        },
+        {
+          "const": "filter",
+          "description": "`filter`: a filter control.",
+          "type": "string"
+        },
+        {
+          "const": "paramCtrl",
+          "description": "`paramctrl`: a parameter control.",
+          "type": "string"
+        },
+        {
+          "const": "color",
+          "description": "`color`: a color legend.",
+          "type": "string"
+        },
+        {
+          "const": "size",
+          "description": "`size`: a size legend.",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "`shape`: a shape legend.",
+          "type": "string"
+        },
+        {
+          "const": "map",
+          "description": "`map`: a map legend.",
+          "type": "string"
+        },
+        {
+          "const": "highlighter",
+          "description": "`highlighter`: a highlight control.",
+          "type": "string"
+        },
+        {
+          "const": "dashboardObject",
+          "description": "`dashboard-object`: a button (navigation, download, show/hide).",
+          "type": "string"
+        },
+        {
+          "const": "extension",
+          "description": "`extension`: a dashboard extension.",
+          "type": "string"
+        },
+        {
+          "const": "flipboard",
+          "description": "`flipboard`: the story points of a story.",
+          "type": "string"
+        },
+        {
+          "const": "flipboardNav",
+          "description": "`flipboard-nav`: the navigator of a story.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A Tableau workbook.",
+  "properties": {
+    "actionDatasources": {
+      "description": "Data sources that actions use (`actions/datasources`).",
+      "items": {
+        "$ref": "#/$defs/DataSourceUse"
+      },
+      "type": "array"
+    },
+    "actionDependencies": {
+      "description": "Fields that actions use (`actions/datasource-dependencies`), for example the\ncalculations behind a set action.",
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "type": "array"
+    },
+    "actions": {
+      "description": "Actions, in document order.",
+      "items": {
+        "$ref": "#/$defs/Action"
+      },
+      "type": "array"
+    },
+    "assets": {
+      "description": "Packaged files other than the workbook itself, sorted by name. Empty for a `.twb`.",
+      "items": {
+        "$ref": "#/$defs/PackagedAsset"
+      },
+      "type": "array"
+    },
+    "customShapes": {
+      "description": "Custom shape palettes referenced by the workbook (`external/shapes/shape@name`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "dashboards": {
+      "description": "Dashboards (`<dashboard>` elements other than storyboards), in document order.",
+      "items": {
+        "$ref": "#/$defs/Dashboard"
+      },
+      "type": "array"
+    },
+    "datagraph": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GenericElement"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The data graph (`<datagraph>`), which drives dynamic zone visibility; kept generically."
+    },
+    "datasources": {
+      "description": "Data sources in document order, including the `Parameters` pseudo data source (whose\ncolumns are moved to [`Workbook::parameters`]).",
+      "items": {
+        "$ref": "#/$defs/DataSource"
+      },
+      "type": "array"
+    },
+    "id": {
+      "$ref": "#/$defs/NodeId",
+      "description": "Node id, always `wb:workbook`."
+    },
+    "locale": {
+      "description": "Workbook locale (`locale`), for example `en_US`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "location": {
+      "$ref": "#/$defs/SourceLocation",
+      "description": "The root `<workbook>` element."
+    },
+    "mapSources": {
+      "description": "Map sources (`mapsources/mapsource@name`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "originalVersion": {
+      "description": "Document format version the workbook was first saved in (`original-version`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parameters": {
+      "description": "Parameters, in document order.",
+      "items": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "type": "array"
+    },
+    "shapeFacts": {
+      "description": "What the reader found in the pixels of the custom shapes that draw nothing or could\nnot be decoded, by name. A shape named in `custom_shapes` with no fact here was decoded\nand has at least one visible pixel: an absent fact means \"visible\", never \"unknown\".",
+      "items": {
+        "$ref": "#/$defs/ShapeFact"
+      },
+      "type": "array"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceIdentity",
+      "description": "Identity of the source file."
+    },
+    "sourceBuild": {
+      "description": "Build of Tableau that last saved the workbook (`source-build`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sourcePlatform": {
+      "description": "Platform that last saved the workbook (`source-platform`), for example `win`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stories": {
+      "description": "Stories (`<dashboard type='storyboard'>`), in document order.",
+      "items": {
+        "$ref": "#/$defs/Story"
+      },
+      "type": "array"
+    },
+    "style": {
+      "$ref": "#/$defs/WorkbookStyle",
+      "description": "Workbook-level styles, palettes and preferences."
+    },
+    "version": {
+      "description": "Document format version (`version`), for example `18.1`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "windows": {
+      "description": "Windows (tabs), in document order: hidden sheets, window ids and the cards around\neach worksheet.",
+      "items": {
+        "$ref": "#/$defs/Window"
+      },
+      "type": "array"
+    },
+    "worksheets": {
+      "description": "Worksheets, in document order.",
+      "items": {
+        "$ref": "#/$defs/Worksheet"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "location",
+    "source",
+    "datasources",
+    "parameters",
+    "worksheets",
+    "dashboards",
+    "stories",
+    "actions",
+    "windows",
+    "style",
+    "customShapes",
+    "mapSources",
+    "assets"
+  ],
+  "title": "Workbook",
+  "type": "object"
+}

@@ -1,0 +1,225 @@
+//! Synthetic Access template packages (`.accdt`), for tests of the Access reader and of the
+//! command line. Every name and value in them is invented.
+//!
+//! A template package is a zip archive with parts for the objects of a database.
+//! [`template_package`] builds a small package by hand; [`fixture`] rebuilds one of the
+//! packages saved by Access from synthetic databases.
+
+use std::fs;
+use std::path::Path;
+
+use serde::Deserialize;
+
+use crate::TwbxBuilder;
+
+#[derive(Deserialize)]
+struct PartSpec {
+    name: String,
+    bytes: usize,
+    #[serde(default)]
+    binary: bool,
+    encoding: Option<Encoding>,
+    bom: Option<bool>,
+    newline: Option<Newline>,
+}
+
+#[derive(Deserialize)]
+enum Encoding {
+    #[serde(rename = "utf-8")]
+    Utf8,
+    #[serde(rename = "utf-16le")]
+    Utf16Le,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Newline {
+    Crlf,
+    None,
+}
+
+/// Rebuilds the named synthetic Access package in its `parts.json` order.
+///
+/// The manifest specifies the original encoding, byte order mark and line endings for each
+/// text part. Binary resources not stored with the fixture are replaced with zero bytes of the
+/// stated length.
+///
+/// # Panics
+///
+/// Panics if the fixture does not exist or a manifest or text file cannot be read as specified.
+#[must_use]
+pub fn fixture(name: &str) -> TwbxBuilder {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures")
+        .join("access")
+        .join(name);
+    let manifest = fs::read(dir.join("parts.json"))
+        .unwrap_or_else(|error| panic!("cannot read Access fixture {name:?} manifest: {error}"));
+    let parts: Vec<PartSpec> = serde_json::from_slice(&manifest)
+        .unwrap_or_else(|error| panic!("invalid Access fixture {name:?} manifest: {error}"));
+    let mut builder = TwbxBuilder::new();
+    for part in parts {
+        let bytes = if part.binary {
+            vec![0; part.bytes]
+        } else {
+            let (Some(encoding), Some(bom), Some(newline)) =
+                (part.encoding, part.bom, part.newline)
+            else {
+                panic!(
+                    "no text format for part {:?} in Access fixture {name:?}",
+                    part.name
+                );
+            };
+            let text = fs::read_to_string(dir.join(&part.name)).unwrap_or_else(|error| {
+                panic!(
+                    "cannot read part {:?} in Access fixture {name:?}: {error}",
+                    part.name
+                )
+            });
+            restore_text(&text, encoding, bom, newline)
+        };
+        builder = builder.file(part.name, bytes);
+    }
+    builder
+}
+
+fn restore_text(text: &str, encoding: Encoding, bom: bool, newline: Newline) -> Vec<u8> {
+    let text = text.replace('\r', "");
+    let text = match newline {
+        Newline::Crlf => text.replace('\n', "\r\n"),
+        Newline::None => text,
+    };
+    match encoding {
+        Encoding::Utf8 if bom => [b"\xef\xbb\xbf", text.as_bytes()].concat(),
+        Encoding::Utf8 => text.into_bytes(),
+        Encoding::Utf16Le => {
+            let mut bytes = if bom { vec![0xff, 0xfe] } else { Vec::new() };
+            bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+            bytes
+        }
+    }
+}
+
+/// The content of `template/template.xml`, the part every template package has.
+pub const TEMPLATE_XML: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Template xmlns="http://schemas.microsoft.com/office/access/2005/04/template/start">"#,
+    "<TemplateFormat>2</TemplateFormat><RequiredAccessVersion>14</RequiredAccessVersion>",
+    "</Template>"
+);
+
+/// A small synthetic package: two tables of which one has rows, a linked table, a data macro,
+/// two queries, one form, one report, one macro and one module, with the parts Access writes
+/// around them. Returned as an archive builder (the one packaged workbooks are built with), so
+/// that a test can add or replace parts before writing it.
+#[must_use]
+pub fn template_package() -> TwbxBuilder {
+    const OBJECTS: &str = "template/database/objects";
+    let schema = |table: &str| {
+        format!(
+            concat!(
+                r#"<?xml version="1.0" encoding="UTF-8"?>"#,
+                r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" "#,
+                r#"xmlns:od="urn:schemas-microsoft-com:officedata">"#,
+                r#"<xsd:element name="{table}"/></xsd:schema>"#
+            ),
+            table = table
+        )
+    };
+    TwbxBuilder::new()
+        .file(
+            "[Content_Types].xml",
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types/>"#,
+        )
+        .file("_rels/.rels", "<Relationships/>")
+        .file("docProps/core.xml", "<coreProperties/>")
+        .file("template/template.xml", TEMPLATE_XML)
+        .file("template/_rels/template.xml.rels", "<Relationships/>")
+        .file("template/database/relationships.xml", "<dataroot/>")
+        .file("template/database/navpane.xml", "<dataroot/>")
+        .file("template/database/databaseProperties.xml", "<dataroot/>")
+        .file("template/database/vbaReferences.xml", "<dataroot/>")
+        .file("template/database/resources/Res1.thmx", vec![0_u8; 8])
+        .directory(format!("{OBJECTS}/"))
+        .file(format!("{OBJECTS}/tableShelf.xsd"), schema("Shelf"))
+        .file(format!("{OBJECTS}/tableItem.xsd"), schema("Item"))
+        .file(
+            format!("{OBJECTS}/sampleData/tableShelf.xml"),
+            "<root><dataroot><Shelf><ShelfId>1</ShelfId></Shelf></dataroot></root>",
+        )
+        .file(format!("{OBJECTS}/linkDepot.axl"), "<LinkedTable/>")
+        .file(
+            format!("{OBJECTS}/dataMacros/datamacrosShelf.axl"),
+            "<DataMacros/>",
+        )
+        .file(
+            format!("{OBJECTS}/queryItemsPerShelf.txt"),
+            "dbMemo \"SQL\" =\"SELECT Label FROM Shelf;\"\n",
+        )
+        .file(
+            format!("{OBJECTS}/queryItemsOver.txt"),
+            "dbMemo \"SQL\" =\"SELECT Title FROM Item;\"\n",
+        )
+        .file(
+            format!("{OBJECTS}/formItemDetail.txt"),
+            "Version =21\nBegin Form\nEnd\n",
+        )
+        .file(
+            format!("{OBJECTS}/reportItemsByShelf.txt"),
+            "Version =21\nBegin Report\nEnd\n",
+        )
+        .file(
+            format!("{OBJECTS}/macroShowSaved.txt"),
+            "Version =196611\nBegin\nEnd\n",
+        )
+        .file(format!("{OBJECTS}/moduleHelpers.txt"), "Option Explicit\n")
+        .file(
+            format!("{OBJECTS}/properties/formItemDetail_Metadata.xml"),
+            "<Metadata/>",
+        )
+        .file(
+            format!("{OBJECTS}/_rels/tableShelf.xsd.rels"),
+            "<Relationships/>",
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Cursor, Read as _};
+
+    use zip::ZipArchive;
+
+    use super::*;
+
+    #[test]
+    fn restores_crlf_and_the_utf8_mark_without_duplicating_carriage_returns() {
+        assert_eq!(
+            restore_text("one\r\ntwo\n", Encoding::Utf8, true, Newline::Crlf),
+            b"\xef\xbb\xbfone\r\ntwo\r\n"
+        );
+    }
+
+    #[test]
+    fn restores_little_endian_text_with_or_without_a_mark() {
+        assert_eq!(
+            restore_text("£\n", Encoding::Utf16Le, true, Newline::Crlf),
+            b"\xff\xfe\xa3\x00\r\x00\n\x00"
+        );
+        assert_eq!(
+            restore_text("£", Encoding::Utf16Le, false, Newline::None),
+            b"\xa3\x00"
+        );
+    }
+
+    #[test]
+    fn substitutes_zero_bytes_for_an_unstored_binary_resource() {
+        let mut archive = ZipArchive::new(Cursor::new(fixture("synthetic1").build())).unwrap();
+        let mut resource = Vec::new();
+        archive
+            .by_name("template/database/resources/Res1.thmx")
+            .unwrap()
+            .read_to_end(&mut resource)
+            .unwrap();
+        assert_eq!(resource, vec![0; 3428]);
+    }
+}

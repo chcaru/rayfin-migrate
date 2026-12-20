@@ -1,0 +1,352 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook for the maps spike (docs/spikes/maps.md), written by `cargo xtask maps fixture`. Every figure is invented. -->
+<workbook locale='en_US' original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Places' inline='true' name='federated.places' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.places' name='Places' table='[dbo].[Places]' type='table' />
+      </connection>
+      <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+      <column datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+      <column aggregation='Sum' datatype='integer' name='[Orders]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/places.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Country</remote-name>
+              <local-name>[Country]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Region</remote-name>
+              <local-name>[Region]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sales</remote-name>
+              <local-name>[Sales]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Orders</remote-name>
+              <local-name>[Orders]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sales by Country'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Places' name='federated.places' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.places'>
+            <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' datatype='integer' name='[Orders]' role='measure' type='quantitative' />
+            <column-instance column='[Country]' derivation='None' name='[none:Country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Orders]' derivation='Sum' name='[sum:Orders:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='0' field='[federated.places].[Longitude (generated)]' field-type='quantitative' max='-3339584.724' min='-14471533.803' projection='EPSG:3857' range-type='fixed' scope='cols' type='space' />
+            <encoding attr='space' class='0' field='[federated.places].[Latitude (generated)]' field-type='quantitative' max='9608371.510' min='-4865942.280' projection='EPSG:3857' range-type='fixed' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+              <color column='[federated.places].[sum:Orders:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.places].[Latitude (generated)]</rows>
+        <cols>[federated.places].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000011}' />
+    </worksheet>
+    <worksheet name='Sales by Region'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Places' name='federated.places' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.places'>
+            <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' datatype='integer' name='[Orders]' role='measure' type='quantitative' />
+            <column-instance column='[Country]' derivation='None' name='[none:Country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Orders]' derivation='Sum' name='[sum:Orders:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Multipolygon' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <lod column='[federated.places].[none:Region:nk]' />
+              <color column='[federated.places].[sum:Sales:qk]' />
+              <tooltip column='[federated.places].[sum:Orders:qk]' />
+              <geometry column='[federated.places].[Geometry (generated)]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.places].[Latitude (generated)]</rows>
+        <cols>[federated.places].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000012}' />
+    </worksheet>
+    <worksheet name='Sales by Country and Region'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Places' name='federated.places' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.places'>
+            <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Country]' derivation='None' name='[none:Country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane id='1' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+            </encodings>
+          </pane>
+          <pane id='0' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <lod column='[federated.places].[none:Region:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.places].[Latitude (generated)]</rows>
+        <cols>[federated.places].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000013}' />
+    </worksheet>
+    <worksheet name='Countries Filled under Regions'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Places' name='federated.places' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.places'>
+            <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Country]' derivation='None' name='[none:Country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane id='1' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+            </encodings>
+          </pane>
+          <pane id='0' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Multipolygon' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <geometry column='[federated.places].[Geometry (generated)]' />
+            </encodings>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <lod column='[federated.places].[none:Region:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.places].[Latitude (generated)]</rows>
+        <cols>[federated.places].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000014}' />
+    </worksheet>
+    <worksheet name='Regions Twice'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Places' name='federated.places' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.places'>
+            <column datatype='string' name='[Country]' role='dimension' semantic-role='[Country].[Name]' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Country]' derivation='None' name='[none:Country:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane id='1' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Region:nk]' />
+            </encodings>
+          </pane>
+          <pane id='0' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Country:nk]' />
+              <lod column='[federated.places].[none:Region:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+            </encodings>
+          </pane>
+          <pane id='2' selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.places].[none:Region:nk]' />
+              <size column='[federated.places].[sum:Sales:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.places].[Latitude (generated)]</rows>
+        <cols>[federated.places].[Longitude (generated)]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000015}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Maps'>
+      <style />
+      <size maxheight='600' maxwidth='1200' minheight='600' minwidth='1200' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' param='horz' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone h='100000' id='3' name='Sales by Country' w='50000' x='0' y='0' />
+            <zone h='100000' id='4' name='Sales by Region' w='50000' x='50000' y='0' />
+          </zone>
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000021}' />
+    </dashboard>
+    <dashboard name='Layers'>
+      <style />
+      <size maxheight='600' maxwidth='600' minheight='600' minwidth='600' />
+      <zones>
+        <zone h='33333' id='1' name='Sales by Country and Region' w='100000' x='0' y='0' />
+        <zone h='33333' id='2' name='Countries Filled under Regions' w='100000' x='0' y='33333' />
+        <zone h='33334' id='3' name='Regions Twice' w='100000' x='0' y='66666' />
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000022}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='Sales by Country'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000031}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Sales by Region'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000032}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Sales by Country and Region'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000033}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Countries Filled under Regions'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000037}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Regions Twice'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000038}' />
+    </window>
+    <window class='dashboard' name='Maps'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000034}' />
+    </window>
+    <window class='dashboard' name='Layers'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000036}' />
+    </window>
+  </windows>
+</workbook>

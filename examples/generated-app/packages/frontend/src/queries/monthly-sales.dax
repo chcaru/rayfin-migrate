@@ -1,0 +1,18 @@
+DEFINE
+    MEASURE 'Orders'[SUM(Sales)] =
+        SUM('Orders'[Sales])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Orders'[Order Date (Start of Month)],
+            'Orders'[Segment],
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [SUM(Sales)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Order Date (Start of Month)", 'Orders'[Order Date (Start of Month)],
+        "Segment", 'Orders'[Segment],
+        "SUM(Sales)", [@m1]
+    )
+ORDER BY [Order Date (Start of Month)], [Segment]

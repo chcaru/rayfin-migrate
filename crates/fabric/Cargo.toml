@@ -1,0 +1,27 @@
+[package]
+name = "rfm-fabric"
+description = "Typed, blocking client for the public Microsoft Fabric REST APIs and OneLake, and the extract staging notebook."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+rfm-model = { workspace = true }
+rfm-tableau = { workspace = true }
+# Item ages for `fabric clean --older-than`.
+jiff = { workspace = true }
+serde = { workspace = true }
+# raw_value keeps the exact text of numbers in DAX query results (see dax.rs).
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror = { workspace = true }
+ureq = { workspace = true }
+
+[dev-dependencies]
+rfm-testkit = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

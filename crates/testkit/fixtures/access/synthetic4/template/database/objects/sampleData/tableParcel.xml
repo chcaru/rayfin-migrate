@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:od="urn:schemas-microsoft-com:officedata">
+<xsd:schema>
+<xsd:element name="dataroot">
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element ref="Parcel" minOccurs="0" maxOccurs="unbounded"/>
+</xsd:sequence>
+<xsd:attribute name="generated" type="xsd:dateTime"/>
+</xsd:complexType>
+</xsd:element>
+<xsd:element name="Parcel">
+<xsd:annotation>
+<xsd:appinfo>
+<od:index index-name="CrateParcel" index-key="CrateId " primary="no" unique="no" clustered="no" order="asc"/>
+<od:index index-name="pk_parcel" index-key="ParcelId " primary="yes" unique="yes" clustered="no" order="asc"/>
+<od:tableProperty name="GUID" type="9" value="VbnQ2UFCXUCkp2QpnuiMmQ==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element name="ParcelId" minOccurs="1" od:jetType="autonumber" od:sqlSType="int" od:autoUnique="yes" od:nonNullable="yes" type="xsd:int">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="GUID" type="9" value="aN4z5YEso0eCoyUoHl+iAA==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+</xsd:element>
+<xsd:element name="CrateId" minOccurs="1" od:jetType="longinteger" od:sqlSType="int" od:nonNullable="yes" type="xsd:int">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="Required" type="1" value="1"/>
+<od:fieldProperty name="GUID" type="9" value="XlCaWAVEykCpYCbyIOmw2Q==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+</xsd:element>
+<xsd:element name="Remark" minOccurs="0" od:jetType="text" od:sqlSType="nvarchar">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="GUID" type="9" value="80wkG81R9UiU0zgQwMepLA==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+<xsd:simpleType>
+<xsd:restriction base="xsd:string">
+<xsd:maxLength value="50"/>
+</xsd:restriction>
+</xsd:simpleType>
+</xsd:element>
+</xsd:sequence>
+</xsd:complexType>
+</xsd:element>
+</xsd:schema>
+<dataroot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" generated="2000-01-01T00:00:00">
+<Parcel>
+<ParcelId>1</ParcelId>
+<CrateId>1</CrateId>
+<Remark>first</Remark>
+</Parcel>
+<Parcel>
+<ParcelId>2</ParcelId>
+<CrateId>1</CrateId>
+<Remark>second</Remark>
+</Parcel>
+<Parcel>
+<ParcelId>3</ParcelId>
+<CrateId>2</CrateId>
+<Remark>third</Remark>
+</Parcel>
+</dataroot>
+</root>

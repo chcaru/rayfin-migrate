@@ -1,0 +1,16 @@
+DEFINE
+    MEASURE 'Orders'[SUM(Sales)] =
+        SUM('Orders'[Sales])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Orders'[Region],
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [SUM(Sales)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Region", 'Orders'[Region],
+        "SUM(Sales)", [@m1]
+    )
+ORDER BY [Region]

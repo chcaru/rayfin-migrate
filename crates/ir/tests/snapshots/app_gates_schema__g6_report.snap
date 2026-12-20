@@ -1,0 +1,279 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G6Report>()"
+---
+{
+  "$defs": {
+    "Advisory": {
+      "description": "A tolerated tool message.",
+      "properties": {
+        "message": {
+          "description": "The message.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it does not fail the gate.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "G6NotEvaluable": {
+      "description": "Why a G6 step could not judge the app.",
+      "properties": {
+        "message": {
+          "description": "The runner's own words.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/G6NotEvaluableReason",
+          "description": "The reason, by name."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G6NotEvaluableReason": {
+      "description": "The reasons a G6 step is not evaluable.",
+      "oneOf": [
+        {
+          "const": "testRunnerDidNotStart",
+          "description": "The test runner could not start a worker for some test files, also when run again one at\na time: no test body ran, so nothing about the app was judged.",
+          "type": "string"
+        },
+        {
+          "const": "pageDidNotFinishDrawing",
+          "description": "A render test waited the whole of its ceiling for its page to finish drawing and the page\nhad not: on a loaded machine that is time, not a wrong drawing, so nothing about the app\nwas judged. A sheet that drew wrong or whose query failed still fails the step.",
+          "type": "string"
+        }
+      ]
+    },
+    "G6Step": {
+      "description": "One step of gate G6.",
+      "properties": {
+        "advisories": {
+          "description": "Messages known not to concern the generated code, with the reason they are tolerated\n(for example a bundle-size advisory about the template's own dependencies).",
+          "items": {
+            "$ref": "#/$defs/Advisory"
+          },
+          "type": "array"
+        },
+        "errors": {
+          "description": "Errors, one per finding, as the tool reported them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exitCode": {
+          "description": "The process exit code, when the step ran a process that exited.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G6NotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the step could not judge the app, when its outcome is not evaluable for a reason that\nis the machine's, not the app's."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the step ran and reported no error and no warning."
+        },
+        "retried": {
+          "description": "What was run again, and why: test files whose worker the runner could not start, or with\na test that ran out of time (its own time-out, or a page not drawn by its ceiling), run a\nsecond time one at a time and judged by that run.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "step": {
+          "$ref": "#/$defs/G6StepKind",
+          "description": "Which step."
+        },
+        "threw": {
+          "description": "Test files in which the app threw rather than failed an assertion, each as\n`file: message`: on import (the file failed as a whole and no test of it ran), or while\nReact rendered a component. A page that throws on load is named before what it causes.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warnings": {
+          "description": "Warnings, one per finding. A warning fails the step.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "step",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "G6StepKind": {
+      "description": "The steps of gate G6.",
+      "oneOf": [
+        {
+          "const": "typecheck",
+          "description": "The app type-checks (`npm run typecheck`).",
+          "type": "string"
+        },
+        {
+          "const": "lint",
+          "description": "The app lints (`npm run lint`).",
+          "type": "string"
+        },
+        {
+          "const": "format",
+          "description": "The generated files are formatted as the app's formatter configuration says.",
+          "type": "string"
+        },
+        {
+          "const": "test",
+          "description": "The generated tests pass (`npm test`).",
+          "type": "string"
+        },
+        {
+          "const": "build",
+          "description": "The production build succeeds (`npm run build`).",
+          "type": "string"
+        },
+        {
+          "const": "fixtureBuild",
+          "description": "The fixture build succeeds (`npm run build:fixture`).",
+          "type": "string"
+        },
+        {
+          "const": "productionBundle",
+          "description": "The production bundle holds no fixture code or data.",
+          "type": "string"
+        }
+      ]
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "LibraryLayer": {
+      "description": "The layers of the component library a sheet can land on.",
+      "oneOf": [
+        {
+          "const": "composite",
+          "description": "A composite component whose matcher fits (for example a KPI card).",
+          "type": "string"
+        },
+        {
+          "const": "grammar",
+          "description": "The chart grammar.",
+          "type": "string"
+        },
+        {
+          "const": "placeholder",
+          "description": "A visible placeholder naming what the library cannot yet express.",
+          "type": "string"
+        }
+      ]
+    },
+    "SheetLayer": {
+      "description": "A sheet and the component library layer that draws it.",
+      "properties": {
+        "component": {
+          "description": "The generated component.",
+          "type": "string"
+        },
+        "composite": {
+          "description": "The composite, when the layer is a composite (for example `KpiCard`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "grammar": {
+          "description": "The composite draws the sheet as a chart of the grammar (for example `ValueCard`): the\ngates check that chart as they check the grammar's.",
+          "type": "boolean"
+        },
+        "layer": {
+          "$ref": "#/$defs/LibraryLayer",
+          "description": "The layer."
+        },
+        "sheet": {
+          "description": "Worksheet name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sheet",
+        "component",
+        "layer"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The result of gate G6 for one generated app.\n\nThe report holds no timings and no absolute paths, so two runs over the same app produce the\nsame JSON. Messages are the tools' own, with paths relative to the app root.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every step passes; not evaluable when a step could not run (for example the\ntoolchain is missing); otherwise fail."
+    },
+    "sheets": {
+      "description": "Every sheet of the app with the library layer it landed on, in workbook order.",
+      "items": {
+        "$ref": "#/$defs/SheetLayer"
+      },
+      "type": "array"
+    },
+    "steps": {
+      "description": "The steps, in the order they ran.",
+      "items": {
+        "$ref": "#/$defs/G6Step"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "steps",
+    "sheets"
+  ],
+  "title": "G6Report",
+  "type": "object"
+}

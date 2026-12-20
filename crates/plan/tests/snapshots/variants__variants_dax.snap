@@ -1,0 +1,306 @@
+---
+source: crates/plan/tests/variants.rs
+expression: queries
+---
+-- Coarser Grain
+DEFINE
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        MIN('Shop'[Fixed Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Channel", 'Shop'[Channel],
+        "SUM(Fixed Area)", [@m1]
+    )
+ORDER BY [Area], [Channel]
+
+-- Equal Grain
+DEFINE
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        MIN('Shop'[Fixed Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Fixed Area)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Exclude Absent Dimension
+DEFINE
+    MEASURE 'Shop'[Exclude Channel (lod)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Exclude Channel)] =
+        [Exclude Channel (lod)]
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Exclude Channel)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Exclude Channel)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Exclude Filter On Excluded
+DEFINE
+    MEASURE 'Shop'[Exclude Channel (lod)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Channel]),
+            TREATAS({"Retail", "Wholesale"}, 'Shop'[Channel])
+        )
+    MEASURE 'Shop'[ATTR(Exclude Channel)] =
+        [Exclude Channel (lod)]
+    VAR __filter1 =
+        TREATAS({"Retail", "Wholesale"}, 'Shop'[Channel])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [ATTR(Exclude Channel)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Channel", 'Shop'[Channel],
+        "ATTR(Exclude Channel)", [@m1]
+    )
+ORDER BY [Area], [Channel]
+
+-- Exclude Filter On Unrelated
+DEFINE
+    MEASURE 'Shop'[Exclude Channel (lod)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Channel])
+        )
+    MEASURE 'Shop'[ATTR(Exclude Channel)] =
+        [Exclude Channel (lod)]
+    VAR __filter1 =
+        TREATAS({"Tools"}, 'Shop'[Line])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [ATTR(Exclude Channel)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Channel", 'Shop'[Channel],
+        "ATTR(Exclude Channel)", [@m1]
+    )
+ORDER BY [Area], [Channel]
+
+-- Finer Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Fixed Client)] =
+        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Fixed Client]), 'Shop'[Fixed Client])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Fixed Client)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Fixed Client)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Fixed Context Filter
+DEFINE
+    MEASURE 'Shop'[Fixed Area (lod)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Channel])
+        )
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        SUMX(SUMMARIZE('Shop', 'Shop'[Area]), [Fixed Area (lod)])
+    VAR __filter1 =
+        TREATAS({"North"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Fixed Area)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Fixed Date Dimension
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({2023, 2024}, 'Shop'[First Order (Year)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[First Order (Year)],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "First Order (Year)", 'Shop'[First Order (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [First Order (Year)]
+
+-- Fixed Filter On Fixed Dimension
+DEFINE
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        SUMX(SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Fixed Area]), 'Shop'[Fixed Area])
+    VAR __filter1 =
+        TREATAS({"North"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Fixed Area)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Fixed Without Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        SUMX(SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Fixed Area]), 'Shop'[Fixed Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Fixed Area)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Include Filter On Included
+DEFINE
+    MEASURE 'Shop'[Include Client (lod)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[AVG(Include Client)] =
+        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client]), [Include Client (lod)])
+    VAR __filter1 =
+        TREATAS({"Client A", "Client B"}, 'Shop'[Client])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Include Client)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Include Client)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Include Filter On Unrelated
+DEFINE
+    MEASURE 'Shop'[Include Client (lod)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[AVG(Include Client)] =
+        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Client]), [Include Client (lod)])
+    VAR __filter1 =
+        TREATAS({"Retail"}, 'Shop'[Channel])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Include Client)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Include Client)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Null Only Measure
+DEFINE
+    MEASURE 'Shop'[SUM(Rare Amount)] =
+        SUM('Shop'[Rare Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Rare Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Rare Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Overlapping Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Fixed Area Channel)] =
+        AVERAGEX(SUMMARIZE('Shop', 'Shop'[Channel], 'Shop'[Fixed Area Channel]), 'Shop'[Fixed Area Channel])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Line],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Fixed Area Channel)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Line", 'Shop'[Line],
+        "AVG(Fixed Area Channel)", [@m1]
+    )
+ORDER BY [Area], [Line]

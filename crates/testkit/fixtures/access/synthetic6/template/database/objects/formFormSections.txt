@@ -1,0 +1,214 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-1070148111
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =5
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x110f7687dfa4e640
+    End
+    GUID = Begin
+        0x7586ed6c542aa247a600bb5841480042
+    End
+    NameMap = Begin
+        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
+        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0000000000000000000000000c00000005000000000000000000000000000000 ,
+        0x0000
+    End
+    RecordSource ="Thing"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin FormHeader
+            Height =400
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0xefcafcd7a3989b4983d8cb1880afb3c4
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="s1"
+                    Caption ="Section 1"
+                    GUID = Begin
+                        0x931f3e8b5d5ca348a5ed0a473e69ec54
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+        Begin PageHeader
+            DisplayWhen =1
+            Height =400
+            Name ="PageHeaderSection"
+            GUID = Begin
+                0x7b749178878365419d63bc6916f90788
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="s3"
+                    Caption ="Section 3"
+                    GUID = Begin
+                        0xc8bf92c5d554ba489d1cce661e6dab1a
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x84a7ef9816234f4399de66a668d7f245
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="s0"
+                    Caption ="Section 0"
+                    GUID = Begin
+                        0x66cf530eeef2b6459b8afcb46d25bd9a
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+        Begin PageFooter
+            DisplayWhen =1
+            Height =400
+            Name ="PageFooterSection"
+            GUID = Begin
+                0xb2f10f9463932f489b811da264eb10af
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="s4"
+                    Caption ="Section 4"
+                    GUID = Begin
+                        0xc0e119b2e14dbe4bbd006fed8ec2ed54
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+        Begin FormFooter
+            Height =400
+            Name ="FormFooter"
+            GUID = Begin
+                0xf5a419a24086fd44acaa5d824367e5e7
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="s2"
+                    Caption ="Section 2"
+                    GUID = Begin
+                        0x70bd97a824077a45b3738ac973d24e76
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+    End
+End

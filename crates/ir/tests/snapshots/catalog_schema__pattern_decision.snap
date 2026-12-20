@@ -1,0 +1,156 @@
+---
+source: crates/ir/tests/catalog_schema.rs
+expression: "json_schema::<PatternDecision>()"
+---
+{
+  "$defs": {
+    "Decision": {
+      "description": "What was decided.",
+      "oneOf": [
+        {
+          "description": "Promoted into a shared component.",
+          "properties": {
+            "component": {
+              "description": "The component.",
+              "type": "string"
+            },
+            "outcome": {
+              "const": "promoted",
+              "type": "string"
+            },
+            "version": {
+              "description": "The library version that first has it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "component",
+            "version"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not worth sharing.",
+          "properties": {
+            "outcome": {
+              "const": "rejected",
+              "type": "string"
+            },
+            "reason": {
+              "description": "Why.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "reason"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Not now: proposed again when the cluster reaches `until` instances.",
+          "properties": {
+            "outcome": {
+              "const": "deferred",
+              "type": "string"
+            },
+            "until": {
+              "description": "The instance count at which to propose it again.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "outcome",
+            "until"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PatternKind": {
+      "description": "What a fingerprint describes.",
+      "oneOf": [
+        {
+          "const": "structural",
+          "description": "A worksheet's structural fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "coarse",
+          "description": "A worksheet's coarse fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "calc",
+          "description": "A calculation's template fingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "workbook",
+          "description": "A workbook's content: two entries with one are the same workbook.",
+          "type": "string"
+        },
+        {
+          "const": "dataSource",
+          "description": "A data source: connection class, relation shape and column schema, without names.",
+          "type": "string"
+        },
+        {
+          "const": "zoneGroup",
+          "description": "A sub-tree of a dashboard's tiled layout with two or more leaves, sheets by their coarse\nfingerprint.",
+          "type": "string"
+        },
+        {
+          "const": "dashboard",
+          "description": "A dashboard's layout skeleton: containers and leaf kinds.",
+          "type": "string"
+        },
+        {
+          "const": "style",
+          "description": "An image's content, or an app's palettes or font families.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A decision on a cluster of repeated implementations (architecture, section 11), kept in the\nfleet as `patterns/decisions/<kind>-<fingerprint>.yaml`. A promoted or rejected cluster is not\nproposed again; a deferred one is proposed again when it reaches `until` instances.",
+  "properties": {
+    "decision": {
+      "$ref": "#/$defs/Decision",
+      "description": "The decision."
+    },
+    "fingerprint": {
+      "description": "The fingerprint (its digest, as in the catalog).",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/PatternKind",
+      "description": "The kind of fingerprint."
+    },
+    "note": {
+      "description": "Why, for the people who read it later.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "description": "The format's version, [`DECISION_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "kind",
+    "fingerprint",
+    "decision"
+  ],
+  "title": "PatternDecision",
+  "type": "object"
+}

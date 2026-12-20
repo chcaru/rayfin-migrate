@@ -1,0 +1,29 @@
+[package]
+name = "rfm-validate"
+description = "Oracle capture harness and validation gates."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+png = { workspace = true }
+rfm-ir = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tungstenite = { workspace = true }
+ureq = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+win32job = { workspace = true }
+
+[dev-dependencies]
+rfm-testkit = { workspace = true }
+
+[lints]
+workspace = true

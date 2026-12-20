@@ -1,0 +1,50 @@
+# The eight corpus samples as one `fleet run` batch: the one manifest every comparison of the
+# samples reads, so that two people's runs judge the same files.
+#
+#   cargo xtask corpus fetch
+#   $env:RFM_CAPTURE_DIR = '<dir with <id>.json>'
+#   $env:RFM_EVIDENCE_DIR = '<dir with <id>.evidence.json>'   # else beside the captures
+#   rayfin-migrate fleet run corpus/fixture-eight.toml --out <dir> --fixture-only
+#
+# Each entry is a sample (`sample = true`): its workbook is `workbooks/<id>.twbx` beside this file,
+# its view the one `manifest.toml` names, and its capture and rendered view are read from the
+# directories above. `fleet run` refuses a sample whose capture or rendered view is not the one
+# `captures.lock.toml` pins, unless told `--capture-override` (an experiment, not the project's
+# result). Without captures, `--fixture-only` runs none of them and says so.
+
+version = 1
+
+[defaults]
+time_zones = ["UTC", "America/Los_Angeles"]
+
+[[workbook]]
+id = "lod"
+sample = true
+
+[[workbook]]
+id = "window"
+sample = true
+
+[[workbook]]
+id = "hr"
+sample = true
+
+[[workbook]]
+id = "kpi"
+sample = true
+
+[[workbook]]
+id = "drill"
+sample = true
+
+[[workbook]]
+id = "crunch"
+sample = true
+
+[[workbook]]
+id = "seattle"
+sample = true
+
+[[workbook]]
+id = "twoeras"
+sample = true

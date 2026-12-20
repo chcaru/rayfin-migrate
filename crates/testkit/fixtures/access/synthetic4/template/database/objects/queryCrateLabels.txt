@@ -1,0 +1,9 @@
+dbMemo "SQL" ="SELECT CrateId, Label\015\012FROM Crate\015\012ORDER BY Label;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0xb729e99202fb7948afa35926b7c7dbf4
+End
+Begin
+End

@@ -1,0 +1,13 @@
+// Cost against result rows: the planner's offset table calculation over a grouped result of 5000
+// rows (the customers with a key below 5000), counted so that the result is one row.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            FILTER(ALL('Scale'[Customer Key]), 'Scale'[Customer Key] < 5000),
+            "@rows", COUNTROWS('Scale'),
+            "@m1", SUM('Scale'[Amount])
+        )
+    VAR __calc = ADDCOLUMNS(__result, "@t1", [@m1] - SELECTCOLUMNS(OFFSET(-1, __result, ORDERBY('Scale'[Customer], ASC)), "@p", [@m1]))
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "t", MAXX(__calc, [@t1]))

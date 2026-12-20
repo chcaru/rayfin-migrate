@@ -1,0 +1,17 @@
+---
+source: crates/plan/tests/variants.rs
+expression: sql()
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`area` AS STRING) AS `area`,
+    CAST(`channel` AS STRING) AS `channel`,
+    CAST(`client` AS STRING) AS `client`,
+    CAST(`line` AS STRING) AS `line`,
+    CAST(year(min(`sold_on`) OVER (PARTITION BY `client`)) AS BIGINT) AS `first_order_year`,
+    CAST(sum(`amount`) OVER (PARTITION BY `area`) AS DOUBLE) AS `fixed_area`,
+    CAST(sum(`amount`) OVER (PARTITION BY `area`, `channel`) AS DOUBLE) AS `fixed_area_channel`,
+    CAST(sum(`amount`) OVER (PARTITION BY `client`) AS DOUBLE) AS `fixed_client`,
+    CAST(CASE WHEN (`amount` > 1000000L) THEN `amount` END AS DOUBLE) AS `rare_amount`
+FROM `extract`

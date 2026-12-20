@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT Label AS Name FROM Shelf UNION ALL SELECT Title FROM Item;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

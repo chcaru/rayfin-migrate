@@ -1,0 +1,3271 @@
+---
+source: crates/plan/tests/view.rs
+expression: shape()
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.shop",
+      "tables": [
+        {
+          "name": "Shop",
+          "sourceTable": "extract",
+          "deltaTable": "extract_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.shop/Amount"
+              ]
+            },
+            {
+              "name": "Area",
+              "deltaName": "area",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "area"
+              },
+              "represents": [
+                "fld:federated.shop/Area",
+                "inst:Coarse Pane/federated.shop/none:Area:nk",
+                "inst:Grains With Calc/federated.shop/none:Area:nk",
+                "inst:Measure Names Filter Left Behind/federated.shop/none:Area:nk",
+                "inst:Measure Values Beside A Tooltip/federated.shop/none:Area:nk",
+                "inst:Measure Values Hostile/federated.shop/none:Area:nk",
+                "inst:Measure Values Member On A Card/federated.shop/none:Area:nk",
+                "inst:Measure Values One Member/federated.shop/none:Area:nk",
+                "inst:Measures Side By Side/federated.shop/none:Area:nk",
+                "inst:Row Count/federated.shop/none:Area:nk",
+                "inst:Same Grain Panes/federated.shop/none:Area:nk",
+                "inst:Two Grains/federated.shop/none:Area:nk"
+              ]
+            },
+            {
+              "name": "Channel",
+              "deltaName": "channel",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "channel"
+              },
+              "represents": [
+                "fld:federated.shop/Channel",
+                "inst:Grains With Calc/federated.shop/none:Channel:nk",
+                "inst:Same Grain Panes/federated.shop/none:Channel:nk",
+                "inst:Two Grains/federated.shop/none:Channel:nk"
+              ]
+            },
+            {
+              "name": "1 (constant)",
+              "deltaName": "c_1_constant",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Odd \"Value\" ]] 'q'",
+              "deltaName": "odd_value_q",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "binary",
+                    "op": "mul",
+                    "left": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "amount"
+                      }
+                    },
+                    "right": {
+                      "valueType": "integer",
+                      "nullable": false,
+                      "node": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Calc_Odd"
+              ]
+            },
+            {
+              "name": "Sold On (Hour)",
+              "deltaName": "sold_on_hour",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "datePart",
+                      "part": "hour"
+                    },
+                    "args": [
+                      {
+                        "valueType": "dateTime",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "sold_on"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Sold On",
+                "inst:Every Hour/federated.shop/hr:Sold On:ok"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Coarse Pane",
+      "name": "Coarse Pane",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Coarse Pane/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Coarse Pane/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "measures": [
+              "SUM(Amount)"
+            ],
+            "panes": [
+              2
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "AVG(Amount)"
+            ],
+            "panes": [
+              1
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Coarse Pane/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Coarse Pane/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Coarse Pane/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "ws:Coarse Pane",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [SUM(Amount)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2]\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Shop'[Area],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"AVG(Amount)\", [@m1],\n        \"SUM(Amount)\", [@m2],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Coarse Pane/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Coarse Pane/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Coarse Pane/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "ws:Coarse Pane",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Every Hour",
+      "name": "Every Hour",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Hour)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Every Hour/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "fullRanges": [
+          {
+            "column": {
+              "table": "Shop",
+              "column": "Sold On (Hour)"
+            },
+            "first": 0,
+            "last": 23
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Hour)",
+            "instance": "inst:Every Hour/federated.shop/hr:Sold On:ok",
+            "oracleField": "[federated.shop].[hr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Hour)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Every Hour/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Hour)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __complete =\n        COUNTROWS(__result) = COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, \"@v\", 'Shop'[Sold On (Hour)])))\n            && COUNTROWS(FILTER(DISTINCT(SELECTCOLUMNS(__result, \"@v\", 'Shop'[Sold On (Hour)])), [@v] >= 0 && [@v] <= 23)) = 24\n    VAR __guarded =\n        FILTER(\n            __result,\n            IF(__complete, TRUE(), ERROR(\"the view shows missing values, and its full range adds rows that this query does not reproduce\"))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __guarded,\n        \"Sold On (Hour)\", 'Shop'[Sold On (Hour)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Sold On (Hour)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Hour)",
+                "instance": "inst:Every Hour/federated.shop/hr:Sold On:ok",
+                "oracleField": "[federated.shop].[hr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Hour)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Every Hour/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "guards": [
+        {
+          "kind": "fullRange",
+          "subject": "Shop[Sold On (Hour)]",
+          "message": "the view shows missing values, and its full range adds rows that this query does not reproduce"
+        }
+      ]
+    },
+    {
+      "worksheet": "ws:Grains With Calc",
+      "name": "Grains With Calc",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "lods": [
+          {
+            "name": "% of Total SUM(Amount) (total)",
+            "calc": "inst:Grains With Calc/federated.shop/pcto:sum:Amount:qk",
+            "kind": "exclude",
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Grains With Calc/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Grains With Calc/federated.shop/pcto:sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Shop",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "lod",
+                        "name": "% of Total SUM(Amount) (total)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "% of Total SUM(Amount)"
+            ],
+            "panes": [
+              2
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "measures": [
+              "AVG(Amount)"
+            ],
+            "panes": [
+              1
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Grains With Calc/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Grains With Calc/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Grains With Calc/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Grains With Calc/federated.shop/pcto:sum:Amount:qk",
+            "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "% of Total SUM(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "ws:Grains With Calc",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[% of Total SUM(Amount)] =\n        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [% of Total SUM(Amount)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2]\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", 'Shop'[Channel],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"Channel\", [@g2],\n        \"AVG(Amount)\", [@m1],\n        \"% of Total SUM(Amount)\", [@m2],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Grains With Calc/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Grains With Calc/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Grains With Calc/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "% of Total SUM(Amount)",
+                "instance": "inst:Grains With Calc/federated.shop/pcto:sum:Amount:qk",
+                "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "% of Total SUM(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "ws:Grains With Calc",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Map Coordinates",
+      "name": "Map Coordinates",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0107",
+          "construct": "generated:GeneratedLatitude",
+          "node": "inst:Map Coordinates/federated.shop/Latitude (generated)",
+          "message": "[Latitude (generated)] is a coordinate Tableau geocodes from its own geographic database; it is not in the data, so it is not reproduced"
+        },
+        {
+          "code": "PLN0107",
+          "construct": "generated:GeneratedLongitude",
+          "node": "inst:Map Coordinates/federated.shop/Longitude (generated)",
+          "message": "[Longitude (generated)] is a coordinate Tableau geocodes from its own geographic database; it is not in the data, so it is not reproduced"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Latitude (generated)",
+            "caption": "Latitude (generated)",
+            "instance": "[Latitude (generated)]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Longitude (generated)",
+            "caption": "Longitude (generated)",
+            "instance": "[Longitude (generated)]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "lod"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "color"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Names Filter Left Behind",
+      "name": "Measure Names Filter Left Behind",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Names Filter Left Behind/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values Beside A Table Calc",
+      "name": "Measure Values Beside A Table Calc",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0102",
+          "construct": "measureValues",
+          "node": "inst:Measure Values Beside A Table Calc/federated.shop/pcto:sum:Calc_Odd:qk",
+          "message": "a table calculation beside Measure Values: whether it addresses Measure Names is not established"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Odd",
+            "caption": "Odd \"Value\" ]] 'q'",
+            "kind": "calculated",
+            "formula": "[Amount] * 2",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount"
+            ],
+            "column": {
+              "table": "Shop",
+              "column": "Odd \"Value\" ]] 'q'"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Measure Values Beside A Table Calc/1",
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values Beside A Table Calc"
+            },
+            "stage": "dimensionFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"[federated.shop].[sum:Amount:qk]\"",
+                "\"[federated.shop].[avg:Amount:qk]\""
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Multiple Values",
+            "caption": "Multiple Values",
+            "instance": "[Multiple Values]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "color"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "tooltip"
+            },
+            "field": "fld:federated.shop/Calc_Odd",
+            "caption": "Odd \"Value\" ]] 'q'",
+            "instance": "[pcto:sum:Calc_Odd:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside A Table Calc/1"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside A Table Calc/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside A Table Calc/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values Beside A Tooltip",
+      "name": "Measure Values Beside A Tooltip",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Odd \"Value\" ]] 'q')",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Calc_Odd:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Odd \"Value\" ]] 'q'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Odd \"Value\" ]] 'q')",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Calc_Odd:qk",
+            "oracleField": "[federated.shop].[sum:Calc_Odd:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Odd \"Value\" ]] 'q')"
+            }
+          },
+          {
+            "name": "Measure Names",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/:Measure Names",
+            "oracleField": "[federated.shop].[:Measure Names]",
+            "valueType": "string",
+            "source": {
+              "kind": "measureNames"
+            }
+          },
+          {
+            "name": "Measure Values",
+            "instance": "inst:Measure Values Beside A Tooltip/federated.shop/Multiple Values",
+            "oracleField": "[federated.shop].[Multiple Values]",
+            "valueType": "real",
+            "source": {
+              "kind": "measureValues",
+              "members": [
+                {
+                  "name": "[federated.shop].[sum:Amount:qk]",
+                  "label": "SUM(Amount)",
+                  "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Amount)"
+                  }
+                },
+                {
+                  "name": "[federated.shop].[avg:Amount:qk]",
+                  "label": "AVG(Amount)",
+                  "instance": "inst:Measure Values Beside A Tooltip/federated.shop/avg:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "AVG(Amount)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Odd \"Value\" ]]]] 'q')] =\n        SUM('Shop'[Odd \"Value\" ]]]] 'q'])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)],\n            \"@m2\", [SUM(Amount)],\n            \"@m3\", [SUM(Odd \"Value\" ]]]] 'q')]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"SUM(Odd \"\"Value\"\" ]] 'q')\", [@m3],\n            \"Measure Names\", \"[federated.shop].[sum:Amount:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"SUM(Odd \"\"Value\"\" ]] 'q')\", [@m3],\n            \"Measure Names\", \"[federated.shop].[avg:Amount:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Area], [Measure Names]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Values Beside A Tooltip/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Odd \"Value\" ]] 'q')",
+                "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Calc_Odd:qk",
+                "oracleField": "[federated.shop].[sum:Calc_Odd:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Odd \"Value\" ]] 'q')"
+                }
+              },
+              {
+                "name": "Measure Names",
+                "instance": "inst:Measure Values Beside A Tooltip/federated.shop/:Measure Names",
+                "oracleField": "[federated.shop].[:Measure Names]",
+                "valueType": "string",
+                "source": {
+                  "kind": "measureNames"
+                }
+              },
+              {
+                "name": "Measure Values",
+                "instance": "inst:Measure Values Beside A Tooltip/federated.shop/Multiple Values",
+                "oracleField": "[federated.shop].[Multiple Values]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measureValues",
+                  "members": [
+                    {
+                      "name": "[federated.shop].[sum:Amount:qk]",
+                      "label": "SUM(Amount)",
+                      "instance": "inst:Measure Values Beside A Tooltip/federated.shop/sum:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Amount)"
+                      }
+                    },
+                    {
+                      "name": "[federated.shop].[avg:Amount:qk]",
+                      "label": "AVG(Amount)",
+                      "instance": "inst:Measure Values Beside A Tooltip/federated.shop/avg:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "AVG(Amount)"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values Beside An Axis",
+      "name": "Measure Values Beside An Axis",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0102",
+          "construct": "measureNames",
+          "node": "fld:federated.shop/:Measure Names",
+          "message": "Measure Names or Measure Values is used as a value (in a filter or a calculation) outside a view that unpivots the measures, which is not planned"
+        },
+        {
+          "code": "PLN0102",
+          "construct": "measureValues",
+          "node": "inst:Measure Values Beside An Axis/federated.shop/sum:Calc_Odd:qk",
+          "message": "a measure that is not a member of Measure Values is on the view with it, other than on the marks cards of a view of one layer at one grain"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Odd",
+            "caption": "Odd \"Value\" ]] 'q'",
+            "kind": "calculated",
+            "formula": "[Amount] * 2",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount"
+            ],
+            "column": {
+              "table": "Shop",
+              "column": "Odd \"Value\" ]] 'q'"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Measure Values Beside An Axis/1",
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values Beside An Axis"
+            },
+            "stage": "dimensionFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"[federated.shop].[sum:Amount:qk]\"",
+                "\"[federated.shop].[avg:Amount:qk]\""
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Multiple Values",
+            "caption": "Multiple Values",
+            "instance": "[Multiple Values]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Calc_Odd",
+            "caption": "Odd \"Value\" ]] 'q'",
+            "instance": "[sum:Calc_Odd:qk]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "color"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside An Axis/1"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside An Axis/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Measure Values Beside An Axis/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values Hostile",
+      "name": "Measure Values Hostile",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Values Hostile/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Odd \"Value\" ]] 'q')",
+            "instance": "inst:Measure Values Hostile/federated.shop/sum:Calc_Odd:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Odd \"Value\" ]] 'q'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Values Hostile/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Measure Names",
+            "instance": "inst:Measure Values Hostile/federated.shop/:Measure Names",
+            "oracleField": "[federated.shop].[:Measure Names]",
+            "valueType": "string",
+            "source": {
+              "kind": "measureNames"
+            }
+          },
+          {
+            "name": "Measure Values",
+            "instance": "inst:Measure Values Hostile/federated.shop/Multiple Values",
+            "oracleField": "[federated.shop].[Multiple Values]",
+            "valueType": "real",
+            "source": {
+              "kind": "measureValues",
+              "members": [
+                {
+                  "name": "[federated.shop].[sum:Calc_Odd:qk]",
+                  "label": "SUM(Odd \"Value\" ]] 'q')",
+                  "instance": "inst:Measure Values Hostile/federated.shop/sum:Calc_Odd:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Odd \"Value\" ]] 'q')"
+                  }
+                },
+                {
+                  "name": "[federated.shop].[sum:Amount:qk]",
+                  "label": "SUM(Amount)",
+                  "instance": "inst:Measure Values Hostile/federated.shop/sum:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Amount)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Odd \"Value\" ]]]] 'q')] =\n        SUM('Shop'[Odd \"Value\" ]]]] 'q'])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m2\", [SUM(Odd \"Value\" ]]]] 'q')]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"Measure Names\", \"[federated.shop].[sum:Calc_Odd:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"Measure Names\", \"[federated.shop].[sum:Amount:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Area], [Measure Names]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Values Hostile/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Measure Names",
+                "instance": "inst:Measure Values Hostile/federated.shop/:Measure Names",
+                "oracleField": "[federated.shop].[:Measure Names]",
+                "valueType": "string",
+                "source": {
+                  "kind": "measureNames"
+                }
+              },
+              {
+                "name": "Measure Values",
+                "instance": "inst:Measure Values Hostile/federated.shop/Multiple Values",
+                "oracleField": "[federated.shop].[Multiple Values]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measureValues",
+                  "members": [
+                    {
+                      "name": "[federated.shop].[sum:Calc_Odd:qk]",
+                      "label": "SUM(Odd \"Value\" ]] 'q')",
+                      "instance": "inst:Measure Values Hostile/federated.shop/sum:Calc_Odd:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Odd \"Value\" ]] 'q')"
+                      }
+                    },
+                    {
+                      "name": "[federated.shop].[sum:Amount:qk]",
+                      "label": "SUM(Amount)",
+                      "instance": "inst:Measure Values Hostile/federated.shop/sum:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Amount)"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values Member On A Card",
+      "name": "Measure Values Member On A Card",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "Measure Names",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/:Measure Names",
+            "oracleField": "[federated.shop].[:Measure Names]",
+            "valueType": "string",
+            "source": {
+              "kind": "measureNames"
+            }
+          },
+          {
+            "name": "Measure Values",
+            "instance": "inst:Measure Values Member On A Card/federated.shop/Multiple Values",
+            "oracleField": "[federated.shop].[Multiple Values]",
+            "valueType": "real",
+            "source": {
+              "kind": "measureValues",
+              "members": [
+                {
+                  "name": "[federated.shop].[sum:Amount:qk]",
+                  "label": "SUM(Amount)",
+                  "instance": "inst:Measure Values Member On A Card/federated.shop/sum:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Amount)"
+                  }
+                },
+                {
+                  "name": "[federated.shop].[avg:Amount:qk]",
+                  "label": "AVG(Amount)",
+                  "instance": "inst:Measure Values Member On A Card/federated.shop/avg:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "AVG(Amount)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)],\n            \"@m2\", [SUM(Amount)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"AVG(Amount)\", [@m1],\n            \"Measure Names\", \"[federated.shop].[sum:Amount:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"AVG(Amount)\", [@m1],\n            \"Measure Names\", \"[federated.shop].[avg:Amount:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Area], [Measure Names]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Values Member On A Card/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Measure Values Member On A Card/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "Measure Names",
+                "instance": "inst:Measure Values Member On A Card/federated.shop/:Measure Names",
+                "oracleField": "[federated.shop].[:Measure Names]",
+                "valueType": "string",
+                "source": {
+                  "kind": "measureNames"
+                }
+              },
+              {
+                "name": "Measure Values",
+                "instance": "inst:Measure Values Member On A Card/federated.shop/Multiple Values",
+                "oracleField": "[federated.shop].[Multiple Values]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measureValues",
+                  "members": [
+                    {
+                      "name": "[federated.shop].[sum:Amount:qk]",
+                      "label": "SUM(Amount)",
+                      "instance": "inst:Measure Values Member On A Card/federated.shop/sum:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Amount)"
+                      }
+                    },
+                    {
+                      "name": "[federated.shop].[avg:Amount:qk]",
+                      "label": "AVG(Amount)",
+                      "instance": "inst:Measure Values Member On A Card/federated.shop/avg:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "AVG(Amount)"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measure Values One Member",
+      "name": "Measure Values One Member",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Values One Member/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Values One Member/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Measure Names",
+            "instance": "inst:Measure Values One Member/federated.shop/:Measure Names",
+            "oracleField": "[federated.shop].[:Measure Names]",
+            "valueType": "string",
+            "source": {
+              "kind": "measureNames"
+            }
+          },
+          {
+            "name": "Measure Values",
+            "instance": "inst:Measure Values One Member/federated.shop/Multiple Values",
+            "oracleField": "[federated.shop].[Multiple Values]",
+            "valueType": "real",
+            "source": {
+              "kind": "measureValues",
+              "members": [
+                {
+                  "name": "[federated.shop].[sum:Amount:qk]",
+                  "label": "SUM(Amount)",
+                  "instance": "inst:Measure Values One Member/federated.shop/sum:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Amount)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Measure Names\", \"[federated.shop].[sum:Amount:qk]\",\n        \"Measure Values\", [@m1]\n    )\nORDER BY [Area], [Measure Names]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Values One Member/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Measure Names",
+                "instance": "inst:Measure Values One Member/federated.shop/:Measure Names",
+                "oracleField": "[federated.shop].[:Measure Names]",
+                "valueType": "string",
+                "source": {
+                  "kind": "measureNames"
+                }
+              },
+              {
+                "name": "Measure Values",
+                "instance": "inst:Measure Values One Member/federated.shop/Multiple Values",
+                "oracleField": "[federated.shop].[Multiple Values]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measureValues",
+                  "members": [
+                    {
+                      "name": "[federated.shop].[sum:Amount:qk]",
+                      "label": "SUM(Amount)",
+                      "instance": "inst:Measure Values One Member/federated.shop/sum:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Amount)"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Measures Side By Side",
+      "name": "Measures Side By Side",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Measures Side By Side/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measures Side By Side/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measures Side By Side/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Measure Names",
+            "instance": "inst:Measures Side By Side/federated.shop/:Measure Names",
+            "oracleField": "[federated.shop].[:Measure Names]",
+            "valueType": "string",
+            "source": {
+              "kind": "measureNames"
+            }
+          },
+          {
+            "name": "Measure Values",
+            "instance": "inst:Measures Side By Side/federated.shop/Multiple Values",
+            "oracleField": "[federated.shop].[Multiple Values]",
+            "valueType": "real",
+            "source": {
+              "kind": "measureValues",
+              "members": [
+                {
+                  "name": "[federated.shop].[sum:Amount:qk]",
+                  "label": "SUM(Amount)",
+                  "instance": "inst:Measures Side By Side/federated.shop/sum:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "SUM(Amount)"
+                  }
+                },
+                {
+                  "name": "[federated.shop].[avg:Amount:qk]",
+                  "label": "AVG(Amount)",
+                  "instance": "inst:Measures Side By Side/federated.shop/avg:Amount:qk",
+                  "source": {
+                    "kind": "measure",
+                    "name": "AVG(Amount)"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)],\n            \"@m2\", [SUM(Amount)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"Measure Names\", \"[federated.shop].[sum:Amount:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Area\", 'Shop'[Area],\n            \"Measure Names\", \"[federated.shop].[avg:Amount:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Area], [Measure Names]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measures Side By Side/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Measure Names",
+                "instance": "inst:Measures Side By Side/federated.shop/:Measure Names",
+                "oracleField": "[federated.shop].[:Measure Names]",
+                "valueType": "string",
+                "source": {
+                  "kind": "measureNames"
+                }
+              },
+              {
+                "name": "Measure Values",
+                "instance": "inst:Measures Side By Side/federated.shop/Multiple Values",
+                "oracleField": "[federated.shop].[Multiple Values]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measureValues",
+                  "members": [
+                    {
+                      "name": "[federated.shop].[sum:Amount:qk]",
+                      "label": "SUM(Amount)",
+                      "instance": "inst:Measures Side By Side/federated.shop/sum:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "SUM(Amount)"
+                      }
+                    },
+                    {
+                      "name": "[federated.shop].[avg:Amount:qk]",
+                      "label": "AVG(Amount)",
+                      "instance": "inst:Measures Side By Side/federated.shop/avg:Amount:qk",
+                      "source": {
+                        "kind": "measure",
+                        "name": "AVG(Amount)"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Names Without Values",
+      "name": "Names Without Values",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0102",
+          "construct": "measureNames",
+          "node": "fld:federated.shop/:Measure Names",
+          "message": "Measure Names or Measure Values is used as a value (in a filter or a calculation) outside a view that unpivots the measures, which is not planned"
+        },
+        {
+          "code": "PLN0102",
+          "construct": "measureNames",
+          "node": "inst:Names Without Values/federated.shop/:Measure Names",
+          "message": "Measure Names is on the view without Measure Values, other than on the marks cards of a view whose layers each draw one axis measure"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Names Without Values/1",
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Names Without Values"
+            },
+            "stage": "dimensionFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"[federated.shop].[sum:Amount:qk]\"",
+                "\"[federated.shop].[avg:Amount:qk]\""
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Names Without Values/1"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Names Without Values/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Names Without Values/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Row Count",
+      "name": "Row Count",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "COUNT(Orders)",
+            "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "count",
+                "arg": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "1 (constant)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Row Count/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "COUNT(Orders)",
+            "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+            "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "COUNT(Orders)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[COUNT(Orders)] =\n        COALESCE(COUNTA('Shop'[1 (constant)]), 0)\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [COUNT(Orders)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"COUNT(Orders)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Row Count/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "COUNT(Orders)",
+                "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+                "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "COUNT(Orders)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Same Grain Panes",
+      "name": "Same Grain Panes",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Same Grain Panes/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Same Grain Panes/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)],\n            \"@m2\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"Channel\", 'Shop'[Channel],\n        \"AVG(Amount)\", [@m1],\n        \"SUM(Amount)\", [@m2]\n    )\nORDER BY [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Same Grain Panes/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Same Grain Panes/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Same Grain Panes/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Two Grains",
+      "name": "Two Grains",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "measures": [
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Two Grains/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Two Grains/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Amount)"
+            ],
+            "panes": [
+              2
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "measures": [
+              "AVG(Amount)"
+            ],
+            "panes": [
+              1
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Two Grains/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Two Grains/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Two Grains/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Two Grains/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "ws:Two Grains",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [SUM(Amount)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [AVG(Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2]\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", 'Shop'[Channel],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"Channel\", [@g2],\n        \"AVG(Amount)\", [@m1],\n        \"SUM(Amount)\", [@m2],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Two Grains/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Two Grains/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Two Grains/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Two Grains/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "ws:Two Grains",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "dashboard": "db:Board",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "COUNT(Orders)",
+            "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "aggregate",
+                "function": "count",
+                "arg": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "1 (constant)"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "SUM(Amount)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "measures": [
+              "COUNT(Orders)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "measures": [
+              "SUM(Amount)",
+              "AVG(Amount)"
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Same Grain Panes/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "COUNT(Orders)",
+            "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+            "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "COUNT(Orders)"
+            }
+          },
+          {
+            "name": "AVG(Amount)",
+            "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+            "oracleField": "[federated.shop].[avg:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "db:Board",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "members": [
+        {
+          "worksheet": "ws:Measure Names Filter Left Behind",
+          "grain": 1,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "SUM(Amount)",
+              "fused": "SUM(Amount)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Row Count",
+          "grain": 2,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "COUNT(Orders)",
+              "fused": "COUNT(Orders)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Same Grain Panes",
+          "grain": 3,
+          "columns": [
+            {
+              "member": "Area",
+              "fused": "Area"
+            },
+            {
+              "member": "Channel",
+              "fused": "Channel"
+            },
+            {
+              "member": "AVG(Amount)",
+              "fused": "AVG(Amount)"
+            },
+            {
+              "member": "SUM(Amount)",
+              "fused": "SUM(Amount)"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "always",
+        "variants": [
+          {
+            "status": "fused",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[COUNT(Orders)] =\n        COALESCE(COUNTA('Shop'[1 (constant)]), 0)\n    MEASURE 'Shop'[AVG(Amount)] =\n        AVERAGE('Shop'[Amount])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [COUNT(Orders)]\n        )\n    VAR __grain3 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m3\", [AVG(Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", 'Shop'[Channel],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", [@m3]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"Channel\", [@g2],\n        \"SUM(Amount)\", [@m1],\n        \"COUNT(Orders)\", [@m2],\n        \"AVG(Amount)\", [@m3],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Measure Names Filter Left Behind/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Same Grain Panes/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Measure Names Filter Left Behind/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "COUNT(Orders)",
+                "instance": "inst:Row Count/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+                "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "COUNT(Orders)"
+                }
+              },
+              {
+                "name": "AVG(Amount)",
+                "instance": "inst:Same Grain Panes/federated.shop/avg:Amount:qk",
+                "oracleField": "[federated.shop].[avg:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "db:Board",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ],
+            "members": [
+              {
+                "worksheet": "ws:Measure Names Filter Left Behind",
+                "grain": 1,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "SUM(Amount)",
+                    "fused": "SUM(Amount)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Row Count",
+                "grain": 2,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "COUNT(Orders)",
+                    "fused": "COUNT(Orders)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Same Grain Panes",
+                "grain": 3,
+                "columns": [
+                  {
+                    "member": "Area",
+                    "fused": "Area"
+                  },
+                  {
+                    "member": "Channel",
+                    "fused": "Channel"
+                  },
+                  {
+                    "member": "AVG(Amount)",
+                    "fused": "AVG(Amount)"
+                  },
+                  {
+                    "member": "SUM(Amount)",
+                    "fused": "SUM(Amount)"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "fused",
+              "fused": "fused-1"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Coarse Pane"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Grains With Calc"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values Beside A Tooltip"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values Hostile"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values Member On A Card"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Measure Values One Member"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Measures Side By Side"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Two Grains"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Every Hour",
+              "mayRaise": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

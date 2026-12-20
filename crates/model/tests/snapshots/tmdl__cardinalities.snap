@@ -1,0 +1,20 @@
+---
+source: crates/model/tests/tmdl.rs
+expression: relationships.content
+---
+relationship 1ff12278-033b-83d6-a7cc-79ff3fab5620
+	crossFilteringBehavior: oneDirection
+	fromColumn: 'Order Lines'.product_id
+	toColumn: 'Product''s "Catalog"'.product_id
+
+relationship 4e7d91fb-d989-8e78-8b30-b7b87b601361
+	fromCardinality: one
+	crossFilteringBehavior: oneDirection
+	fromColumn: Notes.line_id
+	toColumn: 'Order Lines'.line_id
+
+relationship 40f24708-9df5-8857-a12f-81c5da5db839
+	toCardinality: many
+	crossFilteringBehavior: oneDirection
+	fromColumn: Tags.product_id
+	toColumn: 'Product''s "Catalog"'.product_id

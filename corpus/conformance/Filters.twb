@@ -1,0 +1,545 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Filters' inline='true' name='federated.filters' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='conformance' name='textscan.filters'>
+            <connection class='textscan' directory='Data/conformance' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.filters' name='filters.csv' table='[filters#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='string' name='Client' ordinal='0' />
+            <column datatype='string' name='Region' ordinal='1' />
+            <column datatype='integer' name='Amount' ordinal='2' />
+            <column datatype='date' name='D' ordinal='3' />
+          </columns>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[filters.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Client</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Client]</local-name>
+            <parent-name>[filters.csv]</parent-name>
+            <remote-alias>Client</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Region</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Region]</local-name>
+            <parent-name>[filters.csv]</parent-name>
+            <remote-alias>Region</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Amount</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Amount]</local-name>
+            <parent-name>[filters.csv]</parent-name>
+            <remote-alias>Amount</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>D</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[D]</local-name>
+            <parent-name>[filters.csv]</parent-name>
+            <remote-alias>D</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='string' name='[Client]' role='dimension' type='nominal' />
+      <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/filters.hyper' default-settings='yes' schema='Extract' tablename='Extract' update-time='01/01/2026 12:00:00 AM'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Client</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Client]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Client</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Region</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Region]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Region</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Amount</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>D</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[D]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>D</remote-alias>
+              <ordinal>3</ordinal>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Top 3'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Client]' role='dimension' type='nominal' />
+            <column-instance column='[Client]' derivation='None' name='[none:Client:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.filters].[none:Client:nk]'>
+            <groupfilter count='3' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+              <groupfilter direction='DESC' expression='SUM([Amount])' function='order' user:ui-marker='order'>
+                <groupfilter function='level-members' level='[none:Client:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.filters].[none:Client:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:Client:nk]</rows>
+        <cols>[federated.filters].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Top 3 in a context'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Client]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Client]' derivation='None' name='[none:Client:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.filters].[none:Region:nk]' context='true'>
+            <groupfilter function='member' level='[none:Region:nk]' member='&quot;North&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.filters].[none:Client:nk]'>
+            <groupfilter count='3' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+              <groupfilter direction='DESC' expression='SUM([Amount])' function='order' user:ui-marker='order'>
+                <groupfilter function='level-members' level='[none:Client:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.filters].[none:Region:nk]</column>
+            <column>[federated.filters].[none:Client:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:Client:nk]</rows>
+        <cols>[federated.filters].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Top 3 then a dimension filter'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Client]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Client]' derivation='None' name='[none:Client:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.filters].[none:Region:nk]'>
+            <groupfilter function='member' level='[none:Region:nk]' member='&quot;North&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.filters].[none:Client:nk]'>
+            <groupfilter count='3' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+              <groupfilter direction='DESC' expression='SUM([Amount])' function='order' user:ui-marker='order'>
+                <groupfilter function='level-members' level='[none:Client:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.filters].[none:Region:nk]</column>
+            <column>[federated.filters].[none:Client:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:Client:nk]</rows>
+        <cols>[federated.filters].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Last 3 months to an anchor'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='-2' include-future='true' include-null='false' last-period='0' period-type-v2='month' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='This year to an anchor, no future'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='0' include-future='false' include-null='false' last-period='0' period-type-v2='year' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Last 7 days to an anchor'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='-6' include-future='true' include-null='false' last-period='0' period-type-v2='day' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Last 30 years to today, with nulls'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='relative-date' column='[federated.filters].[none:D:qk]' first-period='-30' include-future='false' include-null='true' last-period='0' period-type-v2='year' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='This week to an anchor'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='0' include-future='true' include-null='false' last-period='0' period-type-v2='week' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Last 2 quarters to an anchor'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='-1' include-future='true' include-null='false' last-period='0' period-type-v2='quarter' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Next month to an anchor'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Filters' name='federated.filters' />
+          </datasources>
+          <datasource-dependencies datasource='federated.filters'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter period-anchor='#2024-03-15 00:00:00#' class='relative-date' column='[federated.filters].[none:D:qk]' first-period='1' include-future='true' include-null='false' last-period='1' period-type-v2='month' />
+          <slices>
+            <column>[federated.filters].[none:D:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.filters].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.filters].[none:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Filters'>
+      <style />
+      <size maxheight='4000' maxwidth='1600' minheight='4000' minwidth='1600' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='10000' id='2' name='Top 3' w='100000' x='0' y='0' />
+          <zone h='10000' id='3' name='Top 3 in a context' w='100000' x='0' y='10000' />
+          <zone h='10000' id='4' name='Top 3 then a dimension filter' w='100000' x='0' y='20000' />
+          <zone h='10000' id='5' name='Last 3 months to an anchor' w='100000' x='0' y='30000' />
+          <zone h='10000' id='6' name='This year to an anchor, no future' w='100000' x='0' y='40000' />
+          <zone h='10000' id='7' name='Last 7 days to an anchor' w='100000' x='0' y='50000' />
+          <zone h='10000' id='8' name='Last 30 years to today, with nulls' w='100000' x='0' y='60000' />
+          <zone h='10000' id='9' name='This week to an anchor' w='100000' x='0' y='70000' />
+          <zone h='10000' id='10' name='Last 2 quarters to an anchor' w='100000' x='0' y='80000' />
+          <zone h='10000' id='11' name='Next month to an anchor' w='100000' x='0' y='90000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' name='Top 3' />
+    <window class='worksheet' name='Top 3 in a context' />
+    <window class='worksheet' name='Top 3 then a dimension filter' />
+    <window class='worksheet' name='Last 3 months to an anchor' />
+    <window class='worksheet' name='This year to an anchor, no future' />
+    <window class='worksheet' name='Last 7 days to an anchor' />
+    <window class='worksheet' name='Last 30 years to today, with nulls' />
+    <window class='worksheet' name='This week to an anchor' />
+    <window class='worksheet' name='Last 2 quarters to an anchor' />
+    <window class='worksheet' name='Next month to an anchor' />
+    <window class='dashboard' maximized='true' name='Filters' />
+  </windows>
+</workbook>

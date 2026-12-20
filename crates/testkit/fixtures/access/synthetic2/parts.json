@@ -1,0 +1,574 @@
+[
+  {
+    "name": "_rels/.rels",
+    "bytes": 435,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "[Content_Types].xml",
+    "bytes": 637,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "docProps/core.xml",
+    "bytes": 500,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/_rels/template.xml.rels",
+    "bytes": 4416,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/databaseProperties.xml",
+    "bytes": 1600,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/navpane.xml",
+    "bytes": 36082,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/_rels/formItemTagList.txt.rels",
+    "bytes": 519,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/linkDepot.axl.rels",
+    "bytes": 326,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/macroShowSaved.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/moduleHelpers.txt.rels",
+    "bytes": 334,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryAddColumn.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryAllLabels.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryAppendTag.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryDeactivate.txt.rels",
+    "bytes": 338,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryDeleteTags.txt.rels",
+    "bytes": 338,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryItemsLike.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryItemsOver.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryItemsPerShelf.txt.rels",
+    "bytes": 344,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryMakeCopy.txt.rels",
+    "bytes": 334,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryPriceByShelf.txt.rels",
+    "bytes": 342,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryRemote.txt.rels",
+    "bytes": 330,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/reportItemsByShelf.txt.rels",
+    "bytes": 531,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableItem.xsd.rels",
+    "bytes": 472,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableItemTag.xsd.rels",
+    "bytes": 484,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableKind.xsd.rels",
+    "bytes": 472,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableShelf.xsd.rels",
+    "bytes": 629,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/dataMacros/datamacrosShelf.axl",
+    "bytes": 904,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formItemTagList.txt",
+    "bytes": 6156,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/linkDepot.axl",
+    "bytes": 622,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "dataSource"
+    ]
+  },
+  {
+    "name": "template/database/objects/macroShowSaved.txt",
+    "bytes": 298,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/moduleHelpers.txt",
+    "bytes": 127,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formItemTagList_Metadata.xml",
+    "bytes": 814,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formItemTagList_Properties.axl",
+    "bytes": 1584,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/linkDepot_Metadata.xml",
+    "bytes": 203,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/macroShowSaved_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/moduleHelpers_Metadata.xml",
+    "bytes": 1825,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryAddColumn_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryAllLabels_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryAppendTag_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryDeactivate_Metadata.xml",
+    "bytes": 1827,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryDeleteTags_Metadata.xml",
+    "bytes": 1827,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryItemsLike_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryItemsOver_Metadata.xml",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryItemsPerShelf_Metadata.xml",
+    "bytes": 1830,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryMakeCopy_Metadata.xml",
+    "bytes": 1825,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryPriceByShelf_Metadata.xml",
+    "bytes": 1829,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryRemote_Metadata.xml",
+    "bytes": 1823,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/reportItemsByShelf_Metadata.xml",
+    "bytes": 1830,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/reportItemsByShelf_Properties.axl",
+    "bytes": 1872,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/tableItem_Metadata.xml",
+    "bytes": 203,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableItemTag_Metadata.xml",
+    "bytes": 206,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableKind_Metadata.xml",
+    "bytes": 203,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableShelf_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/queryAddColumn.txt",
+    "bytes": 322,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryAllLabels.txt",
+    "bytes": 382,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryAppendTag.txt",
+    "bytes": 484,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryDeactivate.txt",
+    "bytes": 362,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryDeleteTags.txt",
+    "bytes": 360,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryItemsLike.txt",
+    "bytes": 676,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryItemsOver.txt",
+    "bytes": 524,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryItemsPerShelf.txt",
+    "bytes": 618,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryMakeCopy.txt",
+    "bytes": 342,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryPriceByShelf.txt",
+    "bytes": 542,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryRemote.txt",
+    "bytes": 308,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/reportItemsByShelf.txt",
+    "bytes": 67356,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "printer"
+    ]
+  },
+  {
+    "name": "template/database/objects/sampleData/tableItem.xml",
+    "bytes": 11532,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/sampleData/tableItemTag.xml",
+    "bytes": 1924,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/sampleData/tableKind.xml",
+    "bytes": 1486,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/sampleData/tableShelf.xml",
+    "bytes": 2263,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/tableItem.xsd",
+    "bytes": 10572,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableItemTag.xsd",
+    "bytes": 1675,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableKind.xsd",
+    "bytes": 1286,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableShelf.xsd",
+    "bytes": 1904,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/relationships.xml",
+    "bytes": 1343,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/_rels/Res1.thmx.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/Res1-name.txt",
+    "bytes": 24,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res1.thmx",
+    "bytes": 3428,
+    "binary": true
+  },
+  {
+    "name": "template/database/vbaReferences.xml",
+    "bytes": 549,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/template.xml",
+    "bytes": 496,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  }
+]

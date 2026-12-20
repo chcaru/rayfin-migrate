@@ -1,0 +1,396 @@
+{
+  "fixture": "synthetic3",
+  "templateFormat": "2",
+  "inventory": {
+    "counts": {
+      "tables": 2,
+      "tablesWithRows": 2,
+      "linkedTables": 0,
+      "dataMacros": 0,
+      "queries": 2,
+      "queriesSqlInPackage": 2,
+      "queriesSqlFromEngine": 0,
+      "forms": 0,
+      "reports": 0,
+      "macros": 0,
+      "modules": 0,
+      "relationships": 1,
+      "fields": 9,
+      "indexes": 4,
+      "rows": 2,
+      "controls": 0,
+      "eventHandlers": 0,
+      "embeddedMacros": 0,
+      "readsExternalSource": 0,
+      "externalSourceUndecided": 0,
+      "notRead": {}
+    },
+    "tables": [
+      {
+        "name": "Order Details",
+        "rows": 2,
+        "fields": [
+          {
+            "name": "Order ID",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Unit Price",
+            "accessType": "currency",
+            "sqlType": "money",
+            "xsdType": "xsd:double",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Qty/Box",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Ünits per Box",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "100% Done?",
+            "accessType": "yesno",
+            "sqlType": "bit",
+            "xsdType": "xsd:boolean",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Name",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 30,
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "a-b_c",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 5,
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "by price and name",
+            "fields": [
+              {
+                "name": "Unit Price",
+                "descending": true
+              },
+              {
+                "name": "Name",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          },
+          {
+            "name": "pk order",
+            "fields": [
+              {
+                "name": "Order ID",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      },
+      {
+        "name": "Tbl_x0020_Odd",
+        "rows": 0,
+        "fields": [
+          {
+            "name": "Id",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Order ID",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "Odd to Order Details",
+            "fields": [
+              {
+                "name": "Order ID",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          },
+          {
+            "name": "pk_odd",
+            "fields": [
+              {
+                "name": "Id",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      }
+    ],
+    "relationships": [
+      {
+        "name": "Odd to Order Details",
+        "table": "Order Details",
+        "foreignTable": "Tbl_x0020_Odd",
+        "fields": [
+          {
+            "column": "Order ID",
+            "foreignColumn": "Order ID"
+          }
+        ],
+        "flags": 0,
+        "enforced": true,
+        "cascadeUpdate": false,
+        "cascadeDelete": false
+      }
+    ],
+    "queries": [
+      {
+        "name": "It's mine",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "SELECT [Order ID], [Unit Price]\r\nFROM [Order Details];\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      },
+      {
+        "name": "say \"hi\"",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "SELECT [Name]\r\nFROM [Order Details];\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      }
+    ],
+    "forms": [],
+    "reports": [],
+    "macros": [],
+    "modules": [],
+    "dataMacros": [],
+    "linkedTables": [],
+    "navigationPane": {
+      "objectsNamed": 25,
+      "systemObjects": 21,
+      "namedWithNoPart": [],
+      "typeCodesNotKnown": []
+    }
+  },
+  "parts": {
+    "total": 23,
+    "byKind": {
+      "codeReferences": 1,
+      "databaseProperties": 1,
+      "navigationPane": 1,
+      "objectProperties": 4,
+      "packaging": 8,
+      "query": 2,
+      "relationships": 1,
+      "table": 2,
+      "tableRows": 2,
+      "template": 1
+    }
+  },
+  "objectsByMetadata": {
+    "Query": [
+      "It's mine",
+      "say \"hi\""
+    ],
+    "Table": [
+      "Order Details",
+      "Tbl_x0020_Odd"
+    ]
+  },
+  "diagnostics": {
+    "total": 0,
+    "byCode": {},
+    "items": []
+  },
+  "coverageTotals": {
+    "xml": {
+      "parts": 21,
+      "elements": 478,
+      "attributes": 447
+    },
+    "text": {
+      "parts": 2,
+      "blocks": 0,
+      "anonymousBlocks": 2,
+      "binaryBlocks": 0,
+      "embeddedBlocks": 0,
+      "hexLines": 0,
+      "properties": 8,
+      "continuationLines": 0,
+      "codeLines": 0
+    },
+    "xmlParts": {
+      "_rels/.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "[Content_Types].xml": {
+        "elements": 6,
+        "attributes": 10
+      },
+      "docProps/core.xml": {
+        "elements": 5,
+        "attributes": 0
+      },
+      "template/_rels/template.xml.rels": {
+        "elements": 9,
+        "attributes": 24
+      },
+      "template/database/databaseProperties.xml": {
+        "elements": 11,
+        "attributes": 18
+      },
+      "template/database/navpane.xml": {
+        "elements": 292,
+        "attributes": 193
+      },
+      "template/database/objects/_rels/queryIt0x27smine.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/querysay0x22hi0x22.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/tableOrderDetails.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableTbl_x0020_Odd.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/properties/queryIt0x27smine_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/querysay0x22hi0x22_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/tableOrderDetails_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/tableTbl_x0020_Odd_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/sampleData/tableOrderDetails.xml": {
+        "elements": 39,
+        "attributes": 60
+      },
+      "template/database/objects/sampleData/tableTbl_x0020_Odd.xml": {
+        "elements": 17,
+        "attributes": 30
+      },
+      "template/database/objects/tableOrderDetails.xsd": {
+        "elements": 26,
+        "attributes": 59
+      },
+      "template/database/objects/tableTbl_x0020_Odd.xsd": {
+        "elements": 15,
+        "attributes": 29
+      },
+      "template/database/relationships.xml": {
+        "elements": 10,
+        "attributes": 0
+      },
+      "template/database/vbaReferences.xml": {
+        "elements": 13,
+        "attributes": 0
+      },
+      "template/template.xml": {
+        "elements": 10,
+        "attributes": 0
+      }
+    },
+    "textParts": {
+      "template/database/objects/queryIt0x27smine.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 0,
+        "embeddedBlocks": 0,
+        "hexLines": 0,
+        "properties": 4,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/querysay0x22hi0x22.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 0,
+        "embeddedBlocks": 0,
+        "hexLines": 0,
+        "properties": 4,
+        "continuationLines": 0,
+        "codeLines": 0
+      }
+    }
+  }
+}

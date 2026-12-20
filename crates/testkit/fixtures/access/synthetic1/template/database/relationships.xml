@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?><dataroot xmlns:od="urn:schemas-microsoft-com:officedata" >
+<MSysRelationships>
+<ccolumn>1</ccolumn>
+<grbit>4096</grbit>
+<icolumn>0</icolumn>
+<szColumn>ItemId</szColumn>
+<szObject>ItemTag</szObject>
+<szReferencedColumn>ItemId</szReferencedColumn>
+<szReferencedObject>Item</szReferencedObject>
+<szRelationship>ItemItemTag</szRelationship>
+</MSysRelationships>
+<MSysRelationships>
+<ccolumn>1</ccolumn>
+<grbit>256</grbit>
+<icolumn>0</icolumn>
+<szColumn>ShelfId</szColumn>
+<szObject>Item</szObject>
+<szReferencedColumn>ShelfId</szReferencedColumn>
+<szReferencedObject>Shelf</szReferencedObject>
+<szRelationship>ShelfItem</szRelationship>
+</MSysRelationships>
+</dataroot>

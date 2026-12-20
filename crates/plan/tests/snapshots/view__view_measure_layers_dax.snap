@@ -1,0 +1,824 @@
+---
+source: crates/plan/tests/view.rs
+expression: queries
+---
+-- Named And Unnamed
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Amount:qk]"),
+        "SUM(Amount)", [@m1],
+        "SUM(Odd ""Value"" ]] 'q')", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Named Beside A Copy Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Over Copy] =
+        (VAR __sv1 = AVERAGE('Shop'[Amount]) VAR __sv2 = SUM('Shop'[Odd "Value" ]]]] 'q']) RETURN IF((NOT((ISBLANK(__sv1) || ISBLANK(__sv2))) && (__sv1 > __sv2)), "up", "down"))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')],
+            "@m3", [Over Copy]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), STRING)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", [@m3]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Calc_Odd:qk]"),
+        "AVG(Amount)", [@m1],
+        "SUM(Odd ""Value"" ]] 'q')", [@m2],
+        "Over Copy", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Named Beside A Copy Window Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Peak Copy (part 1)] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')],
+            "@m3", [Peak Copy (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(WINDOW(1, ABS, -1, ABS, __result, ORDERBY('Shop'[Area], ASC)), [@m3]),
+            "@t2", MINX(WINDOW(1, ABS, -1, ABS, __result, ORDERBY('Shop'[Area], ASC)), [@m3])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t3", SWITCH(TRUE(), (NOT((ISBLANK([@m3]) || ISBLANK([@t1]))) && ([@m3] = [@t1])), "peak", (NOT((ISBLANK([@m3]) || ISBLANK([@t2]))) && ([@m3] = [@t2])), "low")
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "SUM(Odd ""Value"" ]] 'q')", [@m2],
+            "Peak Copy", CONVERT(BLANK(), STRING),
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "Measure Names", CONVERT(BLANK(), STRING),
+            "AVG(Amount)", [@m1],
+            "SUM(Odd ""Value"" ]] 'q')", CONVERT(BLANK(), DOUBLE),
+            "Peak Copy", [@t3],
+            "@grain", 2
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Named Beside A Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Any Big] =
+        ISBLANK(SUM('Shop'[Amount]))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')],
+            "@m3", [Any Big]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", IF([@m3], 1, 0)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), INTEGER)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 2, "[federated.shop].[sum:Calc_Odd:qk]"),
+        "AVG(Amount)", [@m1],
+        "SUM(Odd ""Value"" ]] 'q')", [@m2],
+        "Any Big", (VAR __k = [@m3] RETURN FILTER({__k = 1}, NOT(ISBLANK(__k)))),
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Named Beside A Reading Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Over] =
+        (VAR __sv1 = AVERAGE('Shop'[Amount]) VAR __sv2 = SUM('Shop'[Odd "Value" ]]]] 'q']) RETURN IF((NOT((ISBLANK(__sv1) || ISBLANK(__sv2))) && (__sv1 > __sv2)), "up", "down"))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')],
+            "@m3", [Over]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), STRING)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", [@m3]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Calc_Odd:qk]"),
+        "AVG(Amount)", [@m1],
+        "SUM(Odd ""Value"" ]] 'q')", [@m2],
+        "Over", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Named Beside A Running Calculation
+DEFINE
+    MEASURE 'Shop'[Share] =
+        DIVIDE(SUM('Shop'[Amount]), 2)
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Share],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", [@m1]
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __calc,
+            "Sold On (Year)", 'Shop'[Sold On (Year)],
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "SUM(Odd ""Value"" ]] 'q')", [@m2],
+            "Running Sum of Share", CONVERT(BLANK(), DOUBLE),
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __calc,
+            "Sold On (Year)", 'Shop'[Sold On (Year)],
+            "Measure Names", CONVERT(BLANK(), STRING),
+            "SUM(Odd ""Value"" ]] 'q')", CONVERT(BLANK(), DOUBLE),
+            "Running Sum of Share", [@t1],
+            "@grain", 2
+        )
+    )
+ORDER BY [@grain], [Sold On (Year)], [Measure Names]
+
+-- Named Beside A Target
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop')
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", [@m1]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Amount:qk]"),
+        "SUM(Amount)", [@m1],
+        "Target", IF([@grain] = 1, BLANK(), 500.0),
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Named Beside A Window Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Peak (part 1)] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')],
+            "@m3", [Peak (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(WINDOW(1, ABS, -1, ABS, __result, ORDERBY('Shop'[Area], ASC)), [@m3])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", IF((NOT((ISBLANK([@m3]) || ISBLANK([@t1]))) && ([@m3] = [@t1])), "peak")
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "SUM(Odd ""Value"" ]] 'q')", [@m2],
+            "Peak", CONVERT(BLANK(), STRING),
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "Measure Names", CONVERT(BLANK(), STRING),
+            "AVG(Amount)", [@m1],
+            "SUM(Odd ""Value"" ]] 'q')", CONVERT(BLANK(), DOUBLE),
+            "Peak", [@t2],
+            "@grain", 2
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Named Beside An Axis Calculation
+DEFINE
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Gap] =
+        (VAR __l1 = 700 VAR __r2 = SUM('Shop'[Odd "Value" ]]]] 'q']) RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 - __r2))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Odd "Value" ]]]] 'q')],
+            "@m2", [Gap]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Calc_Odd:qk]"),
+        "SUM(Odd ""Value"" ]] 'q')", [@m1],
+        "Gap", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Named Constant Beside Its Formula
+DEFINE
+    MEASURE 'Shop'[Zero] =
+        0
+    MEASURE 'Shop'[Zero Copy] =
+        0
+    VAR __grain1 =
+        FILTER(
+            SUMMARIZECOLUMNS(
+                'Shop'[Area],
+                "@rows", COUNTROWS('Shop'),
+                "@m1", [Zero]
+            ),
+            NOT ISBLANK([@rows])
+        )
+    VAR __grain2 =
+        FILTER(
+            SUMMARIZECOLUMNS(
+                'Shop'[Area],
+                "@rows", COUNTROWS('Shop'),
+                "@m1", [Zero],
+                "@m2", [Zero Copy]
+            ),
+            NOT ISBLANK([@rows])
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), INTEGER)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[usr:Calc_Zero:qk]"),
+        "Zero", [@m1],
+        "Zero Copy", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Named Layers Reading Each Other
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Over] =
+        (VAR __sv1 = AVERAGE('Shop'[Amount]) VAR __sv2 = SUM('Shop'[Odd "Value" ]]]] 'q']) RETURN IF((NOT((ISBLANK(__sv1) || ISBLANK(__sv2))) && (__sv1 > __sv2)), "up", "down"))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m3", [Over]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), STRING)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Calc_Odd:qk]", 2, "[federated.shop].[avg:Amount:qk]"),
+        "AVG(Amount)", [@m1],
+        "SUM(Odd ""Value"" ]] 'q')", [@m2],
+        "Over", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Measure Names]
+
+-- Single Layer
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        SELECTCOLUMNS(
+            __grain1,
+            "@grain", 1,
+            "@g1", 'Shop'[Area],
+            "@rows", [@rows],
+            "@m1", [@m1]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Amount:qk]"),
+        "SUM(Amount)", [@m1],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Values And A Named Member
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "SUM(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Measure Names", "[federated.shop].[sum:Amount:qk]",
+            "Measure Values", [@m1],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "SUM(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "Measure Values", [@m2],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {2}),
+            "Area", [@g1],
+            "SUM(Amount)", [@m1],
+            "Measure Names", SWITCH([@grain], 2, "[federated.shop].[sum:Amount:qk]"),
+            "Measure Values", CONVERT(BLANK(), DOUBLE),
+            "@grain", [@grain]
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Values And A Named Window Flag
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    MEASURE 'Shop'[Peak (part 1)] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Amount)],
+            "@m3", [SUM(Odd "Value" ]]]] 'q')],
+            "@m4", [Peak (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(WINDOW(1, ABS, -1, ABS, __result, ORDERBY('Shop'[Area], ASC)), [@m4])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", IF((NOT((ISBLANK([@m4]) || ISBLANK([@t1]))) && ([@m4] = [@t1])), "peak")
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Peak", CONVERT(BLANK(), STRING),
+            "Measure Names", "[federated.shop].[sum:Amount:qk]",
+            "Measure Values", [@m2],
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Peak", CONVERT(BLANK(), STRING),
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "Measure Values", [@m3],
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __calc2,
+            "Area", 'Shop'[Area],
+            "AVG(Amount)", [@m1],
+            "Peak", [@t2],
+            "Measure Names", "[federated.shop].[avg:Amount:qk]",
+            "Measure Values", CONVERT(BLANK(), DOUBLE),
+            "@grain", 2
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Values And Named
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)],
+            "@m3", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Measure Names", "[federated.shop].[sum:Amount:qk]",
+            "Measure Values", [@m2],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "AVG(Amount)", CONVERT(BLANK(), DOUBLE),
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "Measure Values", [@m3],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {2}),
+            "Area", [@g1],
+            "AVG(Amount)", [@m1],
+            "Measure Names", SWITCH([@grain], 2, "[federated.shop].[avg:Amount:qk]"),
+            "Measure Values", CONVERT(BLANK(), DOUBLE),
+            "@grain", [@grain]
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Values Beside A Measure Named On Every Pane
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Odd "Value" ]]]] 'q')] =
+        SUM('Shop'[Odd "Value" ]]]] 'q'])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Amount)],
+            "@m3", [SUM(Odd "Value" ]]]] 'q')]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "AVG(Amount)", [@m1],
+            "Measure Names", "[federated.shop].[sum:Amount:qk]",
+            "Measure Values", [@m2],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] = 1),
+            "Area", [@g1],
+            "AVG(Amount)", [@m1],
+            "Measure Names", "[federated.shop].[sum:Calc_Odd:qk]",
+            "Measure Values", [@m3],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {2}),
+            "Area", [@g1],
+            "AVG(Amount)", [@m1],
+            "Measure Names", SWITCH([@grain], 2, "[federated.shop].[avg:Amount:qk]"),
+            "Measure Values", CONVERT(BLANK(), DOUBLE),
+            "@grain", [@grain]
+        )
+    )
+ORDER BY [@grain], [Area], [Measure Names]

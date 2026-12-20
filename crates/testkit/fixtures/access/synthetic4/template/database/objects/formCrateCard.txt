@@ -1,0 +1,637 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-6189232
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =18
+    Top =600
+    Right =10665
+    Bottom =11580
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x3c300ab6d3a4e640
+    End
+    GUID = Begin
+        0x0e6ac4e95ee1a04fb2cf7cf594f394b5
+    End
+    RecordSource ="Crate"
+    Caption ="Crate card"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CommandButton
+            TextFontFamily =0
+            FontSize =11
+            FontWeight =400
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =1
+            Gradient =12
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+        End
+        Begin OptionButton
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CheckBox
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin OptionGroup
+            SpecialEffect =3
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ComboBox
+            AddColon = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =2102279
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Subform
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            BorderShade =65.0
+            ShowPageHeaderAndPageFooter =1
+        End
+        Begin Tab
+            TextFontFamily =0
+            FontSize =11
+            FontName ="Aptos Display"
+            GridlineColor =10921638
+            ThemeFontIndex =0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =3
+            BackColor =14277081
+            BackThemeColorIndex =1
+            BackShade =85.0
+            BorderLineStyle =0
+            BorderColor =13598509
+            BorderThemeColorIndex =2
+            BorderTint =60.0
+            HoverThemeColorIndex =1
+            PressedThemeColorIndex =1
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+            ForeColor =4210752
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+        End
+        Begin Page
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin FormHeader
+            Height =500
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0x6003458dd703b14aa8e4214e5b0d7090
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =3000
+                    Height =400
+                    Name ="lblHeading"
+                    Caption ="Crate"
+                    GUID = Begin
+                        0xf61d1bbe36a4744ea11238594bfa85bb
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =3300
+                    LayoutCachedHeight =500
+                End
+            End
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x8e41290706426249be1b5e993aad9e4d
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1500
+                    Top =300
+                    Width =3000
+                    Height =300
+                    Name ="txtLabel"
+                    ControlSource ="Label"
+                    AfterUpdate ="=Shout()"
+                    OnDblClick ="[Event Procedure]"
+                    GUID = Begin
+                        0xdab581dd5383904db808a3b8e1bc1113
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =300
+                    LayoutCachedWidth =4500
+                    LayoutCachedHeight =600
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =300
+                            Top =300
+                            Width =1100
+                            Height =300
+                            Name ="lblLabel"
+                            Caption ="Label"
+                            GUID = Begin
+                                0x9de0d8ee3e63d24db3c7079bd38749b5
+                            End
+                            LayoutCachedLeft =300
+                            LayoutCachedTop =300
+                            LayoutCachedWidth =1400
+                            LayoutCachedHeight =600
+                        End
+                    End
+                End
+                Begin CheckBox
+                    OverlapFlags =85
+                    Left =1500
+                    Top =700
+                    Width =300
+                    Height =300
+                    TabIndex =1
+                    Name ="chkSealed"
+                    ControlSource ="Sealed"
+                    GUID = Begin
+                        0xa582f1d5b481de4dbcff5561526f9d60
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =700
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =1000
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =300
+                            Top =700
+                            Width =1100
+                            Height =300
+                            Name ="lblSealed"
+                            Caption ="Sealed"
+                            GUID = Begin
+                                0x0dc0c6dcfc89bb4abd001e27590f8ae0
+                            End
+                            LayoutCachedLeft =300
+                            LayoutCachedTop =700
+                            LayoutCachedWidth =1400
+                            LayoutCachedHeight =1000
+                        End
+                    End
+                End
+                Begin ComboBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =2
+                    Left =1500
+                    Top =1100
+                    Width =2000
+                    Height =300
+                    TabIndex =2
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"4\";\"4\""
+                    GUID = Begin
+                        0x08321f4f78c804409bbb99b047cc36d7
+                    End
+                    Name ="cboJump"
+                    RowSourceType ="Table/Query"
+                    RowSource ="CrateLabels"
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =1100
+                    LayoutCachedWidth =3500
+                    LayoutCachedHeight =1400
+                End
+                Begin OptionGroup
+                    OverlapFlags =85
+                    Left =300
+                    Top =1600
+                    Width =2600
+                    Height =900
+                    TabIndex =3
+                    Name ="grpKind"
+                    ControlSource ="Kind"
+                    GUID = Begin
+                        0x9f019b965a96d644931163390b0b4ee0
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =1600
+                    LayoutCachedWidth =2900
+                    LayoutCachedHeight =2500
+                    Begin
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =500
+                            Top =1900
+                            Width =300
+                            Height =300
+                            OptionValue =1
+                            Name ="optSmall"
+                            GUID = Begin
+                                0x30a7aa3c35176d439f8db91b5d23b55f
+                            End
+
+                            LayoutCachedLeft =500
+                            LayoutCachedTop =1900
+                            LayoutCachedWidth =800
+                            LayoutCachedHeight =2200
+                            Begin
+                                Begin Label
+                                    OverlapFlags =87
+                                    Left =850
+                                    Top =1900
+                                    Width =700
+                                    Height =300
+                                    Name ="lblSmall"
+                                    Caption ="Small"
+                                    GUID = Begin
+                                        0x072b51529e7a0443986f780d9550f8eb
+                                    End
+                                    LayoutCachedLeft =850
+                                    LayoutCachedTop =1900
+                                    LayoutCachedWidth =1550
+                                    LayoutCachedHeight =2200
+                                End
+                            End
+                        End
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =1700
+                            Top =1900
+                            Width =300
+                            Height =300
+                            OptionValue =2
+                            Name ="optLarge"
+                            GUID = Begin
+                                0x266a2bb2549dd94588c26832e55761e4
+                            End
+
+                            LayoutCachedLeft =1700
+                            LayoutCachedTop =1900
+                            LayoutCachedWidth =2000
+                            LayoutCachedHeight =2200
+                            Begin
+                                Begin Label
+                                    OverlapFlags =87
+                                    Left =2050
+                                    Top =1900
+                                    Width =700
+                                    Height =300
+                                    Name ="lblLarge"
+                                    Caption ="Large"
+                                    GUID = Begin
+                                        0x607c855da63f94469b0634b9b2ef96eb
+                                    End
+                                    LayoutCachedLeft =2050
+                                    LayoutCachedTop =1900
+                                    LayoutCachedWidth =2750
+                                    LayoutCachedHeight =2200
+                                End
+                            End
+                        End
+                    End
+                End
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =3200
+                    Top =1700
+                    Width =1500
+                    Height =400
+                    TabIndex =4
+                    Name ="cmdBeep"
+                    Caption ="Beep"
+                    OnClick ="[Embedded Macro]"
+                    GUID = Begin
+                        0x7c3e73f5866e0442a3636db51c254b92
+                    End
+                    OnClickEmMacro = Begin
+                        Version =196611
+                        ColumnsShown =0
+                        Begin
+                            Action ="Beep"
+                        End
+                    End
+
+                    LayoutCachedLeft =3200
+                    LayoutCachedTop =1700
+                    LayoutCachedWidth =4700
+                    LayoutCachedHeight =2100
+                    WebImagePaddingLeft =2
+                    WebImagePaddingTop =2
+                    WebImagePaddingRight =1
+                    WebImagePaddingBottom =1
+                End
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =3200
+                    Top =2200
+                    Width =1500
+                    Height =400
+                    TabIndex =5
+                    Name ="cmdBeepTwo"
+                    Caption ="Beep twice"
+                    GUID = Begin
+                        0x271991ba4c605d4cb64e5e423b1a8d0a
+                    End
+                    OnClickEmMacro = Begin
+                        Version =196611
+                        ColumnsShown =0
+                        Begin
+                            Action ="Beep"
+                        End
+                        Begin
+                            Action ="Beep"
+                        End
+                    End
+
+                    LayoutCachedLeft =3200
+                    LayoutCachedTop =2200
+                    LayoutCachedWidth =4700
+                    LayoutCachedHeight =2600
+                    WebImagePaddingLeft =2
+                    WebImagePaddingTop =2
+                    WebImagePaddingRight =1
+                    WebImagePaddingBottom =1
+                End
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =4800
+                    Top =1700
+                    Width =1300
+                    Height =400
+                    TabIndex =6
+                    Name ="cmdRing"
+                    Caption ="Ring"
+                    OnClick ="Ring"
+                    GUID = Begin
+                        0x281dffee40a25146869970ac1f7362cc
+                    End
+
+                    LayoutCachedLeft =4800
+                    LayoutCachedTop =1700
+                    LayoutCachedWidth =6100
+                    LayoutCachedHeight =2100
+                    WebImagePaddingLeft =2
+                    WebImagePaddingTop =2
+                    WebImagePaddingRight =1
+                    WebImagePaddingBottom =1
+                End
+                Begin Tab
+                    OverlapFlags =85
+                    Left =300
+                    Top =2800
+                    Width =5205
+                    Height =2405
+                    TabIndex =7
+                    Name ="tabMore"
+                    GUID = Begin
+                        0x7d5e55f1d3ebe044a988545c5e32a309
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =2800
+                    LayoutCachedWidth =5505
+                    LayoutCachedHeight =5205
+                    Begin
+                        Begin Page
+                            OverlapFlags =87
+                            Left =375
+                            Top =3285
+                            Width =5055
+                            Height =1845
+                            Name ="pgParcels"
+                            Caption ="Parcels"
+                            GUID = Begin
+                                0x2646745e123cc74097cdb02fbb6a16b6
+                            End
+                            LayoutCachedLeft =375
+                            LayoutCachedTop =3285
+                            LayoutCachedWidth =5430
+                            LayoutCachedHeight =5130
+                            WebImagePaddingLeft =2
+                            WebImagePaddingTop =2
+                            WebImagePaddingRight =2
+                            WebImagePaddingBottom =2
+                            Begin
+                                Begin Subform
+                                    OverlapFlags =215
+                                    Left =500
+                                    Top =3400
+                                    Width =4600
+                                    Height =1500
+                                    Name ="subParcels"
+                                    SourceObject ="Form.ParcelList"
+                                    LinkChildFields ="CrateId"
+                                    LinkMasterFields ="CrateId"
+                                    GUID = Begin
+                                        0x79fa3a4fa493404d882a8b901a743617
+                                    End
+
+                                    LayoutCachedLeft =500
+                                    LayoutCachedTop =3400
+                                    LayoutCachedWidth =5100
+                                    LayoutCachedHeight =4900
+                                End
+                            End
+                        End
+                        Begin Page
+                            OverlapFlags =215
+                            Left =375
+                            Top =3285
+                            Width =5055
+                            Height =1845
+                            Name ="pgNotes"
+                            Caption ="Notes"
+                            GUID = Begin
+                                0x4f739c06165b7b49b362c9d84991f415
+                            End
+                            LayoutCachedLeft =375
+                            LayoutCachedTop =3285
+                            LayoutCachedWidth =5430
+                            LayoutCachedHeight =5130
+                            WebImagePaddingLeft =2
+                            WebImagePaddingTop =2
+                            WebImagePaddingRight =2
+                            WebImagePaddingBottom =2
+                        End
+                    End
+                End
+            End
+        End
+        Begin FormFooter
+            Height =360
+            Name ="FormFooter"
+            GUID = Begin
+                0x41d84df39b7548408936ef47ae094a71
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+        End
+    End
+End
+CodeBehindForm
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = True
+Attribute VB_PredeclaredId = True
+Attribute VB_Exposed = False
+Option Compare Database
+
+Private Sub txtLabel_DblClick(Cancel As Integer)
+    Me.txtLabel = UCase(Me.txtLabel)
+End Sub

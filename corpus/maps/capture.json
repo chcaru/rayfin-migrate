@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "viewUrl": "https://example.invalid/views/Maps/Maps",
+    "workbook": "Maps",
+    "initialSheet": "Maps",
+    "publishedSheets": [
+      { "name": "Maps", "sheetType": "dashboard", "url": "https://example.invalid/views/Maps/Maps" }
+    ],
+    "viewport": { "width": 1200, "height": 600 }
+  },
+  "provenance": {
+    "capturedAt": "2000-01-01T00:00:00Z",
+    "browser": { "name": "synthetic", "version": "0", "userAgent": "synthetic" },
+    "harnessVersion": "0",
+    "embeddingApi": "0"
+  },
+  "timings": { "firstInteractiveMs": 0, "loadAttempts": 1, "totalMs": 0 },
+  "parameters": [],
+  "scenarios": [
+    {
+      "id": "default",
+      "steps": [],
+      "state": { "activeSheet": "Maps", "parameters": [], "selections": [], "filters": [] },
+      "sheets": [
+        {
+          "name": "Maps",
+          "sheetType": "dashboard",
+          "size": { "behavior": "exactly", "minSize": { "width": 1200, "height": 600 }, "maxSize": { "width": 1200, "height": 600 } },
+          "objects": [
+            { "id": 3, "objectType": "worksheet", "name": "", "position": { "x": 0, "y": 0 }, "size": { "width": 600, "height": 600 }, "floating": false, "visible": true, "worksheet": "Sales by Country" },
+            { "id": 4, "objectType": "worksheet", "name": "", "position": { "x": 600, "y": 0 }, "size": { "width": 600, "height": 600 }, "floating": false, "visible": true, "worksheet": "Sales by Region" }
+          ],
+          "worksheets": [
+      {
+        "name": "Sales by Country",
+        "data": {
+          "status": "captured",
+          "columns": [
+            { "fieldName": "Country", "fieldId": "[federated.places].[none:Country:nk]", "dataType": "string" },
+            { "fieldName": "SUM(Orders)", "fieldId": "[federated.places].[sum:Orders:qk]", "dataType": "int" },
+            { "fieldName": "SUM(Sales)", "fieldId": "[federated.places].[sum:Sales:qk]", "dataType": "float" },
+            { "fieldName": "Latitude (generated)", "fieldId": "[federated.places].[Latitude (generated)]", "dataType": "float" },
+            { "fieldName": "Longitude (generated)", "fieldId": "[federated.places].[Longitude (generated)]", "dataType": "float" }
+          ],
+          "rowCount": 7,
+          "rows": [
+            [{ "value": "Atlantis", "formatted": "Atlantis" }, { "value": 3, "formatted": "3" }, { "value": 25, "formatted": "25" }, { "value": null, "formatted": "Null" }, { "value": null, "formatted": "Null" }],
+            [{ "value": "Australia", "formatted": "Australia" }, { "value": 37, "formatted": "37" }, { "value": 370, "formatted": "370" }, { "value": -25.5736, "formatted": "-25.5736" }, { "value": 134.3541, "formatted": "134.3541" }],
+            [{ "value": "Brazil", "formatted": "Brazil" }, { "value": 19, "formatted": "19" }, { "value": 170, "formatted": "170" }, { "value": -10.8385, "formatted": "-10.8385" }, { "value": -53.1146, "formatted": "-53.1146" }],
+            [{ "value": "Canada", "formatted": "Canada" }, { "value": 41, "formatted": "41" }, { "value": 400, "formatted": "400" }, { "value": 57.9394, "formatted": "57.9394" }, { "value": -102.3564, "formatted": "-102.3564" }],
+            [{ "value": "Germany", "formatted": "Germany" }, { "value": 18, "formatted": "18" }, { "value": 185, "formatted": "185" }, { "value": 51.0871, "formatted": "51.0871" }, { "value": 10.3708, "formatted": "10.3708" }],
+            [{ "value": "Mexico", "formatted": "Mexico" }, { "value": 16, "formatted": "16" }, { "value": 140, "formatted": "140" }, { "value": 23.9424, "formatted": "23.9424" }, { "value": -102.5105, "formatted": "-102.5105" }],
+            [{ "value": "United States", "formatted": "United States" }, { "value": 117, "formatted": "117" }, { "value": 1160, "formatted": "1,160" }, { "value": 39.5280, "formatted": "39.5280" }, { "value": -99.1445, "formatted": "-99.1445" }]
+          ]
+        },
+        "visualSpecification": {
+          "status": "captured",
+          "rowFields": [{ "name": "Latitude (generated)", "fieldId": "[federated.places].[Latitude (generated)]", "aggregation": "none", "role": "measure", "columnType": "continuous", "dataType": "float" }],
+          "columnFields": [{ "name": "Longitude (generated)", "fieldId": "[federated.places].[Longitude (generated)]", "aggregation": "none", "role": "measure", "columnType": "continuous", "dataType": "float" }],
+          "activeMarksIndex": 0,
+          "marks": [
+            { "primitiveType": "circle", "encodings": [{ "channel": "detail", "field": { "name": "Country", "fieldId": "[federated.places].[none:Country:nk]", "aggregation": "none", "role": "dimension", "columnType": "discrete", "dataType": "string" } }, { "channel": "size", "field": { "name": "SUM(Sales)", "fieldId": "[federated.places].[sum:Sales:qk]", "aggregation": "sum", "role": "measure", "columnType": "continuous", "dataType": "float" } }, { "channel": "color", "field": { "name": "SUM(Orders)", "fieldId": "[federated.places].[sum:Orders:qk]", "aggregation": "sum", "role": "measure", "columnType": "continuous", "dataType": "int" } }] }
+          ]
+        },
+        "timings": { "readMs": 0, "visualSpecMs": 0 }
+      },
+      {
+        "name": "Sales by Region",
+        "data": {
+          "status": "captured",
+          "columns": [
+            { "fieldName": "Country", "fieldId": "[federated.places].[none:Country:nk]", "dataType": "string" },
+            { "fieldName": "Region", "fieldId": "[federated.places].[none:Region:nk]", "dataType": "string" },
+            { "fieldName": "SUM(Orders)", "fieldId": "[federated.places].[sum:Orders:qk]", "dataType": "int" },
+            { "fieldName": "SUM(Sales)", "fieldId": "[federated.places].[sum:Sales:qk]", "dataType": "float" },
+            { "fieldName": "Latitude (generated)", "fieldId": "[federated.places].[Latitude (generated)]", "dataType": "float" },
+            { "fieldName": "Longitude (generated)", "fieldId": "[federated.places].[Longitude (generated)]", "dataType": "float" }
+          ],
+          "rowCount": 17,
+          "rows": [
+            [{ "value": "Atlantis", "formatted": "Atlantis" }, { "value": "Sunken Shelf", "formatted": "Sunken Shelf" }, { "value": 3, "formatted": "3" }, { "value": 25, "formatted": "25" }, { "value": null, "formatted": "Null" }, { "value": null, "formatted": "Null" }],
+            [{ "value": "Australia", "formatted": "Australia" }, { "value": "New South Wales", "formatted": "New South Wales" }, { "value": 15, "formatted": "15" }, { "value": 160, "formatted": "160" }, { "value": -32.1790, "formatted": "-32.1790" }, { "value": 147.0177, "formatted": "147.0177" }],
+            [{ "value": "Australia", "formatted": "Australia" }, { "value": "Queensland", "formatted": "Queensland" }, { "value": 9, "formatted": "9" }, { "value": 70, "formatted": "70" }, { "value": -22.5772, "formatted": "-22.5772" }, { "value": 144.5391, "formatted": "144.5391" }],
+            [{ "value": "Australia", "formatted": "Australia" }, { "value": "Victoria", "formatted": "Victoria" }, { "value": 13, "formatted": "13" }, { "value": 140, "formatted": "140" }, { "value": -36.8544, "formatted": "-36.8544" }, { "value": 144.3071, "formatted": "144.3071" }],
+            [{ "value": "Brazil", "formatted": "Brazil" }, { "value": "Bahia", "formatted": "Bahia" }, { "value": 5, "formatted": "5" }, { "value": 40, "formatted": "40" }, { "value": -12.4743, "formatted": "-12.4743" }, { "value": -41.7046, "formatted": "-41.7046" }],
+            [{ "value": "Brazil", "formatted": "Brazil" }, { "value": "São Paulo", "formatted": "São Paulo" }, { "value": 14, "formatted": "14" }, { "value": 130, "formatted": "130" }, { "value": -22.2584, "formatted": "-22.2584" }, { "value": -48.7315, "formatted": "-48.7315" }],
+            [{ "value": "Canada", "formatted": "Canada" }, { "value": "British Columbia", "formatted": "British Columbia" }, { "value": 8, "formatted": "8" }, { "value": 90, "formatted": "90" }, { "value": 54.9758, "formatted": "54.9758" }, { "value": -124.5887, "formatted": "-124.5887" }],
+            [{ "value": "Canada", "formatted": "Canada" }, { "value": "Ontario", "formatted": "Ontario" }, { "value": 21, "formatted": "21" }, { "value": 190, "formatted": "190" }, { "value": 50.0663, "formatted": "50.0663" }, { "value": -85.8324, "formatted": "-85.8324" }],
+            [{ "value": "Canada", "formatted": "Canada" }, { "value": "Quebec", "formatted": "Quebec" }, { "value": 12, "formatted": "12" }, { "value": 120, "formatted": "120" }, { "value": 53.7449, "formatted": "53.7449" }, { "value": -71.9666, "formatted": "-71.9666" }],
+            [{ "value": "Germany", "formatted": "Germany" }, { "value": "Bavaria", "formatted": "Bavaria" }, { "value": 12, "formatted": "12" }, { "value": 110, "formatted": "110" }, { "value": 48.9415, "formatted": "48.9415" }, { "value": 11.4110, "formatted": "11.4110" }],
+            [{ "value": "Germany", "formatted": "Germany" }, { "value": "Hesse", "formatted": "Hesse" }, { "value": 6, "formatted": "6" }, { "value": 75, "formatted": "75" }, { "value": 50.6014, "formatted": "50.6014" }, { "value": 9.0362, "formatted": "9.0362" }],
+            [{ "value": "Mexico", "formatted": "Mexico" }, { "value": "Jalisco", "formatted": "Jalisco" }, { "value": 7, "formatted": "7" }, { "value": 60, "formatted": "60" }, { "value": 20.6002, "formatted": "20.6002" }, { "value": -103.6179, "formatted": "-103.6179" }],
+            [{ "value": "Mexico", "formatted": "Mexico" }, { "value": "Nuevo León", "formatted": "Nuevo León" }, { "value": 9, "formatted": "9" }, { "value": 80, "formatted": "80" }, { "value": 25.5712, "formatted": "25.5712" }, { "value": -99.9623, "formatted": "-99.9623" }],
+            [{ "value": "United States", "formatted": "United States" }, { "value": "California", "formatted": "California" }, { "value": 42, "formatted": "42" }, { "value": 420, "formatted": "420" }, { "value": 37.2499, "formatted": "37.2499" }, { "value": -119.6065, "formatted": "-119.6065" }],
+            [{ "value": "United States", "formatted": "United States" }, { "value": "New York", "formatted": "New York" }, { "value": 25, "formatted": "25" }, { "value": 280, "formatted": "280" }, { "value": 43.0515, "formatted": "43.0515" }, { "value": -75.7601, "formatted": "-75.7601" }],
+            [{ "value": "United States", "formatted": "United States" }, { "value": "Texas", "formatted": "Texas" }, { "value": 33, "formatted": "33" }, { "value": 310, "formatted": "310" }, { "value": 31.5056, "formatted": "31.5056" }, { "value": -99.3592, "formatted": "-99.3592" }],
+            [{ "value": "United States", "formatted": "United States" }, { "value": "Washington", "formatted": "Washington" }, { "value": 17, "formatted": "17" }, { "value": 150, "formatted": "150" }, { "value": 47.3751, "formatted": "47.3751" }, { "value": -120.4205, "formatted": "-120.4205" }]
+          ]
+        },
+        "visualSpecification": {
+          "status": "captured",
+          "rowFields": [{ "name": "Latitude (generated)", "fieldId": "[federated.places].[Latitude (generated)]", "aggregation": "none", "role": "measure", "columnType": "continuous", "dataType": "float" }],
+          "columnFields": [{ "name": "Longitude (generated)", "fieldId": "[federated.places].[Longitude (generated)]", "aggregation": "none", "role": "measure", "columnType": "continuous", "dataType": "float" }],
+          "activeMarksIndex": 0,
+          "marks": [
+            { "primitiveType": "map", "encodings": [{ "channel": "detail", "field": { "name": "Country", "fieldId": "[federated.places].[none:Country:nk]", "aggregation": "none", "role": "dimension", "columnType": "discrete", "dataType": "string" } }, { "channel": "detail", "field": { "name": "Region", "fieldId": "[federated.places].[none:Region:nk]", "aggregation": "none", "role": "dimension", "columnType": "discrete", "dataType": "string" } }, { "channel": "color", "field": { "name": "SUM(Sales)", "fieldId": "[federated.places].[sum:Sales:qk]", "aggregation": "sum", "role": "measure", "columnType": "continuous", "dataType": "float" } }, { "channel": "tooltip", "field": { "name": "SUM(Orders)", "fieldId": "[federated.places].[sum:Orders:qk]", "aggregation": "sum", "role": "measure", "columnType": "continuous", "dataType": "int" } }, { "channel": "geometry", "field": { "name": "Geometry (generated)", "fieldId": "[federated.places].[Geometry (generated)]", "aggregation": "none", "role": "dimension", "columnType": "discrete", "dataType": "spatial" } }] }
+          ]
+        },
+        "timings": { "readMs": 0, "visualSpecMs": 0 }
+      }
+          ],
+          "timings": {}
+        }
+      ],
+      "timings": { "stepsMs": [], "totalMs": 0 }
+    }
+  ]
+}

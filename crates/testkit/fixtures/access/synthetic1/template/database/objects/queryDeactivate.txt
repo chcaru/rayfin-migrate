@@ -1,0 +1,6 @@
+dbMemo "SQL" ="UPDATE Item SET Active = False\015\012WHERE Price < 20;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

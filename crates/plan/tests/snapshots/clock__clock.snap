@@ -1,0 +1,254 @@
+---
+source: crates/plan/tests/clock.rs
+expression: out
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`area` AS STRING) AS `area`,
+    CASE WHEN CAST(CAST(`sold_at` AS TIMESTAMP) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`sold_at` AS TIMESTAMP) END AS `sold_at`,
+    CASE WHEN CAST(`sold_on` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`sold_on` AS DATE) END AS `sold_on`,
+    CAST(`units` AS BIGINT) AS `units`,
+    CAST(year(`sold_on`) AS BIGINT) AS `sold_on_year`
+FROM `extract`
+-- Age Band
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __combos =
+        ADDCOLUMNS(
+            SUMMARIZE('Shop', 'Shop'[Sold On]),
+            "@d1", IF((NOT((ISBLANK('Shop'[Sold On]))) && ('Shop'[Sold On] >= (VAR __a1 = (-1) VAR __a2 = DATE(2024, 3, 15) RETURN EDATE(__a2, __a1)))), "recent", "old")
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1])),
+            VAR __v1 = [@d1]
+            RETURN
+                SUMMARIZECOLUMNS(
+                    TREATAS(
+                        SELECTCOLUMNS(
+                            FILTER(__combos, [@d1] == __v1),
+                            "@k1", 'Shop'[Sold On]
+                        ),
+                        'Shop'[Sold On]
+                    ),
+                    "@rows", COUNTROWS('Shop'),
+                    "@m1", [SUM(Amount)]
+                )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Age Band (computed)", [@d1],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Age Band (computed)]
+
+-- Days Since Last
+DEFINE
+    MEASURE 'Shop'[Days Since Last] =
+        (VAR __a1 = MAX('Shop'[Sold On]) VAR __a2 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__a1), BLANK(), (INT(__a2) - INT(__a1))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Days Since Last]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Days Since Last", [@m1]
+    )
+ORDER BY [Area]
+
+-- Month Of Year Switch
+DEFINE
+    MEASURE 'Shop'[Month Of Year Switch] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Month Of Year Switch]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Month Of Year Switch", [@m1]
+    )
+ORDER BY [Area]
+
+-- Month Switch
+DEFINE
+    MEASURE 'Shop'[Month Switch] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Month Switch]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Month Switch", [@m1]
+    )
+ORDER BY [Area]
+
+-- Month To Date
+DEFINE
+    MEASURE 'Shop'[Month To Date] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Sold On]), (NOT((ISBLANK('Shop'[Sold On]))) && ('Shop'[Sold On] >= (VAR __d1 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__d1), BLANK(), DATE(YEAR(__d1), MONTH(__d1), 1))))))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Month To Date]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Month To Date", [@m1]
+    )
+ORDER BY [Area]
+
+-- Recent Amount
+DEFINE
+    MEASURE 'Shop'[Recent Amount] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Sold On]), (NOT((ISBLANK('Shop'[Sold On]))) && ('Shop'[Sold On] >= (VAR __a1 = (-30) VAR __a2 = DATE(2024, 3, 15) RETURN (__a2 + __a1)))))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Recent Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Recent Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Shown Today
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __combos =
+        ROW(
+            "@d1", DATE(2024, 3, 15)
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1])),
+            SUMMARIZECOLUMNS(
+                "@rows", COUNTROWS('Shop'),
+                "@m1", [SUM(Amount)]
+            )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "As Of (computed)", [@d1],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [As Of (computed)]
+
+-- This Year Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({(VAR __d1 = DATE(2024, 3, 15) RETURN IF(ISBLANK(__d1), BLANK(), YEAR(__d1)))}, 'Shop'[Sold On (Year)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Until Now Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Units)] =
+        SUM('Shop'[Units])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold At]), NOT ISBLANK('Shop'[Sold At]) && 'Shop'[Sold At] <= DATE(2024, 3, 15) + TIME(10, 20, 30))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Units)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Units)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Window Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= (VAR __a1 = (-30) VAR __a2 = DATE(2024, 3, 15) RETURN (__a2 + __a1)))
+    VAR __filter2 =
+        FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] <= (VAR __a1 = (-1) VAR __a2 = DATE(2024, 3, 15) RETURN (__a2 + __a1)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Year Switch
+DEFINE
+    MEASURE 'Shop'[Year Switch] =
+        SUM('Shop'[Units])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Year Switch]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Year Switch", [@m1]
+    )
+ORDER BY [Area]

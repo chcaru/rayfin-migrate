@@ -1,0 +1,1532 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: table calculations. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+      <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='INDEX()' />
+      </column>
+      <column caption='Running Average' datatype='real' name='[Calc_RunAvg]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RUNNING_AVG(SUM([Amount]))' />
+      </column>
+      <column caption='Moving Sum' datatype='real' name='[Calc_Moving]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_SUM(SUM([Amount]), -2, 0)' />
+      </column>
+      <column caption='Change' datatype='real' name='[Calc_Change]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Amount]) - LOOKUP(SUM([Amount]), -1)' />
+      </column>
+      <column caption='Rank' datatype='integer' name='[Calc_Rank]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RANK(SUM([Amount]), &apos;desc&apos;)' />
+      </column>
+      <column caption='Share' datatype='real' name='[Calc_Share]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Amount]) / TOTAL(SUM([Amount]))' />
+      </column>
+      <column caption='Window Average' datatype='real' name='[Calc_WinAvg]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_AVG(SUM([Amount]))' />
+      </column>
+      <column caption='Running Sum' datatype='real' name='[Calc_RunSum]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RUNNING_SUM(SUM([Amount]))' />
+      </column>
+      <column caption='Band' datatype='string' name='[Calc_Band]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='IF [Amount] &gt; 100 THEN &apos;Big&apos; ELSE &apos;Small&apos; END' />
+      </column>
+      <column caption='Highlight' datatype='string' name='[Calc_Const]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&apos;All&apos;' />
+      </column>
+      <column caption='Channel Copy' datatype='string' name='[Calc_ChannelCopy]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='([Channel])' />
+      </column>
+      <column caption='Share Percent' datatype='real' name='[Calc_Nested]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_Share] * 100' />
+      </column>
+      <column caption='Max &quot;Window&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Hostile]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_MAX(SUM([Amount]))' />
+      </column>
+      <column caption='Rare Amount' datatype='real' name='[Calc_Rare]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IF [Amount] &gt; 1000000 THEN [Amount] END' />
+      </column>
+      <column caption='Rare Window' datatype='real' name='[Calc_RareWin]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_SUM(SUM([Calc_Rare]))' />
+      </column>
+      <column caption='Rare Median' datatype='real' name='[Calc_RareMed]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_MEDIAN(SUM([Calc_Rare]))' />
+      </column>
+      <column caption='Bucket' datatype='string' name='[Calc_Bucket]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='IF INDEX() &gt; 2 THEN &apos;Late&apos; ELSE &apos;Early&apos; END' />
+      </column>
+      <column caption='Area Group' datatype='string' name='[Area Group]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Area]' new-bin='true'>
+          <bin default-name='false' value='&quot;North&quot;'>
+            <value>&quot;N1&quot;</value>
+            <value>&quot;N2&quot;</value>
+          </bin>
+        </calculation>
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Channel</remote-name>
+              <local-name>[Channel]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold On</remote-name>
+              <local-name>[Sold On]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Share Down'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Within Area'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-field='[federated.shop].[Channel]' ordering-type='Field' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[none:Channel:nk])</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Under Filter'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.shop].[none:Area:nk]'>
+            <groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>
+              <groupfilter function='member' level='[none:Area:nk]' member='&quot;North&quot;' />
+              <groupfilter function='member' level='[none:Area:nk]' member='&quot;South&quot;' />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.shop].[none:Area:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Index Down'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Running Average Down'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Running Average' datatype='real' name='[Calc_RunAvg]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RUNNING_AVG(SUM([Amount]))' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_RunAvg]' derivation='User' name='[usr:Calc_RunAvg:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_RunAvg:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Moving Sum Down'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Moving Sum' datatype='real' name='[Calc_Moving]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_SUM(SUM([Amount]), -2, 0)' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Moving]' derivation='User' name='[usr:Calc_Moving:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Moving:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Change Down'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Change' datatype='real' name='[Calc_Change]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Amount]) - LOOKUP(SUM([Amount]), -1)' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Change]' derivation='User' name='[usr:Calc_Change:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Change:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Rank By Area'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Rank' datatype='integer' name='[Calc_Rank]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RANK(SUM([Amount]), &apos;desc&apos;)' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Rank]' derivation='User' name='[usr:Calc_Rank:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_Rank:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Total'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Share' datatype='real' name='[Calc_Share]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Amount]) / TOTAL(SUM([Amount]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Share]' derivation='User' name='[usr:Calc_Share:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_Share:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Window Average Within Area'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Window Average' datatype='real' name='[Calc_WinAvg]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_AVG(SUM([Amount]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_WinAvg]' derivation='User' name='[usr:Calc_WinAvg:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[yr:Sold On:ok])</rows>
+        <cols>[federated.shop].[usr:Calc_WinAvg:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Running Sum Quick'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[cum:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='CumTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[cum:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Index Within Band'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column caption='Band' datatype='string' name='[Calc_Band]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='IF [Amount] &gt; 100 THEN &apos;Big&apos; ELSE &apos;Small&apos; END' />
+            </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Calc_Band]' derivation='None' name='[none:Calc_Band:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <lod column='[federated.shop].[none:Calc_Band:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Nested Share'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Share' datatype='real' name='[Calc_Share]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Amount]) / TOTAL(SUM([Amount]))' />
+            </column>
+            <column caption='Share Percent' datatype='real' name='[Calc_Nested]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Calc_Share] * 100' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Nested]' derivation='User' name='[usr:Calc_Nested:qk]' pivot='key' type='quantitative'>
+              <table-calc field='[federated.shop].[Calc_Share]' ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_Nested:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Hostile Name'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Max &quot;Window&quot; ]] &apos;q&apos;' datatype='real' name='[Calc_Hostile]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_MAX(SUM([Amount]))' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Hostile]' derivation='User' name='[usr:Calc_Hostile:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Hostile:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Rare Window'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Rare Amount' datatype='real' name='[Calc_Rare]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='IF [Amount] &gt; 1000000 THEN [Amount] END' />
+            </column>
+            <column caption='Rare Window' datatype='real' name='[Calc_RareWin]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_SUM(SUM([Calc_Rare]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_RareWin]' derivation='User' name='[usr:Calc_RareWin:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_RareWin:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Rare Median'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Rare Amount' datatype='real' name='[Calc_Rare]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='IF [Amount] &gt; 1000000 THEN [Amount] END' />
+            </column>
+            <column caption='Rare Median' datatype='real' name='[Calc_RareMed]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_MEDIAN(SUM([Calc_Rare]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_RareMed]' derivation='User' name='[usr:Calc_RareMed:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_RareMed:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Table Calc Header'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column caption='Bucket' datatype='string' name='[Calc_Bucket]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='IF INDEX() &gt; 2 THEN &apos;Late&apos; ELSE &apos;Early&apos; END' />
+            </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Calc_Bucket]' derivation='User' name='[usr:Calc_Bucket:nk]' pivot='key' type='nominal'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[usr:Calc_Bucket:nk] / [federated.shop].[yr:Sold On:ok])</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Text Order'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Running Sum' datatype='real' name='[Calc_RunSum]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='RUNNING_SUM(SUM([Amount]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_RunSum]' derivation='User' name='[usr:Calc_RunSum:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_RunSum:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Pane Ordering'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Pane' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='No Setting'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted Addressing'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+                <sort direction='DESC' using='[federated.shop].[sum:Amount:qk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Index At Level'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc level-address='[federated.shop].[none:Area:nk]' ordering-type='Field'>
+                <order field='[federated.shop].[none:Area:nk]' />
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[yr:Sold On:ok])</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted Within Area'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+                <sort direction='DESC' using='[federated.shop].[sum:Amount:qk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[yr:Sold On:ok])</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted Text'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[none:Area:nk]' />
+                <sort direction='DESC' using='[federated.shop].[sum:Amount:qk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Outside Grain'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[Channel]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Partition By Table Calc'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column caption='Bucket' datatype='string' name='[Calc_Bucket]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='IF INDEX() &gt; 2 THEN &apos;Late&apos; ELSE &apos;Early&apos; END' />
+            </column>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Calc_Bucket]' derivation='User' name='[usr:Calc_Bucket:nk]' pivot='key' type='nominal'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[yr:Sold On:ok]' />
+                <order field='[federated.shop].[Calc_Bucket]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.shop].[usr:Calc_Bucket:nk] / [federated.shop].[yr:Sold On:ok])</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share By Color'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows></rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Color Beside Rows'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Channel:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Within Group Colored By Member'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Area Group' datatype='string' name='[Area Group]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Area]' new-bin='true'>
+                <bin default-name='false' value='&quot;North&quot;'>
+                  <value>&quot;N1&quot;</value>
+                  <value>&quot;N2&quot;</value>
+                </bin>
+              </calculation>
+            </column>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+              <text column='[federated.shop].[pcto:sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Channel:nk]</rows>
+        <cols>([federated.shop].[Area Group] * [federated.shop].[sum:Amount:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Group Within Member'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column caption='Area Group' datatype='string' name='[Area Group]' role='dimension' type='nominal'>
+              <calculation class='categorical-bin' column='[Area]' new-bin='true'>
+                <bin default-name='false' value='&quot;North&quot;'>
+                  <value>&quot;N1&quot;</value>
+                  <value>&quot;N2&quot;</value>
+                </bin>
+              </calculation>
+            </column>
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.shop].[pcto:sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[Area Group]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Table Stacked'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Channel:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Running Sum Lines By Color'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[cum:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='CumTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[cum:sum:Amount:qk]</rows>
+        <cols>[federated.shop].[yr:Sold On:ok]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Index Stacked By Color'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Channel:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Circles By A Copy Of Their Row'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column caption='Channel Copy' datatype='string' name='[Calc_ChannelCopy]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='([Channel])' />
+            </column>
+            <column-instance column='[Calc_ChannelCopy]' derivation='None' name='[none:Calc_ChannelCopy:nk]' pivot='key' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.shop].[none:Calc_ChannelCopy:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Channel:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Circles'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Channel:nk]</rows>
+        <cols>[federated.shop].[pcto:sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Index Stacked By Constant'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column caption='Highlight' datatype='string' name='[Calc_Const]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='&apos;All&apos;' />
+            </column>
+            <column-instance column='[Calc_Const]' derivation='None' name='[none:Calc_Const:nk]' pivot='key' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.shop].[none:Calc_Const:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[yr:Sold On:ok]</rows>
+        <cols>[federated.shop].[usr:Calc_Index:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Line By Its Year'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:qk]' pivot='key' type='quantitative' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[yr:Sold On:ok]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[pcto:sum:Amount:qk]</rows>
+        <cols>[federated.shop].[yr:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Share Of Cell By Area'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:qk]' pivot='key' type='quantitative' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='CellInPane' type='PctTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[pcto:sum:Amount:qk]</rows>
+        <cols>[federated.shop].[yr:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Running Sum Of Values By Color'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column-instance column='[Sold On]' derivation='Year' name='[yr:Sold On:qk]' pivot='key' type='quantitative' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[cum:sum:Amount:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' type='CumTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.shop].[:Measure Names]'>
+            <groupfilter function='union' user:op='manual'>
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.shop].[cum:sum:Amount:qk]&quot;' />
+            </groupfilter>
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.shop].[none:Area:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[:Measure Names] * [federated.shop].[Multiple Values])</rows>
+        <cols>[federated.shop].[yr:Sold On:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='4347' id='2' name='Share Down' w='100000' x='0' y='0' />
+          <zone h='4347' id='3' name='Share Within Area' w='100000' x='0' y='4347' />
+          <zone h='4347' id='4' name='Share Under Filter' w='100000' x='0' y='8694' />
+          <zone h='4347' id='5' name='Index Down' w='100000' x='0' y='13041' />
+          <zone h='4347' id='6' name='Running Average Down' w='100000' x='0' y='17388' />
+          <zone h='4347' id='7' name='Moving Sum Down' w='100000' x='0' y='21735' />
+          <zone h='4347' id='8' name='Change Down' w='100000' x='0' y='26082' />
+          <zone h='4347' id='9' name='Rank By Area' w='100000' x='0' y='30429' />
+          <zone h='4347' id='10' name='Share Of Total' w='100000' x='0' y='34776' />
+          <zone h='4347' id='11' name='Window Average Within Area' w='100000' x='0' y='39123' />
+          <zone h='4347' id='12' name='Running Sum Quick' w='100000' x='0' y='43470' />
+          <zone h='4347' id='13' name='Index Within Band' w='100000' x='0' y='47817' />
+          <zone h='4347' id='14' name='Nested Share' w='100000' x='0' y='52164' />
+          <zone h='4347' id='15' name='Hostile Name' w='100000' x='0' y='56511' />
+          <zone h='4347' id='16' name='Rare Window' w='100000' x='0' y='60858' />
+          <zone h='4347' id='17' name='Rare Median' w='100000' x='0' y='65205' />
+          <zone h='4347' id='18' name='Table Calc Header' w='100000' x='0' y='69552' />
+          <zone h='4347' id='19' name='Text Order' w='100000' x='0' y='73899' />
+          <zone h='4347' id='20' name='Pane Ordering' w='100000' x='0' y='78246' />
+          <zone h='4347' id='21' name='No Setting' w='100000' x='0' y='82593' />
+          <zone h='4347' id='22' name='Sorted Addressing' w='100000' x='0' y='86940' />
+          <zone h='4347' id='23' name='Outside Grain' w='100000' x='0' y='91287' />
+          <zone h='4347' id='24' name='Partition By Table Calc' w='100000' x='0' y='95634' />
+          <zone h='4347' id='25' name='Share By Color' w='100000' x='0' y='99981' />
+          <zone h='4347' id='26' name='Share Color Beside Rows' w='100000' x='0' y='104328' />
+          <zone h='4347' id='27' name='Sorted Within Area' w='100000' x='0' y='108675' />
+          <zone h='4347' id='28' name='Sorted Text' w='100000' x='0' y='113022' />
+          <zone h='4347' id='29' name='Share Within Group Colored By Member' w='100000' x='0' y='117369' />
+          <zone h='4347' id='30' name='Share Of Group Within Member' w='100000' x='0' y='121716' />
+          <zone h='4347' id='31' name='Share Of Table Stacked' w='100000' x='0' y='126063' />
+          <zone h='4347' id='32' name='Running Sum Lines By Color' w='100000' x='0' y='130410' />
+          <zone h='4347' id='33' name='Index Stacked By Color' w='100000' x='0' y='134757' />
+          <zone h='4347' id='34' name='Share Of Circles' w='100000' x='0' y='139104' />
+          <zone h='4347' id='35' name='Index Stacked By Constant' w='100000' x='0' y='143451' />
+          <zone h='4347' id='36' name='Share Of Line By Its Year' w='100000' x='0' y='147798' />
+          <zone h='4347' id='37' name='Running Sum Of Values By Color' w='100000' x='0' y='152145' />
+          <zone h='4347' id='38' name='Share Of Cell By Area' w='100000' x='0' y='156492' />
+          <zone h='4347' id='39' name='Index At Level' w='100000' x='0' y='160839' />
+          <zone h='4347' id='40' name='Share Of Circles By A Copy Of Their Row' w='100000' x='0' y='165186' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Share Down' />
+    <window class='worksheet' hidden='true' name='Share Within Area' />
+    <window class='worksheet' hidden='true' name='Share Under Filter' />
+    <window class='worksheet' hidden='true' name='Index Down' />
+    <window class='worksheet' hidden='true' name='Running Average Down' />
+    <window class='worksheet' hidden='true' name='Moving Sum Down' />
+    <window class='worksheet' hidden='true' name='Change Down' />
+    <window class='worksheet' hidden='true' name='Rank By Area' />
+    <window class='worksheet' hidden='true' name='Share Of Total' />
+    <window class='worksheet' hidden='true' name='Window Average Within Area' />
+    <window class='worksheet' hidden='true' name='Running Sum Quick' />
+    <window class='worksheet' hidden='true' name='Index Within Band' />
+    <window class='worksheet' hidden='true' name='Nested Share' />
+    <window class='worksheet' hidden='true' name='Hostile Name' />
+    <window class='worksheet' hidden='true' name='Rare Window' />
+    <window class='worksheet' hidden='true' name='Rare Median' />
+    <window class='worksheet' hidden='true' name='Table Calc Header' />
+    <window class='worksheet' hidden='true' name='Text Order' />
+    <window class='worksheet' hidden='true' name='Pane Ordering' />
+    <window class='worksheet' hidden='true' name='No Setting' />
+    <window class='worksheet' hidden='true' name='Sorted Addressing' />
+    <window class='worksheet' hidden='true' name='Outside Grain' />
+    <window class='worksheet' hidden='true' name='Partition By Table Calc' />
+    <window class='worksheet' hidden='true' name='Share By Color' />
+    <window class='worksheet' hidden='true' name='Share Color Beside Rows' />
+    <window class='worksheet' hidden='true' name='Sorted Within Area' />
+    <window class='worksheet' hidden='true' name='Sorted Text' />
+    <window class='worksheet' hidden='true' name='Share Within Group Colored By Member' />
+    <window class='worksheet' hidden='true' name='Share Of Group Within Member' />
+    <window class='dashboard' name='Board' />
+    <window class='worksheet' hidden='true' name='Share Of Table Stacked' />
+    <window class='worksheet' hidden='true' name='Running Sum Lines By Color' />
+    <window class='worksheet' hidden='true' name='Index Stacked By Color' />
+    <window class='worksheet' hidden='true' name='Share Of Circles' />
+    <window class='worksheet' hidden='true' name='Index Stacked By Constant' />
+    <window class='worksheet' hidden='true' name='Share Of Line By Its Year' />
+    <window class='worksheet' hidden='true' name='Running Sum Of Values By Color' />
+    <window class='worksheet' hidden='true' name='Share Of Cell By Area' />
+    <window class='worksheet' hidden='true' name='Index At Level' />
+    <window class='worksheet' hidden='true' name='Share Of Circles By A Copy Of Their Row' />
+  </windows>
+</workbook>

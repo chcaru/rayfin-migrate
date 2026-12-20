@@ -1,0 +1,7 @@
+// A filter control's bounded domain (docs/spikes/filters.md, "Domains with many members"): a
+// control lists the first N members, N = 1000 here; N + 1 rows back says more exist. One call at
+// every size; the unbounded domain is refused by the 100,000-row limit from 10M up.
+// Domain: every member in the data.
+EVALUATE
+    TOPN(1001, SUMMARIZECOLUMNS('Scale'[Customer]), 'Scale'[Customer], ASC)
+ORDER BY 'Scale'[Customer]

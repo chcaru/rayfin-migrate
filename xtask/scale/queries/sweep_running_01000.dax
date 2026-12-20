@@ -1,0 +1,13 @@
+// Cost against result rows: the planner's running table calculation over a grouped result of 1000
+// rows (the customers with a key below 1000), counted so that the result is one row.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            FILTER(ALL('Scale'[Customer Key]), 'Scale'[Customer Key] < 1000),
+            "@rows", COUNTROWS('Scale'),
+            "@m1", SUM('Scale'[Amount])
+        )
+    VAR __calc = ADDCOLUMNS(__result, "@t1", SUMX(WINDOW(1, ABS, 0, REL, __result, ORDERBY('Scale'[Customer], ASC)), [@m1]))
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "t", MAXX(__calc, [@t1]))

@@ -1,0 +1,33 @@
+{
+  "workbook": "Filters.twb",
+  "collation": "binary",
+  "files": [],
+  "extracts": [
+    { "datasource": "federated.filters", "file": "Data/Extracts/filters.hyper", "tables": [{ "name": "Extract", "data": "filters" }] }
+  ],
+  "data": {
+    "filters": {
+      "columns": [
+        { "name": "Client", "type": "string" },
+        { "name": "Region", "type": "string" },
+        { "name": "Amount", "type": "integer" },
+        { "name": "D", "type": "date" }
+      ],
+      "rows": [
+        ["Alpha", "North", 50, "2024-03-15"],
+        ["Bravo", "North", 45, "2024-03-14"],
+        ["Charlie", "South", 30, "2024-03-01"],
+        ["Delta", "North", 30, "2024-03-16"],
+        ["Echo", "North", 30, "2024-01-31"],
+        [null, "South", 25, "2024-02-29"],
+        ["Foxtrot", "South", 20, "2023-12-31"],
+        ["Golf", "North", 10, "1990-06-30"],
+        ["Hotel", "South", 5, "2999-01-01"],
+        ["Lima", "South", 4, "2023-03-15"],
+        ["Kilo", "North", 3, "2024-03-09"],
+        ["Juliet", "South", 2, "2024-04-01"],
+        ["India", "North", 1, null]
+      ]
+    }
+  }
+}

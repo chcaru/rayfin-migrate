@@ -1,0 +1,12 @@
+{
+  "columns": [{ "name": "[Segment]" }, { "name": "[Measure Names]" }, { "name": "[Measure Values]" }],
+  "rows": [
+    ["Consumer", "[federated.golden].[sum:Profit:qk]", 134119.25],
+    ["Consumer", "[federated.golden].[sum:Sales:qk]", 1161401.25],
+    ["Corporate", "[federated.golden].[sum:Profit:qk]", 91979],
+    ["Corporate", "[federated.golden].[sum:Sales:qk]", 706146.5],
+    ["Home Office", "[federated.golden].[sum:Profit:qk]", 60299],
+    ["Home Office", "[federated.golden].[sum:Sales:qk]", 429653.75]
+  ],
+  "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __filter1 =\n        FILTER(ALL('Orders'[Order Date]), NOT ISBLANK('Orders'[Order Date]) && 'Orders'[Order Date] <= DATE(2025, 1, 15))\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            __filter1,\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Sales:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Profit:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Segment], [Measure Names]\n"
+}

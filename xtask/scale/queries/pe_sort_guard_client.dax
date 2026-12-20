@@ -1,0 +1,40 @@
+// The sort guard: INDEX() along Client, the view sorted by SUM(Amount) descending; the guard stops
+// the query when the sort's measure ties or is blank (worksheet `PE Sort Guard ...`).
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    MEASURE 'Scale'[Index (part 1)] =
+        SUM('Scale'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)],
+            "@m2", [Index (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY([@m2], DESC, 'Scale'[Client], ASC))
+        )
+    VAR __sortable1 =
+        COUNTROWS(FILTER(__result, NOT ISBLANK([@m2]))) = COUNTROWS(__result)
+            && COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", [@m2]))) = COUNTROWS(__result)
+    VAR __sortableBlankFree1 =
+        COUNTROWS(FILTER(__result, NOT ISBLANK([@m2]))) = COUNTROWS(__result)
+    VAR __guarded =
+        FILTER(
+            __calc,
+            IF(IF(__sortable1, TRUE(), __sortableBlankFree1 && (VAR __v = [@m2] RETURN COUNTROWS(FILTER(__result, [@m2] = __v)) = 1)), TRUE(), ERROR("a table calculation is sorted by a measure whose values tie or are null, and the order of those marks is not established"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Client", 'Scale'[Client],
+        "SUM(Amount)", [@m1],
+        "Index", [@t1]
+    )
+ORDER BY [Client]

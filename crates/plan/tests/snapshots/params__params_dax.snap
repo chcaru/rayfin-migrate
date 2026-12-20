@@ -1,0 +1,1406 @@
+---
+source: crates/plan/tests/params.rs
+expression: queries
+---
+-- Always True Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Band Except Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Amount]), VAR __value = IF((NOT((ISBLANK((VAR __l3 = 'Shop'[Amount] VAR __r4 = 1.5 RETURN IF(ISBLANK(__l3) || ISBLANK(__r4), BLANK(), __l3 * __r4))))) && ((VAR __l1 = 'Shop'[Amount] VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2)) > 100)), "high", "low") RETURN NOT __value IN {"low"})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Below Threshold Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Units]), VAR __value = ('Shop'[Units] > 15) RETURN (NOT((ISBLANK('Shop'[Units]))) && NOT(__value)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Blocked Value
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Computed Dimension
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __combos =
+        ADDCOLUMNS(
+            SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Area]),
+            "@d1", IF((NOT((ISBLANK('Shop'[Client]))) && EXACT('Shop'[Client], "q""z]'); EVALUATE {2} --
+y")), 'Shop'[Area])
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1])),
+            VAR __v1 = [@d1]
+            RETURN
+                SUMMARIZECOLUMNS(
+                    TREATAS(
+                        SELECTCOLUMNS(
+                            FILTER(__combos, [@d1] == __v1),
+                            "@k1", 'Shop'[Client],
+                            "@k2", 'Shop'[Area]
+                        ),
+                        'Shop'[Client], 'Shop'[Area]
+                    ),
+                    "@rows", COUNTROWS('Shop'),
+                    "@m1", [SUM(Amount)]
+                )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client Area (computed)", [@d1],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client Area (computed)]
+
+-- Computed Dimension Filtered
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"North"}, 'Shop'[Area])
+    VAR __combos =
+        ADDCOLUMNS(
+            SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Area]),
+            "@d1", IF((NOT((ISBLANK('Shop'[Client]))) && EXACT('Shop'[Client], "q""z]'); EVALUATE {2} --
+y")), 'Shop'[Area])
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1])),
+            VAR __v1 = [@d1]
+            RETURN
+                SUMMARIZECOLUMNS(
+                    __filter1,
+                    TREATAS(
+                        SELECTCOLUMNS(
+                            FILTER(__combos, [@d1] == __v1),
+                            "@k1", 'Shop'[Client],
+                            "@k2", 'Shop'[Area]
+                        ),
+                        'Shop'[Client], 'Shop'[Area]
+                    ),
+                    "@rows", COUNTROWS('Shop'),
+                    "@m1", [SUM(Amount)]
+                )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client Area (computed)", [@d1],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client Area (computed)]
+
+-- Computed Member
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({15.0}, 'Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Computed With Fixed
+-- blocked: PLN0101 parameter:computedDimension
+
+-- Conditioned Aggregate
+DEFINE
+    MEASURE 'Shop'[Conditioned Amount] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(TREATAS({TRUE()}, 'Shop'[Conditioned Amount (condition)])), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)])))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Conditioned Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Conditioned Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Contains Condition
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __combos =
+        ADDCOLUMNS(
+            SUMMARIZE('Shop', 'Shop'[Area], 'Shop'[Client]),
+            "@d1", IF((VAR __a1 = "q""z]'); EVALUATE {2} --
+y" VAR __a2 = "a" RETURN CONTAINSSTRINGEXACT(__a1, __a2)), 'Shop'[Area], 'Shop'[Client])
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1])),
+            VAR __v1 = [@d1]
+            RETURN
+                SUMMARIZECOLUMNS(
+                    TREATAS(
+                        SELECTCOLUMNS(
+                            FILTER(__combos, [@d1] == __v1),
+                            "@k1", 'Shop'[Area],
+                            "@k2", 'Shop'[Client]
+                        ),
+                        'Shop'[Area], 'Shop'[Client]
+                    ),
+                    "@rows", COUNTROWS('Shop'),
+                    "@m1", [SUM(Amount)]
+                )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Contains Pick (computed)", [@d1],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Contains Pick (computed)]
+
+-- Dynamic Date Part
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Start of Quarter)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Sold On (Start of Quarter)", 'Shop'[Sold On (Start of Quarter)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Start of Quarter)]
+
+-- Either Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Amount], 'Shop'[Units]), (NOT((((ISBLANK('Shop'[Amount])) || (ISBLANK('Shop'[Units]))) && NOT((NOT((ISBLANK('Shop'[Amount]))) && ('Shop'[Amount] > 1.5)) || (NOT((ISBLANK('Shop'[Units]))) && ('Shop'[Units] > 15))))) && (('Shop'[Amount] > 1.5) || ('Shop'[Units] > 15))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Else Value
+DEFINE
+    MEASURE 'Shop'[Else Amount] =
+        SUM('Shop'[Else Amount (Pick Year = 2023) (value)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Else Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Else Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Empty Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[False (constant)]), FALSE())
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Fixed Context Parameter
+DEFINE
+    MEASURE 'Shop'[Latest Scaled (lod)] =
+        CALCULATE(
+            MAX('Shop'[Sold On]),
+            REMOVEFILTERS('Shop'[Client], 'Shop'[Area]),
+            TREATAS({"North"}, 'Shop'[Area])
+        )
+    MEASURE 'Shop'[Latest Scaled] =
+        (VAR __l2 = (VAR __f1 = [Latest Scaled (lod)] RETURN CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Sold On]), (NOT((ISBLANK('Shop'[Sold On]) || ISBLANK(__f1))) && ('Shop'[Sold On] = __f1)))))) VAR __r3 = 1.5 RETURN IF(ISBLANK(__l2) || ISBLANK(__r3), BLANK(), __l2 * __r3))
+    VAR __filter1 =
+        TREATAS({"North"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Latest Scaled]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "Latest Scaled", [@m1]
+    )
+ORDER BY [Client]
+
+-- Folded Measure
+DEFINE
+    MEASURE 'Shop'[Folded Measure] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Folded Measure]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Folded Measure", [@m1]
+    )
+ORDER BY [Area]
+
+-- Full Range Parameter
+DEFINE
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Month)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Scaled Amount]
+        )
+    VAR __complete =
+        COUNTROWS(__result) = COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Sold On (Month)])))
+            && COUNTROWS(FILTER(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Sold On (Month)])), [@v] >= 1 && [@v] <= 12)) = 12
+    VAR __guarded =
+        FILTER(
+            __result,
+            IF(__complete, TRUE(), ERROR("the view shows missing values, and its full range adds rows that this query does not reproduce"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Sold On (Month)", 'Shop'[Sold On (Month)],
+        "Scaled Amount", [@m1]
+    )
+ORDER BY [Sold On (Month)]
+
+-- Grains Boolean Parameter
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Over Threshold] =
+        (VAR __sv1 = SUM('Shop'[Amount]) RETURN (VAR __b1 = (__sv1 > 15) VAR __u2 = (ISBLANK(__sv1)) RETURN FILTER({__b1}, NOT(__u2))))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)],
+            "@m3", [Over Threshold]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", (VAR __k = [@m3] RETURN IF(ISBLANK(__k), BLANK(), IF(__k, 1, 0)))
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), INTEGER)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "Over Threshold", (VAR __k = [@m3] RETURN FILTER({__k = 1}, NOT(ISBLANK(__k)))),
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Grains Constant Parameter
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[Max Factor] =
+        1.5
+    VAR __grain1 =
+        FILTER(
+            SUMMARIZECOLUMNS(
+                'Shop'[Area],
+                "@rows", COUNTROWS('Shop'),
+                "@m2", [Max Factor]
+            ),
+            NOT ISBLANK([@rows])
+        )
+    VAR __grain2 =
+        FILTER(
+            SUMMARIZECOLUMNS(
+                'Shop'[Area],
+                'Shop'[Channel],
+                "@rows", COUNTROWS('Shop'),
+                "@m1", [AVG(Amount)]
+            ),
+            NOT ISBLANK([@rows])
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "Max Factor", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Grains Parameter
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [Scaled Amount]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "Scaled Amount", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Grains Switch
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Hostile Compare
+DEFINE
+    MEASURE 'Shop'[Hostile Count] =
+        CALCULATE(COALESCE(COUNTA('Shop'[Amount]), 0), KEEPFILTERS(FILTER(CALCULATETABLE(VALUES('Shop'[Client]), TREATAS({"a""b]'); EVALUATE {1} --
+x"}, 'Shop'[Client])), (NOT((ISBLANK('Shop'[Client]))) && EXACT('Shop'[Client], "a""b]'); EVALUATE {1} --
+x")))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Hostile Count]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Hostile Count", [@m1]
+    )
+ORDER BY [Area]
+
+-- Hostile Value
+DEFINE
+    MEASURE 'Shop'[Hostile Measure] =
+        (VAR __sv1 = SUM('Shop'[Amount]) RETURN IF((NOT((ISBLANK(__sv1))) && (__sv1 > 0)), "a""b]'); EVALUATE {1} --
+x", "none"))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Hostile Label (Odd Label = ab); EVALUATE {1} --x e31b918c)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Hostile Measure]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Hostile Label (Odd Label = ab); EVALUATE {1} --x e31b918c)", 'Shop'[Hostile Label (Odd Label = ab); EVALUATE {1} --x e31b918c)],
+        "Hostile Measure", [@m1]
+    )
+ORDER BY [Hostile Label (Odd Label = ab); EVALUATE {1} --x e31b918c)]
+
+-- Large Domain Dimension
+-- blocked: PLN0101 parameter:computedDimension
+
+-- Layer Copies Parameter
+DEFINE
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Sold On (Start of Month)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Scaled Amount]
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __result,
+            "Area", 'Shop'[Area],
+            "Sold On (Start of Month)", 'Shop'[Sold On (Start of Month)],
+            "Scaled Amount", [@m1],
+            "@grain", 1
+        ),
+        SELECTCOLUMNS(
+            __result,
+            "Area", 'Shop'[Area],
+            "Sold On (Start of Month)", 'Shop'[Sold On (Start of Month)],
+            "Scaled Amount", [@m1],
+            "@grain", 2
+        )
+    )
+ORDER BY [@grain], [Area], [Sold On (Start of Month)]
+
+-- Literal In Aggregate
+DEFINE
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Scaled Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Scaled Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Merged Values
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Name Layers Parameter
+DEFINE
+    MEASURE 'Shop'[MAX(Sold On)] =
+        MAX('Shop'[Sold On])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [MAX(Sold On)],
+            "@m2", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [MAX(Sold On)],
+            "@m3", [Scaled Amount]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Amount:qk]", 2, "[federated.shop].[usr:Calc_Scaled:qk]"),
+        "MAX(Sold On)", [@m1],
+        "SUM(Amount)", [@m2],
+        "Scaled Amount", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Measure Names]
+
+-- Name Layers Switch
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "Measure Names", SWITCH([@grain], 1, "[federated.shop].[sum:Amount:qk]", 2, "[federated.shop].[avg:Amount:qk]"),
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel], [Measure Names]
+
+-- Names Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Client], 'Shop'[Area]), (NOT((((ISBLANK('Shop'[Client])) || (ISBLANK('Shop'[Area]))) && NOT((NOT((ISBLANK('Shop'[Client]))) && (VAR __a5 = 'Shop'[Client] VAR __a6 = "q""z]'); EVALUATE {2} --
+y" RETURN IF(ISBLANK(__a5), BLANK(), CONTAINSSTRINGEXACT(__a5, __a6)))) || (NOT((ISBLANK('Shop'[Area]))) && (VAR __a7 = 'Shop'[Area] VAR __a8 = "q""z]'); EVALUATE {2} --
+y" RETURN IF(ISBLANK(__a7), BLANK(), CONTAINSSTRINGEXACT(__a7, __a8))))))) && ((VAR __a1 = 'Shop'[Client] VAR __a2 = "q""z]'); EVALUATE {2} --
+y" RETURN IF(ISBLANK(__a1), BLANK(), CONTAINSSTRINGEXACT(__a1, __a2))) || (VAR __a3 = 'Shop'[Area] VAR __a4 = "q""z]'); EVALUATE {2} --
+y" RETURN IF(ISBLANK(__a3), BLANK(), CONTAINSSTRINGEXACT(__a3, __a4))))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Offset Year Count
+DEFINE
+    MEASURE 'Shop'[Prior Year Clients] =
+        CALCULATE(COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Client]), 0), KEEPFILTERS(TREATAS({(2023 - 1)}, 'Shop'[Sold On (Year)])))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Prior Year Clients]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Prior Year Clients", [@m1]
+    )
+ORDER BY [Area]
+
+-- Open Domain Dimension
+-- blocked: PLN0101 parameter:computedDimension
+
+-- Open Domain Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2023, 6, 1))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Open Domain In Aggregate
+DEFINE
+    MEASURE 'Shop'[Factored Sum] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Factored Sum]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Factored Sum", [@m1]
+    )
+ORDER BY [Area]
+
+-- Or Condition
+DEFINE
+    MEASURE 'Shop'[Or Amount] =
+        SUM('Shop'[Or Amount (Pick Year = 2023) (value)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Or Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Or Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Parameter Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({2023}, 'Shop'[Sold On (Year)])
+    VAR __filter2 =
+        TREATAS({TRUE()}, 'Shop'[Year And Units (condition 2) (Pick Year = 2023)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Parameter In Fixed
+DEFINE
+    MEASURE 'Shop'[SUM(Fixed Year Amount)] =
+        MIN('Shop'[Fixed Year Amount (Pick Year = 2023)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Year Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Fixed Year Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Picked Lod Sum
+DEFINE
+    MEASURE 'Shop'[SUM(Picked Lod)] =
+        MIN('Shop'[Channel Mean])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Picked Lod)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Picked Lod)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Real Compare
+DEFINE
+    MEASURE 'Shop'[Units Over Factor] =
+        CALCULATE(SUM('Shop'[Units]), KEEPFILTERS(FILTER(ALL('Shop'[Amount]), (NOT((ISBLANK('Shop'[Amount]))) && ('Shop'[Amount] > 1.5)))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Units Over Factor]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Units Over Factor", [@m1]
+    )
+ORDER BY [Area]
+
+-- Reference Line Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1],
+        "Pick Year", 2023,
+        "Factor", 1.5,
+        "Threshold", 15
+    )
+ORDER BY [Area]
+
+-- Row Level In Sum
+DEFINE
+    MEASURE 'Shop'[SUM(Year Row Amount)] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)])))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Year Row Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Year Row Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Share Of Year
+DEFINE
+    MEASURE 'Shop'[Year Share] =
+        DIVIDE(CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)]))), SUM('Shop'[Amount]))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Year Share]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Year Share", [@m1]
+    )
+ORDER BY [Area]
+
+-- Shown Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1],
+        "Pick Year", 2023,
+        "Odd ""Label"" ]", "a""b]'); EVALUATE {1} --
+x"
+    )
+ORDER BY [Area]
+
+-- Since Amount
+DEFINE
+    MEASURE 'Shop'[Since Amount] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Sold On]), (NOT((ISBLANK('Shop'[Sold On]))) && ('Shop'[Sold On] >= DATE(2023, 6, 1))))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Since Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Since Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- Switch Field
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Threshold Context Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Units]), (NOT((ISBLANK('Shop'[Units]))) && ('Shop'[Units] > 15)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Tiers
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Too Many Variants
+DEFINE
+    MEASURE 'Shop'[Folded Measure] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            'Shop'[Sold On (Start of Quarter)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Folded Measure]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "Sold On (Start of Quarter)", 'Shop'[Sold On (Start of Quarter)],
+        "Folded Measure", [@m1]
+    )
+ORDER BY [Channel], [Sold On (Start of Quarter)]
+
+-- Top N Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    5,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Area],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Area], ASC
+                ),
+                "@key", 'Shop'[Area]
+            ),
+            'Shop'[Area]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- True Compare Amount
+DEFINE
+    MEASURE 'Shop'[True Year Amount] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)])))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [True Year Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "True Year Amount", [@m1]
+    )
+ORDER BY [Area]
+
+-- True Since Filter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2023, 6, 1))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Two Computed Dimensions
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __combos =
+        ADDCOLUMNS(
+            SUMMARIZE('Shop', 'Shop'[Client], 'Shop'[Area], 'Shop'[Sold On (Year)]),
+            "@d1", IF((NOT((ISBLANK('Shop'[Client]))) && EXACT('Shop'[Client], "q""z]'); EVALUATE {2} --
+y")), 'Shop'[Area]),
+            "@d2", IF((NOT((ISBLANK('Shop'[Sold On (Year)]))) && ('Shop'[Sold On (Year)] >= (10 + 2000))), "recent", "old")
+        )
+    VAR __grouped =
+        GENERATE(
+            DISTINCT(SELECTCOLUMNS(__combos, "@d1", [@d1], "@d2", [@d2])),
+            VAR __v1 = [@d1]
+            VAR __v2 = [@d2]
+            RETURN
+                SUMMARIZECOLUMNS(
+                    TREATAS(
+                        SELECTCOLUMNS(
+                            FILTER(__combos, [@d1] == __v1 && [@d2] == __v2),
+                            "@k1", 'Shop'[Client],
+                            "@k2", 'Shop'[Area],
+                            "@k3", 'Shop'[Sold On (Year)]
+                        ),
+                        'Shop'[Client], 'Shop'[Area], 'Shop'[Sold On (Year)]
+                    ),
+                    "@rows", COUNTROWS('Shop'),
+                    "@m1", [SUM(Amount)]
+                )
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client Area (computed)", [@d1],
+        "Odd ]Year' ""Band"" (computed)", [@d2],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client Area (computed)], [Odd ]]Year' "Band" (computed)]
+
+-- Two Parameter Condition
+DEFINE
+    MEASURE 'Shop'[Two Condition Units] =
+        CALCULATE(SUM('Shop'[Units]), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)])), KEEPFILTERS(FILTER(ALL('Shop'[Amount]), (NOT((ISBLANK('Shop'[Amount]))) && ('Shop'[Amount] > 1.5)))))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Two Condition Units]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Two Condition Units", [@m1]
+    )
+ORDER BY [Area]
+
+-- Two Parameters
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Values Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Scaled Amount] =
+        (VAR __l1 = SUM('Shop'[Amount]) VAR __r2 = 1.5 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [Scaled Amount]
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __result,
+            "Area", 'Shop'[Area],
+            "Measure Names", "[federated.shop].[sum:Amount:qk]",
+            "Measure Values", [@m1]
+        ),
+        SELECTCOLUMNS(
+            __result,
+            "Area", 'Shop'[Area],
+            "Measure Names", "[federated.shop].[usr:Calc_Scaled:qk]",
+            "Measure Values", [@m2]
+        )
+    )
+ORDER BY [Area], [Measure Names]
+
+-- Year Dimension
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Is Picked Year (Pick Year = 2023)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Is Picked Year (Pick Year = 2023)", 'Shop'[Is Picked Year (Pick Year = 2023)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Is Picked Year (Pick Year = 2023)]
+
+-- Year In Aggregate
+DEFINE
+    MEASURE 'Shop'[Year Amount] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(TREATAS({2023}, 'Shop'[Sold On (Year)])))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Year Amount]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "Year Amount", [@m1]
+    )
+ORDER BY [Area]

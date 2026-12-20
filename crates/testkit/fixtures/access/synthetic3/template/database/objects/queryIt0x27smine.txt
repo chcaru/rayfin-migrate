@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT [Order ID], [Unit Price]\015\012FROM [Order Details];\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

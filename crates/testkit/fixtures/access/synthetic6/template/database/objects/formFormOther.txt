@@ -1,0 +1,146 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =398736573
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =3
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x917ac56fdfa4e640
+    End
+    GUID = Begin
+        0xe4cb94008a894a428cad2659ab02778c
+    End
+    NameMap = Begin
+        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
+        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0000000000000000000000000c00000005000000000000000000000000000000 ,
+        0x0000
+    End
+    RecordSource ="Thing"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin UnboundObjectFrame
+            SpecialEffect =2
+            OldBorderStyle =1
+            BorderColor =10921638
+            ForeColor =2102279
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CustomControl
+            OldBorderStyle =1
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin WebBrowser
+            OldBorderStyle =1
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x25c665632d7f7540b736c42a74e2eb9b
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin UnboundObjectFrame
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="k114"
+                    GUID = Begin
+                        0x79e1c1e62530bc479f6977390a0358ee
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+                Begin CustomControl
+                    OverlapFlags =85
+                    Left =300
+                    Top =500
+                    Width =1500
+                    Height =300
+                    TabIndex =1
+                    Name ="k119"
+                    GUID = Begin
+                        0xa37cccea60bd3a449fae28335195636b
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =500
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =800
+                End
+                Begin WebBrowser
+                    OverlapFlags =85
+                    Left =300
+                    Top =900
+                    Width =1500
+                    Height =300
+                    TabIndex =2
+                    Name ="k128"
+                    GUID = Begin
+                        0x79c857c7c74f3e4fb164555cca4dc711
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =900
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =1200
+                End
+            End
+        End
+    End
+End

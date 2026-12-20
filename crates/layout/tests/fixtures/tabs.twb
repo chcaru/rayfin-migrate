@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the worksheet tab tests. Every name and value is invented. -->
+<workbook locale='en_US' original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Band' datatype='string' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Low&quot;'>
+        <calculation class='tableau' formula='&quot;Low&quot;' />
+        <members>
+          <member value='&quot;Low&quot;' />
+          <member value='&quot;Mid&quot;' />
+          <member value='&quot;High&quot;' />
+        </members>
+      </column>
+    </datasource>
+    <datasource caption='Orders' inline='true' name='federated.syn' version='18.1'>
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Trend'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.syn' />
+          </datasources>
+          <datasource-dependencies datasource='federated.syn'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.syn].[none:Region:nk]</rows>
+        <cols>[federated.syn].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000001}' />
+    </worksheet>    <worksheet name='Plain'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.syn' />
+          </datasources>
+          <datasource-dependencies datasource='federated.syn'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.syn].[none:Region:nk]</rows>
+        <cols>[federated.syn].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000002}' />
+    </worksheet>    <worksheet name='Inner'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.syn' />
+          </datasources>
+          <datasource-dependencies datasource='federated.syn'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.syn].[none:Region:nk]</rows>
+        <cols>[federated.syn].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000003}' />
+    </worksheet>  </worksheets>
+  <windows source-height='30'>
+    <window class='worksheet' name='Trend'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+            <card mode='checklist' param='[federated.syn].[none:Region:nk]' type='filter' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+          <strip size='40'>
+            <card param='[federated.syn].[sum:Sales:qk]' type='size' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='248'>
+            <card param='[federated.syn].[none:Region:nk]' type='color' />
+            <card mode='radiolist' param='[Parameters].[Parameter 1]' type='parameter' />
+            <card type='summary' />
+            <card type='currpage' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='fit-width' />
+      </viewpoint>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a1}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Inner'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a2}' />
+    </window>
+    <window class='worksheet' name='Plain'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a3}' />
+    </window>
+  </windows>
+</workbook>

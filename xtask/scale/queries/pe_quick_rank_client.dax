@@ -1,0 +1,25 @@
+// The quick table calculation rank (competition, descending), of SUM(Amount) along Client.
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+DEFINE
+    MEASURE 'Scale'[Rank of SUM(Amount) (part 1)] =
+        SUM('Scale'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [Rank of SUM(Amount) (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", IF(ISBLANK([@m1]), BLANK(), RANK(SKIP, __result, ORDERBY([@m1], DESC), LAST))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc,
+        "Client", 'Scale'[Client],
+        "Rank of SUM(Amount)", [@t1]
+    )
+ORDER BY [Client]

@@ -1,0 +1,264 @@
+[
+  {
+    "name": "[Content_Types].xml",
+    "bytes": 637,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "_rels/.rels",
+    "bytes": 435,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "docProps/core.xml",
+    "bytes": 536,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/_rels/template.xml.rels",
+    "bytes": 2829,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/databaseProperties.xml",
+    "bytes": 2138,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/navpane.xml",
+    "bytes": 27518,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/_rels/formFormOther.txt.rels",
+    "bytes": 511,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formFormSections.txt.rels",
+    "bytes": 523,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formFormUsual.txt.rels",
+    "bytes": 511,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/reportReportOther.txt.rels",
+    "bytes": 527,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/reportReportUsual.txt.rels",
+    "bytes": 527,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableThing.xsd.rels",
+    "bytes": 476,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formFormOther.txt",
+    "bytes": 9076,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formFormSections.txt",
+    "bytes": 13488,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formFormUsual.txt",
+    "bytes": 56764,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formFormOther_Metadata.xml",
+    "bytes": 970,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formFormOther_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formFormSections_Metadata.xml",
+    "bytes": 1345,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formFormSections_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formFormUsual_Metadata.xml",
+    "bytes": 598,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formFormUsual_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/reportReportOther_Metadata.xml",
+    "bytes": 2090,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/reportReportOther_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/reportReportUsual_Metadata.xml",
+    "bytes": 1718,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/reportReportUsual_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/tableThing_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/reportReportOther.txt",
+    "bytes": 62880,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "printer"
+    ]
+  },
+  {
+    "name": "template/database/objects/reportReportUsual.txt",
+    "bytes": 99318,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "printer"
+    ]
+  },
+  {
+    "name": "template/database/objects/sampleData/tableThing.xml",
+    "bytes": 1942,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/tableThing.xsd",
+    "bytes": 1826,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/relationships.xml",
+    "bytes": 110,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/_rels/Res1.thmx.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/Res1-name.txt",
+    "bytes": 24,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res1.thmx",
+    "bytes": 3428,
+    "binary": true
+  },
+  {
+    "name": "template/database/vbaReferences.xml",
+    "bytes": 549,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/template.xml",
+    "bytes": 496,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  }
+]

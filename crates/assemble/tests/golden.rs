@@ -1,0 +1,5549 @@
+//! The golden example: the assembly input of a synthetic workbook and capture, which
+//! `examples/generated-app` is generated from. `RFM_UPDATE_GOLDEN=1` rewrites it; the assembler's
+//! own tests check that the committed app is what the assembler writes from it.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test helpers may panic"
+)]
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use rfm_assemble::data::{DataQueries, SheetData};
+use rfm_ir::app::{
+    AppAction, AppActionSource, AppHighlightTarget, AppInput, Blocker, Construct, ZoneRender,
+};
+use rfm_ir::gates::{LibraryLayer, SheetLayer};
+use rfm_ir::oracle::{
+    Failure, FailureReason, HighlightCapture, HighlightPane, NativeValue, OracleCapture,
+    ScenarioCapture,
+};
+use rfm_ir::visual::{LabelStyle, TextStyle};
+use rfm_testkit::TwbxBuilder;
+use rfm_validate::gates::g3::{G3Case, G3HighlightExpect};
+use serde_json::{Value, json};
+
+fn golden(file: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("golden")
+        .join(file)
+}
+
+fn read(file: &str) -> Vec<u8> {
+    std::fs::read(golden(file)).unwrap_or_else(|e| panic!("cannot read {file}: {e}"))
+}
+
+fn prepare() -> (rfm_assemble::stages::Prepared, OracleCapture) {
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", read("golden-orders.twb"))
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-orders.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), Some(&capture)).unwrap();
+    (prepared, capture)
+}
+
+/// The planner's options: the clock read at the capture's time in UTC, as `run` plans with
+/// `--time-zone UTC` (a sheet of the golden workbook reads `TODAY()`).
+fn options() -> rfm_plan::PlanOptions {
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    rfm_plan::PlanOptions {
+        clock: rfm_plan::Clock::at(&capture.provenance.captured_at, rfm_plan::Zone::UTC),
+        ..rfm_plan::PlanOptions::default()
+    }
+}
+
+/// The data path's queries for the golden workbook, planned on synthetic staged tables under
+/// [`options`], with the state of their inputs in each scenario of the capture.
+fn data(prepared: &rfm_assemble::stages::Prepared) -> DataQueries {
+    let names = rfm_plan::NameMap::synthetic(&prepared.workbook);
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let planning = rfm_plan::plan(&prepared.model, &names, &options());
+    let mut data = DataQueries::from_plan(&planning.plan);
+    let states = rfm_pipeline::scenario::input_states(
+        &prepared.model,
+        data.inputs(),
+        data.actions(),
+        &capture,
+        |w| data.planned(w),
+    );
+    data.set_states(states);
+    data
+}
+
+/// The assembly input, serialized as the command line writes it.
+fn assemble() -> String {
+    let (prepared, capture) = prepare();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let mut json = serde_json::to_string_pretty(&input).unwrap();
+    json.push('\n');
+    json
+}
+
+fn codes(input: &rfm_ir::app::AppInput) -> Vec<String> {
+    input
+        .diagnostics
+        .iter()
+        .map(|d| d.code.as_str().to_owned())
+        .filter(|c| c.starts_with("ASM04"))
+        .collect()
+}
+
+#[test]
+fn golden_input_is_current() {
+    let json = assemble();
+    assert_eq!(json, assemble(), "the builder is not deterministic");
+    let path = golden("app-input.json");
+    if std::env::var_os("RFM_UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &json).unwrap();
+        return;
+    }
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        committed == json,
+        "{} is stale: rerun with RFM_UPDATE_GOLDEN=1, then regenerate examples/generated-app \
+         (`npm run golden -w @rayfin-migrate/assembler`)",
+        path.display()
+    );
+}
+
+#[test]
+fn a_year_part_control_carries_the_instance_id_for_formatting() {
+    let mut xml = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace(
+            "derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative'",
+            "derivation='Year' name='[yr:Order Date:ok]' pivot='key' type='ordinal'",
+        )
+        .replace("[tmn:Order Date:qk]", "[yr:Order Date:ok]");
+    let sheet = xml.find("<worksheet name='Monthly Sales'>").unwrap();
+    let filter = sheet + xml[sheet..].find("<aggregation value='true' />").unwrap();
+    xml.insert_str(
+        filter,
+        "<filter class='categorical' column='[federated.golden].[yr:Order Date:ok]'>\
+         <groupfilter function='member' level='[yr:Order Date:ok]' member='2024' />\
+         </filter>",
+    );
+    xml = xml.replace(
+        "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />",
+        "<zone h='58000' id='13' mode='slider' name='Monthly Sales' param='[federated.golden].[yr:Order Date:ok]' type-v2='filter' w='16000' x='84000' y='42000' />",
+    );
+    let fixture = TwbxBuilder::new()
+        .file("year.twb", xml.into_bytes())
+        .write_temp("year.twbx");
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), None).unwrap();
+    let input = rfm_assemble::build(&prepared.inputs(None));
+    let control = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(13))
+        .unwrap();
+    let render = serde_json::to_value(&control.content).unwrap();
+    assert_eq!(render["kind"], "filterControl");
+    assert_eq!(render["tableauId"], "[federated.golden].[yr:Order Date:ok]");
+}
+
+#[test]
+fn invalid_scrolling_table_row_height_warns_and_is_not_serialized() {
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replacen(
+            "<style-rule element='refline'>",
+            "<style-rule element='cell'>\
+             <format attr='height' field='[federated.golden].[none:Region:nk]' value='20.5'/>\
+             </style-rule><style-rule element='refline'>",
+            1,
+        );
+    let (prepared, capture) = prepare_twb(twb);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    assert!(sheet.scrolls_rows);
+    assert!(
+        serde_json::to_value(sheet)
+            .unwrap()
+            .get("rowHeight")
+            .is_none()
+    );
+    let diagnostic = input
+        .diagnostics
+        .iter()
+        .find(|d| d.code.as_str() == "ASM0118")
+        .expect("invalid row height diagnostic");
+    assert_eq!(diagnostic.node.as_ref(), Some(&sheet.id));
+    assert_eq!(diagnostic.support, Some(rfm_ir::SupportLevel::Approximate));
+    assert!(diagnostic.message.contains("Sales by Region") && diagnostic.message.contains("20.5"));
+}
+
+#[test]
+fn a_dashboard_fitting_a_sheet_in_the_older_zone_form_does_not_scroll_its_rows() {
+    let scrolls = |zoom: &str| {
+        let twb = String::from_utf8(read("golden-orders.twb")).unwrap().replacen(
+            "<window class='dashboard' name='Overview'>",
+            &format!(
+                "<window class='dashboard' name='Overview'><zones><zone id='9' name='Sales by Region'><viewpoint>{zoom}</viewpoint></zone></zones>"
+            ),
+            1,
+        );
+        let (prepared, capture) = prepare_twb(twb);
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap()
+            .scrolls_rows
+    };
+    assert!(!scrolls("<zoom type='entire-view' />"));
+    assert!(!scrolls("<zoom type='fit-height' />"));
+    assert!(scrolls("<zoom type='fit-width' />"));
+    assert!(scrolls(""));
+}
+
+#[test]
+fn a_field_named_selected_keeps_one_key_in_the_query_scale_and_layer() {
+    use rfm_ir::app::{ColorSpec, MarkTextPart};
+    use rfm_ir::visual::{Channel, ColorScheme, MemberAssignment};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Segment Shapes")
+        .unwrap();
+    let layer = &mut plan.layers[0];
+    let selected = layer
+        .channels
+        .iter()
+        .find(|binding| binding.channel == Channel::Shape)
+        .unwrap()
+        .field
+        .clone();
+    let region = prepared
+        .model
+        .fields
+        .iter_mut()
+        .find(|field| field.id == selected.field)
+        .unwrap();
+    region.caption = Some("Selected".to_owned());
+    layer
+        .channels
+        .iter_mut()
+        .find(|binding| binding.channel == Channel::Color)
+        .unwrap()
+        .field = selected.clone();
+    let color = layer.color.as_mut().unwrap();
+    color.field = Some(selected.clone());
+    color.scheme = Some(ColorScheme::Categorical {
+        palette: None,
+        assignments: vec![MemberAssignment {
+            member: "\"East\"".to_owned(),
+            value: "#123456".to_owned(),
+        }],
+    });
+    let id = plan.id.clone();
+
+    let app = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = app.sheets.iter().find(|s| s.id == id).unwrap();
+    let query = app.queries.iter().find(|q| q.sheet == sheet.id).unwrap();
+    let field = query
+        .fields
+        .iter()
+        .find(|f| f.instance == selected.instance)
+        .unwrap();
+    assert_eq!(field.key, "selectedField");
+    let segment = query.fields.iter().find(|f| f.title == "Segment").unwrap();
+    assert_eq!(segment.key, "segment");
+
+    let layer = &sheet.chart.as_ref().unwrap().layers[0];
+    let Some(ColorSpec::Categorical { scale }) = &layer.color else {
+        panic!("expected a categorical scale, found {:?}", layer.color);
+    };
+    let scale = app.scales.iter().find(|s| s.name == *scale).unwrap();
+    assert_eq!(scale.field, field.key);
+    assert_eq!(scale.name, "selectedFieldColors");
+    assert_eq!(layer.shape.as_ref().unwrap().field, field.key);
+    let tooltip_fields: Vec<_> = layer
+        .tooltip_text
+        .iter()
+        .flatten()
+        .filter_map(|part| match part {
+            MarkTextPart::Field { field, .. } => Some(field.field.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(tooltip_fields.contains(&field.key.as_str()));
+    assert!(tooltip_fields.contains(&segment.key.as_str()));
+    assert!(!tooltip_fields.contains(&"selected"));
+}
+
+#[test]
+fn a_month_year_field_and_control_carry_the_instance_id_for_formatting() {
+    let mut xml = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace(
+            "derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative'",
+            "derivation='MY' name='[my:Order Date:ok]' pivot='key' type='ordinal'",
+        )
+        .replace("[tmn:Order Date:qk]", "[my:Order Date:ok]")
+        .replacen(
+            "caption='Order Date' datatype='date'",
+            "caption='Order Date' datatype='date' default-format='*mmmm yyyy'",
+            1,
+        );
+    let sheet = xml.find("<worksheet name='Monthly Sales'>").unwrap();
+    let style = sheet + xml[sheet..].find("<style />").unwrap();
+    xml.replace_range(
+        style..style + "<style />".len(),
+        "<style><style-rule element='label'>\
+         <format attr='text-format' field='[federated.golden].[my:Order Date:ok]' value='*mmm yyyy'/>\
+         </style-rule></style>",
+    );
+    let filter = sheet + xml[sheet..].find("<aggregation value='true' />").unwrap();
+    xml.insert_str(
+        filter,
+        "<filter class='categorical' column='[federated.golden].[my:Order Date:ok]'>\
+         <groupfilter function='member' level='[my:Order Date:ok]' member='218407' />\
+         </filter>",
+    );
+    xml = xml.replace(
+        "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />",
+        "<zone h='58000' id='13' mode='checklist' name='Monthly Sales' param='[federated.golden].[my:Order Date:ok]' type-v2='filter' w='16000' x='84000' y='42000' />",
+    );
+    let fixture = TwbxBuilder::new()
+        .file("month-year.twb", xml.into_bytes())
+        .write_temp("month-year.twbx");
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), None).unwrap();
+    let input = rfm_assemble::build(&prepared.inputs(None));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    let header = &sheet.plan.table.columns.headers[0];
+    assert_eq!(header.format.as_deref(), Some("*mmm yyyy"));
+    assert!(sheet.plan.table.columns.slots.is_empty());
+    let month = input
+        .queries
+        .iter()
+        .find(|q| q.sheet == sheet.id)
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.instance == header.field.instance)
+        .unwrap();
+    assert_eq!(month.title, "Month / Year of Order Date");
+    assert_eq!(month.tableau_format.as_deref(), Some("*mmm yyyy"));
+    assert_eq!(month.column_format.as_deref(), Some("*mmmm yyyy"));
+    let query_field = serde_json::to_value(month).unwrap();
+    assert_eq!(
+        query_field["tableauId"],
+        "[federated.golden].[my:Order Date:ok]"
+    );
+    assert_eq!(query_field["type"], "number");
+    let control = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(13))
+        .unwrap();
+    let render = serde_json::to_value(&control.content).unwrap();
+    assert_eq!(render["kind"], "filterControl");
+    assert_eq!(render["tableauId"], query_field["tableauId"]);
+    assert_eq!(render["shown"]["members"], serde_json::json!(["218407"]));
+}
+
+#[test]
+fn golden_input_has_no_placeholder_sheet_and_a_visible_placeholder_zone() {
+    let input: serde_json::Value = serde_json::from_str(&assemble()).unwrap();
+    let sheets = input["sheets"].as_array().unwrap();
+    assert_eq!(sheets.len(), 9);
+    let zones = input["dashboards"][0]["zones"].as_array().unwrap();
+    let placeholders: Vec<_> = zones
+        .iter()
+        .filter(|z| z["content"]["kind"] == "placeholder")
+        .map(|z| z["content"]["construct"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(placeholders, ["dashboardObject"]);
+}
+
+#[test]
+fn a_worksheet_published_as_a_tab_is_a_page_in_tab_order_with_its_legend() {
+    let input: rfm_ir::app::AppInput = serde_json::from_str(&assemble()).unwrap();
+    let pages: Vec<_> = input
+        .dashboards
+        .iter()
+        .map(|page| (page.name.as_str(), page.file.as_str()))
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            ("Overview", "dashboards/Overview"),
+            ("Details", "dashboards/Details"),
+            ("Monthly Sales", "tabs/MonthlySalesTab"),
+            ("Sales Mix", "tabs/SalesMixTab"),
+            ("Profit Grid", "tabs/ProfitGridTab"),
+            ("Segment Shapes", "tabs/SegmentShapesTab"),
+            ("Packing Card", "tabs/PackingCardTab"),
+        ]
+    );
+    let tab = &input.dashboards[2];
+    assert_eq!(
+        (tab.component.as_str(), tab.dom_id.as_str()),
+        ("MonthlySalesTab", "monthly-sales-tab")
+    );
+    assert_eq!(tab.plan.page, rfm_ir::layout::PageKind::Worksheet);
+    assert_eq!((tab.plan.size.width, tab.plan.size.height), (1000, 673));
+    let drawn: Vec<_> = tab
+        .zones
+        .iter()
+        .map(|zone| serde_json::to_value(&zone.content).unwrap()["kind"].clone())
+        .collect();
+    assert_eq!(drawn, ["sheet", "legend"]);
+    // The dashboard that hides the sheet's title draws it untitled; the tab shows it.
+    let untitled = |page: &rfm_ir::app::DashboardModule| {
+        page.zones.iter().find_map(|zone| match &zone.content {
+            rfm_ir::app::ZoneRender::Sheet {
+                sheet, untitled, ..
+            } if sheet.as_str() == "ws:Monthly Sales" => Some(*untitled),
+            _ => None,
+        })
+    };
+    assert_eq!(untitled(&input.dashboards[0]), Some(true));
+    assert_eq!(untitled(tab), Some(false));
+    assert!(
+        !input
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_str() == "ASM0001"),
+        "a drawn tab is not reported as unshown"
+    );
+}
+
+/// The golden workbook with its bars turned upright (one discrete column field over an axis),
+/// published as a tab with no fit chosen, and shown on the first dashboard as `zoom` sizes it.
+fn upright_bars(zoom: &str) -> rfm_ir::app::AppInput {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let twb = twb
+        .replace(
+            "<rows>[federated.golden].[none:Region:nk]</rows>",
+            "<rows>[federated.golden].[sum:Sales:qk]</rows>",
+        )
+        .replacen(
+            "<cols>[federated.golden].[sum:Sales:qk]</cols>",
+            "<cols>[federated.golden].[none:Region:nk]</cols>",
+            1,
+        )
+        .replace(
+            "<window class='worksheet' hidden='true' name='Sales by Region'>",
+            "<window class='worksheet' name='Sales by Region'>",
+        )
+        .replace(
+            "<window class='dashboard' name='Overview'>",
+            &format!("<window class='dashboard' name='Overview'><viewpoints><viewpoint name='Sales by Region'>{zoom}</viewpoint></viewpoints>"),
+        );
+    assert!(
+        twb.contains("<cols>[federated.golden].[none:Region:nk]</cols>"),
+        "the fixture's shelves moved"
+    );
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", twb.into_bytes())
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-orders.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), Some(&capture)).unwrap();
+    let data = data(&prepared);
+    rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data))
+}
+
+#[test]
+fn a_default_label_writes_a_field_in_the_worksheet_cell_format_where_not_its_own() {
+    use rfm_ir::app::MarkTextPart;
+
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    // Sales on the bars' axis and on their shown label, its cells formatted otherwise than the axis.
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let end = start + twb[start..].find("</worksheet>").unwrap();
+    let sheet = twb[start..end]
+        .replacen(
+            "<style>",
+            "<style><style-rule element='cell'><format attr='text-format' field='[federated.golden].[sum:Sales:qk]' value='c&quot;$&quot;#,##0,K' /></style-rule>",
+            1,
+        )
+        .replacen(
+            "<mark class='Bar' />",
+            "<mark class='Bar' /><encodings><text column='[federated.golden].[sum:Sales:qk]' /></encodings><style><style-rule element='mark'><format attr='mark-labels-show' value='true' /></style-rule></style>",
+            1,
+        );
+    let twb = format!("{}{sheet}{}", &twb[..start], &twb[end..]);
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", twb.into_bytes())
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-orders.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), Some(&capture)).unwrap();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let chart = sheet.chart.as_ref().expect("the sheet is drawn");
+    let parts: Vec<_> = chart.layers[0]
+        .label_text
+        .as_ref()
+        .expect("the label writes a format of its own")
+        .iter()
+        .map(|part| match part {
+            MarkTextPart::Field { field, format, .. } => (field.field.clone(), format.clone()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let key = chart.layers[0].label[0].field.clone();
+    assert_eq!(parts, [(key, Some("c\"$\"#,##0,K".to_owned()))]);
+    // A field on the marks card alone is written in its cell format as its own.
+    let input: rfm_ir::app::AppInput = serde_json::from_str(&assemble()).unwrap();
+    let sheet = input.sheets.iter().find(|s| s.name == "Totals").unwrap();
+    assert_eq!(sheet.chart.as_ref().unwrap().layers[0].label_text, None);
+}
+
+#[test]
+fn columns_of_one_discrete_field_take_standard_widths_where_the_page_chooses_no_fit() {
+    let standard = |input: &rfm_ir::app::AppInput, page: &str| {
+        let page = input.dashboards.iter().find(|d| d.name == page).unwrap();
+        page.zones.iter().find_map(|zone| match &zone.content {
+            rfm_ir::app::ZoneRender::Sheet {
+                sheet, standard, ..
+            } if sheet.as_str() == "ws:Sales by Region" => Some(*standard),
+            _ => None,
+        })
+    };
+    let fitted = upright_bars("<zoom type='entire-view' />");
+    assert_eq!(standard(&fitted, "Sales by Region"), Some(true));
+    assert_eq!(standard(&fitted, "Overview"), Some(false));
+    let unfitted = upright_bars("");
+    assert_eq!(standard(&unfitted, "Overview"), Some(true));
+    // Bars on rows (the golden workbook as it is) fill their zone wherever they are.
+    let input: rfm_ir::app::AppInput = serde_json::from_str(&assemble()).unwrap();
+    assert_eq!(standard(&input, "Overview"), Some(false));
+}
+
+#[test]
+fn a_tab_is_planned_at_the_window_it_is_compared_in() {
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", read("golden-orders.twb"))
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-orders.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let window = rfm_ir::layout::PixelSize {
+        width: 1000,
+        height: 2400,
+    };
+    let tabs = [("Monthly Sales".to_owned(), window)].into();
+    let prepared =
+        rfm_assemble::stages::prepare_with_tabs(fixture.path(), Some(&capture), &tabs).unwrap();
+    let sizes: Vec<_> = prepared
+        .layout
+        .dashboards
+        .iter()
+        .filter(|page| page.page == rfm_ir::layout::PageKind::Worksheet)
+        .map(|page| (page.name.as_str(), page.size.width, page.size.height))
+        .collect();
+    // The other tabs keep the capture's viewport less Tableau's toolbar when available.
+    assert_eq!(
+        sizes,
+        [
+            ("Monthly Sales", 1000, 2400),
+            ("Sales Mix", 1000, 673),
+            ("Profit Grid", 1000, 673),
+            ("Segment Shapes", 1000, 673),
+            ("Packing Card", 1000, 800),
+        ]
+    );
+}
+
+#[test]
+fn a_tab_draws_its_size_shape_and_automatic_ramp_legends() {
+    use rfm_ir::app::{LegendChannel, ZoneRender};
+
+    let input: rfm_ir::app::AppInput = serde_json::from_str(&assemble()).unwrap();
+    let tab = input
+        .dashboards
+        .iter()
+        .find(|page| page.name == "Segment Shapes")
+        .unwrap();
+    let legends: Vec<_> = tab
+        .zones
+        .iter()
+        .filter_map(|zone| match &zone.content {
+            ZoneRender::Legend { channel, scale, .. } => Some((*channel, scale.clone())),
+            ZoneRender::FieldLegend {
+                channel,
+                sheet,
+                field,
+                ..
+            } => {
+                assert_eq!(sheet.as_str(), "ws:Segment Shapes");
+                Some((*channel, field.clone()))
+            }
+            ZoneRender::Placeholder { construct, .. } => panic!("{construct:?} is not drawn"),
+            _ => None,
+        })
+        .collect();
+    let [
+        (LegendChannel::Color, scale),
+        (LegendChannel::Size, size),
+        (LegendChannel::Shape, shape),
+    ] = legends.as_slice()
+    else {
+        panic!("{legends:?}")
+    };
+    let ramp = input
+        .scales
+        .iter()
+        .find(|s| &s.name == scale)
+        .and_then(|s| s.ramp.as_ref())
+        .unwrap();
+    assert!(
+        ramp.colors.is_empty(),
+        "the automatic ramp is the library's default: {ramp:?}"
+    );
+    let query = input
+        .queries
+        .iter()
+        .find(|q| q.sheet.as_str() == "ws:Segment Shapes")
+        .unwrap();
+    let column = |key: &str| {
+        query
+            .fields
+            .iter()
+            .find(|f| f.key == key)
+            .map(|f| f.title.as_str())
+    };
+    assert_eq!(column(size), Some("Profit"));
+    assert_eq!(column(shape), Some("Region"));
+}
+
+#[test]
+fn golden_queries_carry_planned_dax_and_result_columns() {
+    let input: rfm_ir::app::AppInput = serde_json::from_str(&assemble()).unwrap();
+    assert_eq!(input.queries.len(), 9);
+    for query in &input.queries {
+        let dax = query
+            .dax
+            .as_deref()
+            .unwrap_or_else(|| panic!("{} has no DAX", query.name));
+        for field in &query.fields {
+            assert!(
+                dax.contains(&format!("\"{}\"", &field.column[1..field.column.len() - 1])),
+                "{}: the DAX does not name the result column {}",
+                query.name,
+                field.column
+            );
+        }
+    }
+    assert!(codes(&input).is_empty(), "{:?}", codes(&input));
+}
+
+#[test]
+fn golden_shows_a_parameter_that_switches_the_group_by_column() {
+    let input: serde_json::Value = serde_json::from_str(&assemble()).unwrap();
+    let parameters = input["inputs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["input"]["kind"] == "parameter")
+        .count();
+    // The breakdown, and the date the details' text shows.
+    assert_eq!(parameters, 2);
+    let query = input["queries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["name"] == "sales-by-breakdown")
+        .unwrap();
+    let variants = query["module"]["variants"].as_array().unwrap();
+    assert_eq!(variants.len(), 2);
+    assert!(variants.iter().all(|v| v["status"] == "served"));
+    assert_eq!(query["module"]["inputs"][0]["effect"], "shape");
+}
+
+#[test]
+fn a_sheet_without_a_query_or_a_result_column_keeps_the_placeholder_and_says_so() {
+    let (prepared, capture) = prepare();
+    let planned = data(&prepared);
+    let sheets: Vec<_> = prepared
+        .visual
+        .worksheets
+        .iter()
+        .map(|w| w.id.clone())
+        .filter(|id| {
+            !matches!(
+                id.as_str(),
+                "ws:Sales Mix" | "ws:Profit Grid" | "ws:Packing Card"
+            )
+        })
+        .collect();
+
+    let mut data = planned.clone();
+    data.insert_unplanned(sheets[0].clone(), vec!["blocked for the test".to_owned()]);
+    let Some(SheetData::Planned(mut query)) = planned.get(&sheets[1]).cloned() else {
+        panic!("the second sheet is not planned");
+    };
+    let first = query.columns.keys().next().unwrap().clone();
+    query.columns.remove(&first);
+    data.insert_planned(sheets[1].clone(), query);
+
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let by_sheet = |id: &rfm_ir::NodeId| input.queries.iter().find(|q| &q.sheet == id).unwrap();
+    assert!(by_sheet(&sheets[0]).dax.is_none());
+    assert!(by_sheet(&sheets[1]).dax.is_none());
+    assert!(by_sheet(&sheets[2]).dax.is_some());
+    // The fused group holding both sheets is not fused in the app, and each request leaves the
+    // two sheets out and sends the third on its own.
+    assert_eq!(
+        codes(&input),
+        ["ASM0401", "ASM0402", "ASM0404", "ASM0404", "ASM0404"]
+    );
+    assert!(input.fused.is_empty());
+    let sent: Vec<&rfm_ir::app::AppRequestIssuer> =
+        input.requests.iter().flat_map(|r| &r.issuers).collect();
+    for sheet in &sheets[..2] {
+        let name = &by_sheet(sheet).name;
+        assert!(
+            !sent.iter().any(
+                |i| matches!(i, rfm_ir::app::AppRequestIssuer::Query { query } if query == name)
+            ),
+            "{name} is in a request"
+        );
+    }
+
+    let plain = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    assert!(plain.queries.iter().all(|q| q.dax.is_none()));
+    // With no data plan, no worksheet the filter action filters is planned: it is left out.
+    assert_eq!(codes(&plain), ["ASM0406"]);
+}
+
+/// The capture with the line chart's captured data replaced.
+fn with_line_chart_data(data: serde_json::Value) -> OracleCapture {
+    let mut capture: serde_json::Value = serde_json::from_slice(&read("capture.json")).unwrap();
+    for worksheet in capture["scenarios"][0]["sheets"][0]["worksheets"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if worksheet["name"] == "Monthly Sales" {
+            worksheet["data"] = data.clone();
+        }
+    }
+    serde_json::from_value(capture).unwrap()
+}
+
+fn line_chart_fixture(capture: &OracleCapture) -> (rfm_ir::app::Fixture, Vec<String>) {
+    let (prepared, _) = prepare();
+    let input = rfm_assemble::build(&prepared.inputs(Some(capture)));
+    let fixture = input.fixture("monthly-sales").unwrap().clone();
+    let codes = input
+        .diagnostics
+        .iter()
+        .map(|d| d.code.as_str().to_owned())
+        .filter(|c| c.starts_with("ASM03"))
+        .collect();
+    (fixture, codes)
+}
+
+#[test]
+fn rows_tableau_did_not_return_are_unknown_not_empty() {
+    let story = serde_json::json!({
+        "status": "failed",
+        "reason": "storyContained",
+        "message": "a story point returns no summary data",
+    });
+    let (fixture, codes) = line_chart_fixture(&with_line_chart_data(story));
+    assert!(fixture.rows.is_empty());
+    let missing = fixture.missing.expect("the rows are marked as unknown");
+    assert_eq!(
+        missing.reason,
+        rfm_ir::gates::NotEvaluableReason::DataNotCaptured
+    );
+    assert_eq!(codes, ["ASM0301"]);
+}
+
+#[test]
+fn rows_tableau_returned_empty_are_known() {
+    let capture: serde_json::Value = serde_json::from_slice(&read("capture.json")).unwrap();
+    let mut empty = capture["scenarios"][0]["sheets"][0]["worksheets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["name"] == "Monthly Sales")
+        .unwrap()["data"]
+        .clone();
+    empty["rows"] = serde_json::json!([]);
+    empty["rowCount"] = serde_json::json!(0);
+    let (fixture, codes) = line_chart_fixture(&with_line_chart_data(empty));
+    assert!(fixture.rows.is_empty());
+    assert!(fixture.missing.is_none(), "{:?}", fixture.missing);
+    assert!(fixture.missing_columns.is_empty());
+    assert!(codes.is_empty(), "{codes:?}");
+}
+
+#[test]
+fn a_second_color_field_blocks_the_sheet_and_says_so() {
+    use rfm_ir::app::Construct;
+    use rfm_ir::visual::{Channel, ChannelBinding};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let mut second = plan.table.columns.slots[0].axes[0].field.clone();
+    second.continuous = false;
+    plan.layers[0].channels.push(ChannelBinding {
+        channel: Channel::Color,
+        field: second,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    assert!(sheet.chart.is_none(), "the sheet is a placeholder");
+    assert!(
+        sheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == Construct::ColorCombination),
+        "{:?}",
+        sheet.blockers
+    );
+    let combination = input
+        .diagnostics
+        .iter()
+        .find(|d| d.code.as_str() == "ASM0109")
+        .expect("a diagnostic names the combination");
+    assert!(
+        combination.message.contains("Segment"),
+        "{}",
+        combination.message
+    );
+}
+
+/// "Sales by Region" with its axis removed, its mark `mark` sized by Sales and, with `extra`, a
+/// level of detail beyond its headers; `headers` keeps the Region header. The blockers it gets.
+fn without_axes(
+    mark: rfm_ir::visual::MarkType,
+    extra: bool,
+    headers: bool,
+) -> Vec<rfm_ir::app::Blocker> {
+    use rfm_ir::visual::{Channel, ChannelBinding};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    let sales = plan.table.columns.slots[0].axes[0].field.clone();
+    for shelf in [&mut plan.table.rows, &mut plan.table.columns] {
+        for slot in &mut shelf.slots {
+            slot.axes.clear();
+        }
+        if !headers {
+            shelf.headers.clear();
+        }
+    }
+    let layer = &mut plan.layers[0];
+    layer.mark = mark;
+    layer.channels.push(ChannelBinding {
+        channel: Channel::Size,
+        field: sales.clone(),
+    });
+    if extra {
+        layer.detail.push(sales.instance);
+    }
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    sheet.blockers.clone()
+}
+
+#[test]
+fn marks_placed_by_a_layout_the_library_lacks_are_refused_by_name() {
+    use rfm_ir::app::Construct;
+    use rfm_ir::visual::MarkType;
+
+    let layout = |mark, extra, headers| -> Vec<String> {
+        without_axes(mark, extra, headers)
+            .into_iter()
+            .filter(|b| b.construct == Construct::Layout)
+            .map(|b| b.detail)
+            .collect()
+    };
+    assert_eq!(
+        layout(MarkType::Square, true, false),
+        ["no layout for this chart: a treemap, marks sized by `Sales`"]
+    );
+    assert_eq!(
+        layout(MarkType::Circle, true, true),
+        ["no layout for this chart: packed bubbles, marks sized by `Sales`"]
+    );
+    assert_eq!(
+        layout(MarkType::Text, true, false),
+        ["no layout for this chart: a word cloud, marks sized by `Sales`"]
+    );
+    // One mark to a pane (a heat map), and a square in a cell of headers (a calendar), are drawn.
+    assert!(layout(MarkType::Square, false, true).is_empty());
+    assert!(layout(MarkType::Circle, false, true).is_empty());
+    assert!(layout(MarkType::Square, true, true).is_empty());
+}
+
+/// The golden inputs with "Monthly Sales" showing a grand total row, as the visual plan and the
+/// semantic IR record one.
+fn with_grand_total_row() -> (
+    rfm_assemble::stages::Prepared,
+    OracleCapture,
+    rfm_ir::NodeId,
+) {
+    use rfm_ir::visual::{Feature, FeatureSupport};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.features.push(FeatureSupport {
+        feature: Feature::Totals,
+        support: rfm_ir::SupportLevel::Approximate,
+        codes: Vec::new(),
+    });
+    let id = plan.id.clone();
+    prepared
+        .model
+        .worksheets
+        .iter_mut()
+        .find(|w| w.id == id)
+        .unwrap()
+        .grand_totals
+        .rows = true;
+    (prepared, capture, id)
+}
+
+#[test]
+fn a_drawn_sheet_with_totals_lists_them_as_an_omission() {
+    use rfm_ir::app::Construct;
+
+    let (prepared, capture, id) = with_grand_total_row();
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input.sheets.iter().find(|s| s.id == id).unwrap();
+    assert!(sheet.chart.is_some(), "the sheet is drawn");
+    let omissions: Vec<_> = sheet
+        .omissions
+        .iter()
+        .map(|o| (o.construct, o.detail.as_str()))
+        .collect();
+    assert_eq!(
+        omissions,
+        [(Construct::Totals, "a grand total row is not drawn")]
+    );
+    assert!(
+        input
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_str() == "ASM0115" && d.node.as_ref() == Some(&id)),
+        "a diagnostic says the total is left out"
+    );
+    assert!(
+        input
+            .sheets
+            .iter()
+            .filter(|s| s.id != id)
+            .flat_map(|s| &s.omissions)
+            .all(|o| o.construct == Construct::Actions),
+        "with no data plan, only the filter action is left out on its source"
+    );
+}
+
+/// The data plan issues a total's statement in a request; a table of headers draws the total, so
+/// the app's request sends it beside the request's other statements, as the sheet's total query.
+#[test]
+fn a_generated_request_holds_the_statement_of_a_drawn_total() {
+    use rfm_ir::app::AppRequestIssuer;
+    use rfm_ir::plan::{RequestIssuer, TotalKind};
+
+    let (mut prepared, capture) = prepare();
+    let sheet = prepared
+        .model
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Segment Summary")
+        .unwrap();
+    sheet.grand_totals.rows = true;
+    let id = sheet.id.clone();
+    let names = rfm_plan::NameMap::synthetic(&prepared.workbook);
+    let planning = rfm_plan::plan(&prepared.model, &names, &options());
+    let planned: Vec<_> = planning
+        .plan
+        .requests
+        .iter()
+        .flat_map(|d| &d.requests)
+        .collect();
+    assert!(
+        planned.iter().any(|r| r
+            .issuers
+            .iter()
+            .any(|i| matches!(i, RequestIssuer::Total { worksheet, .. } if worksheet == &id))),
+        "the plan issues the total in a request: {planned:#?}"
+    );
+
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input.sheets.iter().find(|s| s.id == id).unwrap();
+    assert!(sheet.chart.is_some(), "the sheet is drawn");
+    let [total] = sheet.totals.as_slice() else {
+        panic!("the sheet draws one total: {:#?}", sheet.totals);
+    };
+    assert_eq!(total.kind, TotalKind::Rows);
+    assert_eq!(total.label, "Grand Total");
+    let query = input
+        .queries
+        .iter()
+        .find(|q| q.name == sheet.query)
+        .unwrap();
+    assert_eq!(total.across.len(), 1);
+    assert!(query.fields.iter().any(|f| f.key == total.across[0]));
+    assert!(
+        total.query.fields.iter().all(|f| f.key != total.across[0]),
+        "the total's rows have no value of the field it totals across"
+    );
+    assert_eq!(total.query.fields.len(), query.fields.len() - 1);
+    assert!(total.query.dax.as_deref().is_some_and(|d| !d.is_empty()));
+    assert!(
+        sheet.omissions.is_empty(),
+        "a drawn total is no omission: {:?}",
+        sheet.omissions
+    );
+
+    assert!(!input.requests.is_empty());
+    let mut sent_total = false;
+    for request in &input.requests {
+        let plan = planned
+            .iter()
+            .find(|r| r.name == request.name)
+            .unwrap_or_else(|| panic!("{} is not a request of the plan", request.name));
+        assert_eq!(
+            request.issuers.len(),
+            plan.issuers.len(),
+            "{}",
+            request.name
+        );
+        let mut queries: Vec<_> = request
+            .issuers
+            .iter()
+            .filter_map(|i| match i {
+                AppRequestIssuer::Query { query } => Some(query),
+                AppRequestIssuer::Fused { .. } => None,
+            })
+            .collect();
+        sent_total |= queries.iter().any(|q| **q == total.query.name);
+        let sent = queries.len();
+        queries.sort();
+        queries.dedup();
+        assert_eq!(queries.len(), sent, "a query is sent twice");
+    }
+    assert!(sent_total, "a request sends the total");
+}
+
+#[test]
+fn a_drawn_sheet_an_action_does_not_filter_lists_the_action_as_an_omission() {
+    use rfm_ir::app::Construct;
+    use rfm_ir::plan::{UnservedAction, UnservedActionReason};
+
+    let (prepared, capture) = prepare();
+    let mut data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let drawn: Vec<_> = input
+        .sheets
+        .iter()
+        .filter(|s| s.chart.is_some())
+        .map(|s| s.id.clone())
+        .collect();
+    assert!(drawn.len() >= 2, "the golden workbook draws two sheets");
+    let (source, target) = (drawn[0].clone(), drawn[1].clone());
+    data.set_unserved_actions(vec![UnservedAction {
+        action: rfm_ir::NodeId::root(rfm_ir::NodeKind::new("action"), "Golden Action"),
+        caption: "Golden Action".to_owned(),
+        sources: vec![source],
+        targets: vec![target.clone()],
+        reason: UnservedActionReason::DatePart,
+        detail: "the source shows the month of Order Date".to_owned(),
+    }]);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input.sheets.iter().find(|s| s.id == target).unwrap();
+    let omissions: Vec<_> = sheet
+        .omissions
+        .iter()
+        .map(|o| (o.construct, o.detail.as_str()))
+        .collect();
+    assert_eq!(
+        omissions,
+        [(
+            Construct::Actions,
+            "a selection through the filter action `Golden Action` is not followed \
+             (unservedAction:datePart): the source shows the month of Order Date"
+        )]
+    );
+    assert!(
+        input
+            .sheets
+            .iter()
+            .filter(|s| s.id != target)
+            .all(|s| s.omissions.is_empty())
+    );
+}
+
+#[test]
+fn a_placeholder_sheet_with_totals_counts_once_as_a_placeholder() {
+    use rfm_ir::visual::{Channel, ChannelBinding};
+
+    let (mut prepared, capture, id) = with_grand_total_row();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.id == id)
+        .unwrap();
+    let mut second = plan.table.columns.slots[0].axes[0].field.clone();
+    second.continuous = false;
+    plan.layers[0].channels.push(ChannelBinding {
+        channel: Channel::Color,
+        field: second,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input.sheets.iter().find(|s| s.id == id).unwrap();
+    assert!(sheet.chart.is_none(), "the sheet is a placeholder");
+    assert!(sheet.omissions.is_empty(), "{:?}", sheet.omissions);
+}
+
+#[test]
+fn several_color_fields_color_each_combination_as_the_workbook_assigns_it() {
+    use rfm_ir::app::{ColorSpec, ZoneRender};
+    use rfm_ir::visual::{Channel, ChannelBinding, ColorCombination, CombinationAssignment};
+    use rfm_ir::workbook::style::ColorPalette;
+
+    let (mut prepared, capture) = prepare();
+    prepared.workbook.style.color_palettes = vec![ColorPalette {
+        name: Some("Mine".to_owned()),
+        palette_type: Some("regular".to_owned()),
+        custom: Some(true),
+        colors: vec!["#111111".to_owned(), "#222222".to_owned()],
+    }];
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let mut month = plan.table.columns.slots[0].axes[0].field.clone();
+    month.continuous = false;
+    let layer = &mut plan.layers[0];
+    layer.channels.push(ChannelBinding {
+        channel: Channel::Color,
+        field: month.clone(),
+    });
+    let color = layer.color.as_mut().unwrap();
+    let segment = color.field.clone().unwrap();
+    color.combination = Some(ColorCombination {
+        fields: vec![segment, month],
+        palette: Some("Mine".to_owned()),
+        assignments: vec![CombinationAssignment {
+            members: vec!["\"Consumer\"".to_owned(), "#2024-01-01#".to_owned()],
+            value: "#E15759".to_owned(),
+        }],
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    let chart = sheet.chart.as_ref().expect("the sheet is drawn");
+    let Some(ColorSpec::Categorical { scale }) = &chart.layers[0].color else {
+        panic!("{:?}", chart.layers[0].color);
+    };
+    let scale = input.scales.iter().find(|s| &s.name == scale).unwrap();
+    assert_eq!(scale.combination, ["segment", "orderDateMonth"]);
+    let legend = input
+        .dashboards
+        .iter()
+        .flat_map(|d| &d.zones)
+        .find_map(|z| match &z.content {
+            ZoneRender::Legend { scale, .. } => Some(scale),
+            _ => None,
+        });
+    assert_eq!(
+        legend,
+        Some(&scale.name),
+        "the legend of the combination's first field shows it"
+    );
+    assert_eq!(
+        scale.assign.get("Consumer\n2024-01-01T00:00:00.000Z"),
+        Some(&"#e15759".to_owned())
+    );
+    assert_eq!(scale.palette, ["#111111", "#222222"]);
+    let codes: Vec<&str> = input.diagnostics.iter().map(|d| d.code.as_str()).collect();
+    assert!(
+        codes.contains(&"ASM0112"),
+        "the palette order is an assumption: {codes:?}"
+    );
+    assert!(!codes.contains(&"ASM0109"), "{codes:?}");
+
+    prepared.workbook.style.theme = Some(rfm_ir::workbook::style::StyleTheme {
+        name: Some("clean".to_owned()),
+        value: None,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let title = input
+        .dashboards
+        .iter()
+        .flat_map(|d| &d.zones)
+        .find_map(|z| match &z.content {
+            ZoneRender::Legend { title, .. } => title.clone(),
+            _ => None,
+        })
+        .expect("the clean theme titles the legend");
+    assert_eq!(
+        title[0].runs[0].text, "Segment, Month of Order Date",
+        "titled with each field's title, as the library titles it"
+    );
+}
+
+/// The golden input with the bar chart colored by its measure on `scheme`, and the workbook's
+/// palettes `palettes`: the sheet's color, its scale and the color codes raised.
+fn with_measure_color(
+    scheme: Option<rfm_ir::visual::ColorScheme>,
+    palettes: Vec<rfm_ir::workbook::style::ColorPalette>,
+) -> (
+    Option<rfm_ir::app::ColorSpec>,
+    Option<rfm_ir::app::ScaleModule>,
+    Vec<String>,
+) {
+    use rfm_ir::visual::{Channel, ChannelBinding, ColorPlan};
+
+    let (mut prepared, capture) = prepare();
+    prepared.workbook.style.color_palettes = palettes;
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    let measure = [&plan.table.rows, &plan.table.columns]
+        .into_iter()
+        .flat_map(|shelf| &shelf.slots)
+        .flat_map(|slot| &slot.axes)
+        .map(|axis| axis.field.clone())
+        .find(|field| field.continuous)
+        .unwrap();
+    let layer = &mut plan.layers[0];
+    layer.channels.push(ChannelBinding {
+        channel: Channel::Color,
+        field: measure.clone(),
+    });
+    layer.color = Some(ColorPlan {
+        default: None,
+        field: Some(measure),
+        scheme,
+        opacity: None,
+        combination: None,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let color = sheet.chart.as_ref().expect("the sheet is drawn").layers[0]
+        .color
+        .clone();
+    let scale = input.scales.iter().find(|s| s.sheet == sheet.id).cloned();
+    let codes = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.node.as_ref() == Some(&sheet.id))
+        .map(|d| d.code.as_str().to_owned())
+        .filter(|c| ["ASM0103", "ASM0109", "ASM0112"].contains(&c.as_str()))
+        .collect();
+    (color, scale, codes)
+}
+
+fn custom_ramp(colors: &[&str]) -> rfm_ir::visual::ColorScheme {
+    rfm_ir::visual::ColorScheme::Ramp {
+        palette: None,
+        colors: colors.iter().map(|c| (*c).to_owned()).collect(),
+        diverging: Some(true),
+        steps: None,
+        reversed: false,
+        min: None,
+        max: None,
+        center: None,
+        full_range: false,
+        include_totals: false,
+    }
+}
+
+#[test]
+fn a_custom_ramp_is_drawn_as_the_workbook_defines_it() {
+    use rfm_ir::app::{ColorSpec, Ramp};
+    use rfm_ir::visual::ColorScheme;
+
+    let ColorScheme::Ramp {
+        palette, colors, ..
+    } = custom_ramp(&["#FF0000", "#FFFFFF", "#0000FF"])
+    else {
+        unreachable!()
+    };
+    let scheme = ColorScheme::Ramp {
+        palette,
+        colors,
+        diverging: Some(true),
+        steps: None,
+        reversed: true,
+        min: Some("-10".to_owned()),
+        max: None,
+        center: Some("5".to_owned()),
+        full_range: true,
+        include_totals: true,
+    };
+    let (color, scale, codes) = with_measure_color(Some(scheme), Vec::new());
+    assert!(matches!(color, Some(ColorSpec::Ramp { .. })), "{color:?}");
+    assert_eq!(
+        scale.unwrap().ramp,
+        Some(Ramp {
+            diverging: true,
+            colors: vec!["#0000ff".into(), "#ffffff".into(), "#ff0000".into()],
+            min: Some(-10.0),
+            max: None,
+            center: Some(5.0),
+            full_range: true,
+            steps: None,
+        })
+    );
+    assert!(codes.is_empty(), "{codes:?}");
+}
+
+#[test]
+fn a_stepped_ramp_states_the_assumed_color_of_each_step() {
+    use rfm_ir::visual::ColorScheme;
+
+    let ColorScheme::Ramp { colors, .. } = custom_ramp(&["#000000", "#ffffff"]) else {
+        unreachable!()
+    };
+    let stepped = ColorScheme::Ramp {
+        palette: None,
+        colors,
+        diverging: Some(false),
+        steps: Some(4),
+        reversed: false,
+        min: None,
+        max: None,
+        center: None,
+        full_range: false,
+        include_totals: false,
+    };
+    let (_, scale, codes) = with_measure_color(Some(stepped), Vec::new());
+    assert_eq!(scale.unwrap().ramp.unwrap().steps, Some(4));
+    assert_eq!(codes, ["ASM0112"]);
+}
+
+#[test]
+fn a_ramp_the_library_cannot_draw_as_written_takes_the_default_and_says_why() {
+    use rfm_ir::app::ColorSpec;
+    use rfm_ir::visual::ColorScheme;
+
+    let unknown = ColorScheme::Ramp {
+        palette: Some("tableau-own-ramp".to_owned()),
+        colors: Vec::new(),
+        diverging: None,
+        steps: None,
+        reversed: false,
+        min: None,
+        max: None,
+        center: None,
+        full_range: false,
+        include_totals: false,
+    };
+    for scheme in [
+        None,
+        Some(unknown),
+        Some(custom_ramp(&["#ff0000", "#0000ff"])),
+        Some(custom_ramp(&["#ff0000", "red", "#0000ff"])),
+    ] {
+        let (color, scale, codes) = with_measure_color(scheme.clone(), Vec::new());
+        assert!(
+            matches!(
+                color,
+                Some(ColorSpec::Field {
+                    continuous: true,
+                    ..
+                })
+            ),
+            "{scheme:?}: {color:?}"
+        );
+        assert!(scale.is_none(), "{scheme:?}");
+        assert_eq!(codes, ["ASM0103"], "{scheme:?}");
+    }
+}
+
+#[test]
+fn a_palette_the_workbook_defines_is_resolved_by_name() {
+    use rfm_ir::app::ColorSpec;
+    use rfm_ir::visual::ColorScheme;
+    use rfm_ir::workbook::style::ColorPalette;
+
+    let palette = |name: &str, kind: &str, colors: &[&str]| ColorPalette {
+        name: Some(name.to_owned()),
+        palette_type: Some(kind.to_owned()),
+        custom: Some(true),
+        colors: colors.iter().map(|c| (*c).to_owned()).collect(),
+    };
+    let named = ColorScheme::Ramp {
+        palette: Some("Mine".to_owned()),
+        colors: Vec::new(),
+        diverging: None,
+        steps: None,
+        reversed: false,
+        min: None,
+        max: None,
+        center: None,
+        full_range: false,
+        include_totals: false,
+    };
+    let palettes = vec![
+        palette("Mine", "regular", &["#111111", "#222222"]),
+        palette("Mine", "ordered-sequential", &["#EEEEEE", "#333333"]),
+    ];
+    let (color, scale, codes) = with_measure_color(Some(named), palettes);
+    assert!(matches!(color, Some(ColorSpec::Ramp { .. })), "{color:?}");
+    let ramp = scale.unwrap().ramp.unwrap();
+    assert!(!ramp.diverging);
+    assert_eq!(ramp.colors, ["#eeeeee", "#333333"]);
+    assert!(codes.is_empty(), "{codes:?}");
+}
+/// The golden input with the bar chart's reference lines changed by `change`: its sheet and the
+/// codes raised.
+fn with_references(
+    change: impl FnOnce(&mut Vec<rfm_ir::visual::ReferenceLinePlan>),
+) -> (rfm_ir::app::SheetModule, Vec<String>) {
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    change(&mut plan.reference_lines);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap()
+        .clone();
+    let codes = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("reference"))
+        .map(|d| d.code.as_str().to_owned())
+        .collect();
+    (sheet, codes)
+}
+
+#[test]
+fn reference_lines_and_bands_are_drawn_with_their_format() {
+    use rfm_ir::app::{LinePattern, ReferenceFunction, ReferenceSpec, ReferenceValueSpec};
+
+    let (sheet, codes) = with_references(|_| {});
+    let references = &sheet.chart.as_ref().expect("the sheet is drawn").references;
+    let [
+        ReferenceSpec::Line { value, line, .. },
+        ReferenceSpec::Band {
+            from,
+            to,
+            fill,
+            edges,
+            ..
+        },
+    ] = &references[..]
+    else {
+        panic!("{references:?}");
+    };
+    assert!(matches!(
+        value,
+        ReferenceValueSpec::Aggregate { function: ReferenceFunction::Average, field } if field == "sales"
+    ));
+    assert_eq!(line.pattern, Some(LinePattern::Dotted));
+    assert_eq!(line.width, Some(2.0));
+    assert!(matches!(
+        (from, to),
+        (
+            ReferenceValueSpec::Aggregate {
+                function: ReferenceFunction::Minimum,
+                ..
+            },
+            ReferenceValueSpec::Aggregate {
+                function: ReferenceFunction::Maximum,
+                ..
+            }
+        )
+    ));
+    assert_eq!(fill.as_deref(), Some("#e6e6e6"));
+    assert_eq!(
+        edges.as_ref().and_then(|e| e.pattern),
+        Some(LinePattern::Dashed)
+    );
+    // The line's dashes are Tableau's at 1 px, not scaled to its 2 px; neither has a tooltip.
+    assert_eq!(codes, ["ASM0111"]);
+}
+
+#[test]
+fn a_reference_at_a_median_is_drawn() {
+    use rfm_ir::app::{ReferenceFunction, ReferenceSpec, ReferenceValueSpec};
+    use rfm_ir::visual::{ReferenceAggregate, ReferenceValue};
+
+    let (sheet, _) = with_references(|lines| {
+        let ReferenceValue::Aggregate { field, .. } = &lines[0].value else {
+            panic!("{:?}", lines[0].value);
+        };
+        lines[0].value = ReferenceValue::Aggregate {
+            function: ReferenceAggregate::Median,
+            field: field.clone(),
+        };
+    });
+    let references = &sheet.chart.as_ref().expect("the sheet is drawn").references;
+    assert!(
+        matches!(
+            &references[0],
+            ReferenceSpec::Line {
+                value: ReferenceValueSpec::Aggregate { function: ReferenceFunction::Median, field },
+                ..
+            } if field == "sales"
+        ),
+        "{references:?}"
+    );
+}
+
+#[test]
+fn a_reference_at_a_parameter_follows_its_app_input() {
+    use rfm_ir::app::{Construct, ReferenceSpec, ReferenceValueSpec};
+    use rfm_ir::visual::{ReferenceAggregate, ReferenceValue};
+
+    let at = |parameter: &'static str, aggregate: bool| {
+        move |lines: &mut Vec<rfm_ir::visual::ReferenceLinePlan>| {
+            let ReferenceValue::Aggregate { field, .. } = &lines[0].value else {
+                panic!("{:?}", lines[0].value);
+            };
+            let mut field = field.clone();
+            field.field = rfm_ir::NodeId::parse(parameter).unwrap();
+            lines[0].value = if aggregate {
+                ReferenceValue::Aggregate {
+                    function: ReferenceAggregate::Min,
+                    field,
+                }
+            } else {
+                ReferenceValue::Parameter { field }
+            };
+        }
+    };
+    // Tableau writes a line at a parameter as an aggregate of it, which is its value.
+    for aggregate in [true, false] {
+        let (sheet, _) = with_references(at("fld:Parameters/Parameter 2", aggregate));
+        let references = &sheet.chart.as_ref().expect("the sheet is drawn").references;
+        assert!(
+            matches!(
+                &references[0],
+                ReferenceSpec::Line { value: ReferenceValueSpec::Parameter { input }, .. } if input == "asOf"
+            ),
+            "{references:?}"
+        );
+    }
+    // A string parameter is no value on an axis.
+    let (sheet, _) = with_references(at("fld:Parameters/Parameter 1", true));
+    assert!(sheet.chart.is_none());
+    assert!(
+        sheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == Construct::ReferenceLine
+                && b.detail.contains("no number or date")),
+        "{:?}",
+        sheet.blockers
+    );
+}
+
+#[test]
+fn a_reference_the_chart_cannot_compute_blocks_the_sheet_and_says_why() {
+    use rfm_ir::app::Construct;
+    use rfm_ir::visual::{ReferenceAggregate, ReferenceValue};
+
+    let aggregate = |function| {
+        move |lines: &mut Vec<rfm_ir::visual::ReferenceLinePlan>| {
+            let ReferenceValue::Aggregate { field, .. } = &lines[0].value else {
+                panic!("{:?}", lines[0].value);
+            };
+            lines[0].value = ReferenceValue::Aggregate {
+                function,
+                field: field.clone(),
+            };
+        }
+    };
+    type Change = Box<dyn FnOnce(&mut Vec<rfm_ir::visual::ReferenceLinePlan>)>;
+    let cases: [(&str, Change); 4] = [
+        ("total", Box::new(aggregate(ReferenceAggregate::Total))),
+        (
+            "not a number",
+            Box::new(|lines: &mut Vec<rfm_ir::visual::ReferenceLinePlan>| {
+                lines[0].value = ReferenceValue::Constant {
+                    value: "#2024-01-01#".to_owned(),
+                };
+            }),
+        ),
+        (
+            "parameter",
+            Box::new(|lines: &mut Vec<rfm_ir::visual::ReferenceLinePlan>| {
+                let field = lines[0].axis.clone().unwrap();
+                lines[0].value = ReferenceValue::Parameter { field };
+            }),
+        ),
+        (
+            "other edge",
+            Box::new(|lines: &mut Vec<rfm_ir::visual::ReferenceLinePlan>| {
+                lines.pop();
+            }),
+        ),
+    ];
+    for (reason, change) in cases {
+        let (sheet, _) = with_references(change);
+        assert!(
+            sheet.chart.is_none(),
+            "{reason}: the sheet is a placeholder"
+        );
+        let blocker = sheet
+            .blockers
+            .iter()
+            .find(|b| b.construct == Construct::ReferenceLine)
+            .unwrap_or_else(|| panic!("{reason}: {:?}", sheet.blockers));
+        assert!(
+            blocker.detail.contains(reason),
+            "{reason}: {}",
+            blocker.detail
+        );
+    }
+}
+
+#[test]
+fn a_polygon_draws_as_a_polygon_mark() {
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    plan.layers[0].mark = rfm_ir::visual::MarkType::Polygon;
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let chart = sheet.chart.as_ref().expect("the sheet is drawn");
+    assert_eq!(chart.layers[0].mark, "polygon");
+    assert!(sheet.blockers.is_empty(), "{:?}", sheet.blockers);
+}
+
+#[test]
+fn a_reference_on_a_field_without_an_axis_blocks_the_sheet() {
+    use rfm_ir::app::Construct;
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    plan.reference_lines[0].axis = Some(plan.table.rows.headers[0].field.clone());
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    assert!(sheet.chart.is_none());
+    assert!(
+        sheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == Construct::ReferenceLine && b.detail.contains("no axis")),
+        "{:?}",
+        sheet.blockers
+    );
+}
+
+#[test]
+fn a_reference_format_the_library_does_not_draw_is_a_stated_deviation() {
+    let (sheet, codes) = with_references(|lines| {
+        lines[0].style = rfm_ir::visual::ReferenceStyle {
+            fill_above: Some("#ff000080".to_owned()),
+            ..rfm_ir::visual::ReferenceStyle::default()
+        };
+        lines[0].label = Some("value".to_owned());
+        lines[0].tooltip_type = None;
+    });
+    let references = &sheet.chart.as_ref().expect("still drawn").references;
+    assert_eq!(references.len(), 2);
+    let mut codes = codes;
+    codes.sort();
+    // Unset color, width and pattern; the fill above; the label; and the tooltip.
+    assert_eq!(codes, ["ASM0110", "ASM0111", "ASM0111", "ASM0111"]);
+}
+#[test]
+fn a_continuous_size_is_drawn_with_a_stated_deviation() {
+    use rfm_ir::visual::{Channel, ChannelBinding};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    let measure = [&plan.table.rows, &plan.table.columns]
+        .into_iter()
+        .flat_map(|shelf| &shelf.slots)
+        .flat_map(|slot| &slot.axes)
+        .map(|axis| axis.field.clone())
+        .find(|field| field.continuous)
+        .unwrap();
+    plan.layers[0].channels.push(ChannelBinding {
+        channel: Channel::Size,
+        field: measure,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let chart = sheet
+        .chart
+        .as_ref()
+        .expect("the sheet is drawn, not a placeholder");
+    assert!(chart.layers[0].size.is_some());
+    let range = input
+        .diagnostics
+        .iter()
+        .find(|d| d.code.as_str() == "ASM0113")
+        .expect("the library's size range is a stated deviation");
+    assert!(range.message.contains("size slider"), "{}", range.message);
+}
+
+/// The line chart on a dual axis of Sales (bars) and Profit (line), one template on every pane;
+/// the line's marks card also holds Sales on Tooltip, and both axes' panes are coloured by
+/// Measure Names when `by_names`. The tooltip text of layers 1 (bars) and 2 (line), and whether
+/// the assembler said it left a line out.
+fn dual_axis_tooltips(by_names: bool) -> (String, String, bool) {
+    use rfm_ir::app::MarkTextPart;
+
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let start = twb.find("<worksheet name='Monthly Sales'>").unwrap();
+    let end = start + twb[start..].find("</worksheet>").unwrap();
+    let sales = "[federated.golden].[sum:Sales:qk]";
+    let profit = "[federated.golden].[sum:Profit:qk]";
+    let tooltip = format!(
+        "<customized-tooltip><formatted-text>\
+         <run>Month: </run><run>&lt;[federated.golden].[tmn:Order Date:qk]&gt;</run><run>Æ&#10;</run>\
+         <run>Sales: </run><run>&lt;{sales}&gt;</run><run>Æ&#10;</run>\
+         <run>Profit: </run><run>&lt;{profit}&gt;</run>\
+         </formatted-text></customized-tooltip>"
+    );
+    let names = if by_names {
+        "<color column='[federated.golden].[:Measure Names]' />"
+    } else {
+        ""
+    };
+    let panes = format!(
+        "<panes>\
+         <pane><mark class='Automatic' />{tooltip}</pane>\
+         <pane id='1' y-axis-name='{sales}'><mark class='Bar' />\
+         <encodings>{names}</encodings>{tooltip}</pane>\
+         <pane id='2' y-axis-name='{profit}'><mark class='Line' />\
+         <encodings>{names}<tooltip column='{sales}' /></encodings>{tooltip}</pane>\
+         </panes>"
+    );
+    let original = &twb[start..end];
+    let panes_start = original.find("<panes>").unwrap();
+    let panes_end = original.find("</panes>").unwrap() + "</panes>".len();
+    let worksheet = format!(
+        "{}{panes}{}",
+        &original[..panes_start],
+        &original[panes_end..]
+    )
+    .replace(
+        "<style />",
+        &format!(
+            "<style><style-rule element='axis'><encoding attr='space' class='0' field='{profit}' \
+             field-type='quantitative' fold='true' scope='rows' type='space' /></style-rule></style>"
+        ),
+    )
+    .replace(
+        &format!("<rows>{sales}</rows>"),
+        &format!("<rows>({sales} + {profit})</rows>"),
+    )
+    .replace(
+        "<column-instance column='[Sales]'",
+        "<column aggregation='Sum' caption='Profit' datatype='real' name='[Profit]' role='measure' type='quantitative' />\
+         <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />\
+         <column-instance column='[Sales]'",
+    );
+    let (prepared, capture) = prepare_twb(format!("{}{worksheet}{}", &twb[..start], &twb[end..]));
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    let chart = sheet.chart.as_ref().expect("drawn");
+    let lines = |plan_layer: u32| -> String {
+        let layer = chart
+            .layers
+            .iter()
+            .find(|l| l.plan_layer == plan_layer)
+            .unwrap_or_else(|| panic!("layer {plan_layer} is drawn"));
+        layer
+            .tooltip_text
+            .as_ref()
+            .expect("a tooltip text")
+            .iter()
+            .map(|p| match p {
+                MarkTextPart::Text { text, .. } => text.clone(),
+                MarkTextPart::Field { field, .. } => format!("<{}>", field.field),
+                other => format!("{other:?}"),
+            })
+            .collect()
+    };
+    let said = input.diagnostics.iter().any(|d| {
+        d.node.as_ref() == Some(&sheet.id)
+            && d.message
+                .contains("the measure of the other axis of its dual axis")
+    });
+    (lines(1), lines(2), said)
+}
+
+#[test]
+fn a_tooltip_on_a_dual_axis_by_measure_names_leaves_out_the_line_of_the_other_axis_measure() {
+    let all = "Month: <orderDateMonth>\nSales: <sales>\nProfit: <profit>";
+    let (bars, line, said) = dual_axis_tooltips(true);
+    assert_eq!(
+        bars, "Month: <orderDateMonth>\nSales: <sales>",
+        "the bars' tooltip leaves out the line's measure"
+    );
+    assert_eq!(line, all, "Sales is on the line's marks card");
+    assert!(said);
+
+    let (bars, line, said) = dual_axis_tooltips(false);
+    assert_eq!(bars, all, "without Measure Names every line is kept");
+    assert_eq!(line, all);
+    assert!(!said);
+}
+
+#[test]
+fn a_tooltip_text_is_drawn_as_written_when_the_app_has_every_value_it_shows() {
+    use rfm_ir::app::{FieldUseSpec, MarkTextPart, MarkTextStyle};
+    use rfm_ir::visual::{
+        Channel, ChannelBinding, TemplatePart, TextStyle, TextTemplate, TooltipPlan,
+    };
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let sales = plan.table.rows.slots[0].axes[0].field.clone();
+    let mut parameter = sales.clone();
+    parameter.instance = rfm_ir::NodeId::parse("inst:Monthly Sales/Parameters/Target").unwrap();
+    let text = |text: &str| TemplatePart::Text {
+        text: text.to_owned(),
+        style: TextStyle::default(),
+    };
+    let template = |parts: Vec<TemplatePart>| {
+        Some(TooltipPlan {
+            shown: true,
+            template: Some(TextTemplate { parts }),
+        })
+    };
+    plan.layers[0].tooltip = template(vec![
+        text("Sales: "),
+        TemplatePart::Field {
+            field: sales.clone(),
+            style: TextStyle {
+                bold: Some(true),
+                ..TextStyle::default()
+            },
+        },
+        text("\n"),
+        text("of `${all}`"),
+    ]);
+    let build = |prepared: &rfm_assemble::stages::Prepared| {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Monthly Sales")
+            .unwrap();
+        let layer = sheet.chart.as_ref().expect("drawn").layers[0].clone();
+        let notes: Vec<String> = input
+            .diagnostics
+            .iter()
+            .filter(|d| d.node.as_ref() == Some(&sheet.id))
+            .filter(|d| ["ASM0104", "ASM0205"].contains(&d.code.as_str()))
+            .map(|d| format!("{}: {}", d.code.as_str(), d.message))
+            .collect();
+        (layer, notes)
+    };
+    let (layer, notes) = build(&prepared);
+    assert_eq!(
+        layer.tooltip_text,
+        Some(vec![
+            MarkTextPart::text("Sales: "),
+            MarkTextPart::Field {
+                field: FieldUseSpec {
+                    field: "sales".to_owned(),
+                    continuous: true
+                },
+                format: None,
+                style: Some(MarkTextStyle {
+                    bold: Some(true),
+                    ..MarkTextStyle::default()
+                }),
+            },
+            MarkTextPart::text("\nof `${all}`"),
+        ])
+    );
+    // The styles are kept; what the template leaves unset takes the library's base style, counted.
+    let about_the_text: Vec<&String> = notes
+        .iter()
+        .filter(|n| n.contains("tooltip text") || n.contains("text styles"))
+        .collect();
+    assert_eq!(
+        about_the_text,
+        [
+            "ASM0205: the tooltip text of layer 0 takes the library's default for tooltip text for its font size (13 px), its color (#333333), its font (Tableau Book): the workbook leaves it unset and Tableau's style for a run its tooltip template leaves unset is not established"
+        ]
+    );
+
+    // A value the app has none for: with no field on Tooltip the rest of the text (the library's
+    // text would be no tooltip), with a field on Tooltip the library's text; and why. The field is
+    // one the view holds (on Rows here), which the sheet's query does not carry.
+    let sheet_id = prepared
+        .visual
+        .worksheets
+        .iter()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap()
+        .id
+        .clone();
+    let semantics = prepared
+        .model
+        .worksheets
+        .iter_mut()
+        .find(|w| w.id == sheet_id)
+        .unwrap();
+    let mut held = semantics.usages[0].clone();
+    held.place = rfm_ir::semantic::Place::Rows;
+    held.field.instance = Some(parameter.instance.clone());
+    semantics.usages.push(held);
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = template(vec![
+        text("Target: "),
+        TemplatePart::Field {
+            field: parameter,
+            style: TextStyle::default(),
+        },
+    ]);
+    let (layer, notes) = build(&prepared);
+    assert_eq!(
+        layer.tooltip_text,
+        Some(vec![MarkTextPart::text("Target: ")])
+    );
+    assert!(
+        notes.iter().any(|n| n
+            .contains("which the app has no value for: the app's tooltip is the rest of the text")),
+        "{notes:?}"
+    );
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].channels.push(ChannelBinding {
+        channel: Channel::Tooltip,
+        field: sales.clone(),
+    });
+    let (layer, notes) = build(&prepared);
+    assert_eq!(layer.tooltip_text, None);
+    assert!(
+        notes.iter().any(|n| n.contains(
+            "which the app has no value for: the app's tooltip lists the fields on Tooltip"
+        )),
+        "{notes:?}"
+    );
+    prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap()
+        .layers[0]
+        .channels
+        .pop();
+
+    // A field the view does not hold (named only in the tooltip's text): Tableau leaves out its
+    // whole line, the line's text included; the last line goes with the break before it.
+    let mut outside = sales.clone();
+    outside.instance = rfm_ir::NodeId::parse("inst:Monthly Sales/Sample/Outside").unwrap();
+    let field = |field: &rfm_ir::visual::FieldUse| TemplatePart::Field {
+        field: field.clone(),
+        style: TextStyle::default(),
+    };
+    let sales_part = MarkTextPart::Field {
+        field: FieldUseSpec {
+            field: "sales".to_owned(),
+            continuous: true,
+        },
+        format: None,
+        style: None,
+    };
+    for (parts, expected) in [
+        (
+            vec![
+                text("Sales: "),
+                field(&sales),
+                text("\nNote: "),
+                field(&outside),
+                text(" here\nEnd"),
+            ],
+            vec![
+                MarkTextPart::text("Sales: "),
+                sales_part.clone(),
+                MarkTextPart::text("\nEnd"),
+            ],
+        ),
+        (
+            vec![
+                text("Sales: "),
+                field(&sales),
+                text("\nNote: "),
+                field(&outside),
+            ],
+            vec![MarkTextPart::text("Sales: "), sales_part.clone()],
+        ),
+    ] {
+        prepared
+            .visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Monthly Sales")
+            .unwrap()
+            .layers[0]
+            .tooltip = template(parts);
+        let (layer, notes) = build(&prepared);
+        assert_eq!(layer.tooltip_text, Some(expected));
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.contains("leaves out the line of") && n.contains("as Tableau does")),
+            "{notes:?}"
+        );
+        assert!(
+            !notes
+                .iter()
+                .any(|n| n.contains("which the app has no value for")),
+            "{notes:?}"
+        );
+    }
+
+    // Tableau's default tooltip: a grey label and a bold value per field of the pane, the
+    // dimensions first, each group in the order of Tableau's field references.
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = None;
+    let (layer, notes) = build(&prepared);
+    let label = |text: &str| MarkTextPart::Text {
+        text: text.to_owned(),
+        style: Some(MarkTextStyle {
+            color: Some("#757575".to_owned()),
+            ..MarkTextStyle::default()
+        }),
+    };
+    let value = |field: &str, continuous: bool| MarkTextPart::Field {
+        field: FieldUseSpec {
+            field: field.to_owned(),
+            continuous,
+        },
+        format: None,
+        style: Some(MarkTextStyle {
+            bold: Some(true),
+            ..MarkTextStyle::default()
+        }),
+    };
+    assert_eq!(
+        layer.tooltip_text,
+        Some(vec![
+            label("Segment:\t"),
+            value("segment", false),
+            label("\nMonth of Order Date:\t"),
+            value("orderDateMonth", true),
+            label("\nSales:\t"),
+            value("sales", true),
+        ])
+    );
+    assert!(
+        !notes
+            .iter()
+            .any(|n| n.contains("Tableau's default tooltip")),
+        "{notes:?}"
+    );
+    let default = layer.tooltip_text.expect("the default tooltip");
+
+    // `<All Fields>` in an edited tooltip is the default tooltip where it stands.
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = template(vec![
+        text("Detail\n"),
+        TemplatePart::Placeholder {
+            name: "All Fields".to_owned(),
+            style: TextStyle::default(),
+        },
+    ]);
+    let (layer, _) = build(&prepared);
+    let mut expected = vec![MarkTextPart::text("Detail\n")];
+    expected.extend(default);
+    assert_eq!(layer.tooltip_text, Some(expected));
+
+    // A worksheet shown in a tooltip is markup the app does not draw, its filter included; the
+    // text around it stays.
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = template(vec![
+        text("Breakdown\n<Sheet name=\"Inner\" maxwidth=\"300\" maxheight=\"300\" filter=\""),
+        TemplatePart::Placeholder {
+            name: "All Fields".to_owned(),
+            style: TextStyle::default(),
+        },
+        text("\">\nEnd"),
+    ]);
+    let (layer, notes) = build(&prepared);
+    assert_eq!(
+        layer.tooltip_text,
+        Some(vec![MarkTextPart::text("Breakdown\n\nEnd")])
+    );
+    assert!(
+        notes.iter().any(|n| n.contains("worksheet `Inner`")),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn a_percent_quick_calculation_takes_no_column_format_for_g2() {
+    let (mut prepared, capture) = prepare();
+    let sales = prepared
+        .visual
+        .worksheets
+        .iter()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap()
+        .table
+        .rows
+        .slots[0]
+        .axes[0]
+        .field
+        .instance
+        .clone();
+    let column_format = |prepared: &rfm_assemble::stages::Prepared| {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        input
+            .queries
+            .iter()
+            .flat_map(|q| &q.fields)
+            .find(|f| f.instance == sales)
+            .expect("the query reads the field")
+            .column_format
+            .clone()
+    };
+    assert!(column_format(&prepared).is_some());
+    for quick in ["pctTotal", "pctDiff", "pctValue", "pctile"] {
+        let instance = prepared
+            .model
+            .instances
+            .iter_mut()
+            .find(|i| i.id == sales)
+            .unwrap();
+        instance.table_calcs =
+            vec![serde_json::from_value(serde_json::json!({"quick": quick})).unwrap()];
+        // Tableau writes its cells as a percent, not in the column's currency.
+        assert_eq!(column_format(&prepared), None, "{quick}");
+    }
+}
+
+#[test]
+fn a_real_field_with_table_calculation_addressing_stays_real() {
+    let (mut prepared, capture) = prepare();
+    let sales = prepared
+        .visual
+        .worksheets
+        .iter()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap()
+        .table
+        .rows
+        .slots[0]
+        .axes[0]
+        .field
+        .instance
+        .clone();
+    let real = |prepared: &rfm_assemble::stages::Prepared| {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        input
+            .queries
+            .iter()
+            .flat_map(|q| &q.fields)
+            .find(|f| f.instance == sales)
+            .expect("the query reads the field")
+            .real
+    };
+    assert!(real(&prepared));
+    let set = |prepared: &mut rfm_assemble::stages::Prepared, setting: serde_json::Value| {
+        let instance = prepared
+            .model
+            .instances
+            .iter_mut()
+            .find(|i| i.id == sales)
+            .unwrap();
+        instance.table_calcs = vec![serde_json::from_value(setting).unwrap()];
+    };
+    // The addressing of a table-calculation field leaves the field's own type to decide, so
+    // a whole value takes the decimals Tableau gives a real.
+    set(&mut prepared, serde_json::json!({"ordering": "rows"}));
+    assert!(real(&prepared));
+    // A quick table calculation is left undecided.
+    set(&mut prepared, serde_json::json!({"quick": "cumTotal"}));
+    assert!(!real(&prepared));
+}
+
+#[test]
+fn a_percent_of_total_along_the_table_is_labelled_as_tableau_labels_it() {
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = None;
+    let sales = plan.table.rows.slots[0].axes[0].field.instance.clone();
+    let label = |prepared: &rfm_assemble::stages::Prepared| {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Monthly Sales")
+            .unwrap();
+        let text = sheet.chart.as_ref().expect("drawn").layers[0]
+            .tooltip_text
+            .clone()
+            .expect("the default tooltip");
+        serde_json::to_string(&text).unwrap()
+    };
+    for (ordering, expected) in [
+        ("rows", "% of Total Sales along Table (Across):\\t"),
+        ("columns", "% of Total Sales along Table (Down):\\t"),
+        // Other directions keep the measure's label: their wording is not established.
+        ("pane", "\\nSales:\\t"),
+    ] {
+        let instance = prepared
+            .model
+            .instances
+            .iter_mut()
+            .find(|i| i.id == sales)
+            .unwrap();
+        instance.table_calcs = vec![
+            serde_json::from_value(serde_json::json!({"quick": "pctTotal", "ordering": ordering}))
+                .unwrap(),
+        ];
+        let text = label(&prepared);
+        assert!(text.contains(expected), "{ordering}: {text}");
+    }
+}
+
+#[test]
+fn a_table_calculation_along_other_than_its_own_addressing_says_along_what() {
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = None;
+    let field = plan.table.rows.slots[0].axes[0].field.clone();
+    let declared = prepared.model.field(&field.field).unwrap().clone();
+    let region = prepared
+        .model
+        .fields
+        .iter()
+        .find(|f| f.name == "[Region]")
+        .unwrap()
+        .id
+        .clone();
+    let column = prepared
+        .workbook
+        .datasources
+        .iter_mut()
+        .find(|ds| ds.name == declared.datasource)
+        .unwrap()
+        .columns
+        .iter_mut()
+        .find(|c| c.name == declared.name)
+        .unwrap();
+    // The field declares its addressing as Tableau writes it for a new table calculation.
+    column.calculation = Some(
+        serde_json::from_value(serde_json::json!({"class": "tableau", "tableCalc": "rows"}))
+            .unwrap(),
+    );
+    let label = |prepared: &rfm_assemble::stages::Prepared| {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Monthly Sales")
+            .unwrap();
+        let text = sheet.chart.as_ref().expect("drawn").layers[0]
+            .tooltip_text
+            .clone()
+            .expect("the default tooltip");
+        serde_json::to_string(&text).unwrap()
+    };
+    for (setting, expected) in [
+        (serde_json::json!({"ordering": "rows"}), "\\nSales:\\t"),
+        (
+            serde_json::json!({"ordering": "columns"}),
+            "Sales along Table (Down):\\t",
+        ),
+        (
+            serde_json::json!({"ordering": {"unknown": "ColumnInPane"}}),
+            "Sales along Pane (Down):\\t",
+        ),
+        (
+            serde_json::json!({"ordering": "field", "orderingField": {
+                "reference": {"datasource": declared.datasource, "name": "[Region]"},
+                "field": region,
+            }}),
+            "Sales along Region:\\t",
+        ),
+        // Other addressings keep the field's label: their wording is not established.
+        (serde_json::json!({"ordering": "pane"}), "\\nSales:\\t"),
+    ] {
+        let instance = prepared
+            .model
+            .instances
+            .iter_mut()
+            .find(|i| i.id == field.instance)
+            .unwrap();
+        instance.table_calcs = vec![serde_json::from_value(setting.clone()).unwrap()];
+        let text = label(&prepared);
+        assert!(text.contains(expected), "{setting}: {text}");
+    }
+}
+
+#[test]
+fn a_measure_aliased_as_a_member_of_measure_names_is_labelled_by_its_alias() {
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    plan.layers[0].tooltip = None;
+    let field = plan.table.rows.slots[0].axes[0].field.clone();
+    let instance = prepared.model.instance(&field.instance).unwrap().clone();
+    let datasource = prepared
+        .workbook
+        .datasources
+        .iter_mut()
+        .find(|ds| ds.name == instance.datasource)
+        .unwrap();
+    // The worksheet has no Measure Names; Tableau's tooltip still names the measure by it.
+    let mut measure_names = datasource.columns[0].clone();
+    measure_names.name = "[:Measure Names]".to_owned();
+    measure_names.aliases = vec![
+        serde_json::from_value(serde_json::json!({
+            "key": format!("\"[{}].{}\"", instance.datasource, instance.name),
+            "value": "Revenue",
+        }))
+        .unwrap(),
+    ];
+    datasource.columns.push(measure_names);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    let text = serde_json::to_string(&sheet.chart.as_ref().expect("drawn").layers[0].tooltip_text)
+        .unwrap();
+    assert!(text.contains("\\nRevenue:\\t"), "{text}");
+}
+
+/// The monthly line with its colour field standing in for Measure Names over Sales, on Path, and
+/// also on Colour when `coloured`.
+fn measure_names_on_path(coloured: bool) -> rfm_ir::app::SheetModule {
+    use rfm_ir::visual::{Channel, ChannelBinding, MarkType, MeasureFold};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let sales = plan.table.rows.slots[0].axes[0].field.clone();
+    let layer = &mut plan.layers[0];
+    layer.mark = MarkType::Line;
+    let names = layer
+        .channels
+        .iter()
+        .find(|b| b.channel == Channel::Color)
+        .expect("a colour field")
+        .field
+        .clone();
+    if !coloured {
+        layer.channels.retain(|b| b.channel != Channel::Color);
+        layer.color = None;
+    }
+    layer.channels.push(ChannelBinding {
+        channel: Channel::Path,
+        field: names.clone(),
+    });
+    plan.table.measure_fold = Some(MeasureFold {
+        measures: vec![sales],
+        names: Some(names),
+        values: None,
+        formats: Vec::new(),
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    input
+        .sheets
+        .into_iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap()
+}
+
+#[test]
+fn measure_names_on_a_lines_path_is_drawn_unless_it_also_colours_the_line() {
+    use rfm_ir::app::Construct;
+
+    let on_path = |sheet: &rfm_ir::app::SheetModule| {
+        sheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == Construct::MeasureValues && b.detail == "Measure Names on path")
+    };
+    let sheet = measure_names_on_path(false);
+    assert!(!on_path(&sheet), "{:?}", sheet.blockers);
+    let layer = &sheet.chart.as_ref().expect("the sheet is drawn").layers[0];
+    assert!(layer.path.is_some(), "{layer:?}");
+
+    let sheet = measure_names_on_path(true);
+    assert!(
+        sheet.chart.is_none() && on_path(&sheet),
+        "{:?}",
+        sheet.blockers
+    );
+}
+
+/// Measure Names sizes the marks and Measure Values sits on Detail: both are drawn, Measure Values
+/// as a measure that splits no mark.
+#[test]
+fn measure_names_on_size_and_measure_values_on_detail_are_drawn() {
+    use rfm_ir::app::Construct;
+    use rfm_ir::visual::{Channel, ChannelBinding, MeasureFold};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let sales = plan.table.rows.slots[0].axes[0].field.clone();
+    let mut values = sales.clone();
+    values.instance = values
+        .instance
+        .child(rfm_ir::NodeKind::new("inst"), "Multiple Values");
+    let layer = &mut plan.layers[0];
+    let names = layer
+        .channels
+        .iter()
+        .find(|b| b.channel == Channel::Color)
+        .expect("a colour field")
+        .field
+        .clone();
+    for (channel, field) in [(Channel::Size, &names), (Channel::Detail, &values)] {
+        layer.channels.push(ChannelBinding {
+            channel,
+            field: field.clone(),
+        });
+    }
+    plan.table.measure_fold = Some(MeasureFold {
+        measures: vec![sales],
+        names: Some(names),
+        values: Some(values),
+        formats: Vec::new(),
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .into_iter()
+        .find(|s| s.name == "Monthly Sales")
+        .unwrap();
+    assert!(
+        !sheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == Construct::MeasureValues),
+        "{:?}",
+        sheet.blockers
+    );
+    let layer = &sheet.chart.as_ref().expect("the sheet is drawn").layers[0];
+    assert!(layer.size.is_some(), "{layer:?}");
+    assert!(!layer.detail.is_empty(), "{layer:?}");
+}
+
+#[test]
+fn a_label_text_is_carried_only_where_it_differs_from_the_label_fields_one_per_line() {
+    use rfm_ir::app::{FieldUseSpec, MarkTextPart};
+    use rfm_ir::visual::{
+        Channel, ChannelBinding, LabelPlan, TemplatePart, TextStyle, TextTemplate,
+    };
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    let sales = plan.table.rows.slots[0].axes[0].field.clone();
+    let segment = plan.layers[0]
+        .color
+        .as_ref()
+        .unwrap()
+        .field
+        .clone()
+        .unwrap();
+    plan.layers[0].channels.push(ChannelBinding {
+        channel: Channel::Label,
+        field: sales.clone(),
+    });
+    let field = |field: &rfm_ir::visual::FieldUse| TemplatePart::Field {
+        field: field.clone(),
+        style: TextStyle::default(),
+    };
+    let space = TemplatePart::Text {
+        text: " ".to_owned(),
+        style: TextStyle::default(),
+    };
+    let label_text = |prepared: &mut rfm_assemble::stages::Prepared, parts: Vec<TemplatePart>| {
+        let plan = prepared
+            .visual
+            .worksheets
+            .iter_mut()
+            .find(|w| w.name == "Monthly Sales")
+            .unwrap();
+        plan.layers[0].label = LabelPlan {
+            shown: true,
+            template: Some(TextTemplate { parts }),
+            color: None,
+            style: None,
+            marks: None,
+        };
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Monthly Sales")
+            .unwrap();
+        sheet.chart.as_ref().expect("drawn").layers[0]
+            .label_text
+            .clone()
+    };
+    assert_eq!(
+        label_text(&mut prepared, vec![field(&sales)]),
+        None,
+        "the default, not restated"
+    );
+    assert_eq!(
+        label_text(&mut prepared, vec![field(&segment), space, field(&sales)]),
+        Some(vec![
+            MarkTextPart::field(FieldUseSpec {
+                field: "segment".to_owned(),
+                continuous: false
+            }),
+            MarkTextPart::text(" "),
+            MarkTextPart::field(FieldUseSpec {
+                field: "sales".to_owned(),
+                continuous: true
+            }),
+        ]),
+        "fields on one line are not the default"
+    );
+}
+
+fn app_label(
+    base: Option<LabelStyle>,
+    runs: Vec<(&str, TextStyle)>,
+) -> (serde_json::Value, rfm_ir::Diagnostics) {
+    use rfm_ir::visual::{LabelPlan, TemplatePart, TextTemplate};
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Totals")
+        .unwrap();
+    plan.layers[0].label = LabelPlan {
+        shown: true,
+        template: Some(TextTemplate {
+            parts: runs
+                .into_iter()
+                .map(|(text, style)| TemplatePart::Text {
+                    text: text.to_owned(),
+                    style,
+                })
+                .collect(),
+        }),
+        color: Some("#445566".to_owned()),
+        style: base,
+        marks: None,
+    };
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input.sheets.iter().find(|s| s.name == "Totals").unwrap();
+    (
+        serde_json::to_value(&sheet.chart.as_ref().expect("drawn").layers[0]).unwrap(),
+        input.diagnostics,
+    )
+}
+
+#[test]
+fn base_label_font_is_carried_without_adding_run_styles() {
+    let (layer, _) = app_label(
+        Some(LabelStyle {
+            font_size: Some("12.5".to_owned()),
+            font_family: Some("Verdana".to_owned()),
+            ..LabelStyle::default()
+        }),
+        vec![("Crates packed", TextStyle::default())],
+    );
+    assert_eq!(layer["labelFontSize"], 12.5);
+    assert_eq!(layer["labelFontFamily"], "Verdana");
+    assert!(layer.get("labelBold").is_none());
+    assert_eq!(
+        layer["labelText"],
+        serde_json::json!([{ "kind": "text", "text": "Crates packed" }])
+    );
+}
+
+#[test]
+fn a_normal_label_run_resets_only_a_bold_base() {
+    let runs = || {
+        vec![
+            (
+                "Crates",
+                TextStyle {
+                    bold: Some(false),
+                    ..TextStyle::default()
+                },
+            ),
+            (" packed", TextStyle::default()),
+        ]
+    };
+    let base = |weight: &str| LabelStyle {
+        font_weight: Some(weight.to_owned()),
+        ..LabelStyle::default()
+    };
+    let (bold, _) = app_label(Some(base("600")), runs());
+    assert_eq!(bold["labelBold"], true);
+    assert_eq!(
+        bold["labelText"],
+        serde_json::json!([
+            { "kind": "text", "text": "Crates", "style": { "bold": false } },
+            { "kind": "text", "text": " packed" }
+        ])
+    );
+    let (normal, _) = app_label(Some(base("599")), runs());
+    assert!(normal.get("labelBold").is_none());
+    let plain = serde_json::json!([{ "kind": "text", "text": "Crates packed" }]);
+    assert_eq!(normal["labelText"], plain);
+    let (unset, _) = app_label(None, runs());
+    assert!(unset.get("labelBold").is_none());
+    assert_eq!(unset["labelText"], plain);
+}
+
+#[test]
+fn a_label_run_keeps_its_own_size_and_colour_over_the_base() {
+    let (layer, _) = app_label(
+        Some(LabelStyle {
+            font_size: Some("11".to_owned()),
+            ..LabelStyle::default()
+        }),
+        vec![
+            (
+                "Packed",
+                TextStyle {
+                    font_size: Some(" 21.5 ".to_owned()),
+                    color: Some("#226644".to_owned()),
+                    ..TextStyle::default()
+                },
+            ),
+            (" crates", TextStyle::default()),
+        ],
+    );
+    assert_eq!(layer["labelFontSize"], 11.0);
+    assert_eq!(layer["labelColor"], "#445566");
+    assert_eq!(
+        layer["labelText"],
+        serde_json::json!([
+            { "kind": "text", "text": "Packed", "style": { "fontSize": 21.5, "color": "#226644" } },
+            { "kind": "text", "text": " crates" }
+        ])
+    );
+}
+
+#[test]
+fn unreadable_label_font_values_are_omitted_and_reported() {
+    let (layer, diagnostics) = app_label(
+        Some(LabelStyle {
+            font_size: Some("wide".to_owned()),
+            font_weight: Some("heavy".to_owned()),
+            ..LabelStyle::default()
+        }),
+        vec![(
+            "Crates packed",
+            TextStyle {
+                font_size: Some("large".to_owned()),
+                ..TextStyle::default()
+            },
+        )],
+    );
+    assert!(layer.get("labelFontSize").is_none());
+    assert!(layer.get("labelBold").is_none());
+    assert!(layer["labelText"][0].get("style").is_none());
+    for setting in [
+        "the font size `wide`",
+        "the font weight `heavy`",
+        "the font size `large`",
+    ] {
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.message.contains(&format!("is drawn without {setting}"))),
+            "{setting}"
+        );
+    }
+}
+
+#[test]
+fn a_uniform_label_without_a_base_font_keeps_the_single_style() {
+    let style = TextStyle {
+        bold: Some(true),
+        color: Some("#226644".to_owned()),
+        ..TextStyle::default()
+    };
+    let (layer, _) = app_label(None, vec![("Crates", style.clone()), (" packed", style)]);
+    assert_eq!(layer["labelColor"], "#226644");
+    assert_eq!(
+        layer["labelText"],
+        serde_json::json!([{ "kind": "text", "text": "Crates packed" }])
+    );
+}
+
+#[test]
+fn a_chart_title_keeps_the_workbook_styles_and_says_what_it_leaves_out() {
+    use rfm_ir::app::{Paragraph, Run, TextAlign};
+    use rfm_ir::layout::ZoneContent;
+    use rfm_ir::workbook::FormattedText;
+    use rfm_ir::workbook::text::TextRun;
+
+    let (mut prepared, capture) = prepare();
+    let zone = prepared.layout.dashboards[0]
+        .zones
+        .iter_mut()
+        .find(|z| {
+            matches!(&z.content, Some(ZoneContent::Worksheet { worksheet })
+                if worksheet.as_str() == "ws:Sales by Region")
+        })
+        .unwrap();
+    let title = zone.title.as_mut().unwrap();
+    title.shown = true;
+    title.text = Some(FormattedText {
+        runs: vec![
+            TextRun {
+                text: "Sales ".to_owned(),
+                bold: Some(true),
+                font_size: Some("12".to_owned()),
+                font_alignment: Some("1".to_owned()),
+                ..TextRun::default()
+            },
+            TextRun {
+                text: "by <Sheet Name>\nÆ ".to_owned(),
+                font_color: Some("#CC0000".to_owned()),
+                hyperlink: Some("https://example.invalid/".to_owned()),
+                ..TextRun::default()
+            },
+        ],
+        references: Vec::new(),
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let run = |text: &str| Run {
+        text: text.to_owned(),
+        ..Run::default()
+    };
+    assert_eq!(
+        sheet.chart.as_ref().unwrap().title,
+        Some(vec![
+            Paragraph {
+                align: Some(TextAlign::Center),
+                runs: vec![
+                    Run {
+                        bold: true,
+                        font_size: Some(12.0),
+                        ..run("Sales ")
+                    },
+                    Run {
+                        color: Some("#cc0000".to_owned()),
+                        ..run("by Sales by Region")
+                    },
+                ],
+            },
+            Paragraph {
+                align: None,
+                runs: vec![Run {
+                    color: Some("#cc0000".to_owned()),
+                    ..run("Æ ")
+                }],
+            },
+        ])
+    );
+    let notes: Vec<&str> = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("title") && d.message.contains("zone 9 "))
+        .map(|d| d.message.as_str())
+        .collect();
+    // What the runs leave unset (a size, a color, a font) takes Tableau's established default for a
+    // worksheet title in its default theme, so only the link is reported.
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains("the link `https://example.invalid/` of its title"),
+        "{notes:?}"
+    );
+}
+
+#[test]
+fn a_legend_title_takes_its_formatted_text_and_the_style_theme() {
+    use rfm_ir::app::{Paragraph, Run, TextAlign, ZoneRender};
+    use rfm_ir::workbook::FormattedText;
+    use rfm_ir::workbook::style::{Format, StyleRule, StyleTheme};
+    use rfm_ir::workbook::text::TextRun;
+
+    let legend_title = |input: &rfm_ir::app::AppInput| {
+        input
+            .dashboards
+            .iter()
+            .flat_map(|d| &d.zones)
+            .find_map(|z| match &z.content {
+                ZoneRender::Legend { title, .. } => Some(title.clone()),
+                _ => None,
+            })
+            .expect("a legend zone")
+    };
+    let (mut prepared, capture) = prepare();
+    assert_eq!(
+        legend_title(&rfm_assemble::build(&prepared.inputs(Some(&capture)))),
+        None,
+        "the default theme's unformatted title is the library's"
+    );
+
+    prepared.workbook.style.theme = Some(StyleTheme {
+        name: Some("clean".to_owned()),
+        value: None,
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let title = legend_title(&input).expect("the clean theme's legend title");
+    assert_eq!(title.len(), 1);
+    assert_eq!(title[0].align, None);
+    let run = &title[0].runs[0];
+    assert_eq!(
+        (
+            run.bold,
+            run.font_family.as_deref(),
+            run.color.as_deref(),
+            run.font_size
+        ),
+        (true, Some("Arial"), Some("#555555"), None)
+    );
+
+    let worksheet = prepared
+        .workbook
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Monthly Sales")
+        .unwrap();
+    worksheet.style.push(StyleRule {
+        element: "legend-title-text".to_owned(),
+        formats: vec![Format {
+            attr: "color".to_owned(),
+            value: Some("Customer segment".to_owned()),
+            field: Some("[federated.golden].[none:Segment:nk]".to_owned()),
+            scope: None,
+            class: None,
+            data_class: None,
+            format_id: None,
+            text: Some(FormattedText {
+                runs: vec![TextRun {
+                    text: "Customer segment".to_owned(),
+                    font_alignment: Some("1".to_owned()),
+                    font_size: Some("8".to_owned()),
+                    ..TextRun::default()
+                }],
+                references: Vec::new(),
+            }),
+        }],
+        encodings: Vec::new(),
+    });
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    assert_eq!(
+        legend_title(&input),
+        Some(vec![Paragraph {
+            align: Some(TextAlign::Center),
+            runs: vec![Run {
+                text: "Customer segment".to_owned(),
+                bold: true,
+                font_family: Some("Arial".to_owned()),
+                font_size: Some(8.0),
+                color: Some("#555555".to_owned()),
+                ..Run::default()
+            }],
+        }])
+    );
+}
+
+#[test]
+fn grid_lines_follow_the_theme_hidden_axes_under_a_named_one_every_axis_under_clean() {
+    use rfm_ir::visual::LineFormat;
+    use rfm_ir::workbook::style::StyleTheme;
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.table.rows.slots.len() + w.table.columns.slots.len() > 0)
+        .expect("a worksheet with an axis");
+    let sheet = plan.id.clone();
+    for slot in plan
+        .table
+        .rows
+        .slots
+        .iter_mut()
+        .chain(&mut plan.table.columns.slots)
+    {
+        for axis in &mut slot.axes {
+            axis.visible = false;
+            axis.lines.grid = None;
+        }
+    }
+    let grids = |prepared: &rfm_assemble::stages::Prepared| -> Vec<Option<LineFormat>> {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let module = input.sheets.iter().find(|s| s.id == sheet).unwrap();
+        let axes = &module.chart.as_ref().expect("a chart").axes;
+        assert!(!axes.is_empty() && axes.iter().all(|a| a.hidden));
+        axes.iter().map(|a| a.lines.grid.clone()).collect()
+    };
+    assert!(
+        grids(&prepared).iter().all(Option::is_none),
+        "the library's grid"
+    );
+
+    prepared.workbook.style.theme = Some(StyleTheme {
+        name: Some("custom".to_owned()),
+        value: None,
+    });
+    assert!(
+        grids(&prepared)
+            .iter()
+            .all(|g| g == &Some(LineFormat::Hidden))
+    );
+
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.id == sheet)
+        .unwrap();
+    for slot in plan
+        .table
+        .rows
+        .slots
+        .iter_mut()
+        .chain(&mut plan.table.columns.slots)
+    {
+        for axis in &mut slot.axes {
+            axis.visible = true;
+        }
+    }
+    let visible_grids = |prepared: &rfm_assemble::stages::Prepared| -> Vec<Option<LineFormat>> {
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let module = input.sheets.iter().find(|s| s.id == sheet).unwrap();
+        let axes = &module.chart.as_ref().expect("a chart").axes;
+        axes.iter().map(|a| a.lines.grid.clone()).collect()
+    };
+    assert!(
+        visible_grids(&prepared).iter().all(Option::is_none),
+        "a visible axis keeps the library's grid under a theme other than `clean`"
+    );
+    prepared.workbook.style.theme = Some(StyleTheme {
+        name: Some("clean".to_owned()),
+        value: None,
+    });
+    let clean = visible_grids(&prepared);
+    assert!(!clean.is_empty() && clean.iter().all(|g| g == &Some(LineFormat::Hidden)));
+}
+
+#[test]
+fn a_color_legend_on_a_worksheet_that_colors_by_no_field_draws_nothing() {
+    use rfm_ir::app::ZoneRender;
+
+    let legend = |color: &str| {
+        let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+        let segment = "<color column='[federated.golden].[none:Segment:nk]' />";
+        assert!(twb.contains(segment));
+        let (prepared, capture) = prepare_twb(twb.replacen(segment, color, 1));
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        input
+            .dashboards
+            .iter()
+            .flat_map(|d| &d.zones)
+            .find(|z| z.zone_id == Some(12))
+            .map(|z| z.content.clone())
+    };
+    // Tableau leaves the legend's zone empty once its worksheet colours its marks by no field.
+    assert_eq!(legend(""), None);
+    // A worksheet coloured by another field keeps the legend a placeholder: what Tableau draws
+    // there is not established.
+    assert!(matches!(
+        legend("<color column='[federated.golden].[none:Region:nk]' />"),
+        Some(ZoneRender::Placeholder { .. })
+    ));
+}
+
+fn prepare_with_controls() -> (rfm_assemble::stages::Prepared, OracleCapture) {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+    let controls = "\
+<zone h='14500' id='13' mode='dropdown' name='Monthly Sales' param='[federated.golden].[none:Segment:nk]' type-v2='filter' w='16000' x='84000' y='42000' />\
+<zone h='14500' id='14' mode='checklist' name='Monthly Sales' param='[federated.golden].[tmn:Order Date:qk]' type-v2='filter' w='16000' x='84000' y='56500' />\
+<zone custom-title='true' h='14500' id='15' mode='compact' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='16000' x='84000' y='71000'>\
+<formatted-text><run>Break down</run><run>Æ&#10;</run><run>by</run></formatted-text></zone>\
+<zone custom-title='true' h='14500' id='16' mode='compact' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='16000' x='84000' y='85500'>\
+<formatted-text><run>Breakdown</run></formatted-text></zone>";
+    let style = "<style-rule element='quick-filter'>\
+<format attr='title' field='[federated.golden].[none:Segment:nk]' value='Pick a segment' />\
+</style-rule>";
+    let line_chart =
+        "<style />\n        <panes>\n          <pane>\n            <mark class='Line' />";
+    assert!(twb.contains(web) && twb.contains(line_chart));
+    let twb = twb.replace(web, controls).replacen(
+        line_chart,
+        &line_chart.replace("<style />", &format!("<style>{style}</style>")),
+        1,
+    );
+    assert!(twb.contains("Pick a segment"));
+    prepare_twb(twb)
+}
+
+/// The golden workbook and capture, with the workbook's text changed.
+fn prepare_twb(twb: String) -> (rfm_assemble::stages::Prepared, OracleCapture) {
+    let fixture = TwbxBuilder::new()
+        .file("golden-orders.twb", twb.into_bytes())
+        .file("Image/logo.svg", read("logo.svg"))
+        .write_temp("golden-changed.twbx");
+    let capture: OracleCapture = serde_json::from_slice(&read("capture.json")).unwrap();
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), Some(&capture)).unwrap();
+    (prepared, capture)
+}
+
+#[test]
+fn a_control_takes_the_authors_title_else_tableaus_default() {
+    use rfm_ir::app::ZoneRender;
+
+    let (prepared, capture) = prepare_with_controls();
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let content = |id: i64| {
+        input.dashboards[0]
+            .zones
+            .iter()
+            .find(|z| z.zone_id == Some(id))
+            .map(|z| z.content.clone())
+            .unwrap_or_else(|| panic!("zone {id} is not drawn"))
+    };
+    let filter_title = |id: i64| match content(id) {
+        ZoneRender::FilterControl { title, .. } => title,
+        other => panic!("zone {id}: {other:?}"),
+    };
+    let parameter_title = |id: i64| match content(id) {
+        ZoneRender::ParameterControl { title, .. } => title,
+        other => panic!("zone {id}: {other:?}"),
+    };
+    assert_eq!(
+        filter_title(13),
+        "Pick a segment",
+        "the quick-filter rule's title"
+    );
+    assert_eq!(
+        filter_title(14),
+        "Month of Order Date",
+        "the date part it filters by"
+    );
+    assert_eq!(
+        parameter_title(15).as_deref(),
+        Some("Break down by"),
+        "the zone's own title, its lines joined"
+    );
+    assert_eq!(
+        parameter_title(16),
+        None,
+        "a custom title that is the caption is the default"
+    );
+}
+
+fn averaged_filter_title(title_format: Option<&str>) -> String {
+    use rfm_ir::app::ZoneRender;
+
+    let field = "[federated.golden].[avg:Sales:qk]";
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+    let control = format!(
+        "<zone h='58000' id='13' mode='slider' name='Sales Mix' param='{field}' type-v2='filter' w='16000' x='84000' y='42000' />"
+    );
+    assert!(twb.contains(web));
+    let twb = twb.replace(web, &control);
+    let twb = if let Some(title) = title_format {
+        let worksheet = "<worksheet name='Sales Mix'>";
+        let (before, rest) = twb.split_once(worksheet).unwrap();
+        let (sheet, after) = rest.split_once("</worksheet>").unwrap();
+        let style = format!(
+            "<style><style-rule element='quick-filter'><format attr='title' field='{field}' value='{title}' /></style-rule>"
+        );
+        let sheet = sheet.replacen("<style>", &style, 1);
+        format!("{before}{worksheet}{sheet}</worksheet>{after}")
+    } else {
+        twb
+    };
+    let (prepared, capture) = prepare_twb(twb);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let zone = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(13))
+        .unwrap();
+    let ZoneRender::FilterControl { title, .. } = &zone.content else {
+        panic!("expected a filter control, got {:?}", zone.content);
+    };
+    title.clone()
+}
+
+#[test]
+fn an_averaged_filters_default_title_carries_avg() {
+    assert_eq!(averaged_filter_title(None), "Avg. Sales");
+}
+
+#[test]
+fn a_quick_filter_title_format_wins_over_the_prefix() {
+    assert_eq!(averaged_filter_title(Some("Choose sales")), "Choose sales");
+}
+
+#[test]
+fn a_member_list_control_lists_its_domain_through_the_planned_query() {
+    use rfm_ir::app::ZoneRender;
+
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+    let controls = "\
+<zone h='14500' id='13' mode='checklist' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter' values='database' w='16000' x='84000' y='42000' />\
+<zone h='14500' id='14' mode='dropdown' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter' values='database' w='16000' x='84000' y='56500' />\
+<zone h='14500' id='15' mode='slider' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter' values='database' w='16000' x='84000' y='71000' />";
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let at = start + twb[start..].find("<aggregation value='true' />").unwrap();
+    let filter = "<filter class='categorical' column='[federated.golden].[none:Region:nk]'>\
+<groupfilter function='member' level='[none:Region:nk]' member='&quot;East&quot;' \
+user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />\
+</filter><slices><column>[federated.golden].[none:Region:nk]</column></slices>";
+    assert!(twb.contains(web));
+    let twb = format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, controls);
+    let (prepared, capture) = prepare_twb(twb);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let domain_of = |id: i64| match input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(id))
+        .map(|z| &z.content)
+    {
+        Some(ZoneRender::FilterControl { input, domain, .. }) => {
+            assert!(input.is_some(), "zone {id} is wired");
+            domain.clone()
+        }
+        other => panic!("zone {id}: {other:?}"),
+    };
+    let list = domain_of(13).expect("the member list names its domain query");
+    assert_eq!(
+        domain_of(14).as_deref(),
+        Some(list.as_str()),
+        "a drop-down of the same filter reads the same query"
+    );
+    assert_eq!(
+        domain_of(15).as_deref(),
+        Some(list.as_str()),
+        "a slider over all values in the database reads it too"
+    );
+    let unfinished = |input: &rfm_ir::app::AppInput, id: i64| {
+        input.dashboards[0]
+            .zones
+            .iter()
+            .find(|z| z.zone_id == Some(id))
+            .and_then(|z| z.content.unfinished())
+            .map(|(construct, _)| construct)
+    };
+    assert_eq!(
+        [13, 14, 15].map(|id| unfinished(&input, id)),
+        [None, None, None],
+        "a wired member control with its domain is finished"
+    );
+    assert_eq!(input.domains.len(), 1);
+    let domain = &input.domains[0];
+    assert_eq!(domain.query.name, list);
+    assert_eq!(
+        domain.domain,
+        Some(rfm_ir::semantic::ControlDomain::Database)
+    );
+    assert_eq!(domain.form, rfm_ir::plan::DomainForm::Database);
+    assert_eq!(domain.query.fields.len(), 1);
+    assert_eq!(domain.query.fields[0].key, "member");
+    assert_eq!(
+        domain.query.fields[0].tableau_id,
+        "[federated.golden].[none:Region:nk]"
+    );
+    let dax = domain.query.dax.as_deref().unwrap();
+    assert!(dax.contains(&domain.query.fields[0].column), "{dax}");
+    assert!(
+        !dax.contains("East"),
+        "a database domain ignores the filter: {dax}"
+    );
+    let fixture = input.fixture(&list).expect("a fixture of the domain query");
+    assert!(
+        fixture.missing.is_some() && fixture.rows.is_empty(),
+        "the capture holds no domains: the fixture says so, {fixture:?}"
+    );
+    let asm0405 = |input: &rfm_ir::app::AppInput| -> Vec<String> {
+        input
+            .diagnostics
+            .iter()
+            .filter(|d| d.code.as_str() == "ASM0405")
+            .map(|d| d.message.clone())
+            .collect()
+    };
+    assert_eq!(asm0405(&input), Vec::<String>::new());
+
+    // The same controls when the data path planned no domain query: they list what their
+    // states name, and the assembler says so once per filter.
+    let names = rfm_plan::NameMap::synthetic(&prepared.workbook);
+    let planning = rfm_plan::plan(&prepared.model, &names, &options());
+    let (worksheet, filter) = planning
+        .plan
+        .worksheets
+        .iter()
+        .find_map(|w| {
+            w.controls
+                .first()
+                .map(|c| (w.worksheet.clone(), c.filter.clone()))
+        })
+        .unwrap();
+    let mut unplanned = data.clone();
+    unplanned.insert_domain(worksheet, filter, Err(vec!["blocked".to_owned()]));
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&unplanned));
+    let domain_of = |id: i64| match input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(id))
+        .map(|z| &z.content)
+    {
+        Some(ZoneRender::FilterControl { domain, .. }) => domain.clone(),
+        other => panic!("zone {id}: {other:?}"),
+    };
+    assert_eq!((domain_of(13), domain_of(14)), (None, None));
+    assert!(input.domains.is_empty());
+    assert_eq!(asm0405(&input).len(), 1);
+    assert_eq!(
+        [13, 14, 15].map(|id| unfinished(&input, id)),
+        [Some(rfm_ir::app::Construct::FilterControlDomain); 3],
+        "each zone of a control that cannot list counts as unfinished"
+    );
+
+    // A worksheet whose data plan holds no control of the filter (as when it does not plan, the
+    // input wired through another worksheet of its group): said once, with its cause.
+    let mut planning = planning;
+    for worksheet in &mut planning.plan.worksheets {
+        worksheet.controls.clear();
+    }
+    let mut none = DataQueries::from_plan(&planning.plan);
+    none.set_states(data.states().to_vec());
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&none));
+    let messages = asm0405(&input);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("lists no control of this filter"),
+        "{messages:?}"
+    );
+    assert_eq!(
+        [13, 14, 15].map(|id| unfinished(&input, id)),
+        [Some(rfm_ir::app::Construct::FilterControlDomain); 3]
+    );
+}
+
+#[test]
+fn a_measure_names_control_has_static_items_and_only_widens_the_chart_members_when_wired() {
+    use rfm_ir::app::ZoneRender;
+    use rfm_ir::semantic::{DomainRefusal, MeasureDomain, UnlistedDomain};
+
+    let ticked = |measure| {
+        format!(
+            "<groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.golden].[sum:{measure}:qk]&quot;' />"
+        )
+    };
+    let (sales, profit) = (ticked("Sales"), ticked("Profit"));
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap()
+        .replace("\r\n", "\n")
+        .replacen(&format!("{sales}\n              {profit}"), &format!("{profit}\n              {sales}"), 1)
+        .replace("<column aggregation='Sum' ", "<column ")
+        .replace("<local-type>real</local-type>", "<local-type>real</local-type><aggregation>Sum</aggregation>")
+        .replace("<extract count=", "<column caption='Booked Units' datatype='integer' name='[Qty]' \
+            role='measure' type='quantitative' default-format='n#,##0' />\
+            <column datatype='table' name='[__tableau_internal_object_id__].[Orders_0A1B2C3D]' \
+            role='measure' type='quantitative' hidden='true' /><extract count=")
+        .replace("</metadata-records>", "<metadata-record class='column'><remote-name>Qty</remote-name>\
+            <local-name>[Qty]</local-name><parent-name>[Extract]</parent-name><local-type>integer</local-type>\
+            <aggregation>Sum</aggregation></metadata-record></metadata-records>")
+        .replace("</extract>", "</extract><object-graph><objects><object caption='Orders' id='Orders_0A1B2C3D'>\
+            <properties context=''><relation connection='db.golden' name='Orders' table='[dbo].[Orders]' type='table' />\
+            </properties></object></objects></object-graph>")
+        .replace("<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />",
+            "<zone h='58000' id='13' mode='checklist' name='Segment Summary' param='[federated.golden].[:Measure Names]' \
+             type-v2='filter' w='16000' x='84000' y='42000' />");
+    let (mut prepared, capture) = prepare_twb(twb);
+    let sheet = prepared
+        .model
+        .worksheets
+        .iter()
+        .find(|sheet| sheet.name == "Segment Summary")
+        .unwrap();
+    let domain = prepared
+        .model
+        .measure_domains
+        .iter_mut()
+        .find(|entry| entry.worksheet == sheet.id)
+        .unwrap();
+    let filter = domain.filter.clone();
+    let zone = |input: &rfm_ir::app::AppInput| {
+        input.dashboards[0]
+            .zones
+            .iter()
+            .find(|z| z.zone_id == Some(13))
+            .unwrap()
+            .content
+            .clone()
+    };
+    let members = |input: &rfm_ir::app::AppInput| {
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Segment Summary")
+            .unwrap();
+        sheet
+            .chart
+            .as_ref()
+            .unwrap_or_else(|| panic!("{:?}", sheet.blockers))
+            .measure_values
+            .as_ref()
+            .unwrap()
+            .members
+            .clone()
+    };
+    let wired = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data(&prepared)));
+    let ZoneRender::FilterControl {
+        input: Some(id),
+        measures: Some(items),
+        domain: None,
+        ..
+    } = zone(&wired)
+    else {
+        panic!(
+            "no static Measure Names control: {:?}, {:?}",
+            zone(&wired),
+            wired.diagnostics
+        );
+    };
+    assert!(zone(&wired).unfinished().is_none());
+    assert!(!wired.domains.iter().any(|d| d.input == id));
+    assert_eq!(
+        items.iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
+        ["Booked Units", "Profit", "Sales"]
+    );
+    let widened = members(&wired);
+    assert_eq!(widened[0].key, items[0].id);
+    assert_eq!(widened[0].title, "Booked Units");
+    assert_eq!(widened[0].tableau_format.as_deref(), Some("n#,##0"));
+
+    let domain = prepared
+        .model
+        .measure_domains
+        .iter_mut()
+        .find(|entry| entry.filter == filter)
+        .unwrap();
+    domain.domain = MeasureDomain::Unlisted(UnlistedDomain {
+        refusal: DomainRefusal::TextSource,
+        subject: "[Qty]".to_owned(),
+    });
+    let refused = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data(&prepared)));
+    assert!(matches!(
+        zone(&refused),
+        ZoneRender::FilterControl {
+            input: None,
+            domain: None,
+            measures: None,
+            ..
+        }
+    ));
+    assert!(
+        refused
+            .diagnostics
+            .iter()
+            .any(|d| d.code.as_str() == "ASM0408" && d.message.contains("domainMember:textSource")),
+        "{:?}",
+        refused.diagnostics
+    );
+    assert_eq!(
+        serde_json::to_vec(&members(&refused)).unwrap(),
+        serde_json::to_vec(&widened[1..]).unwrap(),
+        "the saved members' specs are byte-identical with and without the wiring"
+    );
+}
+
+#[test]
+fn a_control_whose_workbook_names_no_domain_lists_the_database() {
+    use rfm_ir::app::{Construct, ZoneRender};
+
+    // `values` is written on every zone when given.
+    let board = |groupfilter: &str, values: Option<&str>| {
+        let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+        let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+        let values = values.map(|v| format!(" values='{v}'")).unwrap_or_default();
+        let controls = format!(
+            "\
+<zone h='14500' id='13' mode='checklist' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter'{values} w='16000' x='84000' y='42000' />\
+<zone h='14500' id='14' mode='dropdown' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter'{values} w='16000' x='84000' y='56500' />\
+<zone h='14500' id='15' mode='slider' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter'{values} w='16000' x='84000' y='71000' />"
+        );
+        let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+        let at = start + twb[start..].find("<aggregation value='true' />").unwrap();
+        let filter = format!(
+            "<filter class='categorical' column='[federated.golden].[none:Region:nk]'>{groupfilter}\
+</filter><slices><column>[federated.golden].[none:Region:nk]</column></slices>"
+        );
+        assert!(twb.contains(web));
+        let twb = format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, &controls);
+        let (prepared, capture) = prepare_twb(twb);
+        let data = data(&prepared);
+        rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data))
+    };
+    let domain_of = |input: &rfm_ir::app::AppInput, id: i64| {
+        let zone = input.dashboards[0]
+            .zones
+            .iter()
+            .find(|z| z.zone_id == Some(id))
+            .unwrap();
+        match &zone.content {
+            ZoneRender::FilterControl { input, domain, .. } => {
+                assert!(input.is_some(), "zone {id} is wired");
+                (
+                    domain.clone(),
+                    zone.content.unfinished().map(|(construct, _)| construct),
+                )
+            }
+            other => panic!("zone {id}: {other:?}"),
+        }
+    };
+    let asm0405 = |input: &rfm_ir::app::AppInput| -> Vec<String> {
+        input
+            .diagnostics
+            .iter()
+            .filter(|d| d.code.as_str() == "ASM0405")
+            .map(|d| d.message.clone())
+            .collect()
+    };
+
+    // At "(All)" with no `ui-domain`, and no zone or card `values`: Tableau's default.
+    let input = board(
+        "<groupfilter function='level-members' level='[none:Region:nk]' \
+         user:ui-enumeration='all' user:ui-marker='enumerate' />",
+        None,
+    );
+    let (dropdown, finished) = domain_of(&input, 14);
+    let name = dropdown.expect("the drop-down lists all values in the database");
+    assert_eq!(finished, None);
+    assert_eq!(input.domains.len(), 1);
+    let domain = &input.domains[0];
+    assert_eq!(domain.query.name, name);
+    assert_eq!(
+        domain.domain,
+        Some(rfm_ir::semantic::ControlDomain::Database)
+    );
+    assert_eq!(domain.form, rfm_ir::plan::DomainForm::Database);
+    // A list and a slider in that state list the same query: one domain, nothing unfinished.
+    for id in [13, 15] {
+        assert_eq!(
+            domain_of(&input, id),
+            (Some(name.clone()), None),
+            "zone {id}"
+        );
+    }
+    assert_eq!(asm0405(&input), Vec::<String>::new());
+
+    // The filter's `ui-domain='relevant'` alone is not the controls' listing: each lists the
+    // database, the slider too.
+    let east = "<groupfilter function='member' level='[none:Region:nk]' member='&quot;East&quot;' \
+         user:ui-domain='relevant' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />";
+    let input = board(east, None);
+    let name = domain_of(&input, 14)
+        .0
+        .expect("the drop-down lists the database");
+    assert_eq!(input.domains.len(), 1);
+    assert_eq!(
+        input.domains[0].domain,
+        Some(rfm_ir::semantic::ControlDomain::Database)
+    );
+    for id in [13, 15] {
+        assert_eq!(
+            domain_of(&input, id),
+            (Some(name.clone()), None),
+            "zone {id}"
+        );
+    }
+    assert_eq!(asm0405(&input), Vec::<String>::new());
+
+    // A slider whose zone says it lists the relevant values is not given its query.
+    let input = board(east, Some("relevant"));
+    assert!(domain_of(&input, 13).0.is_some() && domain_of(&input, 14).0.is_some());
+    assert_eq!(
+        domain_of(&input, 15),
+        (None, Some(Construct::FilterControlDomain))
+    );
+    let messages = asm0405(&input);
+    assert_eq!(messages.len(), 1, "{messages:?}");
+    assert!(
+        messages[0].contains("only where it lists all values in the database"),
+        "{messages:?}"
+    );
+}
+
+/// A control that sets nothing says why (`ASM0408`), by a key the census reads: the filter's own
+/// reason first, since planning its worksheet would not wire it; else its worksheet's, naming
+/// the planner's blockers by code and construct; else that no planned query reads the input.
+#[test]
+fn an_unwired_control_says_why_by_its_filter_then_its_worksheet() {
+    use rfm_ir::app::ZoneRender;
+
+    let asm0408 = |input: &rfm_ir::app::AppInput| -> Vec<String> {
+        input
+            .diagnostics
+            .iter()
+            .filter(|d| d.code.as_str() == "ASM0408")
+            .map(|d| d.message.clone())
+            .collect()
+    };
+    let wired = |input: &rfm_ir::app::AppInput, id: i64| match input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(id))
+        .map(|z| &z.content)
+    {
+        Some(ZoneRender::FilterControl { input, .. }) => input.is_some(),
+        other => panic!("zone {id}: {other:?}"),
+    };
+
+    // Controls on fields the worksheet does not filter by.
+    let (prepared, capture) = prepare_with_controls();
+    let first = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&first));
+    assert_eq!([13, 14].map(|id| wired(&input, id)), [false, false]);
+    assert_eq!(
+        asm0408(&input),
+        [
+            "the filter control `Pick a segment` of worksheet `Monthly Sales` is drawn but not \
+             wired (noFilter): its field matches no filter of worksheet `Monthly Sales`",
+            "the filter control `Month of Order Date` of worksheet `Monthly Sales` is drawn but \
+             not wired (noFilter): its field matches no filter of worksheet `Monthly Sales`",
+        ]
+    );
+    // Without a data plan no control is wired, and none is said to be.
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    assert_eq!(asm0408(&input), Vec::<String>::new());
+
+    // A member list on a filter of its worksheet: wired, and nothing is said.
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+    let control = "<zone h='14500' id='13' mode='checklist' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter' values='database' w='16000' x='84000' y='42000' />";
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let at = start + twb[start..].find("<aggregation value='true' />").unwrap();
+    let filter = "<filter class='categorical' column='[federated.golden].[none:Region:nk]'>\
+<groupfilter function='member' level='[none:Region:nk]' member='&quot;East&quot;' \
+user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />\
+</filter><slices><column>[federated.golden].[none:Region:nk]</column></slices>";
+    assert!(twb.contains(web));
+    let twb = format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, control);
+    let (mut prepared, capture) = prepare_twb(twb);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert!(wired(&input, 13));
+    assert_eq!(asm0408(&input), Vec::<String>::new());
+
+    // The worksheet plans, but no planned query reads the input.
+    let mut unread = data.clone();
+    unread.set_inputs(Vec::new());
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&unread));
+    assert!(!wired(&input, 13));
+    let prefix =
+        "the filter control `Region` of worksheet `Sales by Region` is drawn but not wired";
+    assert_eq!(
+        asm0408(&input),
+        [format!(
+            "{prefix} (inputUnread): worksheet `Sales by Region` plans, and no planned query \
+             reads the filter's input"
+        )]
+    );
+
+    // The worksheet does not plan: its blockers by code and construct, each once, sorted.
+    let sheet = prepared
+        .model
+        .filters
+        .iter()
+        .find(|f| f.drivers.control)
+        .and_then(|f| match &f.scope {
+            rfm_ir::semantic::FilterScope::Worksheet { worksheet } => Some(worksheet.clone()),
+            _ => None,
+        })
+        .unwrap();
+    let mut unplanned = unread.clone();
+    unplanned.insert_unplanned(
+        sheet,
+        [
+            "PLN0310 memberFilterStage:ranges: a run of members on a field",
+            "PLN0307 memberRangeFilter:order: the order is the field's",
+            "PLN0310 memberFilterStage:ranges: another run",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+    );
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&unplanned));
+    assert_eq!(
+        asm0408(&input),
+        [format!(
+            "{prefix} (sheetUnplanned): worksheet `Sales by Region` does not plan (PLN0307 \
+             memberRangeFilter:order; PLN0310 memberFilterStage:ranges)"
+        )]
+    );
+
+    // A filter a parameter sets too is no input wherever its worksheet plans: that is said
+    // first.
+    let parameter = rfm_ir::NodeId::parse("parameter:[Parameters].[Parameter 1]").unwrap();
+    for filter in prepared
+        .model
+        .filters
+        .iter_mut()
+        .filter(|f| f.drivers.control)
+    {
+        filter.drivers.parameters.push(parameter.clone());
+    }
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&unplanned));
+    assert_eq!(
+        asm0408(&input),
+        [format!(
+            "{prefix} (parameterSets): a parameter sets the filter as well"
+        )]
+    );
+}
+
+#[test]
+fn a_checkdropdown_range_of_members_has_its_domain_and_fixture() {
+    use rfm_ir::app::{ControlMode, FilterShown, ZoneRender};
+
+    // Declare model-compatible text collation so the planner can wire the range.
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace(
+            "<remote-name>Region</remote-name>",
+            "<remote-name>Region</remote-name><collation flag='0' name='LEN_RUS_S2' />",
+        );
+    let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
+    let control = "<zone h='58000' id='13' mode='checkdropdown' name='Sales by Region' param='[federated.golden].[none:Region:nk]' type-v2='filter' w='16000' x='84000' y='42000' />";
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let at = start + twb[start..].find("<aggregation value='true' />").unwrap();
+    let filter = "\
+<filter class='categorical' column='[federated.golden].[none:Region:nk]'>\
+<groupfilter function='range' level='[none:Region:nk]' from='&quot;East&quot;' to='&quot;West&quot;' />\
+</filter><slices><column>[federated.golden].[none:Region:nk]</column></slices>";
+    assert!(twb.contains(web));
+    let twb = format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, control);
+    let (prepared, capture) = prepare_twb(twb);
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let zone = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.zone_id == Some(13))
+        .unwrap();
+    let ZoneRender::FilterControl {
+        input: Some(_),
+        mode: ControlMode::Dropdown,
+        multiple: true,
+        shown: FilterShown::Range { .. },
+        domain,
+        ..
+    } = &zone.content
+    else {
+        panic!(
+            "expected a wired member-range drop-down: {:?}",
+            zone.content
+        );
+    };
+    let name = domain.as_deref().expect("the drop-down has a domain query");
+    assert!(input.domains.iter().any(|d| d.query.name == name));
+    assert!(input.fixture(name).is_some());
+}
+
+#[test]
+fn weekday_headers_start_on_the_data_sources_first_day_of_the_week() {
+    // The bar chart by region, by weekday instead.
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let start = twb.find("<worksheet name='Sales by Region'>").unwrap();
+    let end = start + twb[start..].find("</worksheet>").unwrap();
+    let worksheet = twb[start..end]
+        .replace(
+            "<column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />",
+            "<column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />\
+             <column-instance column='[Order Date]' derivation='Weekday' name='[wd:Order Date:ok]' pivot='key' type='ordinal' />",
+        )
+        .replace("[none:Region:nk]", "[wd:Order Date:ok]");
+    let by_weekday = format!("{}{worksheet}{}", &twb[..start], &twb[end..]);
+    let order = |twb: String| {
+        let (prepared, capture) = prepare_twb(twb);
+        let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+        let chart = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .and_then(|s| s.chart.clone())
+            .expect("the sheet is drawn");
+        chart.headers.into_iter().find_map(|h| h.order)
+    };
+    assert_eq!(
+        order(by_weekday.clone()),
+        None,
+        "Sunday first, as the query returns them"
+    );
+    let monday = by_weekday.replacen(
+        "<connection class='federated'>",
+        "<date-options start-of-week='monday' />\n      <connection class='federated'>",
+        1,
+    );
+    assert_eq!(
+        order(monday),
+        Some((2..=7).chain([1]).map(serde_json::Value::from).collect()),
+        "Monday (2) first, Sunday (1) last"
+    );
+}
+
+/// The golden workbook with a parameter action from the bar chart by region to the breakdown
+/// parameter, clearing as `clear`.
+fn with_parameter_action(clear: &str) -> rfm_ir::app::AppInput {
+    with_parameter_action_as("<activation type='on-select' />", clear)
+}
+
+/// [`with_parameter_action`] with the action's activation element `activation`.
+fn with_parameter_action_as(activation: &str, clear: &str) -> rfm_ir::app::AppInput {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let end = "  </actions>";
+    let action = format!(
+        "    <edit-parameter-action caption='Pick Breakdown' name='[Action2_Pick]'>
+      {activation}
+      <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+      <params>
+        <param name='source-field' value='[federated.golden].[none:Region:nk]' />
+        <param name='target-parameter' value='[Parameters].[Parameter 1]' />
+      </params>
+      <agg-type type='attr' />
+      {clear}
+    </edit-parameter-action>
+{end}"
+    );
+    assert!(twb.contains(end));
+    let (prepared, capture) = prepare_twb(twb.replacen(end, &action, 1));
+    let data = data(&prepared);
+    rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data))
+}
+
+#[test]
+fn a_selection_applies_the_sources_filter_and_parameter_actions_together() {
+    use rfm_ir::app::{AppAction, AppParameterClearing, ParameterCombine};
+    use rfm_ir::plan::Literal;
+
+    let input =
+        with_parameter_action("<clear-option type='assign-fixed-value' value='s:LROOT:Segment' />");
+    let parameter = input
+        .actions
+        .iter()
+        .find(|a| matches!(a, AppAction::Parameter { .. }))
+        .unwrap_or_else(|| panic!("no parameter action: {:?}", input.actions));
+    let AppAction::Parameter {
+        sources,
+        combine,
+        clearing,
+        export,
+        ..
+    } = parameter
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        sources
+            .iter()
+            .map(|s| (s.sheet.as_str(), s.field.as_str()))
+            .collect::<Vec<_>>(),
+        [("ws:Sales by Region", "region")]
+    );
+    assert_eq!(*combine, ParameterCombine::Attr);
+    assert_eq!(
+        *clearing,
+        AppParameterClearing::Assign {
+            value: Literal::String {
+                value: "Segment".to_owned()
+            }
+        }
+    );
+    let selection = input
+        .selections
+        .iter()
+        .find(|s| s.sheet.as_str() == "ws:Sales by Region")
+        .unwrap();
+    assert_eq!(
+        selection.actions,
+        ["filterTotalsByRegion".to_owned(), export.clone()],
+        "one handler applies both actions of the chart, as one change"
+    );
+}
+
+#[test]
+fn a_parameter_action_whose_clearing_the_app_does_not_answer_is_refused_by_name() {
+    use rfm_ir::app::{AppAction, Construct};
+
+    let input = with_parameter_action("<clear-option type='some-future-option' />");
+    let refused: Vec<_> = input
+        .actions
+        .iter()
+        .filter_map(|a| match a {
+            AppAction::Refused {
+                construct, sources, ..
+            } => Some((construct.as_str(), sources.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(refused, [("actionClearing", 1)]);
+    assert!(codes(&input).contains(&"ASM0406".to_owned()));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.id.as_str() == "ws:Sales by Region")
+        .unwrap();
+    assert!(
+        sheet
+            .omissions
+            .iter()
+            .any(|o| o.construct == Construct::Actions && o.detail.contains("Pick Breakdown")),
+        "{:?}",
+        sheet.omissions
+    );
+}
+#[test]
+fn an_action_the_app_does_not_wire_is_left_out_by_why_and_spares_the_others() {
+    use rfm_ir::app::{AppAction, Construct};
+
+    // The one omission naming `caption` on the bar chart, and that the chart's filter action is
+    // still the only action its selection applies.
+    let left_out = |input: &rfm_ir::app::AppInput, caption: &str| {
+        assert!(
+            input
+                .actions
+                .iter()
+                .all(|a| matches!(a, AppAction::Filter { .. })),
+            "{:?}",
+            input.actions
+        );
+        let selection = input
+            .selections
+            .iter()
+            .find(|s| s.sheet.as_str() == "ws:Sales by Region")
+            .unwrap();
+        assert_eq!(selection.actions, ["filterTotalsByRegion".to_owned()]);
+        assert!(codes(input).contains(&"ASM0406".to_owned()));
+        let sheet = input
+            .sheets
+            .iter()
+            .find(|s| s.id.as_str() == "ws:Sales by Region")
+            .unwrap();
+        let named: Vec<String> = sheet
+            .omissions
+            .iter()
+            .filter(|o| o.construct == Construct::Actions && o.detail.contains(caption))
+            .map(|o| o.detail.clone())
+            .collect();
+        assert_eq!(named.len(), 1, "{:?}", sheet.omissions);
+        named[0].clone()
+    };
+    // A parameter action not on select is neither wired nor refused: refusing it as a selection
+    // would stop the filter action the same click fires in Tableau. Tableau writes an action run
+    // from the tooltip menu with no activation type, or with no `<activation>` element.
+    let clear = "<clear-option type='assign-fixed-value' value='s:LROOT:Segment' />";
+    for (activation, construct) in [
+        ("<activation />", "activationMenu"),
+        ("", "activationMenu"),
+        ("<activation type='on-hover' />", "activationHover"),
+        ("<activation type='on-menu' />", "activationMenu"),
+        ("<activation type='on-squeeze' />", "activationUnknown"),
+    ] {
+        let detail = left_out(
+            &with_parameter_action_as(activation, clear),
+            "Pick Breakdown",
+        );
+        assert!(detail.contains(&format!("({construct})")), "{detail}");
+    }
+    // The highlight record refuses this action because it matches all fields.
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let end = "  </actions>";
+    let highlight = format!(
+        "    <action caption='Highlight Region' name='[Action3_Brush]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+      <command command='tsc:brush'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Totals' />
+      </command>
+    </action>
+{end}"
+    );
+    let (prepared, capture) = prepare_twb(twb.replacen(end, &highlight, 1));
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let detail = left_out(&input, "Highlight Region");
+    assert!(detail.contains("(highlightAllFields)"), "{detail}");
+    assert!(
+        input
+            .actions
+            .iter()
+            .all(|action| !matches!(action, rfm_ir::app::AppAction::Highlight { .. }))
+    );
+}
+
+/// The details of the action omissions on `sheet` that name the action `caption`.
+fn actions_left_out(input: &rfm_ir::app::AppInput, sheet: &str, caption: &str) -> Vec<String> {
+    let named = format!("the action `{caption}` ");
+    input
+        .sheets
+        .iter()
+        .find(|s| s.id.as_str() == sheet)
+        .unwrap()
+        .omissions
+        .iter()
+        .filter(|o| o.construct == rfm_ir::app::Construct::Actions && o.detail.starts_with(&named))
+        .map(|o| o.detail.clone())
+        .collect()
+}
+
+#[test]
+fn a_filter_action_the_plan_cannot_serve_is_left_out_on_its_drawn_source_by_name() {
+    let (prepared, capture) = prepare();
+    // Not in the plan's record: no worksheet it filters is planned with its filter.
+    let mut absent = data(&prepared);
+    absent.set_actions(Vec::new());
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&absent));
+    assert!(input.actions.is_empty(), "{:?}", input.actions);
+    assert_eq!(
+        actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region"),
+        [
+            "the action `Filter Totals by Region` is left out (filterTargetUnplanned): no worksheet \
+          it filters is planned with its filter"
+        ]
+    );
+    assert!(codes(&input).contains(&"ASM0406".to_owned()));
+    // In the record, but its drawn source is not a planned source of it.
+    let mut unsourced = data(&prepared);
+    let mut record = unsourced.actions().to_vec();
+    assert_eq!(record.len(), 1);
+    record[0].sources.clear();
+    unsourced.set_actions(record);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&unsourced));
+    assert!(input.actions.is_empty(), "{:?}", input.actions);
+    assert_eq!(
+        actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region"),
+        [
+            "the action `Filter Totals by Region` is left out (filterSourceUnplanned): its source \
+          worksheet has no planned query"
+        ]
+    );
+    assert!(codes(&input).contains(&"ASM0406".to_owned()));
+}
+
+#[test]
+fn a_parameter_action_kept_once_or_reading_nothing_is_left_out_by_name() {
+    use rfm_ir::app::AppAction;
+
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    // A parameter nothing in the workbook reads.
+    let parameters = "    </datasource>\n    <datasource caption='Orders'";
+    let unread = format!(
+        "      <column caption='Unused' datatype='string' name='[Parameter 3]' \
+         param-domain-type='any' role='measure' type='nominal' value='&quot;x&quot;'>
+        <calculation class='tableau' formula='&quot;x&quot;' />
+      </column>
+{parameters}"
+    );
+    assert!(twb.contains(parameters));
+    let end = "  </actions>";
+    let action = |caption: &str, name: &str, parameter: &str| {
+        format!(
+            "    <edit-parameter-action caption='{caption}' name='[{name}]'>
+      <activation type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+      <params>
+        <param name='source-field' value='[federated.golden].[none:Region:nk]' />
+        <param name='target-parameter' value='[Parameters].[{parameter}]' />
+      </params>
+      <agg-type type='attr' />
+      <clear-option type='assign-fixed-value' value='s:LROOT:Segment' />
+    </edit-parameter-action>
+"
+        )
+    };
+    let actions = format!(
+        "{}{}{}{end}",
+        action("Pick Breakdown", "Action2_Pick", "Parameter 1"),
+        action("Pick Breakdown Again", "Action3_Pick", "Parameter 1"),
+        action("Pick Unused", "Action4_Pick", "Parameter 3"),
+    );
+    let (prepared, capture) = prepare_twb(
+        twb.replacen(parameters, &unread, 1)
+            .replacen(end, &actions, 1),
+    );
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let wired: Vec<&str> = input
+        .actions
+        .iter()
+        .filter_map(|a| match a {
+            AppAction::Parameter { caption, .. } => Some(caption.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(wired, ["Pick Breakdown"]);
+    assert!(actions_left_out(&input, "ws:Sales by Region", "Pick Breakdown").is_empty());
+    let left_out = actions_left_out(&input, "ws:Sales by Region", "Pick Breakdown Again");
+    assert_eq!(left_out.len(), 1, "{left_out:?}");
+    assert!(
+        left_out[0].starts_with(
+            "the action `Pick Breakdown Again` is left out (parameterDuplicate): the action \
+             `Pick Breakdown` sets "
+        ),
+        "{}",
+        left_out[0]
+    );
+    assert_eq!(
+        actions_left_out(&input, "ws:Sales by Region", "Pick Unused"),
+        [
+            "the action `Pick Unused` is left out (parameterUnread): nothing the app draws reads \
+          the parameter it sets"
+        ]
+    );
+    assert!(codes(&input).contains(&"ASM0406".to_owned()));
+}
+fn prepare_highlight(
+    target: &str,
+    fields: &str,
+) -> (rfm_assemble::stages::Prepared, OracleCapture) {
+    let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
+    let end = "  </actions>";
+    let highlight = format!(
+        "    <action caption='Highlight Region' name='[Action3_Brush]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+      <command command='tsc:brush'>
+        {fields}
+        <param name='target' value='{target}' />
+      </command>
+    </action>
+{end}"
+    );
+    prepare_twb(twb.replacen(end, &highlight, 1))
+}
+
+fn golden_highlight(input: &rfm_ir::app::AppInput) -> serde_json::Value {
+    let mut actions = input
+        .actions
+        .iter()
+        .map(|action| serde_json::to_value(action).unwrap())
+        .filter(|action| action["kind"] == "highlight");
+    let action = actions.next().expect("a wired highlight action");
+    assert!(actions.next().is_none());
+    action
+}
+
+fn golden_highlight_omissions(input: &rfm_ir::app::AppInput) -> Vec<(&str, &str)> {
+    input
+        .sheets
+        .iter()
+        .flat_map(|sheet| {
+            sheet
+                .omissions
+                .iter()
+                .filter(|o| {
+                    o.construct == rfm_ir::app::Construct::Actions
+                        && o.detail.contains("Highlight Region")
+                })
+                .map(|o| (sheet.id.as_str(), o.detail.as_str()))
+        })
+        .collect()
+}
+
+fn leave_segment_shapes_as_placeholder(
+    prepared: &mut rfm_assemble::stages::Prepared,
+    data: &mut DataQueries,
+) {
+    leave_as_placeholder(prepared, data, "Segment Shapes");
+}
+
+fn leave_as_placeholder(
+    prepared: &mut rfm_assemble::stages::Prepared,
+    data: &mut DataQueries,
+    name: &str,
+) {
+    let sheet = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|s| s.name == name)
+        .unwrap();
+    data.insert_unplanned(sheet.id.clone(), vec!["blocked for the test".to_owned()]);
+    // Fixture-mode charts can still draw without a query; block the chart's lowering too.
+    sheet.layers[0].mark = rfm_ir::visual::MarkType::Density;
+}
+
+#[test]
+fn golden_wires_a_highlight_action_to_a_target_that_lacks_the_field() {
+    use serde_json::json;
+
+    let (prepared, capture) =
+        prepare_highlight("Totals", "<param name='field-captions' value='Region' />");
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let action = golden_highlight(&input);
+    assert_eq!(action["fields"], json!(["Region"]));
+    assert_eq!(
+        action["sources"],
+        json!([{"sheet": "ws:Sales by Region", "panes": [{"pane": 0, "fields": ["region"]}]}])
+    );
+    assert_eq!(
+        action["targets"],
+        json!([{"sheet": "ws:Totals", "fields": [null]}])
+    );
+    let selection = input
+        .selections
+        .iter()
+        .find(|s| s.sheet.as_str() == "ws:Sales by Region")
+        .unwrap();
+    assert_eq!(
+        selection.actions,
+        ["filterTotalsByRegion", action["export"].as_str().unwrap()]
+    );
+    assert!(golden_highlight_omissions(&input).is_empty());
+}
+
+#[test]
+fn golden_wires_a_highlight_action_to_a_target_that_carries_the_field() {
+    let (prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let key = &input
+        .queries
+        .iter()
+        .find(|q| q.sheet.as_str() == "ws:Segment Shapes")
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.column == "[Region]")
+        .expect("Segment Shapes carries Region")
+        .key;
+    assert_eq!(
+        golden_highlight(&input)["targets"],
+        serde_json::json!([{"sheet": "ws:Segment Shapes", "fields": [key]}])
+    );
+}
+
+#[test]
+fn golden_wires_a_highlight_whose_source_is_its_own_target() {
+    use serde_json::json;
+
+    let (prepared, capture) = prepare_highlight(
+        "Sales by Region",
+        "<param name='field-captions' value='Region' />",
+    );
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let action = golden_highlight(&input);
+    let sheet = "ws:Sales by Region";
+    let key = &input
+        .queries
+        .iter()
+        .find(|q| q.sheet.as_str() == sheet)
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.column == "[Region]")
+        .expect("Sales by Region carries Region")
+        .key;
+    assert_eq!(
+        action["sources"],
+        json!([{"sheet": sheet, "panes": [{"pane": 0, "fields": [key]}]}])
+    );
+    assert_eq!(
+        action["targets"],
+        json!([{"sheet": sheet, "fields": [key]}])
+    );
+    assert!(golden_highlight_omissions(&input).is_empty());
+}
+
+#[test]
+fn golden_wires_a_highlight_between_two_sources() {
+    let (mut prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let brush = prepared
+        .model
+        .actions
+        .iter_mut()
+        .find(|a| a.caption.as_deref() == Some("Highlight Region"))
+        .unwrap();
+    brush.sources.push(brush.targets[0].clone());
+    brush.targets.insert(0, brush.sources[0].clone());
+
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let action = golden_highlight(&input);
+    for role in ["sources", "targets"] {
+        let sheets: Vec<_> = action[role]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["sheet"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            sheets,
+            ["ws:Sales by Region", "ws:Segment Shapes"],
+            "{role}"
+        );
+    }
+}
+
+#[test]
+fn golden_leaves_out_a_highlight_target_that_is_not_drawn() {
+    let (mut prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let mut data = data(&prepared);
+    leave_segment_shapes_as_placeholder(&mut prepared, &mut data);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert_eq!(
+        golden_highlight_omissions(&input),
+        [(
+            "ws:Sales by Region",
+            "the action `Highlight Region` is left out (highlightTarget): no target of the action is drawn; `Segment Shapes`: the app does not draw it as a chart",
+        )]
+    );
+}
+
+#[test]
+fn golden_accounts_for_a_highlight_whose_only_target_is_refused() {
+    let (prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let mut plan = highlight_plan_without_queries(&prepared, &[]);
+    let record = &mut plan.highlights[0];
+    let target = record.targets.pop().unwrap();
+    assert!(record.targets.is_empty());
+    record.refused.push(rfm_ir::plan::HighlightRefusal {
+        construct: "highlightTarget".to_owned(),
+        worksheet: Some(target.worksheet),
+        reason: "its panes carry different fields of the action".to_owned(),
+    });
+    let data = DataQueries::from_plan(&plan);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert_eq!(
+        golden_highlight_omissions(&input),
+        [(
+            "ws:Sales by Region",
+            "the action `Highlight Region` is left out (highlightTarget): no target of the action is drawn; `Segment Shapes`: its panes carry different fields of the action",
+        )]
+    );
+}
+
+#[test]
+fn golden_omits_a_wholly_refused_highlight_on_its_drawn_source_and_names_the_undrawn_one() {
+    let (mut prepared, capture) =
+        prepare_highlight("Totals", "<param name='special-fields' value='all' />");
+    let undrawn = prepared
+        .model
+        .worksheets
+        .iter()
+        .find(|s| s.name == "Segment Shapes")
+        .unwrap()
+        .id
+        .clone();
+    let action = prepared
+        .model
+        .actions
+        .iter_mut()
+        .find(|a| a.caption.as_deref() == Some("Highlight Region"))
+        .unwrap();
+    action.sources.push(undrawn);
+    let mut data = data(&prepared);
+    leave_segment_shapes_as_placeholder(&mut prepared, &mut data);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert_eq!(
+        golden_highlight_omissions(&input),
+        [
+            (
+                "ws:Sales by Region",
+                "the action `Highlight Region` is left out (highlightAllFields): the action matches all fields",
+            ),
+            (
+                "ws:Segment Shapes",
+                "the action `Highlight Region` is left out on this worksheet (sourceNotDrawn): its source worksheet `Segment Shapes` is drawn as a placeholder (channel, mark)",
+            ),
+        ]
+    );
+}
+
+#[test]
+fn golden_names_every_action_whose_only_source_is_a_placeholder() {
+    let (mut prepared, capture) =
+        prepare_highlight("Totals", "<param name='field-captions' value='Region' />");
+    let mut data = data(&prepared);
+    leave_as_placeholder(&mut prepared, &mut data, "Sales by Region");
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert!(input.actions.is_empty(), "{:?}", input.actions);
+    assert!(input.selections.is_empty());
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.id.as_str() == "ws:Sales by Region")
+        .unwrap();
+    assert!(!sheet.blockers.is_empty());
+    let omissions: Vec<&str> = sheet.omissions.iter().map(|o| o.detail.as_str()).collect();
+    let mut captions: Vec<String> = prepared
+        .model
+        .actions
+        .iter()
+        .filter(|a| a.sources.iter().any(|s| s.as_str() == "ws:Sales by Region"))
+        .map(|a| a.caption.clone().unwrap_or_else(|| a.name.clone()))
+        .collect();
+    captions.sort();
+    assert_eq!(captions.len(), 2, "{captions:?}");
+    let expected: Vec<String> = captions
+        .iter()
+        .map(|c| {
+            format!(
+                "the action `{c}` is left out (sourceNotDrawn): its source worksheet `Sales by \
+                 Region` is drawn as a placeholder (mark)"
+            )
+        })
+        .collect();
+    assert_eq!(omissions, expected);
+    let warned = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.as_str() == "ASM0406" && d.message.contains("(sourceNotDrawn)"))
+        .count();
+    assert_eq!(warned, 2);
+}
+
+fn prepare_two_source_highlight() -> (rfm_assemble::stages::Prepared, OracleCapture) {
+    let (mut prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let second = prepared
+        .model
+        .worksheets
+        .iter()
+        .find(|ws| ws.name == "Sales Mix")
+        .unwrap()
+        .id
+        .clone();
+    prepared
+        .model
+        .actions
+        .iter_mut()
+        .find(|a| a.caption.as_deref() == Some("Highlight Region"))
+        .unwrap()
+        .sources
+        .push(second);
+    (prepared, capture)
+}
+
+fn highlight_plan_without_queries(
+    prepared: &rfm_assemble::stages::Prepared,
+    unplanned: &[&str],
+) -> rfm_ir::plan::DataPlan {
+    let names = rfm_plan::NameMap::synthetic(&prepared.workbook);
+    let mut plan = rfm_plan::plan(&prepared.model, &names, &options()).plan;
+    for ws in &mut plan.worksheets {
+        if unplanned.contains(&ws.worksheet.as_str()) {
+            ws.query = None;
+        }
+    }
+    // Keep the visual plans intact, but omit the missing queries from the highlight record.
+    for action in &mut plan.highlights {
+        action
+            .sources
+            .retain(|s| !unplanned.contains(&s.worksheet.as_str()));
+        action
+            .targets
+            .retain(|t| !unplanned.contains(&t.worksheet.as_str()));
+    }
+    plan
+}
+
+fn data_without_highlight_queries(
+    prepared: &rfm_assemble::stages::Prepared,
+    unplanned: &[&str],
+) -> DataQueries {
+    DataQueries::from_plan(&highlight_plan_without_queries(prepared, unplanned))
+}
+
+#[test]
+fn golden_accounts_for_both_drawn_sources_of_an_invalid_highlight_record() {
+    let (prepared, capture) = prepare_two_source_highlight();
+    let mut plan = highlight_plan_without_queries(&prepared, &["ws:Sales Mix"]);
+    let record = &mut plan.highlights[0];
+    assert_eq!(record.targets.len(), 1);
+    assert!(!record.targets[0].grains.is_empty());
+    record.targets.push(rfm_ir::plan::HighlightTarget {
+        worksheet: rfm_ir::NodeId::parse("ws:Totals").unwrap(),
+        grains: Vec::new(),
+    });
+    let data = DataQueries::from_plan(&plan);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    golden_drawn_sheet(&input, "ws:Sales by Region");
+    golden_drawn_sheet(&input, "ws:Sales Mix");
+    assert!(
+        !input
+            .actions
+            .iter()
+            .any(|a| matches!(a, rfm_ir::app::AppAction::Highlight { .. }))
+    );
+    assert!(input.diagnostics.iter().any(|d| {
+        d.severity == rfm_ir::Severity::Error
+            && d.code.as_str() == "ASM0406"
+            && d.message
+                == "invalid highlight record for `Highlight Region`: the plan carries a target without grains"
+    }));
+    let mut omissions = golden_highlight_omissions(&input);
+    omissions.sort_unstable();
+    let detail = "the action `Highlight Region` is left out (highlightAction): its plan record is invalid: the plan carries a target without grains";
+    assert_eq!(
+        omissions,
+        [("ws:Sales Mix", detail), ("ws:Sales by Region", detail)]
+    );
+}
+
+#[test]
+fn golden_accounts_for_both_drawn_sources_of_a_wholly_refused_highlight() {
+    let (prepared, capture) = prepare_two_source_highlight();
+    let mut plan = highlight_plan_without_queries(&prepared, &["ws:Sales Mix"]);
+    let record = &mut plan.highlights[0];
+    assert_eq!(record.sources.len(), 1);
+    record.refused.push(rfm_ir::plan::HighlightRefusal {
+        construct: "highlightAllFields".to_owned(),
+        worksheet: None,
+        reason: "the action matches all fields".to_owned(),
+    });
+    let data = DataQueries::from_plan(&plan);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    golden_drawn_sheet(&input, "ws:Sales by Region");
+    golden_drawn_sheet(&input, "ws:Sales Mix");
+    assert!(
+        !input
+            .actions
+            .iter()
+            .any(|a| matches!(a, rfm_ir::app::AppAction::Highlight { .. }))
+    );
+    let mut omissions = golden_highlight_omissions(&input);
+    omissions.sort_unstable();
+    let detail = "the action `Highlight Region` is left out (highlightAllFields): the action matches all fields";
+    assert_eq!(
+        omissions,
+        [("ws:Sales Mix", detail), ("ws:Sales by Region", detail)]
+    );
+}
+
+fn golden_drawn_sheet<'a>(
+    input: &'a rfm_ir::app::AppInput,
+    id: &str,
+) -> &'a rfm_ir::app::SheetModule {
+    let sheet = input.sheets.iter().find(|s| s.id.as_str() == id).unwrap();
+    assert!(sheet.chart.is_some() && sheet.blockers.is_empty(), "{id}");
+    sheet
+}
+
+const UNPLANNED_GOLDEN_HIGHLIGHT: &str = "the action `Highlight Region` is left out \
+    (highlightSourceUnplanned): its source worksheet has no planned query";
+
+#[test]
+fn golden_keeps_the_omission_on_the_unplanned_drawn_highlight_source() {
+    let (prepared, capture) = prepare_two_source_highlight();
+    let data = data_without_highlight_queries(&prepared, &["ws:Sales Mix"]);
+    assert_eq!(data.highlights()[0].sources.len(), 1);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    golden_drawn_sheet(&input, "ws:Sales by Region");
+    golden_drawn_sheet(&input, "ws:Sales Mix");
+    let highlight = golden_highlight(&input);
+    assert_eq!(highlight["sources"][0]["sheet"], "ws:Sales by Region");
+    assert_eq!(highlight["sources"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        golden_highlight_omissions(&input),
+        [("ws:Sales Mix", UNPLANNED_GOLDEN_HIGHLIGHT)]
+    );
+}
+
+#[test]
+fn golden_keeps_both_drawn_source_omissions_when_the_highlight_record_is_empty() {
+    let (prepared, capture) = prepare_two_source_highlight();
+    let data = data_without_highlight_queries(
+        &prepared,
+        &["ws:Sales by Region", "ws:Sales Mix", "ws:Segment Shapes"],
+    );
+    let record = &data.highlights()[0];
+    assert!(record.sources.is_empty() && record.targets.is_empty() && record.refused.is_empty());
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    golden_drawn_sheet(&input, "ws:Sales by Region");
+    golden_drawn_sheet(&input, "ws:Sales Mix");
+    assert!(
+        !input
+            .actions
+            .iter()
+            .any(|a| matches!(a, rfm_ir::app::AppAction::Highlight { .. }))
+    );
+    let mut omissions = golden_highlight_omissions(&input);
+    omissions.sort_unstable();
+    assert_eq!(
+        omissions,
+        [
+            ("ws:Sales Mix", UNPLANNED_GOLDEN_HIGHLIGHT),
+            ("ws:Sales by Region", UNPLANNED_GOLDEN_HIGHLIGHT),
+        ]
+    );
+}
+
+#[test]
+fn golden_keeps_highlight_action_without_a_plan_record() {
+    let (prepared, capture) = prepare_highlight(
+        "Segment Shapes",
+        "<param name='field-captions' value='Region' />",
+    );
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    golden_drawn_sheet(&input, "ws:Sales by Region");
+    assert!(
+        !input
+            .actions
+            .iter()
+            .any(|a| matches!(a, rfm_ir::app::AppAction::Highlight { .. }))
+    );
+    assert_eq!(
+        golden_highlight_omissions(&input),
+        [(
+            "ws:Sales by Region",
+            "the action `Highlight Region` is left out (highlightAction): the app does not highlight marks",
+        )]
+    );
+}
+
+#[test]
+fn golden_accounts_for_every_drawn_highlight_source() {
+    use rfm_ir::app::{AppAction, Construct};
+    use rfm_ir::semantic::ActionType;
+
+    let (mut prepared, capture) = prepare_two_source_highlight();
+    let action = prepared
+        .model
+        .actions
+        .iter_mut()
+        .find(|a| a.action_type == ActionType::Highlight)
+        .unwrap();
+    let mut all_fields = action.clone();
+    all_fields.id = rfm_ir::NodeId::parse("action:golden-all-fields").unwrap();
+    all_fields.caption = Some("Highlight All".to_owned());
+    all_fields.all_fields = true;
+    let mut no_target = action.clone();
+    no_target.id = rfm_ir::NodeId::parse("action:golden-no-target").unwrap();
+    no_target.caption = Some("Highlight Undrawn".to_owned());
+    action
+        .targets
+        .push(rfm_ir::NodeId::parse("ws:Profit Grid").unwrap());
+    prepared.model.actions.extend([all_fields, no_target]);
+    let mut data = data_without_highlight_queries(&prepared, &["ws:Sales Mix"]);
+    leave_segment_shapes_as_placeholder(&mut prepared, &mut data);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+
+    let mut checked = 0;
+    let mut notes_on_wired = 0;
+    for action in &prepared.model.actions {
+        if action.action_type != ActionType::Highlight {
+            continue;
+        }
+        let caption = action.caption.as_deref().unwrap_or(&action.name);
+        let omitted = format!("the action `{caption}` is left out (");
+        let target_note = format!("the action `{caption}` does not highlight `");
+        for id in &action.sources {
+            let sheet = golden_drawn_sheet(&input, id.as_str());
+            let wired = input
+                .actions
+                .iter()
+                .filter(|a| {
+                    matches!(a, AppAction::Highlight { id: action_id, sources, .. }
+                        if action_id == &action.id && sources.iter().any(|s| &s.sheet == id))
+                })
+                .count();
+            let omissions = sheet
+                .omissions
+                .iter()
+                .filter(|o| o.construct == Construct::Actions && o.detail.starts_with(&omitted))
+                .count();
+            assert_eq!(wired + omissions, 1, "{caption} on {id}");
+            let target_notes = sheet
+                .omissions
+                .iter()
+                .filter(|o| o.construct == Construct::Actions && o.detail.starts_with(&target_note))
+                .count();
+            if wired == 0 {
+                assert_eq!(target_notes, 0, "{caption} on {id}");
+            } else {
+                notes_on_wired += target_notes;
+            }
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 6);
+    assert_eq!(notes_on_wired, 1);
+}
+
+/// A captured scenario of the golden workbook whose steps and selections are `steps` and
+/// `selections`.
+fn selection_scenario(
+    steps: serde_json::Value,
+    selections: serde_json::Value,
+) -> rfm_ir::oracle::ScenarioCapture {
+    let capture: serde_json::Value = serde_json::from_slice(&read("capture.json")).unwrap();
+    let mut scenario = capture["scenarios"][0].clone();
+    scenario["id"] = "click".into();
+    scenario["steps"] = steps;
+    scenario["state"]["selections"] = selections;
+    serde_json::from_value(scenario).unwrap()
+}
+
+/// Tableau's report of `regions` selected on the bar chart by region.
+fn regions_selected(regions: &[&str]) -> serde_json::Value {
+    let rows: Vec<serde_json::Value> = regions
+        .iter()
+        .map(|r| serde_json::json!([{ "value": r, "formatted": r }, { "value": 1, "formatted": "1" }]))
+        .collect();
+    serde_json::json!([{
+        "worksheet": "Sales by Region",
+        "tables": [{
+            "columns": [
+                { "fieldName": "Region", "fieldId": "[federated.golden].[none:Region:nk]", "dataType": "string" },
+                { "fieldName": "SUM(Sales)", "fieldId": "[federated.golden].[sum:Sales:qk]", "dataType": "float" }
+            ],
+            "rows": rows
+        }]
+    }])
+}
+
+#[test]
+fn a_captured_selection_is_clicked_by_its_marks_dimensions_and_sets_the_actions_inputs() {
+    let (prepared, capture) = prepare();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let select = serde_json::json!([{
+        "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+        "values": ["East", "West"], "mode": "replace"
+    }]);
+    let clicks = rfm_assemble::module::clicks(
+        &input,
+        &selection_scenario(select, regions_selected(&["East", "West", "East"])),
+    )
+    .unwrap();
+    assert_eq!(clicks.len(), 1);
+    let click = &clicks[0];
+    assert_eq!(click.chart, "sales-by-region");
+    assert_eq!(
+        serde_json::to_value(&click.marks).unwrap(),
+        serde_json::json!([{ "region": "East" }, { "region": "West" }]),
+        "a mark is its dimensions only, each once"
+    );
+    assert_eq!(
+        click.types.get("region").map(String::as_str),
+        Some("string")
+    );
+    assert_eq!(
+        click.sets.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["action:actfilter:Totals/Action1_Region"]
+    );
+
+    let cleared = serde_json::json!([
+        { "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+          "values": ["East"], "mode": "replace" },
+        { "op": "clearSelection", "worksheet": "Sales by Region" }
+    ]);
+    let none =
+        rfm_assemble::module::clicks(&input, &selection_scenario(cleared, serde_json::json!([])))
+            .unwrap();
+    assert!(
+        none.is_empty(),
+        "a selection cleared last is left to the store: {none:?}"
+    );
+
+    // A chart without a planned query draws no marks on live data: nothing to click.
+    let mut unplanned = input.clone();
+    for query in &mut unplanned.queries {
+        query.dax = None;
+    }
+    let select = serde_json::json!([{
+        "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+        "values": ["East"], "mode": "replace"
+    }]);
+    let reason = rfm_assemble::module::clicks(
+        &unplanned,
+        &selection_scenario(select, regions_selected(&["East"])),
+    )
+    .unwrap_err();
+    assert!(reason.contains("no planned query"), "{reason}");
+}
+
+#[test]
+fn a_selection_the_app_refuses_is_not_clicked_and_says_why() {
+    let input = with_parameter_action("<clear-option type='some-future-option' />");
+    let select = serde_json::json!([{
+        "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+        "values": ["East"], "mode": "replace"
+    }]);
+    let reason = rfm_assemble::module::clicks(
+        &input,
+        &selection_scenario(select.clone(), regions_selected(&["East"])),
+    )
+    .unwrap_err();
+    assert!(
+        reason.contains("refuses a selection") && reason.contains("Pick Breakdown"),
+        "{reason}"
+    );
+
+    let (prepared, capture) = prepare();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let reason =
+        rfm_assemble::module::clicks(&input, &selection_scenario(select, serde_json::json!([])))
+            .unwrap_err();
+    assert!(reason.contains("reports no mark selected"), "{reason}");
+}
+
+#[test]
+fn a_selection_a_parameter_action_took_is_clicked_by_the_steps_values() {
+    use rfm_ir::app::AppAction;
+
+    let mut input =
+        with_parameter_action("<clear-option type='assign-fixed-value' value='s:LROOT:Segment' />");
+    let select = |mode: &str| {
+        serde_json::json!([{
+            "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+            "values": ["East", "East"], "mode": mode
+        }])
+    };
+    let reason = rfm_assemble::module::clicks(
+        &input,
+        &selection_scenario(select("replace"), serde_json::json!([])),
+    )
+    .unwrap_err();
+    assert!(
+        reason.contains("reports no mark selected"),
+        "a filter action's selection is never dropped: {reason}"
+    );
+    // Unless the capture records that a parameter action took it and no mark is held: then
+    // nothing is clicked, and the store sets the parameters Tableau reports.
+    let mut taken = selection_scenario(select("replace"), serde_json::json!([]));
+    taken.step_effects = vec![rfm_ir::oracle::StepEffect {
+        step: 0,
+        selected_marks: 0,
+        parameters_changed: vec!["Breakdown".into()],
+        selection: None,
+    }];
+    assert!(
+        rfm_assemble::module::clicks(&input, &taken)
+            .unwrap()
+            .is_empty()
+    );
+
+    let filters: Vec<String> = input
+        .actions
+        .iter()
+        .filter(|a| matches!(a, AppAction::Filter { .. }))
+        .map(|a| a.export().to_owned())
+        .collect();
+    for selection in &mut input.selections {
+        selection.actions.retain(|a| !filters.contains(a));
+    }
+    let clicks = rfm_assemble::module::clicks(
+        &input,
+        &selection_scenario(select("replace"), serde_json::json!([])),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(&clicks[0].marks).unwrap(),
+        serde_json::json!([{ "region": "East" }])
+    );
+    assert_eq!(
+        clicks[0]
+            .sets
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["fld:Parameters/Parameter 1"]
+    );
+    let reason = rfm_assemble::module::clicks(
+        &input,
+        &selection_scenario(select("add"), serde_json::json!([])),
+    )
+    .unwrap_err();
+    assert!(reason.contains("mode"), "{reason}");
+}
+
+#[test]
+fn g3_says_why_when_no_scenario_has_a_known_state() {
+    let (prepared, capture) = prepare();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let states = vec![(
+        "click".to_owned(),
+        Err("step 0 (selectByClick): not modelled".to_owned()),
+    )];
+    let cases =
+        rfm_assemble::module::g3_cases(&input, &states, Some(&capture), &BTreeMap::new()).unwrap();
+    let report = rfm_validate::gates::g3::run(&rfm_validate::gates::g3::G3Options {
+        input: &input,
+        app: std::path::PathBuf::new(),
+        built: false,
+        cases: &cases,
+        live: None,
+        values: None,
+    });
+    assert_eq!(report.outcome, rfm_ir::gates::GateOutcome::NotEvaluable);
+    assert!(
+        report.scenarios.iter().all(|s| s.scenario == "click"
+            && s.failure
+                .as_deref()
+                .is_some_and(|f| f.contains("not modelled"))),
+        "{:?}",
+        report.scenarios
+    );
+    assert!(!report.scenarios.is_empty());
+}
+
+#[test]
+fn a_step_tableau_refused_or_that_matched_nothing_is_not_a_scenario_and_is_counted_apart() {
+    let (prepared, mut capture) = prepare();
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let select = serde_json::json!([{
+        "op": "selectMarks", "worksheet": "Sales by Region", "field": "Region",
+        "values": [null], "mode": "replace"
+    }]);
+    for (id, reason) in [
+        ("refused", rfm_ir::oracle::FailureReason::ApiError),
+        ("unmatched", rfm_ir::oracle::FailureReason::NoMatch),
+        ("timed-out", rfm_ir::oracle::FailureReason::Timeout),
+    ] {
+        let mut scenario = selection_scenario(select.clone(), serde_json::json!([]));
+        scenario.id = id.to_owned();
+        scenario.failure = Some(rfm_ir::oracle::Failure::new(reason, "said so").at_step(0));
+        capture.scenarios.push(scenario);
+    }
+    let states: Vec<(String, Result<rfm_plan::template::State, String>)> =
+        ["refused", "unmatched", "timed-out"]
+            .iter()
+            .map(|id| ((*id).to_owned(), Ok(Default::default())))
+            .collect();
+    let cases =
+        rfm_assemble::module::g3_cases(&input, &states, Some(&capture), &BTreeMap::new()).unwrap();
+    let report = rfm_validate::gates::g3::run(&rfm_validate::gates::g3::G3Options {
+        input: &input,
+        app: std::path::PathBuf::new(),
+        built: false,
+        cases: &cases,
+        live: None,
+        values: None,
+    });
+    let not: Vec<(&str, &str, u32)> = report
+        .not_scenarios
+        .iter()
+        .map(|n| (n.scenario.as_str(), n.cause.as_str(), n.step))
+        .collect();
+    assert_eq!(
+        not,
+        [("refused", "apiError", 0), ("unmatched", "noMatch", 0)]
+    );
+    // Only a refused or unmatched step makes it not a scenario; any other failure is the
+    // capture's, and the scenario is still judged where its state puts it (here: not evaluable,
+    // as no mark is reported selected).
+    let judged: Vec<&str> = report
+        .scenarios
+        .iter()
+        .map(|s| s.scenario.as_str())
+        .collect();
+    assert!(
+        !judged.is_empty() && judged.iter().all(|s| *s == "timed-out"),
+        "{judged:?}"
+    );
+    assert!(
+        report.at_saved_state.is_empty(),
+        "{:?}",
+        report.at_saved_state
+    );
+}
+
+struct HighlightFixture {
+    input: AppInput,
+    layers: BTreeMap<String, SheetLayer>,
+    capture: OracleCapture,
+}
+
+impl HighlightFixture {
+    fn new() -> Self {
+        let (prepared, capture) = prepare();
+        let data = data(&prepared);
+        let mut input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+        let base = input
+            .sheets
+            .iter()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap()
+            .clone();
+        let (mut board, zone) = input.dashboards.iter().find_map(|board| {
+            board.zones.iter().find(|z| matches!(&z.content, ZoneRender::Sheet { sheet, .. } if *sheet == base.id))
+                .map(|z| (board.clone(), z.clone()))
+        }).unwrap();
+        board.name = "Board".into();
+        board.zones.clear();
+        input.sheets = ["First", "Last", "Target"]
+            .into_iter()
+            .map(|name| {
+                let mut s = base.clone();
+                s.id = rfm_ir::NodeId::root(rfm_ir::NodeKind::new("ws"), name);
+                s.name = name.into();
+                s.component = name.into();
+                s.dom_id = name.to_lowercase();
+                s.omissions.clear();
+                let mut z = zone.clone();
+                z.dom_id = format!("zone-{}", s.dom_id);
+                z.content = ZoneRender::Sheet {
+                    sheet: s.id.clone(),
+                    untitled: false,
+                    standard: false,
+                };
+                board.zones.push(z);
+                s
+            })
+            .collect();
+        input.dashboards = vec![board];
+        input.selections.clear();
+        input.actions = vec![AppAction::Highlight {
+            id: rfm_ir::NodeId::root(rfm_ir::NodeKind::new("act"), "Brush"),
+            caption: "Brush".into(),
+            export: "brush".into(),
+            fields: vec!["Region".into()],
+            sources: input.sheets[..2]
+                .iter()
+                .map(|s| AppActionSource {
+                    sheet: s.id.clone(),
+                    panes: vec![],
+                })
+                .collect(),
+            targets: vec![AppHighlightTarget {
+                sheet: input.sheets[2].id.clone(),
+                fields: vec![Some("region".into())],
+            }],
+        }];
+        let layers = input
+            .sheets
+            .iter()
+            .map(|s| {
+                (
+                    s.name.clone(),
+                    SheetLayer {
+                        sheet: s.name.clone(),
+                        component: s.component.clone(),
+                        layer: LibraryLayer::Grammar,
+                        composite: None,
+                        grammar: false,
+                    },
+                )
+            })
+            .collect();
+        Self {
+            input,
+            layers,
+            capture,
+        }
+    }
+
+    fn cases(
+        &mut self,
+        scenario: ScenarioCapture,
+    ) -> Result<Vec<G3Case>, rfm_assemble::module::G3CaseError> {
+        let states = [(
+            scenario.id.clone(),
+            Ok(rfm_assemble::module::saved_state(&self.input)),
+        )];
+        self.capture.scenarios = vec![scenario];
+        rfm_assemble::module::g3_cases(&self.input, &states, Some(&self.capture), &self.layers)
+    }
+
+    fn case(&mut self, scenario: ScenarioCapture) -> G3Case {
+        self.cases(scenario).unwrap().pop().unwrap()
+    }
+}
+
+fn highlight_scenario(
+    clicks: &[&str],
+    captured: &[&str],
+    highlights: Vec<HighlightCapture>,
+) -> ScenarioCapture {
+    let steps: Vec<Value> = clicks.iter().map(|name| json!({
+        "op": "selectMarks", "worksheet": name, "field": "Region", "values": ["red"], "mode": "replace"
+    })).collect();
+    let selections: Vec<Value> = captured
+        .iter()
+        .map(|name| {
+            let mut selection = regions_selected(&["red"])[0].clone();
+            selection["worksheet"] = json!(name);
+            selection
+        })
+        .collect();
+    let mut scenario = selection_scenario(json!(steps), json!(selections));
+    scenario.state.active_sheet = "Board".into();
+    scenario.state.highlights = Some(highlights);
+    scenario
+}
+
+fn target_highlight() -> HighlightCapture {
+    serde_json::from_value(json!({
+        "worksheet": "Target", "active": true, "tupleIdsSeen": 1, "tupleIdsDecoded": 1,
+        "panes": [{"pane": 0, "table": {
+            "columns": [{"fieldName": "Region", "fieldId": "[federated.golden].[none:Region:nk]", "dataType": "string"}],
+            "rows": [["red"]]
+        }}]
+    })).unwrap()
+}
+
+fn expect_highlight<'a>(case: &'a G3Case, worksheet: &str) -> &'a G3HighlightExpect {
+    &case
+        .highlights
+        .as_ref()
+        .unwrap()
+        .charts
+        .iter()
+        .find(|h| h.worksheet == worksheet)
+        .unwrap()
+        .expect
+}
+
+fn assert_highlight_not_evaluable(case: &G3Case, message: &str) {
+    assert_eq!(
+        expect_highlight(case, "Target"),
+        &G3HighlightExpect::NotEvaluable(message.into())
+    );
+}
+
+#[test]
+fn g3_cases_expects_tableaus_tuples_on_a_highlight_target() {
+    let mut entry = target_highlight();
+    let mut pane = entry.panes[0].clone();
+    pane.pane = 1;
+    pane.table
+        .rows
+        .push(vec![NativeValue::String("blue".into())]);
+    entry.panes.push(pane);
+    let case =
+        HighlightFixture::new().case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    let G3HighlightExpect::Tuples { panes, types, .. } = expect_highlight(&case, "Target") else {
+        panic!("target should have tuples")
+    };
+    assert_eq!(panes.len(), 1);
+    assert_eq!(panes[0].keys, ["region"]);
+    assert_eq!(
+        json!(panes[0].tuples),
+        json!([{"region": "red"}, {"region": "blue"}])
+    );
+    assert_eq!(types.get("region").map(String::as_str), Some("string"));
+    let names: Vec<_> = case
+        .highlights
+        .unwrap()
+        .charts
+        .into_iter()
+        .map(|h| h.chart)
+        .collect();
+    assert_eq!(names, ["last", "target"]);
+}
+
+#[test]
+fn g3_cases_keeps_a_native_boolean_pane_dimension_beside_the_action_field() {
+    let mut fixture = HighlightFixture::new();
+    let target_query = &fixture.input.sheets[2].query;
+    let query = fixture
+        .input
+        .queries
+        .iter_mut()
+        .find(|q| &q.name == target_query)
+        .unwrap();
+    let mut flag = query
+        .fields
+        .iter()
+        .find(|f| f.key == "region")
+        .unwrap()
+        .clone();
+    flag.key = "flag".into();
+    flag.instance = rfm_ir::NodeId::root(rfm_ir::NodeKind::new("inst"), "Flag");
+    flag.tableau_id = "[federated.golden].[none:Flag:nk]".into();
+    flag.column = "[Flag]".into();
+    flag.title = "Flag".into();
+    let mut entry = target_highlight();
+    entry.panes[0].table.columns.push(rfm_ir::oracle::Column {
+        field_name: flag.title.clone(),
+        field_id: Some(flag.tableau_id.clone()),
+        data_type: "bool".into(),
+    });
+    entry.panes[0].table.rows[0].push(NativeValue::Boolean(false));
+    query.fields.push(flag);
+
+    let case = fixture.case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    let G3HighlightExpect::Tuples { panes, types, .. } = expect_highlight(&case, "Target") else {
+        panic!("target should have tuples")
+    };
+    assert_eq!(panes[0].keys, ["flag", "region"]);
+    assert_eq!(
+        json!(panes[0].tuples),
+        json!([{"flag": "False", "region": "red"}])
+    );
+    assert_eq!(types.get("flag").map(String::as_str), Some("string"));
+}
+
+#[test]
+fn g3_cases_uses_the_last_clicked_source_of_one_highlight_action() {
+    let mut f = HighlightFixture::new();
+    let case = f.case(highlight_scenario(
+        &["First", "Last"],
+        &["First"],
+        vec![target_highlight()],
+    ));
+    assert_highlight_not_evaluable(&case, "the source's selection is not Tableau's");
+    let reversed = f.case(highlight_scenario(
+        &["Last", "First"],
+        &["First"],
+        vec![target_highlight()],
+    ));
+    assert!(matches!(
+        expect_highlight(&reversed, "Target"),
+        G3HighlightExpect::Tuples { .. }
+    ));
+}
+
+#[test]
+fn g3_cases_says_when_two_active_actions_reach_the_chart() {
+    let mut f = HighlightFixture::new();
+    let mut second = f.input.actions[0].clone();
+    if let AppAction::Highlight { id, export, .. } = &mut second {
+        *id = rfm_ir::NodeId::root(rfm_ir::NodeKind::new("act"), "Other");
+        *export = "other".into();
+    }
+    f.input.actions.push(second);
+    let case = f.case(highlight_scenario(
+        &["First"],
+        &["First"],
+        vec![target_highlight()],
+    ));
+    assert_highlight_not_evaluable(&case, "two highlight actions reach the chart");
+}
+
+#[test]
+fn g3_cases_says_when_the_chart_lacks_the_action_fields() {
+    let mut f = HighlightFixture::new();
+    if let AppAction::Highlight { targets, .. } = &mut f.input.actions[0] {
+        targets[0].fields = vec![None];
+    }
+    let case = f.case(highlight_scenario(&["First"], &["First"], vec![]));
+    assert_highlight_not_evaluable(&case, "the chart lacks the action's fields");
+}
+
+#[test]
+fn g3_cases_cannot_tell_nothing_matched_from_an_absent_or_inactive_entry() {
+    let mut f = HighlightFixture::new();
+    let mut entry = target_highlight();
+    entry.active = false;
+    entry.panes.clear();
+    entry.tuple_ids_decoded = 0;
+    entry.tuple_ids_seen = 0;
+    for entries in [vec![], vec![entry]] {
+        let case = f.case(highlight_scenario(&["First"], &["First"], entries));
+        assert_highlight_not_evaluable(&case, "nothing matched");
+    }
+}
+
+#[test]
+fn g3_cases_quotes_a_highlight_read_failure() {
+    let mut f = HighlightFixture::new();
+    let mut entry = target_highlight();
+    entry.active = false;
+    entry.panes.clear();
+    entry.failure = Some(Failure::new(FailureReason::ApiError, "reading failed"));
+    let case = f.case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    assert_highlight_not_evaluable(&case, r#""reading failed""#);
+}
+
+#[test]
+fn g3_cases_says_when_a_highlight_column_has_no_field_id() {
+    let mut entry = target_highlight();
+    entry.panes[0].table.columns[0].field_id = None;
+    let case =
+        HighlightFixture::new().case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    assert_highlight_not_evaluable(&case, "a pane column has no field id");
+}
+
+#[test]
+fn g3_cases_says_when_a_highlight_column_is_not_a_query_dimension() {
+    let mut entry = target_highlight();
+    entry.panes[0].table.columns[0].field_id = Some("[federated.golden].[sum:Sales:qk]".into());
+    let case =
+        HighlightFixture::new().case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    assert_highlight_not_evaluable(
+        &case,
+        "a pane column is not a dimension of the chart's query ([federated.golden].[sum:Sales:qk])",
+    );
+}
+
+#[test]
+fn g3_cases_says_when_a_highlight_value_is_not_finite() {
+    let mut entry = target_highlight();
+    entry.panes[0].table.rows[0][0] = NativeValue::NonFinite {
+        non_finite: rfm_ir::oracle::NonFinite::NaN,
+    };
+    let case =
+        HighlightFixture::new().case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    assert_highlight_not_evaluable(&case, "a value Tableau sends is not finite (Region)");
+}
+
+#[test]
+fn g3_cases_does_not_judge_a_highlight_reproduced_from_step_marks() {
+    let case = HighlightFixture::new().case(highlight_scenario(
+        &["First"],
+        &[],
+        vec![target_highlight()],
+    ));
+    assert_eq!(
+        case.clicks[0].marks,
+        vec![BTreeMap::from([("region".into(), json!("red"))])]
+    );
+    assert_highlight_not_evaluable(&case, "the source's selection is not Tableau's");
+}
+
+#[test]
+fn g3_cases_does_not_judge_own_selection_beside_another_sources_highlight() {
+    let case = HighlightFixture::new().case(highlight_scenario(
+        &["First", "Target"],
+        &["First", "Target"],
+        vec![target_highlight()],
+    ));
+    assert_highlight_not_evaluable(&case, "own selection beside another source's highlight");
+}
+
+#[test]
+fn g3_cases_does_not_judge_maps_and_only_reports_an_active_entry() {
+    let mut f = HighlightFixture::new();
+    f.input.actions.clear();
+    f.input.sheets[2].chart.as_mut().unwrap().map =
+        Some(serde_json::from_value(json!({"kind": "filled"})).unwrap());
+    let case = f.case(highlight_scenario(&[], &[], vec![target_highlight()]));
+    assert_highlight_not_evaluable(
+        &case,
+        "the app draws `Target` as a map, which shows no highlight",
+    );
+    let silent = f.case(highlight_scenario(&[], &[], vec![]));
+    assert!(
+        silent
+            .highlights
+            .unwrap()
+            .charts
+            .iter()
+            .all(|h| h.worksheet != "Target")
+    );
+}
+
+#[test]
+fn g3_cases_reads_the_layer_report_for_kpi_and_value_cards() {
+    let mut f = HighlightFixture::new();
+    f.input.actions.clear();
+    let layer = f.layers.get_mut("Target").unwrap();
+    layer.layer = LibraryLayer::Composite;
+    layer.composite = Some("KpiCard".into());
+    let case = f.case(highlight_scenario(&[], &[], vec![target_highlight()]));
+    assert_highlight_not_evaluable(
+        &case,
+        "the app draws `Target` as a KpiCard, which shows no highlight",
+    );
+    let layer = f.layers.get_mut("Target").unwrap();
+    layer.composite = Some("ValueCard".into());
+    layer.grammar = true;
+    let case = f.case(highlight_scenario(&[], &[], vec![]));
+    assert_eq!(expect_highlight(&case, "Target"), &G3HighlightExpect::None);
+}
+
+#[test]
+fn g3_cases_names_a_drawn_sheet_missing_from_the_layer_report() {
+    let mut f = HighlightFixture::new();
+    f.layers.remove("Target");
+    let error = f.cases(highlight_scenario(&[], &[], vec![])).unwrap_err();
+    assert!(error.to_string().contains("drawn worksheet `Target`"));
+}
+
+fn omit_action(f: &mut HighlightFixture, source: usize, detail: &str) {
+    f.input.sheets[source].omissions.push(Blocker {
+        construct: Construct::Actions,
+        detail: detail.into(),
+    });
+}
+
+#[test]
+fn g3_cases_lists_left_out_actions_on_clicked_sources_in_order() {
+    let mut f = HighlightFixture::new();
+    f.input.actions.clear();
+    omit_action(
+        &mut f,
+        1,
+        "the action `A` is left out (highlightAllFields): detail",
+    );
+    omit_action(
+        &mut f,
+        0,
+        "the action `Z` is left out (activationHover): detail",
+    );
+    let case = f.case(highlight_scenario(
+        &["Last", "First"],
+        &["Last", "First"],
+        vec![target_highlight()],
+    ));
+    assert_highlight_not_evaluable(
+        &case,
+        "the app leaves out the action `Z` (activationHover) on `First`; the app leaves out the action `A` (highlightAllFields) on `Last`",
+    );
+}
+
+#[test]
+fn g3_cases_counts_unexplained_highlights_before_mapping_and_ignores_other_notes() {
+    let mut f = HighlightFixture::new();
+    f.input.actions.clear();
+    omit_action(
+        &mut f,
+        1,
+        "the action `Unclicked` is left out (activationHover): detail",
+    );
+    omit_action(
+        &mut f,
+        0,
+        "the action `Other` does not highlight `Target` (highlightTarget): detail",
+    );
+    let mut entry = target_highlight();
+    entry.panes[0].table.columns[0].field_id = None;
+    let mut table = entry.panes[0].table.clone();
+    table.rows.push(vec![NativeValue::String("blue".into())]);
+    entry.panes.push(HighlightPane { pane: 1, table });
+    let case = f.case(highlight_scenario(&["First"], &["First"], vec![entry]));
+    assert_eq!(
+        expect_highlight(&case, "Target"),
+        &G3HighlightExpect::Unexplained { tuples: 2 }
+    );
+}
+
+#[test]
+fn g3_cases_has_no_highlights_without_a_reading_or_a_matching_dashboard() {
+    let mut f = HighlightFixture::new();
+    let mut scenario = highlight_scenario(&[], &[], vec![target_highlight()]);
+    scenario.state.active_sheet = "Different board".into();
+    assert!(f.case(scenario.clone()).highlights.is_none());
+    scenario.state.active_sheet = "Board".into();
+    scenario.state.highlights = None;
+    assert!(f.case(scenario).highlights.is_none());
+}
+
+#[test]
+fn a_ruler_keeps_its_width_and_other_axis_lines_say_theirs_is_not_carried() {
+    use rfm_ir::visual::LineFormat;
+
+    let (mut prepared, capture) = prepare();
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    let wide = Some(LineFormat::Drawn {
+        color: Some("#595959".to_owned()),
+        pattern: None,
+        width: Some(2),
+    });
+    let lines = &mut plan
+        .table
+        .rows
+        .slots
+        .iter_mut()
+        .chain(&mut plan.table.columns.slots)
+        .find_map(|slot| slot.axes.first_mut())
+        .expect("an axis")
+        .lines;
+    lines.ruler = wide.clone();
+    lines.grid = wide.clone();
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let axes = &sheet.chart.as_ref().expect("the sheet is drawn").axes;
+    let axis = axes
+        .iter()
+        .find(|a| a.lines.ruler.is_some())
+        .expect("the ruled axis");
+    assert_eq!(axis.lines.ruler, wide);
+    assert_eq!(
+        axis.lines.grid,
+        Some(LineFormat::Drawn {
+            color: Some("#595959".to_owned()),
+            pattern: None,
+            width: None,
+        })
+    );
+    let widths: Vec<_> = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("the width 2 px"))
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        widths,
+        ["the width 2 px of a line of the axis of `Sales` is not carried: 1 px"]
+    );
+}

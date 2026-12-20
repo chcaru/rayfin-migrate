@@ -1,0 +1,23 @@
+// The quick table calculation rank (competition, descending), of SUM(Amount) along Customer.
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+// The same form over Customer (rows / 10 members), counted to one row so that the result stays
+// under the endpoint's 100,000-row limit; the count reads the last step so that the engine cannot
+// prune it.
+DEFINE
+    MEASURE 'Scale'[Rank of SUM(Amount) (part 1)] =
+        SUM('Scale'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [Rank of SUM(Amount) (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", IF(ISBLANK([@m1]), BLANK(), RANK(SKIP, __result, ORDERBY([@m1], DESC), LAST))
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "v", SUMX(__calc, [@t1]))

@@ -1,0 +1,1306 @@
+---
+source: crates/plan/tests/fusion.rs
+expression: "&fusion().fused"
+---
+[
+  {
+    "name": "fused-1",
+    "dashboard": "db:Board",
+    "query": {
+      "table": "Shop",
+      "groupBy": [
+        {
+          "table": "Shop",
+          "column": "Area"
+        },
+        {
+          "table": "Shop",
+          "column": "Channel"
+        }
+      ],
+      "lods": [
+        {
+          "name": "% of Total SUM(Amount) (total)",
+          "calc": "inst:Share A/federated.shop/pcto:sum:Amount:qk",
+          "kind": "exclude",
+          "dimensions": [
+            {
+              "table": "Shop",
+              "column": "Area"
+            }
+          ],
+          "realization": {
+            "kind": "query",
+            "body": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            },
+            "remove": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ]
+          }
+        }
+      ],
+      "measures": [
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Amount By Area/federated.shop/sum:Amount:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Amount"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "COUNT(Orders)",
+          "instance": "inst:Orders By Area/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+          "expr": {
+            "valueType": "integer",
+            "nullable": false,
+            "node": {
+              "kind": "aggregate",
+              "function": "count",
+              "arg": {
+                "valueType": "integer",
+                "nullable": false,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "1 (constant)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "% of Total SUM(Amount)",
+          "instance": "inst:Share A/federated.shop/pcto:sum:Amount:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "binary",
+              "op": "div",
+              "left": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "right": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "lod",
+                      "name": "% of Total SUM(Amount) (total)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SUM(Units)",
+          "instance": "inst:Units By Area/federated.shop/sum:Units:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Units"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "rowExistence": {
+        "rule": "rows",
+        "column": "@rows"
+      },
+      "grains": [
+        {
+          "groupBy": [
+            {
+              "table": "Shop",
+              "column": "Area"
+            }
+          ],
+          "measures": [
+            "SUM(Amount)",
+            "SUM(Units)"
+          ]
+        },
+        {
+          "groupBy": [
+            {
+              "table": "Shop",
+              "column": "Channel"
+            }
+          ],
+          "measures": [
+            "SUM(Amount)"
+          ]
+        },
+        {
+          "groupBy": [
+            {
+              "table": "Shop",
+              "column": "Area"
+            }
+          ],
+          "measures": [
+            "COUNT(Orders)"
+          ]
+        },
+        {
+          "groupBy": [
+            {
+              "table": "Shop",
+              "column": "Area"
+            }
+          ],
+          "measures": [
+            "% of Total SUM(Amount)"
+          ]
+        }
+      ],
+      "result": [
+        {
+          "name": "Area",
+          "instance": "inst:Amount By Area/federated.shop/none:Area:nk",
+          "oracleField": "[federated.shop].[none:Area:nk]",
+          "valueType": "string",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            }
+          }
+        },
+        {
+          "name": "Channel",
+          "instance": "inst:Amount By Channel/federated.shop/none:Channel:nk",
+          "oracleField": "[federated.shop].[none:Channel:nk]",
+          "valueType": "string",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            }
+          }
+        },
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Amount By Area/federated.shop/sum:Amount:qk",
+          "oracleField": "[federated.shop].[sum:Amount:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Amount)"
+          }
+        },
+        {
+          "name": "COUNT(Orders)",
+          "instance": "inst:Orders By Area/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+          "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+          "valueType": "integer",
+          "source": {
+            "kind": "measure",
+            "name": "COUNT(Orders)"
+          }
+        },
+        {
+          "name": "% of Total SUM(Amount)",
+          "instance": "inst:Share A/federated.shop/pcto:sum:Amount:qk",
+          "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "% of Total SUM(Amount)"
+          }
+        },
+        {
+          "name": "SUM(Units)",
+          "instance": "inst:Units By Area/federated.shop/sum:Units:qk",
+          "oracleField": "[federated.shop].[sum:Units:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Units)"
+          }
+        },
+        {
+          "name": "@grain",
+          "instance": "db:Board",
+          "oracleField": "",
+          "valueType": "integer",
+          "source": {
+            "kind": "grain"
+          }
+        }
+      ]
+    },
+    "members": [
+      {
+        "worksheet": "ws:Amount By Area",
+        "grain": 1,
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Amount)",
+            "fused": "SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Amount By Channel",
+        "grain": 2,
+        "columns": [
+          {
+            "member": "Channel",
+            "fused": "Channel"
+          },
+          {
+            "member": "SUM(Amount)",
+            "fused": "SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Orders By Area",
+        "grain": 3,
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "COUNT(Orders)",
+            "fused": "COUNT(Orders)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Share A",
+        "grain": 4,
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "% of Total SUM(Amount)",
+            "fused": "% of Total SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Share B",
+        "grain": 4,
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "% of Total SUM(Amount)",
+            "fused": "% of Total SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Units By Area",
+        "grain": 1,
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Units)",
+            "fused": "SUM(Units)"
+          }
+        ]
+      }
+    ],
+    "module": {
+      "status": "always",
+      "variants": [
+        {
+          "status": "fused",
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Area])\n        )\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[COUNT(Orders)] =\n        COALESCE(COUNTA('Shop'[1 (constant)]), 0)\n    MEASURE 'Shop'[% of Total SUM(Amount)] =\n        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])\n    MEASURE 'Shop'[SUM(Units)] =\n        SUM('Shop'[Units])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m4\", [SUM(Units)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __grain3 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m2\", [COUNT(Orders)]\n        )\n    VAR __grain4 =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m3\", [% of Total SUM(Amount)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", [@m4]\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Shop'[Channel],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE),\n                \"@m4\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain4,\n                \"@grain\", 4,\n                \"@g1\", 'Shop'[Area],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", [@m3],\n                \"@m4\", CONVERT(BLANK(), DOUBLE)\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", [@g1],\n        \"Channel\", [@g2],\n        \"SUM(Amount)\", [@m1],\n        \"COUNT(Orders)\", [@m2],\n        \"% of Total SUM(Amount)\", [@m3],\n        \"SUM(Units)\", [@m4],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Area], [Channel]\n"
+              }
+            ]
+          },
+          "result": [
+            {
+              "name": "Area",
+              "instance": "inst:Amount By Area/federated.shop/none:Area:nk",
+              "oracleField": "[federated.shop].[none:Area:nk]",
+              "valueType": "string",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              }
+            },
+            {
+              "name": "Channel",
+              "instance": "inst:Amount By Channel/federated.shop/none:Channel:nk",
+              "oracleField": "[federated.shop].[none:Channel:nk]",
+              "valueType": "string",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Shop",
+                  "column": "Channel"
+                }
+              }
+            },
+            {
+              "name": "SUM(Amount)",
+              "instance": "inst:Amount By Area/federated.shop/sum:Amount:qk",
+              "oracleField": "[federated.shop].[sum:Amount:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Amount)"
+              }
+            },
+            {
+              "name": "COUNT(Orders)",
+              "instance": "inst:Orders By Area/federated.shop/__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk",
+              "oracleField": "[federated.shop].[__tableau_internal_object_id__].[cnt:Orders_0A1B2C3D4E5F:qk]",
+              "valueType": "integer",
+              "source": {
+                "kind": "measure",
+                "name": "COUNT(Orders)"
+              }
+            },
+            {
+              "name": "% of Total SUM(Amount)",
+              "instance": "inst:Share A/federated.shop/pcto:sum:Amount:qk",
+              "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "% of Total SUM(Amount)"
+              }
+            },
+            {
+              "name": "SUM(Units)",
+              "instance": "inst:Units By Area/federated.shop/sum:Units:qk",
+              "oracleField": "[federated.shop].[sum:Units:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Units)"
+              }
+            },
+            {
+              "name": "@grain",
+              "instance": "db:Board",
+              "oracleField": "",
+              "valueType": "integer",
+              "source": {
+                "kind": "grain"
+              }
+            }
+          ],
+          "members": [
+            {
+              "worksheet": "ws:Amount By Area",
+              "grain": 1,
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Amount)",
+                  "fused": "SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Amount By Channel",
+              "grain": 2,
+              "columns": [
+                {
+                  "member": "Channel",
+                  "fused": "Channel"
+                },
+                {
+                  "member": "SUM(Amount)",
+                  "fused": "SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Orders By Area",
+              "grain": 3,
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "COUNT(Orders)",
+                  "fused": "COUNT(Orders)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Share A",
+              "grain": 4,
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "% of Total SUM(Amount)",
+                  "fused": "% of Total SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Share B",
+              "grain": 4,
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "% of Total SUM(Amount)",
+                  "fused": "% of Total SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Units By Area",
+              "grain": 1,
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Units)",
+                  "fused": "SUM(Units)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fused-2",
+    "dashboard": "db:Board",
+    "query": {
+      "table": "Shop",
+      "groupBy": [
+        {
+          "table": "Shop",
+          "column": "Area"
+        }
+      ],
+      "measureFilters": [
+        {
+          "filter": "filter:Big Areas C/1",
+          "measure": "SUM(Amount)",
+          "predicate": {
+            "kind": "range",
+            "min": {
+              "kind": "real",
+              "value": "10.0"
+            },
+            "max": {
+              "kind": "real",
+              "value": "90.0"
+            }
+          }
+        }
+      ],
+      "measures": [
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Big Areas C/federated.shop/sum:Amount:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Amount"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "rowExistence": {
+        "rule": "rows",
+        "column": "@rows"
+      },
+      "result": [
+        {
+          "name": "Area",
+          "instance": "inst:Big Areas C/federated.shop/none:Area:nk",
+          "oracleField": "[federated.shop].[none:Area:nk]",
+          "valueType": "string",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            }
+          }
+        },
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Big Areas C/federated.shop/sum:Amount:qk",
+          "oracleField": "[federated.shop].[sum:Amount:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Amount)"
+          }
+        }
+      ]
+    },
+    "members": [
+      {
+        "worksheet": "ws:Big Areas C",
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Amount)",
+            "fused": "SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Big Areas D",
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Amount)",
+            "fused": "SUM(Amount)"
+          }
+        ]
+      }
+    ],
+    "module": {
+      "status": "always",
+      "variants": [
+        {
+          "status": "fused",
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            (NOT ISBLANK([@m1]) && [@m1] >= 10.0 && [@m1] <= 90.0)\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+              }
+            ]
+          },
+          "result": [
+            {
+              "name": "Area",
+              "instance": "inst:Big Areas C/federated.shop/none:Area:nk",
+              "oracleField": "[federated.shop].[none:Area:nk]",
+              "valueType": "string",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              }
+            },
+            {
+              "name": "SUM(Amount)",
+              "instance": "inst:Big Areas C/federated.shop/sum:Amount:qk",
+              "oracleField": "[federated.shop].[sum:Amount:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Amount)"
+              }
+            }
+          ],
+          "members": [
+            {
+              "worksheet": "ws:Big Areas C",
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Amount)",
+                  "fused": "SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Big Areas D",
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Amount)",
+                  "fused": "SUM(Amount)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fused-3",
+    "dashboard": "db:Board",
+    "query": {
+      "table": "Shop",
+      "groupBy": [
+        {
+          "table": "Shop",
+          "column": "Sold On (Year)"
+        }
+      ],
+      "measures": [
+        {
+          "name": "SUM(Amount)",
+          "instance": "inst:Running A/federated.shop/cum:sum:Amount:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Amount"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "tableCalcs": [
+        {
+          "name": "Running Sum of SUM(Amount)",
+          "instance": "inst:Running A/federated.shop/cum:sum:Amount:qk",
+          "function": "runningSum",
+          "measure": "SUM(Amount)",
+          "orderBy": [
+            {
+              "table": "Shop",
+              "column": "Sold On (Year)"
+            }
+          ]
+        }
+      ],
+      "rowExistence": {
+        "rule": "rows",
+        "column": "@rows"
+      },
+      "result": [
+        {
+          "name": "Sold On (Year)",
+          "instance": "inst:Running A/federated.shop/yr:Sold On:ok",
+          "oracleField": "[federated.shop].[yr:Sold On:ok]",
+          "valueType": "integer",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Shop",
+              "column": "Sold On (Year)"
+            }
+          }
+        },
+        {
+          "name": "Running Sum of SUM(Amount)",
+          "instance": "inst:Running A/federated.shop/cum:sum:Amount:qk",
+          "oracleField": "[federated.shop].[cum:sum:Amount:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "tableCalc",
+            "name": "Running Sum of SUM(Amount)"
+          }
+        }
+      ]
+    },
+    "members": [
+      {
+        "worksheet": "ws:Running A",
+        "columns": [
+          {
+            "member": "Sold On (Year)",
+            "fused": "Sold On (Year)"
+          },
+          {
+            "member": "Running Sum of SUM(Amount)",
+            "fused": "Running Sum of SUM(Amount)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Running B",
+        "columns": [
+          {
+            "member": "Sold On (Year)",
+            "fused": "Sold On (Year)"
+          },
+          {
+            "member": "Running Sum of SUM(Amount)",
+            "fused": "Running Sum of SUM(Amount)"
+          }
+        ]
+      }
+    ],
+    "module": {
+      "status": "always",
+      "variants": [
+        {
+          "status": "fused",
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __w1rows =\n        ADDCOLUMNS(\n            ADDCOLUMNS(\n                __result,\n                \"@w1i\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))\n            ),\n            \"@w1b\", QUOTIENT([@w1i] - 1, 128)\n        )\n    VAR __w1blocks =\n        GROUPBY(__w1rows, [@w1b], \"@w1s\", SUMX(CURRENTGROUP(), [@m1]))\n    VAR __w1before =\n        GROUPBY(\n            FILTER(CROSSJOIN(__w1blocks, SELECTCOLUMNS(__w1blocks, \"@w1b2\", [@w1b], \"@w1s2\", [@w1s])), [@w1b2] < [@w1b]),\n            [@w1b],\n            \"@w1ps\", SUMX(CURRENTGROUP(), [@w1s2])\n        )\n    VAR __w1 = NATURALLEFTOUTERJOIN(__w1rows, __w1before)\n    VAR __calc =\n        ADDCOLUMNS(\n            __w1,\n            \"@t1\", [@w1ps] + SUMX(WINDOW(-MOD([@w1i] - 1, 128), REL, 0, REL, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m1])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __calc,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"Running Sum of SUM(Amount)\", [@t1]\n    )\nORDER BY [Sold On (Year)]\n"
+              }
+            ]
+          },
+          "result": [
+            {
+              "name": "Sold On (Year)",
+              "instance": "inst:Running A/federated.shop/yr:Sold On:ok",
+              "oracleField": "[federated.shop].[yr:Sold On:ok]",
+              "valueType": "integer",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Shop",
+                  "column": "Sold On (Year)"
+                }
+              }
+            },
+            {
+              "name": "Running Sum of SUM(Amount)",
+              "instance": "inst:Running A/federated.shop/cum:sum:Amount:qk",
+              "oracleField": "[federated.shop].[cum:sum:Amount:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "tableCalc",
+                "name": "Running Sum of SUM(Amount)"
+              }
+            }
+          ],
+          "members": [
+            {
+              "worksheet": "ws:Running A",
+              "columns": [
+                {
+                  "member": "Sold On (Year)",
+                  "fused": "Sold On (Year)"
+                },
+                {
+                  "member": "Running Sum of SUM(Amount)",
+                  "fused": "Running Sum of SUM(Amount)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Running B",
+              "columns": [
+                {
+                  "member": "Sold On (Year)",
+                  "fused": "Sold On (Year)"
+                },
+                {
+                  "member": "Running Sum of SUM(Amount)",
+                  "fused": "Running Sum of SUM(Amount)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "fused-4",
+    "dashboard": "db:Controls",
+    "query": {
+      "table": "Shop",
+      "groupBy": [
+        {
+          "table": "Shop",
+          "column": "Area"
+        }
+      ],
+      "filters": [
+        {
+          "filter": "filter:Fixed Control A/1",
+          "stage": "contextFilter",
+          "column": {
+            "table": "Shop",
+            "column": "Area"
+          },
+          "predicate": {
+            "kind": "in",
+            "values": [
+              {
+                "kind": "string",
+                "value": "North"
+              },
+              {
+                "kind": "string",
+                "value": "South"
+              }
+            ]
+          }
+        },
+        {
+          "filter": "filter:Fixed Control A/2",
+          "stage": "dimensionFilter",
+          "column": {
+            "table": "Shop",
+            "column": "Channel"
+          },
+          "predicate": {
+            "kind": "all"
+          },
+          "interactive": true,
+          "origin": {
+            "kind": "control"
+          },
+          "input": {
+            "id": "control:21",
+            "shape": "members",
+            "valueType": "string",
+            "savedKeepsAll": true
+          }
+        }
+      ],
+      "lods": [
+        {
+          "name": "Fixed Area (lod)",
+          "calc": "fld:federated.shop/Calc_FixArea",
+          "kind": "fixed",
+          "dimensions": [
+            {
+              "table": "Shop",
+              "column": "Area"
+            }
+          ],
+          "realization": {
+            "kind": "query",
+            "body": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            },
+            "removeWhereFiltered": [
+              "filter:Fixed Control A/2"
+            ]
+          }
+        }
+      ],
+      "measures": [
+        {
+          "name": "SUM(Fixed Area)",
+          "instance": "inst:Fixed Control A/federated.shop/sum:Calc_FixArea:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "lod",
+                  "name": "Fixed Area (lod)"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SUM(Units)",
+          "instance": "inst:Fixed Control B/federated.shop/sum:Units:qk",
+          "expr": {
+            "valueType": "real",
+            "nullable": true,
+            "node": {
+              "kind": "aggregate",
+              "function": "sum",
+              "arg": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "column",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Units"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "rowExistence": {
+        "rule": "rows",
+        "column": "@rows"
+      },
+      "result": [
+        {
+          "name": "Area",
+          "instance": "inst:Fixed Control A/federated.shop/none:Area:nk",
+          "oracleField": "[federated.shop].[none:Area:nk]",
+          "valueType": "string",
+          "source": {
+            "kind": "groupBy",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            }
+          }
+        },
+        {
+          "name": "SUM(Fixed Area)",
+          "instance": "inst:Fixed Control A/federated.shop/sum:Calc_FixArea:qk",
+          "oracleField": "[federated.shop].[sum:Calc_FixArea:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Fixed Area)"
+          }
+        },
+        {
+          "name": "SUM(Units)",
+          "instance": "inst:Fixed Control B/federated.shop/sum:Units:qk",
+          "oracleField": "[federated.shop].[sum:Units:qk]",
+          "valueType": "real",
+          "source": {
+            "kind": "measure",
+            "name": "SUM(Units)"
+          }
+        }
+      ]
+    },
+    "members": [
+      {
+        "worksheet": "ws:Fixed Control A",
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Fixed Area)",
+            "fused": "SUM(Fixed Area)"
+          }
+        ]
+      },
+      {
+        "worksheet": "ws:Fixed Control B",
+        "columns": [
+          {
+            "member": "Area",
+            "fused": "Area"
+          },
+          {
+            "member": "SUM(Fixed Area)",
+            "fused": "SUM(Fixed Area)"
+          },
+          {
+            "member": "SUM(Units)",
+            "fused": "SUM(Units)"
+          }
+        ]
+      }
+    ],
+    "module": {
+      "status": "always",
+      "inputs": [
+        {
+          "input": "control:21",
+          "effect": "literal"
+        }
+      ],
+      "variants": [
+        {
+          "status": "fused",
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Shop'[Fixed Area (lod)] =\n        CALCULATE(\n            SUM('Shop'[Amount])"
+              },
+              {
+                "kind": "optional",
+                "when": [
+                  {
+                    "kind": "keepsAll",
+                    "input": "control:21",
+                    "outcome": false
+                  }
+                ],
+                "segments": [
+                  {
+                    "kind": "text",
+                    "text": ",\n            REMOVEFILTERS('Shop'[Channel])"
+                  }
+                ]
+              },
+              {
+                "kind": "text",
+                "text": "\n        )\n    MEASURE 'Shop'[SUM(Fixed Area)] =\n        [Fixed Area (lod)]\n    MEASURE 'Shop'[SUM(Units)] =\n        SUM('Shop'[Units])\n    VAR __filter1 =\n        TREATAS({\"North\", \"South\"}, 'Shop'[Area])\n"
+              },
+              {
+                "kind": "optional",
+                "when": [
+                  {
+                    "kind": "keepsAll",
+                    "input": "control:21",
+                    "outcome": false
+                  }
+                ],
+                "segments": [
+                  {
+                    "kind": "text",
+                    "text": "    VAR __filter2 =\n        "
+                  },
+                  {
+                    "kind": "slot",
+                    "input": "control:21",
+                    "form": {
+                      "kind": "members",
+                      "column": "'Shop'[Channel]"
+                    }
+                  },
+                  {
+                    "kind": "text",
+                    "text": "\n"
+                  }
+                ]
+              },
+              {
+                "kind": "text",
+                "text": "    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            __filter1"
+              },
+              {
+                "kind": "optional",
+                "when": [
+                  {
+                    "kind": "keepsAll",
+                    "input": "control:21",
+                    "outcome": false
+                  }
+                ],
+                "segments": [
+                  {
+                    "kind": "text",
+                    "text": ",\n            __filter2"
+                  }
+                ]
+              },
+              {
+                "kind": "text",
+                "text": ",\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Fixed Area)],\n            \"@m2\", [SUM(Units)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Fixed Area)\", [@m1],\n        \"SUM(Units)\", [@m2]\n    )\nORDER BY [Area]\n"
+              }
+            ]
+          },
+          "result": [
+            {
+              "name": "Area",
+              "instance": "inst:Fixed Control A/federated.shop/none:Area:nk",
+              "oracleField": "[federated.shop].[none:Area:nk]",
+              "valueType": "string",
+              "source": {
+                "kind": "groupBy",
+                "column": {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              }
+            },
+            {
+              "name": "SUM(Fixed Area)",
+              "instance": "inst:Fixed Control A/federated.shop/sum:Calc_FixArea:qk",
+              "oracleField": "[federated.shop].[sum:Calc_FixArea:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Fixed Area)"
+              }
+            },
+            {
+              "name": "SUM(Units)",
+              "instance": "inst:Fixed Control B/federated.shop/sum:Units:qk",
+              "oracleField": "[federated.shop].[sum:Units:qk]",
+              "valueType": "real",
+              "source": {
+                "kind": "measure",
+                "name": "SUM(Units)"
+              }
+            }
+          ],
+          "members": [
+            {
+              "worksheet": "ws:Fixed Control A",
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Fixed Area)",
+                  "fused": "SUM(Fixed Area)"
+                }
+              ]
+            },
+            {
+              "worksheet": "ws:Fixed Control B",
+              "columns": [
+                {
+                  "member": "Area",
+                  "fused": "Area"
+                },
+                {
+                  "member": "SUM(Fixed Area)",
+                  "fused": "SUM(Fixed Area)"
+                },
+                {
+                  "member": "SUM(Units)",
+                  "fused": "SUM(Units)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

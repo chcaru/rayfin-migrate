@@ -1,0 +1,947 @@
+//! End-to-end tests of `rayfin-migrate access`: the JSON on stdout, the exit codes and the
+//! messages on stderr.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test helpers may panic"
+)]
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use rfm_access::{PartKind, codes};
+use rfm_ir::Severity;
+use rfm_testkit::access::{TEMPLATE_XML, fixture, template_package};
+use rfm_testkit::{Fixture, TwbxBuilder};
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+
+const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
+const LINK_PART: &str = "template/database/objects/linkDepot.axl";
+const QUERY: &str = include_str!(
+    "../../testkit/fixtures/access/synthetic2/template/database/objects/queryRemote.txt"
+);
+const LINK: &str = include_str!(
+    "../../testkit/fixtures/access/synthetic2/template/database/objects/linkDepot.axl"
+);
+const SYNTHETIC_2: &str = include_str!("../../access/tests/expected/synthetic2.json");
+
+fn inventory(path: &Path, summary: bool) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"));
+    command.args(["access", "inventory"]).arg(path);
+    if summary {
+        command.arg("--summary");
+    }
+    command.output().expect("cannot run rayfin-migrate")
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn report(output: &Output) -> Value {
+    assert!(output.status.success(), "{}", stderr(output));
+    assert!(output.stderr.is_empty(), "{}", stderr(output));
+    assert!(output.stdout.ends_with(b"\n"));
+    serde_json::from_slice(&output.stdout).expect("stdout must be JSON")
+}
+
+#[test]
+fn inventory_long_help_explains_that_the_json_can_change() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "inventory", "--help"])
+        .output()
+        .expect("cannot run rayfin-migrate");
+    assert!(output.status.success(), "{}", stderr(&output));
+    let help = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(help.contains(
+        "The shape of this output is not yet a contract: it can change between merges while this source is in progress."
+    ));
+    assert!(help.contains("The complete output is as sensitive as the database."));
+}
+
+#[test]
+fn inventory_prints_full_pretty_json_for_a_package() {
+    let package = fixture("synthetic4").write_temp("synthetic4.accdt");
+    let output = inventory(package.path(), false);
+    let report = report(&output);
+    assert!(report.get("counts").is_none());
+    assert!(report.get("objects").is_none());
+    insta::assert_snapshot!(
+        "synthetic4_inventory",
+        std::str::from_utf8(&output.stdout).unwrap()
+    );
+}
+
+#[test]
+fn summary_prints_the_exact_counts_and_codes_for_synthetic2() {
+    let bytes = fixture("synthetic2").build();
+    let sha256: String = Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let package = Fixture::new("synthetic2.accdt", &bytes);
+    let expected: Value = serde_json::from_str(SYNTHETIC_2).unwrap();
+    let xml: Value = serde_json::from_str(include_str!(
+        "../../access/tests/expected/coverage-xml-split.json"
+    ))
+    .unwrap();
+    let mut text = expected["coverageTotals"]["text"].clone();
+    text["unhandledBlocks"] = json!(14);
+    text["properties"] = json!({
+        "total": 249, "consumed": 219, "generic": 161, "ignored": 2, "unhandled": 28
+    });
+    let full = report(&inventory(package.path(), false));
+    assert_eq!(full["inventory"]["counts"]["readsExternalSource"], 2);
+    assert_eq!(full["inventory"]["counts"]["externalSourceUndecided"], 0);
+    let gap_parts = full["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["code"] == codes::UNHANDLED_TEXT.as_str())
+        .count();
+    assert!(gap_parts > 0);
+    assert_eq!(
+        report(&inventory(package.path(), true)),
+        json!({
+            "sha256": sha256,
+            "bytes": bytes.len(),
+            "read": "inventory",
+            "templateFormat": expected["templateFormat"].as_str().unwrap().parse::<u8>().unwrap(),
+            "parts": {
+                "total": expected["parts"]["total"],
+                "byKind": expected["parts"]["byKind"],
+                "unrecognised": 0
+            },
+            "counts": expected["inventory"]["counts"],
+            "coverage": { "xml": xml["synthetic2"], "text": text },
+            "diagnostics": {
+                "total": 7 + gap_parts,
+                "bySeverity": { "info": 1, "warning": 6 + gap_parts },
+                "byCode": {
+                    "ACC0104": gap_parts, "ACC0201": 3, "ACC0301": 1, "ACC0401": 1, "ACC0501": 1, "ACC0502": 1
+                }
+            }
+        })
+    );
+}
+
+fn add_form(builder: TwbxBuilder, part: &str, name: &str, source: &str) -> TwbxBuilder {
+    const OBJECTS: &str = "template/database/objects";
+    builder
+        .file(format!("{OBJECTS}/form{part}.txt"), source)
+        .file(
+            format!("{OBJECTS}/_rels/form{part}.txt.rels"),
+            format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="Meta" Type="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata"
+                                Target="properties/form{part}_Metadata.xml"/>
+                </Relationships>"#
+            ),
+        )
+        .file(
+            format!("{OBJECTS}/properties/form{part}_Metadata.xml"),
+            format!(
+                r#"<AccessObject xmlns="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata">
+                  <Type>Form</Type><Name>{name}</Name>
+                </AccessObject>"#
+            ),
+        )
+}
+
+fn nav_forms(names: &[&str]) -> String {
+    let rows: String = names
+        .iter()
+        .map(|name| {
+            format!(
+                "<MSysNavPaneObjectIDs><Name>{name}</Name><Type>32768</Type></MSysNavPaneObjectIDs>"
+            )
+        })
+        .collect();
+    format!("<root><dataroot>{rows}</dataroot></root>")
+}
+
+#[test]
+fn refused_objects_keep_their_code_and_position_without_names_in_summary() {
+    const BODY: &str = "ForensicUnreadableForm";
+    const MISSING: &str = "ForensicMissingForm";
+    const MACRO_OWNER: &str = "Shelf";
+    let long_name = "OverLimitFormName".repeat(65);
+    let template = || TwbxBuilder::new().file("template/template.xml", TEMPLATE_XML);
+    let limited = format!(
+        "<root>{}</root>",
+        "<item xmlns:x='urn:synthetic'/>".repeat(65)
+    );
+    for (builder, list, code, name, forbidden) in [
+        (
+            add_form(template(), "Unparsed", BODY, "End\n"),
+            "forms",
+            "ACC0001",
+            Some(BODY),
+            BODY,
+        ),
+        (
+            fixture("synthetic2").replace_file(
+                "template/database/objects/dataMacros/datamacrosShelf.axl",
+                limited,
+            ),
+            "dataMacros",
+            "ACC0002",
+            Some(MACRO_OWNER),
+            MACRO_OWNER,
+        ),
+        (
+            add_form(template(), "Excessive", &long_name, "Begin Form\nEnd\n"),
+            "forms",
+            "ACC0005",
+            None,
+            long_name.as_str(),
+        ),
+        (
+            template().file("template/database/navpane.xml", nav_forms(&[MISSING])),
+            "forms",
+            "ACC0501",
+            Some(MISSING),
+            MISSING,
+        ),
+    ] {
+        let package = builder.write_temp("refusals.accdt");
+        let full = report(&inventory(package.path(), false));
+        let mut entry = json!({"read": false, "refusedBy": code, "position": 0});
+        if let Some(name) = name {
+            entry["name"] = json!(name);
+        }
+        assert_eq!(full["inventory"][list], json!([entry]), "{code}");
+        let counts = &full["inventory"]["counts"];
+        assert_eq!(counts[list], 0, "{code}");
+        assert_eq!(counts["notRead"][list], 1, "{code}");
+        let summary = private_report(&package, true, &[forbidden]);
+        assert_eq!(&summary["counts"], counts, "{code}");
+        assert_eq!(summary["diagnostics"]["byCode"][code], 1, "{code}");
+    }
+}
+
+#[test]
+fn refused_and_missing_positions_share_one_kind_order() {
+    const BODY: &str = "ForensicRefused";
+    const MISSING_FIRST: &str = "ZMissingForm";
+    const MISSING_SECOND: &str = "AMissingForm";
+    let template = TwbxBuilder::new()
+        .file("template/template.xml", TEMPLATE_XML)
+        .file(
+            "template/database/navpane.xml",
+            nav_forms(&[MISSING_FIRST, BODY, MISSING_SECOND]),
+        );
+    let template = add_form(template, "Zulu", "AlphaRead", "Begin Form\nEnd\n");
+    let template = add_form(template, "Alpha", BODY, "End\n");
+    let template = add_form(template, "Middle", "ZuluRead", "Begin Form\nEnd\n");
+    let package = template.write_temp("order.accdt");
+    let full = report(&inventory(package.path(), false));
+    let forms = full["inventory"]["forms"].as_array().unwrap();
+    assert_eq!(forms.len(), 5);
+    assert_eq!(forms[0]["name"], "AlphaRead");
+    assert_eq!(forms[1]["name"], "ZuluRead");
+    assert!(forms[..2].iter().all(|form| form.get("read").is_none()));
+    assert_eq!(
+        forms[2..],
+        [
+            json!({"read": false, "refusedBy": "ACC0001", "name": BODY, "position": 0}),
+            json!({"read": false, "refusedBy": "ACC0501", "name": MISSING_FIRST, "position": 3}),
+            json!({"read": false, "refusedBy": "ACC0501", "name": MISSING_SECOND, "position": 4}),
+        ]
+    );
+    let summary = private_report(&package, true, &[BODY, MISSING_FIRST, MISSING_SECOND]);
+    assert_eq!(summary["counts"]["forms"], 2);
+    assert_eq!(summary["counts"]["notRead"], json!({"forms": 3}));
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0501"], 2);
+}
+
+#[test]
+fn summaries_do_not_print_file_or_object_names() {
+    const FILE_NAME: &str = "planted-private-file-name.accdt";
+    let words = summary_vocabulary();
+    for (name, expected) in [
+        (
+            "synthetic1",
+            include_str!("../../access/tests/expected/synthetic1.json"),
+        ),
+        ("synthetic2", SYNTHETIC_2),
+        (
+            "synthetic3",
+            include_str!("../../access/tests/expected/synthetic3.json"),
+        ),
+        (
+            "synthetic4",
+            include_str!("../../access/tests/expected/synthetic4.json"),
+        ),
+    ] {
+        let expected: Value = serde_json::from_str(expected).unwrap();
+        let mut names = BTreeSet::from([FILE_NAME]);
+        inventory_names(&expected["inventory"], &mut names);
+        let package = fixture(name).write_temp(FILE_NAME);
+        let summary = private_report(&package, true, &[FILE_NAME]);
+        assert_no_inventory_names(&summary, &names, &words);
+    }
+}
+
+fn inventory_names<'a>(value: &'a Value, names: &mut BTreeSet<&'a str>) {
+    match value {
+        Value::Array(values) => {
+            for value in values {
+                inventory_names(value, names);
+            }
+        }
+        Value::Object(object) => {
+            for (key, value) in object {
+                if matches!(
+                    key.as_str(),
+                    "name"
+                        | "column"
+                        | "foreignColumn"
+                        | "foreignName"
+                        | "foreignTable"
+                        | "table"
+                        | "macro"
+                ) && let Some(name) = value.as_str().filter(|name| !name.is_empty())
+                {
+                    names.insert(name);
+                }
+                inventory_names(value, names);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn assert_no_inventory_names(value: &Value, names: &BTreeSet<&str>, words: &BTreeSet<String>) {
+    const KEYS: &[&str] = &[
+        "sha256",
+        "bytes",
+        "read",
+        "templateFormat",
+        "parts",
+        "total",
+        "byKind",
+        "unrecognised",
+        "counts",
+        "tables",
+        "tablesWithRows",
+        "linkedTables",
+        "dataMacros",
+        "queries",
+        "queriesSqlInPackage",
+        "queriesSqlFromEngine",
+        "forms",
+        "reports",
+        "macros",
+        "modules",
+        "relationships",
+        "fields",
+        "indexes",
+        "rows",
+        "controls",
+        "eventHandlers",
+        "embeddedMacros",
+        "readsExternalSource",
+        "externalSourceUndecided",
+        "notRead",
+        "coverage",
+        "xml",
+        "text",
+        "elements",
+        "attributes",
+        "consumed",
+        "generic",
+        "ignored",
+        "unhandled",
+        "blocks",
+        "anonymousBlocks",
+        "binaryBlocks",
+        "embeddedBlocks",
+        "hexLines",
+        "continuationLines",
+        "codeLines",
+        "unhandledBlocks",
+        "properties",
+        "diagnostics",
+        "bySeverity",
+        "byCode",
+    ];
+    match value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                // Kind is the name of a synthetic table, but byKind is the tool's own key.
+                assert!(!names.contains(key.as_str()), "summary key reveals {key}");
+                assert!(
+                    KEYS.contains(&key.as_str()) || words.contains(key),
+                    "unknown summary key {key}"
+                );
+                assert_no_inventory_names(value, names, words);
+            }
+        }
+        Value::Array(values) => {
+            for value in values {
+                assert_no_inventory_names(value, names, words);
+            }
+        }
+        Value::String(text) => {
+            assert!(
+                !names.contains(text.as_str()),
+                "summary value reveals {text}"
+            );
+            assert!(
+                text == "inventory"
+                    || words.contains(text)
+                    || (text.len() == 64
+                        && text
+                            .bytes()
+                            .all(|byte| { byte.is_ascii_digit() || matches!(byte, b'a'..=b'f') })),
+                "summary contains a string outside its vocabulary"
+            );
+        }
+        _ => {}
+    }
+}
+
+fn summary_vocabulary() -> BTreeSet<String> {
+    let kinds = [
+        PartKind::Table,
+        PartKind::TableRows,
+        PartKind::LinkedTable,
+        PartKind::DataMacro,
+        PartKind::Query,
+        PartKind::Form,
+        PartKind::Report,
+        PartKind::Macro,
+        PartKind::Module,
+        PartKind::ObjectProperties,
+        PartKind::Relationships,
+        PartKind::NavigationPane,
+        PartKind::DatabaseProperties,
+        PartKind::CodeReferences,
+        PartKind::Template,
+        PartKind::Resource,
+        PartKind::Packaging,
+        PartKind::Unrecognised,
+    ];
+    let severities = [Severity::Error, Severity::Warning, Severity::Info];
+    let codes = [
+        codes::UNREADABLE_PART,
+        codes::PART_TOO_LARGE,
+        codes::UNKNOWN_FORMAT,
+        codes::DIAGNOSTIC_LIMIT,
+        codes::NAME_TOO_LONG,
+        codes::UNKNOWN_PART,
+        codes::UNHANDLED_ELEMENT,
+        codes::UNHANDLED_ATTRIBUTE,
+        codes::UNHANDLED_TEXT,
+        codes::NO_ACCESS_TYPE,
+        codes::SUB_FIELD_DEPTH_LIMIT,
+        codes::QUERY_CONNECTION,
+        codes::QUERY_NEEDS_ENGINE,
+        codes::RELATIONSHIP_NOT_ENFORCED,
+        codes::RELATIONSHIP_INCOMPLETE,
+        codes::OBJECT_WITHOUT_PART,
+        codes::LINK_ONLY,
+        codes::OBJECT_METADATA,
+        codes::UNKNOWN_OBJECT_TYPE,
+        codes::DUPLICATE_OBJECT,
+        codes::CONNECTION_ADVISORY,
+        codes::EXTERNAL_SOURCE_UNDECIDED,
+    ];
+    kinds
+        .into_iter()
+        .map(|kind| serde_json::to_value(kind).unwrap())
+        .chain(
+            severities
+                .into_iter()
+                .map(|severity| serde_json::to_value(severity).unwrap()),
+        )
+        .map(|word| word.as_str().unwrap().to_owned())
+        .chain(codes.into_iter().map(|code| code.to_string()))
+        .collect()
+}
+
+#[test]
+fn inventory_names_an_unrecognised_part_but_the_summary_only_counts_it() {
+    const CANARY: &str = "widgetGauge";
+    let name = format!("template/database/objects/{CANARY}.txt");
+    let package = template_package()
+        .file(name.as_str(), "x")
+        .write_temp("synthetic.accdt");
+    let full = report(&inventory(package.path(), false));
+    let summary = private_report(&package, true, &[CANARY]);
+    assert_eq!(full["parts"]["total"], 24);
+    assert_eq!(full["parts"]["byKind"]["unrecognised"], 1);
+    assert_eq!(full["parts"]["unrecognised"], json!([name]));
+    assert_eq!(summary["parts"]["unrecognised"], 1);
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0101"], 1);
+}
+
+#[test]
+fn unhandled_text_labels_appear_only_in_full_coverage() {
+    const KEYWORD: &str = "PlantedBlockKeyword";
+    const PROPERTY: &str = "PlantedValueBlockName";
+    let source = format!(
+        "Operation =1\nBegin {KEYWORD}\n Extra =1\nEnd\n\
+         dbMemo \"{PROPERTY}\" = Begin\n Extra =1\nEnd\n\
+         Begin TextBox\n Extra =1\nEnd\n\
+         dbMemo \"TextBox\" = Begin\n Extra =1\nEnd\n"
+    );
+    let package = fixture("synthetic2")
+        .replace_file(QUERY_PART, source)
+        .write_temp("synthetic.accdt");
+    let full = report(&inventory(package.path(), false));
+    let paths = full["coverage"]["text"]["unhandled"].as_array().unwrap();
+    for label in [KEYWORD, "TextBox", "TextBox=", "PlantedValueBlockName="] {
+        assert!(
+            paths
+                .iter()
+                .any(|row| row["path"] == json!(["query", label]))
+        );
+    }
+    let summary = private_report(&package, true, &[KEYWORD, PROPERTY]);
+    assert!(summary["coverage"]["text"].get("unhandled").is_none());
+}
+
+#[test]
+fn a_query_with_quoted_property_names_keeps_its_sql_without_leaking_names() {
+    // These lines were measured in a synthetic Access query.
+    let source = r#"dbMemo "SQL" ="SELECT ThingId, Label\015\012FROM Thing;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbText "My Note" ="invented"
+dbText "Note-2" ="invented"
+dbText "Plain" ="invented"
+dbText "Say \"it\" twice" ="invented"
+dbText "a=b" ="invented"
+dbText "café" ="invented"
+dbText "Begin" ="invented"
+dbText "trail " ="invented"
+dbText "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL" ="invented"
+dbText "back\\slash" ="invented"
+dbText "semi;colon" ="invented"
+Begin
+End
+"#;
+    let package = fixture("synthetic2")
+        .replace_file(QUERY_PART, source)
+        .write_temp("synthetic.accdt");
+    let full = report(&inventory(package.path(), false));
+    let query = full["inventory"]["queries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|query| query["name"] == "Remote")
+        .unwrap();
+    assert_eq!(query["sql"], "SELECT ThingId, Label\r\nFROM Thing;\r\n");
+    assert_eq!(query["sqlSource"], "package");
+
+    let summary = private_report(
+        &package,
+        true,
+        &[
+            "SQL",
+            "Connect",
+            "ReturnsRecords",
+            "ODBCTimeout",
+            "My Note",
+            "Note-2",
+            "Plain",
+            "Say \"it\" twice",
+            "a=b",
+            "café",
+            "Begin",
+            "trail ",
+            &"L".repeat(64),
+            r"back\slash",
+            "semi;colon",
+        ],
+    );
+    assert_eq!(summary["counts"]["queries"], 11);
+    assert!(summary["diagnostics"]["byCode"].get("ACC0001").is_none());
+}
+
+#[test]
+fn an_unclosed_quoted_property_name_reports_the_part_without_echoing_the_line() {
+    const CANARY: &str = "PlantedUnclosedPropertyName";
+    let package = fixture("synthetic2")
+        .replace_file(QUERY_PART, format!("dbText \"{CANARY} =1\n"))
+        .write_temp("synthetic.accdt");
+    let full = private_report(&package, false, &[CANARY]);
+    let remote = full["inventory"]["queries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|query| query["name"] == "Remote")
+        .unwrap();
+    assert_eq!(remote["read"], false);
+    assert_eq!(remote["refusedBy"], "ACC0001");
+    let summary = private_report(&package, true, &[CANARY]);
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0001"], 1);
+}
+
+#[test]
+fn invalid_template_format_text_is_absent_from_both_outputs() {
+    const CANARY: &str = "Invented-format-canary; PWD=NOT-A-CREDENTIAL";
+    let package = template_package()
+        .replace_file(
+            "template/template.xml",
+            TEMPLATE_XML.replace(">2<", &format!(">{CANARY}<")),
+        )
+        .write_temp("synthetic.accdt");
+    for summary in [false, true] {
+        let result = private_report(
+            &package,
+            summary,
+            &["Invented-format-canary", "NOT-A-CREDENTIAL"],
+        );
+        assert!(result.get("templateFormat").is_none());
+        if summary {
+            assert_eq!(
+                result["diagnostics"]["byCode"][codes::UNKNOWN_FORMAT.as_str()],
+                1
+            );
+        } else {
+            assert!(
+                result["diagnostics"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|diagnostic| { diagnostic["code"] == codes::UNKNOWN_FORMAT.as_str() })
+            );
+        }
+    }
+}
+
+#[test]
+fn inventory_prints_the_same_bytes_twice() {
+    let package = fixture("synthetic4").write_temp("synthetic4.accdt");
+    for summary in [false, true] {
+        let first = inventory(package.path(), summary);
+        let second = inventory(package.path(), summary);
+        assert!(first.status.success() && second.status.success());
+        assert_eq!(first.stdout, second.stdout);
+    }
+}
+
+#[test]
+fn summary_counts_findings_not_listed_individually() {
+    let fields = r#"<xsd:element name="Field"/>"#.repeat(125);
+    let schema = format!(
+        r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+          <xsd:element name="Item"><xsd:complexType><xsd:sequence>{fields}</xsd:sequence>
+          </xsd:complexType></xsd:element>
+        </xsd:schema>"#,
+    );
+    let package = fixture("synthetic1")
+        .replace_file("template/database/objects/tableItem.xsd", schema)
+        .write_temp("synthetic.accdt");
+    let full = report(&inventory(package.path(), false));
+    let summary = report(&inventory(package.path(), true));
+    let code = codes::NO_ACCESS_TYPE;
+    let code = code.as_str();
+    let listed = full["diagnostics"].as_array().unwrap();
+    let for_code = listed.iter().filter(|item| item["code"] == code).count();
+    let warnings = listed
+        .iter()
+        .filter(|item| item["severity"] == "warning")
+        .count();
+    assert_eq!(summary["diagnostics"]["byCode"][code], for_code + 24);
+    assert_eq!(
+        summary["diagnostics"]["bySeverity"]["warning"],
+        warnings + 24
+    );
+    assert_eq!(summary["diagnostics"]["total"], listed.len() + 24);
+    assert_eq!(full["diagnosticCounts"], summary["diagnostics"]);
+}
+
+#[test]
+fn malformed_table_is_listed_even_after_the_non_error_diagnostic_cap() {
+    const TABLE: &str = "template/database/objects/tableExample.xsd";
+    let builder = (0..10_000).fold(
+        TwbxBuilder::new().file("template/template.xml", TEMPLATE_XML),
+        |builder, index| builder.file(format!("early/{index:05}.txt"), ""),
+    );
+    let package = builder
+        .file(TABLE, "<planted-malformed-xml")
+        .write_temp("synthetic.accdt");
+    let full = report(&inventory(package.path(), false));
+    let listed = full["diagnostics"].as_array().unwrap();
+    assert_eq!(listed.len(), 10_001);
+    let error = listed
+        .iter()
+        .find(|item| item["severity"] == "error")
+        .unwrap();
+    assert_eq!(error["code"], codes::UNREADABLE_PART.as_str());
+    assert_eq!(error["location"]["document"], TABLE);
+    let summary = private_report(&package, true, &[TABLE, "planted-malformed-xml"]);
+    assert_eq!(full["diagnosticCounts"], summary["diagnostics"]);
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0001"], 1);
+    assert_eq!(summary["diagnostics"]["bySeverity"]["error"], 1);
+}
+
+#[test]
+fn capped_sub_fields_do_not_print_source_on_stderr() {
+    let open = r#"<xsd:element name="Nested" od:jetType="complex"><xsd:complexType><xsd:sequence>"#;
+    let close = "</xsd:sequence></xsd:complexType></xsd:element>";
+    let source = format!(
+        r#"<!-- planted schema text -->
+        <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                    xmlns:od="urn:schemas-microsoft-com:officedata">
+          <xsd:element name="Item"><xsd:complexType><xsd:sequence>{}{}
+          </xsd:sequence></xsd:complexType></xsd:element>
+        </xsd:schema>"#,
+        open.repeat(4),
+        close.repeat(4),
+    );
+    let package = fixture("synthetic1")
+        .replace_file("template/database/objects/tableItem.xsd", source)
+        .write_temp("synthetic.accdt");
+    let summary = private_report(&package, true, &["planted schema text"]);
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0202"], 1);
+}
+
+#[test]
+fn long_unicode_names_and_truncated_parts_do_not_print_source_on_stderr() {
+    let wide = "字".repeat(1_025);
+    let source = format!(
+        r#"<!-- planted xml source -->
+        <Template xmlns="http://schemas.microsoft.com/office/access/2005/04/template/start" {wide}="1">
+          <TemplateFormat>2</TemplateFormat>
+        </Template>"#,
+    );
+    let package = TwbxBuilder::new()
+        .file("template/template.xml", source)
+        .file(
+            "template/database/databaseProperties.xml",
+            b"<Application>planted truncated source\xc3".to_vec(),
+        )
+        .write_temp("synthetic.accdt");
+    for summary in [false, true] {
+        let output = private_report(
+            &package,
+            summary,
+            &["planted xml source", "planted truncated source", &wide],
+        );
+        if summary {
+            assert_eq!(output["diagnostics"]["byCode"]["ACC0005"], 1);
+            assert_eq!(output["diagnostics"]["byCode"]["ACC0001"], 1);
+        }
+    }
+}
+
+fn private_report(package: &Fixture, summary: bool, forbidden: &[&str]) -> Value {
+    let output = inventory(package.path(), summary);
+    for &secret in forbidden {
+        let escaped = serde_json::to_string(secret).unwrap();
+        let escaped = escaped.trim_matches('"');
+        for stream in [&output.stdout, &output.stderr] {
+            let text = std::str::from_utf8(stream).unwrap();
+            assert!(!text.contains(secret) && !text.contains(escaped));
+        }
+    }
+    report(&output)
+}
+
+#[test]
+fn original_secrets_are_absent_from_both_outputs_and_stderr() {
+    let package = fixture("synthetic2").write_temp("synthetic2.accdt");
+    for summary in [false, true] {
+        let _ = private_report(
+            &package,
+            summary,
+            &["NoSuchSource", "linked.accdb", r"C:\synthetic"],
+        );
+    }
+}
+
+#[test]
+fn retained_connections_are_private_and_advisories_do_not_change_values() {
+    const CANARY: &str = "INVENTED-MISSING-SOURCE-73";
+    const QUERY: &str = "template/database/objects/queryParcelsPerCrate.txt";
+    const FORM: &str = "template/database/objects/formCrateCard.txt";
+    const SCHEMA: &str = "template/database/objects/tableCrate.xsd";
+    let value = format!(
+        r#"FROM [ODBC;DSN={CANARY}].Remote; FROM Remote IN '{CANARY}.accdb' [Text;DATABASE={CANARY}]; FROM Remote IN "{CANARY}.accdb" 'Excel 12.0;DATABASE={CANARY}'; Pwd = {CANARY}; UID = {CANARY}; PASSWORD = {CANARY}; user id = {CANARY}"#,
+    );
+    let access_text = value.replace('"', "\\\"");
+    let xml_text = value.replace('"', "&quot;");
+    let schema = format!(
+        r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:od="urn:schemas-microsoft-com:officedata">
+          <xsd:element name="Crate"><xsd:annotation><xsd:appinfo>
+            <od:tableProperty name="PlantedPropertyName" value="{xml_text}"/>
+          </xsd:appinfo></xsd:annotation></xsd:element>
+        </xsd:schema>"#,
+    );
+    let form = format!(
+        "Begin Form\n RecordSource =\"{access_text}\"\n Begin\n  Begin Section\n   Name =\"Detail\"\n   Begin\n    Begin ComboBox\n     Name =\"Picker\"\n     RowSource =\"{access_text}\"\n    End\n   End\n  End\n End\nEnd\n",
+    );
+    let package = fixture("synthetic4")
+        .replace_file(
+            QUERY,
+            format!("dbMemo \"SQL\" =\"SELECT * {access_text}\"\n"),
+        )
+        .replace_file(FORM, form)
+        .replace_file(SCHEMA, schema)
+        .write_temp("synthetic.accdt");
+    let output = inventory(package.path(), false);
+    assert!(!stderr(&output).contains(CANARY));
+    let full = report(&output);
+    let summary = private_report(&package, true, &[CANARY, "PlantedPropertyName"]);
+    let query = full["inventory"]["queries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["name"] == "ParcelsPerCrate")
+        .unwrap();
+    let form = full["inventory"]["forms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["name"] == "CrateCard")
+        .unwrap();
+    let table = full["inventory"]["tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "Crate")
+        .unwrap();
+    for object in [query, form] {
+        assert_eq!(object["externalSource"], "external");
+    }
+    assert_eq!(summary["counts"]["readsExternalSource"], 2);
+    assert!(table.get("externalSource").is_none());
+    assert_eq!(query["sql"], format!("SELECT * {value}"));
+    assert_eq!(form["recordSource"], value);
+    assert_eq!(form["controls"][0]["rowSource"], value);
+    assert_eq!(
+        table["properties"],
+        json!([{"name": "PlantedPropertyName", "text": value}])
+    );
+    let code = codes::CONNECTION_ADVISORY;
+    let code = code.as_str();
+    assert_eq!(summary["diagnostics"]["byCode"][code], 4);
+    let diagnostics = full["diagnostics"].as_array().unwrap();
+    for finding in diagnostics {
+        let message = finding["message"].as_str().unwrap();
+        assert!(!message.contains(CANARY) && !message.contains("PlantedPropertyName"));
+    }
+    for label in ["SQL", "record source", "row source", "property 1"] {
+        assert_eq!(
+            diagnostics
+                .iter()
+                .filter(|d| d["code"] == code
+                    && d["message"]
+                        == format!("This value may hold a connection or a credential ({label})."))
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn planted_secrets_are_absent_even_when_the_query_cannot_be_read() {
+    let query = QUERY.replace(
+        "ODBC;DSN=NoSuchSource",
+        "ODBC;DSN=Planted;UID=someone;PWD=PLANTED-SECRET-1",
+    );
+    let link = LINK.replace(
+        r"C:\synthetic\linked.accdb",
+        r"\\host\share\PLANTED-SECRET-2.accdb",
+    );
+    let builder = fixture("synthetic2").replace_file(LINK_PART, link);
+    let good = builder
+        .clone()
+        .replace_file(QUERY_PART, query.clone())
+        .write_temp("synthetic2.accdt");
+    let bad = builder
+        .replace_file(QUERY_PART, format!("{query}\nEnd\n"))
+        .write_temp("synthetic2.accdt");
+    let full = private_report(&good, false, &["PLANTED-SECRET"]);
+    let query = full["inventory"]["queries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|query| query["name"] == "Remote")
+        .unwrap();
+    assert_eq!(query["hasConnectionString"], true);
+    assert_eq!(full["inventory"]["linkedTables"][0]["hasDataSource"], true);
+    let _ = private_report(&good, true, &["PLANTED-SECRET"]);
+    let bad_full = private_report(&bad, false, &["PLANTED-SECRET"]);
+    assert!(
+        bad_full["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["code"] == "ACC0001")
+    );
+    let bad_summary = private_report(&bad, true, &["PLANTED-SECRET"]);
+    assert_eq!(bad_summary["diagnostics"]["byCode"]["ACC0001"], 1);
+    assert_eq!(bad_summary["counts"]["readsExternalSource"], 1);
+    assert_eq!(bad_summary["counts"]["externalSourceUndecided"], 0);
+}
+
+#[test]
+fn a_database_file_fails_with_what_to_do_and_no_json() {
+    let mut bytes = b"\x00\x01\x00\x00Standard ACE DB\x00".to_vec();
+    bytes.resize(4096, 0);
+    let fixture = Fixture::new("orders.accdb", &bytes);
+    let output = inventory(fixture.path(), false);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let message = stderr(&output);
+    assert!(message.starts_with("error: "), "{message}");
+    assert!(message.contains("is an Access database"), "{message}");
+    assert!(message.contains("save it as a template"), "{message}");
+}
+
+#[test]
+fn a_packaged_workbook_fails_as_no_template() {
+    let fixture = TwbxBuilder::minimal().write_temp("book.twbx");
+    let output = inventory(fixture.path(), false);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr(&output).contains("not an Access template package"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn an_unsafe_entry_name_does_not_appear_on_stderr() {
+    for (name, marker) in [
+        ("../planted-entry-name.txt", "planted-entry-name"),
+        ("objects/PLANTED-ENTRY:private.xml", "PLANTED-ENTRY"),
+    ] {
+        let fixture = template_package()
+            .file(name, "x")
+            .write_temp("synthetic.accdt");
+        for summary in [false, true] {
+            let output = inventory(fixture.path(), summary);
+            assert_eq!(output.status.code(), Some(1));
+            assert!(output.stdout.is_empty());
+            let message = stderr(&output);
+            assert!(message.contains("unsafe entry name"));
+            assert!(!message.contains(marker));
+        }
+    }
+}
+
+#[test]
+fn a_missing_argument_is_a_usage_error() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "inventory"])
+        .output()
+        .expect("cannot run rayfin-migrate");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+}

@@ -1,0 +1,710 @@
+---
+source: crates/plan/tests/model.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.tree",
+      "tables": [
+        {
+          "name": "Products",
+          "sourceTable": "products_6a7b",
+          "deltaTable": "products_6a7b_model",
+          "columns": [
+            {
+              "name": "Category",
+              "deltaName": "category",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "category"
+              },
+              "represents": [
+                "fld:federated.tree/Category",
+                "inst:Star Filtered/federated.tree/none:Category:nk"
+              ]
+            },
+            {
+              "name": "Products Key",
+              "deltaName": "products_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "product",
+                "table": "products_6a7b",
+                "key": "product"
+              }
+            },
+            {
+              "name": "Product (Products)",
+              "deltaName": "product",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "product"
+              },
+              "represents": [
+                "fld:federated.tree/Product (Products)"
+              ],
+              "finishing": true
+            }
+          ]
+        },
+        {
+          "name": "Regions",
+          "sourceTable": "regions_4e5f",
+          "deltaTable": "regions_4e5f_model",
+          "columns": [
+            {
+              "name": "Region Name",
+              "deltaName": "region_name",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "region_name"
+              },
+              "represents": [
+                "fld:federated.tree/Region Name",
+                "inst:Snowflake/federated.tree/none:Region Name:nk"
+              ]
+            },
+            {
+              "name": "Regions Key",
+              "deltaName": "regions_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "region",
+                "table": "regions_4e5f",
+                "key": "region"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sales",
+          "sourceTable": "sales_0a1b",
+          "deltaTable": "sales_0a1b_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.tree/Amount"
+              ]
+            },
+            {
+              "name": "Products Key",
+              "deltaName": "products_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "product",
+                "table": "products_6a7b",
+                "key": "product"
+              }
+            },
+            {
+              "name": "Staff Key",
+              "deltaName": "staff_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "zone",
+                "table": "staff_2c3d",
+                "key": "zone"
+              }
+            },
+            {
+              "name": "Product",
+              "deltaName": "product",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "product"
+              },
+              "represents": [
+                "fld:federated.tree/Product"
+              ],
+              "finishing": true
+            },
+            {
+              "name": "Zone",
+              "deltaName": "zone",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "zone"
+              },
+              "represents": [
+                "fld:federated.tree/Zone"
+              ],
+              "finishing": true
+            }
+          ]
+        },
+        {
+          "name": "Staff",
+          "sourceTable": "staff_2c3d",
+          "deltaTable": "staff_2c3d_model",
+          "columns": [
+            {
+              "name": "Manager",
+              "deltaName": "manager",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "manager"
+              },
+              "represents": [
+                "fld:federated.tree/Manager",
+                "inst:Star Filtered/federated.tree/none:Manager:nk"
+              ]
+            },
+            {
+              "name": "Regions Key",
+              "deltaName": "regions_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "region",
+                "table": "regions_4e5f",
+                "key": "region"
+              }
+            },
+            {
+              "name": "Staff Key",
+              "deltaName": "staff_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "zone",
+                "table": "staff_2c3d",
+                "key": "zone"
+              }
+            },
+            {
+              "name": "Zone (Staff)",
+              "deltaName": "zone",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "zone"
+              },
+              "represents": [
+                "fld:federated.tree/Zone (Staff)"
+              ],
+              "finishing": true
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": {
+            "table": "Sales",
+            "column": "Products Key"
+          },
+          "to": {
+            "table": "Products",
+            "column": "Products Key"
+          }
+        },
+        {
+          "from": {
+            "table": "Sales",
+            "column": "Staff Key"
+          },
+          "to": {
+            "table": "Staff",
+            "column": "Staff Key"
+          }
+        },
+        {
+          "from": {
+            "table": "Staff",
+            "column": "Regions Key"
+          },
+          "to": {
+            "table": "Regions",
+            "column": "Regions Key"
+          }
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Mixed Calc",
+      "name": "Mixed Calc",
+      "datasource": "federated.tree",
+      "blockers": [
+        {
+          "code": "PLN0003",
+          "construct": "multipleTables",
+          "message": "the worksheet reads 3 related logical tables (Products, Sales, Staff); rule R2 does not plan it (the column `Amount Per Manager Letter` reads several tables; the key [Product] of `Sales` is not unique (4 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned; the key [Zone] of `Sales` is not unique (3 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned)"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.tree/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.tree/Category",
+            "caption": "Category",
+            "column": {
+              "table": "Products",
+              "column": "Category"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.tree/Manager",
+            "caption": "Manager",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.tree/Calc_Mixed",
+            "caption": "Amount Per Manager Letter",
+            "kind": "calculated",
+            "formula": "[Amount] * LEN([Manager])",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.tree/Amount",
+              "fld:federated.tree/Manager"
+            ]
+          }
+        ],
+        "joins": [
+          {
+            "first": {
+              "field": "fld:federated.tree/Zone",
+              "caption": "Zone",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            },
+            "second": {
+              "field": "fld:federated.tree/Zone (Staff)",
+              "caption": "Zone (Staff)",
+              "column": {
+                "table": "Staff",
+                "column": "Zone (Staff)"
+              }
+            },
+            "inModel": true
+          },
+          {
+            "first": {
+              "field": "fld:federated.tree/Product",
+              "caption": "Product",
+              "column": {
+                "table": "Sales",
+                "column": "Product"
+              }
+            },
+            "second": {
+              "field": "fld:federated.tree/Product (Products)",
+              "caption": "Product (Products)",
+              "column": {
+                "table": "Products",
+                "column": "Product (Products)"
+              }
+            },
+            "inModel": true
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.tree/Category",
+            "caption": "Category",
+            "instance": "[none:Category:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.tree/Calc_Mixed",
+            "caption": "Amount Per Manager Letter",
+            "instance": "[sum:Calc_Mixed:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Related Measure",
+      "name": "Related Measure",
+      "datasource": "federated.tree",
+      "blockers": [
+        {
+          "code": "PLN0003",
+          "construct": "multipleTables",
+          "message": "the worksheet reads 2 related logical tables (Products, Staff); rule R2 does not plan it (the key [Product] of `Sales` is not unique (4 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned; the key [Zone] of `Sales` is not unique (3 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned)"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.tree/Category",
+            "caption": "Category",
+            "column": {
+              "table": "Products",
+              "column": "Category"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.tree/Manager",
+            "caption": "Manager",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            },
+            "valueType": "string"
+          }
+        ],
+        "joins": [
+          {
+            "first": {
+              "field": "fld:federated.tree/Zone",
+              "caption": "Zone",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            },
+            "second": {
+              "field": "fld:federated.tree/Zone (Staff)",
+              "caption": "Zone (Staff)",
+              "column": {
+                "table": "Staff",
+                "column": "Zone (Staff)"
+              }
+            },
+            "inModel": true
+          },
+          {
+            "first": {
+              "field": "fld:federated.tree/Product",
+              "caption": "Product",
+              "column": {
+                "table": "Sales",
+                "column": "Product"
+              }
+            },
+            "second": {
+              "field": "fld:federated.tree/Product (Products)",
+              "caption": "Product (Products)",
+              "column": {
+                "table": "Products",
+                "column": "Product (Products)"
+              }
+            },
+            "inModel": true
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.tree/Category",
+            "caption": "Category",
+            "instance": "[none:Category:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.tree/Manager",
+            "caption": "Manager",
+            "instance": "[ctd:Manager:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Snowflake",
+      "name": "Snowflake",
+      "datasource": "federated.tree",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Regions",
+            "column": "Region Name"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Region Name",
+            "instance": "inst:Snowflake/federated.tree/none:Region Name:nk",
+            "oracleField": "[federated.tree].[none:Region Name:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Regions",
+                "column": "Region Name"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+            "oracleField": "[federated.tree].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Regions'[Region Name],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region Name\", 'Regions'[Region Name],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Region Name]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Region Name",
+                "instance": "inst:Snowflake/federated.tree/none:Region Name:nk",
+                "oracleField": "[federated.tree].[none:Region Name:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Regions",
+                    "column": "Region Name"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+                "oracleField": "[federated.tree].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Star Filtered",
+      "name": "Star Filtered",
+      "datasource": "federated.tree",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Products",
+            "column": "Category"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Star Filtered/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Ada"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Star Filtered/federated.tree/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Category",
+            "instance": "inst:Star Filtered/federated.tree/none:Category:nk",
+            "oracleField": "[federated.tree].[none:Category:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Products",
+                "column": "Category"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Star Filtered/federated.tree/sum:Amount:qk",
+            "oracleField": "[federated.tree].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __filter1 =\n        TREATAS({\"Ada\"}, 'Staff'[Manager])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Products'[Category],\n            __filter1,\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Category\", 'Products'[Category],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Category]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Category",
+                "instance": "inst:Star Filtered/federated.tree/none:Category:nk",
+                "oracleField": "[federated.tree].[none:Category:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Products",
+                    "column": "Category"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Star Filtered/federated.tree/sum:Amount:qk",
+                "oracleField": "[federated.tree].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Snowflake"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Star Filtered"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

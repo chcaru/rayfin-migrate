@@ -1,0 +1,195 @@
+---
+source: crates/plan/tests/fusion.rs
+expression: queries
+---
+-- fused-1
+DEFINE
+    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Area])
+        )
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Orders)] =
+        COALESCE(COUNTA('Shop'[1 (constant)]), 0)
+    MEASURE 'Shop'[% of Total SUM(Amount)] =
+        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])
+    MEASURE 'Shop'[SUM(Units)] =
+        SUM('Shop'[Units])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m4", [SUM(Units)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __grain3 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [COUNT(Orders)]
+        )
+    VAR __grain4 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [% of Total SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", [@m4]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain3,
+                "@grain", 3,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain4,
+                "@grain", 4,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3],
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "SUM(Amount)", [@m1],
+        "COUNT(Orders)", [@m2],
+        "% of Total SUM(Amount)", [@m3],
+        "SUM(Units)", [@m4],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- fused-2
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m1]) && [@m1] >= 10.0 && [@m1] <= 90.0)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- fused-3
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __w1rows =
+        ADDCOLUMNS(
+            ADDCOLUMNS(
+                __result,
+                "@w1i", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))
+            ),
+            "@w1b", QUOTIENT([@w1i] - 1, 128)
+        )
+    VAR __w1blocks =
+        GROUPBY(__w1rows, [@w1b], "@w1s", SUMX(CURRENTGROUP(), [@m1]))
+    VAR __w1before =
+        GROUPBY(
+            FILTER(CROSSJOIN(__w1blocks, SELECTCOLUMNS(__w1blocks, "@w1b2", [@w1b], "@w1s2", [@w1s])), [@w1b2] < [@w1b]),
+            [@w1b],
+            "@w1ps", SUMX(CURRENTGROUP(), [@w1s2])
+        )
+    VAR __w1 = NATURALLEFTOUTERJOIN(__w1rows, __w1before)
+    VAR __calc =
+        ADDCOLUMNS(
+            __w1,
+            "@t1", [@w1ps] + SUMX(WINDOW(-MOD([@w1i] - 1, 128), REL, 0, REL, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m1])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "Running Sum of SUM(Amount)", [@t1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- fused-4
+DEFINE
+    MEASURE 'Shop'[Fixed Area (lod)] =
+        CALCULATE(
+            SUM('Shop'[Amount])
+        )
+    MEASURE 'Shop'[SUM(Fixed Area)] =
+        [Fixed Area (lod)]
+    MEASURE 'Shop'[SUM(Units)] =
+        SUM('Shop'[Units])
+    VAR __filter1 =
+        TREATAS({"North", "South"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Fixed Area)],
+            "@m2", [SUM(Units)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Fixed Area)", [@m1],
+        "SUM(Units)", [@m2]
+    )
+ORDER BY [Area]

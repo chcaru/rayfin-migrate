@@ -1,0 +1,277 @@
+---
+source: crates/plan/tests/functions.rs
+expression: out
+---
+-- weeks_extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CASE WHEN CAST(`day` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`day` AS DATE) END AS `day`,
+    CASE WHEN CAST(`due` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`due` AS DATE) END AS `due`,
+    CAST(`label` AS STRING) AS `label`,
+    CASE WHEN CAST(date_sub(CAST(`day` AS DATE), pmod(dayofweek(`day`) - 2, 7)) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_sub(CAST(`day` AS DATE), pmod(dayofweek(`day`) - 2, 7)) AS DATE) END AS `day_start_of_week`,
+    CAST(concat(left(`label`, 2L), CAST(CAST(round(`amount`, 0L) AS BIGINT) AS STRING)) AS STRING) AS `tag`,
+    CAST((`units` % NULLIF(3L, 0)) AS BIGINT) AS `units_rest`,
+    CAST(((dayofyear(`day`) + 6 + pmod(dayofweek(trunc(`day`, 'YEAR')) - 2, 7)) div 7) AS BIGINT) AS `week_number`,
+    CAST((pmod(dayofweek(`day`) - 1, 7) + 1) AS BIGINT) AS `weekday_number`,
+    CAST((datediff(date_sub(CAST(`due` AS DATE), pmod(dayofweek(`due`) - 2, 7)), date_sub(CAST(`day` AS DATE), pmod(dayofweek(`day`) - 2, 7))) div 7) AS BIGINT) AS `weeks_between`,
+    CAST((datediff(date_sub(CAST(`due` AS DATE), pmod(dayofweek(`due`) - 1, 7)), date_sub(CAST(`day` AS DATE), pmod(dayofweek(`day`) - 1, 7))) div 7) AS BIGINT) AS `weeks_between_sunday`
+FROM `weeks_extract`
+-- fiscal_extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(month(`day`) AS BIGINT) AS `day_month`,
+    CAST((year(`day`) + CASE WHEN month(`day`) >= 4 THEN 1 ELSE 0 END) AS BIGINT) AS `day_year`
+FROM `fiscal_extract`
+-- odd_extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(month(`day`) AS BIGINT) AS `day_month`,
+    CASE WHEN CAST(`day` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`day` AS DATE) END AS `day`
+FROM `odd_extract`
+-- clock_model
+SELECT
+    CAST(hour(CASE WHEN (NOT (`d` IS NULL)) THEN `t` END) AS BIGINT) AS `clock_value_hour`,
+    CAST(minute(CASE WHEN (NOT (`d` IS NULL)) THEN `t` END) AS BIGINT) AS `clock_value_minute`,
+    CAST(second(CASE WHEN (NOT (`d` IS NULL)) THEN `t` END) AS BIGINT) AS `clock_value_second`,
+    CAST(hour(CASE WHEN (NOT (`d` IS NULL)) THEN CASE WHEN translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)) RLIKE '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z' THEN CASE WHEN CAST(regexp_extract(translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)), '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z', 1) AS INT) BETWEEN 1 AND 12 AND CAST(regexp_extract(translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)), '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z', 2) AS INT) BETWEEN 0 AND 59 THEN make_timestamp(1900, 1, 1, CAST(regexp_extract(translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)), '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z', 1) AS INT) % 12 + CASE WHEN lower(regexp_extract(translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)), '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z', 3)) = 'pm' THEN 12 ELSE 0 END, CAST(regexp_extract(translate(`s`, decode(unhex('0A0B0DC2A0E19A80E1A08EE28080E28081E28082E28083E28084E28085E28086E28087E28088E28089E2808AE280A8E280A9E280AFE2819FE38080'), 'UTF-8'), repeat(chr(9), 22)), '\\A[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]*+\\:[ \\t]*+[+]?+(?>0*([0-9]{1,2}))(?![0-9])[ \\t]++[ \\t]*+(?i:(am|pm))[ \\t]*+\\z', 2) AS INT), 0) END END END) AS BIGINT) AS `parsed_clock_value_hour`,
+    CASE WHEN CAST(`d` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`d` AS DATE) END AS `d`,
+    CAST(`s` AS STRING) AS `s`,
+    CASE WHEN CAST(CAST(`t` AS TIMESTAMP) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`t` AS TIMESTAMP) END AS `t`
+FROM `clock`
+-- Clock Hour
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Clock'[Clock Value (Hour)],
+            "@rows", COUNTROWS('Clock')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Clock Value (Hour)", 'Clock'[Clock Value (Hour)]
+    )
+ORDER BY [Clock Value (Hour)]
+
+-- Clock Minute
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Clock'[Clock Value (Minute)],
+            "@rows", COUNTROWS('Clock')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Clock Value (Minute)", 'Clock'[Clock Value (Minute)]
+    )
+ORDER BY [Clock Value (Minute)]
+
+-- Clock Parsed Hour
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Clock'[Parsed Clock Value (Hour)],
+            "@rows", COUNTROWS('Clock')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Parsed Clock Value (Hour)", 'Clock'[Parsed Clock Value (Hour)]
+    )
+ORDER BY [Parsed Clock Value (Hour)]
+
+-- Clock Second
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Clock'[Clock Value (Second)],
+            "@rows", COUNTROWS('Clock')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Clock Value (Second)", 'Clock'[Clock Value (Second)]
+    )
+ORDER BY [Clock Value (Second)]
+
+-- Fiscal Month
+DEFINE
+    MEASURE 'Fiscal'[SUM(Amount)] =
+        SUM('Fiscal'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Fiscal'[Day (Month)],
+            "@rows", COUNTROWS('Fiscal'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Day (Month)", 'Fiscal'[Day (Month)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Day (Month)]
+
+-- Fiscal Year
+DEFINE
+    MEASURE 'Fiscal'[SUM(Amount)] =
+        SUM('Fiscal'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Fiscal'[Day (Year)],
+            "@rows", COUNTROWS('Fiscal'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Day (Year)", 'Fiscal'[Day (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Day (Year)]
+
+-- Text Calcs
+DEFINE
+    MEASURE 'Weeks'[ATTR(Label)] =
+        IF(MIN('Weeks'[Label]) = MAX('Weeks'[Label]), MIN('Weeks'[Label]))
+    MEASURE 'Weeks'[SUM(Amount)] =
+        SUM('Weeks'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Tag],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [ATTR(Label)],
+            "@m2", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Tag", 'Weeks'[Tag],
+        "ATTR(Label)", [@m1],
+        "SUM(Amount)", [@m2]
+    )
+ORDER BY [Tag]
+
+-- Unknown Week Start Month
+DEFINE
+    MEASURE 'Odd'[SUM(Amount)] =
+        SUM('Odd'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Odd'[Day (Month)],
+            "@rows", COUNTROWS('Odd'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Day (Month)", 'Odd'[Day (Month)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Day (Month)]
+
+-- Week Calcs
+DEFINE
+    MEASURE 'Weeks'[SUM(Weeks Between)] =
+        SUM('Weeks'[Weeks Between])
+    MEASURE 'Weeks'[SUM(Weeks Between Sunday)] =
+        SUM('Weeks'[Weeks Between Sunday])
+    MEASURE 'Weeks'[SUM(Units Rest)] =
+        SUM('Weeks'[Units Rest])
+    MEASURE 'Weeks'[Last Week] =
+        (VAR __a1 = MAX('Weeks'[Day]) RETURN IF(ISBLANK(__a1), BLANK(), WEEKNUM(__a1, 2)))
+    MEASURE 'Weeks'[Week Span] =
+        (VAR __a1 = MIN('Weeks'[Day]) VAR __a2 = MAX('Weeks'[Due]) RETURN IF(ISBLANK(__a1) || ISBLANK(__a2), BLANK(), QUOTIENT((DATE(YEAR(__a2), MONTH(__a2), DAY(__a2)) - MOD(WEEKDAY(__a2, 1) - 2, 7)) - (DATE(YEAR(__a1), MONTH(__a1), DAY(__a1)) - MOD(WEEKDAY(__a1, 1) - 2, 7)), 7)))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Week Number],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [SUM(Weeks Between)],
+            "@m2", [SUM(Weeks Between Sunday)],
+            "@m3", [SUM(Units Rest)],
+            "@m4", [Last Week],
+            "@m5", [Week Span]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Week Number", 'Weeks'[Week Number],
+        "SUM(Weeks Between)", [@m1],
+        "SUM(Weeks Between Sunday)", [@m2],
+        "SUM(Units Rest)", [@m3],
+        "Last Week", [@m4],
+        "Week Span", [@m5]
+    )
+ORDER BY [Week Number]
+
+-- Week Part
+DEFINE
+    MEASURE 'Weeks'[SUM(Amount)] =
+        SUM('Weeks'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Week Number],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Week Number", 'Weeks'[Week Number],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Week Number]
+
+-- Week Start
+DEFINE
+    MEASURE 'Weeks'[SUM(Amount)] =
+        SUM('Weeks'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Day (Start of Week)],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Day (Start of Week)", 'Weeks'[Day (Start of Week)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Day (Start of Week)]
+
+-- Weekday Calc
+DEFINE
+    MEASURE 'Weeks'[SUM(Amount)] =
+        SUM('Weeks'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Weekday Number],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Weekday Number", 'Weeks'[Weekday Number],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Weekday Number]
+
+-- Weekday Part
+DEFINE
+    MEASURE 'Weeks'[SUM(Amount)] =
+        SUM('Weeks'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Weeks'[Weekday Number],
+            "@rows", COUNTROWS('Weeks'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Weekday Number", 'Weeks'[Weekday Number],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Weekday Number]

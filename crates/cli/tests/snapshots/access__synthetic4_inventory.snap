@@ -1,0 +1,3615 @@
+---
+source: crates/cli/tests/access.rs
+expression: "std::str::from_utf8(&output.stdout).unwrap()"
+---
+{
+  "fileName": "synthetic4.accdt",
+  "sha256": "a308868874d1f157abb7b911047f7305d4ed3d322dfc9614503870c93e9b940d",
+  "bytes": 32614,
+  "read": "inventory",
+  "templateFormat": 2,
+  "parts": {
+    "total": 44,
+    "byKind": {
+      "table": 2,
+      "tableRows": 2,
+      "query": 2,
+      "form": 2,
+      "report": 1,
+      "macro": 1,
+      "module": 1,
+      "objectProperties": 12,
+      "relationships": 1,
+      "navigationPane": 1,
+      "databaseProperties": 1,
+      "codeReferences": 1,
+      "template": 1,
+      "resource": 2,
+      "packaging": 14
+    },
+    "unrecognised": []
+  },
+  "inventory": {
+    "counts": {
+      "tables": 2,
+      "tablesWithRows": 2,
+      "linkedTables": 0,
+      "dataMacros": 0,
+      "queries": 2,
+      "queriesSqlInPackage": 1,
+      "queriesSqlFromEngine": 1,
+      "forms": 2,
+      "reports": 1,
+      "macros": 1,
+      "modules": 1,
+      "relationships": 1,
+      "fields": 7,
+      "indexes": 3,
+      "rows": 5,
+      "controls": 27,
+      "eventHandlers": 5,
+      "embeddedMacros": 2,
+      "readsExternalSource": 0,
+      "externalSourceUndecided": 1,
+      "notRead": {}
+    },
+    "tables": [
+      {
+        "name": "Crate",
+        "rows": 2,
+        "fields": [
+          {
+            "name": "CrateId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Label",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 40,
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Kind",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Sealed",
+            "accessType": "yesno",
+            "sqlType": "bit",
+            "xsdType": "xsd:boolean",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "pk_crate",
+            "fields": [
+              {
+                "name": "CrateId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      },
+      {
+        "name": "Parcel",
+        "rows": 3,
+        "fields": [
+          {
+            "name": "ParcelId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "CrateId",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Remark",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 50,
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "CrateParcel",
+            "fields": [
+              {
+                "name": "CrateId",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          },
+          {
+            "name": "pk_parcel",
+            "fields": [
+              {
+                "name": "ParcelId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      }
+    ],
+    "relationships": [
+      {
+        "name": "CrateParcel",
+        "table": "Crate",
+        "foreignTable": "Parcel",
+        "fields": [
+          {
+            "column": "CrateId",
+            "foreignColumn": "CrateId"
+          }
+        ],
+        "flags": 4096,
+        "enforced": true,
+        "cascadeUpdate": false,
+        "cascadeDelete": true
+      }
+    ],
+    "queries": [
+      {
+        "name": "CrateLabels",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "SELECT CrateId, Label\r\nFROM Crate\r\nORDER BY Label;\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      },
+      {
+        "name": "ParcelsPerCrate",
+        "heldAs": "designTree",
+        "sqlSource": "engine",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "undecided"
+      }
+    ],
+    "forms": [
+      {
+        "name": "CrateCard",
+        "recordSource": "Crate",
+        "caption": "Crate card",
+        "hasCode": true,
+        "controlDefaults": [
+          {
+            "kind": "Label",
+            "properties": [
+              {
+                "name": "BackStyle",
+                "text": "0"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "8355711"
+              },
+              {
+                "name": "ForeColor",
+                "text": "6710886"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "BorderTint",
+                "text": "50.0"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "60.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "CommandButton",
+            "properties": [
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "FontWeight",
+                "text": "400"
+              },
+              {
+                "name": "ForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              },
+              {
+                "name": "UseTheme",
+                "text": "1"
+              },
+              {
+                "name": "Shape",
+                "text": "1"
+              },
+              {
+                "name": "Gradient",
+                "text": "12"
+              },
+              {
+                "name": "BackColor",
+                "text": "14790982"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "4"
+              },
+              {
+                "name": "BackTint",
+                "text": "60.0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "BorderColor",
+                "text": "14790982"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "4"
+              },
+              {
+                "name": "BorderTint",
+                "text": "60.0"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "HoverColor",
+                "text": "15453059"
+              },
+              {
+                "name": "HoverThemeColorIndex",
+                "text": "4"
+              },
+              {
+                "name": "HoverTint",
+                "text": "40.0"
+              },
+              {
+                "name": "PressedColor",
+                "text": "6440976"
+              },
+              {
+                "name": "PressedThemeColorIndex",
+                "text": "4"
+              },
+              {
+                "name": "PressedShade",
+                "text": "75.0"
+              },
+              {
+                "name": "HoverForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "HoverForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "HoverForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "PressedForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "PressedForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "PressedForeTint",
+                "text": "75.0"
+              }
+            ]
+          },
+          {
+            "kind": "OptionButton",
+            "properties": [
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "230"
+              },
+              {
+                "name": "LabelY",
+                "text": "-30"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "CheckBox",
+            "properties": [
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "230"
+              },
+              {
+                "name": "LabelY",
+                "text": "-30"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "OptionGroup",
+            "properties": [
+              {
+                "name": "SpecialEffect",
+                "text": "3"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "TextBox",
+            "properties": [
+              {
+                "name": "AddColon",
+                "text": "NotDefault"
+              },
+              {
+                "name": "FELineBreak",
+                "text": "NotDefault"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "-1800"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "AsianLineBreak",
+                "text": "1"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "ComboBox",
+            "properties": [
+              {
+                "name": "AddColon",
+                "text": "NotDefault"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "-1800"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ForeColor",
+                "text": "2102279"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "AllowValueListEdits",
+                "text": "1"
+              },
+              {
+                "name": "InheritValueList",
+                "text": "1"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "2"
+              },
+              {
+                "name": "ForeShade",
+                "text": "50.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "Subform",
+            "properties": [
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "ShowPageHeaderAndPageFooter",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "kind": "Tab",
+            "properties": [
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos Display"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              },
+              {
+                "name": "UseTheme",
+                "text": "1"
+              },
+              {
+                "name": "Shape",
+                "text": "3"
+              },
+              {
+                "name": "BackColor",
+                "text": "14277081"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BackShade",
+                "text": "85.0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "BorderColor",
+                "text": "13598509"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "2"
+              },
+              {
+                "name": "BorderTint",
+                "text": "60.0"
+              },
+              {
+                "name": "HoverThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "PressedThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "HoverForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "HoverForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "HoverForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "PressedForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "PressedForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "PressedForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "ForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "75.0"
+              }
+            ]
+          },
+          {
+            "kind": "Page",
+            "properties": [
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          }
+        ],
+        "sections": [
+          {
+            "type": "FormHeader",
+            "name": "FormHeader",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "500"
+              },
+              {
+                "name": "BackColor",
+                "text": "15783096"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "2"
+              },
+              {
+                "name": "BackTint",
+                "text": "20.0"
+              }
+            ]
+          },
+          {
+            "type": "Section",
+            "name": "Detail",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "7560"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackColor",
+                "text": "15921906"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "FormFooter",
+            "name": "FormFooter",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "360"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "section": 0,
+            "type": "Label",
+            "name": "lblHeading",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 400,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "Caption",
+                "text": "Crate"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3300"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "500"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "TextBox",
+            "name": "txtLabel",
+            "controlSource": "Label",
+            "left": 1500,
+            "top": 300,
+            "width": 3000,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "1500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "4500"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "600"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Label",
+            "name": "lblLabel",
+            "parent": 1,
+            "left": 300,
+            "top": 300,
+            "width": 1100,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "Caption",
+                "text": "Label"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1400"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "600"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "CheckBox",
+            "name": "chkSealed",
+            "controlSource": "Sealed",
+            "left": 1500,
+            "top": 700,
+            "width": 300,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "1"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "1500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "700"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1800"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "1000"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Label",
+            "name": "lblSealed",
+            "parent": 3,
+            "left": 300,
+            "top": 700,
+            "width": 1100,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "Caption",
+                "text": "Sealed"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "700"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1400"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "1000"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "ComboBox",
+            "name": "cboJump",
+            "rowSource": "CrateLabels",
+            "left": 1500,
+            "top": 1100,
+            "width": 2000,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "ColumnCount",
+                "text": "2"
+              },
+              {
+                "name": "TabIndex",
+                "text": "2"
+              },
+              {
+                "name": "ColumnInfo",
+                "text": "\"\";\"\";\"\";\"\";\"4\";\"4\""
+              },
+              {
+                "name": "RowSourceType",
+                "text": "Table/Query"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "1500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3500"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "1400"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "OptionGroup",
+            "name": "grpKind",
+            "controlSource": "Kind",
+            "left": 300,
+            "top": 1600,
+            "width": 2600,
+            "height": 900,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1600"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "2900"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2500"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "OptionButton",
+            "name": "optSmall",
+            "parent": 6,
+            "left": 500,
+            "top": 1900,
+            "width": 300,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "87"
+              },
+              {
+                "name": "OptionValue",
+                "text": "1"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1900"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "800"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2200"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Label",
+            "name": "lblSmall",
+            "parent": 7,
+            "left": 850,
+            "top": 1900,
+            "width": 700,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "87"
+              },
+              {
+                "name": "Caption",
+                "text": "Small"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "850"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1900"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1550"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2200"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "OptionButton",
+            "name": "optLarge",
+            "parent": 6,
+            "left": 1700,
+            "top": 1900,
+            "width": 300,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "87"
+              },
+              {
+                "name": "OptionValue",
+                "text": "2"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "1700"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1900"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "2000"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2200"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Label",
+            "name": "lblLarge",
+            "parent": 9,
+            "left": 2050,
+            "top": 1900,
+            "width": 700,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "87"
+              },
+              {
+                "name": "Caption",
+                "text": "Large"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "2050"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1900"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "2750"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2200"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "CommandButton",
+            "name": "cmdBeep",
+            "left": 3200,
+            "top": 1700,
+            "width": 1500,
+            "height": 400,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "4"
+              },
+              {
+                "name": "Caption",
+                "text": "Beep"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "3200"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1700"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "4700"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2100"
+              },
+              {
+                "name": "WebImagePaddingLeft",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingTop",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingRight",
+                "text": "1"
+              },
+              {
+                "name": "WebImagePaddingBottom",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "CommandButton",
+            "name": "cmdBeepTwo",
+            "left": 3200,
+            "top": 2200,
+            "width": 1500,
+            "height": 400,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "5"
+              },
+              {
+                "name": "Caption",
+                "text": "Beep twice"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "3200"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "2200"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "4700"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2600"
+              },
+              {
+                "name": "WebImagePaddingLeft",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingTop",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingRight",
+                "text": "1"
+              },
+              {
+                "name": "WebImagePaddingBottom",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "CommandButton",
+            "name": "cmdRing",
+            "left": 4800,
+            "top": 1700,
+            "width": 1300,
+            "height": 400,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "6"
+              },
+              {
+                "name": "Caption",
+                "text": "Ring"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "4800"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "1700"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "6100"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "2100"
+              },
+              {
+                "name": "WebImagePaddingLeft",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingTop",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingRight",
+                "text": "1"
+              },
+              {
+                "name": "WebImagePaddingBottom",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Tab",
+            "name": "tabMore",
+            "left": 300,
+            "top": 2800,
+            "width": 5205,
+            "height": 2405,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "TabIndex",
+                "text": "7"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "2800"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "5505"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "5205"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Page",
+            "name": "pgParcels",
+            "parent": 14,
+            "left": 375,
+            "top": 3285,
+            "width": 5055,
+            "height": 1845,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "87"
+              },
+              {
+                "name": "Caption",
+                "text": "Parcels"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "375"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "3285"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "5430"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "5130"
+              },
+              {
+                "name": "WebImagePaddingLeft",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingTop",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingRight",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingBottom",
+                "text": "2"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Subform",
+            "name": "subParcels",
+            "parent": 15,
+            "sourceObject": "Form.ParcelList",
+            "linkChildFields": "CrateId",
+            "linkMasterFields": "CrateId",
+            "left": 500,
+            "top": 3400,
+            "width": 4600,
+            "height": 1500,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "215"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "3400"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "5100"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "4900"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Page",
+            "name": "pgNotes",
+            "parent": 14,
+            "left": 375,
+            "top": 3285,
+            "width": 5055,
+            "height": 1845,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "215"
+              },
+              {
+                "name": "Caption",
+                "text": "Notes"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "375"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "3285"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "5430"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "5130"
+              },
+              {
+                "name": "WebImagePaddingLeft",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingTop",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingRight",
+                "text": "2"
+              },
+              {
+                "name": "WebImagePaddingBottom",
+                "text": "2"
+              }
+            ]
+          }
+        ],
+        "events": [
+          {
+            "on": {
+              "control": 1
+            },
+            "event": "AfterUpdate",
+            "handler": "expression",
+            "expression": "=Shout()"
+          },
+          {
+            "on": {
+              "control": 1
+            },
+            "event": "OnDblClick",
+            "handler": "code"
+          },
+          {
+            "on": {
+              "control": 11
+            },
+            "event": "OnClick",
+            "handler": "embeddedMacro",
+            "actions": [
+              "Beep"
+            ]
+          },
+          {
+            "on": {
+              "control": 12
+            },
+            "event": "OnClick",
+            "handler": "embeddedMacro",
+            "actions": [
+              "Beep",
+              "Beep"
+            ]
+          },
+          {
+            "on": {
+              "control": 13
+            },
+            "event": "OnClick",
+            "handler": "macro",
+            "macro": "Ring"
+          }
+        ],
+        "externalSource": "local",
+        "properties": [
+          {
+            "name": "Version",
+            "text": "21"
+          },
+          {
+            "name": "VersionRequired",
+            "text": "20"
+          },
+          {
+            "name": "PublishOption",
+            "text": "1"
+          },
+          {
+            "name": "DividingLines",
+            "text": "NotDefault"
+          },
+          {
+            "name": "AllowDesignChanges",
+            "text": "NotDefault"
+          },
+          {
+            "name": "DefaultView",
+            "text": "0"
+          },
+          {
+            "name": "TabularFamily",
+            "text": "0"
+          },
+          {
+            "name": "PictureAlignment",
+            "text": "2"
+          },
+          {
+            "name": "DatasheetGridlinesBehavior",
+            "text": "3"
+          },
+          {
+            "name": "GridX",
+            "text": "24"
+          },
+          {
+            "name": "GridY",
+            "text": "24"
+          },
+          {
+            "name": "Width",
+            "text": "8884"
+          },
+          {
+            "name": "DatasheetFontHeight",
+            "text": "11"
+          },
+          {
+            "name": "ItemSuffix",
+            "text": "18"
+          },
+          {
+            "name": "Top",
+            "text": "600"
+          },
+          {
+            "name": "Right",
+            "text": "10665"
+          },
+          {
+            "name": "Bottom",
+            "text": "11580"
+          },
+          {
+            "name": "DatasheetGridlinesColor",
+            "text": "15263976"
+          },
+          {
+            "name": "DatasheetFontName",
+            "text": "Aptos"
+          },
+          {
+            "name": "FilterOnLoad",
+            "text": "0"
+          },
+          {
+            "name": "ShowPageMargins",
+            "text": "0"
+          },
+          {
+            "name": "DisplayOnSharePointSite",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetAlternateBackColor",
+            "text": "15921906"
+          },
+          {
+            "name": "DatasheetGridlinesColor12",
+            "text": "0"
+          },
+          {
+            "name": "FitToScreen",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "BorderThemeColorIndex",
+            "text": "3"
+          },
+          {
+            "name": "ThemeFontIndex",
+            "text": "1"
+          },
+          {
+            "name": "ForeThemeColorIndex",
+            "text": "0"
+          },
+          {
+            "name": "AlternateBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "AlternateBackShade",
+            "text": "95.0"
+          },
+          {
+            "name": "NoSaveCTIWhenDisabled",
+            "text": "1"
+          },
+          {
+            "name": "NoSaveCTIWhenDisabled",
+            "text": "1"
+          }
+        ]
+      },
+      {
+        "name": "ParcelList",
+        "recordSource": "Parcel",
+        "hasCode": false,
+        "controlDefaults": [
+          {
+            "kind": "Label",
+            "properties": [
+              {
+                "name": "BackStyle",
+                "text": "0"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "8355711"
+              },
+              {
+                "name": "ForeColor",
+                "text": "6710886"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "BorderTint",
+                "text": "50.0"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "60.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "TextBox",
+            "properties": [
+              {
+                "name": "AddColon",
+                "text": "NotDefault"
+              },
+              {
+                "name": "FELineBreak",
+                "text": "NotDefault"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "-1800"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "AsianLineBreak",
+                "text": "1"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          }
+        ],
+        "sections": [
+          {
+            "type": "Section",
+            "name": "Detail",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "7560"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackColor",
+                "text": "15921906"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "section": 0,
+            "type": "TextBox",
+            "name": "txtRemark",
+            "controlSource": "Remark",
+            "left": 1500,
+            "top": 100,
+            "width": 2500,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "1500"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "4000"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 0,
+            "type": "Label",
+            "name": "lblRemark",
+            "parent": 0,
+            "left": 100,
+            "top": 100,
+            "width": 1300,
+            "height": 300,
+            "properties": [
+              {
+                "name": "OverlapFlags",
+                "text": "85"
+              },
+              {
+                "name": "Caption",
+                "text": "Remark"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1400"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          }
+        ],
+        "events": [],
+        "externalSource": "local",
+        "properties": [
+          {
+            "name": "Version",
+            "text": "21"
+          },
+          {
+            "name": "VersionRequired",
+            "text": "20"
+          },
+          {
+            "name": "PublishOption",
+            "text": "1"
+          },
+          {
+            "name": "DividingLines",
+            "text": "NotDefault"
+          },
+          {
+            "name": "AllowDesignChanges",
+            "text": "NotDefault"
+          },
+          {
+            "name": "TabularFamily",
+            "text": "0"
+          },
+          {
+            "name": "PictureAlignment",
+            "text": "2"
+          },
+          {
+            "name": "DatasheetGridlinesBehavior",
+            "text": "3"
+          },
+          {
+            "name": "GridX",
+            "text": "24"
+          },
+          {
+            "name": "GridY",
+            "text": "24"
+          },
+          {
+            "name": "Width",
+            "text": "8884"
+          },
+          {
+            "name": "DatasheetFontHeight",
+            "text": "11"
+          },
+          {
+            "name": "ItemSuffix",
+            "text": "2"
+          },
+          {
+            "name": "DatasheetGridlinesColor",
+            "text": "15263976"
+          },
+          {
+            "name": "DatasheetFontName",
+            "text": "Aptos"
+          },
+          {
+            "name": "FilterOnLoad",
+            "text": "0"
+          },
+          {
+            "name": "ShowPageMargins",
+            "text": "0"
+          },
+          {
+            "name": "DisplayOnSharePointSite",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetAlternateBackColor",
+            "text": "15921906"
+          },
+          {
+            "name": "DatasheetGridlinesColor12",
+            "text": "0"
+          },
+          {
+            "name": "FitToScreen",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "BorderThemeColorIndex",
+            "text": "3"
+          },
+          {
+            "name": "ThemeFontIndex",
+            "text": "1"
+          },
+          {
+            "name": "ForeThemeColorIndex",
+            "text": "0"
+          },
+          {
+            "name": "AlternateBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "AlternateBackShade",
+            "text": "95.0"
+          },
+          {
+            "name": "NoSaveCTIWhenDisabled",
+            "text": "1"
+          }
+        ]
+      }
+    ],
+    "reports": [
+      {
+        "name": "CratesByKind",
+        "recordSource": "Crate",
+        "caption": "Crates by kind",
+        "hasCode": false,
+        "controlDefaults": [
+          {
+            "kind": "Label",
+            "properties": [
+              {
+                "name": "BackStyle",
+                "text": "0"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "8355711"
+              },
+              {
+                "name": "ForeColor",
+                "text": "6710886"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "BorderTint",
+                "text": "50.0"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "60.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "CheckBox",
+            "properties": [
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "230"
+              },
+              {
+                "name": "LabelY",
+                "text": "-30"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          },
+          {
+            "kind": "TextBox",
+            "properties": [
+              {
+                "name": "AddColon",
+                "text": "NotDefault"
+              },
+              {
+                "name": "FELineBreak",
+                "text": "NotDefault"
+              },
+              {
+                "name": "TextFontFamily",
+                "text": "0"
+              },
+              {
+                "name": "BorderLineStyle",
+                "text": "0"
+              },
+              {
+                "name": "LabelX",
+                "text": "-1800"
+              },
+              {
+                "name": "FontSize",
+                "text": "11"
+              },
+              {
+                "name": "BorderColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ForeColor",
+                "text": "4210752"
+              },
+              {
+                "name": "FontName",
+                "text": "Aptos"
+              },
+              {
+                "name": "AsianLineBreak",
+                "text": "1"
+              },
+              {
+                "name": "GridlineColor",
+                "text": "10921638"
+              },
+              {
+                "name": "ShowDatePicker",
+                "text": "0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "BorderShade",
+                "text": "65.0"
+              },
+              {
+                "name": "ThemeFontIndex",
+                "text": "1"
+              },
+              {
+                "name": "ForeThemeColorIndex",
+                "text": "0"
+              },
+              {
+                "name": "ForeTint",
+                "text": "75.0"
+              },
+              {
+                "name": "GridlineThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "GridlineShade",
+                "text": "65.0"
+              }
+            ]
+          }
+        ],
+        "sections": [
+          {
+            "type": "FormHeader",
+            "name": "ReportHeader",
+            "properties": [
+              {
+                "name": "KeepTogether",
+                "text": "NotDefault"
+              },
+              {
+                "name": "Height",
+                "text": "500"
+              },
+              {
+                "name": "BackColor",
+                "text": "15783096"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "2"
+              },
+              {
+                "name": "BackTint",
+                "text": "20.0"
+              }
+            ]
+          },
+          {
+            "type": "PageHeader",
+            "name": "PageHeaderSection",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "400"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "BreakHeader",
+            "name": "GroupHeader0",
+            "properties": [
+              {
+                "name": "KeepTogether",
+                "text": "NotDefault"
+              },
+              {
+                "name": "Height",
+                "text": "400"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackColor",
+                "text": "15921906"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "Section",
+            "name": "Detail",
+            "properties": [
+              {
+                "name": "KeepTogether",
+                "text": "NotDefault"
+              },
+              {
+                "name": "Height",
+                "text": "7560"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackColor",
+                "text": "15921906"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "BreakFooter",
+            "name": "GroupFooter1",
+            "properties": [
+              {
+                "name": "KeepTogether",
+                "text": "NotDefault"
+              },
+              {
+                "name": "Height",
+                "text": "400"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackColor",
+                "text": "15921906"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "PageFooter",
+            "name": "PageFooterSection",
+            "properties": [
+              {
+                "name": "Height",
+                "text": "400"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "type": "FormFooter",
+            "name": "ReportFooter",
+            "properties": [
+              {
+                "name": "KeepTogether",
+                "text": "NotDefault"
+              },
+              {
+                "name": "Height",
+                "text": "360"
+              },
+              {
+                "name": "AutoHeight",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackThemeColorIndex",
+                "text": "1"
+              },
+              {
+                "name": "AlternateBackShade",
+                "text": "95.0"
+              },
+              {
+                "name": "BackThemeColorIndex",
+                "text": "1"
+              }
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "section": 0,
+            "type": "Label",
+            "name": "lblTitle",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 400,
+            "properties": [
+              {
+                "name": "Caption",
+                "text": "Crates"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3300"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "500"
+              }
+            ]
+          },
+          {
+            "section": 1,
+            "type": "Label",
+            "name": "lblColumn",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 300,
+            "properties": [
+              {
+                "name": "Caption",
+                "text": "Label"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3300"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 2,
+            "type": "TextBox",
+            "name": "txtKind",
+            "controlSource": "Kind",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300,
+            "properties": [
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1800"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "type": "TextBox",
+            "name": "txtLabel",
+            "controlSource": "Label",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 300,
+            "properties": [
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3300"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 3,
+            "type": "CheckBox",
+            "name": "chkSealed",
+            "controlSource": "Sealed",
+            "left": 3600,
+            "top": 100,
+            "width": 300,
+            "height": 300,
+            "properties": [
+              {
+                "name": "TabIndex",
+                "text": "1"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "3600"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "3900"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 4,
+            "type": "TextBox",
+            "name": "txtCount",
+            "controlSource": "=Count(*)",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300,
+            "properties": [
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1800"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          },
+          {
+            "section": 5,
+            "type": "TextBox",
+            "name": "txtPage",
+            "controlSource": "=\"Page \" & [Page]",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300,
+            "properties": [
+              {
+                "name": "IMESentenceMode",
+                "text": "3"
+              },
+              {
+                "name": "LayoutCachedLeft",
+                "text": "300"
+              },
+              {
+                "name": "LayoutCachedTop",
+                "text": "100"
+              },
+              {
+                "name": "LayoutCachedWidth",
+                "text": "1800"
+              },
+              {
+                "name": "LayoutCachedHeight",
+                "text": "400"
+              }
+            ]
+          }
+        ],
+        "events": [],
+        "externalSource": "local",
+        "properties": [
+          {
+            "name": "Version",
+            "text": "21"
+          },
+          {
+            "name": "VersionRequired",
+            "text": "20"
+          },
+          {
+            "name": "PublishOption",
+            "text": "1"
+          },
+          {
+            "name": "LayoutForPrint",
+            "text": "NotDefault"
+          },
+          {
+            "name": "DividingLines",
+            "text": "NotDefault"
+          },
+          {
+            "name": "AllowDesignChanges",
+            "text": "NotDefault"
+          },
+          {
+            "name": "TabularFamily",
+            "text": "0"
+          },
+          {
+            "name": "DateGrouping",
+            "text": "1"
+          },
+          {
+            "name": "GrpKeepTogether",
+            "text": "1"
+          },
+          {
+            "name": "PictureAlignment",
+            "text": "2"
+          },
+          {
+            "name": "DatasheetGridlinesBehavior",
+            "text": "3"
+          },
+          {
+            "name": "GridX",
+            "text": "24"
+          },
+          {
+            "name": "GridY",
+            "text": "24"
+          },
+          {
+            "name": "Width",
+            "text": "8884"
+          },
+          {
+            "name": "DatasheetFontHeight",
+            "text": "11"
+          },
+          {
+            "name": "ItemSuffix",
+            "text": "7"
+          },
+          {
+            "name": "DatasheetGridlinesColor",
+            "text": "15263976"
+          },
+          {
+            "name": "DatasheetFontName",
+            "text": "Aptos"
+          },
+          {
+            "name": "FilterOnLoad",
+            "text": "0"
+          },
+          {
+            "name": "FitToPage",
+            "text": "1"
+          },
+          {
+            "name": "DisplayOnSharePointSite",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetAlternateBackColor",
+            "text": "15921906"
+          },
+          {
+            "name": "DatasheetGridlinesColor12",
+            "text": "0"
+          },
+          {
+            "name": "FitToScreen",
+            "text": "1"
+          },
+          {
+            "name": "DatasheetBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "BorderThemeColorIndex",
+            "text": "3"
+          },
+          {
+            "name": "ThemeFontIndex",
+            "text": "1"
+          },
+          {
+            "name": "ForeThemeColorIndex",
+            "text": "0"
+          },
+          {
+            "name": "AlternateBackThemeColorIndex",
+            "text": "1"
+          },
+          {
+            "name": "AlternateBackShade",
+            "text": "95.0"
+          },
+          {
+            "name": "NoSaveCTIWhenDisabled",
+            "text": "1"
+          }
+        ],
+        "groupLevels": [
+          {
+            "controlSource": "Kind",
+            "groupHeader": true,
+            "groupFooter": true
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Ring",
+        "actions": [
+          "Beep"
+        ]
+      }
+    ],
+    "modules": [
+      {
+        "name": "Helpers",
+        "lines": 6
+      }
+    ],
+    "dataMacros": [],
+    "linkedTables": [],
+    "navigationPane": {
+      "objectsNamed": 31,
+      "systemObjects": 22,
+      "namedWithNoPart": [],
+      "typeCodesNotKnown": []
+    }
+  },
+  "coverage": {
+    "xml": {
+      "parts": 35,
+      "elements": {
+        "total": 1051,
+        "consumed": 207,
+        "generic": 2,
+        "ignored": 844,
+        "unhandled": 0
+      },
+      "attributes": {
+        "total": 106,
+        "consumed": 80,
+        "generic": 4,
+        "ignored": 26,
+        "unhandled": 0
+      },
+      "ignored": [
+        {
+          "rule": "codeReferences/VBAReferences",
+          "reason": "later: the libraries the database's code refers to, for the code and macros slice",
+          "occurrences": 1,
+          "elements": 13
+        },
+        {
+          "rule": "databaseProperties/Application",
+          "reason": "later: properties of the database file (version, navigation pane settings, theme, project name)",
+          "occurrences": 1,
+          "elements": 17
+        },
+        {
+          "rule": "navigationPane/root/dataroot/MSysNavPaneGroupCategories",
+          "reason": "later: how the navigation pane groups objects",
+          "occurrences": 3,
+          "elements": 102
+        },
+        {
+          "rule": "navigationPane/root/dataroot/MSysNavPaneGroupToObjects",
+          "reason": "later: how the navigation pane groups objects",
+          "occurrences": 14,
+          "elements": 98
+        },
+        {
+          "rule": "navigationPane/root/dataroot/MSysNavPaneObjectIDs/Id",
+          "reason": "later: joins the navigation pane's groups to objects",
+          "occurrences": 31,
+          "elements": 31
+        },
+        {
+          "rule": "navigationPane/root/xsd:schema",
+          "reason": "declares the navigation pane's own tables",
+          "occurrences": 1,
+          "elements": 75
+        },
+        {
+          "rule": "objectProperties/AccessObject/NameMap",
+          "reason": "the name cache of Access's name autocorrect feature",
+          "occurrences": 7,
+          "elements": 337
+        },
+        {
+          "rule": "objectProperties/ObjectMetadata",
+          "reason": "later: properties of a form or report as an object (theme, publishing flags, identifiers)",
+          "occurrences": 3,
+          "elements": 25
+        },
+        {
+          "rule": "packaging/Relationships",
+          "reason": "packaging of the archive: content types, relationships between parts, document properties",
+          "occurrences": 3,
+          "elements": 23
+        },
+        {
+          "rule": "packaging/Relationships/Relationship",
+          "reason": "a relationship to a part this slice does not read (object properties, shared images)",
+          "occurrences": 3,
+          "elements": 3
+        },
+        {
+          "rule": "packaging/Types",
+          "reason": "packaging of the archive: content types, relationships between parts, document properties",
+          "occurrences": 1,
+          "elements": 8
+        },
+        {
+          "rule": "packaging/cp:coreProperties",
+          "reason": "packaging of the archive: content types, relationships between parts, document properties",
+          "occurrences": 1,
+          "elements": 5
+        },
+        {
+          "rule": "table/xsd:schema/xsd:element",
+          "reason": "declares the element that wraps the rows in the rows part",
+          "occurrences": 2,
+          "elements": 10
+        },
+        {
+          "rule": "table/xsd:schema/xsd:element/xsd:annotation/xsd:appinfo/od:tableProperty",
+          "reason": "an identifier Access assigns to the object",
+          "occurrences": 2,
+          "elements": 2
+        },
+        {
+          "rule": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+          "reason": "an identifier Access assigns to the object",
+          "occurrences": 7,
+          "elements": 7
+        },
+        {
+          "rule": "tableRows/root/dataroot/*/*",
+          "reason": "later: row values are read by the data slice",
+          "occurrences": 17,
+          "elements": 17
+        },
+        {
+          "rule": "tableRows/root/xsd:schema",
+          "reason": "a copy of the table's schema; the schema is read from the table's schema part",
+          "occurrences": 2,
+          "elements": 63
+        },
+        {
+          "rule": "template/Template/AccessServicesVersion",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/CollatingOrder",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/DataLocale",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/FlipRightToLeft",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/PerformLocalizationFixup",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/RequiredAccessVersion",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/Type",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        },
+        {
+          "rule": "template/Template/UILocale",
+          "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+          "occurrences": 1,
+          "elements": 1
+        }
+      ],
+      "genericElements": [
+        {
+          "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+          "occurrences": 2,
+          "elements": 2
+        }
+      ],
+      "unhandledElements": [],
+      "unhandledAttributes": [],
+      "ignoredAttributes": [
+        {
+          "path": "navigationPane/root/dataroot",
+          "attribute": "generated",
+          "reason": "the time of saving: the only content that differs between two saves of one database",
+          "occurrences": 1
+        },
+        {
+          "path": "packaging/Relationships/Relationship",
+          "attribute": "Id",
+          "reason": "an identifier within the relationships part",
+          "occurrences": 11
+        },
+        {
+          "path": "table/xsd:schema/xsd:element/xsd:annotation/xsd:appinfo/od:index",
+          "attribute": "clustered",
+          "reason": "no on every index of every package measured; the primary key is stated by primary",
+          "occurrences": 3
+        },
+        {
+          "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element",
+          "attribute": "minOccurs",
+          "reason": "occurrence bounds of the XML element; whether a value is required is read from od:nonNullable (minOccurs is 1 exactly when it is yes, on all 145 fields measured)",
+          "occurrences": 7
+        },
+        {
+          "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+          "attribute": "type",
+          "reason": "the property's data type code; the value is kept as text",
+          "occurrences": 2
+        },
+        {
+          "path": "tableRows/root/dataroot",
+          "attribute": "generated",
+          "reason": "the time of saving: the only content that differs between two saves of one database",
+          "occurrences": 2
+        }
+      ]
+    },
+    "text": {
+      "parts": 6,
+      "blocks": 62,
+      "anonymousBlocks": 31,
+      "binaryBlocks": 55,
+      "readBinaryBlocks": 0,
+      "unhandledBinaryBlocks": 5,
+      "embeddedBlocks": 2,
+      "hexLines": 424,
+      "continuationLines": 0,
+      "codeLines": 9,
+      "unhandledBlocks": 12,
+      "properties": {
+        "total": 818,
+        "consumed": 752,
+        "generic": 574,
+        "ignored": 16,
+        "unhandled": 50
+      },
+      "ignored": [
+        {
+          "rule": "Checksum",
+          "reason": "a checksum of the object's text as Access wrote it",
+          "occurrences": 3
+        },
+        {
+          "rule": "Groups",
+          "reason": "the query's SQL comes from the engine instead of its designer tree",
+          "occurrences": 2
+        },
+        {
+          "rule": "InputTables",
+          "reason": "the query's SQL comes from the engine instead of its designer tree",
+          "occurrences": 2
+        },
+        {
+          "rule": "Joins",
+          "reason": "the query's SQL comes from the engine instead of its designer tree",
+          "occurrences": 4
+        },
+        {
+          "rule": "OrderBy",
+          "reason": "the query's SQL comes from the engine instead of its designer tree",
+          "occurrences": 2
+        },
+        {
+          "rule": "OutputColumns",
+          "reason": "the query's SQL comes from the engine instead of its designer tree",
+          "occurrences": 3
+        }
+      ],
+      "ignoredBinary": [
+        {
+          "rule": "GUID",
+          "reason": "an identifier Access assigns",
+          "occurrences": 43
+        },
+        {
+          "rule": "NameMap",
+          "reason": "the name cache of Access's name autocorrect feature",
+          "occurrences": 2
+        },
+        {
+          "rule": "PrtDevNames",
+          "reason": "printer device names of the machine that saved the object",
+          "occurrences": 1
+        },
+        {
+          "rule": "PrtDevNamesW",
+          "reason": "printer device names of the machine that saved the object",
+          "occurrences": 1
+        },
+        {
+          "rule": "RecSrcDt",
+          "reason": "when the record source was last changed",
+          "occurrences": 3
+        }
+      ],
+      "unhandled": [
+        {
+          "path": [
+            "form",
+            "Form",
+            "(unnamed)",
+            "Section",
+            "(unnamed)",
+            "CommandButton",
+            "OnClickEmMacro="
+          ],
+          "blocks": 0,
+          "properties": 4,
+          "propertiesInReadBlocks": 4
+        },
+        {
+          "path": [
+            "macro",
+            "(top)"
+          ],
+          "blocks": 0,
+          "properties": 3,
+          "propertiesInReadBlocks": 3
+        },
+        {
+          "path": [
+            "query",
+            "(top)"
+          ],
+          "blocks": 0,
+          "properties": 14,
+          "propertiesInReadBlocks": 14
+        },
+        {
+          "path": [
+            "query",
+            "(unnamed)"
+          ],
+          "blocks": 3,
+          "properties": 12,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "query",
+            "(unnamed)",
+            "(unnamed)"
+          ],
+          "blocks": 4,
+          "properties": 17,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "query",
+            "(unnamed)",
+            "(unnamed)",
+            "GUID="
+          ],
+          "blocks": 1,
+          "properties": 0,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "query",
+            "DOL="
+          ],
+          "blocks": 1,
+          "properties": 0,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "report",
+            "Report",
+            "PrtDevMode="
+          ],
+          "blocks": 1,
+          "properties": 0,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "report",
+            "Report",
+            "PrtDevModeW="
+          ],
+          "blocks": 1,
+          "properties": 0,
+          "propertiesInReadBlocks": 0
+        },
+        {
+          "path": [
+            "report",
+            "Report",
+            "PrtMip="
+          ],
+          "blocks": 1,
+          "properties": 0,
+          "propertiesInReadBlocks": 0
+        }
+      ]
+    }
+  },
+  "diagnostics": [
+    {
+      "code": "ACC0104",
+      "severity": "warning",
+      "location": {
+        "document": "template/database/objects/formCrateCard.txt",
+        "span": {
+          "start": 16249,
+          "end": 16264
+        },
+        "line": 462,
+        "column": 25,
+        "path": ""
+      },
+      "message": "The inventory does not handle 4 text properties and 0 blocks in this part."
+    },
+    {
+      "code": "ACC0104",
+      "severity": "warning",
+      "location": {
+        "document": "template/database/objects/macroRing.txt",
+        "span": {
+          "start": 0,
+          "end": 15
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The inventory does not handle 3 text properties and 0 blocks in this part."
+    },
+    {
+      "code": "ACC0104",
+      "severity": "warning",
+      "location": {
+        "document": "template/database/objects/queryCrateLabels.txt",
+        "span": {
+          "start": 110,
+          "end": 142
+        },
+        "line": 3,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The inventory does not handle 2 text properties and 1 blocks in this part."
+    },
+    {
+      "code": "ACC0104",
+      "severity": "warning",
+      "location": {
+        "document": "template/database/objects/queryParcelsPerCrate.txt",
+        "span": {
+          "start": 14,
+          "end": 23
+        },
+        "line": 2,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The inventory does not handle 41 text properties and 8 blocks in this part."
+    },
+    {
+      "code": "ACC0104",
+      "severity": "warning",
+      "location": {
+        "document": "template/database/objects/reportCratesByKind.txt",
+        "span": {
+          "start": 1324,
+          "end": 1338
+        },
+        "line": 39,
+        "column": 5,
+        "path": ""
+      },
+      "message": "The inventory does not handle 0 text properties and 3 blocks in this part."
+    },
+    {
+      "code": "ACC0302",
+      "severity": "info",
+      "node": "query:ParcelsPerCrate",
+      "location": {
+        "document": "template/database/objects/queryParcelsPerCrate.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The query's SQL is not in the package. Its SQL must come from the engine."
+    }
+  ],
+  "diagnosticCounts": {
+    "total": 6,
+    "bySeverity": {
+      "warning": 5,
+      "info": 1
+    },
+    "byCode": {
+      "ACC0104": 5,
+      "ACC0302": 1
+    }
+  }
+}

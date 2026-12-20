@@ -1,0 +1,12 @@
+// RANK over the grouped result at the customer grain, as the planner emits it, counted so that the
+// result is one row whatever the grain.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS('Scale'[Customer], "@rows", COUNTROWS('Scale'), "@m1", SUM('Scale'[Amount]))
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", IF(ISBLANK([@m1]), BLANK(), RANK(SKIP, __result, ORDERBY([@m1], DESC), LAST))
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "top", MINX(__calc, [@t1]))

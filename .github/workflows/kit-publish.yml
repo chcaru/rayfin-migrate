@@ -1,0 +1,74 @@
+name: Publish the component library
+
+# Publishes packages/kit to GitHub Packages when a tag `kit-v<version>` is pushed. The tag must
+# name the version in packages/kit/package.json, and that version must be the released surface in
+# packages/kit/surface.json (`npm run surface -w @rayfin-migrate/kit -- --release`, committed
+# before the tag). Generated apps import `@rayfin-migrate/kit`; a fleet in registry mode maps
+# that name to the published package with an npm alias, so the package's own name can differ.
+on:
+  push:
+    tags: ["kit-v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: kit-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, check and publish the library
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The published name. An organisation publishes under its own scope.
+      PACKAGE: "@${{ github.repository_owner }}/rayfin-migrate-kit"
+      SKELETON_MODEL_WORKSPACE_ID: 00000000-0000-0000-0000-000000000000
+      SKELETON_MODEL_ID: 00000000-0000-0000-0000-000000000000
+      GOLDEN_ORDERS_MODEL_WORKSPACE_ID: 00000000-0000-0000-0000-000000000000
+      GOLDEN_ORDERS_MODEL_ID: 00000000-0000-0000-0000-000000000000
+      RAYFIN_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@${{ github.repository_owner }}"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: The tag, the version and the released surface agree
+        working-directory: packages/kit
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.GITHUB_REF_NAME.replace(/^kit-v/, "");
+            const version = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const surface = JSON.parse(fs.readFileSync("surface.json", "utf8"));
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (tag !== version) fail(`tag kit-v${tag} does not name package.json version ${version}`);
+            if (surface.version !== version) fail(`surface.json releases ${surface.version}, not ${version}: run npm run surface -- --release`);
+            if (surface.pending.length > 0) fail(`surface.json has ${surface.pending.length} unreleased changes`);
+          '
+
+      - name: Build, typecheck, lint and test the library
+        run: |
+          npm run build -w @rayfin-migrate/kit
+          npm run typecheck -w @rayfin-migrate/kit
+          npm run lint -w @rayfin-migrate/kit
+          npm test -w @rayfin-migrate/kit
+
+      - name: Publish
+        working-directory: packages/kit
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm pkg set "name=$PACKAGE"
+          npm pkg delete private
+          npm publish --access restricted

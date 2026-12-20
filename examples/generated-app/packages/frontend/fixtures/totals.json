@@ -1,0 +1,5 @@
+{
+  "columns": [{ "name": "[SUM(Sales)]" }, { "name": "[SUM(Profit)]" }],
+  "rows": [[2297201.5, 286397.25]],
+  "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\n"
+}

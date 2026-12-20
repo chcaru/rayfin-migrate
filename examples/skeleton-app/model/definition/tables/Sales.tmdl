@@ -1,0 +1,66 @@
+/// Synthetic daily sales: 366 days x 4 regions x 3 channels = 4,392 rows.
+/// A DAX calculated table in import mode, so the model has no data source and
+/// needs no credentials. Values are deterministic arithmetic, not random.
+table Sales
+
+	column Date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: Date
+
+	/// First day of the month of Date. A derived column the data alone determines is
+	/// physical, written when the table is built, never defined per query.
+	column Month
+		dataType: dateTime
+		formatString: mmm yyyy
+		summarizeBy: none
+		sourceColumn: Month
+
+	column Region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Region
+
+	column Channel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Channel
+
+	column Units
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: Units
+
+	column Revenue
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: sum
+		sourceColumn: Revenue
+
+	partition Sales = calculated
+		mode: import
+		source =
+				VAR Days = SELECTCOLUMNS ( GENERATESERIES ( 0, 365, 1 ), "Date", DATE ( 2024, 1, 1 ) + [Value] )
+				VAR Regions = DATATABLE ( "Region", STRING, "RegionIndex", INTEGER, { { "North", 1 }, { "South", 2 }, { "East", 3 }, { "West", 4 } } )
+				VAR Channels = DATATABLE ( "Channel", STRING, "ChannelIndex", INTEGER, { { "Online", 1 }, { "Retail", 2 }, { "Partner", 3 } } )
+				VAR Grid = CROSSJOIN ( Days, Regions, Channels )
+				VAR WithUnits =
+				    ADDCOLUMNS (
+				        Grid,
+				        "Units",
+				            20 + 10 * [RegionIndex]
+				                + MOD ( INT ( [Date] ) * 7 + [RegionIndex] * 13 + [ChannelIndex] * 29, 41 )
+				                + 3 * MONTH ( [Date] )
+				    )
+				RETURN
+				    SELECTCOLUMNS (
+				        WithUnits,
+				        "Date", [Date],
+				        "Month", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),
+				        "Region", [Region],
+				        "Channel", [Channel],
+				        "Units", [Units],
+				        "Revenue", ROUND ( [Units] * ( 18.5 + 4 * [ChannelIndex] ), 2 )
+				    )

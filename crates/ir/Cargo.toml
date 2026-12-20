@@ -1,0 +1,21 @@
+[package]
+name = "rfm-ir"
+description = "Shared, serializable contracts of rayfin-migrate: identifiers, source locations, diagnostics and the intermediate representation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:od="urn:schemas-microsoft-com:officedata">
+<xsd:schema>
+<xsd:element name="dataroot">
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element ref="ItemTag" minOccurs="0" maxOccurs="unbounded"/>
+</xsd:sequence>
+<xsd:attribute name="generated" type="xsd:dateTime"/>
+</xsd:complexType>
+</xsd:element>
+<xsd:element name="ItemTag">
+<xsd:annotation>
+<xsd:appinfo>
+<od:index index-name="ItemItemTag" index-key="ItemId " primary="no" unique="no" clustered="no" order="asc"/>
+<od:index index-name="pk_itemtag" index-key="ItemId Tag " primary="yes" unique="yes" clustered="no" order="asc asc"/>
+<od:tableProperty name="GUID" type="9" value="CmEHstjO9E+PUrrv9FHamA==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element name="ItemId" minOccurs="1" od:jetType="longinteger" od:sqlSType="int" od:nonNullable="yes" type="xsd:int">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="Required" type="1" value="1"/>
+<od:fieldProperty name="GUID" type="9" value="37IIe+sUJ0CEsdPaEb1YIA==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+</xsd:element>
+<xsd:element name="Tag" minOccurs="1" od:jetType="text" od:sqlSType="nvarchar" od:nonNullable="yes">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="Required" type="1" value="1"/>
+<od:fieldProperty name="GUID" type="9" value="dfFsB5CeskuMmwTGHB0W0w==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+<xsd:simpleType>
+<xsd:restriction base="xsd:string">
+<xsd:maxLength value="20"/>
+</xsd:restriction>
+</xsd:simpleType>
+</xsd:element>
+</xsd:sequence>
+</xsd:complexType>
+</xsd:element>
+</xsd:schema>
+<dataroot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" generated="2000-01-01T00:00:00">
+<ItemTag>
+<ItemId>1</ItemId>
+<Tag>home</Tag>
+</ItemTag>
+<ItemTag>
+<ItemId>1</ItemId>
+<Tag>light</Tag>
+</ItemTag>
+</dataroot>
+</root>

@@ -1,0 +1,4548 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "viewUrl": "https://example.invalid/views/GoldenOrders/Overview",
+    "workbook": "Golden Orders",
+    "initialSheet": "Overview",
+    "publishedSheets": [
+      {
+        "name": "Overview",
+        "sheetType": "dashboard",
+        "url": "https://example.invalid/views/GoldenOrders/Overview"
+      },
+      {
+        "name": "Details",
+        "sheetType": "dashboard",
+        "url": "https://example.invalid/views/GoldenOrders/Details"
+      },
+      {
+        "name": "Monthly Sales",
+        "sheetType": "worksheet",
+        "url": "https://example.invalid/views/GoldenOrders/MonthlySales"
+      },
+      {
+        "name": "Sales Mix",
+        "sheetType": "worksheet",
+        "url": "https://example.invalid/views/GoldenOrders/SalesMix"
+      },
+      {
+        "name": "Profit Grid",
+        "sheetType": "worksheet",
+        "url": "https://example.invalid/views/GoldenOrders/ProfitGrid"
+      },
+      {
+        "name": "Segment Shapes",
+        "sheetType": "worksheet",
+        "url": "https://example.invalid/views/GoldenOrders/SegmentShapes"
+      }
+    ],
+    "viewport": {
+      "width": 1000,
+      "height": 700
+    }
+  },
+  "provenance": {
+    "capturedAt": "2025-01-15T12:00:00Z",
+    "browser": {
+      "name": "synthetic",
+      "version": "0",
+      "userAgent": "synthetic"
+    },
+    "harnessVersion": "0",
+    "embeddingApi": "0"
+  },
+  "timings": {
+    "firstInteractiveMs": 0,
+    "loadAttempts": 1,
+    "totalMs": 0
+  },
+  "parameters": [
+    {
+      "name": "Breakdown",
+      "id": "[Parameters].[Parameter 1]",
+      "dataType": "string",
+      "current": {
+        "value": "Region",
+        "formatted": "Region"
+      },
+      "allowable": {
+        "type": "list",
+        "values": [
+          {
+            "value": "Region",
+            "formatted": "Region"
+          },
+          {
+            "value": "Segment",
+            "formatted": "Segment"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "default",
+      "steps": [],
+      "state": {
+        "activeSheet": "Overview",
+        "parameters": [
+          {
+            "name": "Breakdown",
+            "value": {
+              "value": "Region",
+              "formatted": "Region"
+            }
+          }
+        ],
+        "selections": [],
+        "filters": []
+      },
+      "sheets": [
+        {
+          "name": "Overview",
+          "sheetType": "dashboard",
+          "size": {
+            "behavior": "exactly",
+            "minSize": {
+              "width": 1000,
+              "height": 700
+            },
+            "maxSize": {
+              "width": 1000,
+              "height": 700
+            }
+          },
+          "objects": [
+            {
+              "id": 1,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 700
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 2,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 700
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 3,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 4,
+              "objectType": "image",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 100,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 5,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 100,
+                "y": 0
+              },
+              "size": {
+                "width": 900,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 6,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 1000,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 7,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 340,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 8,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 340,
+                "height": 140
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Totals"
+            },
+            {
+              "id": 9,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 224
+              },
+              "size": {
+                "width": 340,
+                "height": 476
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Sales by Region"
+            },
+            {
+              "id": 10,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 340,
+                "y": 84
+              },
+              "size": {
+                "width": 500,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Monthly Sales"
+            },
+            {
+              "id": 11,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 84
+              },
+              "size": {
+                "width": 160,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 12,
+              "objectType": "legend",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 84
+              },
+              "size": {
+                "width": 160,
+                "height": 210
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 13,
+              "objectType": "web-page",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 294
+              },
+              "size": {
+                "width": 160,
+                "height": 406
+              },
+              "floating": false,
+              "visible": true
+            }
+          ],
+          "worksheets": [
+            {
+              "name": "Totals",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 1,
+                "rows": [
+                  [
+                    {
+                      "value": 2297201.5,
+                      "formatted": "$2,297,202"
+                    },
+                    {
+                      "value": 286397.25,
+                      "formatted": "$286,397"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [],
+                "columnFields": [],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "text",
+                    "encodings": [
+                      {
+                        "channel": "text",
+                        "field": {
+                          "name": "SUM(Sales)",
+                          "fieldId": "[federated.golden].[sum:Sales:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "text",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Sales by Region",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 4,
+                "rows": [
+                  [
+                    {
+                      "value": "Central",
+                      "formatted": "Central"
+                    },
+                    {
+                      "value": 501240.25,
+                      "formatted": "$501,240"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 678781.5,
+                      "formatted": "$678,782"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "South",
+                      "formatted": "South"
+                    },
+                    {
+                      "value": 391721.75,
+                      "formatted": "$391,722"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 725458,
+                      "formatted": "$725,458"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Monthly Sales",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "dataType": "date"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 18,
+                "rows": [
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 52000,
+                      "formatted": "$52,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 33700,
+                      "formatted": "$33,700"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 18900,
+                      "formatted": "$18,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 57900,
+                      "formatted": "$57,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 33600,
+                      "formatted": "$33,600"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 22200,
+                      "formatted": "$22,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 63800,
+                      "formatted": "$63,800"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 38000,
+                      "formatted": "$38,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 21000,
+                      "formatted": "$21,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 65200,
+                      "formatted": "$65,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 42400,
+                      "formatted": "$42,400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 24300,
+                      "formatted": "$24,300"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 71100,
+                      "formatted": "$71,100"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 42300,
+                      "formatted": "$42,300"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 27600,
+                      "formatted": "$27,600"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 72500,
+                      "formatted": "$72,500"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 46700,
+                      "formatted": "$46,700"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 26400,
+                      "formatted": "$26,400"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "aggregation": "month-trunc",
+                    "role": "dimension",
+                    "columnType": "continuous",
+                    "dataType": "date"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "line",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Segment",
+                          "fieldId": "[federated.golden].[none:Segment:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Details",
+          "sheetType": "dashboard",
+          "size": {
+            "behavior": "exactly",
+            "minSize": {
+              "width": 600,
+              "height": 400
+            },
+            "maxSize": {
+              "width": 600,
+              "height": 400
+            }
+          },
+          "objects": [
+            {
+              "id": 1,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 600,
+                "height": 400
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 2,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 600,
+                "height": 400
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 3,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 12,
+                "y": 344
+              },
+              "size": {
+                "width": 180,
+                "height": 40
+              },
+              "floating": true,
+              "visible": true
+            },
+            {
+              "id": 4,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 468,
+                "y": 8
+              },
+              "size": {
+                "width": 120,
+                "height": 40
+              },
+              "floating": true,
+              "visible": true
+            },
+            {
+              "id": 5,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 120,
+                "y": 80
+              },
+              "size": {
+                "width": 360,
+                "height": 240
+              },
+              "floating": true,
+              "visible": false
+            },
+            {
+              "id": 6,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 120,
+                "y": 80
+              },
+              "size": {
+                "width": 360,
+                "height": 240
+              },
+              "floating": false,
+              "visible": false
+            },
+            {
+              "id": 7,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 216,
+                "y": 200
+              },
+              "size": {
+                "width": 360,
+                "height": 136
+              },
+              "floating": true,
+              "visible": true,
+              "worksheet": "Segment Summary"
+            },
+            {
+              "id": 8,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 12,
+                "y": 56
+              },
+              "size": {
+                "width": 192,
+                "height": 272
+              },
+              "floating": true,
+              "visible": true,
+              "worksheet": "Sales by Breakdown"
+            }
+          ],
+          "worksheets": [
+            {
+              "name": "Segment Summary",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 6,
+                "rows": [
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 1161401.25,
+                      "formatted": "$1,161,401"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 134119.25,
+                      "formatted": "$134,119"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 706146.5,
+                      "formatted": "$706,147"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 91979,
+                      "formatted": "$91,979"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 429653.75,
+                      "formatted": "$429,654"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 60299,
+                      "formatted": "$60,299"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "aggregation": "count",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "text",
+                    "encodings": [
+                      {
+                        "channel": "label",
+                        "field": {
+                          "name": "Measure Values",
+                          "fieldId": "[federated.golden].[Multiple Values]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Sales by Breakdown",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Breakdown Field",
+                    "fieldId": "[federated.golden].[none:Calc_Breakdown:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 4,
+                "rows": [
+                  [
+                    {
+                      "value": "Central",
+                      "formatted": "Central"
+                    },
+                    {
+                      "value": 501240.25,
+                      "formatted": "$501,240"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 678781.5,
+                      "formatted": "$678,782"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "South",
+                      "formatted": "South"
+                    },
+                    {
+                      "value": 391721.75,
+                      "formatted": "$391,722"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 725458,
+                      "formatted": "$725,458"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Breakdown Field",
+                    "fieldId": "[federated.golden].[none:Calc_Breakdown:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Sales Mix",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Sales Mix",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "dataType": "date"
+                  },
+                  {
+                    "fieldName": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "AVG(Sales)",
+                    "fieldId": "[federated.golden].[avg:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 21,
+                "rows": [
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 41200,
+                      "formatted": "$41,200"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5300,
+                      "formatted": "$5,300"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 37900,
+                      "formatted": "$37,900"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4100,
+                      "formatted": "$4,100"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 412.5,
+                      "formatted": "$412"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 388.0,
+                      "formatted": "$388"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 2100,
+                      "formatted": "$2,100"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": -150,
+                      "formatted": "-$150"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 96.0,
+                      "formatted": "$96"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 43000,
+                      "formatted": "$43,000"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5550,
+                      "formatted": "$5,550"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 39700,
+                      "formatted": "$39,700"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4350,
+                      "formatted": "$4,350"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 424.5,
+                      "formatted": "$424"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 400.0,
+                      "formatted": "$400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 44800,
+                      "formatted": "$44,800"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5800,
+                      "formatted": "$5,800"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 41500,
+                      "formatted": "$41,500"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4600,
+                      "formatted": "$4,600"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 436.5,
+                      "formatted": "$436"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 412.0,
+                      "formatted": "$412"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  },
+                  {
+                    "name": "AVG(Sales)",
+                    "fieldId": "[federated.golden].[avg:Sales:qk]",
+                    "aggregation": "avg",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "aggregation": "month-trunc",
+                    "role": "dimension",
+                    "columnType": "continuous",
+                    "dataType": "date"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "line",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Region",
+                          "fieldId": "[federated.golden].[none:Region:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      },
+                      {
+                        "channel": "detail",
+                        "field": {
+                          "name": "Measure Names",
+                          "fieldId": "[federated.golden].[:Measure Names]",
+                          "aggregation": "count",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "primitiveType": "circle",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Segment",
+                          "fieldId": "[federated.golden].[none:Segment:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Profit Grid",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Profit Grid",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "YEAR(Order Date)",
+                    "fieldId": "[federated.golden].[yr:Order Date:ok]",
+                    "dataType": "integer"
+                  },
+                  {
+                    "fieldName": "QUARTER(Order Date)",
+                    "fieldId": "[federated.golden].[qr:Order Date:ok]",
+                    "dataType": "integer"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 0,
+                "rows": []
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "YEAR(Order Date)",
+                    "fieldId": "[federated.golden].[yr:Order Date:ok]",
+                    "aggregation": "year",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "integer"
+                  },
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  },
+                  {
+                    "name": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "QUARTER(Order Date)",
+                    "fieldId": "[federated.golden].[qr:Order Date:ok]",
+                    "aggregation": "quarter",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "integer"
+                  },
+                  {
+                    "name": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Segment Shapes",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Segment Shapes",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 6,
+                "rows": [
+                  [
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 48200,
+                      "formatted": "$48,200"
+                    },
+                    {
+                      "value": 6100,
+                      "formatted": "$6,100"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 41900,
+                      "formatted": "$41,900"
+                    },
+                    {
+                      "value": 5200,
+                      "formatted": "$5,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 30500,
+                      "formatted": "$30,500"
+                    },
+                    {
+                      "value": 3400,
+                      "formatted": "$3,400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 27300,
+                      "formatted": "$27,300"
+                    },
+                    {
+                      "value": 2900,
+                      "formatted": "$2,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 16800,
+                      "formatted": "$16,800"
+                    },
+                    {
+                      "value": 1900,
+                      "formatted": "$1,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 14100,
+                      "formatted": "$14,100"
+                    },
+                    {
+                      "value": 1500,
+                      "formatted": "$1,500"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "shape",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "size",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "shape",
+                        "field": {
+                          "name": "Region",
+                          "fieldId": "[federated.golden].[none:Region:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Packing Card",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Packing Card",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 1,
+                "rows": [
+                  [
+                    {
+                      "value": 2297201.5,
+                      "formatted": "$2,297,202"
+                    },
+                    {
+                      "value": 286397.25,
+                      "formatted": "$286,397"
+                    }
+                  ]
+                ]
+              },
+              "timings": {
+                "readMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        }
+      ],
+      "timings": {
+        "stepsMs": [],
+        "totalMs": 0
+      }
+    },
+    {
+      "id": "breakdown-segment",
+      "steps": [
+        {
+          "op": "setParameter",
+          "name": "Breakdown",
+          "value": "Segment"
+        }
+      ],
+      "state": {
+        "activeSheet": "Overview",
+        "parameters": [
+          {
+            "name": "Breakdown",
+            "value": {
+              "value": "Segment",
+              "formatted": "Segment"
+            }
+          }
+        ],
+        "selections": [],
+        "filters": []
+      },
+      "sheets": [
+        {
+          "name": "Overview",
+          "sheetType": "dashboard",
+          "size": {
+            "behavior": "exactly",
+            "minSize": {
+              "width": 1000,
+              "height": 700
+            },
+            "maxSize": {
+              "width": 1000,
+              "height": 700
+            }
+          },
+          "objects": [
+            {
+              "id": 1,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 700
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 2,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 700
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 3,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 1000,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 4,
+              "objectType": "image",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 100,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 5,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 100,
+                "y": 0
+              },
+              "size": {
+                "width": 900,
+                "height": 84
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 6,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 1000,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 7,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 340,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 8,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 84
+              },
+              "size": {
+                "width": 340,
+                "height": 140
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Totals"
+            },
+            {
+              "id": 9,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 224
+              },
+              "size": {
+                "width": 340,
+                "height": 476
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Sales by Region"
+            },
+            {
+              "id": 10,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 340,
+                "y": 84
+              },
+              "size": {
+                "width": 500,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true,
+              "worksheet": "Monthly Sales"
+            },
+            {
+              "id": 11,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 84
+              },
+              "size": {
+                "width": 160,
+                "height": 616
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 12,
+              "objectType": "legend",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 84
+              },
+              "size": {
+                "width": 160,
+                "height": 210
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 13,
+              "objectType": "web-page",
+              "name": "",
+              "position": {
+                "x": 840,
+                "y": 294
+              },
+              "size": {
+                "width": 160,
+                "height": 406
+              },
+              "floating": false,
+              "visible": true
+            }
+          ],
+          "worksheets": [
+            {
+              "name": "Totals",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 1,
+                "rows": [
+                  [
+                    {
+                      "value": 2297201.5,
+                      "formatted": "$2,297,202"
+                    },
+                    {
+                      "value": 286397.25,
+                      "formatted": "$286,397"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [],
+                "columnFields": [],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "text",
+                    "encodings": [
+                      {
+                        "channel": "text",
+                        "field": {
+                          "name": "SUM(Sales)",
+                          "fieldId": "[federated.golden].[sum:Sales:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "text",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Sales by Region",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 4,
+                "rows": [
+                  [
+                    {
+                      "value": "Central",
+                      "formatted": "Central"
+                    },
+                    {
+                      "value": 501240.25,
+                      "formatted": "$501,240"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 678781.5,
+                      "formatted": "$678,782"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "South",
+                      "formatted": "South"
+                    },
+                    {
+                      "value": 391721.75,
+                      "formatted": "$391,722"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 725458,
+                      "formatted": "$725,458"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Monthly Sales",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "dataType": "date"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 18,
+                "rows": [
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 52000,
+                      "formatted": "$52,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 33700,
+                      "formatted": "$33,700"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 18900,
+                      "formatted": "$18,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 57900,
+                      "formatted": "$57,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 33600,
+                      "formatted": "$33,600"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 22200,
+                      "formatted": "$22,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 63800,
+                      "formatted": "$63,800"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 38000,
+                      "formatted": "$38,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 21000,
+                      "formatted": "$21,000"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 65200,
+                      "formatted": "$65,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 42400,
+                      "formatted": "$42,400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-04-01"
+                      },
+                      "formatted": "April 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 24300,
+                      "formatted": "$24,300"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 71100,
+                      "formatted": "$71,100"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 42300,
+                      "formatted": "$42,300"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-05-01"
+                      },
+                      "formatted": "May 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 27600,
+                      "formatted": "$27,600"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 72500,
+                      "formatted": "$72,500"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 46700,
+                      "formatted": "$46,700"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-06-01"
+                      },
+                      "formatted": "June 2024"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 26400,
+                      "formatted": "$26,400"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "aggregation": "month-trunc",
+                    "role": "dimension",
+                    "columnType": "continuous",
+                    "dataType": "date"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "line",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Segment",
+                          "fieldId": "[federated.golden].[none:Segment:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Details",
+          "sheetType": "dashboard",
+          "size": {
+            "behavior": "exactly",
+            "minSize": {
+              "width": 600,
+              "height": 400
+            },
+            "maxSize": {
+              "width": 600,
+              "height": 400
+            }
+          },
+          "objects": [
+            {
+              "id": 1,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 600,
+                "height": 400
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 2,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "size": {
+                "width": 600,
+                "height": 400
+              },
+              "floating": false,
+              "visible": true
+            },
+            {
+              "id": 3,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 12,
+                "y": 344
+              },
+              "size": {
+                "width": 180,
+                "height": 40
+              },
+              "floating": true,
+              "visible": true
+            },
+            {
+              "id": 4,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 468,
+                "y": 8
+              },
+              "size": {
+                "width": 120,
+                "height": 40
+              },
+              "floating": true,
+              "visible": true
+            },
+            {
+              "id": 5,
+              "objectType": "blank",
+              "name": "",
+              "position": {
+                "x": 120,
+                "y": 80
+              },
+              "size": {
+                "width": 360,
+                "height": 240
+              },
+              "floating": true,
+              "visible": false
+            },
+            {
+              "id": 6,
+              "objectType": "text",
+              "name": "",
+              "position": {
+                "x": 120,
+                "y": 80
+              },
+              "size": {
+                "width": 360,
+                "height": 240
+              },
+              "floating": false,
+              "visible": false
+            },
+            {
+              "id": 7,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 216,
+                "y": 200
+              },
+              "size": {
+                "width": 360,
+                "height": 136
+              },
+              "floating": true,
+              "visible": true,
+              "worksheet": "Segment Summary"
+            },
+            {
+              "id": 8,
+              "objectType": "worksheet",
+              "name": "",
+              "position": {
+                "x": 12,
+                "y": 56
+              },
+              "size": {
+                "width": 192,
+                "height": 272
+              },
+              "floating": true,
+              "visible": true,
+              "worksheet": "Sales by Breakdown"
+            }
+          ],
+          "worksheets": [
+            {
+              "name": "Segment Summary",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 6,
+                "rows": [
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 1161401.25,
+                      "formatted": "$1,161,401"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 134119.25,
+                      "formatted": "$134,119"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 706146.5,
+                      "formatted": "$706,147"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 91979,
+                      "formatted": "$91,979"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 429653.75,
+                      "formatted": "$429,654"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 60299,
+                      "formatted": "$60,299"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "aggregation": "count",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "text",
+                    "encodings": [
+                      {
+                        "channel": "label",
+                        "field": {
+                          "name": "Measure Values",
+                          "fieldId": "[federated.golden].[Multiple Values]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            },
+            {
+              "name": "Sales by Breakdown",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Breakdown Field",
+                    "fieldId": "[federated.golden].[none:Calc_Breakdown:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 3,
+                "rows": [
+                  [
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": 1161401.25,
+                      "formatted": "$1,161,401"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Corporate",
+                      "formatted": "Business"
+                    },
+                    {
+                      "value": 706146.5,
+                      "formatted": "$706,147"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": 429653.75,
+                      "formatted": "$429,654"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Breakdown Field",
+                    "fieldId": "[federated.golden].[none:Calc_Breakdown:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Sales Mix",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Sales Mix",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "dataType": "date"
+                  },
+                  {
+                    "fieldName": "Measure Names",
+                    "fieldId": "[federated.golden].[:Measure Names]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "AVG(Sales)",
+                    "fieldId": "[federated.golden].[avg:Sales:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 21,
+                "rows": [
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 41200,
+                      "formatted": "$41,200"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5300,
+                      "formatted": "$5,300"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 37900,
+                      "formatted": "$37,900"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4100,
+                      "formatted": "$4,100"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 412.5,
+                      "formatted": "$412"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 388.0,
+                      "formatted": "$388"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 2100,
+                      "formatted": "$2,100"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": -150,
+                      "formatted": "-$150"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-01-01"
+                      },
+                      "formatted": "January 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 96.0,
+                      "formatted": "$96"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 43000,
+                      "formatted": "$43,000"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5550,
+                      "formatted": "$5,550"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 39700,
+                      "formatted": "$39,700"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4350,
+                      "formatted": "$4,350"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 424.5,
+                      "formatted": "$424"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-02-01"
+                      },
+                      "formatted": "February 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 400.0,
+                      "formatted": "$400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 44800,
+                      "formatted": "$44,800"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 5800,
+                      "formatted": "$5,800"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Sales:qk]",
+                      "formatted": "Sales"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 41500,
+                      "formatted": "$41,500"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[sum:Profit:qk]",
+                      "formatted": "Profit"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 4600,
+                      "formatted": "$4,600"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 436.5,
+                      "formatted": "$436"
+                    }
+                  ],
+                  [
+                    {
+                      "value": {
+                        "date": "2024-03-01"
+                      },
+                      "formatted": "March 2024"
+                    },
+                    {
+                      "value": "[federated.golden].[avg:Sales:qk]",
+                      "formatted": "AVG(Sales)"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": null,
+                      "formatted": "Null"
+                    },
+                    {
+                      "value": 412.0,
+                      "formatted": "$412"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Measure Values",
+                    "fieldId": "[federated.golden].[Multiple Values]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  },
+                  {
+                    "name": "AVG(Sales)",
+                    "fieldId": "[federated.golden].[avg:Sales:qk]",
+                    "aggregation": "avg",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "MONTH(Order Date)",
+                    "fieldId": "[federated.golden].[tmn:Order Date:qk]",
+                    "aggregation": "month-trunc",
+                    "role": "dimension",
+                    "columnType": "continuous",
+                    "dataType": "date"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "line",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Region",
+                          "fieldId": "[federated.golden].[none:Region:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      },
+                      {
+                        "channel": "detail",
+                        "field": {
+                          "name": "Measure Names",
+                          "fieldId": "[federated.golden].[:Measure Names]",
+                          "aggregation": "count",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "primitiveType": "circle",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "Segment",
+                          "fieldId": "[federated.golden].[none:Segment:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Profit Grid",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Profit Grid",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "YEAR(Order Date)",
+                    "fieldId": "[federated.golden].[yr:Order Date:ok]",
+                    "dataType": "integer"
+                  },
+                  {
+                    "fieldName": "QUARTER(Order Date)",
+                    "fieldId": "[federated.golden].[qr:Order Date:ok]",
+                    "dataType": "integer"
+                  },
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 0,
+                "rows": []
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "YEAR(Order Date)",
+                    "fieldId": "[federated.golden].[yr:Order Date:ok]",
+                    "aggregation": "year",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "integer"
+                  },
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  },
+                  {
+                    "name": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "QUARTER(Order Date)",
+                    "fieldId": "[federated.golden].[qr:Order Date:ok]",
+                    "aggregation": "quarter",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "integer"
+                  },
+                  {
+                    "name": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "bar",
+                    "encodings": []
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Segment Shapes",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Segment Shapes",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "Region",
+                    "fieldId": "[federated.golden].[none:Region:nk]",
+                    "dataType": "string"
+                  },
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 6,
+                "rows": [
+                  [
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 48200,
+                      "formatted": "$48,200"
+                    },
+                    {
+                      "value": 6100,
+                      "formatted": "$6,100"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Consumer",
+                      "formatted": "Consumer"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 41900,
+                      "formatted": "$41,900"
+                    },
+                    {
+                      "value": 5200,
+                      "formatted": "$5,200"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 30500,
+                      "formatted": "$30,500"
+                    },
+                    {
+                      "value": 3400,
+                      "formatted": "$3,400"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Corporate",
+                      "formatted": "Corporate"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 27300,
+                      "formatted": "$27,300"
+                    },
+                    {
+                      "value": 2900,
+                      "formatted": "$2,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": "East",
+                      "formatted": "East"
+                    },
+                    {
+                      "value": 16800,
+                      "formatted": "$16,800"
+                    },
+                    {
+                      "value": 1900,
+                      "formatted": "$1,900"
+                    }
+                  ],
+                  [
+                    {
+                      "value": "Home Office",
+                      "formatted": "Home Office"
+                    },
+                    {
+                      "value": "West",
+                      "formatted": "West"
+                    },
+                    {
+                      "value": 14100,
+                      "formatted": "$14,100"
+                    },
+                    {
+                      "value": 1500,
+                      "formatted": "$1,500"
+                    }
+                  ]
+                ]
+              },
+              "visualSpecification": {
+                "status": "captured",
+                "rowFields": [
+                  {
+                    "name": "Segment",
+                    "fieldId": "[federated.golden].[none:Segment:nk]",
+                    "aggregation": "none",
+                    "role": "dimension",
+                    "columnType": "discrete",
+                    "dataType": "string"
+                  }
+                ],
+                "columnFields": [
+                  {
+                    "name": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "aggregation": "sum",
+                    "role": "measure",
+                    "columnType": "continuous",
+                    "dataType": "float"
+                  }
+                ],
+                "activeMarksIndex": 0,
+                "marks": [
+                  {
+                    "primitiveType": "shape",
+                    "encodings": [
+                      {
+                        "channel": "color",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "size",
+                        "field": {
+                          "name": "SUM(Profit)",
+                          "fieldId": "[federated.golden].[sum:Profit:qk]",
+                          "aggregation": "sum",
+                          "role": "measure",
+                          "columnType": "continuous",
+                          "dataType": "float"
+                        }
+                      },
+                      {
+                        "channel": "shape",
+                        "field": {
+                          "name": "Region",
+                          "fieldId": "[federated.golden].[none:Region:nk]",
+                          "aggregation": "none",
+                          "role": "dimension",
+                          "columnType": "discrete",
+                          "dataType": "string"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timings": {
+                "readMs": 0,
+                "visualSpecMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        },
+        {
+          "name": "Packing Card",
+          "sheetType": "worksheet",
+          "worksheets": [
+            {
+              "name": "Packing Card",
+              "data": {
+                "status": "captured",
+                "columns": [
+                  {
+                    "fieldName": "SUM(Sales)",
+                    "fieldId": "[federated.golden].[sum:Sales:qk]",
+                    "dataType": "float"
+                  },
+                  {
+                    "fieldName": "SUM(Profit)",
+                    "fieldId": "[federated.golden].[sum:Profit:qk]",
+                    "dataType": "float"
+                  }
+                ],
+                "rowCount": 1,
+                "rows": [
+                  [
+                    {
+                      "value": 2297201.5,
+                      "formatted": "$2,297,202"
+                    },
+                    {
+                      "value": 286397.25,
+                      "formatted": "$286,397"
+                    }
+                  ]
+                ]
+              },
+              "timings": {
+                "readMs": 0
+              }
+            }
+          ],
+          "timings": {}
+        }
+      ],
+      "timings": {
+        "resetMs": 0,
+        "stepsMs": [
+          0
+        ],
+        "totalMs": 0
+      }
+    }
+  ]
+}

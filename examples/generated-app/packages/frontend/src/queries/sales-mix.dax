@@ -1,0 +1,81 @@
+DEFINE
+    MEASURE 'Orders'[AVG(Sales)] =
+        AVERAGE('Orders'[Sales])
+    MEASURE 'Orders'[SUM(Profit)] =
+        SUM('Orders'[Profit])
+    MEASURE 'Orders'[SUM(Sales)] =
+        SUM('Orders'[Sales])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Orders'[Order Date (Start of Month)],
+            'Orders'[Region],
+            "@rows", COUNTROWS('Orders'),
+            "@m2", [SUM(Profit)],
+            "@m3", [SUM(Sales)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Orders'[Order Date (Start of Month)],
+            'Orders'[Segment],
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [AVG(Sales)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Orders'[Order Date (Start of Month)],
+                "@g2", 'Orders'[Region],
+                "@g3", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Orders'[Order Date (Start of Month)],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@g3", 'Orders'[Segment],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {1}),
+            "Order Date (Start of Month)", [@g1],
+            "Region", [@g2],
+            "Segment", [@g3],
+            "AVG(Sales)", [@m1],
+            "Measure Names", "[federated.golden].[sum:Sales:qk]",
+            "Measure Values", [@m3],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {1}),
+            "Order Date (Start of Month)", [@g1],
+            "Region", [@g2],
+            "Segment", [@g3],
+            "AVG(Sales)", [@m1],
+            "Measure Names", "[federated.golden].[sum:Profit:qk]",
+            "Measure Values", [@m2],
+            "@grain", [@grain]
+        ),
+        SELECTCOLUMNS(
+            FILTER(__result, [@grain] IN {2}),
+            "Order Date (Start of Month)", [@g1],
+            "Region", [@g2],
+            "Segment", [@g3],
+            "AVG(Sales)", [@m1],
+            "Measure Names", CONVERT(BLANK(), STRING),
+            "Measure Values", CONVERT(BLANK(), DOUBLE),
+            "@grain", [@grain]
+        )
+    )
+ORDER BY [@grain], [Order Date (Start of Month)], [Region], [Segment], [Measure Names]

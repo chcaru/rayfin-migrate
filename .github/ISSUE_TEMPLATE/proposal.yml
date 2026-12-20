@@ -1,0 +1,39 @@
+name: A proposal
+description: A change to the tool, its rules or its documents, proposed before the work starts.
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A change to what the tool emits is accepted on evidence of what the source does (`CONTRIBUTING.md`); for the Tableau source, of what Tableau does. Say what would show it. To propose a new source, use the "A new source" form instead. **Do not paste content from a workbook or from any other file of a source.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: The change, and the backlog item it addresses if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: frees
+    attributes:
+      label: What it would free, and what it could lose
+      description: Counts if you have them (a census, the samples), and what could stop being right.
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: The evidence it needs
+      description: The source's own output for a case with that shape (for Tableau, a capture of a worksheet), a measurement over many public files (the census), or a file made for the purpose.
+    validations:
+      required: false
+  - type: dropdown
+    id: doing
+    attributes:
+      label: Will you do the work?
+      options:
+        - "Yes"
+        - "With help"
+        - "No: I am proposing it for someone else"
+    validations:
+      required: true

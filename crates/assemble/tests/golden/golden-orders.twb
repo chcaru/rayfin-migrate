@@ -1,0 +1,618 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook for the assembler's golden example (examples/generated-app). Every name and value is invented. -->
+<workbook locale='en_US' original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Breakdown' datatype='string' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Region&quot;'>
+        <calculation class='tableau' formula='&quot;Region&quot;' />
+        <members>
+          <member value='&quot;Region&quot;' />
+          <member value='&quot;Segment&quot;' />
+        </members>
+      </column>
+      <column caption='As Of' datatype='date' name='[Parameter 2]' param-domain-type='any' role='measure' type='quantitative' value='#2026-02-19#'>
+        <calculation class='tableau' formula='#2026-02-19#' />
+      </column>
+    </datasource>
+    <datasource caption='Orders' inline='true' name='federated.golden' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.golden' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal'>
+        <aliases>
+          <alias key='&quot;Corporate&quot;' value='Business' />
+        </aliases>
+      </column>
+      <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+      <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+      <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Breakdown Field' datatype='string' name='[Calc_Breakdown]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='CASE [Parameters].[Parameter 1] WHEN &quot;Region&quot; THEN [Region] ELSE [Segment] END' />
+      </column>
+      <column caption='Ordered To Date' datatype='boolean' name='[Calc_ToDate]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Order Date] &lt;= TODAY()' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/orders.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Region</remote-name>
+              <local-name>[Region]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Segment</remote-name>
+              <local-name>[Segment]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sales</remote-name>
+              <local-name>[Sales]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Profit</remote-name>
+              <local-name>[Profit]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Order Date</remote-name>
+              <local-name>[Order Date]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <actions>
+    <action caption='Filter Totals by Region' name='[Action1_Region]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales by Region' />
+      <command command='tsc:tsl-filter'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Totals' />
+      </command>
+    </action>
+  </actions>
+  <worksheets>
+    <worksheet name='Totals'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.golden].[sum:Sales:qk]' />
+              <text column='[federated.golden].[sum:Profit:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000011}' />
+    </worksheet>
+    <worksheet name='Sales by Region'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='refline'>
+            <format attr='stroke-color' id='refline0' value='#555555' />
+            <format attr='stroke-size' id='refline0' value='2' />
+            <format attr='line-pattern-only' id='refline0' value='dotted' />
+          </style-rule>
+          <style-rule element='refband'>
+            <format attr='fill-color' id='refline1' value='#e6e6e6' />
+            <format attr='stroke-color' id='refline1' value='#898989' />
+            <format attr='stroke-size' id='refline1' value='1' />
+            <format attr='line-pattern-only' id='refline1' value='dashed' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <mark class='Bar' />
+            <reference-line axis-column='[federated.golden].[sum:Sales:qk]' formula='average' id='refline0' label-type='none' scope='per-table' tooltip-type='none' value-column='[federated.golden].[sum:Sales:qk]' z-order='1' />
+            <reference-line axis-column='[federated.golden].[sum:Sales:qk]' formula='min' id='refline1' label-type='none' paired-id='refline2' scope='per-table' tooltip-type='none' value-column='[federated.golden].[sum:Sales:qk]' z-order='2' />
+            <reference-line axis-column='[federated.golden].[sum:Sales:qk]' formula='max' id='refline2' label-type='none' paired-id='refline1' scope='per-table' tooltip-type='none' value-column='[federated.golden].[sum:Sales:qk]' z-order='3' />
+          </pane>
+        </panes>
+        <rows>[federated.golden].[none:Region:nk]</rows>
+        <cols>[federated.golden].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000012}' />
+    </worksheet>
+    <worksheet name='Monthly Sales'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.golden].[none:Segment:nk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run bold='true' fontcolor='#1f3a5f'>&lt;[federated.golden].[none:Segment:nk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Month: </run>
+                <run>&lt;[federated.golden].[tmn:Order Date:qk]&gt;</run>
+                <run>Æ&#10;</run>
+                <run fontcolor='#787878'>Sales: </run>
+                <run bold='true'>&lt;[federated.golden].[sum:Sales:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+          </pane>
+        </panes>
+        <rows>[federated.golden].[sum:Sales:qk]</rows>
+        <cols>[federated.golden].[tmn:Order Date:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000013}' />
+    </worksheet>
+    <worksheet name='Segment Summary'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+            <column caption='Ordered To Date' datatype='boolean' name='[Calc_ToDate]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='[Order Date] &lt;= TODAY()' />
+            </column>
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Calc_ToDate]' derivation='None' name='[none:Calc_ToDate:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.golden].[:Measure Names]'>
+            <groupfilter function='union' user:op='manual'>
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.golden].[sum:Sales:qk]&quot;' />
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.golden].[sum:Profit:qk]&quot;' />
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.golden].[none:Calc_ToDate:nk]'>
+            <groupfilter function='member' level='[none:Calc_ToDate:nk]' member='true' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.golden].[:Measure Names]</column>
+            <column>[federated.golden].[none:Calc_ToDate:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+            <encodings>
+              <text column='[federated.golden].[Multiple Values]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.golden].[none:Segment:nk]</rows>
+        <cols>[federated.golden].[:Measure Names]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000014}' />
+    </worksheet>
+    <worksheet name='Sales by Breakdown'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Breakdown' datatype='string' name='[Parameter 1]' param-domain-type='list' role='measure' type='nominal' value='&quot;Region&quot;'>
+              <calculation class='tableau' formula='&quot;Region&quot;' />
+              <members>
+                <member value='&quot;Region&quot;' />
+                <member value='&quot;Segment&quot;' />
+              </members>
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Breakdown Field' datatype='string' name='[Calc_Breakdown]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='CASE [Parameters].[Parameter 1] WHEN &quot;Region&quot; THEN [Region] ELSE [Segment] END' />
+            </column>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column-instance column='[Calc_Breakdown]' derivation='None' name='[none:Calc_Breakdown:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.golden].[none:Calc_Breakdown:nk]</rows>
+        <cols>[federated.golden].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000015}' />
+    </worksheet>
+    <worksheet name='Sales Mix'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Avg' name='[avg:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.golden].[:Measure Names]'>
+            <groupfilter function='union' user:op='manual'>
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.golden].[sum:Sales:qk]&quot;' />
+              <groupfilter function='member' level='[:Measure Names]' member='&quot;[federated.golden].[sum:Profit:qk]&quot;' />
+            </groupfilter>
+          </filter>
+          <slices>
+            <column>[federated.golden].[:Measure Names]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='0' field='[federated.golden].[avg:Sales:qk]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.golden].[Multiple Values]'>
+            <mark class='Line' />
+            <encodings>
+              <color column='[federated.golden].[none:Region:nk]' />
+              <lod column='[federated.golden].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.golden].[avg:Sales:qk]'>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.golden].[none:Segment:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.golden].[Multiple Values] + [federated.golden].[avg:Sales:qk])</rows>
+        <cols>[federated.golden].[tmn:Order Date:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000016}' />
+    </worksheet>
+    <worksheet name='Profit Grid'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Order Date]' derivation='Year' name='[yr:Order Date:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Order Date]' derivation='Quarter' name='[qr:Order Date:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.golden].[none:Region:nk]'>
+            <groupfilter function='member' level='[none:Region:nk]' member='&quot;Nowhere&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <slices>
+            <column>[federated.golden].[none:Region:nk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>([federated.golden].[yr:Order Date:ok] / ([federated.golden].[none:Segment:nk] / [federated.golden].[none:Region:nk]))</rows>
+        <cols>([federated.golden].[qr:Order Date:ok] / [federated.golden].[sum:Profit:qk])</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000017}' />
+    </worksheet>
+    <worksheet name='Segment Shapes'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column caption='Segment' datatype='string' name='[Segment]' role='dimension' type='nominal' />
+            <column aggregation='Sum' caption='Sales' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' caption='Profit' datatype='real' default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0' name='[Profit]' role='measure' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Segment]' derivation='None' name='[none:Segment:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Shape' />
+            <encodings>
+              <color column='[federated.golden].[sum:Profit:qk]' />
+              <size column='[federated.golden].[sum:Profit:qk]' />
+              <shape column='[federated.golden].[none:Region:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.golden].[none:Segment:nk]</rows>
+        <cols>[federated.golden].[sum:Sales:qk]</cols>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000018}' />
+    </worksheet>
+    <worksheet name='Packing Card'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.golden' />
+          </datasources>
+          <datasource-dependencies datasource='federated.golden'>
+            <column aggregation='Sum' caption='Sales' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column aggregation='Sum' caption='Profit' datatype='real' name='[Profit]' role='measure' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='datalabel'>
+            <format attr='font-size' value='11' />
+            <format attr='font-family' value='Verdana' />
+            <format attr='font-weight' value='bold' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.golden].[sum:Sales:qk]' />
+              <text column='[federated.golden].[sum:Profit:qk]' />
+            </encodings>
+            <customized-label>
+              <formatted-text>
+                <run bold='false' fontcolor='#287758'>&lt;[federated.golden].[sum:Sales:qk]&gt;</run>
+                <run bold='true' fontsize='18' fontcolor='#a6304f'>&#10;&lt;[federated.golden].[sum:Profit:qk]&gt;</run>
+              </formatted-text>
+            </customized-label>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000001101}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Overview'>
+      <style />
+      <size maxheight='700' maxwidth='1000' minheight='700' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' param='vert' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone h='12000' id='3' param='horz' type-v2='layout-flow' w='100000' x='0' y='0'>
+              <zone h='12000' id='4' param='Image/logo.svg' type-v2='bitmap' w='10000' x='0' y='0' />
+              <zone h='12000' id='5' type-v2='text' w='90000' x='10000' y='0'>
+                <formatted-text>
+                  <run bold='true' fontcolor='#1f3a5f' fontsize='18'>Orders overview</run>
+                  <run>Æ&#10;</run>
+                  <run fontcolor='#5b6b7b'>Sales and profit by region, segment and month. All figures are invented.</run>
+                </formatted-text>
+                <zone-style>
+                  <format attr='margin' value='8' />
+                </zone-style>
+              </zone>
+            </zone>
+            <zone h='88000' id='6' param='horz' type-v2='layout-flow' w='100000' x='0' y='12000'>
+              <zone h='88000' id='7' param='vert' type-v2='layout-flow' w='34000' x='0' y='12000'>
+                <zone h='20000' id='8' name='Totals' show-title='false' w='34000' x='0' y='12000' />
+                <zone h='68000' id='9' name='Sales by Region' show-title='false' w='34000' x='0' y='32000' />
+              </zone>
+              <zone h='88000' id='10' name='Monthly Sales' show-title='false' w='50000' x='34000' y='12000' />
+              <zone h='88000' id='11' param='vert' type-v2='layout-flow' w='16000' x='84000' y='12000'>
+                <zone h='30000' id='12' name='Monthly Sales' param='[federated.golden].[none:Segment:nk]' type-v2='color' w='16000' x='84000' y='12000' />
+                <zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />
+              </zone>
+            </zone>
+          </zone>
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000021}' />
+    </dashboard>
+    <dashboard name='Details'>
+      <style />
+      <size maxheight='400' maxwidth='600' minheight='400' minwidth='600' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' type-v2='text' w='100000' x='0' y='0'>
+            <formatted-text>
+              <run bold='true' fontcolor='#1f3a5f' fontsize='14'>About these figures</run>
+              <run>Æ&#10;</run>
+              <run>As of &lt;[Parameters].[Parameter 2]&gt;</run>
+            </formatted-text>
+            <zone-style>
+              <format attr='margin' value='8' />
+            </zone-style>
+          </zone>
+        </zone>
+        <zone h='10000' id='3' type-v2='dashboard-object' w='30000' x='2000' y='86000'>
+          <button action='tabdoc:goto-sheet window-id=&quot;{00000000-0000-0000-0000-000000000034}&quot;' button-type='text'>
+            <button-visual-state>
+              <caption>Back to the overview</caption>
+              <tooltip-text>Open the overview</tooltip-text>
+              <button-caption-font-style bold='true' fontcolor='#1f3a5f' fontsize='12' />
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='10000' id='4' type-v2='dashboard-object' w='20000' x='78000' y='2000'>
+          <button action='' active-visual-state-index='1' button-type='text'>
+            <toggle-action>tabdoc:toggle-button-click-action window-id=&quot;{00000000-0000-0000-0000-000000000035}&quot; zone-id=&quot;4&quot; zone-ids=[5]</toggle-action>
+            <button-visual-state>
+              <caption>Hide notes</caption>
+            </button-visual-state>
+            <button-visual-state>
+              <caption>Show notes</caption>
+              <tooltip-text>Show the notes</tooltip-text>
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='34000' id='7' name='Segment Summary' w='60000' x='36000' y='50000' />
+        <zone h='68000' id='8' name='Sales by Breakdown' w='32000' x='2000' y='14000' />
+        <zone h='60000' hidden-by-user='true' id='5' name='Notes' param='vert' type-v2='layout-flow' w='60000' x='20000' y='20000'>
+          <zone h='60000' hidden-by-user='true' id='6' type-v2='text' w='60000' x='20000' y='20000'>
+            <formatted-text>
+              <run>Every figure in this workbook is invented.</run>
+            </formatted-text>
+            <zone-style>
+              <format attr='background-color' value='#f4f6f8' />
+            </zone-style>
+          </zone>
+        </zone>
+        <zone custom-title='true' h='12000' id='9' mode='compact' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='30000' x='36000' y='14000'>
+          <formatted-text>
+            <run>Show sales by</run>
+          </formatted-text>
+        </zone>
+        <zone h='8000' id='10' mode='compact' param='[Parameters].[Parameter 1]' show-title='false' type-v2='paramctrl' w='30000' x='36000' y='28000' />
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000022}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='Totals'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000031}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Sales by Region'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000032}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Segment Summary'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000036}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Sales by Breakdown'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000037}' />
+    </window>
+    <window class='dashboard' name='Overview'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000034}' />
+    </window>
+    <window class='dashboard' name='Details'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000035}' />
+    </window>
+    <window class='worksheet' name='Monthly Sales'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='0' param='[federated.golden].[none:Segment:nk]' type='color' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000033}' />
+    </window>
+    <window class='worksheet' name='Sales Mix'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000038}' />
+    </window>
+    <window class='worksheet' name='Profit Grid'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000039}' />
+    </window>
+    <window class='worksheet' name='Segment Shapes'>
+      <cards>
+        <edge name='right'>
+          <strip size='160'>
+            <card pane-specification-id='0' param='[federated.golden].[sum:Profit:qk]' type='color' />
+            <card pane-specification-id='0' param='[federated.golden].[sum:Profit:qk]' type='size' />
+            <card pane-specification-id='0' param='[federated.golden].[none:Region:nk]' type='shape' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000040}' />
+    </window>
+    <window class='worksheet' name='Packing Card'>
+      <simple-id uuid='{00000000-0000-0000-0000-000000001102}' />
+    </window>
+  </windows>
+</workbook>

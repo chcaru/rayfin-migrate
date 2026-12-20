@@ -1,0 +1,250 @@
+---
+source: crates/ir/tests/workbook_schema.rs
+expression: "json_schema::<Coverage>()"
+---
+{
+  "$defs": {
+    "Counts": {
+      "description": "Counts of consumed, ignored and unhandled items.",
+      "properties": {
+        "consumed": {
+          "description": "Represented in the IR (typed or generically).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "generic": {
+          "description": "Of `consumed`, kept only generically (see the module documentation).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ignored": {
+          "description": "Skipped on purpose.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "description": "All items.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unhandled": {
+          "description": "Not modelled.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "consumed",
+        "generic",
+        "ignored",
+        "unhandled"
+      ],
+      "type": "object"
+    },
+    "GenericPath": {
+      "description": "A path whose elements are kept only generically.",
+      "properties": {
+        "elements": {
+          "description": "Elements in those subtrees, the roots included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occurrences": {
+          "description": "Number of subtree roots with this path.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the generic subtree root.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "occurrences",
+        "elements"
+      ],
+      "type": "object"
+    },
+    "IgnoredAttribute": {
+      "description": "An ignored attribute.",
+      "properties": {
+        "attribute": {
+          "description": "Attribute name.",
+          "type": "string"
+        },
+        "occurrences": {
+          "description": "Occurrences.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the element.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it is ignored.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "attribute",
+        "reason",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "IgnoredPath": {
+      "description": "An ignore rule and what it skipped.",
+      "properties": {
+        "elements": {
+          "description": "Elements in those subtrees.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occurrences": {
+          "description": "Subtree roots that matched.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why it is ignored.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule: a full path, or `*/<a>[/<b>...]` for a path suffix anywhere.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "reason",
+        "occurrences",
+        "elements"
+      ],
+      "type": "object"
+    },
+    "UnhandledAttribute": {
+      "description": "An unhandled attribute.",
+      "properties": {
+        "attribute": {
+          "description": "Attribute name, with a `user:` prefix for the Tableau user namespace.",
+          "type": "string"
+        },
+        "occurrences": {
+          "description": "Occurrences.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the element.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "attribute",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "UnhandledElement": {
+      "description": "An unhandled element path.",
+      "properties": {
+        "elements": {
+          "description": "Elements in their subtrees, themselves included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "occurrences": {
+          "description": "Number of unhandled elements with this path.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the unhandled element.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "occurrences",
+        "elements"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Coverage of one document, or of the XML parts of one source.",
+  "properties": {
+    "attributes": {
+      "$ref": "#/$defs/Counts",
+      "description": "Attribute totals, on consumed elements."
+    },
+    "elements": {
+      "$ref": "#/$defs/Counts",
+      "description": "Element totals."
+    },
+    "genericElements": {
+      "description": "Subtrees kept only generically, per path of the subtree root.",
+      "items": {
+        "$ref": "#/$defs/GenericPath"
+      },
+      "type": "array"
+    },
+    "ignored": {
+      "description": "Ignored subtrees, per ignore rule.",
+      "items": {
+        "$ref": "#/$defs/IgnoredPath"
+      },
+      "type": "array"
+    },
+    "ignoredAttributes": {
+      "description": "Ignored attributes on consumed elements, per element path and attribute.",
+      "items": {
+        "$ref": "#/$defs/IgnoredAttribute"
+      },
+      "type": "array"
+    },
+    "unhandledAttributes": {
+      "description": "Unhandled attributes on consumed elements, per element path and attribute.",
+      "items": {
+        "$ref": "#/$defs/UnhandledAttribute"
+      },
+      "type": "array"
+    },
+    "unhandledElements": {
+      "description": "Unhandled elements, per path of the unhandled subtree root.",
+      "items": {
+        "$ref": "#/$defs/UnhandledElement"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "elements",
+    "attributes",
+    "ignored",
+    "genericElements",
+    "unhandledElements",
+    "unhandledAttributes",
+    "ignoredAttributes"
+  ],
+  "title": "Coverage",
+  "type": "object"
+}

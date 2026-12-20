@@ -1,0 +1,2 @@
+// Group by the high-cardinality text column, counted.
+EVALUATE ROW("rows", COUNTROWS(SUMMARIZECOLUMNS('F'[customer], "a", SUM('F'[amount]))))

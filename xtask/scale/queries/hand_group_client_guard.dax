@@ -1,0 +1,4 @@
+// Group by a medium-cardinality column with the existence column the planner adds.
+EVALUATE
+    SUMMARIZECOLUMNS('Scale'[Client], "@rows", COUNTROWS('Scale'), "a", SUM('Scale'[Amount]))
+ORDER BY 'Scale'[Client]

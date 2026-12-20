@@ -1,0 +1,2 @@
+// Group by the fact table's own product text column (no relationship).
+EVALUATE SUMMARIZECOLUMNS('F'[product], "a", SUM('F'[amount]))

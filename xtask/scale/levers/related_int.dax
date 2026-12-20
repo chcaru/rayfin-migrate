@@ -1,0 +1,2 @@
+// A dimension across the relationship on the integer key.
+EVALUATE SUMMARIZECOLUMNS('PI'[department], "a", SUM('F'[amount]))

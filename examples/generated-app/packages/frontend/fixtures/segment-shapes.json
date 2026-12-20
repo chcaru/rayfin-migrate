@@ -1,0 +1,11 @@
+{
+  "columns": [{ "name": "[Segment]" }, { "name": "[SUM(Sales)]" }, { "name": "[SUM(Profit)]" }, { "name": "[Region]" }],
+  "rows": [
+    ["Consumer", 48200, 6100, "East"],
+    ["Consumer", 41900, 5200, "West"],
+    ["Corporate", 30500, 3400, "East"],
+    ["Corporate", 27300, 2900, "West"],
+    ["Home Office", 16800, 1900, "East"],
+    ["Home Office", 14100, 1500, "West"]
+  ]
+}

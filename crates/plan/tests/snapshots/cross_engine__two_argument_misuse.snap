@@ -1,0 +1,12 @@
+---
+source: crates/plan/tests/cross_engine.rs
+expression: "found.join(\"\\n\")"
+---
+corr_of_lod: aggregate:CORR (level of detail)
+covar_text: aggregate:COVAR (not a number)
+covarp_in_row: unresolvedCalc
+fraction_above_one: aggregate:PERCENTILE (fraction)
+fraction_aggregate: unresolvedCalc
+fraction_column: aggregate:PERCENTILE (fraction)
+percentile_of_lod: dax:AGG PERCENTILE (level of detail)
+percentile_text: dax:AGG PERCENTILE (not a number)

@@ -1,0 +1,686 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: date settings and function lowering. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Weeks' inline='true' name='federated.weeks' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.weeks' name='Weeks' table='[dbo].[Weeks]' type='table' />
+      </connection>
+      <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+      <column datatype='date' name='[Due]' role='dimension' type='ordinal' />
+      <column datatype='string' name='[Label]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column aggregation='Sum' datatype='integer' name='[Units]' role='measure' type='quantitative' />
+      <column caption='Week Number' datatype='integer' name='[Calc_Week]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='DATEPART(&apos;week&apos;, [Day])' />
+      </column>
+      <column caption='Weeks Between' datatype='integer' name='[Calc_Gap]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, [Day], [Due])' />
+      </column>
+      <column caption='Weeks Between Sunday' datatype='integer' name='[Calc_GapSunday]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, [Day], [Due], &apos;sunday&apos;)' />
+      </column>
+      <column caption='Units Rest' datatype='integer' name='[Calc_Rest]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Units] % 3' />
+      </column>
+      <column caption='Last Week' datatype='integer' name='[Calc_LastWeek]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEPART(&apos;week&apos;, MAX([Day]))' />
+      </column>
+      <column caption='Week Span' datatype='integer' name='[Calc_Span]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, MIN([Day]), MAX([Due]))' />
+      </column>
+      <column caption='Tag' datatype='string' name='[Calc_Tag]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='LEFT([Label], 2) + STR(INT(ROUND([Amount], 0)))' />
+      </column>
+      <column caption='Weekday Number' datatype='integer' name='[Calc_Weekday]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='DATEPART(&apos;weekday&apos;, [Day])' />
+      </column>
+      <column caption='Weekday From Monday' datatype='integer' name='[Calc_WeekdayMonday]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='DATEPART(&apos;weekday&apos;, [Day], &apos;monday&apos;)' />
+      </column>
+      <date-options start-of-week='monday' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/weeks.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Day</remote-name>
+              <local-name>[Day]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Due</remote-name>
+              <local-name>[Due]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Label</remote-name>
+              <local-name>[Label]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Units</remote-name>
+              <local-name>[Units]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource caption='Fiscal' inline='true' name='federated.fiscal' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.fiscal' name='Fiscal' table='[dbo].[Fiscal]' type='table' />
+      </connection>
+      <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <date-options fiscal-year-start='april' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/fiscal.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Day</remote-name>
+              <local-name>[Day]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource caption='Odd' inline='true' name='federated.odd' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.odd' name='Odd' table='[dbo].[Odd]' type='table' />
+      </connection>
+      <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <date-options start-of-week='someday' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/odd.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Day</remote-name>
+              <local-name>[Day]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource caption='Clock' inline='true' name='federated.clock' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.clock' name='Clock' table='[dbo].[Clock]' type='table' />
+      </connection>
+      <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+      <column datatype='datetime' name='[T]' role='dimension' type='ordinal' />
+      <column datatype='string' name='[S]' role='dimension' type='nominal' />
+      <column caption='Clock Value' datatype='datetime' name='[Calc_Clock]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='MAKEDATETIME([D], [T])' />
+      </column>
+      <column caption='Parsed Clock Value' datatype='datetime' name='[Calc_ParsedClock]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='MAKEDATETIME([D], DATEPARSE(&quot;hh:mm a&quot;, [S]))' />
+      </column>
+      <column caption='Datetime First' datatype='datetime' name='[Calc_DatetimeFirst]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='MAKEDATETIME([T], [T])' />
+      </column>
+      <column caption='Text Second' datatype='datetime' name='[Calc_TextSecond]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='MAKEDATETIME([D], [S])' />
+      </column>
+      <column caption='Hour Calculation' datatype='integer' name='[Calc_ClockHour]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='DATEPART(&apos;hour&apos;, MAKEDATETIME([D],[T]))' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/clock.hyper' schema='Extract' tablename='Clock'>
+          <relation name='Clock' table='[Extract].[Clock]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>D</remote-name>
+              <local-name>[D]</local-name>
+              <parent-name>[Clock]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>T</remote-name>
+              <local-name>[T]</local-name>
+              <parent-name>[Clock]</parent-name>
+              <local-type>datetime</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>S</remote-name>
+              <local-name>[S]</local-name>
+              <parent-name>[Clock]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Week Part'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Week' name='[wk:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[wk:Day:ok]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Weekday Part'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Weekday' name='[wd:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[wd:Day:ok]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Weekday Calc'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Weekday Number' datatype='integer' name='[Calc_Weekday]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATEPART(&apos;weekday&apos;, [Day])' />
+            </column>
+            <column-instance column='[Calc_Weekday]' derivation='None' name='[none:Calc_Weekday:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[none:Calc_Weekday:ok]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Weekday Named Start'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Weekday From Monday' datatype='integer' name='[Calc_WeekdayMonday]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATEPART(&apos;weekday&apos;, [Day], &apos;monday&apos;)' />
+            </column>
+            <column-instance column='[Calc_WeekdayMonday]' derivation='None' name='[none:Calc_WeekdayMonday:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[none:Calc_WeekdayMonday:ok]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Week Start'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Week-Trunc' name='[twk:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[twk:Day:ok]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Week Calcs'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column caption='Week Number' datatype='integer' name='[Calc_Week]' role='dimension' type='ordinal'>
+              <calculation class='tableau' formula='DATEPART(&apos;week&apos;, [Day])' />
+            </column>
+            <column caption='Weeks Between' datatype='integer' name='[Calc_Gap]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, [Day], [Due])' />
+            </column>
+            <column caption='Weeks Between Sunday' datatype='integer' name='[Calc_GapSunday]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, [Day], [Due], &apos;sunday&apos;)' />
+            </column>
+            <column caption='Units Rest' datatype='integer' name='[Calc_Rest]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Units] % 3' />
+            </column>
+            <column caption='Last Week' datatype='integer' name='[Calc_LastWeek]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='DATEPART(&apos;week&apos;, MAX([Day]))' />
+            </column>
+            <column caption='Week Span' datatype='integer' name='[Calc_Span]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='DATEDIFF(&apos;week&apos;, MIN([Day]), MAX([Due]))' />
+            </column>
+            <column-instance column='[Calc_Week]' derivation='None' name='[none:Calc_Week:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calc_Gap]' derivation='Sum' name='[sum:Calc_Gap:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_GapSunday]' derivation='Sum' name='[sum:Calc_GapSunday:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Rest]' derivation='Sum' name='[sum:Calc_Rest:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_LastWeek]' derivation='User' name='[usr:Calc_LastWeek:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Span]' derivation='User' name='[usr:Calc_Span:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.weeks].[sum:Calc_GapSunday:qk]' />
+              <text column='[federated.weeks].[sum:Calc_Rest:qk]' />
+              <text column='[federated.weeks].[usr:Calc_LastWeek:qk]' />
+              <text column='[federated.weeks].[usr:Calc_Span:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[none:Calc_Week:ok]</rows>
+        <cols>[federated.weeks].[sum:Calc_Gap:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Text Calcs'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Weeks' name='federated.weeks' />
+          </datasources>
+          <datasource-dependencies datasource='federated.weeks'>
+            <column datatype='string' name='[Label]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Tag' datatype='string' name='[Calc_Tag]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='LEFT([Label], 2) + STR(INT(ROUND([Amount], 0)))' />
+            </column>
+            <column-instance column='[Calc_Tag]' derivation='None' name='[none:Calc_Tag:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Label]' derivation='Attribute' name='[attr:Label:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.weeks].[attr:Label:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.weeks].[none:Calc_Tag:nk]</rows>
+        <cols>[federated.weeks].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Fiscal Year'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Fiscal' name='federated.fiscal' />
+          </datasources>
+          <datasource-dependencies datasource='federated.fiscal'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Year' name='[yr:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.fiscal].[yr:Day:ok]</rows>
+        <cols>[federated.fiscal].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Fiscal Month'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Fiscal' name='federated.fiscal' />
+          </datasources>
+          <datasource-dependencies datasource='federated.fiscal'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Month' name='[mn:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.fiscal].[mn:Day:ok]</rows>
+        <cols>[federated.fiscal].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Unknown Week Start'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Odd' name='federated.odd' />
+          </datasources>
+          <datasource-dependencies datasource='federated.odd'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Week' name='[wk:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.odd].[wk:Day:ok]</rows>
+        <cols>[federated.odd].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Unknown Week Start Month'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Odd' name='federated.odd' />
+          </datasources>
+          <datasource-dependencies datasource='federated.odd'>
+            <column datatype='date' name='[Day]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Day]' derivation='Month' name='[mn:Day:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.odd].[mn:Day:ok]</rows>
+        <cols>[federated.odd].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Hour'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='Hour' name='[hr:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[hr:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Parsed Hour'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_ParsedClock]' derivation='Hour' name='[hr:Calc_ParsedClock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[hr:Calc_ParsedClock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Minute'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='Minute' name='[mi:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[mi:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Second'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='Second' name='[sc:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[sc:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Datetime First'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_DatetimeFirst]' derivation='Hour' name='[hr:Calc_DatetimeFirst:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[hr:Calc_DatetimeFirst:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Text Second'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_TextSecond]' derivation='Hour' name='[hr:Calc_TextSecond:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[hr:Calc_TextSecond:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Value'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='None' name='[none:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[none:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Day Truncation'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='Day-Trunc' name='[tdy:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[tdy:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Hour Calculation'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_ClockHour]' derivation='None' name='[none:Calc_ClockHour:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[none:Calc_ClockHour:ok]</rows>
+      </table>
+    </worksheet>
+    <worksheet name='Clock Year'>
+      <table>
+        <view>
+          <datasources><datasource caption='Clock' name='federated.clock' /></datasources>
+          <datasource-dependencies datasource='federated.clock'>
+            <column-instance column='[Calc_Clock]' derivation='Year' name='[yr:Calc_Clock:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <rows>[federated.clock].[yr:Calc_Clock:ok]</rows>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='11111' id='2' name='Week Part' w='100000' x='0' y='0' />
+          <zone h='11111' id='3' name='Weekday Part' w='100000' x='0' y='11111' />
+          <zone h='11111' id='4' name='Week Start' w='100000' x='0' y='22222' />
+          <zone h='11111' id='5' name='Week Calcs' w='100000' x='0' y='33333' />
+          <zone h='11111' id='6' name='Text Calcs' w='100000' x='0' y='44444' />
+          <zone h='11111' id='7' name='Fiscal Year' w='100000' x='0' y='55555' />
+          <zone h='11111' id='8' name='Fiscal Month' w='100000' x='0' y='66666' />
+          <zone h='11111' id='9' name='Unknown Week Start' w='100000' x='0' y='77777' />
+          <zone h='11111' id='10' name='Unknown Week Start Month' w='100000' x='0' y='88888' />
+          <zone h='5555' id='11' name='Weekday Calc' w='50000' x='0' y='94444' />
+          <zone h='5555' id='12' name='Weekday Named Start' w='50000' x='50000' y='94444' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='Week Part' />
+    <window class='worksheet' hidden='true' name='Weekday Part' />
+    <window class='worksheet' hidden='true' name='Week Start' />
+    <window class='worksheet' hidden='true' name='Week Calcs' />
+    <window class='worksheet' hidden='true' name='Text Calcs' />
+    <window class='worksheet' hidden='true' name='Fiscal Year' />
+    <window class='worksheet' hidden='true' name='Fiscal Month' />
+    <window class='worksheet' hidden='true' name='Unknown Week Start' />
+    <window class='worksheet' hidden='true' name='Unknown Week Start Month' />
+    <window class='worksheet' hidden='true' name='Weekday Calc' />
+    <window class='worksheet' hidden='true' name='Weekday Named Start' />
+    <window class='worksheet' name='Clock Hour' />
+    <window class='worksheet' name='Clock Parsed Hour' />
+    <window class='worksheet' name='Clock Minute' />
+    <window class='worksheet' name='Clock Second' />
+    <window class='worksheet' name='Clock Datetime First' />
+    <window class='worksheet' name='Clock Text Second' />
+    <window class='worksheet' name='Clock Value' />
+    <window class='worksheet' name='Clock Day Truncation' />
+    <window class='worksheet' name='Clock Hour Calculation' />
+    <window class='worksheet' name='Clock Year' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

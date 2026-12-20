@@ -1,0 +1,55 @@
+name: A result differs from Tableau
+description: A worksheet the tool calls ready shows a number, a colour, a label or a layout that differs from Tableau's.
+labels: ["result differs"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach or paste workbook data that is not public: no workbook file, no dashboard, worksheet or field name, no calculation, no value and no screenshot of a workbook or its app.** Counts, blocker and check names, diagnostic codes, exit codes and the tool's commit are fine. If the difference cannot be shown without content, reproduce it in a small workbook made from invented data and attach that. See `docs/user/reporting.md`.
+  - type: input
+    id: version
+    attributes:
+      label: The tool's version line
+      description: The output of `rayfin-migrate --version` (it names the commit), or the scorecard's `tool.commit`.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command and its exit code
+      description: Paths and ids replaced by placeholders.
+      placeholder: rayfin-migrate run <workbook> ... (exit 1)
+    validations:
+      required: true
+  - type: input
+    id: check
+    attributes:
+      label: The construct or check
+      description: The gate and check name (for example `g4c` / `guideColours`, `g1`), or the construct name as printed.
+    validations:
+      required: true
+  - type: textarea
+    id: scorecard
+    attributes:
+      label: The scorecard's lines for that worksheet
+      description: From `scorecard.json`, the `result`, the worksheet's class, and each relevant entry of `failedChecks` with `gate`, `mode` and `check` kept and `subject` and `message` rewritten without names (for example `<dashboard>/<zone>`).
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What Tableau shows and what the app shows
+      description: The kind of difference (expected and actual), in words, without names or values from the workbook.
+    validations:
+      required: true
+  - type: dropdown
+    id: public
+    attributes:
+      label: Is the workbook public?
+      options:
+        - "Yes: it is a public workbook whose author allows download (give its corpus id if it is a sample)"
+        - "No: I described it without content"
+        - "I attached a synthetic workbook made from invented data"
+    validations:
+      required: true

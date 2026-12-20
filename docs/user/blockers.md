@@ -1,0 +1,180 @@
+# Blockers and omissions: what each name means and what to do
+
+The tool never guesses. When it cannot migrate something exactly, it names what stopped it. You
+will meet these names in four places:
+
+- `migrate plan` output: a worksheet's `blockers[].construct`.
+- The census report: the tables **Held back, by cause** and **Blocking constructs**.
+- A scorecard: **Placeholders by construct** and **Omissions by construct**.
+- The portfolio: the **Work plan**.
+
+A name with a suffix, such as `function:REGEXP_EXTRACT` or `clock:asOf`, belongs to the family
+before the colon. The census report counts families. The message beside a blocker says exactly
+what was found.
+
+## What to do, in general
+
+Each name below is marked with one or more of these actions:
+
+| Mark | Meaning |
+|---|---|
+| **input** | You can remove it by giving the tool something: an option, or data it lacks. |
+| **by hand** | Write it in the generated app. A worksheet's query lives in `src/queries/<name>.dax` and `<name>.ts`, with its fixture in `fixtures/<name>.json`; the chart lives in `src/sheets/`; the dashboard in `src/dashboards/`. For a worksheet the planner blocked, `src/queries/<name>.remainder.md` lists the model columns, calculations, filters and shelves its query needs. See [after-migration.md](after-migration.md). |
+| **wait** | The tool may cover it later. The project raises coverage in the order the census shows causes hold workbooks back (see [plan.md](plan.md)); nothing here is a promise or a date. |
+| **not supported** | The tool does not migrate this today and no change to the planner alone would ([limits.md](limits.md)). |
+| **ask** | What to do is not established; report it ([reporting.md](reporting.md)). |
+
+Most planner blockers are **wait** or **by hand**: the worksheet's query can be written in DAX by
+hand, and the planner may learn the form later. Where a different action applies, it is said.
+
+The definitions are in the code: the planner's blocker registry is `crates/plan/src/blockers.rs`,
+the app's omissions are `Construct` in `crates/ir/src/app.rs`, and the reach causes are in
+`crates/ir/src/reach.rs`. The registry also carries each blocker's marks, and a test keeps them
+and this page in agreement.
+
+Every name has a link of its own: `blockers.md#<name>` for a planner blocker (for example
+[`#lodInExpression`](#lodInExpression)), `#omission-<name>` for an app omission and
+`#reach-<name>` for a reach cause.
+
+## Why a workbook is not wholly migrated (reach causes)
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="reach-standaloneSheet"></a>`standaloneSheet` | A worksheet a viewer reaches only as a tab of its own in the published workbook, in an app that has no page for it. Since the tree of 2026-12-15 ([changelog](../../CHANGELOG.md)) the app draws such a worksheet on a page of its own, so the name appears only for an app made by an earlier version. | Generate the app again with this version, or **by hand**: add a page for it. |
+| <a id="reach-vizInTooltip"></a>`vizInTooltip` | A worksheet shown inside another sheet's tooltip. The app's tooltips draw no worksheet. | **not supported** (viz in tooltip). |
+| <a id="reach-noApp"></a>`noApp` | The workbook has no app (nothing on any dashboard could be generated). | Read the run's or the census's stage errors; **ask**. |
+| <a id="reach-noWorksheet"></a>`noWorksheet` | The workbook has no worksheet a viewer can reach. | Nothing to migrate. |
+| <a id="reach-query"></a>`query`, <a id="reach-notPlanned"></a>`notPlanned` | A worksheet the app shows has no generated query, or is missing from the plan. | Look up its planner blocker below. |
+
+## What the app draws without, or draws as a placeholder (app omissions)
+
+A sheet the app cannot draw is a placeholder; a sheet drawn without part of what Tableau shows
+carries an omission. Both are named.
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="omission-mark"></a>`mark` | A mark type the component library does not draw (polygon, map, density). | **by hand** in the sheet; maps: try `--experimental-maps` (**input**). |
+| <a id="omission-layout"></a>`layout` | Marks with no axis, sized and several to a pane, that Tableau places with a layout of its own: a treemap, packed bubbles or a word cloud. The library computes none of these, so it would draw every mark at the pane's centre. | **wait** or **by hand**. |
+| <a id="omission-measureValues"></a>`measureValues` | Measure Names and Measure Values on the view. | **wait** or **by hand**. |
+| <a id="omission-shelves"></a>`shelves` | A rows and columns arrangement the chart grammar cannot express. | **by hand**. |
+| <a id="omission-channel"></a>`channel` | A field on a channel (color, size, shape, label, detail, tooltip) the grammar cannot bind that way. | **by hand** in the sheet's `Layer`. |
+| <a id="omission-scheme"></a>`scheme` | A color, size or shape scheme the library does not support. | **by hand**. |
+| <a id="omission-colorCombination"></a>`colorCombination` | Color by several fields, one color per combination of their members. | **by hand**. |
+| <a id="omission-referenceLine"></a>`referenceLine` | A reference line, band or distribution. | **by hand** (`ReferenceLine`, `ReferenceBand`). |
+| <a id="omission-sheet"></a>`sheet` | A sheet the plan marks unsupported, or that draws no layer. | Look up the worksheet's planner blocker. |
+| <a id="omission-filterControl"></a>`filterControl` | A filter control on the dashboard. | **wait** or **by hand**. |
+| <a id="omission-filterControlDomain"></a>`filterControlDomain` | A filter control over members (a list, a drop-down or a slider) that sets its filter but offers only the members its saved state names, because no query lists the field's members (its worksheet does not plan, its listing is not established, or it is a slider over relevant values, whose stops are not modelled). | **wait**, or **by hand** (give the control a query of its members). |
+| <a id="omission-parameterControl"></a>`parameterControl` | A parameter control. | **wait** or **by hand**. |
+| <a id="omission-legend"></a>`legend` | A legend the app has no scale for (size, shape, map, or a field without one). | **by hand**. |
+| <a id="omission-dashboardObject"></a>`dashboardObject` | A button, web page, extension or other dashboard object. | **by hand**; extensions are **not supported**. |
+| <a id="omission-image"></a>`image` | An image the app cannot include: not packaged with the workbook, or unreadable. | **input**: save the workbook as `.twbx` with the image packaged, or **by hand**: add the image to the app. |
+| <a id="omission-totals"></a>`totals` | A grand total or subtotal the drawn sheet leaves out. | **by hand**. |
+| <a id="omission-markBudget"></a>`markBudget` | More marks than the library draws (10,000); the sheet draws its first rows. | **by hand**: aggregate further or page the chart. |
+| <a id="omission-mapLayer"></a>`mapLayer` | A map layer other than the finest; the map component draws one layer. | **wait**. |
+| <a id="omission-actions"></a>`actions` | A dashboard action the sheet does not follow: a filter action whose selection it refuses, or an action the app does not wire, named for why (on hover `activationHover`, from the tooltip menu `activationMenu` (also an action written with no activation type), a highlight `highlightAction`, URL `urlAction`, navigation `navigationAction` or set action `setAction`; a filter action whose target or source is not planned, `filterTargetUnplanned`, `filterSourceUnplanned` or `filterTargetNotDrawn`; a parameter action nothing reads, `parameterUnread`, or one that repeats another, `parameterDuplicate`; an action whose source is drawn as a placeholder, `sourceNotDrawn`, listed on the placeholder after its blockers). | **wait** or **by hand** (see "Filter actions" below). |
+
+## Planner blockers: the view
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="layerCopies"></a>`layerCopies` | Several layers at one grain (for example, a dual axis) where whether Tableau lists each mark once or once per layer is not established. | **wait**, **by hand**. |
+| <a id="paneGrains"></a>`paneGrains` | Panes at different levels of detail in one view. | **wait**, **by hand**. |
+| <a id="measureNames"></a>`measureNames` | Measure Names is used. | **wait**, **by hand**. |
+| <a id="measureNamesSameAxis"></a>`measureNamesSameAxis` | Measure Names on layers that draw the same axis measure. | **wait**, **by hand**. |
+| <a id="measureValues"></a>`measureValues` | Measure Values is used. | **wait**, **by hand**. |
+| <a id="measureValuesBesideUnnamed"></a>`measureValuesBesideUnnamed` | A layer that Measure Names does not name, beside a layer of Measure Values, that does not draw every measure. | **wait**, **by hand**. |
+| <a id="measureValuesMemberNamed"></a>`measureValuesMemberNamed` | A layer that Measure Names names by a measure that is also a member of Measure Values, beside the layer of Measure Values, with every layer drawing the same mark alike: Tableau has been seen to merge its rows onto the member's. | **wait**, **by hand**. |
+| <a id="forecast"></a>`forecast` | The view shows a forecast. | **not supported**. |
+| <a id="showFullRange"></a>`showFullRange` | A field shows its full range ("Show missing values"), so Tableau adds rows with no data. | **wait**, **by hand**. |
+| <a id="showEmpty"></a>`showEmpty` | The view shows empty rows or columns with discrete headers on both rows and columns (or a shelf crossing two fields with `*`), so Tableau adds a mark for every combination of their members, data or not. Headers on one shelf, nested or alone, plan. | **wait**, **by hand**. |
+| <a id="disaggregatedView"></a>`disaggregatedView` | Aggregation is switched off for the whole worksheet (Aggregate Measures unticked): Tableau shows one mark per row of the data, which a grouped query does not return. | **wait**, **by hand**. |
+| <a id="domainCompletion"></a>`domainCompletion` | A position-based table calculation over dimensions whose domain Tableau completes with empty rows, in a view of layers at different levels of detail, where the query cannot check that the completion adds no row. Elsewhere the query checks it ([`domainCompletionNeeded`](#domainCompletionNeeded)). | **wait**, **by hand**. |
+| <a id="areaPadding"></a>`areaPadding` | An area chart whose series Tableau pads with empty marks along its continuous axis, combined with something the padding is not planned for (a header on a shelf, two continuous axes, a continuous field on the marks card, Measure Names, layers at different levels of detail). | **wait**, **by hand**. |
+| <a id="areaPaddingNeeded"></a>`areaPaddingNeeded` | A line or area chart Tableau pads with empty marks is queried without padding, with a check that every series has a value at every point of the axis or member of the header: an area beside a table calculation, a measure filter, a computed dimension or missing values shown, or a line or area over headers with anything on the marks card but one colour field. When one does not, the query refuses rather than show an answer Tableau would not. Found at run. | **wait**, **by hand**. |
+| <a id="domainCompletionNeeded"></a>`domainCompletionNeeded` | A position-based table calculation (`INDEX`, `FIRST`, `LAST`, `SIZE`, `LOOKUP`, a moving window) over dimensions whose domain Tableau completes is queried with a check that the result already holds every combination of their members. When it does not, Tableau would add empty marks that shift the positions, and the query refuses rather than show an answer Tableau would not. Found at run. | **wait**, **by hand**. |
+| <a id="setMembership"></a>`setMembership` | Set membership (in/out) on a shelf. | **wait**, **by hand**. |
+| <a id="incompleteGrain"></a>`incompleteGrain`, <a id="aggregateDimension"></a>`aggregateDimension`, <a id="disaggregatedMeasure"></a>`disaggregatedMeasure` | The view's level of detail could not be decided; an aggregate used as a dimension; a measure shown without aggregation. | **wait**, **by hand**. |
+| <a id="nothingToQuery"></a>`nothingToQuery`, <a id="noDatasource"></a>`noDatasource` | The worksheet has no dimensions or measures, or no data source. | Nothing to query; usually text only. |
+| <a id="lostField"></a>`lostField` | A field on rows, columns or the marks card that the plan would neither return nor name: the planner's guard against a construct falling through. | **ask** (report it: it is a gap in the tool). |
+| <a id="totals"></a>`totals` | A grand total or subtotal in a form the planner has no rule for; it is left out. | **wait**, **by hand**. |
+| <a id="orderValue"></a>`orderValue` | Not a blocker: a warning on a planned worksheet. A header sorted by a field (a computed sort, or a sort from the toolbar) whose value per member the query's rows do not give, and that gets no value of its own, named for why: `paneGrains` (panes at several levels of detail), `measureFilter`, `topFilter` or `hiddenMembers` (the view keeps fewer rows than the sort reads), `measureNamesOnView` (Measure Names other than as one fold of Measure Values), `dimension` (sorted by another dimension; a header sorted by itself needs no value), `tableCalc` (by a table calculation), `blocks` (the value itself does not plan), `worksheet` (the worksheet does not plan with it). The app draws the header's members in the order of the query's rows. | **wait**, **by hand** (sort the header in the app). |
+
+## Planner blockers: data sources and the model
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="unstagedSource"></a><a id="unstagedSource:tde"></a>`unstagedSource:tde` | The data source's extract is in the older Data Engine format (`.tde`), or is packaged under a temporary name (`*.tmp`), which in every such workbook examined held the same format. The tool reads Hyper extracts only. | **input**: open the workbook in Tableau Desktop 10.5 or later, refresh or upgrade the extract (Tableau rewrites it as a `.hyper` file) and save the packaged workbook; or refresh the extract on Tableau Server or Tableau Cloud and download the workbook again. Then run again. |
+| <a id="unstagedSource:noMetadata"></a>`unstagedSource:noMetadata` | The extract is a Hyper file, but the workbook holds no metadata records saying which column of the file each field reads; older workbooks whose extract was upgraded can lack them. | **wait**: reading such an extract by the column names of the file is designed, not built. Refreshing the extract in a current version of Tableau Desktop and saving the workbook may write the records; that is not verified. |
+| <a id="unstagedSource:notExtract"></a>`unstagedSource:notExtract` | The data source has no extract: a live connection or a published data source. | **not supported** today ([limits.md](limits.md)): take an extract in Tableau and package it with the workbook (`.twbx`). Binding the data source to a table already in the Lakehouse is designed, not built. |
+| <a id="unstagedSource:other"></a>`unstagedSource:other` | The data source has no staged table for another reason, for example it reads several Hyper files at once; the message says what was found. | **ask**. |
+| <a id="unstagedColumn"></a>`unstagedColumn` | A field has no staged column. | **ask**. |
+| <a id="multipleTables"></a>`multipleTables` | Several related logical tables in forms not yet proven, or several physical tables joined into one logical table. | **wait**, **by hand**. |
+| <a id="multipleDatasources"></a>`multipleDatasources` | The worksheet uses several data sources (blending). | **wait**, **by hand**. |
+| <a id="columnType"></a>`columnType` | A staged column has a type the planner does not map. | **ask**. |
+| <a id="caseVariants"></a>`caseVariants` | A text column holds values differing only in case, and Fabric would compare them differently from Tableau's collation. Found at run. | **ask**. |
+| <a id="collation"></a>`collation` | A text column whose collation (the suffix names it) compares values in a way Fabric cannot match without knowing the data. | **ask**. |
+| <a id="statistics"></a>`statistics` | A rule needs a statistic of the staged data that is missing. Found at run. | **input**: run the command the message names. |
+| <a id="timeOffGrid"></a>`timeOffGrid` | A worksheet reads a date and time field exactly (counts its distinct values, filters on a value, or computes with it) and the extract holds times finer than the model keeps (it keeps steps of 1/300 s; Tableau's extract keeps microseconds), so rounding could change a value, a mark or a filter. Found at run. | **wait**. |
+| <a id="crossEngineComparison"></a>`crossEngineComparison` | A comparison between a value the query computes and one the derive step stages; the two engines can differ in the last bits. | **wait**. |
+| <a id="groupingMembers"></a>`groupingMembers`, <a id="computedDimensionCombinations"></a>`computedDimensionCombinations`, <a id="tableCalcQuadraticWindow"></a>`tableCalcQuadraticWindow` | A query that would group by more members, or compute over more rows, than the capacity is measured to answer within its memory or time. | **by hand**, with a narrower query; or a larger capacity. |
+| <a id="nameCollision"></a>`nameCollision` | A measure would share its name with a model column. | **ask**. |
+| <a id="geocode"></a>`geocode` | A map whose places differ from Tableau's. Found at run. | **wait**; maps are experimental. |
+
+## Planner blockers: level of detail and table calculations
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="nestedLod"></a>`nestedLod` | Nested level-of-detail expressions other than a FIXED aggregated directly inside another FIXED, or inside a row expression of another level-of-detail body: an INCLUDE or EXCLUDE inside, or a FIXED in another's dimensions. | **wait**, **by hand**. |
+| <a id="lodInExpression"></a>`lodInExpression`, <a id="lodDimensionExpression"></a>`lodDimensionExpression` | An INCLUDE or EXCLUDE inside a larger expression, or with an expression as its dimension. An EXCLUDE inside an aggregate plans as a factor or divisor of a row value under `SUM` or `AVG`, or alone under `AVG`, `MIN`, `MAX` or `ATTR` (rule L-X); every other place is refused. | **wait**, **by hand**. |
+| <a id="dynamicFixed"></a>`dynamicFixed` | A FIXED value that a context filter changes, in a form the planner does not cover. | **wait**, **by hand**. |
+| <a id="fixedGrainAggregate"></a>`fixedGrainAggregate`, <a id="constantAggregate"></a>`constantAggregate` | An aggregation whose value depends on the number of rows, of a value that reads only FIXED values or no field, including inside a level-of-detail body that reads a nested FIXED value. | **wait**, **by hand**. |
+| <a id="excludeDerivedDimension"></a>`excludeDerivedDimension` | An EXCLUDE of a field the view uses only through a date part. | **wait**, **by hand**. |
+| <a id="tableCalcSort"></a>`tableCalcSort` | A table calculation runs along a sort the planner cannot reproduce: descending data source order, alphabetic order, conflicting sorts, or a measure sort or manual list it cannot rebuild. These plan: measure sorts over the whole grain, the proven nested shelf sorts at the mark, the EXCLUDE sort keys it supports across partitions, and manual ranks of listed members. | **wait**, **by hand**. |
+| <a id="tableCalcOrdering"></a>`tableCalcOrdering`, <a id="tableCalcTextOrder"></a>`tableCalcTextOrder` | A table calculation whose addressing order is not total, or runs along text with no defined order. `tableCalcTextOrder:alias`: it runs, unsorted, along a field with aliases on members that are not text, or with two aliases that are the same text; Tableau orders such a field by its alias text, and how it orders those is not established. `tableCalcOrdering:discreteAggregate`: it runs along a dimension placed after a discrete aggregate on the same shelf, whose values Tableau orders the marks by first, and the calculation is partitioned, runs along several dimensions, is also sorted, or sits inside several such aggregates (one aggregate before the one dimension it runs along plans: it runs in the order of the aggregate's values, then the dimension's). | **wait**, **by hand** (sort the field explicitly, or remove the aliases). |
+| <a id="aliasOrderNeeded"></a>`aliasOrderNeeded` | A table calculation runs, unsorted, along a field with aliases, and two of its marks for different members show the same text (an alias equal to another member's text), whose order Tableau gives is not established; the query refuses rather than guess. Found at run. | **wait**, **by hand** (sort the field explicitly, or make the aliases distinct). |
+| <a id="textExtremeUndecided"></a>`textExtremeUndecided` | A FIXED MIN or MAX of text (often a calculation that carries one label per partition) whose partition holds more than one text in the data; the query refuses rather than guess the order. Found at run. | **ask**. |
+| <a id="quickTableCalc"></a>`quickTableCalc`, <a id="stackedTableCalcs"></a>`stackedTableCalcs`, <a id="tableCalcField"></a>`tableCalcField` | A quick table calculation other than running sum or percent of total; several on one field; a calculated field that is a table calculation. | **wait**, **by hand**. |
+| <a id="tableCalcAfterMeasureFilter"></a>`tableCalcAfterMeasureFilter` | A total in a view with a measure filter, where whether the total sees the filter is not established. | **wait**. |
+
+## Planner blockers: filters, parameters, sets, groups
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="filterControl"></a>`filterControl` | A filter control whose list of members or bounds has no established query. Blocks the control, not the worksheet. `filterControl:nothingTicked`: a state of a Measure Names control that ticks no measure, in which the worksheet shows nothing. A wired Measure Names control serves that state (the sheet shows nothing and sends no request); the name is raised only where no wired control serves it. | **wait**, **by hand** (write the control's domain query). |
+| <a id="domainMember"></a>`domainMember` | A Measure Names control list member the planner cannot serve in every state (the suffix names why), leaving the control unwired without blocking its worksheet. | **wait**, **by hand**. |
+| <a id="parameterControl"></a>`parameterControl`, <a id="parameter"></a>`parameter`, <a id="parameterFilter"></a>`parameterFilter` | A parameter control, or a use of a parameter, in a form the planner has no rule for. | **wait**, **by hand**. |
+| <a id="topNFilter"></a>`topNFilter` | A top-N or bottom-N filter in a form the planner has no rule for. `topNFilter:alias`: the filtered field has aliases, so which member wins a tie at the cut depends on an order the model does not carry. | **wait**, **by hand**. |
+| <a id="conditionFilter"></a>`conditionFilter`, <a id="contextFilter"></a>`contextFilter`, <a id="datasourceFilter"></a>`datasourceFilter`, <a id="measureFilter"></a>`measureFilter`, <a id="tableCalcFilter"></a>`tableCalcFilter`, <a id="rangeFilter"></a>`rangeFilter`, <a id="memberRangeFilter"></a>`memberRangeFilter`, <a id="memberFilterStage"></a>`memberFilterStage`, <a id="relativeDateFilter"></a>`relativeDateFilter`, <a id="measureFilterAcrossGrains"></a>`measureFilterAcrossGrains`, <a id="undecidedFilter"></a>`undecidedFilter` | A filter of that kind or stage in a form the planner has no rule for. | **wait**, **by hand**. |
+| <a id="filterMember"></a>`filterMember` | A filter member that cannot be read as a value of the column's type (the message quotes it). | **by hand**: write the member as a literal of the column's type in the worksheet's query. The worksheet is finished only when its query's check against Tableau's rows (gate G1) passes; a query that runs is not enough. |
+| <a id="selectionFilter"></a>`selectionFilter`, <a id="quotedMember"></a>`quotedMember` | A filter selection or member the planner cannot read exactly. | **ask**. |
+| `selectionFilter:topNSet`, `:conditionSet`, `:set`, `:markGroup`, `:actionGroup`, `:group`, `:setControl`, `:dataSource` | A set or group on the Filters shelf with nothing selected, other than a set listing members of one field (which is planned): a top-N set, a condition set, another kind of set, a group made by selecting marks in a view, the group a filter action creates, any other group, a set shown as an In/Out control, or a set in a data source filter. | **wait**, **by hand** (a top-N set on the Filters shelf keeps what a top-N filter on the set's field keeps). |
+| <a id="nullMember"></a>`nullMember` | A saved selection of marks with a null value in a mark: what Tableau keeps for it is not established. | **ask**. |
+| <a id="set"></a>`set`, <a id="inSet"></a>`inSet` | A set used other than as a true/false value in a calculation, a computed set, or IN against a set in a form not covered. | **wait**, **by hand**. |
+| <a id="group"></a>`group`, <a id="bin"></a>`bin` | A group or bin the derive step cannot write exactly. | **wait**, **by hand**. |
+| <a id="combinedField"></a>`combinedField` | A combined field. | **wait**, **by hand**. |
+| <a id="clock"></a>`clock` | `TODAY()` or `NOW()`. `clock:asOf` means the plan was made without a reading of the clock. | **input**: pass `--as-of <instant>[<zone>]`, for example `--as-of "2026-01-31T09:00:00Z[America/Los_Angeles]"`. Other `clock:` forms: **wait**. |
+
+## Planner blockers: filter actions
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="unservedAction"></a>`unservedAction` | A selection of an on-select filter action that the plan does not apply to its target. The target's query module leaves those states unserved, and the scorecard names each one (a failed check of the modules gate). | **wait**, **by hand**. |
+| <a id="actionFilter"></a>`actionFilter`, <a id="actionFilterField"></a>`actionFilterField`, <a id="staleActionField"></a>`staleActionField`, <a id="selectionFieldAbsent"></a>`selectionFieldAbsent` | An action filter whose state is not read, or whose generated field is used. | **wait**. |
+
+## Planner blockers: functions and expressions
+
+| Name | In Tableau terms | What to do |
+|---|---|---|
+| <a id="function"></a>`function` | A function with no verified mapping to Fabric (the suffix names it), a table-calculation or volatile function, or one not reproduced by design. | **wait**, **by hand**. |
+| <a id="aggregate"></a>`aggregate`, <a id="operator"></a>`operator` | An aggregation, or an operator for its operand types, with no verified mapping. | **wait**, **by hand**. |
+| <a id="dax"></a>`dax`, <a id="spark"></a>`spark` | An expression without a verified DAX or Spark SQL form (the suffix names it). | **wait**, **by hand**. |
+| <a id="datePart"></a>`datePart` | A date part that depends on date settings the planner cannot honour (start of week, fiscal year, ISO quarters). | **wait**, **by hand**. |
+| <a id="derivation"></a>`derivation`, <a id="measureDerivation"></a>`measureDerivation`, <a id="measureRole"></a>`measureRole` | A field derivation the planner does not apply. | **wait**, **by hand**. |
+| <a id="generated"></a>`generated` | A field Tableau generates: latitude, longitude, geometry, forecast indicator, number of records. | Maps: **input** `--experimental-maps`; forecast: **not supported**; otherwise **wait**. |
+| <a id="literal"></a>`literal`, <a id="untypedNull"></a>`untypedNull`, <a id="ifBranchTypes"></a>`ifBranchTypes`, <a id="ifCondition"></a>`ifCondition`, <a id="rowValueInAggregate"></a>`rowValueInAggregate`, <a id="aggregateInRowExpression"></a>`aggregateInRowExpression`, <a id="booleanAcrossGrains"></a>`booleanAcrossGrains`, <a id="calcDepth"></a>`calcDepth` | An expression the planner cannot type or read exactly. | **wait**, **by hand**. |
+| <a id="invalidExpression"></a>`invalidExpression`, <a id="unresolvedCalc"></a>`unresolvedCalc`, <a id="unresolvedReference"></a>`unresolvedReference`, <a id="unresolvedField"></a>`unresolvedField`, <a id="unresolvedFilterField"></a>`unresolvedFilterField`, <a id="unresolvedInstance"></a>`unresolvedInstance` | A calculation with a syntax error or a reference that does not resolve. Often already broken in Tableau. | Check the workbook in Tableau first; then **ask**. |
+
+## Names to ask about
+
+Every name marked **ask** above: its remedy is not established. Report them with counts
+([reporting.md](reporting.md)).

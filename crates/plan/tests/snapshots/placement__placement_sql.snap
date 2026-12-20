@@ -1,0 +1,29 @@
+---
+source: crates/plan/tests/placement.rs
+expression: sql(&plan)
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`area` AS STRING) AS `area`,
+    CAST(`client` AS STRING) AS `client`,
+    CASE WHEN CAST(`sold_on` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`sold_on` AS DATE) END AS `sold_on`,
+    CAST(CASE WHEN (`amount` > avg(`amount`) OVER (PARTITION BY `area`)) THEN `amount` END AS DOUBLE) AS `above_area_average`,
+    CAST(CASE WHEN (`sold_on` = max(`sold_on`) OVER ()) THEN `client` END AS STRING) AS `clients_on_latest_value`,
+    CAST(CASE WHEN (`sold_on` = max(`sold_on`) OVER ()) THEN `amount` END AS DOUBLE) AS `latest_amount`,
+    CAST(avg(CASE WHEN `__rfm_nested_1_rank` = 1 THEN `__rfm_nested_1` END) OVER (PARTITION BY `area`) AS DOUBLE) AS `nested_average`,
+    CAST(sum(`amount`) OVER () AS DOUBLE) AS `ratio_to_total`,
+    CAST(try_divide(`amount`, sum(`amount`) OVER (PARTITION BY CAST(date_trunc('YEAR', `sold_on`) AS DATE))) AS DOUBLE) AS `share_of_year`,
+    CASE WHEN CAST(date_trunc('YEAR', `sold_on`) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_trunc('YEAR', `sold_on`) AS DATE) END AS `sold_on_start_of_year`,
+    CAST(CASE WHEN (max(CASE WHEN `__rfm_nested_2_rank` = 1 THEN `__rfm_nested_2` END) OVER (PARTITION BY `area`) = `__rfm_nested_2`) THEN `client` END AS STRING) AS `top_client`,
+    CAST(sum(`amount`) OVER (PARTITION BY CAST(date_trunc('YEAR', `sold_on`) AS DATE)) AS DOUBLE) AS `year_amount`
+FROM (
+    SELECT
+        *,
+        sum(`amount`) OVER (PARTITION BY `client`) AS `__rfm_nested_1`,
+        row_number() OVER (PARTITION BY `area`, `client` ORDER BY `area`) AS `__rfm_nested_1_rank`,
+        sum(`amount`) OVER (PARTITION BY `area`, `client`) AS `__rfm_nested_2`,
+        row_number() OVER (PARTITION BY `area`, `client` ORDER BY `area`) AS `__rfm_nested_2_rank`
+    FROM `extract`
+    WHERE (CAST(`client` AS STRING) IS NULL OR NOT CAST(`client` AS STRING) IN ('Test Client'))
+) AS `__rfm_layer`

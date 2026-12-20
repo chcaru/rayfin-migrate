@@ -1,0 +1,1452 @@
+---
+source: crates/ir/tests/gates_schema.rs
+expression: "json_schema::<G1Report>()"
+---
+{
+  "$defs": {
+    "BooleanEncoding": {
+      "description": "How a candidate may encode a boolean.",
+      "oneOf": [
+        {
+          "const": "zeroOne",
+          "description": "The integers 0 and 1 (or the reals 0.0 and 1.0).",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "The text `true` or `false`, in any ASCII case.",
+          "type": "string"
+        }
+      ]
+    },
+    "Cell": {
+      "anyOf": [
+        {
+          "description": "No value.",
+          "type": "null"
+        },
+        {
+          "description": "A boolean.",
+          "type": "boolean"
+        },
+        {
+          "description": "An integer.",
+          "format": "int64",
+          "type": "integer"
+        },
+        {
+          "description": "A finite real number.",
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "description": "A string.",
+          "type": "string"
+        },
+        {
+          "description": "A calendar date.",
+          "properties": {
+            "date": {
+              "description": "ISO 8601 date, `YYYY-MM-DD`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "date"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A date and wall-clock time.",
+          "properties": {
+            "dateTime": {
+              "description": "ISO 8601 local date and time, `YYYY-MM-DDTHH:MM:SS[.fffffffff]`, without a zone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "dateTime"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A number that JSON cannot represent.",
+          "properties": {
+            "nonFinite": {
+              "$ref": "#/$defs/NonFinite",
+              "description": "Which non-finite number."
+            }
+          },
+          "required": [
+            "nonFinite"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "One value of a table the gates compare.\n\nThe JSON form is the same as the oracle's [`NativeValue`], so an oracle cell is also a valid\ncandidate cell:\n\n| Value | JSON |\n|---|---|\n| missing (Tableau null, DAX blank) | `null` |\n| boolean | `true` |\n| integer | `12` (any JSON number without a fraction or exponent that fits in 64 bits) |\n| real | `0.5`, `12.0`, `1e3` |\n| text | `\"text\"` |\n| date | `{\"date\": \"2024-01-31\"}` |\n| date and time | `{\"dateTime\": \"2024-01-31T13:45:00\"}` (wall-clock time, no zone) |\n| non-finite number | `{\"nonFinite\": \"NaN\"}`, `\"Infinity\"` or `\"-Infinity\"` |\n\nReading checks dates and date-times (see [`temporal`]). A [`Cell::Real`] that is not finite\nis written as `{\"nonFinite\": …}`; [`Cell::real`] builds that form directly."
+    },
+    "CellDifference": {
+      "description": "One differing cell of a [`NearMiss`].",
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Cell",
+          "description": "The candidate's cell."
+        },
+        "column": {
+          "description": "The column, by oracle identifier.",
+          "type": "string"
+        },
+        "hint": {
+          "$ref": "#/$defs/G1Class",
+          "description": "What the difference looks like: [`G1Class::NullHandling`] or\n[`G1Class::TextNormalization`]."
+        },
+        "oracle": {
+          "$ref": "#/$defs/Cell",
+          "description": "The oracle's cell."
+        }
+      },
+      "required": [
+        "column",
+        "hint",
+        "oracle",
+        "candidate"
+      ],
+      "type": "object"
+    },
+    "ColumnReport": {
+      "description": "How one oracle column was compared.",
+      "properties": {
+        "blankAsZero": {
+          "description": "Whether missing values were read as zero.",
+          "type": "boolean"
+        },
+        "blanksAsZero": {
+          "$ref": "#/$defs/SideCounts",
+          "description": "Missing values read as zero because of `blankAsZero`."
+        },
+        "booleanEncoding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BooleanEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The boolean encoding the candidate was allowed to use."
+        },
+        "candidate": {
+          "description": "The candidate column, when mapped.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "candidateType": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The candidate column's declared type, when declared."
+        },
+        "compareAs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The type the values were compared as; absent for ignored or unusable columns."
+        },
+        "forced": {
+          "description": "Whether `compareAs` was forced by the mapping rather than taken from the oracle.",
+          "type": "boolean"
+        },
+        "ignored": {
+          "description": "Why the column was ignored, when it was.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nonconforming": {
+          "$ref": "#/$defs/SideCounts",
+          "description": "Cells whose value does not fit `compareAs` (for example a real in an integer column);\nthey are compared as they are, so they only match an identical cell."
+        },
+        "oracle": {
+          "description": "The oracle column's field identifier, or its field name when it has none.",
+          "type": "string"
+        },
+        "oracleName": {
+          "description": "The oracle column's field name (caption).",
+          "type": "string"
+        },
+        "oracleType": {
+          "description": "Tableau's data type, verbatim.",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColumnRole"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the column is compared exactly (key) or within a tolerance (measure)."
+        },
+        "spread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spread"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a compared numeric measure, when rows were compared: how many values it takes on\neach side ([`G1Report::evidence`])."
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tolerance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tolerance, for real columns."
+        }
+      },
+      "required": [
+        "oracle",
+        "oracleName",
+        "oracleType"
+      ],
+      "type": "object"
+    },
+    "ColumnRole": {
+      "description": "Whether a column is compared exactly or within a tolerance.",
+      "oneOf": [
+        {
+          "const": "key",
+          "description": "Compared exactly; rows are grouped by these columns.",
+          "type": "string"
+        },
+        {
+          "const": "measure",
+          "description": "A real column compared within a tolerance.",
+          "type": "string"
+        }
+      ]
+    },
+    "Diagnosis": {
+      "description": "How the two tables differ. Rows are described by their key cells (the values of the key\ncolumns, in `keyColumns` order) and measure cells (`measureColumns` order), normalized as\ncompared. Every section counts everything and shows at most `exampleCap` examples, the first\nin key order.",
+      "properties": {
+        "exampleCap": {
+          "description": "The maximum number of examples in each section.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extraGroups": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GroupSet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Key combinations only in the candidate."
+        },
+        "extraRows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowSet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Unexplained candidate rows in shared key combinations."
+        },
+        "keyColumns": {
+          "description": "The key columns, by oracle identifier.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "measureColumns": {
+          "description": "The measure columns, by oracle identifier.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "measureValues": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasureDiffs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rows that agree on their keys and differ in measures."
+        },
+        "missingGroups": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GroupSet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Key combinations only in the oracle."
+        },
+        "missingRows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowSet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Unexplained oracle rows in shared key combinations."
+        },
+        "multiplicity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MultiplicityDiffs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rows present on both sides a different number of times."
+        },
+        "nearMisses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NearMisses"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Missing and extra key combinations that pair up when compared loosely (blank-like values\nequal, text equal after trimming and case folding), with the cells that differ. Groups\nlisted here are not listed under `missingGroups` or `extraGroups`."
+        },
+        "unresolved": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unresolved"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Key combinations whose matching did not finish within the budget."
+        }
+      },
+      "required": [
+        "keyColumns",
+        "measureColumns",
+        "exampleCap"
+      ],
+      "type": "object"
+    },
+    "G1Class": {
+      "description": "The classes of a G1 failure. Recurring classes are what the project turns into transpiler\nrules.",
+      "oneOf": [
+        {
+          "const": "columnMapping",
+          "description": "The mapping does not account for every column on both sides, or is invalid.",
+          "type": "string"
+        },
+        {
+          "const": "invalidCandidate",
+          "description": "The candidate table is malformed.",
+          "type": "string"
+        },
+        {
+          "const": "rowCount",
+          "description": "The two sides have different numbers of rows.",
+          "type": "string"
+        },
+        {
+          "const": "missingGroups",
+          "description": "Key combinations that only the oracle has.",
+          "type": "string"
+        },
+        {
+          "const": "extraGroups",
+          "description": "Key combinations that only the candidate has.",
+          "type": "string"
+        },
+        {
+          "const": "missingRows",
+          "description": "Within a shared key combination, oracle rows without a partner that are not explained as\nmeasure differences or multiplicity.",
+          "type": "string"
+        },
+        {
+          "const": "extraRows",
+          "description": "Within a shared key combination, candidate rows without a partner that are not explained\nas measure differences or multiplicity.",
+          "type": "string"
+        },
+        {
+          "const": "multiplicity",
+          "description": "The same row appears a different number of times on the two sides.",
+          "type": "string"
+        },
+        {
+          "const": "measureValues",
+          "description": "Rows that agree on their keys differ in a measure beyond its tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "nullHandling",
+          "description": "A missing value on one side faces a value on the other (including blank-like values such\nas zero, the empty string or the text `Null`).",
+          "type": "string"
+        },
+        {
+          "const": "textNormalization",
+          "description": "Keys that differ only in letter case or surrounding white space.",
+          "type": "string"
+        },
+        {
+          "const": "cellType",
+          "description": "Cells did not fit their column's type and the gate failed.",
+          "type": "string"
+        },
+        {
+          "const": "unresolvedMatching",
+          "description": "The matching did not finish within its budget, so the gate cannot prove equality.",
+          "type": "string"
+        },
+        {
+          "const": "geographicPosition",
+          "description": "A generated coordinate fails the geographic rule (experimental, behind the maps switch):\none side places a member the other leaves unknown, or Tableau's point lies beyond the\nmargin of the app's outline or point.",
+          "type": "string"
+        }
+      ]
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "GroupExample": {
+      "description": "A key combination and its number of rows.",
+      "properties": {
+        "key": {
+          "description": "The key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "description": "Rows with this key.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "GroupSet": {
+      "description": "A set of key combinations present on one side only.",
+      "properties": {
+        "examples": {
+          "description": "The first key combinations.",
+          "items": {
+            "$ref": "#/$defs/GroupExample"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "Number of key combinations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Number of rows in them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "groups",
+        "rows",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "IgnoredColumn": {
+      "description": "A column left out of the comparison.",
+      "properties": {
+        "column": {
+          "description": "The column: the oracle's field identifier (or name) or the candidate's column name.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it is left out, as the mapping states.",
+          "type": "string"
+        },
+        "side": {
+          "$ref": "#/$defs/Side",
+          "description": "Which table the column belongs to."
+        }
+      },
+      "required": [
+        "side",
+        "column",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Issue": {
+      "description": "A problem with the mapping or the candidate. Any issue fails the gate before rows are\ncompared.",
+      "properties": {
+        "column": {
+          "description": "The column concerned, when there is one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/IssueKind",
+          "description": "Machine-readable kind."
+        },
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "IssueKind": {
+      "description": "Machine-readable kind of an [`Issue`].",
+      "oneOf": [
+        {
+          "const": "unknownOracleColumn",
+          "description": "A rule names an oracle column that does not exist.",
+          "type": "string"
+        },
+        {
+          "const": "ambiguousOracleColumn",
+          "description": "A rule names an oracle column that more than one column matches.",
+          "type": "string"
+        },
+        {
+          "const": "unmappedOracleColumn",
+          "description": "An oracle column has no rule.",
+          "type": "string"
+        },
+        {
+          "const": "duplicateRule",
+          "description": "Two rules name the same oracle column, or two oracle columns map to the same candidate\ncolumn.",
+          "type": "string"
+        },
+        {
+          "const": "invalidRule",
+          "description": "A rule sets both or neither of `candidate` and `ignore`.",
+          "type": "string"
+        },
+        {
+          "const": "unknownCandidateColumn",
+          "description": "A rule names a candidate column that does not exist.",
+          "type": "string"
+        },
+        {
+          "const": "unmappedCandidateColumn",
+          "description": "A candidate column is neither mapped nor ignored.",
+          "type": "string"
+        },
+        {
+          "const": "invalidTolerance",
+          "description": "A tolerance is negative, not finite, or (relative) not below 1.",
+          "type": "string"
+        },
+        {
+          "const": "unsupportedType",
+          "description": "The oracle column's type cannot be compared (for example `spatial`) and the rule does not\nforce one.",
+          "type": "string"
+        },
+        {
+          "const": "typeConflict",
+          "description": "The candidate column's declared type cannot hold the compared type.",
+          "type": "string"
+        },
+        {
+          "const": "invalidOption",
+          "description": "An option does not apply to the column's type (for example `blankAsZero` on text).",
+          "type": "string"
+        },
+        {
+          "const": "duplicateCandidateColumn",
+          "description": "Two candidate columns have the same name.",
+          "type": "string"
+        },
+        {
+          "const": "raggedRow",
+          "description": "A candidate row does not have one cell per column.",
+          "type": "string"
+        },
+        {
+          "const": "tooManyRows",
+          "description": "The candidate has more rows than the gate accepts.",
+          "type": "string"
+        }
+      ]
+    },
+    "LayerNullCells": {
+      "description": "A column of the summary data that is Null on every row of one marks layer although its field\nis on the marks card for all layers and filled on another layer's rows\n(`rfm_ir::oracle::LayerNullField`), and how G1 judged the candidate's cells there.\n\nTableau's hover on a mark of that layer shows the field's value; on every case observed, the\nvalue the other layer's row holds for the same mark. So an oracle Null there is matched by a\ncandidate value only when hovers on the layer confirm it: the candidate must then hold, on\nevery row of the layer, the listing layer's value for the same mark, and the cells are\ncounted as accepted on the hover's evidence. Without such a hover, a candidate value there is\nnot judged; a candidate Null equals the summary data's Null as always.",
+      "properties": {
+        "candidateValues": {
+          "description": "Candidate cells on the layer that held a value.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cells": {
+          "description": "The layer's rows (all Null in this column).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "column": {
+          "description": "The oracle column, as in [`ColumnReport::oracle`].",
+          "type": "string"
+        },
+        "hoversAgreeing": {
+          "description": "Hovers on the layer whose mark shows the listing layer's value for the field.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hoversDisagreeing": {
+          "description": "Hovers on the layer whose mark shows another value for the field, or a mark no row of\nthe layer has.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layer": {
+          "description": "The marks layer whose rows hold Null, in the order of the measures on the shelf.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layerMeasure": {
+          "description": "The identifier of that layer's measure, as the `Measure Names` column names it.",
+          "type": "string"
+        },
+        "listed": {
+          "description": "The layer's rows for which another layer's row of the same mark holds a value.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verdict": {
+          "$ref": "#/$defs/LayerNullVerdict",
+          "description": "How the cells were judged."
+        }
+      },
+      "required": [
+        "column",
+        "layer",
+        "layerMeasure",
+        "cells",
+        "listed",
+        "hoversAgreeing",
+        "hoversDisagreeing",
+        "candidateValues",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "LayerNullVerdict": {
+      "description": "How G1 judged the cells of a [`LayerNullCells`].",
+      "oneOf": [
+        {
+          "const": "copiedNull",
+          "description": "The candidate holds Null on the layer, as the summary data does.",
+          "type": "string"
+        },
+        {
+          "const": "acceptedOnHover",
+          "description": "The candidate holds the listing layer's values on the layer, and hovers on the layer show\nthose values: accepted on the hover's evidence.",
+          "type": "string"
+        },
+        {
+          "const": "notJudged",
+          "description": "The candidate holds values on the layer and no hover on the layer shows the field: those\ncells are not judged.",
+          "type": "string"
+        },
+        {
+          "const": "contradicted",
+          "description": "Hovers on the layer show values other than the listing layer's: the rule does not hold\nhere, and the cells are compared as they are (Null equals only Null).",
+          "type": "string"
+        },
+        {
+          "const": "unmatched",
+          "description": "The row comparison failed while the candidate holds values on the layer and hovers\nconfirm the rule: the rows were compared with the summary data's Null and with the\nlisting layer's values in these cells, and the report shows the comparison that matched\nmore rows (its notes say when that is the listing layer's).",
+          "type": "string"
+        }
+      ]
+    },
+    "MeasureColumnDiff": {
+      "description": "The differences in one measure column.",
+      "properties": {
+        "column": {
+          "description": "The column, by oracle identifier.",
+          "type": "string"
+        },
+        "differingCells": {
+          "description": "Pairs whose cells in this column differ.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxAbsoluteDifference": {
+          "description": "The largest absolute difference between two finite values.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maxRelativeDifference": {
+          "description": "The largest relative difference between two finite values, `|a - b| / max(|a|, |b|)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nonFinite": {
+          "description": "Pairs where a cell is not finite (NaN or an infinity) and the cells differ.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nullVersusValue": {
+          "description": "Pairs where one cell is missing and the other is not.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "column",
+        "differingCells"
+      ],
+      "type": "object"
+    },
+    "MeasureDiffs": {
+      "description": "Measure differences between rows that agree on their keys.",
+      "properties": {
+        "columns": {
+          "description": "Per measure column, in `measureColumns` order; columns without differences are left out.",
+          "items": {
+            "$ref": "#/$defs/MeasureColumnDiff"
+          },
+          "type": "array"
+        },
+        "examples": {
+          "description": "The first pairs.",
+          "items": {
+            "$ref": "#/$defs/RowPair"
+          },
+          "type": "array"
+        },
+        "pairs": {
+          "description": "Number of row pairs that differ.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "columns",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "MultiplicityDiffs": {
+      "description": "Rows present on both sides a different number of times.",
+      "properties": {
+        "examples": {
+          "description": "The first rows.",
+          "items": {
+            "$ref": "#/$defs/MultiplicityExample"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "Number of distinct rows concerned.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Number of surplus rows, on either side.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "groups",
+        "rows",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "MultiplicityExample": {
+      "description": "A row and how many times each side has it.",
+      "properties": {
+        "candidateRows": {
+          "description": "Times the candidate has the row.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "key": {
+          "description": "The key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "measures": {
+          "description": "The measure cells (the oracle's when both sides have the row).",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "oracleRows": {
+          "description": "Times the oracle has the row.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "key",
+        "measures",
+        "oracleRows",
+        "candidateRows"
+      ],
+      "type": "object"
+    },
+    "NearMiss": {
+      "description": "An oracle key combination and the candidate one it nearly equals.",
+      "properties": {
+        "candidateKey": {
+          "description": "The candidate's key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "candidateRows": {
+          "description": "Candidate rows with this key.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "differences": {
+          "description": "The key cells that differ.",
+          "items": {
+            "$ref": "#/$defs/CellDifference"
+          },
+          "type": "array"
+        },
+        "oracleKey": {
+          "description": "The oracle's key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "oracleRows": {
+          "description": "Oracle rows with this key.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "oracleKey",
+        "candidateKey",
+        "oracleRows",
+        "candidateRows",
+        "differences"
+      ],
+      "type": "object"
+    },
+    "NearMisses": {
+      "description": "Missing and extra key combinations that pair up loosely.",
+      "properties": {
+        "examples": {
+          "description": "The first pairs.",
+          "items": {
+            "$ref": "#/$defs/NearMiss"
+          },
+          "type": "array"
+        },
+        "pairs": {
+          "description": "Number of pairs.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pairs",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "NonFinite": {
+      "description": "A number that JSON cannot represent.",
+      "oneOf": [
+        {
+          "const": "NaN",
+          "description": "Not a number.",
+          "type": "string"
+        },
+        {
+          "const": "Infinity",
+          "description": "Positive infinity.",
+          "type": "string"
+        },
+        {
+          "const": "-Infinity",
+          "description": "Negative infinity.",
+          "type": "string"
+        }
+      ]
+    },
+    "NotEvaluable": {
+      "description": "Why a worksheet could not be evaluated.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/NotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "NotEvaluableReason": {
+      "description": "Machine-readable reason of a [`NotEvaluable`].",
+      "oneOf": [
+        {
+          "const": "scenarioNotFound",
+          "description": "The capture has no scenario with this id.",
+          "type": "string"
+        },
+        {
+          "const": "scenarioFailed",
+          "description": "The scenario itself failed, so none of its data describes the intended state.",
+          "type": "string"
+        },
+        {
+          "const": "sheetNotVisited",
+          "description": "A sheet of the scenario could not be visited, so the capture cannot say which worksheets\nit shows or what they showed there.",
+          "type": "string"
+        },
+        {
+          "const": "stateNotCaptured",
+          "description": "The scenario's effective state (the filters or selections of a worksheet) could not be\nread. Filters and selections can act on several worksheets, so no worksheet of the\nscenario is known to show the intended state.",
+          "type": "string"
+        },
+        {
+          "const": "worksheetNotFound",
+          "description": "No sheet of the scenario contains a worksheet with this name.",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "The worksheet's summary data was not captured (oracle diagnostic `ORC0005`): no visit\nof it was captured, or a visit failed for a reason other than `storyContained`.",
+          "type": "string"
+        },
+        {
+          "const": "rowLimited",
+          "description": "The summary data was read with a row cap or is incomplete, so it must not be used.",
+          "type": "string"
+        },
+        {
+          "const": "inconsistentVisits",
+          "description": "The worksheet was captured more than once in the scenario with different data.",
+          "type": "string"
+        },
+        {
+          "const": "invalidOracleData",
+          "description": "The oracle's data is malformed (for example a row without one value per column).",
+          "type": "string"
+        },
+        {
+          "const": "noCandidate",
+          "description": "No candidate table was supplied for the worksheet.",
+          "type": "string"
+        },
+        {
+          "const": "clockZoneUndecided",
+          "description": "The worksheet reads Tableau's clock (`TODAY()`, `NOW()`) and what it shows differs\nbetween the time zones Tableau may have read it in, which are not decided: no pass or\nfail may rest on one of them.",
+          "type": "string"
+        },
+        {
+          "const": "clockStale",
+          "description": "The worksheet reads Tableau's clock (`TODAY()`, `NOW()`), fails at the capture's time, and\nwhat it shows differs between the capture's time and a window before it: Tableau may serve\na view computed that long before the capture (Tableau serves cached views), and its query\nplanned at the start of that window could not be judged. A pass\nat the capture's time is a pass; so is a pass at the window's start, recorded as such; a\nfail at both is a fail; a worksheet whose plan is the same over the window is judged.",
+          "type": "string"
+        },
+        {
+          "const": "emptyInTableau",
+          "description": "Tableau's summary data for the worksheet has no rows (a button, an indicator, a view its\nsaved state filters to nothing) and the candidate has none either: the rows agree on\nnothing, so no value was shown right. A candidate with rows there fails (`rowCount`).",
+          "type": "string"
+        },
+        {
+          "const": "noCellCompared",
+          "description": "The rows agree but no column was compared: every one of Tableau's columns is ignored by\nthe mapping (a map's generated coordinates, judged apart), so no value was shown right.",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every judged cell matches, but the candidate holds values in a column the summary data\nleaves Null on one marks layer, and no hover on that layer shows what Tableau draws there\n(see [`LayerNullVerdict::NotJudged`]).",
+          "type": "string"
+        },
+        {
+          "const": "relevantSliderUnmeasured",
+          "description": "A filter control's domain (the domain gate, not G1): a slider over members whose\nworkbook names relevant values. Tableau's stops were seen listing every value of the data\nwhere the relevant domain the capture holds is smaller (one dashboard), so a comparison\nwith that domain says nothing of what the slider shows.",
+          "type": "string"
+        },
+        {
+          "const": "controlPairingAmbiguous",
+          "description": "A filter control's domain (the domain gate, not G1): the control could not be paired\nwith one control of its worksheet's page in the evidence (two cards over the same field,\nor the paired control is of another mode), so no shown values are attributed to it.",
+          "type": "string"
+        },
+        {
+          "const": "filtersNotCaptured",
+          "description": "A filter control's domain (the domain gate, not G1): the capture holds no filters of the\ncontrol's worksheet in the scenario. Tableau's API reads the filters of the worksheets on\nthe sheet it shows, so a worksheet of another dashboard, or one published only as a page\nof its own, has none unless a scenario shows its sheet.",
+          "type": "string"
+        }
+      ]
+    },
+    "RowCounts": {
+      "description": "Row counts of a comparison. Counts that were not determined are absent.",
+      "properties": {
+        "candidate": {
+          "description": "Rows in the candidate.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "candidateOnly": {
+          "description": "Candidate rows without a partner.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "matched": {
+          "description": "Rows paired one to one between the two sides.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "oracle": {
+          "description": "Rows in the oracle.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "oracleOnly": {
+          "description": "Oracle rows without a partner.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RowExample": {
+      "description": "A row, split into key and measure cells.",
+      "properties": {
+        "key": {
+          "description": "The key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "measures": {
+          "description": "The measure cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "measures"
+      ],
+      "type": "object"
+    },
+    "RowPair": {
+      "description": "A row of each side that agree on their keys.",
+      "properties": {
+        "candidate": {
+          "description": "The candidate's measure cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The shared key cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        },
+        "oracle": {
+          "description": "The oracle's measure cells.",
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "oracle",
+        "candidate"
+      ],
+      "type": "object"
+    },
+    "RowSet": {
+      "description": "Unexplained rows on one side.",
+      "properties": {
+        "examples": {
+          "description": "The first rows.",
+          "items": {
+            "$ref": "#/$defs/RowExample"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "description": "Number of rows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "examples"
+      ],
+      "type": "object"
+    },
+    "Side": {
+      "description": "A side of the comparison.",
+      "oneOf": [
+        {
+          "const": "oracle",
+          "description": "Tableau's data.",
+          "type": "string"
+        },
+        {
+          "const": "candidate",
+          "description": "The migrated app's data.",
+          "type": "string"
+        }
+      ]
+    },
+    "SideCounts": {
+      "description": "A count per side.",
+      "properties": {
+        "candidate": {
+          "description": "On the candidate side.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "oracle": {
+          "description": "On the oracle side.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "oracle",
+        "candidate"
+      ],
+      "type": "object"
+    },
+    "Spread": {
+      "description": "How many values a compared numeric measure column ([`ColumnReport::numeric_measure`]) takes.",
+      "properties": {
+        "distinct": {
+          "$ref": "#/$defs/SideCounts",
+          "description": "Distinct values on each side, after normalization; reals within the column's tolerance of\none another count as one, and a missing value counts as one."
+        },
+        "trivial": {
+          "description": "Whether Tableau's side holds one value and it is 0, 1, 100 or missing: the values a\nshare, a percent of total or a count of one cell takes whether or not it is computed\nright.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "distinct"
+      ],
+      "type": "object"
+    },
+    "Tolerance": {
+      "description": "The tolerance of a real column: two values `a` and `b` are equal when\n`|a - b| <= absolute` or `|a - b| <= relative * max(|a|, |b|)`.",
+      "properties": {
+        "absolute": {
+          "description": "Absolute tolerance, finite and not negative.",
+          "format": "double",
+          "type": "number"
+        },
+        "relative": {
+          "description": "Relative tolerance, at least 0 and below 1.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "absolute",
+        "relative"
+      ],
+      "type": "object"
+    },
+    "Unresolved": {
+      "description": "Key combinations whose matching ran out of budget.",
+      "properties": {
+        "candidateRows": {
+          "description": "Candidate rows in them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "groups": {
+          "description": "Number of key combinations.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "matchingBudget": {
+          "description": "The budget, in candidate comparisons per worksheet.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "oracleRows": {
+          "description": "Oracle rows in them.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "groups",
+        "oracleRows",
+        "candidateRows",
+        "matchingBudget"
+      ],
+      "type": "object"
+    },
+    "ValueType": {
+      "description": "The type of a column, as declared by a candidate or forced by a mapping.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "Text, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "Integers, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "description": "Real numbers, compared within a tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "Booleans.",
+          "type": "string"
+        },
+        {
+          "const": "date",
+          "description": "Calendar dates.",
+          "type": "string"
+        },
+        {
+          "const": "dateTime",
+          "description": "Dates with a wall-clock time.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The result of gate G1 for one worksheet in one scenario.\n\nEvery list in the report has a deterministic order and every example list is capped (see\n[`Diagnosis::example_cap`]), so two runs over the same inputs produce the same JSON.",
+  "properties": {
+    "classes": {
+      "description": "The classes of the failure, sorted; empty unless the outcome is [`GateOutcome::Fail`].",
+      "items": {
+        "$ref": "#/$defs/G1Class"
+      },
+      "type": "array"
+    },
+    "columns": {
+      "description": "The oracle's columns, in oracle order, and how each was compared.",
+      "items": {
+        "$ref": "#/$defs/ColumnReport"
+      },
+      "type": "array"
+    },
+    "diagnosis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Diagnosis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the tables differ; present when rows were compared and the outcome is a fail."
+    },
+    "ignoredColumns": {
+      "description": "Columns left out of the comparison, oracle side first, each in its table's order.",
+      "items": {
+        "$ref": "#/$defs/IgnoredColumn"
+      },
+      "type": "array"
+    },
+    "issues": {
+      "description": "Problems with the mapping or the candidate that prevented the row comparison.",
+      "items": {
+        "$ref": "#/$defs/Issue"
+      },
+      "type": "array"
+    },
+    "layerNull": {
+      "description": "Columns the summary data leaves Null on one marks layer while Tableau shows a value\nthere, and how their cells on that layer were judged (see [`LayerNullCells`]).",
+      "items": {
+        "$ref": "#/$defs/LayerNullCells"
+      },
+      "type": "array"
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why the worksheet could not be evaluated; present exactly when the outcome is\n[`GateOutcome::NotEvaluable`]."
+    },
+    "notes": {
+      "description": "Facts worth knowing that do not affect the outcome (for example an oracle visit skipped\nbecause another visit of the same worksheet was captured).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass, fail, or not evaluable."
+    },
+    "rows": {
+      "$ref": "#/$defs/RowCounts",
+      "description": "Row counts."
+    },
+    "scenario": {
+      "description": "Scenario id.",
+      "type": "string"
+    },
+    "worksheet": {
+      "description": "Worksheet name.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "scenario",
+    "worksheet",
+    "outcome",
+    "rows"
+  ],
+  "title": "G1Report",
+  "type": "object"
+}

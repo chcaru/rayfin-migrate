@@ -1,0 +1,60 @@
+name: A new source
+description: Another kind of file or artifact the tool could read and migrate to a Fabric app, proposed before any work starts.
+labels: ["source"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read `docs/sources/README.md` ("Adding a source") first: it says what a source is, what it must bring and the stages it goes through. This issue comes before the source's page, so that nobody else starts the same. **Do not attach or paste a file of the source, or anything taken from one that is not yours to publish.**
+  - type: input
+    id: source
+    attributes:
+      label: The source
+      description: The product and the kind of file or artifact, with its file extensions.
+    validations:
+      required: true
+  - type: textarea
+    id: objects
+    attributes:
+      label: What a file holds
+      description: The kinds of object a file can hold (for a report, for example, pages, visuals and a model; for a database application, tables, queries, forms and code).
+    validations:
+      required: true
+  - type: textarea
+    id: target
+    attributes:
+      label: The target
+      description: What kind of app comes out. A report's target is a read-only app over a semantic model. If the source owns its data, say what the app must own and do.
+    validations:
+      required: true
+  - type: textarea
+    id: reading
+    attributes:
+      label: How a file would be read
+      description: The original file, or a text form of it written by an exporter. Say which software, if any, reading or exporting needs, and on which platforms it runs.
+    validations:
+      required: true
+  - type: textarea
+    id: oracle
+    attributes:
+      label: The source's own output
+      description: What the source itself shows or returns that a script could read as the reference (the oracle), and what that script needs to run.
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Public files, and their terms
+      description: Where files of this source are published, and under which licence or terms each could be fetched and run through the tool. Links only.
+    validations:
+      required: false
+  - type: dropdown
+    id: doing
+    attributes:
+      label: Will you do the work?
+      options:
+        - "Yes"
+        - "With help"
+        - "No: I am proposing it for someone else"
+    validations:
+      required: true

@@ -1,0 +1,3 @@
+// One aggregate over the whole table: the scan every other form is compared with.
+EVALUATE
+    ROW("a", SUM('Scale'[Amount]))

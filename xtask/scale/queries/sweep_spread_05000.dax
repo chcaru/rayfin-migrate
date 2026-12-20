@@ -1,0 +1,13 @@
+// Cost against result rows: a whole-partition standard deviation (WINDOW_STDEV with no frame, blanks filtered as the planner emits it) over a grouped result of 5000 rows, counted so that the
+// result is one row.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            FILTER(ALL('Scale'[Customer Key]), 'Scale'[Customer Key] < 5000),
+            "@rows", COUNTROWS('Scale'),
+            "@m1", SUM('Scale'[Amount])
+        )
+    VAR __calc = ADDCOLUMNS(__result, "@t1", (VAR __w = FILTER(WINDOW(1, ABS, -1, ABS, __result, ORDERBY('Scale'[Customer], ASC)), NOT ISBLANK([@m1])) RETURN IF(COUNTROWS(__w) < 2, BLANK(), STDEVX.S(__w, [@m1]))))
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "t", MAXX(__calc, [@t1]))

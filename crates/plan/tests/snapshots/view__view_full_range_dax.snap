@@ -1,0 +1,31 @@
+---
+source: crates/plan/tests/view.rs
+expression: crossed
+---
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Sold On (Month)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __complete =
+        COUNTROWS(__result) = COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Area])))
+                * COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Sold On (Month)])))
+            && COUNTROWS(FILTER(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Sold On (Month)])), [@v] >= 1 && [@v] <= 12)) = 12
+    VAR __guarded =
+        FILTER(
+            __result,
+            IF(__complete, TRUE(), ERROR("the view shows missing values, and its full range adds rows that this query does not reproduce"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Area", 'Shop'[Area],
+        "Sold On (Month)", 'Shop'[Sold On (Month)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area], [Sold On (Month)]

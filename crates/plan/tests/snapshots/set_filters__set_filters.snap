@@ -1,0 +1,126 @@
+---
+source: crates/plan/tests/set_filters.rs
+expression: out
+---
+-- Set Acted
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"A1", "A2"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]
+
+-- Set All
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]
+
+-- Set Context
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"A1", "A2"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]
+
+-- Set Empty
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Area]), FALSE())
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]
+
+-- Set In
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"A1", "A2"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]
+
+-- Set Out
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Area]), NOT 'Shop'[Area] IN {BLANK(), "A3"})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Kind],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Kind", 'Shop'[Kind],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Kind]

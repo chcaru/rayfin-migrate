@@ -1,0 +1,837 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: maps whose marks are placed by a point a calculation builds with MAKEPOINT, in the forms the plan lowers and the forms it refuses by name. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Stops' inline='true' name='federated.stops' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Stops' table='[dbo].[Stops]' type='table' />
+      </connection>
+      <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Line]' role='dimension' type='nominal' />
+      <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+      <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+      <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+      </column>
+      <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+      </column>
+      <column caption='Ref' datatype='spatial' name='[Calc_Ref]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='[Calc_Point]' />
+      </column>
+      <column caption='Srid' datatype='spatial' name='[Calc_Srid]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon], 4326)' />
+      </column>
+      <column caption='Branch' datatype='spatial' name='[Calc_Branch]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='IF [Lat] &gt; 0 THEN MAKEPOINT([Lat], [Lon]) END' />
+      </column>
+      <column caption='Text' datatype='spatial' name='[Calc_Text]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT([Name], [Lon])' />
+      </column>
+      <column caption='Spatial' datatype='spatial' name='[Calc_Spatial]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT(MAKEPOINT([Lat], [Lon]), [Lon])' />
+      </column>
+      <column caption='Aggregate' datatype='spatial' name='[Calc_Aggregate]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT(AVG([Lat]) * 2, MIN([Lon]))' />
+      </column>
+      <column caption='Other' datatype='spatial' name='[Calc_Other]' role='measure' type='nominal'>
+        <calculation class='tableau' formula='MAKEPOINT(-3.5, 4.75)' />
+      </column>
+      <column caption='Tag' datatype='string' name='[Calc_Tag]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='&quot;t&quot;' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/stops.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Name</remote-name>
+              <local-name>[Name]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Line</remote-name>
+              <local-name>[Line]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Lat</remote-name>
+              <local-name>[Lat]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Lon</remote-name>
+              <local-name>[Lon]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Point Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Point]' derivation='User' name='[usr:Calc_Point:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Point:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Constant Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Constant]' derivation='User' name='[usr:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Reference Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column caption='Ref' datatype='spatial' name='[Calc_Ref]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='[Calc_Point]' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Ref]' derivation='User' name='[usr:Calc_Ref:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Ref:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Srid Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Srid' datatype='spatial' name='[Calc_Srid]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon], 4326)' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Srid]' derivation='User' name='[usr:Calc_Srid:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Srid:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Branch Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Branch' datatype='spatial' name='[Calc_Branch]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='IF [Lat] &gt; 0 THEN MAKEPOINT([Lat], [Lon]) END' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Branch]' derivation='User' name='[usr:Calc_Branch:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Branch:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Text Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Text' datatype='spatial' name='[Calc_Text]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Name], [Lon])' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Text]' derivation='User' name='[usr:Calc_Text:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Text:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Spatial Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Spatial' datatype='spatial' name='[Calc_Spatial]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(MAKEPOINT([Lat], [Lon]), [Lon])' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Spatial]' derivation='User' name='[usr:Calc_Spatial:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Spatial:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Aggregate Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Aggregate' datatype='spatial' name='[Calc_Aggregate]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(AVG([Lat]) * 2, MIN([Lon]))' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Aggregate]' derivation='User' name='[usr:Calc_Aggregate:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[usr:Calc_Aggregate:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column caption='Other' datatype='spatial' name='[Calc_Other]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(-3.5, 4.75)' />
+            </column>
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Other]' derivation='Collect' name='[clct:Calc_Other:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Other:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Named Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column caption='Other' datatype='spatial' name='[Calc_Other]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(-3.5, 4.75)' />
+            </column>
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Other]' derivation='Collect' name='[clct:Calc_Other:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <color column='[federated.stops].[:Measure Names]' />
+            </encodings>
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Other:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Grouped Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Point]' derivation='Collect' name='[clct:Calc_Point:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Point:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Layer Copies'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Nested Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Line]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column-instance column='[Line]' derivation='None' name='[none:Line:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Point]' derivation='Collect' name='[clct:Calc_Point:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Line:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Line:nk]' />
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Point:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Tagged Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Line]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column caption='Tag' datatype='string' name='[Calc_Tag]' role='dimension' type='nominal'>
+              <calculation class='tableau' formula='&quot;t&quot;' />
+            </column>
+            <column-instance column='[Line]' derivation='None' name='[none:Line:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Tag]' derivation='None' name='[none:Calc_Tag:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Point]' derivation='Collect' name='[clct:Calc_Point:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes customization-axis='layer'>
+          <pane id='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane generated-title='Second' id='8'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Line:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+          <pane generated-title='First' id='7'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Line:nk]' />
+              <lod column='[federated.stops].[none:Calc_Tag:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Point:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.stops].[Latitude (generated)]</rows>
+        <cols>[federated.stops].[Longitude (generated)]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Folded Layer Points'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Stops' name='federated.stops' />
+          </datasources>
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+          <datasource-dependencies datasource='federated.stops'>
+            <column datatype='string' name='[Line]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Avg' datatype='real' name='[Lat]' role='measure' type='quantitative' />
+            <column aggregation='Avg' datatype='real' name='[Lon]' role='measure' type='quantitative' />
+            <column caption='Point' datatype='spatial' name='[Calc_Point]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT([Lat], [Lon])' />
+            </column>
+            <column caption='Constant' datatype='spatial' name='[Calc_Constant]' role='measure' type='nominal'>
+              <calculation class='tableau' formula='MAKEPOINT(1.5, -2.25)' />
+            </column>
+            <column-instance column='[Line]' derivation='None' name='[none:Line:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Point]' derivation='Collect' name='[clct:Calc_Point:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Constant]' derivation='Collect' name='[clct:Calc_Constant:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style>
+          <style-rule element='axis'>
+            <encoding attr='space' class='1' field='[federated.stops].[Latitude (generated)]' field-type='quantitative' fold='true' scope='rows' type='space' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+          </pane>
+          <pane id='1' y-axis-name='[federated.stops].[Latitude (generated)]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Point:nk]' />
+            </encodings>
+          </pane>
+          <pane id='2' y-axis-name='[federated.stops].[Latitude (generated)]' y-index='1'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Circle' />
+            <encodings>
+              <lod column='[federated.stops].[none:Name:nk]' />
+              <lod column='[federated.stops].[clct:Calc_Constant:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.stops].[Latitude (generated)] + [federated.stops].[Latitude (generated)])</rows>
+        <cols>([federated.stops].[none:Line:nk] / [federated.stops].[Longitude (generated)])</cols>
+      </table>
+    </worksheet>  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='10000' id='2' name='Point Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='3' name='Constant Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='4' name='Reference Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='5' name='Srid Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='6' name='Branch Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='7' name='Text Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='8' name='Spatial Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='9' name='Aggregate Map' w='100000' x='0' y='0' />
+          <zone h='10000' id='10' name='Layer Points' w='100000' x='0' y='0' />
+          <zone h='10000' id='11' name='Grouped Layer Points' w='100000' x='0' y='0' />
+          <zone h='10000' id='12' name='Layer Copies' w='100000' x='0' y='0' />
+          <zone h='10000' id='13' name='Named Layer Points' w='100000' x='0' y='0' />
+          <zone h='10000' id='14' name='Nested Layer Points' w='100000' x='0' y='0' />
+          <zone h='10000' id='15' name='Tagged Layer Points' w='100000' x='0' y='0' />
+          <zone h='10000' id='16' name='Folded Layer Points' w='100000' x='0' y='0' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Point Map' />
+    <window class='worksheet' hidden='true' name='Constant Map' />
+    <window class='worksheet' hidden='true' name='Reference Map' />
+    <window class='worksheet' hidden='true' name='Srid Map' />
+    <window class='worksheet' hidden='true' name='Branch Map' />
+    <window class='worksheet' hidden='true' name='Text Map' />
+    <window class='worksheet' hidden='true' name='Spatial Map' />
+    <window class='worksheet' hidden='true' name='Aggregate Map' />
+    <window class='worksheet' hidden='true' name='Layer Points' />
+    <window class='worksheet' hidden='true' name='Grouped Layer Points' />
+    <window class='worksheet' hidden='true' name='Layer Copies' />
+    <window class='worksheet' hidden='true' name='Named Layer Points' />
+    <window class='worksheet' hidden='true' name='Nested Layer Points' />
+    <window class='worksheet' hidden='true' name='Tagged Layer Points' />
+    <window class='worksheet' hidden='true' name='Folded Layer Points' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

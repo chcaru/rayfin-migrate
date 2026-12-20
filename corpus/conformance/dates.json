@@ -1,0 +1,28 @@
+{
+  "workbook": "Dates.twb",
+  "collation": "binary",
+  "files": [],
+  "extracts": [
+    { "datasource": "federated.sentinels", "file": "Data/Extracts/sentinels.hyper", "tables": [{ "name": "Extract", "data": "sentinels" }] }
+  ],
+  "data": {
+    "sentinels": {
+      "columns": [
+        { "name": "Id", "type": "integer" },
+        { "name": "D", "type": "date" },
+        { "name": "T", "type": "datetime" },
+        { "name": "N", "type": "integer" }
+      ],
+      "rows": [
+        [1, "0001-01-01", "0001-01-01 00:00:00", 1],
+        [2, "1753-01-01", "1753-01-01 00:00:00", 2],
+        [3, "1899-12-29", "1899-12-29 23:59:59", 4],
+        [4, "1899-12-30", "1899-12-30 00:00:00", 8],
+        [5, "1900-01-01", "1900-01-01 12:00:00", 16],
+        [6, "2024-02-29", "2024-02-29 08:30:00", 32],
+        [7, null, null, 64],
+        [8, "9999-12-31", "9999-12-31 23:59:59", 128]
+      ]
+    }
+  }
+}

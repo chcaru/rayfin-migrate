@@ -1,0 +1,3786 @@
+---
+source: crates/plan/tests/filters_more.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.shop",
+      "tables": [
+        {
+          "name": "Shop",
+          "sourceTable": "extract",
+          "deltaTable": "extract_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.shop/Amount",
+                "fld:federated.shop/Calc_Scaled"
+              ]
+            },
+            {
+              "name": "Area",
+              "deltaName": "area",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "area"
+              },
+              "represents": [
+                "fld:federated.shop/Area",
+                "inst:Tooltip Host/federated.shop/none:Area:nk",
+                "inst:Top Off View/federated.shop/none:Area:nk",
+                "inst:Top Within Context/federated.shop/none:Area:nk"
+              ]
+            },
+            {
+              "name": "Channel",
+              "deltaName": "channel",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "channel"
+              },
+              "represents": [
+                "fld:federated.shop/Channel",
+                "inst:Tooltip Inner/federated.shop/none:Channel:nk",
+                "inst:Top And Dimension/federated.shop/none:Channel:nk"
+              ]
+            },
+            {
+              "name": "Client",
+              "deltaName": "client",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "client"
+              },
+              "represents": [
+                "fld:federated.shop/Client",
+                "inst:Escaped Member/federated.shop/none:Client:nk",
+                "inst:Top And Dimension/federated.shop/none:Client:nk",
+                "inst:Top By Parameter/federated.shop/none:Client:nk",
+                "inst:Top Calc/federated.shop/none:Client:nk",
+                "inst:Top Context/federated.shop/none:Client:nk",
+                "inst:Top Hidden/federated.shop/none:Client:nk",
+                "inst:Top Off View/federated.shop/none:Client:nk",
+                "inst:Top Parameter/federated.shop/none:Client:nk",
+                "inst:Top Shown/federated.shop/none:Client:nk",
+                "inst:Top Within Context/federated.shop/none:Client:nk"
+              ]
+            },
+            {
+              "name": "Odd 'Name' [x] \"y\"",
+              "deltaName": "odd",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "odd"
+              },
+              "represents": [
+                "fld:federated.shop/Odd",
+                "inst:Top Hostile/federated.shop/none:Odd:nk"
+              ]
+            },
+            {
+              "name": "Units",
+              "deltaName": "units",
+              "valueType": "integer",
+              "definition": {
+                "kind": "copy",
+                "column": "units"
+              },
+              "represents": [
+                "fld:federated.shop/Calc_Scaled",
+                "fld:federated.shop/Units"
+              ]
+            },
+            {
+              "name": "Weird \"w\" [z] 'q'",
+              "deltaName": "weird",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "weird"
+              },
+              "represents": [
+                "fld:federated.shop/Weird"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "kind": "parameter",
+      "id": "fld:Parameters/Top Count",
+      "parameter": "fld:Parameters/Top Count",
+      "caption": "Top Count",
+      "valueType": "integer",
+      "domain": {
+        "kind": "range",
+        "min": {
+          "kind": "integer",
+          "value": 1
+        },
+        "max": {
+          "kind": "integer",
+          "value": 20
+        },
+        "step": {
+          "kind": "integer",
+          "value": 1
+        }
+      },
+      "default": {
+        "kind": "integer",
+        "value": 4
+      }
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Escaped Member",
+      "name": "Escaped Member",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Escaped Member/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "100% \\ sure"
+                },
+                {
+                  "kind": "string",
+                  "value": "say \"hi\" #1"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Escaped Member/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Escaped Member/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Escaped Member/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS({\"100% \\ sure\", \"say \"\"hi\"\" #1\"}, 'Shop'[Client])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Escaped Member/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Escaped Member/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Tooltip Host",
+      "name": "Tooltip Host",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Tooltip Host/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Tooltip Host/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Tooltip Host/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Tooltip Host/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Tooltip Host/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Tooltip Inner",
+      "name": "Tooltip Inner",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Tooltip Inner/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "all"
+            },
+            "origin": {
+              "kind": "tooltip",
+              "hosts": [
+                "ws:Tooltip Host"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Tooltip Inner/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Channel",
+            "instance": "inst:Tooltip Inner/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Tooltip Inner/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Channel",
+                "instance": "inst:Tooltip Inner/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Tooltip Inner/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Tooltip Saved",
+      "name": "Tooltip Saved",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0309",
+          "construct": "actionFilter",
+          "node": "filter:Tooltip Saved/1",
+          "message": "a saved selection of an action filter: the semantic IR does not say which derivation of the source field its members are values of"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Tooltip (Area)",
+            "caption": "Tooltip (Area)",
+            "kind": "actionFilter",
+            "dependsOn": [
+              "fld:federated.shop/Area"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Tooltip Saved/1",
+            "field": "fld:federated.shop/Tooltip (Area)",
+            "caption": "Tooltip (Area)",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Tooltip Saved"
+            },
+            "stage": "dimensionFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"North\""
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "instance": "[none:Channel:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Tooltip Saved/1"
+            },
+            "field": "fld:federated.shop/Tooltip (Area)",
+            "caption": "Tooltip (Area)",
+            "instance": "[Tooltip (Area)]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Tooltip (Area)",
+            "caption": "Tooltip (Area)",
+            "instance": "[Tooltip (Area)]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top And Dimension",
+      "name": "Top And Dimension",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top And Dimension/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "Store"
+                },
+                {
+                  "kind": "string",
+                  "value": "Web"
+                }
+              ]
+            }
+          },
+          {
+            "filter": "filter:Top And Dimension/2",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top And Dimension/federated.shop/sum:Amount:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top And Dimension/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top And Dimension/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top And Dimension/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS({\"Store\", \"Web\"}, 'Shop'[Channel])\n    VAR __filter2 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            __filter2,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top And Dimension/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top And Dimension/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Ascending",
+      "name": "Top Ascending",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:direction",
+          "node": "filter:Top Ascending/1",
+          "message": "a top-N filter ranked ASC, not descending"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Ascending/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Ascending"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "ASC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Ascending/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Bottom",
+      "name": "Top Bottom",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:bottom",
+          "node": "filter:Top Bottom/1",
+          "message": "a bottom-N filter"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Bottom/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Bottom"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "bottom",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Bottom/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Boolean",
+      "name": "Top By Boolean",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Boolean/1",
+          "message": "a top-N filter ranked by a true-or-false value"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Big",
+            "caption": "Big",
+            "kind": "calculated",
+            "formula": "SUM([Amount]) > 100",
+            "level": "aggregate",
+            "dependsOn": [
+              "fld:federated.shop/Amount"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Boolean/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Boolean"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "[Calc_Big]",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Boolean/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Dynamic Fixed",
+      "name": "Top By Dynamic Fixed",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Dynamic Fixed/2",
+          "message": "a top-N filter ranked by a level-of-detail value"
+        },
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:lod",
+          "node": "filter:Top By Dynamic Fixed/2",
+          "message": "a top-N filter beside a level-of-detail value computed in the query"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Fixed",
+            "caption": "Area Total",
+            "kind": "calculated",
+            "formula": "{FIXED [Area] : SUM([Amount])}",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount",
+              "fld:federated.shop/Area"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Dynamic Fixed/1",
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Dynamic Fixed"
+            },
+            "stage": "contextFilter",
+            "context": true,
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"Web\""
+              ]
+            }
+          },
+          {
+            "filter": "filter:Top By Dynamic Fixed/2",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Dynamic Fixed"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Calc_Fixed])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Dynamic Fixed/1"
+            },
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "instance": "[none:Channel:nk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Dynamic Fixed/2"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "instance": "[none:Channel:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Fixed",
+      "name": "Top By Fixed",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Fixed/1",
+          "message": "a top-N filter ranked by a level-of-detail value"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Fixed",
+            "caption": "Area Total",
+            "kind": "calculated",
+            "formula": "{FIXED [Area] : SUM([Amount])}",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount",
+              "fld:federated.shop/Area"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Fixed/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Fixed"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Calc_Fixed])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Fixed/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Measure Value",
+      "name": "Top By Measure Value",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Measure Value/2",
+          "message": "a top-N filter ranked by a member of Measure Values"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Units",
+            "caption": "Units",
+            "column": {
+              "table": "Shop",
+              "column": "Units"
+            },
+            "valueType": "integer"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Measure Value/1",
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Measure Value"
+            },
+            "stage": "dimensionFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"[federated.shop].[sum:Amount:qk]\"",
+                "\"[federated.shop].[sum:Units:qk]\""
+              ]
+            }
+          },
+          {
+            "filter": "filter:Top By Measure Value/2",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Measure Value"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Multiple Values",
+            "caption": "Multiple Values",
+            "instance": "[Multiple Values]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Measure Value/1"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Measure Value/1"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Measure Value/1"
+            },
+            "field": "fld:federated.shop/Units",
+            "caption": "Units",
+            "instance": "[sum:Units:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Measure Value/2"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/:Measure Names",
+            "caption": ":Measure Names",
+            "instance": "[:Measure Names]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Nested Fixed",
+      "name": "Top By Nested Fixed",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Nested Fixed/1",
+          "message": "a top-N filter ranked by a level-of-detail value"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Nested",
+            "caption": "Area Peak",
+            "kind": "calculated",
+            "formula": "{FIXED [Area] : MAX({FIXED [Area], [Client] : SUM([Amount])})}",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount",
+              "fld:federated.shop/Area",
+              "fld:federated.shop/Client"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Nested Fixed/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Nested Fixed"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Calc_Nested])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Nested Fixed/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Parameter",
+      "name": "Top By Parameter",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Parameter/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top By Parameter/federated.shop/sum:Calc_Scaled:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top By Parameter/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Scaled)",
+            "instance": "inst:Top By Parameter/federated.shop/sum:Calc_Scaled:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "gt",
+                            "left": {
+                              "valueType": "integer",
+                              "nullable": true,
+                              "node": {
+                                "kind": "column",
+                                "column": {
+                                  "table": "Shop",
+                                  "column": "Units"
+                                }
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "parameter",
+                                "parameter": "fld:Parameters/Top Count",
+                                "value": {
+                                  "kind": "integer",
+                                  "value": 4
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "column",
+                            "column": {
+                              "table": "Shop",
+                              "column": "Amount"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top By Parameter/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top By Parameter/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "parameter": "fld:Parameters/Top Count",
+          "value": {
+            "kind": "integer",
+            "value": 4
+          },
+          "domain": {
+            "kind": "range",
+            "min": {
+              "kind": "integer",
+              "value": 1
+            },
+            "max": {
+              "kind": "integer",
+              "value": 20
+            },
+            "step": {
+              "kind": "integer",
+              "value": 1
+            }
+          },
+          "effect": "literal",
+          "uses": [
+            {
+              "site": {
+                "kind": "filter",
+                "filter": "filter:Top By Parameter/1"
+              },
+              "effect": "literal"
+            },
+            {
+              "site": {
+                "kind": "measure",
+                "instance": "inst:Top By Parameter/federated.shop/sum:Calc_Scaled:qk"
+              },
+              "effect": "literal"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "fld:Parameters/Top Count",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Scaled)] =\n        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Units]), (NOT((ISBLANK('Shop'[Units]))) && ('Shop'[Units] > "
+                },
+                {
+                  "kind": "slot",
+                  "input": "fld:Parameters/Top Count",
+                  "form": {
+                    "kind": "literal"
+                  }
+                },
+                {
+                  "kind": "text",
+                  "text": ")))))\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Scaled)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top By Parameter/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top By Parameter/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top By Unknown",
+      "name": "Top By Unknown",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top By Unknown/1",
+          "message": "the top-N ranking SUM([Nowhere]) is not an aggregate the worksheet has a measure instance of"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top By Unknown/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Unknown"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Nowhere])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top By Unknown/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Calc",
+      "name": "Top Calc",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Calc/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 2,
+              "by": "inst:Top Calc/federated.shop/usr:Calc_Ratio:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Calc/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Ratio",
+            "instance": "inst:Top Calc/federated.shop/usr:Calc_Ratio:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Shop",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "integer",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Shop",
+                          "column": "Units"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Calc/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Calc/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[Ratio] =\n        DIVIDE(SUM('Shop'[Amount]), SUM('Shop'[Units]))\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    2,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [Ratio]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Calc/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Calc/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Context",
+      "name": "Top Context",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Context/1",
+            "stage": "contextFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Context/federated.shop/sum:Amount:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Context/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Context/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Context/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Context/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Context/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Hidden",
+      "name": "Top Hidden",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Hidden/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Hidden/federated.shop/sum:Units:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Hidden/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Units)",
+            "instance": "inst:Top Hidden/federated.shop/sum:Units:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Units"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Hidden/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Hidden/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[SUM(Units)] =\n        SUM('Shop'[Units])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Units)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Hidden/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Hidden/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Hostile",
+      "name": "Top Hostile",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Odd 'Name' [x] \"y\""
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Hostile/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Odd 'Name' [x] \"y\""
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Hostile/federated.shop/sum:Weird:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Weird \"w\" [z] 'q')",
+            "instance": "inst:Top Hostile/federated.shop/sum:Weird:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Weird \"w\" [z] 'q'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Odd 'Name' [x] \"y\"",
+            "instance": "inst:Top Hostile/federated.shop/none:Odd:nk",
+            "oracleField": "[federated.shop].[none:Odd:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Odd 'Name' [x] \"y\""
+              }
+            }
+          },
+          {
+            "name": "SUM(Weird \"w\" [z] 'q')",
+            "instance": "inst:Top Hostile/federated.shop/sum:Weird:qk",
+            "oracleField": "[federated.shop].[sum:Weird:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Weird \"w\" [z] 'q')"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Weird \"w\" [z]] 'q')] =\n        SUM('Shop'[Weird \"w\" [z]] 'q'])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Odd 'Name' [x]] \"y\"],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Weird \"w\" [z]] 'q')]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Odd 'Name' [x]] \"y\"], ASC\n                ),\n                \"@key\", 'Shop'[Odd 'Name' [x]] \"y\"]\n            ),\n            'Shop'[Odd 'Name' [x]] \"y\"]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Odd 'Name' [x]] \"y\"],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Weird \"w\" [z]] 'q')]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Odd 'Name' [x] \"\"y\"\"\", 'Shop'[Odd 'Name' [x]] \"y\"],\n        \"SUM(Weird \"\"w\"\" [z] 'q')\", [@m1]\n    )\nORDER BY [Odd 'Name' [x]] \"y\"]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Odd 'Name' [x] \"y\"",
+                "instance": "inst:Top Hostile/federated.shop/none:Odd:nk",
+                "oracleField": "[federated.shop].[none:Odd:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Odd 'Name' [x] \"y\""
+                  }
+                }
+              },
+              {
+                "name": "SUM(Weird \"w\" [z] 'q')",
+                "instance": "inst:Top Hostile/federated.shop/sum:Weird:qk",
+                "oracleField": "[federated.shop].[sum:Weird:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Weird \"w\" [z] 'q')"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Off View",
+      "name": "Top Off View",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Off View/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Off View/federated.shop/sum:Amount:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Off View/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Top Off View/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Off View/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Top Off View/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Off View/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Parameter",
+      "name": "Top Parameter",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Parameter/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 4,
+              "countParameter": "fld:Parameters/Top Count",
+              "by": "inst:Top Parameter/federated.shop/sum:Amount:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Parameter/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Parameter/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Parameter/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "parameter": "fld:Parameters/Top Count",
+          "value": {
+            "kind": "integer",
+            "value": 4
+          },
+          "domain": {
+            "kind": "range",
+            "min": {
+              "kind": "integer",
+              "value": 1
+            },
+            "max": {
+              "kind": "integer",
+              "value": 20
+            },
+            "step": {
+              "kind": "integer",
+              "value": 1
+            }
+          },
+          "effect": "literal",
+          "uses": [
+            {
+              "site": {
+                "kind": "filter",
+                "filter": "filter:Top Parameter/1"
+              },
+              "effect": "literal"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "fld:Parameters/Top Count",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    "
+                },
+                {
+                  "kind": "slot",
+                  "input": "fld:Parameters/Top Count",
+                  "form": {
+                    "kind": "literal"
+                  }
+                },
+                {
+                  "kind": "text",
+                  "text": ",\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Parameter/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Parameter/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Percent",
+      "name": "Top Percent",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:units",
+          "node": "filter:Top Percent/1",
+          "message": "a top-N filter counting percent"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Percent/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Percent"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "percent",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Percent/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Running",
+      "name": "Top Running",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:by",
+          "node": "filter:Top Running/1",
+          "message": "a top-N filter ranked by a table calculation"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Running",
+            "caption": "Running",
+            "kind": "calculated",
+            "formula": "RUNNING_SUM(SUM([Amount]))",
+            "level": "tableCalc",
+            "dependsOn": [
+              "fld:federated.shop/Amount"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Running/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Running"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "[Calc_Running]",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Running/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Selection",
+      "name": "Top Selection",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:selection",
+          "node": "filter:Top Selection/1",
+          "message": "a top-N filter over a member selection, not every member"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Selection/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Selection"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "member"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Selection/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Shown",
+      "name": "Top Shown",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Shown/1",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Shown/federated.shop/sum:Amount:qk"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Shown/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Shown/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Shown/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Shown/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Shown/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Two Contexts",
+      "name": "Top Two Contexts",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:context",
+          "node": "filter:Top Two Contexts/2",
+          "message": "a top-N context filter beside another context filter that removes rows"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Two Contexts/1",
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Two Contexts"
+            },
+            "stage": "contextFilter",
+            "context": true,
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "\"North\""
+              ]
+            }
+          },
+          {
+            "filter": "filter:Top Two Contexts/2",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Two Contexts"
+            },
+            "stage": "contextFilter",
+            "context": true,
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Two Contexts/1"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Two Contexts/2"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top With Lod",
+      "name": "Top With Lod",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:lod",
+          "node": "filter:Top With Lod/1",
+          "message": "a top-N filter beside a level-of-detail value computed in the query"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Inc",
+            "caption": "Include Client",
+            "kind": "calculated",
+            "formula": "{INCLUDE [Client] : SUM([Amount])}",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.shop/Amount",
+              "fld:federated.shop/Client"
+            ]
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top With Lod/1",
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top With Lod"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "3",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Calc_Inc",
+            "caption": "Include Client",
+            "instance": "[sum:Calc_Inc:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top With Lod/1"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Within Context",
+      "name": "Top Within Context",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Client"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Within Context/1",
+            "stage": "contextFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          },
+          {
+            "filter": "filter:Top Within Context/2",
+            "stage": "fixedAndTopN",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "predicate": {
+              "kind": "top",
+              "count": 3,
+              "by": "inst:Top Within Context/federated.shop/sum:Amount:qk",
+              "within": [
+                "filter:Top Within Context/1"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Within Context/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Client",
+            "instance": "inst:Top Within Context/federated.shop/none:Client:nk",
+            "oracleField": "[federated.shop].[none:Client:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Client"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Top Within Context/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __filter1 =\n        TREATAS({\"North\"}, 'Shop'[Area])\n    VAR __filter2 =\n        TREATAS(\n            SELECTCOLUMNS(\n                TOPN(\n                    3,\n                    SUMMARIZECOLUMNS(\n                        'Shop'[Client],\n                        __filter1,\n                        \"@rows\", COUNTROWS('Shop'),\n                        \"@by\", [SUM(Amount)]\n                    ),\n                    [@by], DESC,\n                    'Shop'[Client], ASC\n                ),\n                \"@key\", 'Shop'[Client]\n            ),\n            'Shop'[Client]\n        )\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Client],\n            __filter1,\n            __filter2,\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Client\", 'Shop'[Client],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Client]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Client",
+                "instance": "inst:Top Within Context/federated.shop/none:Client:nk",
+                "oracleField": "[federated.shop].[none:Client:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Client"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Top Within Context/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Top Zero",
+      "name": "Top Zero",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0303",
+          "construct": "topNFilter:count",
+          "node": "filter:Top Zero/1",
+          "message": "a top-N count 0 that is not a positive whole number"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "column": {
+              "table": "Shop",
+              "column": "Client"
+            },
+            "valueType": "string"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Top Zero/1",
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Zero"
+            },
+            "stage": "fixedAndTopN",
+            "keeps": {
+              "kind": "topN",
+              "end": "top",
+              "count": "0",
+              "by": "SUM([Amount])",
+              "direction": "DESC",
+              "units": "records",
+              "ranked": "level-members"
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Top Zero/1"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Client",
+            "caption": "Client",
+            "instance": "[none:Client:nk]"
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Escaped Member"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Tooltip Host"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top And Dimension"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top By Parameter"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Calc"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Context"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Hidden"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Hostile"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Off View"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Parameter"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Shown"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Top Within Context"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

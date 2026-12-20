@@ -1,0 +1,321 @@
+# Where the component library draws each kind of difference, for `repair brief`.
+#
+# One entry per kind a gate reports: G4c's `kind` of a difference within a `check`, or G4b's
+# issue kind as `check` with no `kind`. A brief quotes the entry of its item's kind, and says
+# "no note yet" for a kind without one. Every field is required except `kind`:
+#
+# - `component`: the library's component or function that draws it, as the app names it.
+# - `file`: where it is, relative to the repository (a test checks that the file exists).
+# - `option`: the exported prop or option that governs it, as the sheet component sets it.
+# - `rule`: one or two sentences on what Tableau does that the app must match.
+# - `fix`: `app` when the option is enough to match Tableau from the app; `library` when the
+#   library cannot draw it yet and a finishing agent should report the gap rather than work
+#   round it in the app; `either` when the rule says which case is which.
+#
+# Entries are kept sorted by gate, check and kind (a test checks it).
+
+[[note]]
+gate = "g4b"
+check = "placeholder"
+component = "Unsupported (the app's `components/Unsupported`)"
+file = "packages/assembler/src/dashboard.ts"
+option = "none in the app: the builder chose the placeholder and names the construct that blocks it, in brackets at the end of the message"
+rule = "A zone the app cannot draw yet is a visible placeholder labelled with what it stands for and why (for example a legend kind, an image, or a filter control whose members need a query); Tableau draws the real content. The construct in brackets is the gap to report: drawing it by hand in the app hides it from the next regeneration."
+fix = "library"
+
+[[note]]
+gate = "g4b"
+check = "queryFailed"
+component = "useQuery and the worksheet's query module"
+file = "packages/kit/src/useQuery.tsx"
+option = "the query module's DAX, which the app does not write"
+rule = "Only a live run sends queries. A module whose worksheet the data path has not planned has no text and sends nothing live (its sheet shows that it is not migrated); any failure is a query the model refuses, and its fix is in the generated query or model, never in the chart."
+fix = "library"
+
+[[note]]
+gate = "g4b"
+check = "rectangle"
+component = "Zone"
+file = "packages/kit/src/layout.tsx"
+option = "`ZoneProps.rect`, `.margin`, `.padding` and `.border`, as the layout plan gives them"
+rule = "Each zone's edges must lie within 2 px of Tableau's. Where Tableau reports a size the workbook's zone does not state (a worksheet that scrolls to its full height, a control grown to list its members, a neighbour that gave it space), the layout plan is what differs, so report it rather than resizing the zone by hand."
+fix = "either"
+
+[[note]]
+gate = "g4b"
+check = "renderWarning"
+component = "Chart"
+file = "packages/kit/src/grammar/compile.ts"
+option = "`referenceBands` and `referenceLines` (`ReferenceBandDescription`, `ReferenceLineDescription`) on the axis the warning names"
+rule = "Vega warns when the spec parses one field two ways, for example a reference band whose bounds are numbers on a date axis; the band may then be drawn in the wrong place or not at all. The spec is the library's, so report the warning with the field it names."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "axes"
+kind = "axisCount"
+component = "Chart"
+file = "packages/kit/src/grammar/compile.ts"
+option = "the shelves' `dualAxis(…, { synchronized })` and `AxisDescription.visible`"
+rule = "Tableau draws an axis once per measure and side, not once per pane: a synchronised dual axis across panes is labelled on the first pane only, and a hidden axis is not drawn at all."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "axes"
+kind = "axisLength"
+component = "Chart, inside its Zone"
+file = "packages/kit/src/grammar/compile.ts"
+option = "none on the axis: the zone's size (`ZoneProps.rect`) and the header, axis and title bands the library lays out inside it"
+rule = "Reported only beside a tick difference, when the axis's length differs from Tableau's by more than 2 px and 2%; Tableau picks automatic ticks for the length it has, so fix this before the ticks. With the zone's rectangle right, the length is what the library's layout leaves after headers and axis bands (report it); with the rectangle wrong, it is the layout plan's (a G4b `rectangle` item, or a worksheet Tableau scrolls to its full height)."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "axes"
+kind = "axisTicks"
+component = "Chart"
+file = "packages/kit/src/grammar/compile.ts"
+option = "`AxisDescription.format`, `.min`, `.max`, `.includeZero`, `.majorTicks`, `.tickCount` (automatic count and step: `automaticTickCount`, `automaticTickStep` in format.ts)"
+rule = "Each axis's tick labels must equal Tableau's, in text and screen order. Same ticks with other text is the axis's or field's `format`; another set is a fixed range or tick spacing the workbook sets and the app left out (`min`, `max`, `majorTicks`), else the library's automatic rule (known gaps: a range one step further, steps of 12 weeks or 15 days, an end label Tableau leaves out when crowded)."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "axes"
+kind = "axisTitle"
+component = "Chart"
+file = "packages/kit/src/grammar/types.ts"
+option = "`AxisDescription.title` (default the field's title; `null` for none)"
+rule = "Tableau writes an axis title as the workbook sets it, and none where the workbook hides it; on the samples every difference is a title the app draws where Tableau shows none (a dual axis's second side, latitude and longitude, an untitled axis). Set `title: null`, or Tableau's text."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "axes"
+kind = "header"
+component = "Chart"
+file = "packages/kit/src/grammar/compile.ts"
+option = "`HeaderDescription` (`visible`, `order`, `showEmpty`) for each discrete field on the rows or columns shelf"
+rule = "Every discrete field on a shelf is a level of headers of its own, outer to inner, each with its own field label; the innermost level is not repeated once per pane."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlMembers"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "`FilterControlProps.domain` (a query listing the filtered field's members)"
+rule = "Tableau lists every member of the filtered field, with (All) first where the control offers it. Without a `domain` query the control lists only the members its saved and current states name; the builder emits that query when the data path can plan it."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlMode"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "`FilterControlProps.mode`, and the filter's shape in `state/filters.ts`"
+rule = "Tableau draws the control its zone names: a drop-down, a list, a slider or a type-in. The library draws a filter whose state is a range as a range slider whatever `mode` says, so a drop-down over a range of a discrete field's members appears as a slider; that is a library gap, not an app setting."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlReadouts"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "`FilterControlProps.format` (default none: the value in Tableau's automatic format by `displayValue`, numbers grouped by thousands, dates as m/d/yyyy); a member slider's readout is the option's label at the stop, a range's each bound's label. `SliderControlProps.format` and `RangeControlProps.format` apply only to a control used directly; a parameter's slider takes the parameter's alias or format through `ParameterControl`"
+rule = "Tableau writes a slider's readouts in the field's format: a year part as `2015`, a month part by name. `2,015` or `5` means the control was given no format for its date part (the library has none for a year or month part, and the assembler passes a format only for a month/year field): the library's gap is those formats, the app's fix is a `format` on the FilterControl. A range of decimals shows both ends with one number of decimals, trailing zeros kept (`117.407 | 125.040`), chosen from the range as on a colour ramp, where the library writes at most six decimals without trailing zeros; that choice is not established and is a library gap."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlSearch"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "none: no control in the library offers a search box"
+rule = "Tableau offers a search box on some member controls, as its evidence records per control. The library's controls never offer one and report that they do not."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlTitle"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "`FilterControlProps.title` (default the filtered field's caption)"
+rule = "Tableau titles a filter control with the field as the view uses it: an aggregated measure with its aggregation (`Avg. Price`), a date part with its part (`Year of Order Date`). Set `title` to Tableau's text when it differs from the caption."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "control"
+kind = "controlValue"
+component = "FilterControl"
+file = "packages/kit/src/controls.tsx"
+option = "`FilterControlProps.format` (a `Formatter`; absent, labels come from `displayValue`)"
+rule = "Tableau shows a control's values in the filtered field's format: a year as `2015` with no thousands separator, a month part by name. Without `format` the control groups thousands (`2,015`) and shows a month part as its number, so pass the field's date-part or number format."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "guideColours"
+kind = "guideColour"
+component = "Chart"
+file = "packages/kit/src/grammar/compile.ts"
+option = "`AxisDescription.grid`, `.ruler`, `.ticks`, `.zeroLine` (a `LineStyle` colour), `DividerDescription.color`, `ReferenceStroke.color`, `LabelStyle.color`"
+rule = "The check compares the colours of gridlines, zero lines, rulers, row and column dividers, reference lines and bands, and mark labels; Tableau draws one-pixel rules on whole pixels, so a rule the app smooths over two rows reads as a colour missing though the spec's colour is right. Colours within ΔE 5 form one cluster named after its most frequent pixel colour, so a mark drawn too large or small can rename a nearby rule's cluster: fix the zone's `markGeometry` first."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "legend"
+kind = "legendEntries"
+component = "ColorLegend, SizeLegend, ShapeLegend"
+file = "packages/kit/src/grammar/legends.tsx"
+option = "the legend's `data` and `measures`, and the scale's listed members"
+rule = "Tableau lists the members of the marks it draws, a null or blank member as an entry with an empty label. The legend lists the scale's members and the members of `data`'s rows, leaving out rows whose `measures` are all null, so a missing entry is usually rows or measures not passed, or a blank member the library drops."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "legend"
+kind = "rampLabel"
+component = "ColorLegend (continuous scale)"
+file = "packages/kit/src/grammar/scales.ts"
+option = "the colour scale's `format` (`ScaleCommon.format`), else the field's format"
+rule = "Tableau labels both ends of a continuous ramp with one number of decimals chosen from the ramp's range, trailing zeros kept (observed: three decimals for a range under 10, two near 100, one for a few hundred); the library formats each end with the field's format or the default. A `format` with fixed decimals matches one legend from the app; the range rule itself is a library gap."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "legend"
+kind = "swatchColour"
+component = "ColorLegend"
+file = "packages/kit/src/grammar/scales.ts"
+option = "the colour scale's `assign` and `palette`, the same scale object the chart's layer uses"
+rule = "Each entry's swatch is the colour the scale assigns its member. The legend and the chart share one scale, so a swatch that differs means the member's assigned colour or the palette order differs, and the chart's marks will differ the same way."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "legend"
+kind = "visibility"
+component = "ColorLegend, SizeLegend, ShapeLegend"
+file = "packages/kit/src/grammar/legends.tsx"
+option = "the dashboard's legend zone and the scale of the worksheet it shows"
+rule = "Tableau draws a legend for each colour, size or shape encoding the dashboard shows one for. The app draws none where the zone is a placeholder (a legend the library cannot draw yet: see that zone's `placeholder` item) or the worksheet's layer does not use the scale the legend is given."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "markColours"
+kind = "markColour"
+component = "Layer"
+file = "packages/kit/src/grammar/types.ts"
+option = "`LayerDescription.color` (a field, a scale or one colour), `.border`, `.opacity`; a scale's `assign` and `palette` (grammar/scales.ts)"
+rule = "Each significant colour the marks paint on one side must be painted on the other. A colour missing from the app is often a mark border Tableau draws (one pixel, outside the fill), an opacity, or a colour scale whose members map to other colours."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "markGeometry"
+kind = "lineWidth"
+component = "Layer"
+file = "packages/kit/src/grammar/types.ts"
+option = "`LayerDescription.size` on a line layer (the builder writes the workbook's mark size)"
+rule = "Tableau draws a line `1 + 2.2 x size` px wide for the workbook's mark size (at least 1.25), and about 3 px with no size written (the library's 2.6); compared per colour within 1 px or 25%. In panes that hold only text the strokes are the glyphs' and are reported as `textWeight` instead."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "markGeometry"
+kind = "markThickness"
+component = "Layer"
+file = "packages/kit/src/grammar/types.ts"
+option = "`LayerDescription.size` and `.band` for bars (a bar fills `size / 2` of its band, three quarters with none written)"
+rule = "A bar's thickness follows its band, so with the zone and pane sizes right a different width is the size written; if the panes differ, fix the layout first. Bars on a continuous date axis are drawn 5 px where Tableau draws a share of the date bin, and circles, squares and shapes keep the library's size (Tableau's size-to-area mapping is not fitted); both are library gaps."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "markGeometry"
+kind = "markers"
+component = "Layer"
+file = "packages/kit/src/grammar/types.ts"
+option = "`LayerDescription.markers` (a marker at every point of a line, default false)"
+rule = "Tableau draws a marker at every point of a line when the workbook asks for markers on all points (`markers: true`) and none otherwise, each in its line's colour; the count per colour is compared. Some lines show markers the workbook does not ask for, or none where it does; the library cannot match those, so report them."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "markGeometry"
+kind = "textWeight"
+component = "Layer (a text mark, or a mark's labels)"
+file = "packages/kit/src/grammar/types.ts"
+option = "`LayerDescription.labelStyle` (`LabelStyle.fontWeight`, `.fontSize`), or a text layer's `size`"
+rule = "In panes that hold only text (text marks, or labelled marks in a view with no rows or columns) the measured strokes are the letters, so a thinner or thicker stroke is the label's weight or size, most often regular against bold; markers are not counted there."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "text"
+kind = "fontFamily"
+component = "TextBlock, and Chart's `title`"
+file = "packages/kit/src/text.tsx"
+option = "the runs' `RunStyle.fontFamily`; unstyled text takes `TEXT_DEFAULTS` for its kind"
+rule = "Tableau draws each run in the family the workbook names, else in its default for that kind of text. Some workbooks show a worksheet title in Tableau Light though they name no family; when Tableau does so is not established, so where the workbook names the family set it, and otherwise report it."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "text"
+kind = "fontWeight"
+component = "TextBlock, and Chart's `title`"
+file = "packages/kit/src/text.tsx"
+option = "`RunStyle.bold` together with `RunStyle.fontFamily`"
+rule = "Weight is compared in hundreds and follows the face: a light family reads as 300 even on a bold run, and a run is otherwise 400 or, with `bold`, 700. A weight that differs together with the family is fixed by the family, not by `bold`."
+fix = "either"
+
+[[note]]
+gate = "g4c"
+check = "text"
+kind = "text"
+component = "TextBlock, Chart's `title`, a legend's `title`"
+file = "packages/kit/src/text.tsx"
+option = "the run's text, or the `title` the component is given (default: the field's caption)"
+rule = "Text is compared as Tableau shows it, case and spacing included. A title the app takes from a field's caption can differ from the name Tableau shows for it (a generated field in sentence case, say); set the title to Tableau's text."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "text"
+kind = "visibility"
+component = "Chart, ColorLegend"
+file = "packages/kit/src/grammar/Chart.tsx"
+option = "Chart's `title` (text or `Paragraph[]`; absent, no title) and a legend's `title` (absent, the scale's or field's title; `null` hides it)"
+rule = "Tableau shows a worksheet's title where the dashboard shows it and a legend's title unless the workbook hides it. A title shown on one side only is a `title` set or left out: the app draws a worksheet title only when `title` is given, and hides a legend's only for `null`."
+fix = "app"
+
+[[note]]
+gate = "g4c"
+check = "text"
+kind = "wrap"
+component = "TextBlock"
+file = "packages/kit/src/text.tsx"
+option = "the runs' `RunStyle` (`fontFamily`, `fontSize`, `bold`) and the zone's size"
+rule = "Tableau wraps a text zone's lines at the zone's width in its own fonts. The app draws a stand-in font whose widths differ, so a line can wrap at another word with the same style and width."
+fix = "library"
+
+[[note]]
+gate = "g4c"
+check = "tooltips"
+kind = "tooltip"
+component = "Layer tooltip"
+file = "packages/kit/src/grammar/tooltip.tsx"
+option = "`LayerDescription.tooltip` and `.tooltipText` (a `Template`), and each field's `format`"
+rule = "Each hover is compared with Tableau's text at the same point. If every hover in a zone reads the same text in the app, the app found another mark there, not another template: look at the zone's axes and marks first. Otherwise Tableau shows the workbook's template with each field in its own format: a window calculation with no format of its own takes its measure's, a line holding only Tableau's empty-run placeholder is a blank spacer line, and tabs set values in a column (the last two are library gaps)."
+fix = "either"

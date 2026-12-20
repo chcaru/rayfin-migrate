@@ -1,0 +1,40 @@
+id: golden-orders
+name: golden-orders
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+      externalEntraExchange: true
+    password:
+      enabled: false
+    allowedRedirectUris:
+      - http://localhost:5173
+      - http://127.0.0.1:5173
+  staticHosting:
+    enabled: true
+    path: packages/frontend
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+    embedded:
+      only: false
+  data:
+    enabled: false
+  storage:
+    enabled: false
+  functions:
+    enabled: false
+connectors:
+  - name: model
+    type: fabric-semanticmodel
+    config:
+      workspaceId: ${GOLDEN_ORDERS_MODEL_WORKSPACE_ID}
+      itemId: ${GOLDEN_ORDERS_MODEL_ID}
+    auth:
+      type: delegated
+    version: "1"
+    operations:
+      - name: executeQuery

@@ -1,0 +1,283 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: table calculations under a sort of the view. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='INDEX()' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Channel</remote-name>
+              <local-name>[Channel]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold On</remote-name>
+              <local-name>[Sold On]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Top By Computed Sort'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[none:Area:nk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <computed-sort column='[federated.shop].[none:Area:nk]' direction='DESC' using='[federated.shop].[sum:Amount:qk]' />
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Index:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Top By Shelf Sort'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <shelf-sorts>
+            <shelf-sort-v2 dimension-to-sort='[federated.shop].[none:Area:nk]' direction='ASC' is-on-innermost-dimension='true' measure-to-sort-by='[federated.shop].[sum:Amount:qk]' shelf='rows' />
+          </shelf-sorts>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Index:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted Within Channel'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[none:Area:nk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <shelf-sorts>
+            <shelf-sort-v2 dimension-to-sort='[federated.shop].[none:Area:nk]' direction='DESC' is-on-innermost-dimension='true' measure-to-sort-by='[federated.shop].[sum:Amount:qk]' shelf='rows' />
+          </shelf-sorts>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Index:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Channel:nk] / [federated.shop].[none:Area:nk])</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted One Of Two'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Columns' />
+            </column-instance>
+          </datasource-dependencies>
+          <computed-sort column='[federated.shop].[none:Area:nk]' direction='DESC' using='[federated.shop].[sum:Amount:qk]' />
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Index:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.shop].[none:Area:nk] / [federated.shop].[none:Channel:nk])</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Manual Order'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Channel]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column caption='Index' datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='INDEX()' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Index]' derivation='User' name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <order field='[federated.shop].[none:Area:nk]' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <manual-sort column='[federated.shop].[none:Area:nk]' direction='ASC'>
+            <dictionary>
+              <bucket>&quot;North&quot;</bucket>
+              <bucket>&quot;East&quot;</bucket>
+            </dictionary>
+          </manual-sort>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[federated.shop].[usr:Calc_Index:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='20000' id='2' name='Top By Computed Sort' w='100000' x='0' y='0' />
+          <zone h='20000' id='3' name='Top By Shelf Sort' w='100000' x='0' y='20000' />
+          <zone h='20000' id='4' name='Sorted Within Channel' w='100000' x='0' y='40000' />
+          <zone h='20000' id='5' name='Sorted One Of Two' w='100000' x='0' y='60000' />
+          <zone h='20000' id='6' name='Manual Order' w='100000' x='0' y='80000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Top By Computed Sort' />
+    <window class='worksheet' hidden='true' name='Top By Shelf Sort' />
+    <window class='worksheet' hidden='true' name='Sorted Within Channel' />
+    <window class='worksheet' hidden='true' name='Sorted One Of Two' />
+    <window class='worksheet' hidden='true' name='Manual Order' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

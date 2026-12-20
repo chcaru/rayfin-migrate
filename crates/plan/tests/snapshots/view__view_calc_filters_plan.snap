@@ -1,0 +1,3210 @@
+---
+source: crates/plan/tests/view.rs
+expression: filtered
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.shop",
+      "tables": [
+        {
+          "name": "Shop",
+          "sourceTable": "extract",
+          "deltaTable": "extract_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.shop/Amount"
+              ]
+            },
+            {
+              "name": "Area",
+              "deltaName": "area",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "area"
+              },
+              "represents": [
+                "fld:federated.shop/Area",
+                "fld:federated.shop/Calc_Place",
+                "inst:Carded Hiding/federated.shop/none:Area:nk",
+                "inst:Place Hiding/federated.shop/none:Calc_Place:nk",
+                "inst:Share Filtered/federated.shop/none:Area:nk",
+                "inst:Share Hiding/federated.shop/none:Area:nk",
+                "inst:Sum Hiding/federated.shop/none:Area:nk"
+              ]
+            },
+            {
+              "name": "Channel",
+              "deltaName": "channel",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "channel"
+              },
+              "represents": [
+                "fld:federated.shop/Calc_Place",
+                "fld:federated.shop/Channel",
+                "inst:Index By Color Over Months/federated.shop/none:Channel:nk",
+                "inst:Index By Color/federated.shop/none:Channel:nk",
+                "inst:Index In Grid/federated.shop/none:Channel:nk",
+                "inst:Place Hiding/federated.shop/none:Calc_Place:nk"
+              ]
+            },
+            {
+              "name": "Sold On (Month)",
+              "deltaName": "sold_on_month",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "datePart",
+                      "part": "month"
+                    },
+                    "args": [
+                      {
+                        "valueType": "date",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "sold_on"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Sold On",
+                "inst:Index By Color Over Months/federated.shop/mn:Sold On:ok"
+              ]
+            },
+            {
+              "name": "Sold On (Year)",
+              "deltaName": "sold_on_year",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "datePart",
+                      "part": "year"
+                    },
+                    "args": [
+                      {
+                        "valueType": "date",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "sold_on"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.shop/Sold On",
+                "inst:Change Kept/federated.shop/yr:Sold On:ok",
+                "inst:Change Not Shrunk/federated.shop/yr:Sold On:ok",
+                "inst:Change Shown/federated.shop/yr:Sold On:ok",
+                "inst:Index By Color Over Months/federated.shop/yr:Sold On:ok",
+                "inst:Index By Color/federated.shop/yr:Sold On:ok",
+                "inst:Index In Grid/federated.shop/yr:Sold On:ok",
+                "inst:Index Kept/federated.shop/yr:Sold On:ok",
+                "inst:Index Range/federated.shop/yr:Sold On:ok",
+                "inst:Running Sum Filtered/federated.shop/yr:Sold On:ok"
+              ]
+            },
+            {
+              "name": "Sold On",
+              "deltaName": "sold_on",
+              "valueType": "date",
+              "definition": {
+                "kind": "copy",
+                "column": "sold_on"
+              },
+              "represents": [
+                "fld:federated.shop/Sold On"
+              ],
+              "finishing": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "kind": "filter",
+      "id": "control:filter:Carded Hiding/1",
+      "caption": "Area",
+      "shape": "members",
+      "valueTypes": [
+        "string"
+      ],
+      "source": {
+        "kind": "control",
+        "filters": [
+          "filter:Carded Hiding/1"
+        ],
+        "worksheets": [
+          "ws:Carded Hiding"
+        ]
+      },
+      "default": {
+        "kind": "notIn",
+        "values": [
+          {
+            "kind": "string",
+            "value": "South"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "parameter",
+      "id": "fld:Parameters/Parameter 2",
+      "parameter": "fld:Parameters/Parameter 2",
+      "caption": "Row Wanted",
+      "valueType": "integer",
+      "domain": {
+        "kind": "any"
+      },
+      "default": {
+        "kind": "integer",
+        "value": 2
+      }
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Carded Hiding",
+      "name": "Carded Hiding",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Carded Hiding/1",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "South"
+                }
+              ]
+            },
+            "interactive": true,
+            "origin": {
+              "kind": "control"
+            },
+            "input": {
+              "id": "control:filter:Carded Hiding/1",
+              "shape": "members",
+              "valueType": "string"
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Carded Hiding/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Carded Hiding/2",
+            "calc": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Carded Hiding/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Carded Hiding/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "control:filter:Carded Hiding/1",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n"
+                },
+                {
+                  "kind": "optional",
+                  "when": [
+                    {
+                      "kind": "keepsAll",
+                      "input": "control:filter:Carded Hiding/1",
+                      "outcome": false
+                    }
+                  ],
+                  "segments": [
+                    {
+                      "kind": "text",
+                      "text": "    VAR __filter1 =\n        "
+                    },
+                    {
+                      "kind": "slot",
+                      "input": "control:filter:Carded Hiding/1",
+                      "form": {
+                        "kind": "members",
+                        "column": "'Shop'[Area]"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area]"
+                },
+                {
+                  "kind": "optional",
+                  "when": [
+                    {
+                      "kind": "keepsAll",
+                      "input": "control:filter:Carded Hiding/1",
+                      "outcome": false
+                    }
+                  ],
+                  "segments": [
+                    {
+                      "kind": "text",
+                      "text": ",\n            __filter1"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": ",\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT 'Shop'[Area] IN {\"North\"})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Carded Hiding/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Carded Hiding/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "controls": [
+        {
+          "filter": "filter:Carded Hiding/1",
+          "oracleField": "[federated.shop].[none:Area:nk]",
+          "input": "control:filter:Carded Hiding/1",
+          "listing": "members",
+          "domain": "database",
+          "defaulted": true,
+          "query": {
+            "plan": {
+              "table": "Shop",
+              "groupBy": [
+                {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              ],
+              "rowExistence": {
+                "rule": "rows",
+                "column": "@rows"
+              },
+              "result": [
+                {
+                  "name": "member",
+                  "instance": "inst:Carded Hiding/federated.shop/none:Area:nk",
+                  "oracleField": "[federated.shop].[none:Area:nk]",
+                  "valueType": "string",
+                  "source": {
+                    "kind": "groupBy",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Area"
+                    }
+                  }
+                }
+              ]
+            },
+            "column": "member",
+            "form": "database"
+          },
+          "module": {
+            "status": "complete",
+            "variants": [
+              {
+                "status": "served",
+                "template": {
+                  "segments": [
+                    {
+                      "kind": "text",
+                      "text": "DEFINE\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop')\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"member\", 'Shop'[Area]\n    )\nORDER BY [member]\n"
+                    }
+                  ]
+                },
+                "result": [
+                  {
+                    "name": "member",
+                    "instance": "inst:Carded Hiding/federated.shop/none:Area:nk",
+                    "oracleField": "[federated.shop].[none:Area:nk]",
+                    "valueType": "string",
+                    "source": {
+                      "kind": "groupBy",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Area"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "worksheet": "ws:Change Kept",
+      "name": "Change Kept",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Kept/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Grew (part 1)",
+            "instance": "inst:Change Kept/federated.shop/usr:Calc_Grew:nk:3",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Grew (step 1)",
+            "instance": "inst:Change Kept/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "lookup",
+            "measure": "Grew (part 1)",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ],
+            "offset": -1
+          },
+          {
+            "name": "Grew",
+            "instance": "inst:Change Kept/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "expression",
+            "measure": "",
+            "orderBy": [],
+            "expr": {
+              "valueType": "boolean",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "lt",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (step 1)"
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (part 1)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Change Kept/1",
+            "calc": "Grew",
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "boolean",
+                  "value": true
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Change Kept/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Kept/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[Grew (part 1)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m2\", [Grew (part 1)]\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])\n        )\n    VAR __calc2 =\n        ADDCOLUMNS(\n            __calc,\n            \"@t2\", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))\n        )\n    VAR __kept =\n        FILTER(\n            __calc2,\n            ((NOT((ISBLANK([@t1]) || ISBLANK([@m2]))) && [@t2]))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Change Kept/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Change Kept/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Change Looked Up",
+      "name": "Change Looked Up",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0206",
+          "construct": "function:LOOKUP",
+          "node": "fld:federated.shop/Calc_Was_Up",
+          "message": "LOOKUP of a Boolean value has no planned form"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Sold On",
+            "caption": "Sold On",
+            "column": {
+              "table": "Shop",
+              "column": "Sold On"
+            },
+            "valueType": "date"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_Was_Up",
+            "caption": "Was Up",
+            "kind": "calculated",
+            "formula": "LOOKUP(SUM([Amount]) > 0, -1)",
+            "level": "tableCalc",
+            "dependsOn": [
+              "fld:federated.shop/Amount"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Sold On",
+            "caption": "Sold On",
+            "instance": "[yr:Sold On:ok]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 0,
+              "channel": "color"
+            },
+            "field": "fld:federated.shop/Calc_Was_Up",
+            "caption": "Was Up",
+            "instance": "[usr:Calc_Was_Up:nk:3]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Change Not Shrunk",
+      "name": "Change Not Shrunk",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Not Shrunk/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Grew (part 1)",
+            "instance": "inst:Change Not Shrunk/federated.shop/usr:Calc_Grew:nk:3",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Grew (step 1)",
+            "instance": "inst:Change Not Shrunk/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "lookup",
+            "measure": "Grew (part 1)",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ],
+            "offset": -1
+          },
+          {
+            "name": "Grew",
+            "instance": "inst:Change Not Shrunk/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "expression",
+            "measure": "",
+            "orderBy": [],
+            "expr": {
+              "valueType": "boolean",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "lt",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (step 1)"
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (part 1)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Change Not Shrunk/1",
+            "calc": "Grew",
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "boolean",
+                  "value": false
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Change Not Shrunk/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Not Shrunk/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[Grew (part 1)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m2\", [Grew (part 1)]\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])\n        )\n    VAR __calc2 =\n        ADDCOLUMNS(\n            __calc,\n            \"@t2\", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))\n        )\n    VAR __kept =\n        FILTER(\n            __calc2,\n            (NOT((NOT((ISBLANK([@t1]) || ISBLANK([@m2]))) && NOT([@t2]))))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Change Not Shrunk/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Change Not Shrunk/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Change Shown",
+      "name": "Change Shown",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Shown/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "Grew (part 1)",
+            "instance": "inst:Change Shown/federated.shop/usr:Calc_Grew:nk:3",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Grew (step 1)",
+            "instance": "inst:Change Shown/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "lookup",
+            "measure": "Grew (part 1)",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ],
+            "offset": -1
+          },
+          {
+            "name": "Grew",
+            "instance": "inst:Change Shown/federated.shop/usr:Calc_Grew:nk:3",
+            "function": "expression",
+            "measure": "",
+            "orderBy": [],
+            "expr": {
+              "valueType": "boolean",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "lt",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (step 1)"
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Grew (part 1)"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Change Shown/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Change Shown/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "Grew",
+            "instance": "inst:Change Shown/federated.shop/usr:Calc_Grew:nk:3",
+            "oracleField": "[federated.shop].[usr:Calc_Grew:nk:3]",
+            "valueType": "boolean",
+            "source": {
+              "kind": "tableCalc",
+              "name": "Grew"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    MEASURE 'Shop'[Grew (part 1)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)],\n            \"@m2\", [Grew (part 1)]\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])\n        )\n    VAR __calc2 =\n        ADDCOLUMNS(\n            __calc,\n            \"@t2\", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __calc2,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"SUM(Amount)\", [@m1],\n        \"Grew\", [@t2]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Change Shown/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Change Shown/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "Grew",
+                "instance": "inst:Change Shown/federated.shop/usr:Calc_Grew:nk:3",
+                "oracleField": "[federated.shop].[usr:Calc_Grew:nk:3]",
+                "valueType": "boolean",
+                "source": {
+                  "kind": "tableCalc",
+                  "name": "Grew"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Grains Index Kept",
+      "name": "Grains Index Kept",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0105",
+          "construct": "paneGrains",
+          "message": "a table calculation in a view whose panes are at different grains"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "column": {
+              "table": "Shop",
+              "column": "Channel"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.shop/Sold On",
+            "caption": "Sold On",
+            "column": {
+              "table": "Shop",
+              "column": "Sold On"
+            },
+            "valueType": "date"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "kind": "calculated",
+            "formula": "[Calc_Index] = [Parameters].[Parameter 2]",
+            "level": "tableCalc",
+            "dependsOn": [
+              "fld:Parameters/Parameter 2",
+              "fld:federated.shop/Calc_Index"
+            ]
+          },
+          {
+            "field": "fld:federated.shop/Calc_Index",
+            "caption": "Row",
+            "kind": "calculated",
+            "formula": "INDEX()",
+            "level": "tableCalc"
+          }
+        ],
+        "parameters": [
+          {
+            "field": "fld:Parameters/Parameter 2",
+            "caption": "Row Wanted",
+            "value": "2"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Grains Index Kept/1",
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Grains Index Kept"
+            },
+            "stage": "tableCalcFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "true"
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Sold On",
+            "caption": "Sold On",
+            "instance": "[yr:Sold On:ok]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "encoding",
+              "pane": 1,
+              "channel": "color"
+            },
+            "field": "fld:federated.shop/Channel",
+            "caption": "Channel",
+            "instance": "[none:Channel:nk]"
+          },
+          {
+            "place": {
+              "kind": "axis",
+              "pane": 1
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[avg:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "axis",
+              "pane": 2
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Grains Index Kept/1"
+            },
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "instance": "[usr:Calc_At:nk:3]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "instance": "[usr:Calc_At:nk:3]"
+          },
+          {
+            "place": {
+              "kind": "tableCalc",
+              "instance": "inst:Grains Index Kept/federated.shop/usr:Calc_At:nk:3"
+            },
+            "field": "fld:federated.shop/Calc_Index",
+            "caption": "Row",
+            "instance": "[Calc_Index]"
+          },
+          {
+            "place": {
+              "kind": "tableCalc",
+              "instance": "inst:Grains Index Kept/federated.shop/usr:Calc_At:nk:3"
+            },
+            "field": "fld:federated.shop/Sold On",
+            "caption": "Sold On",
+            "instance": "[Sold On]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Index By Color",
+      "name": "Index By Color",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Row",
+            "instance": "inst:Index By Color/federated.shop/usr:Calc_Index:qk:3",
+            "function": "index",
+            "measure": "",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ],
+            "partitionBy": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ]
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Index By Color/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Index By Color/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "Row",
+            "instance": "inst:Index By Color/federated.shop/usr:Calc_Index:qk:3",
+            "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+            "valueType": "integer",
+            "source": {
+              "kind": "tableCalc",
+              "name": "Row"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop')\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC), PARTITIONBY('Shop'[Channel]))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __calc,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"Channel\", 'Shop'[Channel],\n        \"Row\", [@t1]\n    )\nORDER BY [Sold On (Year)], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Index By Color/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Index By Color/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "Row",
+                "instance": "inst:Index By Color/federated.shop/usr:Calc_Index:qk:3",
+                "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "tableCalc",
+                  "name": "Row"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Index By Color Over Months",
+      "name": "Index By Color Over Months",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          },
+          {
+            "table": "Shop",
+            "column": "Sold On (Month)"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Row",
+            "instance": "inst:Index By Color Over Months/federated.shop/usr:Calc_Index:qk:3",
+            "function": "index",
+            "measure": "",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              },
+              {
+                "table": "Shop",
+                "column": "Sold On (Month)"
+              }
+            ],
+            "partitionBy": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ]
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Index By Color Over Months/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "Sold On (Month)",
+            "instance": "inst:Index By Color Over Months/federated.shop/mn:Sold On:ok",
+            "oracleField": "[federated.shop].[mn:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Month)"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Index By Color Over Months/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "Row",
+            "instance": "inst:Index By Color Over Months/federated.shop/usr:Calc_Index:qk:3",
+            "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+            "valueType": "integer",
+            "source": {
+              "kind": "tableCalc",
+              "name": "Row"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            'Shop'[Sold On (Month)],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop')\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC, 'Shop'[Sold On (Month)], ASC), PARTITIONBY('Shop'[Channel]))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __calc,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"Sold On (Month)\", 'Shop'[Sold On (Month)],\n        \"Channel\", 'Shop'[Channel],\n        \"Row\", [@t1]\n    )\nORDER BY [Sold On (Year)], [Sold On (Month)], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Index By Color Over Months/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "Sold On (Month)",
+                "instance": "inst:Index By Color Over Months/federated.shop/mn:Sold On:ok",
+                "oracleField": "[federated.shop].[mn:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Month)"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Index By Color Over Months/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "Row",
+                "instance": "inst:Index By Color Over Months/federated.shop/usr:Calc_Index:qk:3",
+                "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "tableCalc",
+                  "name": "Row"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Index In Grid",
+      "name": "Index In Grid",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          },
+          {
+            "table": "Shop",
+            "column": "Channel"
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Row",
+            "instance": "inst:Index In Grid/federated.shop/usr:Calc_Index:qk:3",
+            "function": "index",
+            "measure": "",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ],
+            "partitionBy": [
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ],
+            "completed": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              },
+              {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            ]
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Index In Grid/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "Channel",
+            "instance": "inst:Index In Grid/federated.shop/none:Channel:nk",
+            "oracleField": "[federated.shop].[none:Channel:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Channel"
+              }
+            }
+          },
+          {
+            "name": "Row",
+            "instance": "inst:Index In Grid/federated.shop/usr:Calc_Index:qk:3",
+            "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+            "valueType": "integer",
+            "source": {
+              "kind": "tableCalc",
+              "name": "Row"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop')\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC), PARTITIONBY('Shop'[Channel]))\n        )\n    VAR __completed1 =\n        COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, \"@v1\", 'Shop'[Sold On (Year)], \"@v2\", 'Shop'[Channel]))) = COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, \"@v\", 'Shop'[Sold On (Year)])))\n            * COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, \"@v\", 'Shop'[Channel])))\n    VAR __guarded =\n        FILTER(\n            __calc,\n            IF(__completed1, TRUE(), ERROR(\"a table calculation that depends on positions runs over a domain Tableau completes, and the result lacks a combination of its members, which Tableau adds as a mark with no data\"))\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __guarded,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"Channel\", 'Shop'[Channel],\n        \"Row\", [@t1]\n    )\nORDER BY [Sold On (Year)], [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Index In Grid/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "Channel",
+                "instance": "inst:Index In Grid/federated.shop/none:Channel:nk",
+                "oracleField": "[federated.shop].[none:Channel:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "Row",
+                "instance": "inst:Index In Grid/federated.shop/usr:Calc_Index:qk:3",
+                "oracleField": "[federated.shop].[usr:Calc_Index:qk:3]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "tableCalc",
+                  "name": "Row"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "guards": [
+        {
+          "kind": "domainCompletion",
+          "subject": "Row",
+          "message": "a table calculation that depends on positions runs over a domain Tableau completes, and the result lacks a combination of its members, which Tableau adds as a mark with no data"
+        }
+      ]
+    },
+    {
+      "worksheet": "ws:Index Kept",
+      "name": "Index Kept",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Index Kept/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Row At (step 1)",
+            "instance": "inst:Index Kept/federated.shop/usr:Calc_At:nk:3",
+            "function": "index",
+            "measure": "",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ]
+          },
+          {
+            "name": "Row At",
+            "instance": "inst:Index Kept/federated.shop/usr:Calc_At:nk:3",
+            "function": "expression",
+            "measure": "",
+            "orderBy": [],
+            "expr": {
+              "valueType": "boolean",
+              "nullable": false,
+              "node": {
+                "kind": "binary",
+                "op": "eq",
+                "left": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "cell",
+                    "name": "Row At (step 1)"
+                  }
+                },
+                "right": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "parameter",
+                    "parameter": "fld:Parameters/Parameter 2",
+                    "value": {
+                      "kind": "integer",
+                      "value": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Index Kept/1",
+            "calc": "Row At",
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "boolean",
+                  "value": true
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Index Kept/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Index Kept/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "parameter": "fld:Parameters/Parameter 2",
+          "value": {
+            "kind": "integer",
+            "value": 2
+          },
+          "domain": {
+            "kind": "any"
+          },
+          "effect": "literal",
+          "uses": [
+            {
+              "site": {
+                "kind": "filter",
+                "filter": "filter:Index Kept/1"
+              },
+              "effect": "literal"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "fld:Parameters/Parameter 2",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))\n        )\n    VAR __calc2 =\n        ADDCOLUMNS(\n            __calc,\n            \"@t2\", ([@t1] = "
+                },
+                {
+                  "kind": "slot",
+                  "input": "fld:Parameters/Parameter 2",
+                  "form": {
+                    "kind": "literal"
+                  }
+                },
+                {
+                  "kind": "text",
+                  "text": ")\n        )\n    VAR __kept =\n        FILTER(\n            __calc2,\n            ([@t2] IN {TRUE()})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Index Kept/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Index Kept/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Index Kept By Area",
+      "name": "Index Kept By Area",
+      "datasource": "federated.shop",
+      "blockers": [
+        {
+          "code": "PLN0402",
+          "construct": "tableCalcTextOrder:undeclared",
+          "node": "inst:Index Kept By Area/federated.shop/none:Area:nk",
+          "message": "ordering by text follows a collation the workbook does not declare"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Shop",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "kind": "calculated",
+            "formula": "[Calc_Index] = [Parameters].[Parameter 2]",
+            "level": "tableCalc",
+            "dependsOn": [
+              "fld:Parameters/Parameter 2",
+              "fld:federated.shop/Calc_Index"
+            ]
+          },
+          {
+            "field": "fld:federated.shop/Calc_Index",
+            "caption": "Row",
+            "kind": "calculated",
+            "formula": "INDEX()",
+            "level": "tableCalc"
+          }
+        ],
+        "parameters": [
+          {
+            "field": "fld:Parameters/Parameter 2",
+            "caption": "Row Wanted",
+            "value": "2"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "filter:Index Kept By Area/1",
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "scope": {
+              "kind": "worksheet",
+              "worksheet": "ws:Index Kept By Area"
+            },
+            "stage": "tableCalcFilter",
+            "keeps": {
+              "kind": "members",
+              "mode": "include",
+              "members": [
+                "true"
+              ]
+            }
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[none:Area:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.shop/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          },
+          {
+            "place": {
+              "kind": "filter",
+              "filter": "filter:Index Kept By Area/1"
+            },
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "instance": "[usr:Calc_At:nk:4]"
+          },
+          {
+            "place": {
+              "kind": "filterShelf"
+            },
+            "field": "fld:federated.shop/Calc_At",
+            "caption": "Row At",
+            "instance": "[usr:Calc_At:nk:4]"
+          },
+          {
+            "place": {
+              "kind": "tableCalc",
+              "instance": "inst:Index Kept By Area/federated.shop/usr:Calc_At:nk:4"
+            },
+            "field": "fld:federated.shop/Calc_Index",
+            "caption": "Row",
+            "instance": "[Calc_Index]"
+          },
+          {
+            "place": {
+              "kind": "tableCalc",
+              "instance": "inst:Index Kept By Area/federated.shop/usr:Calc_At:nk:4"
+            },
+            "field": "fld:federated.shop/Area",
+            "caption": "Area",
+            "instance": "[Area]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Index Range",
+      "name": "Index Range",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Index Range/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Row",
+            "instance": "inst:Index Range/federated.shop/usr:Calc_Index:qk:3",
+            "function": "index",
+            "measure": "",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ]
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Index Range/1",
+            "calc": "Row",
+            "predicate": {
+              "kind": "range",
+              "min": {
+                "kind": "integer",
+                "value": 2
+              },
+              "max": {
+                "kind": "integer",
+                "value": 3
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Index Range/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Index Range/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __calc =\n        ADDCOLUMNS(\n            __result,\n            \"@t1\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))\n        )\n    VAR __kept =\n        FILTER(\n            __calc,\n            (NOT ISBLANK([@t1]) && [@t1] >= 2 && [@t1] <= 3)\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Index Range/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Index Range/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Place Hiding",
+      "name": "Place Hiding",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Place Hiding/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Place Hiding/1",
+            "calc": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Place Hiding/federated.shop/none:Calc_Place:nk",
+            "oracleField": "[federated.shop].[none:Calc_Place:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Place Hiding/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "parameter": "fld:Parameters/Parameter 2",
+          "value": {
+            "kind": "integer",
+            "value": 2
+          },
+          "domain": {
+            "kind": "any"
+          },
+          "effect": "shape",
+          "uses": [
+            {
+              "site": {
+                "kind": "groupBy",
+                "instance": "inst:Place Hiding/federated.shop/none:Calc_Place:nk"
+              },
+              "effect": "shape"
+            },
+            {
+              "site": {
+                "kind": "filter",
+                "filter": "filter:Place Hiding/1"
+              },
+              "effect": "shape"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "fld:Parameters/Parameter 2",
+            "effect": "shape"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "when": [
+              {
+                "tests": [
+                  {
+                    "kind": "compare",
+                    "input": "fld:Parameters/Parameter 2",
+                    "op": "gt",
+                    "value": {
+                      "kind": "integer",
+                      "value": 1
+                    },
+                    "outcome": "true"
+                  }
+                ]
+              }
+            ],
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT 'Shop'[Area] IN {\"North\"})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Place Hiding/federated.shop/none:Calc_Place:nk",
+                "oracleField": "[federated.shop].[none:Calc_Place:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Place Hiding/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          },
+          {
+            "status": "served",
+            "when": [
+              {
+                "tests": [
+                  {
+                    "kind": "compare",
+                    "input": "fld:Parameters/Parameter 2",
+                    "op": "gt",
+                    "value": {
+                      "kind": "integer",
+                      "value": 1
+                    },
+                    "outcome": "false"
+                  }
+                ]
+              }
+            ],
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Channel],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT 'Shop'[Channel] IN {\"North\"})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Channel\", 'Shop'[Channel],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Channel]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Channel",
+                "instance": "inst:Place Hiding/federated.shop/none:Calc_Place:nk",
+                "oracleField": "[federated.shop].[none:Calc_Place:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Channel"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Place Hiding/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Running Sum Filtered",
+      "name": "Running Sum Filtered",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Sold On (Year)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Running Sum Filtered/federated.shop/cum:sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcs": [
+          {
+            "name": "Running Sum of SUM(Amount)",
+            "instance": "inst:Running Sum Filtered/federated.shop/cum:sum:Amount:qk",
+            "function": "runningSum",
+            "measure": "SUM(Amount)",
+            "orderBy": [
+              {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            ]
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Running Sum Filtered/1",
+            "calc": "Running Sum of SUM(Amount)",
+            "predicate": {
+              "kind": "range",
+              "min": {
+                "kind": "real",
+                "value": "100.0"
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Sold On (Year)",
+            "instance": "inst:Running Sum Filtered/federated.shop/yr:Sold On:ok",
+            "oracleField": "[federated.shop].[yr:Sold On:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Sold On (Year)"
+              }
+            }
+          },
+          {
+            "name": "Running Sum of SUM(Amount)",
+            "instance": "inst:Running Sum Filtered/federated.shop/cum:sum:Amount:qk",
+            "oracleField": "[federated.shop].[cum:sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "tableCalc",
+              "name": "Running Sum of SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Sold On (Year)],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __w1rows =\n        ADDCOLUMNS(\n            ADDCOLUMNS(\n                __result,\n                \"@w1i\", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))\n            ),\n            \"@w1b\", QUOTIENT([@w1i] - 1, 128)\n        )\n    VAR __w1blocks =\n        GROUPBY(__w1rows, [@w1b], \"@w1s\", SUMX(CURRENTGROUP(), [@m1]))\n    VAR __w1before =\n        GROUPBY(\n            FILTER(CROSSJOIN(__w1blocks, SELECTCOLUMNS(__w1blocks, \"@w1b2\", [@w1b], \"@w1s2\", [@w1s])), [@w1b2] < [@w1b]),\n            [@w1b],\n            \"@w1ps\", SUMX(CURRENTGROUP(), [@w1s2])\n        )\n    VAR __w1 = NATURALLEFTOUTERJOIN(__w1rows, __w1before)\n    VAR __calc =\n        ADDCOLUMNS(\n            __w1,\n            \"@t1\", [@w1ps] + SUMX(WINDOW(-MOD([@w1i] - 1, 128), REL, 0, REL, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m1])\n        )\n    VAR __kept =\n        FILTER(\n            __calc,\n            (NOT ISBLANK([@t1]) && [@t1] >= 100.0)\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Sold On (Year)\", 'Shop'[Sold On (Year)],\n        \"Running Sum of SUM(Amount)\", [@t1]\n    )\nORDER BY [Sold On (Year)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Sold On (Year)",
+                "instance": "inst:Running Sum Filtered/federated.shop/yr:Sold On:ok",
+                "oracleField": "[federated.shop].[yr:Sold On:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Sold On (Year)"
+                  }
+                }
+              },
+              {
+                "name": "Running Sum of SUM(Amount)",
+                "instance": "inst:Running Sum Filtered/federated.shop/cum:sum:Amount:qk",
+                "oracleField": "[federated.shop].[cum:sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "tableCalc",
+                  "name": "Running Sum of SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Share Filtered",
+      "name": "Share Filtered",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "% of Total SUM(Amount) (total)",
+            "calc": "inst:Share Filtered/federated.shop/pcto:sum:Amount:qk",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Share Filtered/federated.shop/pcto:sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Shop",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "lod",
+                        "name": "% of Total SUM(Amount) (total)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Share Filtered/1",
+            "calc": "% of Total SUM(Amount)",
+            "predicate": {
+              "kind": "range",
+              "min": {
+                "kind": "real",
+                "value": "0.2"
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Share Filtered/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Share Filtered/federated.shop/pcto:sum:Amount:qk",
+            "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "% of Total SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Area])\n        )\n    MEASURE 'Shop'[% of Total SUM(Amount)] =\n        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [% of Total SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT ISBLANK([@m1]) && [@m1] >= 0.2)\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Area\", 'Shop'[Area],\n        \"% of Total SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Share Filtered/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "% of Total SUM(Amount)",
+                "instance": "inst:Share Filtered/federated.shop/pcto:sum:Amount:qk",
+                "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "% of Total SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Share Hiding",
+      "name": "Share Hiding",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "lods": [
+          {
+            "name": "% of Total SUM(Amount) (total)",
+            "calc": "inst:Share Hiding/federated.shop/pcto:sum:Amount:qk",
+            "kind": "exclude",
+            "dimensions": [
+              {
+                "table": "Shop",
+                "column": "Area"
+              }
+            ],
+            "realization": {
+              "kind": "query",
+              "body": {
+                "valueType": "real",
+                "nullable": true,
+                "node": {
+                  "kind": "aggregate",
+                  "function": "sum",
+                  "arg": {
+                    "valueType": "real",
+                    "nullable": true,
+                    "node": {
+                      "kind": "column",
+                      "column": {
+                        "table": "Shop",
+                        "column": "Amount"
+                      }
+                    }
+                  }
+                }
+              },
+              "remove": [
+                {
+                  "table": "Shop",
+                  "column": "Area"
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Share Hiding/federated.shop/pcto:sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "column",
+                        "column": {
+                          "table": "Shop",
+                          "column": "Amount"
+                        }
+                      }
+                    }
+                  }
+                },
+                "right": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "aggregate",
+                    "function": "sum",
+                    "arg": {
+                      "valueType": "real",
+                      "nullable": true,
+                      "node": {
+                        "kind": "lod",
+                        "name": "% of Total SUM(Amount) (total)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Share Hiding/1",
+            "calc": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Share Hiding/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "% of Total SUM(Amount)",
+            "instance": "inst:Share Hiding/federated.shop/pcto:sum:Amount:qk",
+            "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "% of Total SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =\n        CALCULATE(\n            SUM('Shop'[Amount]),\n            REMOVEFILTERS('Shop'[Area])\n        )\n    MEASURE 'Shop'[% of Total SUM(Amount)] =\n        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [% of Total SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT 'Shop'[Area] IN {\"North\"})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Area\", 'Shop'[Area],\n        \"% of Total SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Share Hiding/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "% of Total SUM(Amount)",
+                "instance": "inst:Share Hiding/federated.shop/pcto:sum:Amount:qk",
+                "oracleField": "[federated.shop].[pcto:sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "% of Total SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Sum Hiding",
+      "name": "Sum Hiding",
+      "datasource": "federated.shop",
+      "query": {
+        "table": "Shop",
+        "groupBy": [
+          {
+            "table": "Shop",
+            "column": "Area"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Sum Hiding/federated.shop/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Shop",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "tableCalcFilters": [
+          {
+            "filter": "filter:Sum Hiding/1",
+            "calc": "Area",
+            "column": {
+              "table": "Shop",
+              "column": "Area"
+            },
+            "predicate": {
+              "kind": "notIn",
+              "values": [
+                {
+                  "kind": "string",
+                  "value": "North"
+                }
+              ]
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Area",
+            "instance": "inst:Sum Hiding/federated.shop/none:Area:nk",
+            "oracleField": "[federated.shop].[none:Area:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Shop",
+                "column": "Area"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Sum Hiding/federated.shop/sum:Amount:qk",
+            "oracleField": "[federated.shop].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Shop'[SUM(Amount)] =\n        SUM('Shop'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Shop'[Area],\n            \"@rows\", COUNTROWS('Shop'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __kept =\n        FILTER(\n            __result,\n            (NOT 'Shop'[Area] IN {\"North\"})\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __kept,\n        \"Area\", 'Shop'[Area],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Area]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Area",
+                "instance": "inst:Sum Hiding/federated.shop/none:Area:nk",
+                "oracleField": "[federated.shop].[none:Area:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Shop",
+                    "column": "Area"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Sum Hiding/federated.shop/sum:Amount:qk",
+                "oracleField": "[federated.shop].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Carded Hiding"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Change Kept"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Change Not Shrunk"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Change Shown"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Index By Color"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Index By Color Over Months"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Index Kept"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Index Range"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Place Hiding"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Running Sum Filtered"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Share Filtered"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Share Hiding"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Sum Hiding"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Index In Grid",
+              "mayRaise": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

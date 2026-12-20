@@ -1,0 +1,2681 @@
+---
+source: crates/ir/tests/visual_schema.rs
+expression: "json_schema::<VisualPlans>()"
+---
+{
+  "$defs": {
+    "AxisLines": {
+      "description": "The lines of an axis as the worksheet formats them; each is absent where Tableau's default\napplies.",
+      "properties": {
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The grid lines across the panes at the ticks (`gridline`, by the axis's shelf)."
+        },
+        "ruler": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis line along the pane's edge (`axis`: `line-visibility`, `stroke-color`)."
+        },
+        "ticks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tick marks (`axis`: `tick-color`)."
+        },
+        "zero": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The line at zero across the panes (`zeroline`, by the axis's shelf)."
+        }
+      },
+      "type": "object"
+    },
+    "AxisPlan": {
+      "description": "One continuous axis.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/FieldUse",
+          "description": "The field the axis measures."
+        },
+        "lines": {
+          "$ref": "#/$defs/AxisLines",
+          "description": "The lines the axis draws, where the worksheet formats them."
+        },
+        "range": {
+          "$ref": "#/$defs/AxisRange",
+          "description": "The range of values the axis spans."
+        },
+        "rangeScope": {
+          "$ref": "#/$defs/RangeScope",
+          "description": "Whether the range is shared by all panes of the slot or computed per pane."
+        },
+        "reversed": {
+          "description": "Whether the axis runs from high to low.",
+          "type": "boolean"
+        },
+        "scale": {
+          "$ref": "#/$defs/AxisScale",
+          "description": "Linear or logarithmic."
+        },
+        "size": {
+          "description": "The axis's thickness in pixels across its length, its title included, where the worksheet\nstores one (`axis` format `height` for an axis on columns, `width` for one on rows).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tickFormat": {
+          "description": "The tick label format, as Tableau writes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ticks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TickSpacing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tick spacing, when fixed."
+        },
+        "title": {
+          "$ref": "#/$defs/AxisTitle",
+          "description": "The title."
+        },
+        "visible": {
+          "description": "Whether the axis (line, ticks, labels and title) is shown.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "field",
+        "title",
+        "visible",
+        "range",
+        "rangeScope",
+        "scale"
+      ],
+      "type": "object"
+    },
+    "AxisRange": {
+      "description": "The range of an axis. Bounds are kept as written: numbers, or `#…#` date literals.",
+      "oneOf": [
+        {
+          "description": "From the data.",
+          "properties": {
+            "includeZero": {
+              "description": "Whether zero is always included.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "automatic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "includeZero"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Both bounds fixed.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "max": {
+              "description": "Upper bound.",
+              "type": "string"
+            },
+            "min": {
+              "description": "Lower bound.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "min",
+            "max"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The lower bound fixed, the upper from the data.",
+          "properties": {
+            "kind": {
+              "const": "fixedMin",
+              "type": "string"
+            },
+            "min": {
+              "description": "Lower bound.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "min"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The upper bound fixed, the lower from the data.",
+          "properties": {
+            "kind": {
+              "const": "fixedMax",
+              "type": "string"
+            },
+            "max": {
+              "description": "Upper bound.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "max"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AxisScale": {
+      "description": "The scale of an axis.",
+      "oneOf": [
+        {
+          "const": "linear",
+          "description": "Linear.",
+          "type": "string"
+        },
+        {
+          "const": "logarithmic",
+          "description": "Logarithmic.",
+          "type": "string"
+        }
+      ]
+    },
+    "AxisSlot": {
+      "description": "A track of panes for one continuous position on a shelf.",
+      "properties": {
+        "axes": {
+          "description": "One axis, or two for a dual axis (the primary first, drawn on the leading side).",
+          "items": {
+            "$ref": "#/$defs/AxisPlan"
+          },
+          "type": "array"
+        },
+        "dual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DualAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when the slot is a dual axis."
+        },
+        "index": {
+          "description": "Position on the shelf among the slots, from 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "axes"
+      ],
+      "type": "object"
+    },
+    "AxisTitle": {
+      "description": "The title of an axis.",
+      "properties": {
+        "authored": {
+          "description": "The title as authored; absent when the default applies.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {
+          "description": "The default title Tableau derives from the field (its name with the aggregation, such as\n`Avg. Sales`). Best effort: Tableau's wording is not reproduced for every derivation.",
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "The subtitle as authored.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "type": "object"
+    },
+    "Channel": {
+      "description": "A channel of a marks card.",
+      "oneOf": [
+        {
+          "const": "color",
+          "description": "Colour.",
+          "type": "string"
+        },
+        {
+          "const": "size",
+          "description": "Size.",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "Shape.",
+          "type": "string"
+        },
+        {
+          "const": "label",
+          "description": "Label (text of text marks).",
+          "type": "string"
+        },
+        {
+          "const": "detail",
+          "description": "Detail: splits marks without encoding anything visible.",
+          "type": "string"
+        },
+        {
+          "const": "tooltip",
+          "description": "Tooltip only.",
+          "type": "string"
+        },
+        {
+          "const": "path",
+          "description": "Path: the order of points along a line or polygon.",
+          "type": "string"
+        },
+        {
+          "const": "angle",
+          "description": "Angle: the size of a pie wedge.",
+          "type": "string"
+        },
+        {
+          "const": "geometry",
+          "description": "Geometry: a spatial value drawn as is.",
+          "type": "string"
+        }
+      ]
+    },
+    "ChannelBinding": {
+      "description": "A field on a channel.",
+      "properties": {
+        "channel": {
+          "$ref": "#/$defs/Channel",
+          "description": "The channel."
+        },
+        "field": {
+          "$ref": "#/$defs/FieldUse",
+          "description": "The field."
+        }
+      },
+      "required": [
+        "channel",
+        "field"
+      ],
+      "type": "object"
+    },
+    "ColorCombination": {
+      "description": "Colour by the combination of several fields: one colour per distinct combination of their\nmembers.",
+      "properties": {
+        "assignments": {
+          "description": "Explicit assignments, in document order; other combinations take palette colours.",
+          "items": {
+            "$ref": "#/$defs/CombinationAssignment"
+          },
+          "type": "array"
+        },
+        "fields": {
+          "description": "The fields, in the order the workbook's palette lists their members (the order of the\ncolour shelf when the workbook has no palette for them).",
+          "items": {
+            "$ref": "#/$defs/FieldUse"
+          },
+          "type": "array"
+        },
+        "palette": {
+          "description": "The palette name; absent for the default palette.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
+    },
+    "ColorPlan": {
+      "description": "The colour of the marks of a layer.",
+      "properties": {
+        "combination": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorCombination"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when several fields are on the colour channel: Tableau colours by their combination.\n[`ColorPlan::field`] and [`ColorPlan::scheme`] then describe the first field alone and do\nnot apply."
+        },
+        "default": {
+          "description": "The colour of every mark when no field is on the colour channel, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field on the colour channel."
+        },
+        "opacity": {
+          "description": "Opacity of the marks, as written: from 0 (transparent) to 255 (opaque).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scheme": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorScheme"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the field's values map to colours; absent when Tableau's default palette applies."
+        }
+      },
+      "type": "object"
+    },
+    "ColorScheme": {
+      "description": "How a field's values map to colours.",
+      "oneOf": [
+        {
+          "description": "Discrete values: a palette, with members assigned explicitly.",
+          "properties": {
+            "assignments": {
+              "description": "Explicit assignments, in document order; other members take palette colours in\nmember order.",
+              "items": {
+                "$ref": "#/$defs/MemberAssignment"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "categorical",
+              "type": "string"
+            },
+            "palette": {
+              "description": "The palette name; absent for the default palette.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Continuous values: a ramp.",
+          "properties": {
+            "center": {
+              "description": "Fixed centre of a diverging ramp, as written.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "colors": {
+              "description": "The ramp's colours, low to high, for a custom ramp.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "diverging": {
+              "description": "Whether the ramp diverges around a centre rather than running sequentially; absent\nfor a named palette, whose kind the workbook does not record.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "fullRange": {
+              "description": "Tableau's \"Use Full Color Range\" (`symmetric` false): each side of a diverging ramp's\ncentre spans its own distance to the end of the data.",
+              "type": "boolean"
+            },
+            "includeTotals": {
+              "description": "Whether totals count when the ramp's range is computed.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "ramp",
+              "type": "string"
+            },
+            "max": {
+              "description": "Fixed end of the ramp, as written.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "min": {
+              "description": "Fixed start of the ramp, as written.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "palette": {
+              "description": "The palette name; absent for a custom ramp.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reversed": {
+              "description": "Whether the ramp runs high to low.",
+              "type": "boolean"
+            },
+            "steps": {
+              "description": "Number of steps, when stepped rather than smooth.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CombinationAssignment": {
+      "description": "A colour assigned to one combination of members.",
+      "properties": {
+        "members": {
+          "description": "One member per field of the combination, in its order, as Tableau writes a literal.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "value": {
+          "description": "The colour (`#rrggbb`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "members",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "description": "A finding about a construct of the input or the output.\n\nThe pipeline never drops a construct silently: anything it cannot handle exactly is reported\nas a diagnostic, with the [`SupportLevel`] it achieved.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DiagnosticCode",
+          "description": "Stable code identifying the kind of finding."
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where in the source document the construct is."
+        },
+        "message": {
+          "description": "Human-readable explanation.",
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The IR node the finding is about."
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity",
+          "description": "How serious the finding is."
+        },
+        "support": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SupportLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How faithfully the construct is migrated, when the finding is about support."
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DiagnosticCode": {
+      "description": "Stable diagnostic code: 3-4 uppercase letters naming the reporting area, followed by 4 digits.",
+      "pattern": "^[A-Z]{3,4}[0-9]{4}$",
+      "type": "string"
+    },
+    "Diagnostics": {
+      "description": "A collection of diagnostics, always kept in the canonical order of [`Diagnostic`]'s `Ord`.\n\nBecause the order does not depend on the order in which diagnostics were reported, iteration,\nequality and serialization are deterministic even when diagnostics are collected from\nseveral stages. Serializes as a JSON array; deserializing re-sorts.",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "Direction": {
+      "description": "A sort direction.",
+      "oneOf": [
+        {
+          "const": "ascending",
+          "description": "Low to high.",
+          "type": "string"
+        },
+        {
+          "const": "descending",
+          "description": "High to low.",
+          "type": "string"
+        }
+      ]
+    },
+    "Dividers": {
+      "description": "A shelf's dividers as the worksheet formats them (row dividers on rows, column dividers on\ncolumns); each is absent where Tableau's default applies.",
+      "properties": {
+        "header": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The line between the shelf's headers and the panes (`header-div`)."
+        },
+        "level": {
+          "description": "How many header levels, outermost first, are divided (`table-div`: `div-level`).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pane": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LineFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The lines across the panes between header groups (`table-div`)."
+        }
+      },
+      "type": "object"
+    },
+    "DocumentPath": {
+      "description": "The name of one document of a source that has many: the part's path within the source. Relative, with `/` between its components; no component is empty, `.` or `..` (so it neither starts nor ends with `/`), and it holds no `:` and no `\\`. Otherwise an opaque name.",
+      "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+      "type": "string"
+    },
+    "DualAxis": {
+      "description": "How the two axes of a dual axis relate.",
+      "properties": {
+        "primaryOnTop": {
+          "description": "Whether the primary axis's marks are drawn above the secondary's (by default the\nsecondary's marks are drawn on top).",
+          "type": "boolean"
+        },
+        "synchronized": {
+          "description": "Whether both axes share one scale (synchronized) or each has its own.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "synchronized"
+      ],
+      "type": "object"
+    },
+    "Feature": {
+      "description": "A feature of a chart for which support is reported separately.",
+      "oneOf": [
+        {
+          "const": "table",
+          "description": "Rows, columns, headers and the pane grid.",
+          "type": "string"
+        },
+        {
+          "const": "measureFold",
+          "description": "Measure Names and Measure Values.",
+          "type": "string"
+        },
+        {
+          "const": "marks",
+          "description": "Mark types.",
+          "type": "string"
+        },
+        {
+          "const": "channels",
+          "description": "Fields on the channels of the marks cards.",
+          "type": "string"
+        },
+        {
+          "const": "stacking",
+          "description": "Stacking of marks.",
+          "type": "string"
+        },
+        {
+          "const": "order",
+          "description": "Member order of discrete fields.",
+          "type": "string"
+        },
+        {
+          "const": "axes",
+          "description": "Axes: titles, ranges, scales, tick formats.",
+          "type": "string"
+        },
+        {
+          "const": "headers",
+          "description": "Headers of discrete fields.",
+          "type": "string"
+        },
+        {
+          "const": "labels",
+          "description": "Mark labels.",
+          "type": "string"
+        },
+        {
+          "const": "tooltips",
+          "description": "Tooltips.",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "description": "The worksheet title.",
+          "type": "string"
+        },
+        {
+          "const": "referenceLines",
+          "description": "Reference lines and bands.",
+          "type": "string"
+        },
+        {
+          "const": "colors",
+          "description": "Colour assignments.",
+          "type": "string"
+        },
+        {
+          "const": "shapes",
+          "description": "Shape assignments.",
+          "type": "string"
+        },
+        {
+          "const": "sizes",
+          "description": "Size assignments.",
+          "type": "string"
+        },
+        {
+          "const": "maps",
+          "description": "Geographic maps (filled and point).",
+          "type": "string"
+        },
+        {
+          "const": "annotations",
+          "description": "Annotations.",
+          "type": "string"
+        },
+        {
+          "const": "trendLines",
+          "description": "Trend lines.",
+          "type": "string"
+        },
+        {
+          "const": "dropLines",
+          "description": "Drop lines.",
+          "type": "string"
+        },
+        {
+          "const": "forecast",
+          "description": "Forecasts.",
+          "type": "string"
+        },
+        {
+          "const": "totals",
+          "description": "Grand totals and subtotals.",
+          "type": "string"
+        }
+      ]
+    },
+    "FeatureSupport": {
+      "description": "The support level of one feature of a worksheet.",
+      "properties": {
+        "codes": {
+          "description": "Codes of the diagnostics that lowered the level, sorted and unique; empty when exact.",
+          "items": {
+            "$ref": "#/$defs/DiagnosticCode"
+          },
+          "type": "array"
+        },
+        "feature": {
+          "$ref": "#/$defs/Feature",
+          "description": "The feature."
+        },
+        "support": {
+          "$ref": "#/$defs/SupportLevel",
+          "description": "How faithfully it is planned."
+        }
+      },
+      "required": [
+        "feature",
+        "support"
+      ],
+      "type": "object"
+    },
+    "FieldUse": {
+      "description": "A field as a view uses it: a column instance of the semantic model and its base field.",
+      "properties": {
+        "continuous": {
+          "description": "Continuous (makes an axis or a ramp) rather than discrete (makes headers or categories).",
+          "type": "boolean"
+        },
+        "field": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The base field (`fld:…`)."
+        },
+        "instance": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The column instance (`inst:…` or `dsinst:…`)."
+        },
+        "role": {
+          "$ref": "#/$defs/ViewRole",
+          "description": "Whether it acts as a dimension (splits marks) or a measure (is aggregated) here."
+        }
+      },
+      "required": [
+        "instance",
+        "field",
+        "continuous",
+        "role"
+      ],
+      "type": "object"
+    },
+    "HeaderLevel": {
+      "description": "A level of headers made by a discrete field.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/FieldUse",
+          "description": "The field."
+        },
+        "format": {
+          "description": "The format of the header labels, as Tableau writes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "height": {
+          "description": "The height in pixels the worksheet stores for a column header's band (a header rule's\nformat `height` addressed to the field); Tableau draws the band at that height.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "visible": {
+          "description": "Whether the header labels are shown.",
+          "type": "boolean"
+        },
+        "width": {
+          "description": "The width in pixels the worksheet stores for a row header's band (a header rule's format\n`width` addressed to the field); Tableau draws the band at that width.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "visible"
+      ],
+      "type": "object"
+    },
+    "LabelMarks": {
+      "description": "The marks a layer labels, where not all of them.",
+      "oneOf": [
+        {
+          "description": "The first and last mark of each line: the marks of a pane that share their discrete\ncolour, size, shape and splitting detail, in the order of the path or of the position\nthat is not the measure.",
+          "properties": {
+            "first": {
+              "description": "Whether the first mark is labelled.",
+              "type": "boolean"
+            },
+            "last": {
+              "description": "Whether the last mark is labelled.",
+              "type": "boolean"
+            },
+            "mode": {
+              "const": "lineEnds",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "first",
+            "last"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The marks at the minimum and maximum of a field within each scope; every mark at an\nextreme when several tie.",
+          "properties": {
+            "field": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FieldUse"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The field whose extremes are taken; absent for the measure the marks are drawn at."
+            },
+            "max": {
+              "description": "Whether the marks at the maximum are labelled.",
+              "type": "boolean"
+            },
+            "min": {
+              "description": "Whether the marks at the minimum are labelled.",
+              "type": "boolean"
+            },
+            "mode": {
+              "const": "range",
+              "type": "string"
+            },
+            "scope": {
+              "$ref": "#/$defs/LabelScope",
+              "description": "Over which marks the extremes are taken."
+            }
+          },
+          "required": [
+            "mode",
+            "min",
+            "max",
+            "scope"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LabelPlan": {
+      "description": "Mark labels of a layer.",
+      "properties": {
+        "color": {
+          "description": "The colour the worksheet gives its labels (`#rrggbb`): a `datalabel` colour in the\nauthor's colour mode, or for a text mark the pane text's (`cell`) colour. Absent for\nTableau's automatic colour.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "marks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LabelMarks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which marks carry a label (Tableau's \"Marks to label\"); absent where every mark does. Text\nmarks always show their text."
+        },
+        "shown": {
+          "description": "Whether labels are shown. Text marks always show their text.",
+          "type": "boolean"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LabelStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The base font of a shown label, with pane settings taking precedence over worksheet settings."
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The label text as authored; absent when the default (the label channel fields, one per\nline) applies."
+        }
+      },
+      "required": [
+        "shown"
+      ],
+      "type": "object"
+    },
+    "LabelScope": {
+      "description": "Over which marks a range of labels takes its minimum and maximum.",
+      "oneOf": [
+        {
+          "const": "pane",
+          "description": "Each pane.",
+          "type": "string"
+        },
+        {
+          "const": "cell",
+          "description": "Each cell: a pane and its members of the innermost discrete fields on both shelves.",
+          "type": "string"
+        },
+        {
+          "const": "table",
+          "description": "The whole table.",
+          "type": "string"
+        }
+      ]
+    },
+    "LabelStyle": {
+      "description": "Font attributes that apply wherever a label run does not set its own.",
+      "properties": {
+        "fontFamily": {
+          "description": "Font family, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontSize": {
+          "description": "Font size in points, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontWeight": {
+          "description": "Font weight, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Layer": {
+      "description": "A layer of marks: one marks card.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LayerAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis this marks card belongs to. Absent for the card that applies to every axis\n(Tableau's \"All\" card, and the only card of a view with no more than one measure axis);\na pane cell draws that card for each of its axes that has no card of its own."
+        },
+        "border": {
+          "description": "Mark borders (`has-stroke` true): the border colour as written (`stroke-color`); absent\nwhen the pane draws none or does not write its colour.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "channels": {
+          "description": "The field on each channel, in marks-card order.",
+          "items": {
+            "$ref": "#/$defs/ChannelBinding"
+          },
+          "type": "array"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColorPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Colour assignment."
+        },
+        "detail": {
+          "description": "The level of detail: every field that acts as a dimension and so splits the marks of\nthis layer (on rows, then columns, then the channels of this card), as column instances,\nin that order, each once. Measure Names counts as a dimension.",
+          "items": {
+            "$ref": "#/$defs/NodeId"
+          },
+          "type": "array"
+        },
+        "index": {
+          "description": "Position in [`WorksheetPlan::layers`], from 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inferredMark": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the inference rule gives, when the workbook leaves the mark type automatic."
+        },
+        "label": {
+          "$ref": "#/$defs/LabelPlan",
+          "description": "Mark labels."
+        },
+        "mark": {
+          "$ref": "#/$defs/MarkType",
+          "description": "The mark type."
+        },
+        "markSource": {
+          "$ref": "#/$defs/MarkSource",
+          "description": "Where the mark type comes from."
+        },
+        "markers": {
+          "description": "Line markers (`mark-markers-mode`), as written: `all` draws one at every point, `auto`\n(the default) only on selection.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pane": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The source pane whose marks card the layer follows."
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShapePlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shape assignment."
+        },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizePlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Size assignment."
+        },
+        "stacking": {
+          "$ref": "#/$defs/Stacking",
+          "description": "Whether and how marks stack."
+        },
+        "tooltip": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TooltipPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tooltip; absent when the default tooltip applies.\n\nThe default lists every field of the marks card, rows and columns."
+        },
+        "valueFormats": {
+          "description": "Formats of values shown in the marks (labels, text and tooltips), as Tableau writes\nthem, sorted by instance.",
+          "items": {
+            "$ref": "#/$defs/ValueFormat"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "index",
+        "pane",
+        "mark",
+        "markSource",
+        "stacking",
+        "label"
+      ],
+      "type": "object"
+    },
+    "LayerAxis": {
+      "description": "The axis a marks card belongs to.",
+      "properties": {
+        "axis": {
+          "description": "The axis within the slot: 0 primary, 1 the second of a dual axis.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shelf": {
+          "$ref": "#/$defs/ShelfKind",
+          "description": "The shelf."
+        },
+        "slot": {
+          "description": "The slot on the shelf.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "shelf",
+        "slot",
+        "axis"
+      ],
+      "type": "object"
+    },
+    "LineFormat": {
+      "description": "How a line is formatted.",
+      "oneOf": [
+        {
+          "description": "Not drawn: its visibility is off, or its color fully transparent.",
+          "properties": {
+            "kind": {
+              "const": "hidden",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Drawn; in its own color (`#rrggbb`), pattern and width when the worksheet sets them.",
+          "properties": {
+            "color": {
+              "description": "The color.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "drawn",
+              "type": "string"
+            },
+            "pattern": {
+              "description": "The pattern as Tableau writes it (`line-pattern-only`): `solid`, `dashed`, `dotted`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "width": {
+              "description": "The width in pixels (`stroke-size`), where the worksheet sets one other than 1.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MarkSource": {
+      "description": "Where a resolved mark type comes from.",
+      "oneOf": [
+        {
+          "const": "workbook",
+          "description": "The workbook names the mark type.",
+          "type": "string"
+        },
+        {
+          "const": "report",
+          "description": "The workbook says \"Automatic\"; Tableau's report of the rendered view gives the type.",
+          "type": "string"
+        },
+        {
+          "const": "inferred",
+          "description": "The workbook says \"Automatic\" and no report is available; a rule gives the type.",
+          "type": "string"
+        }
+      ]
+    },
+    "MarkType": {
+      "description": "A mark type.",
+      "oneOf": [
+        {
+          "const": "bar",
+          "description": "Bars from zero (or stacked on the previous bar).",
+          "type": "string"
+        },
+        {
+          "const": "line",
+          "description": "A line through the marks, in path order.",
+          "type": "string"
+        },
+        {
+          "const": "area",
+          "description": "A filled area under a line.",
+          "type": "string"
+        },
+        {
+          "const": "square",
+          "description": "A square, filling the cell in a heat map or a highlight table.",
+          "type": "string"
+        },
+        {
+          "const": "circle",
+          "description": "A circle.",
+          "type": "string"
+        },
+        {
+          "const": "shape",
+          "description": "A shape from a shape palette.",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "Text.",
+          "type": "string"
+        },
+        {
+          "const": "pie",
+          "description": "A pie, its wedges sized by the angle channel.",
+          "type": "string"
+        },
+        {
+          "const": "gantt",
+          "description": "A Gantt bar: a bar starting at the position and as long as the size.",
+          "type": "string"
+        },
+        {
+          "const": "polygon",
+          "description": "A polygon, its vertices in path order.",
+          "type": "string"
+        },
+        {
+          "const": "filledMap",
+          "description": "A filled geographic area.",
+          "type": "string"
+        },
+        {
+          "const": "density",
+          "description": "A density (heat) map.",
+          "type": "string"
+        }
+      ]
+    },
+    "MeasureFold": {
+      "description": "The measures Measure Names and Measure Values fold into a name and a value.",
+      "properties": {
+        "formats": {
+          "description": "The format of each measure's values where Measure Values shows them, as Tableau writes\nit (the worksheet's cell format of the measure, else its column's default), sorted by\ninstance; measures without one are not listed.",
+          "items": {
+            "$ref": "#/$defs/ValueFormat"
+          },
+          "type": "array"
+        },
+        "measures": {
+          "description": "The measures, in the order their names are shown.",
+          "items": {
+            "$ref": "#/$defs/FieldUse"
+          },
+          "type": "array"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where Measure Names is, if in the view."
+        },
+        "values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where Measure Values is, if in the view."
+        }
+      },
+      "required": [
+        "measures"
+      ],
+      "type": "object"
+    },
+    "MemberAssignment": {
+      "description": "A member assigned a colour or a shape.",
+      "properties": {
+        "member": {
+          "description": "The member, as Tableau writes a literal: quoted string, number, `true`/`false`, `#…#`\ndate, or `%null%`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The colour (`#rrggbb`) or shape (palette path) assigned.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "member",
+        "value"
+      ],
+      "type": "object"
+    },
+    "MemberOrder": {
+      "description": "The order of the members of a discrete field.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/FieldUse",
+          "description": "The field."
+        },
+        "order": {
+          "$ref": "#/$defs/Ordering",
+          "description": "The order."
+        },
+        "source": {
+          "$ref": "#/$defs/OrderSource",
+          "description": "Who sets it."
+        }
+      },
+      "required": [
+        "field",
+        "order",
+        "source"
+      ],
+      "type": "object"
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "OrderSource": {
+      "description": "Who sets a member order.",
+      "oneOf": [
+        {
+          "const": "worksheet",
+          "description": "A sort on the worksheet.",
+          "type": "string"
+        },
+        {
+          "const": "dataSource",
+          "description": "The field's default sort on its data source.",
+          "type": "string"
+        },
+        {
+          "const": "default",
+          "description": "Nothing: Tableau's default applies.",
+          "type": "string"
+        }
+      ]
+    },
+    "Ordering": {
+      "description": "An order of members.",
+      "oneOf": [
+        {
+          "description": "The order the data source returns (for most sources, ascending by value), or its reverse.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction",
+              "description": "Direction; absent for ascending."
+            },
+            "kind": {
+              "const": "dataSource",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Alphabetical (by value).",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction",
+              "description": "Direction."
+            },
+            "kind": {
+              "const": "alphabetic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An explicit list; members not listed follow in data source order.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction",
+              "description": "Direction the list is read in."
+            },
+            "kind": {
+              "const": "manual",
+              "type": "string"
+            },
+            "members": {
+              "description": "Members as Tableau writes literals.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "direction",
+            "members"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "By the aggregate of another field.",
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/Direction",
+              "description": "Direction."
+            },
+            "kind": {
+              "const": "byField",
+              "type": "string"
+            },
+            "nested": {
+              "description": "Whether the order applies within each member of the enclosing headers (nested)\nrather than over the whole view.",
+              "type": "boolean"
+            },
+            "toolbar": {
+              "description": "Set from the toolbar on a shelf (`shelf-sort-v2`) rather than in the sort dialog\n(`computed-sort`). The two order members with equal values differently.",
+              "type": "boolean"
+            },
+            "using": {
+              "$ref": "#/$defs/FieldUse",
+              "description": "The field sorted by."
+            }
+          },
+          "required": [
+            "kind",
+            "direction",
+            "using",
+            "nested"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PaneCell": {
+      "description": "One cell of the pane grid.",
+      "properties": {
+        "column": {
+          "description": "Column, from 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "columnSlot": {
+          "description": "The axis slot of the columns shelf that gives the horizontal position, if any.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "layers": {
+          "description": "The layers drawn in the cell, bottom first (indexes into [`WorksheetPlan::layers`]).",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "row": {
+          "description": "Row, from 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rowSlot": {
+          "description": "The axis slot of the rows shelf that gives the vertical position, if any.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "row",
+        "column",
+        "layers"
+      ],
+      "type": "object"
+    },
+    "PaneGrid": {
+      "description": "The grid of panes: one row per axis slot of the rows shelf (one row when it has none),\ntimes one column per axis slot of the columns shelf (likewise). Headers then repeat the\nwhole grid for every combination of their members.",
+      "properties": {
+        "cells": {
+          "description": "Every cell, row-major.",
+          "items": {
+            "$ref": "#/$defs/PaneCell"
+          },
+          "type": "array"
+        },
+        "columns": {
+          "description": "Number of columns of panes.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rows": {
+          "description": "Number of rows of panes.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "columns",
+        "cells"
+      ],
+      "type": "object"
+    },
+    "RangeScope": {
+      "description": "Whether an automatic range is shared.",
+      "oneOf": [
+        {
+          "const": "shared",
+          "description": "One range for every pane of the slot (Tableau's \"uniform\").",
+          "type": "string"
+        },
+        {
+          "const": "independent",
+          "description": "Each row or column of panes has its own range.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReferenceAggregate": {
+      "description": "The aggregate of a reference line.",
+      "oneOf": [
+        {
+          "const": "average",
+          "description": "Average.",
+          "type": "string"
+        },
+        {
+          "const": "median",
+          "description": "Median.",
+          "type": "string"
+        },
+        {
+          "const": "min",
+          "description": "Minimum.",
+          "type": "string"
+        },
+        {
+          "const": "max",
+          "description": "Maximum.",
+          "type": "string"
+        },
+        {
+          "const": "sum",
+          "description": "Sum.",
+          "type": "string"
+        },
+        {
+          "const": "total",
+          "description": "Total: the aggregate of the measure over the scope.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReferenceLinePlan": {
+      "description": "A reference line or band.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The axis it is drawn across; absent when the workbook does not say."
+        },
+        "bandStyle": {
+          "$ref": "#/$defs/ReferenceStyle",
+          "description": "The format of the band this line is an edge of (`refband` style rules with this line's\nid); empty for a line, and for the band edge whose id the workbook does not use."
+        },
+        "bandWith": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present when this line is one edge of a band; names the other edge's source node."
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The source IR node."
+        },
+        "label": {
+          "description": "How the line is labelled, as written (`automatic`, `value`, `none`, `custom`, …).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer": {
+          "description": "The layer whose marks card defines it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/$defs/ReferenceScope",
+          "description": "Over which marks the value is computed."
+        },
+        "style": {
+          "$ref": "#/$defs/ReferenceStyle",
+          "description": "The line's own format (the worksheet's `refline` style rules: those without an id, then\nthose with this line's id)."
+        },
+        "tooltip": {
+          "description": "The custom tooltip text, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tooltipType": {
+          "description": "What the tooltip shows, as written (`automatic`, `none`, `custom`, …); absent: Tableau's\ndefault.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ReferenceValue",
+          "description": "The value it marks."
+        }
+      },
+      "required": [
+        "id",
+        "layer",
+        "value",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "ReferenceScope": {
+      "description": "The scope of a reference line.",
+      "oneOf": [
+        {
+          "const": "table",
+          "description": "The whole table.",
+          "type": "string"
+        },
+        {
+          "const": "pane",
+          "description": "Each pane.",
+          "type": "string"
+        },
+        {
+          "const": "cell",
+          "description": "Each cell.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReferenceStyle": {
+      "description": "The format of a reference line or band, each value as written; absent when the workbook does\nnot set it (Tableau's default applies).",
+      "properties": {
+        "fill": {
+          "description": "Band fill (`fill-color`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fillAbove": {
+          "description": "Fill above a line (`fill-above`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fillBelow": {
+          "description": "Fill below a line (`fill-below`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lineVisible": {
+          "description": "Whether the line is drawn (`line-visibility`: `on` or `off`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "other": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Other attributes of the rule, by name, as written (label font, text format, …).",
+          "type": "object"
+        },
+        "pattern": {
+          "description": "Line pattern (`line-pattern-only`): `solid`, `dashed`, `dotted`, …",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strokeColor": {
+          "description": "Line color (`stroke-color`), `#rrggbb` or `#rrggbbaa`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strokeSize": {
+          "description": "Line width (`stroke-size`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ReferenceValue": {
+      "description": "The value a reference line marks.",
+      "oneOf": [
+        {
+          "description": "A constant, as written.",
+          "properties": {
+            "kind": {
+              "const": "constant",
+              "type": "string"
+            },
+            "value": {
+              "description": "The value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A parameter's current value.",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldUse",
+              "description": "The parameter."
+            },
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An aggregate of a field over the scope.",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldUse",
+              "description": "The field aggregated."
+            },
+            "function": {
+              "$ref": "#/$defs/ReferenceAggregate",
+              "description": "The aggregate."
+            },
+            "kind": {
+              "const": "aggregate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "function",
+            "field"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Severity": {
+      "description": "How serious a [`Diagnostic`] is.\n\nVariants are ordered from most to least severe, so sorting puts errors first.",
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The output is wrong or could not be produced.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "The output was produced but deserves attention.",
+          "type": "string"
+        },
+        {
+          "const": "info",
+          "description": "Informational; no action needed.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShapePlan": {
+      "description": "The shapes of the marks of a layer.",
+      "properties": {
+        "assignments": {
+          "description": "Explicit assignments, in document order.",
+          "items": {
+            "$ref": "#/$defs/MemberAssignment"
+          },
+          "type": "array"
+        },
+        "default": {
+          "description": "The shape of every mark when no field is on the shape channel.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field on the shape channel."
+        }
+      },
+      "type": "object"
+    },
+    "ShelfKind": {
+      "description": "Which of the two shelves.",
+      "oneOf": [
+        {
+          "const": "rows",
+          "description": "Rows: headers down the left, axes vertical.",
+          "type": "string"
+        },
+        {
+          "const": "columns",
+          "description": "Columns: headers across the top, axes horizontal.",
+          "type": "string"
+        }
+      ]
+    },
+    "ShelfPlan": {
+      "description": "One shelf: discrete fields make headers, continuous fields make axes.\n\nHeaders partition the shelf: every combination of their members repeats the shelf's axis\nslots (or, with no axis slot, makes one cell of a text table or a row of discrete marks).",
+      "properties": {
+        "dividers": {
+          "$ref": "#/$defs/Dividers",
+          "description": "The shelf's dividers, where the worksheet formats them."
+        },
+        "fieldLabelsHidden": {
+          "description": "The worksheet hides the field labels of this shelf's headers (Tableau shows them unless\na worksheet style rule sets `display-field-labels` to false for the shelf).",
+          "type": "boolean"
+        },
+        "headers": {
+          "description": "Discrete fields, outermost first.",
+          "items": {
+            "$ref": "#/$defs/HeaderLevel"
+          },
+          "type": "array"
+        },
+        "slots": {
+          "description": "Continuous fields, in shelf order: each slot is one track of panes. Several slots lie\nside by side (columns) or stacked (rows); a slot with two axes is a dual axis.",
+          "items": {
+            "$ref": "#/$defs/AxisSlot"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "SizePlan": {
+      "description": "The sizes of the marks of a layer.",
+      "properties": {
+        "default": {
+          "description": "The size of every mark (the size slider), as written: a fraction of the largest size.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldUse"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The field on the size channel."
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeScale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How values map to sizes, when the workbook says."
+        }
+      },
+      "type": "object"
+    },
+    "SizeScale": {
+      "description": "How values map to sizes, as written.",
+      "properties": {
+        "barWidth": {
+          "description": "Whether the setting is for the width of bars rather than the size of marks.",
+          "type": "boolean"
+        },
+        "max": {
+          "description": "Value given the largest size, when fixed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxSize": {
+          "description": "Largest mark size, as a fraction of the largest available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "Value given the smallest size, when fixed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minSize": {
+          "description": "Smallest mark size, as a fraction of the largest.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mode": {
+          "description": "How sizes vary with values, as written: `quantsize`, `rangesize` or `centersize`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SourceLocation": {
+      "description": "Where an IR node came from in its source: which document, and where in it.\n\nA source that is one document leaves [`document`](Self::document) unset; the document is\nthen the one the source's reader returns. For a workbook it is the workbook XML as returned\nby `rfm-tableau`, so for a packaged workbook the offsets refer to the `.twb` inside the\narchive, not to the archive itself. A source that is a package or a folder of many parts\nsets `document` on every location.\n\nOffsets, lines and columns refer to the document's text as its reader decodes it: UTF-8,\nwithout a byte-order mark, whatever the encoding of the file.\n\nThe location says where a construct is. What the construct is (an object, or a table and its\nfield) is the [`NodeId`](crate::NodeId) beside it, the diagnostic's\n[`node`](crate::Diagnostic::node), never a part of the location.\n\nLocations order by their fields in the order below, so the diagnostics of a source of many\ndocuments sort by document, then by position in it.",
+      "properties": {
+        "column": {
+          "description": "1-based column of `span.start`, counted in Unicode scalar values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document, for a source of many: the part's path within the source, relative, with\n`/` separators. Absent for a source that is one document.\n\nIt is an opaque name: nothing parses it. It is never a path on the machine that read the\nsource. [`DocumentPath`] refuses one that is absolute or climbs out of the source, so a\nsource's reader refuses such a part before it reports anything located in it."
+        },
+        "line": {
+          "description": "1-based line of `span.start`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the construct in the document's own structure: the format's names for its\nelements or blocks, with 1-based positions among same-named siblings, for example\n`/workbook/worksheets/worksheet[3]`. Empty for the document as a whole, and where the\ndocument has no such structure.\n\nIt holds the format's vocabulary only. A name that the author of the file gave (an\nobject, a control, a field) belongs in the node's identifier, not here.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range of the construct in the document. Empty, at the start, for the document as a\nwhole."
+        }
+      },
+      "required": [
+        "span",
+        "line",
+        "column",
+        "path"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "description": "A half-open byte range `[start, end)` in a source document.",
+      "properties": {
+        "end": {
+          "description": "Offset one past the last byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Offset of the first byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "Stacking": {
+      "description": "Stacking of the marks of a layer.",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/StackingSource",
+          "description": "Whether the workbook sets stacking or the rule for \"Automatic\" gives it."
+        },
+        "stacked": {
+          "description": "Whether marks that share a position stack along the measure axis.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stacked",
+        "source"
+      ],
+      "type": "object"
+    },
+    "StackingSource": {
+      "description": "Where a stacking decision comes from.",
+      "oneOf": [
+        {
+          "const": "workbook",
+          "description": "The workbook turns stacking on or off.",
+          "type": "string"
+        },
+        {
+          "const": "rule",
+          "description": "Tableau's automatic rule: bars and areas on a measure axis stack, other marks overlap.",
+          "type": "string"
+        }
+      ]
+    },
+    "SupportLevel": {
+      "description": "How faithfully a source construct is migrated.",
+      "oneOf": [
+        {
+          "const": "exact",
+          "description": "Migrated with identical behaviour.",
+          "type": "string"
+        },
+        {
+          "const": "approximate",
+          "description": "Migrated with a documented deviation.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported",
+          "description": "Not migrated; needs a rule, a library component or a manual fix.",
+          "type": "string"
+        }
+      ]
+    },
+    "TablePlan": {
+      "description": "The table structure of a worksheet.",
+      "properties": {
+        "background": {
+          "description": "The fill behind the table, its headers and panes (the worksheet's `table` background\ncolour), as `#rrggbb` or `#rrggbbaa` in lower case: an alpha of `00` is Tableau's \"None\",\nthrough which the dashboard shows. Absent where it is Tableau's default, white.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "columns": {
+          "$ref": "#/$defs/ShelfPlan",
+          "description": "The columns shelf."
+        },
+        "grid": {
+          "$ref": "#/$defs/PaneGrid",
+          "description": "The grid of panes the axis slots of both shelves make."
+        },
+        "measureFold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasureFold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The measures Measure Names and Measure Values stand for, when either is in the view."
+        },
+        "rows": {
+          "$ref": "#/$defs/ShelfPlan",
+          "description": "The rows shelf."
+        }
+      },
+      "required": [
+        "rows",
+        "columns",
+        "grid"
+      ],
+      "type": "object"
+    },
+    "TemplatePart": {
+      "description": "A piece of a [`TextTemplate`].",
+      "oneOf": [
+        {
+          "description": "Literal text (it may hold line breaks).",
+          "properties": {
+            "kind": {
+              "const": "text",
+              "type": "string"
+            },
+            "style": {
+              "$ref": "#/$defs/TextStyle",
+              "description": "Its style."
+            },
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The value of a field for the mark (or the view, in a title).",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldUse",
+              "description": "The field."
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            },
+            "style": {
+              "$ref": "#/$defs/TextStyle",
+              "description": "Its style."
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A value Tableau supplies, such as the sheet name, by its name as written.",
+          "properties": {
+            "kind": {
+              "const": "placeholder",
+              "type": "string"
+            },
+            "name": {
+              "description": "The name, for example `Sheet Name`.",
+              "type": "string"
+            },
+            "style": {
+              "$ref": "#/$defs/TextStyle",
+              "description": "Its style."
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextStyle": {
+      "description": "Character style of a piece of text, as written.",
+      "properties": {
+        "alignment": {
+          "description": "Horizontal alignment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bold": {
+          "description": "Bold.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "color": {
+          "description": "Colour, `#rrggbb` or `#rrggbbaa`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontName": {
+          "description": "Font family.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontSize": {
+          "description": "Font size in points.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "italic": {
+          "description": "Italic.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "underline": {
+          "description": "Underlined.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TextTemplate": {
+      "description": "Text with embedded field references, as authored in a title, a label or a tooltip.",
+      "properties": {
+        "parts": {
+          "description": "The parts, in order.",
+          "items": {
+            "$ref": "#/$defs/TemplatePart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "parts"
+      ],
+      "type": "object"
+    },
+    "TickSpacing": {
+      "description": "Fixed tick spacing of an axis, as written.",
+      "properties": {
+        "majorOrigin": {
+          "description": "A value a major tick falls on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "majorSpacing": {
+          "description": "Distance between major ticks.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "majorUnits": {
+          "description": "Unit of the major spacing on a date axis (`years`, `months`, …).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "majorVisible": {
+          "description": "Whether major ticks (and with them the tick labels) are shown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "minorOrigin": {
+          "description": "A value a minor tick falls on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minorSpacing": {
+          "description": "Distance between minor ticks.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minorUnits": {
+          "description": "Unit of the minor spacing on a date axis (`months`, …).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minorVisible": {
+          "description": "Whether minor ticks are shown.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TooltipMode": {
+      "description": "When Tableau shows a worksheet's tooltips (the worksheet's tooltip mode).",
+      "oneOf": [
+        {
+          "const": "responsive",
+          "description": "As soon as the pointer is on a mark (Tableau's default, \"responsive\").",
+          "type": "string"
+        },
+        {
+          "const": "onHover",
+          "description": "After the pointer rests on a mark (\"on hover\", `sticky` in the workbook).",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Never: the worksheet's tooltips are switched off.",
+          "type": "string"
+        }
+      ]
+    },
+    "TooltipPlan": {
+      "description": "The tooltip of a layer, when it differs from the default (every field of the marks card).",
+      "properties": {
+        "shown": {
+          "description": "Whether tooltips are shown at all.",
+          "type": "boolean"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tooltip text as authored; absent when the default text applies."
+        }
+      },
+      "required": [
+        "shown"
+      ],
+      "type": "object"
+    },
+    "ValueFormat": {
+      "description": "The format of a field's values where marks show them.",
+      "properties": {
+        "format": {
+          "description": "The format, as Tableau writes it.",
+          "type": "string"
+        },
+        "instance": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The column instance."
+        }
+      },
+      "required": [
+        "instance",
+        "format"
+      ],
+      "type": "object"
+    },
+    "ViewRole": {
+      "description": "How a column instance acts in a view.",
+      "oneOf": [
+        {
+          "const": "dimension",
+          "description": "Splits the marks: part of the level of detail.",
+          "type": "string"
+        },
+        {
+          "const": "measure",
+          "description": "Aggregated to the level of detail.",
+          "type": "string"
+        },
+        {
+          "const": "parameter",
+          "description": "A parameter's value: neither splits nor aggregates.",
+          "type": "string"
+        }
+      ]
+    },
+    "WorksheetPlan": {
+      "description": "The visual plan of one worksheet.",
+      "properties": {
+        "features": {
+          "description": "Support per feature the worksheet uses, sorted by feature. Features not used are absent.",
+          "items": {
+            "$ref": "#/$defs/FeatureSupport"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The worksheet (`ws:<name>`), as in the source IR and the semantic model."
+        },
+        "layers": {
+          "description": "The layers of marks, in marks-card order.",
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The worksheet name.",
+          "type": "string"
+        },
+        "orders": {
+          "description": "The member order of each discrete field in the view, in order of first appearance.",
+          "items": {
+            "$ref": "#/$defs/MemberOrder"
+          },
+          "type": "array"
+        },
+        "referenceLines": {
+          "description": "Reference lines and bands, in document order.",
+          "items": {
+            "$ref": "#/$defs/ReferenceLinePlan"
+          },
+          "type": "array"
+        },
+        "support": {
+          "$ref": "#/$defs/SupportLevel",
+          "description": "[`SupportLevel::Unsupported`] when the chart as a whole cannot be drawn from this plan:\na core feature (table, marks, channels or maps) is unsupported, as for a map.\n[`SupportLevel::Approximate`] when any feature is less than exact (an annotation or a\ntrend line left out, for example), [`SupportLevel::Exact`] otherwise."
+        },
+        "table": {
+          "$ref": "#/$defs/TablePlan",
+          "description": "Headers, axes and the grid of panes."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextTemplate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The title as authored; absent when the worksheet keeps the default title (its name)."
+        },
+        "tooltipMode": {
+          "$ref": "#/$defs/TooltipMode",
+          "description": "When Tableau shows the worksheet's tooltips."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "support",
+        "features",
+        "table",
+        "layers"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The visual plans of one workbook.",
+  "properties": {
+    "diagnostics": {
+      "$ref": "#/$defs/Diagnostics",
+      "description": "Findings of the planner (codes `VIS…`), sorted."
+    },
+    "schemaVersion": {
+      "description": "Version of this format: [`VISUAL_SCHEMA_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "workbook": {
+      "$ref": "#/$defs/NodeId",
+      "description": "The workbook."
+    },
+    "worksheets": {
+      "description": "One plan per visible worksheet, sorted by id. Worksheets nobody can see are not planned;\na diagnostic names each of them.",
+      "items": {
+        "$ref": "#/$defs/WorksheetPlan"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "workbook",
+    "worksheets"
+  ],
+  "title": "VisualPlans",
+  "type": "object"
+}

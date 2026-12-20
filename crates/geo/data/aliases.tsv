@@ -1,0 +1,24 @@
+level	spelling	target level	target id	source
+country	Congo Democratic Republic	country	180	word order of the ISO 3166-1 short name "Congo, The Democratic Republic of the"
+country	Democratic Republic of Congo	country	180	common English name (ISO 3166-1 "Congo, The Democratic Republic of the")
+country	Macedonia	country	807	ISO 3166-1 short name before 2019 ("Macedonia, the former Yugoslav Republic of")
+country	Swaziland	country	748	ISO 3166-1 short name before 2018
+country	US Virgin Islands	country	850	common English name (ISO 3166-1 "Virgin Islands (U.S.)")
+country	St. Barts	country	652	common English name (ISO 3166-1 "Saint Barthélemy")
+country	St. Barths	country	652	common English name (ISO 3166-1 "Saint Barthélemy")
+country	Martinique	state	FR-MQ	ISO 3166-1 country (MQ, MTQ, 474); Natural Earth holds it as a region of France
+country	MQ	state	FR-MQ	ISO 3166-1 alpha-2 code
+country	MTQ	state	FR-MQ	ISO 3166-1 alpha-3 code
+country	Mayotte	state	FR-YT	ISO 3166-1 country (YT, MYT, 175); Natural Earth holds it as a region of France
+country	YT	state	FR-YT	ISO 3166-1 alpha-2 code
+country	MYT	state	FR-YT	ISO 3166-1 alpha-3 code
+country	Reunion	state	FR-RE	ISO 3166-1 country (RE, REU, 638), "Réunion"; Natural Earth holds it as a region of France
+country	Réunion	state	FR-RE	ISO 3166-1 short name
+country	RE	state	FR-RE	ISO 3166-1 alpha-2 code
+country	REU	state	FR-RE	ISO 3166-1 alpha-3 code
+city	New York City	city	P3651000	common English name (the Census Bureau's place is "New York city")
+city	Quebec City	city	6325494	common English name (GeoNames "Québec")
+city	Bangalore	city	1277333	official English name until 2014 (GeoNames "Bengaluru")
+city	Bombay	city	1275339	official English name until 1995 (GeoNames "Mumbai")
+city	Madras	city	1264527	official English name until 1996 (GeoNames "Chennai")
+city	Calcutta	city	1275004	official English name until 2001 (GeoNames "Kolkata")

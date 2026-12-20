@@ -1,0 +1,150 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: two data sources, each from its own extract, whose logical tables have the same caption. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Spending' inline='true' name='federated.spend' version='18.1'>
+      <connection class='federated'>
+        <relation type='collection'>
+          <relation connection='excel.one' name='Sheet1' table='[Sheet1$]' type='table' />
+        </relation>
+      </connection>
+      <column datatype='string' name='[Category]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/spend.hyper' schema='Extract' tablename='Extract'>
+          <relation type='collection'>
+            <relation name='Sheet1' table='[Extract].[Sheet1]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Category</remote-name>
+              <local-name>[Category]</local-name>
+              <parent-name>[Sheet1]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Sheet1]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Sheet1' id='Sheet1_0A1B'>
+            <properties context=''>
+              <relation connection='excel.one' name='Sheet1' table='[Sheet1$]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Sheet1' table='[Extract].[Sheet1]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </object-graph>
+    </datasource>
+    <datasource caption='Investing' inline='true' name='federated.invest' version='18.1'>
+      <connection class='federated'>
+        <relation type='collection'>
+          <relation connection='excel.two' name='Sheet1' table='[Sheet1$]' type='table' />
+        </relation>
+      </connection>
+      <column datatype='string' name='[Fund]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Value]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/invest.hyper' schema='Extract' tablename='Extract'>
+          <relation type='collection'>
+            <relation name='Sheet1' table='[Extract].[Sheet1]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Fund</remote-name>
+              <local-name>[Fund]</local-name>
+              <parent-name>[Sheet1]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Value</remote-name>
+              <local-name>[Value]</local-name>
+              <parent-name>[Sheet1]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Sheet1' id='Sheet1_2C3D'>
+            <properties context=''>
+              <relation connection='excel.two' name='Sheet1' table='[Sheet1$]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Sheet1' table='[Extract].[Sheet1]' type='table' />
+            </properties>
+          </object>
+        </objects>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Spend By Category'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Spending' name='federated.spend' />
+          </datasources>
+          <datasource-dependencies datasource='federated.spend'>
+            <column datatype='string' name='[Category]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Category]' derivation='None' name='[none:Category:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.spend].[none:Category:nk]</rows>
+        <cols>[federated.spend].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Value By Fund'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Investing' name='federated.invest' />
+          </datasources>
+          <datasource-dependencies datasource='federated.invest'>
+            <column datatype='string' name='[Fund]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Value]' role='measure' type='quantitative' />
+            <column-instance column='[Fund]' derivation='None' name='[none:Fund:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Value]' derivation='Sum' name='[sum:Value:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.invest].[none:Fund:nk]</rows>
+        <cols>[federated.invest].[sum:Value:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <windows>
+    <window class='worksheet' name='Spend By Category' />
+    <window class='worksheet' name='Value By Fund' />
+  </windows>
+</workbook>

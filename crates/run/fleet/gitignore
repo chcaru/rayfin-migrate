@@ -1,0 +1,17 @@
+# Dependencies and build output (the kit's build is the kit: it is committed)
+node_modules/
+dist/
+!/packages/kit/dist/
+dist-fixture/
+coverage/
+*.tsbuildinfo
+.vite/
+*.log
+
+# Deployment and environment state: specific to a workspace, never committed
+.env
+.env.*
+!.env.example
+*.local
+.deployments.json
+rayfin.config.json

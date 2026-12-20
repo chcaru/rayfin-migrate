@@ -1,0 +1,79 @@
+{
+  "name": "@rayfin-migrate/kit",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Component library composed by apps that rayfin-migrate generates.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chcaru/rayfin-migrate.git",
+    "directory": "packages/kit"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./answer": {
+      "types": "./dist/answer.d.ts",
+      "import": "./dist/answer.js"
+    },
+    "./conformance": {
+      "types": "./dist/dax/conformance.d.ts",
+      "import": "./dist/dax/conformance.js"
+    },
+    "./combine": {
+      "types": "./dist/dax/combine.d.ts",
+      "import": "./dist/dax/combine.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/**/__snapshots__",
+    "!src/**/__fixtures__",
+    "fonts",
+    "geo"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node ../../scripts/source-stamp.mjs",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "surface": "node scripts/surface.mjs"
+  },
+  "dependencies": {
+    "apache-arrow": "21.2.0",
+    "lz4js": "0.2.0",
+    "vega": "6.4.0",
+    "vega-interpreter": "2.3.2",
+    "vega-lite": "6.5.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@griffel/react": "1.7.8",
+    "@microsoft/fabric-visuals": "5.4.0",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

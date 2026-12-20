@@ -1,0 +1,2 @@
+// A filter on a low-cardinality column (segment elimination on a sorted table).
+EVALUATE SUMMARIZECOLUMNS('F'[category], TREATAS({"Central"}, 'F'[region]), "a", SUM('F'[amount]))

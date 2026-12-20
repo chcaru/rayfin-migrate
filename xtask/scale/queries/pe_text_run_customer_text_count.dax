@@ -1,0 +1,19 @@
+// A run of text (a range filter on a text column between two members), compared as text: the
+// form the planner wrote before the rank column, which the model compares
+// without case whatever the column's collation. Kept to time against the rank form beside it.
+// Customer between "C00010000" and "C00017999": 8,000 members (of 100,000 at 1M, 1M at 10M),
+// counted to one row; the count reads the last step so that the engine cannot prune it.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Scale'[Customer]), NOT ISBLANK('Scale'[Customer]) && 'Scale'[Customer] >= "C00010000" && 'Scale'[Customer] <= "C00017999")
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            __filter1,
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__result), "v", SUMX(__result, [@m1]))

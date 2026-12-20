@@ -1,0 +1,15 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>rayfin-migrate oracle</title>
+<!-- Tableau's Embedding API v3, from the view's own server. It defines <tableau-viz>. -->
+<script type="module" src="{{API_URL}}"></script>
+</head>
+<body style="margin:0">
+<tableau-viz id="viz" src="{{VIEW_URL}}" toolbar="hidden" hide-tabs width="{{WIDTH}}" height="{{HEIGHT}}"></tableau-viz>
+<script>
+{{ORACLE_JS}}
+</script>
+</body>
+</html>

@@ -1,0 +1,324 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<LiveDataReport>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "LiveCallRecord": {
+      "description": "One call the app made to the validation endpoint.",
+      "properties": {
+        "message": {
+          "description": "Why the call has no result: the model's error as the endpoint answered it (HTTP 502), the\nthrottling, or how long it had waited.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The query module's name.",
+          "type": "string"
+        },
+        "seconds": {
+          "description": "Seconds the model took (so far, when unanswered), to a tenth.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/LiveCallStatus",
+          "description": "How the call ended."
+        }
+      },
+      "required": [
+        "query",
+        "status",
+        "seconds"
+      ],
+      "type": "object"
+    },
+    "LiveCallStatus": {
+      "description": "How a call to the validation endpoint ended.",
+      "oneOf": [
+        {
+          "const": "answered",
+          "description": "The model answered with a result.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The model answered with an error.",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The model refused the call for the caller's request rate until retrying ran out.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "No answer had come when the calls were read.",
+          "type": "string"
+        }
+      ]
+    },
+    "LiveField": {
+      "description": "One field of a query module against the live result.",
+      "properties": {
+        "column": {
+          "description": "The result column the module reads it from.",
+          "type": "string"
+        },
+        "field": {
+          "description": "The field's key in the query module.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What differs, for humans.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the column exists and its values, as a multiset, equal Tableau's values of the\nfield; not evaluable when Tableau's rows do not carry the field."
+        }
+      },
+      "required": [
+        "field",
+        "column",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "LiveQuery": {
+      "description": "One query as the app sent it to the validation endpoint.",
+      "properties": {
+        "error": {
+          "description": "Why the query failed to run, as the endpoint reported it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expectedRows": {
+          "description": "Rows Tableau showed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fields": {
+          "description": "One entry per field of the query module.",
+          "items": {
+            "$ref": "#/$defs/LiveField"
+          },
+          "type": "array"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the query could not be checked."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the query ran and every field's values equal Tableau's."
+        },
+        "query": {
+          "description": "The query module's name.",
+          "type": "string"
+        },
+        "rows": {
+          "description": "Rows the model returned.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query",
+        "outcome",
+        "rows",
+        "expectedRows",
+        "fields"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The live-data check of every query of a generated app.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "calls": {
+      "description": "Every call the app made to the validation endpoint, in the order they were answered,\nthen those still unanswered when the calls were read.",
+      "items": {
+        "$ref": "#/$defs/LiveCallRecord"
+      },
+      "type": "array"
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing could be evaluated; present exactly when the outcome is not evaluable."
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every query passes; fail when any fails; otherwise not evaluable."
+    },
+    "queries": {
+      "description": "The queries, in the assembly input's order.",
+      "items": {
+        "$ref": "#/$defs/LiveQuery"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "queries"
+  ],
+  "title": "LiveDataReport",
+  "type": "object"
+}

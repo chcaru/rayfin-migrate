@@ -1,0 +1,2 @@
+// A one-month range on the date column, as the planner emits a range filter.
+EVALUATE SUMMARIZECOLUMNS('F'[region], FILTER(ALL('F'[sold_on]), NOT ISBLANK('F'[sold_on]) && 'F'[sold_on] >= DATE(2020, 3, 1) && 'F'[sold_on] <= DATE(2020, 3, 31)), "a", SUM('F'[amount]))

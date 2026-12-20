@@ -1,0 +1,417 @@
+---
+source: crates/plan/tests/view.rs
+expression: queries
+---
+-- Carded Hiding
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Area]), NOT 'Shop'[Area] IN {"South"})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __kept =
+        FILTER(
+            __result,
+            (NOT 'Shop'[Area] IN {"North"})
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Change Kept
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Grew (part 1)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [Grew (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))
+        )
+    VAR __kept =
+        FILTER(
+            __calc2,
+            ((NOT((ISBLANK([@t1]) || ISBLANK([@m2]))) && [@t2]))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Change Not Shrunk
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Grew (part 1)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [Grew (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))
+        )
+    VAR __kept =
+        FILTER(
+            __calc2,
+            (NOT((NOT((ISBLANK([@t1]) || ISBLANK([@m2]))) && NOT([@t2]))))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Change Shown
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Grew (part 1)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [Grew (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(OFFSET(-1, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m2])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", (VAR __b1 = ([@t1] < [@m2]) VAR __u2 = (ISBLANK([@t1]) || ISBLANK([@m2])) RETURN FILTER({__b1}, NOT(__u2)))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc2,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1],
+        "Grew", [@t2]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Index By Color
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop')
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC), PARTITIONBY('Shop'[Channel]))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "Channel", 'Shop'[Channel],
+        "Row", [@t1]
+    )
+ORDER BY [Sold On (Year)], [Channel]
+
+-- Index By Color Over Months
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            'Shop'[Sold On (Month)],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop')
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC, 'Shop'[Sold On (Month)], ASC), PARTITIONBY('Shop'[Channel]))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "Sold On (Month)", 'Shop'[Sold On (Month)],
+        "Channel", 'Shop'[Channel],
+        "Row", [@t1]
+    )
+ORDER BY [Sold On (Year)], [Sold On (Month)], [Channel]
+
+-- Index In Grid
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop')
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC), PARTITIONBY('Shop'[Channel]))
+        )
+    VAR __completed1 =
+        COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v1", 'Shop'[Sold On (Year)], "@v2", 'Shop'[Channel]))) = COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Sold On (Year)])))
+            * COUNTROWS(DISTINCT(SELECTCOLUMNS(__result, "@v", 'Shop'[Channel])))
+    VAR __guarded =
+        FILTER(
+            __calc,
+            IF(__completed1, TRUE(), ERROR("a table calculation that depends on positions runs over a domain Tableau completes, and the result lacks a combination of its members, which Tableau adds as a mark with no data"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "Channel", 'Shop'[Channel],
+        "Row", [@t1]
+    )
+ORDER BY [Sold On (Year)], [Channel]
+
+-- Index Kept
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", ([@t1] = 2)
+        )
+    VAR __kept =
+        FILTER(
+            __calc2,
+            ([@t2] IN {TRUE()})
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Index Range
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))
+        )
+    VAR __kept =
+        FILTER(
+            __calc,
+            (NOT ISBLANK([@t1]) && [@t1] >= 2 && [@t1] <= 3)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Place Hiding
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __kept =
+        FILTER(
+            __result,
+            (NOT 'Shop'[Area] IN {"North"})
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Running Sum Filtered
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __w1rows =
+        ADDCOLUMNS(
+            ADDCOLUMNS(
+                __result,
+                "@w1i", ROWNUMBER(__result, ORDERBY('Shop'[Sold On (Year)], ASC))
+            ),
+            "@w1b", QUOTIENT([@w1i] - 1, 128)
+        )
+    VAR __w1blocks =
+        GROUPBY(__w1rows, [@w1b], "@w1s", SUMX(CURRENTGROUP(), [@m1]))
+    VAR __w1before =
+        GROUPBY(
+            FILTER(CROSSJOIN(__w1blocks, SELECTCOLUMNS(__w1blocks, "@w1b2", [@w1b], "@w1s2", [@w1s])), [@w1b2] < [@w1b]),
+            [@w1b],
+            "@w1ps", SUMX(CURRENTGROUP(), [@w1s2])
+        )
+    VAR __w1 = NATURALLEFTOUTERJOIN(__w1rows, __w1before)
+    VAR __calc =
+        ADDCOLUMNS(
+            __w1,
+            "@t1", [@w1ps] + SUMX(WINDOW(-MOD([@w1i] - 1, 128), REL, 0, REL, __result, ORDERBY('Shop'[Sold On (Year)], ASC)), [@m1])
+        )
+    VAR __kept =
+        FILTER(
+            __calc,
+            (NOT ISBLANK([@t1]) && [@t1] >= 100.0)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "Running Sum of SUM(Amount)", [@t1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Share Filtered
+DEFINE
+    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Area])
+        )
+    MEASURE 'Shop'[% of Total SUM(Amount)] =
+        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [% of Total SUM(Amount)]
+        )
+    VAR __kept =
+        FILTER(
+            __result,
+            (NOT ISBLANK([@m1]) && [@m1] >= 0.2)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Area", 'Shop'[Area],
+        "% of Total SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Share Hiding
+DEFINE
+    MEASURE 'Shop'[% of Total SUM(Amount) (total)] =
+        CALCULATE(
+            SUM('Shop'[Amount]),
+            REMOVEFILTERS('Shop'[Area])
+        )
+    MEASURE 'Shop'[% of Total SUM(Amount)] =
+        DIVIDE(SUM('Shop'[Amount]), [% of Total SUM(Amount) (total)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [% of Total SUM(Amount)]
+        )
+    VAR __kept =
+        FILTER(
+            __result,
+            (NOT 'Shop'[Area] IN {"North"})
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Area", 'Shop'[Area],
+        "% of Total SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Sum Hiding
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __kept =
+        FILTER(
+            __result,
+            (NOT 'Shop'[Area] IN {"North"})
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __kept,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]

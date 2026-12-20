@@ -1,0 +1,615 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G4bReport>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "Construct": {
+      "description": "The kinds of construct the generated app cannot express yet.",
+      "oneOf": [
+        {
+          "const": "mark",
+          "description": "A mark type the library does not draw (polygon, map, density).",
+          "type": "string"
+        },
+        {
+          "const": "layout",
+          "description": "Marks placed by a layout the library does not compute, with no axis to position them: a\ntreemap, packed bubbles or a word cloud.",
+          "type": "string"
+        },
+        {
+          "const": "measureValues",
+          "description": "Measure Names and Measure Values.",
+          "type": "string"
+        },
+        {
+          "const": "shelves",
+          "description": "A shelf arrangement the grammar cannot express.",
+          "type": "string"
+        },
+        {
+          "const": "channel",
+          "description": "A field on a channel the grammar cannot bind that way.",
+          "type": "string"
+        },
+        {
+          "const": "scheme",
+          "description": "A color, size or shape scheme the library does not support.",
+          "type": "string"
+        },
+        {
+          "const": "colorCombination",
+          "description": "Color by the combination of several fields: one color per combination of their members.",
+          "type": "string"
+        },
+        {
+          "const": "referenceLine",
+          "description": "A reference line, band or distribution.",
+          "type": "string"
+        },
+        {
+          "const": "sheet",
+          "description": "A sheet that the plan marks unsupported or that draws no layer.",
+          "type": "string"
+        },
+        {
+          "const": "filterControl",
+          "description": "A filter control.",
+          "type": "string"
+        },
+        {
+          "const": "filterControlDomain",
+          "description": "A filter control over members (a list, a drop-down or a slider) that sets its filter\nbut has no query of the field's members, so it offers only those its states name.",
+          "type": "string"
+        },
+        {
+          "const": "parameterControl",
+          "description": "A parameter control.",
+          "type": "string"
+        },
+        {
+          "const": "legend",
+          "description": "A legend the app has no scale for (size, shape and map legends, or a field without one).",
+          "type": "string"
+        },
+        {
+          "const": "dashboardObject",
+          "description": "A button, web page, extension or other dashboard object.",
+          "type": "string"
+        },
+        {
+          "const": "image",
+          "description": "An image the app cannot include: not packaged with the workbook, or unreadable.",
+          "type": "string"
+        },
+        {
+          "const": "totals",
+          "description": "A grand total or subtotal the view shows and the drawn sheet leaves out.",
+          "type": "string"
+        },
+        {
+          "const": "markBudget",
+          "description": "More marks than the library draws ([`MARK_BUDGET`]): the sheet draws its first rows.",
+          "type": "string"
+        },
+        {
+          "const": "mapLayer",
+          "description": "A layer of a map the map component does not draw: it draws one layer, the finest.",
+          "type": "string"
+        },
+        {
+          "const": "actions",
+          "description": "A filter action whose selection the sheet does not follow: selecting marks of its\nsource leaves the sheet unserved (`rfm_ir::plan::DataPlan::unserved_actions`); or, on a\nsource sheet, an action the app does not answer, so a selection there is refused\n([`AppAction::Refused`]); or, on a source sheet, an action the app does not wire,\nnamed by why: on hover (`activationHover`), from the tooltip menu (`activationMenu`,\nwhich the workbook writes with no activation type; a click does not fire it, in\nTableau or in the app) or one not known (`activationUnknown`), or a URL, navigation or set\naction (`urlAction`, `navigationAction`, `setAction`) or one of a kind not known\n(`actionTypeUnknown`). An on-select highlight on named fields dims the other marks on its\ndrawn targets; with no usable plan record it is left out as `highlightAction`. A drawn\nsource missing from the record has no planned query and is left out as\n`highlightSourceUnplanned`, unless the plan refuses the whole action. The plan or\ndrawn charts can leave it out as\n`activationHover`, `highlightAllFields`, `highlightField` or `highlightTarget`. A filter\naction the data plan cannot serve is left out as `filterTargetUnplanned` (no worksheet it\nfilters is planned with its filter), `filterSourceUnplanned` (the source has no planned\nquery) or `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query);\na parameter action as `parameterUnread` (nothing drawn reads the parameter) or\n`parameterDuplicate` (another action sets the parameter the same way from the same marks).\nOn a source drawn as a placeholder, every action naming it is left out as `sourceNotDrawn`.",
+          "type": "string"
+        }
+      ]
+    },
+    "G4bCounts": {
+      "description": "Zone counts of one dashboard.",
+      "properties": {
+        "compared": {
+          "description": "Drawn zones whose rectangle was compared with a Tableau object.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "drawn": {
+          "description": "Zones the app draws.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hidden": {
+          "default": 0,
+          "description": "Zones the app keeps hidden when the dashboard opens until a show/hide button shows them:\nchecked to be absent from the page and hidden in Tableau's view; not in `drawn`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passing": {
+          "description": "Zones that pass.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unchecked": {
+          "default": 0,
+          "description": "Zones with no issue but a check that could not be made (see [`G4bZone::unchecked`]);\nthey do not pass.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "undrawnObjects": {
+          "description": "Tableau objects with no drawn zone: layout containers with nothing to draw.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unreported": {
+          "description": "Drawn zones Tableau reports no object for (exempt from the rectangle check).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drawn",
+        "compared",
+        "unreported",
+        "undrawnObjects",
+        "passing"
+      ],
+      "type": "object"
+    },
+    "G4bDashboard": {
+      "description": "G4b for one dashboard.",
+      "properties": {
+        "console": {
+          "description": "Errors and warnings the page logged that no zone owns, in the order logged.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/G4bCounts",
+          "description": "Zone counts."
+        },
+        "dashboard": {
+          "description": "Dashboard name.",
+          "type": "string"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the dashboard could not be evaluated."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when every zone passes and the page logged no error or warning."
+        },
+        "threw": {
+          "description": "The page threw on load: the first exception it did not catch, as the browser reported it.\nIt fails the dashboard and is named before anything it caused (zones missing or not\nrendered).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zones": {
+          "description": "The zones with an issue, in the order the dashboard draws them; passing zones are counted\nonly.",
+          "items": {
+            "$ref": "#/$defs/G4bZone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dashboard",
+        "outcome",
+        "counts"
+      ],
+      "type": "object"
+    },
+    "G4bIssue": {
+      "description": "One issue of a zone.",
+      "properties": {
+        "blockedBy": {
+          "description": "For a placeholder, the constructs that keep the zone from being drawn, by name; empty\notherwise, and for a placeholder the plan does not explain.",
+          "items": {
+            "$ref": "#/$defs/Construct"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/G4bIssueKind",
+          "description": "Machine-readable kind."
+        },
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G4bIssueKind": {
+      "description": "The kinds of G4b issue.",
+      "oneOf": [
+        {
+          "const": "missing",
+          "description": "The zone's element is not in the page.",
+          "type": "string"
+        },
+        {
+          "const": "notRendered",
+          "description": "The zone's content did not finish rendering.",
+          "type": "string"
+        },
+        {
+          "const": "renderError",
+          "description": "The zone's content reported an error.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "The query a sheet reads failed on the page (the state probe's `failed` event), or one of\nits guards refused it: a sheet error, whatever the chart then shows.",
+          "type": "string"
+        },
+        {
+          "const": "renderWarning",
+          "description": "The zone's content reported a warning.",
+          "type": "string"
+        },
+        {
+          "const": "placeholder",
+          "description": "The zone shows a placeholder for something the app cannot express.",
+          "type": "string"
+        },
+        {
+          "const": "rectangle",
+          "description": "An edge of the zone is more than 2 px from Tableau's.",
+          "type": "string"
+        },
+        {
+          "const": "legendEntries",
+          "description": "A legend's entries differ from its scale's domain, or an entry's color from the one the\nworkbook assigns its member or its palette gives it.",
+          "type": "string"
+        },
+        {
+          "const": "legendRamp",
+          "description": "A continuous color legend's range, or the colors at its ends, differ from the workbook's\nramp over Tableau's values.",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "Text the workbook shows is not in the zone.",
+          "type": "string"
+        },
+        {
+          "const": "title",
+          "description": "A chart's title differs from the workbook's: drawn or not, its text, or a style one of its\nruns sets (bold, italic, underline, font, size, color).",
+          "type": "string"
+        },
+        {
+          "const": "headers",
+          "description": "A chart's header levels differ from the visual plan's: their fields, order or visibility,\nthe bands drawn for them, or the cells their members span.",
+          "type": "string"
+        },
+        {
+          "const": "button",
+          "description": "A button's action differs from the workbook's: a navigation button goes to another\ndashboard than its target, or a show/hide button is not one, or opens in the other state.",
+          "type": "string"
+        },
+        {
+          "const": "visibility",
+          "description": "A zone a show/hide button hides when the dashboard opens is drawn, or Tableau shows a zone\nthe app hides (or hides one the app shows).",
+          "type": "string"
+        },
+        {
+          "const": "control",
+          "description": "A control is not reported to the probe, is not the workbook's kind (filter or parameter),\nor a parameter control's title is not the parameter's caption.",
+          "type": "string"
+        }
+      ]
+    },
+    "G4bUnchecked": {
+      "description": "A check of a zone that could not be made.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/G4bIssueKind",
+          "description": "The check, named by the issue it would raise."
+        },
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Why it could not be made."
+        }
+      },
+      "required": [
+        "check",
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G4bZone": {
+      "description": "A zone with an issue or a check that could not be made.",
+      "properties": {
+        "expected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PixelRect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rectangle Tableau reported."
+        },
+        "issues": {
+          "description": "The issues, in a fixed order.",
+          "items": {
+            "$ref": "#/$defs/G4bIssue"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "What the zone draws: `sheet`, `text`, `image`, `legend`, `button`, `frame` or `placeholder`.",
+          "type": "string"
+        },
+        "rendered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PixelRect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rectangle the app rendered."
+        },
+        "unchecked": {
+          "description": "Checks that could not be made, with why, in a fixed order.",
+          "items": {
+            "$ref": "#/$defs/G4bUnchecked"
+          },
+          "type": "array"
+        },
+        "worksheet": {
+          "description": "The worksheet the zone shows, by its name in the workbook: as Tableau reports the zone's\nobject, else as the app's sheet module names it. Absent for a zone that shows none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone": {
+          "description": "The zone's DOM id (`data-rfm-zone`).",
+          "type": "string"
+        },
+        "zoneId": {
+          "description": "Tableau's zone id.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "zone",
+        "kind",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "PixelRect": {
+      "description": "A rectangle in CSS pixels.",
+      "properties": {
+        "height": {
+          "description": "Height.",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "description": "Width.",
+          "format": "double",
+          "type": "number"
+        },
+        "x": {
+          "description": "Left edge, relative to the dashboard.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Top edge, relative to the dashboard.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The result of gate G4b for one generated app: every dashboard rendered in fixture mode.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "dashboards": {
+      "description": "The dashboards, in workbook order.",
+      "items": {
+        "$ref": "#/$defs/G4bDashboard"
+      },
+      "type": "array"
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing could be evaluated; present exactly when the outcome is not evaluable."
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every dashboard passes; not evaluable when none could be rendered."
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "dashboards"
+  ],
+  "title": "G4bReport",
+  "type": "object"
+}

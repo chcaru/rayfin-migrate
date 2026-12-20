@@ -1,0 +1,3 @@
+// Group by the high-cardinality integer column, counted so that the result is one row.
+EVALUATE
+    ROW("rows", COUNTROWS(SUMMARIZECOLUMNS('Scale'[Customer Key], "a", SUM('Scale'[Amount]))))

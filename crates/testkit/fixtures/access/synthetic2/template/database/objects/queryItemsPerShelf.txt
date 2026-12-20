@@ -1,0 +1,8 @@
+dbMemo "SQL" ="SELECT Shelf.Label, Count(Item.ItemId) AS Items, Sum(Item.Price) AS Total\015\012"
+    "FROM Shelf LEFT JOIN Item ON Shelf.ShelfId = Item.ShelfId\015\012GROUP BY Shelf."
+    "Label;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

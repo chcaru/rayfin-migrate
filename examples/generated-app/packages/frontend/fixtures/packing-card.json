@@ -1,0 +1,1 @@
+{ "columns": [{ "name": "[SUM(Sales)]" }, { "name": "[SUM(Profit)]" }], "rows": [[2297201.5, 286397.25]] }

@@ -1,0 +1,7 @@
+dbMemo "SQL" ="TRANSFORM Sum(Item.Price) AS SumOfPrice\015\012SELECT Item.Active\015\012FROM It"
+    "em\015\012GROUP BY Item.Active\015\012PIVOT Item.ShelfId;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

@@ -1,0 +1,3 @@
+// Group by the high-cardinality text column, counted so that the result is one row.
+EVALUATE
+    ROW("rows", COUNTROWS(SUMMARIZECOLUMNS('Scale'[Customer], "a", SUM('Scale'[Amount]))))

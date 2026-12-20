@@ -1,0 +1,32 @@
+{
+  "about": "The faces a generated app declares for the font families Tableau names. Each family is one face under the family's own name, declared at normal weight as Tableau serves it (fileWeight is the weight of the file that draws it), so a run asks for exactly what Tableau's does and a bold run is emboldened as in Tableau; to use other files (Tableau's originals, say), change a face's typeface and weight and add its files. The assembler writes theme/fonts.css and copies the files from this table. Measurements: docs/spikes/visual-fidelity.md.",
+  "typefaces": {
+    "public-sans": {
+      "name": "Public Sans",
+      "licence": "OFL-1.1",
+      "licenceFile": "OFL-public-sans.txt",
+      "source": "https://github.com/uswds/public-sans, files from @fontsource/public-sans 5.3.0"
+    },
+    "montserrat": {
+      "name": "Montserrat",
+      "licence": "OFL-1.1",
+      "licenceFile": "OFL-montserrat.txt",
+      "source": "https://github.com/JulietaUla/Montserrat, files from @fontsource/montserrat 5.3.0"
+    }
+  },
+  "subsets": {
+    "latin": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+    "latin-ext": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF"
+  },
+  "faces": [
+    { "family": "Tableau Light", "typeface": "public-sans", "fileWeight": 300, "always": true, "evidence": "measured: width bias -0.6% over 4 lines" },
+    { "family": "Tableau Book", "typeface": "public-sans", "fileWeight": 400, "always": true, "evidence": "measured: width bias -0.6% over 23 lines; bold runs 0.0% over 27 lines as synthetic bold of this face" },
+    { "family": "Tableau Regular", "typeface": "public-sans", "fileWeight": 400, "always": true, "evidence": "measured: width bias -0.3% over 1 line" },
+    { "family": "Tableau Medium", "typeface": "public-sans", "fileWeight": 500, "always": true, "evidence": "measured: width bias 0.0% over 18 lines" },
+    { "family": "Tableau Semibold", "typeface": "public-sans", "fileWeight": 600, "always": true, "evidence": "measured: width bias 1.0% over 21 lines" },
+    { "family": "Tableau Bold", "typeface": "public-sans", "fileWeight": 700, "always": true, "evidence": "not measured: no line in the samples is set in this family alone; the typeface's bold" },
+    { "family": "Benton Sans Low-DPI", "typeface": "public-sans", "fileWeight": 400, "always": true, "evidence": "not measured: Tableau's interface font, which draws the separator column of its default tooltips" },
+    { "family": "Montserrat Light", "typeface": "montserrat", "fileWeight": 300, "always": false, "evidence": "the original typeface" },
+    { "family": "Montserrat SemiBold", "typeface": "montserrat", "fileWeight": 600, "always": false, "evidence": "the original typeface" }
+  ]
+}

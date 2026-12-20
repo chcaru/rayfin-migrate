@@ -1,0 +1,2 @@
+// Group by the month as a physical column.
+EVALUATE SUMMARIZECOLUMNS('F'[sold_month], "a", SUM('F'[amount]))

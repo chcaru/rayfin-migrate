@@ -1,0 +1,394 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the resolver tests. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <range granularity='1' max='20' min='1' />
+      </column>
+      <column caption='Mode' datatype='string' name='[Parameter 2]' param-domain-type='any' role='measure' type='nominal' value='&quot;A&quot;'>
+        <calculation class='tableau' formula='&quot;A&quot;' />
+      </column>
+    </datasource>
+    <datasource caption='Orders' inline='true' name='federated.orders' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Customer]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Row' datatype='real' name='[Calc_Row]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Sales] * 2' />
+      </column>
+      <column caption='Row Param' datatype='real' name='[Calc_RowParam]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IF [Parameters].[Parameter 2] = &quot;A&quot; THEN [Sales] ELSE 0 END' />
+      </column>
+      <column caption='Row Param Dep' datatype='real' name='[Calc_RowParamDep]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_RowParam] + 1' />
+      </column>
+      <column caption='Agg' datatype='real' name='[Calc_Agg]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Sales])' />
+      </column>
+      <column caption='Agg Dep' datatype='real' name='[Calc_AggDep]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_Agg] / 2' />
+      </column>
+      <column caption='Lod' datatype='real' name='[Calc_Lod]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='{FIXED [Region] : SUM([Sales])}' />
+      </column>
+      <column caption='Agg Lod' datatype='real' name='[Calc_AggLod]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Calc_Lod])' />
+      </column>
+      <column caption='Include' datatype='real' name='[Calc_Include]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='{INCLUDE [Customer] : SUM([Sales])}' />
+      </column>
+      <column caption='Tc' datatype='real' name='[Calc_Tc]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='RUNNING_SUM(SUM([Sales]))' />
+      </column>
+      <column caption='Tc Dep' datatype='real' name='[Calc_TcDep]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_Tc] * 2' />
+      </column>
+      <column caption='Clock' datatype='date' name='[Calc_Clock]' role='dimension' type='ordinal'>
+        <calculation class='tableau' formula='TODAY()' />
+      </column>
+      <column caption='Clock Dep' datatype='integer' name='[Calc_ClockDep]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='DATEDIFF(&apos;day&apos;, [Order Date], [Calc_Clock])' />
+      </column>
+      <column caption='User' datatype='string' name='[Calc_User]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='USERNAME()' />
+      </column>
+      <column caption='User Dep' datatype='boolean' name='[Calc_UserDep]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Customer] = [Calc_User]' />
+      </column>
+      <column caption='Cycle A' datatype='real' name='[Calc_CycleA]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_CycleB] + 1' />
+      </column>
+      <column caption='Cycle B' datatype='real' name='[Calc_CycleB]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calc_CycleA] + 1' />
+      </column>
+      <column caption='Unresolved' datatype='real' name='[Calc_Unresolved]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[No Such Field] + 1' />
+      </column>
+      <column caption='Bare' datatype='real' name='[Calc_Bare]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='Sales + 1' />
+      </column>
+      <column caption='Cross' datatype='real' name='[Calc_Cross]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([federated.targets].[Target])' />
+      </column>
+      <column caption='Mixed' datatype='real' name='[Calc_Mixed]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Sales]) / [Sales]' />
+      </column>
+      <column caption='Text Only' datatype='real' name='[Calc_Text]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Sales] * 3' />
+      </column>
+      <column caption='Action Only' datatype='string' name='[Calc_ActionOnly]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='[Region] + &quot;!&quot;' />
+      </column>
+      <column caption='Story Only' datatype='real' name='[Calc_StoryOnly]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Sales] * 4' />
+      </column>
+      <column caption='Hidden Only' datatype='real' name='[Calc_Hidden]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Sales] - 1' />
+      </column>
+      <group caption='Action (Region)' hidden='true' name='[Action (Region)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[Region]' />
+        </groupfilter>
+      </group>
+      <filter class='categorical' column='[Region]'>
+        <groupfilter function='member' level='[Region]' member='&quot;North&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+      </filter>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/orders.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+        </connection>
+        <filter class='quantitative' column='[Sales]' included-values='in-range'>
+          <min>0</min>
+        </filter>
+      </extract>
+    </datasource>
+    <datasource caption='Targets' inline='true' name='federated.targets' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Targets' table='[dbo].[Targets]' type='table' />
+      </connection>
+      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Target]' role='measure' type='quantitative' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Main'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run>Above &lt;[Parameters].[Parameter 1]&gt;</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='Parameters' />
+            <datasource caption='Orders' name='federated.orders' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+              <calculation class='tableau' formula='10' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.orders'>
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Customer]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Customer]' derivation='None' name='[none:Customer:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Order Date]' derivation='Year' name='[yr:Order Date:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[cum:sum:Sales:qk]' pivot='key' type='quantitative'>
+              <table-calc aggregation='Sum' ordering-type='Rows' type='CumTotal' />
+            </column-instance>
+            <column-instance column='[Calc_Agg]' derivation='User' name='[usr:Calc_Agg:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_AggLod]' derivation='User' name='[usr:Calc_AggLod:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Include]' derivation='Sum' name='[sum:Calc_Include:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Tc]' derivation='User' name='[usr:Calc_Tc:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Text]' derivation='Sum' name='[sum:Calc_Text:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_ActionOnly]' derivation='None' name='[none:Calc_ActionOnly:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.orders].[none:Region:nk]' context='true'>
+            <groupfilter function='member' level='[none:Region:nk]' member='&quot;North&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='categorical' column='[federated.orders].[none:Customer:nk]'>
+            <groupfilter count='[Parameters].[Parameter 1]' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+              <groupfilter direction='DESC' expression='SUM([Sales])' function='order' user:ui-marker='order'>
+                <groupfilter function='level-members' level='[none:Customer:nk]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+              </groupfilter>
+            </groupfilter>
+          </filter>
+          <filter class='categorical' column='[federated.orders].[yr:Order Date:ok]'>
+            <groupfilter function='member' level='[yr:Order Date:ok]' member='2024' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+          </filter>
+          <filter class='quantitative' column='[federated.orders].[sum:Sales:qk]' included-values='in-range'>
+            <min>10</min>
+            <max>1000</max>
+          </filter>
+          <filter class='quantitative' column='[federated.orders].[usr:Calc_Tc:qk]' included-values='in-range'>
+            <min>0</min>
+          </filter>
+          <slices>
+            <column>[federated.orders].[none:Region:nk]</column>
+            <column>[federated.orders].[none:Customer:nk]</column>
+            <column>[federated.orders].[yr:Order Date:ok]</column>
+            <column>[federated.orders].[sum:Sales:qk]</column>
+            <column>[federated.orders].[usr:Calc_Tc:qk]</column>
+          </slices>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.orders].[none:Customer:nk]' />
+              <lod column='[federated.orders].[tmn:Order Date:ok]' />
+              <size column='[federated.orders].[sum:Calc_Include:qk]' />
+              <text column='[federated.orders].[cum:sum:Sales:qk]' />
+              <tooltip column='[federated.orders].[usr:Calc_Agg:qk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run>Text: &lt;[federated.orders].[sum:Calc_Text:qk]&gt;</run>
+                <run>&lt;Sheet name=&quot;Popup&quot; maxwidth=&quot;300&quot; maxheight=&quot;300&quot; filter=&quot;&lt;All Fields&gt;&quot;&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+          </pane>
+        </panes>
+        <rows>([federated.orders].[none:Region:nk] / [federated.orders].[yr:Order Date:ok])</rows>
+        <cols>([federated.orders].[sum:Sales:qk] + [federated.orders].[usr:Calc_AggLod:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Detail'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.orders' />
+          </datasources>
+          <datasource-dependencies datasource='federated.orders'>
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.orders].[Action (Region)]'>
+            <groupfilter function='level-members' level='[none:Region:nk]' user:ui-action-filter='[Action1]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.orders].[none:Region:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Popup'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.orders' />
+          </datasources>
+          <datasource-dependencies datasource='federated.orders'>
+            <column caption='Tc Dep' datatype='real' name='[Calc_TcDep]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Calc_Tc] * 2' />
+            </column>
+            <column-instance column='[Calc_TcDep]' derivation='User' name='[usr:Calc_TcDep:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <text column='[federated.orders].[usr:Calc_TcDep:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Storied'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.orders' />
+            <datasource caption='Targets' name='federated.targets' />
+          </datasources>
+          <datasource-dependencies datasource='federated.orders'>
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_StoryOnly]' derivation='Avg' name='[avg:Calc_StoryOnly:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calc_Cross]' derivation='User' name='[usr:Calc_Cross:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.targets'>
+            <column aggregation='Sum' datatype='real' name='[Target]' role='measure' type='quantitative' />
+            <column-instance column='[Target]' derivation='Sum' name='[sum:Target:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.orders].[none:Region:nk]</rows>
+        <cols>([federated.orders].[avg:Calc_StoryOnly:qk] + [federated.orders].[usr:Calc_Cross:qk] + [federated.targets].[sum:Target:qk])</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Orphan'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.orders' />
+          </datasources>
+          <datasource-dependencies datasource='federated.orders'>
+            <column datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Hidden]' derivation='Sum' name='[sum:Calc_Hidden:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Bogus' name='[bogus:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Forecast Indicator]' derivation='None' forecast-column-base='[Forecast Indicator]' forecast-column-type='forecast-indicator' name='[none:Forecast Indicator:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <text column='[federated.orders].[bogus:Sales:qk]' />
+              <color column='[federated.orders].[none:Forecast Indicator:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.orders].[none:Region:nk]</rows>
+        <cols>[federated.orders].[sum:Calc_Hidden:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' name='Main' w='100000' x='0' y='0' />
+          <zone h='50000' id='3' name='Detail' w='100000' x='0' y='50000' />
+        </zone>
+        <zone h='8000' id='4' mode='checkdropdown' name='Main' param='[federated.orders].[yr:Order Date:ok]' type-v2='filter' values='relevant' w='20000' x='70000' y='2000' />
+      </zones>
+    </dashboard>
+    <dashboard name='Story' type='storyboard'>
+      <style />
+      <size maxheight='964' maxwidth='1016' minheight='964' minwidth='1016' sizing-mode='fixed' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' type-v2='flipboard' w='100000' x='0' y='0'>
+            <flipboard active-id='1' nav-type='caption' show-nav-arrows='true'>
+              <story-points>
+                <story-point caption='Only point' captured-sheet='Storied' id='1' />
+              </story-points>
+            </flipboard>
+          </zone>
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='Main' />
+    <window class='worksheet' name='Detail' />
+    <window class='worksheet' hidden='true' name='Popup' />
+    <window class='worksheet' hidden='true' name='Storied' />
+    <window class='worksheet' hidden='true' name='Orphan' />
+    <window class='dashboard' name='Board' />
+    <window class='dashboard' name='Story' />
+  </windows>
+  <actions>
+    <action caption='Filter detail' name='[Action1]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Board' type='sheet' worksheet='Main' />
+      <command command='tsc:tsl-filter'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Detail' />
+      </command>
+    </action>
+    <edit-parameter-action caption='Set mode' name='[Action2]'>
+      <activation type='on-select' />
+      <source dashboard='Board' type='sheet' worksheet='Main' />
+      <agg-type type='attr' />
+      <clear-option type='do-nothing' value='b:false' />
+      <params>
+        <param name='source-field' value='[federated.orders].[none:Calc_ActionOnly:nk]' />
+        <param name='target-parameter' value='[Parameters].[Parameter 2]' />
+      </params>
+    </edit-parameter-action>
+  </actions>
+</workbook>

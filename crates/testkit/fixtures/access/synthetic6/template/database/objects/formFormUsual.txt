@@ -1,0 +1,827 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =1504005810
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =26
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0xee7df96edfa4e640
+    End
+    GUID = Begin
+        0xcd0374bb1cd84f40b852d892f63b51f7
+    End
+    NameMap = Begin
+        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
+        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0000000000000000000000000c00000005000000000000000000000000000000 ,
+        0x0000
+    End
+    RecordSource ="Thing"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Rectangle
+            SpecialEffect =3
+            BackStyle =0
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Line
+            BorderLineStyle =0
+            GridlineColor =10921638
+            BorderThemeColorIndex =0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Image
+            BackStyle =0
+            OldBorderStyle =0
+            BorderLineStyle =0
+            SizeMode =3
+            PictureAlignment =2
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CommandButton
+            TextFontFamily =0
+            FontSize =11
+            FontWeight =400
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =1
+            Gradient =12
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+        End
+        Begin OptionButton
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CheckBox
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin OptionGroup
+            SpecialEffect =3
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin BoundObjectFrame
+            AddColon = NotDefault
+            SizeMode =3
+            SpecialEffect =2
+            BorderLineStyle =0
+            LabelX =-1800
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ListBox
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            ForeColor =4210752
+            BorderColor =10921638
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ComboBox
+            AddColon = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =2102279
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Subform
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            BorderShade =65.0
+            ShowPageHeaderAndPageFooter =1
+        End
+        Begin ToggleButton
+            TextFontFamily =0
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =2
+            Bevel =1
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            OldBorderStyle =0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeThemeColorIndex =1
+        End
+        Begin Tab
+            TextFontFamily =0
+            FontSize =11
+            FontName ="Aptos Display"
+            GridlineColor =10921638
+            ThemeFontIndex =0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =3
+            BackColor =14277081
+            BackThemeColorIndex =1
+            BackShade =85.0
+            BorderLineStyle =0
+            BorderColor =13598509
+            BorderThemeColorIndex =2
+            BorderTint =60.0
+            HoverThemeColorIndex =1
+            PressedThemeColorIndex =1
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+            ForeColor =4210752
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+        End
+        Begin Page
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Attachment
+            BackStyle =0
+            BorderLineStyle =0
+            PictureSizeMode =3
+            Width =4800
+            Height =3840
+            BorderColor =10921638
+            GridlineColor =10921638
+            LabelX =-1800
+            AddColon =0
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin EmptyCell
+            Height =240
+            GridlineColor =10921638
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin NavigationControl
+            BorderWidth =1
+            BorderLineStyle =0
+            BorderColor =16777215
+            ForeColor =2102279
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            GridlineColor =10921638
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin NavigationButton
+            ForeColor =4210752
+            GridlineColor =10921638
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            HoverColor =15783096
+            HoverThemeColorIndex =2
+            HoverTint =20.0
+            PressedColor =13598509
+            PressedThemeColorIndex =2
+            PressedTint =60.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+            BackThemeColorIndex =1
+            OldBorderStyle =0
+            BorderLineStyle =0
+            BorderColor =13750737
+            BorderThemeColorIndex =3
+            BorderShade =90.0
+            ThemeFontIndex =1
+            TextFontFamily =0
+            FontName ="Aptos"
+            FontWeight =400
+            FontSize =11
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+        End
+        Begin Section
+            Height =14070
+            Name ="Detail"
+            GUID = Begin
+                0x9b07695a94ad6743acc49d54eabb7fc8
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =300
+                    Top =100
+                    Width =1500
+                    Height =300
+                    Name ="k100"
+                    GUID = Begin
+                        0x5beb0495a8de2f45a233a50dd6af535d
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =400
+                End
+                Begin Rectangle
+                    OverlapFlags =85
+                    Left =300
+                    Top =500
+                    Width =1500
+                    Height =300
+                    Name ="k101"
+                    GUID = Begin
+                        0x65be14dbf6293c44bca7ae4dae66246c
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =500
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =800
+                End
+                Begin Line
+                    OverlapFlags =85
+                    Left =300
+                    Top =900
+                    Width =1500
+                    Height =300
+                    Name ="k102"
+                    GUID = Begin
+                        0x7ec561bb758610448da9d0d635fc1649
+                    End
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =900
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =1200
+                End
+                Begin Image
+                    Left =300
+                    Top =1300
+                    Width =1500
+                    Height =300
+                    Name ="k103"
+                    GUID = Begin
+                        0x50ac3ac6ba43e44eba3ceef0a2038c7a
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =1300
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =1600
+                    TabIndex =14
+                End
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =300
+                    Top =1700
+                    Width =1500
+                    Height =300
+                    Name ="k104"
+                    GUID = Begin
+                        0x067ac4329a6aca4d9e0eb823400d5aab
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =1700
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =2000
+                    WebImagePaddingLeft =2
+                    WebImagePaddingTop =2
+                    WebImagePaddingRight =1
+                    WebImagePaddingBottom =1
+                End
+                Begin OptionButton
+                    OverlapFlags =85
+                    Left =300
+                    Top =2100
+                    Width =1500
+                    Height =300
+                    TabIndex =1
+                    Name ="k105"
+                    GUID = Begin
+                        0x2d71f26aeeb1ff4baa0839ac7775a28a
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =2100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =2400
+                End
+                Begin CheckBox
+                    OverlapFlags =85
+                    Left =300
+                    Top =2500
+                    Width =1500
+                    Height =300
+                    TabIndex =2
+                    Name ="k106"
+                    GUID = Begin
+                        0xefd581bc4968784a91b1b29a7220ba74
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =2500
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =2800
+                End
+                Begin OptionGroup
+                    OverlapFlags =85
+                    Left =300
+                    Top =2900
+                    Width =1500
+                    Height =300
+                    TabIndex =3
+                    Name ="k107"
+                    GUID = Begin
+                        0xefec18ff1e487341905b9f09d56057d9
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =2900
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =3200
+                End
+                Begin BoundObjectFrame
+                    OverlapFlags =85
+                    Left =300
+                    Top =3300
+                    Width =1500
+                    Height =300
+                    TabIndex =4
+                    Name ="k108"
+                    GUID = Begin
+                        0xb78864aca1d4d74687f50819f8d651c7
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =3300
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =3600
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =300
+                    Top =3700
+                    Width =1500
+                    Height =300
+                    TabIndex =5
+                    Name ="k109"
+                    GUID = Begin
+                        0xf18c5635280a1c4fb113cf50d01b07ab
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =3700
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =4000
+                End
+                Begin ListBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =300
+                    Top =4100
+                    Width =1500
+                    Height =300
+                    TabIndex =6
+                    Name ="k110"
+                    RowSourceType ="Table/Query"
+                    GUID = Begin
+                        0x5d9390dd50691c4f81525595ad105e1c
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =4100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =4400
+                End
+                Begin ComboBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =300
+                    Top =4500
+                    Width =1500
+                    Height =300
+                    TabIndex =7
+                    GUID = Begin
+                        0xf3f2a9d72e020e448d8a7e581fe526da
+                    End
+                    Name ="k111"
+                    RowSourceType ="Table/Query"
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =4500
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =4800
+                End
+                Begin Subform
+                    OverlapFlags =85
+                    Left =300
+                    Top =4900
+                    Width =1500
+                    Height =300
+                    TabIndex =8
+                    Name ="k112"
+                    GUID = Begin
+                        0x989997f9c8dc6e49a639e7ac1b616640
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =4900
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =5200
+                End
+                Begin PageBreak
+                    OverlapFlags =85
+                    Top =5300
+                    Name ="k118"
+                    GUID = Begin
+                        0xad93e564c4b2614ab7095300fa20ecfc
+                    End
+                End
+                Begin ToggleButton
+                    OverlapFlags =85
+                    Left =300
+                    Top =5700
+                    Width =1500
+                    Height =300
+                    TabIndex =9
+                    Name ="k122"
+                    GUID = Begin
+                        0x87e634a2d5153541acb3e9a111c5c59f
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =5700
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =6000
+                    WebImagePaddingLeft =2
+                    WebImagePaddingTop =2
+                    WebImagePaddingRight =2
+                    WebImagePaddingBottom =2
+                End
+                Begin Tab
+                    OverlapFlags =93
+                    Left =300
+                    Top =6100
+                    Width =1740
+                    Height =560
+                    TabIndex =10
+                    Name ="TabCtl15"
+                    GUID = Begin
+                        0x42162ce2ddaf8a438e005553af2fda7d
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =6100
+                    LayoutCachedWidth =2040
+                    LayoutCachedHeight =6660
+                    Begin
+                        Begin Page
+                            OverlapFlags =85
+                            Left =375
+                            Top =6585
+                            Width =1590
+                            Height =0
+                            Name ="Page16"
+                            GUID = Begin
+                                0x35f5c053eacb8641ac7379f0077fb5f7
+                            End
+                            LayoutCachedLeft =375
+                            LayoutCachedTop =6585
+                            LayoutCachedWidth =1965
+                            LayoutCachedHeight =6585
+                            WebImagePaddingLeft =2
+                            WebImagePaddingTop =2
+                            WebImagePaddingRight =2
+                            WebImagePaddingBottom =2
+                        End
+                        Begin Page
+                            OverlapFlags =85
+                            Left =375
+                            Top =6585
+                            Width =1590
+                            Height =0
+                            Name ="Page17"
+                            GUID = Begin
+                                0x7e118c5c4fc3254db81d5ee5c40f4995
+                            End
+                            LayoutCachedLeft =375
+                            LayoutCachedTop =6585
+                            LayoutCachedWidth =1965
+                            LayoutCachedHeight =6585
+                            WebImagePaddingLeft =2
+                            WebImagePaddingTop =2
+                            WebImagePaddingRight =2
+                            WebImagePaddingBottom =2
+                        End
+                    End
+                End
+                Begin Attachment
+                    Left =300
+                    Top =6100
+                    Width =1500
+                    Height =300
+                    Name ="k126"
+                    GUID = Begin
+                        0xbc4492cf1548f548a2b1485adf47237b
+                    End
+                    TabIndex =11
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =6100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =6400
+                End
+                Begin NavigationControl
+                    OldBorderStyle =0
+                    OverlapFlags =215
+                    Left =300
+                    Top =6465
+                    Width =8280
+                    Height =405
+                    TabIndex =12
+                    Name ="k129"
+                    GUID = Begin
+                        0xab4e51ce064c9a4a847506d4619975a2
+                    End
+                    GroupTable =2
+                    TopPadding =0
+                    BottomPadding =0
+                    HorizontalAnchor =2
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =6465
+                    LayoutCachedWidth =8580
+                    LayoutCachedHeight =6870
+                    LayoutGroup =2
+                    NavigationSubform ="NavigationSubform"
+                    GroupTable =2
+                    Begin
+                        Begin NavigationButton
+                            OverlapFlags =87
+                            Left =300
+                            Top =6465
+                            Height =405
+                            Name ="k130"
+                            GUID = Begin
+                                0xbe151dad5571344c82f6b479449d8d22
+                            End
+                            GroupTable =1
+                            LeftPadding =0
+                            TopPadding =0
+                            BottomPadding =0
+
+                            LayoutCachedLeft =300
+                            LayoutCachedTop =6465
+                            LayoutCachedWidth =1740
+                            LayoutCachedHeight =6870
+                            LayoutGroup =1
+                            GroupTable =1
+                            WebImagePaddingRight =2
+                            Overlaps =1
+                        End
+                        Begin NavigationButton
+                            OverlapFlags =87
+                            Left =1770
+                            Top =6465
+                            Height =405
+                            Name ="NavigationButton20"
+                            Caption ="[Add New]"
+                            ControlTipText ="Add a form or report by dropping it here"
+                            GUID = Begin
+                                0xc620b64eec45b84eb20fdfc6e421a6c7
+                            End
+                            GroupTable =1
+                            LeftPadding =0
+                            TopPadding =0
+                            BottomPadding =0
+
+                            LayoutCachedLeft =1770
+                            LayoutCachedTop =6465
+                            LayoutCachedWidth =3210
+                            LayoutCachedHeight =6870
+                            ColumnStart =1
+                            ColumnEnd =1
+                            LayoutGroup =1
+                            DefaultInsertButton =1
+                            GroupTable =1
+                            WebImagePaddingRight =2
+                            Overlaps =1
+                        End
+                    End
+                End
+                Begin Subform
+                    OverlapFlags =85
+                    Left =300
+                    Top =6870
+                    Width =8280
+                    Height =7200
+                    TabIndex =13
+                    Name ="NavigationSubform"
+                    GUID = Begin
+                        0xee13921450b55b418b18d21d815b1d09
+                    End
+                    GroupTable =2
+                    TopPadding =0
+                    BottomPadding =0
+                    HorizontalAnchor =2
+                    VerticalAnchor =2
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =6870
+                    LayoutCachedWidth =8580
+                    LayoutCachedHeight =14070
+                    RowStart =1
+                    RowEnd =1
+                    LayoutGroup =2
+                    GroupTable =2
+                End
+            End
+        End
+    End
+End

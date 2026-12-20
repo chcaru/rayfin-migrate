@@ -1,0 +1,129 @@
+---
+source: crates/model/tests/tmdl.rs
+expression: out
+---
+=== definition.pbism ===
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/semanticModel/definitionProperties/1.0.0/schema.json",
+  "version": "5.0",
+  "settings": {}
+}
+=== definition/database.tmdl ===
+database
+	compatibilityLevel: 1604
+
+=== definition/model.tmdl ===
+model Model
+	culture: "en-US"
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: "en-US"
+
+ref table 'Order Lines'
+ref table 'Product''s "Catalog"'
+
+=== definition/expressions.tmdl ===
+expression DirectLake =
+		let
+		    Source = AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002", [HierarchicalNavigation=true])
+		in
+		    Source
+	lineageTag: ff8c2d8c-4732-8f6c-9cd5-e419a9413a64
+
+=== definition/relationships.tmdl ===
+relationship 1ff12278-033b-83d6-a7cc-79ff3fab5620
+	crossFilteringBehavior: oneDirection
+	fromColumn: 'Order Lines'.product_id
+	toColumn: 'Product''s "Catalog"'.product_id
+
+=== definition/tables/Order Lines.tmdl ===
+table 'Order Lines'
+	lineageTag: 74093718-d623-8b09-8b27-4aeb5048560f
+
+	column line_id
+		dataType: int64
+		lineageTag: ab43f576-2e9a-84c3-bdf8-72c5b1bcc1d1
+		summarizeBy: none
+		sourceColumn: "line_id"
+
+	column product_id
+		dataType: int64
+		lineageTag: 13948b98-9933-8897-bc95-69f20ce5af10
+		summarizeBy: none
+		sourceColumn: "product_id"
+
+	column 'Amount [EUR]'
+		dataType: decimal
+		formatString: """€"" #,0.00"
+		displayFolder: "Money\Totals"
+		lineageTag: 6d702871-6199-8f93-b42c-8cc61af988a1
+		summarizeBy: none
+		sourceColumn: "amount_eur"
+
+	column ratio
+		dataType: double
+		lineageTag: 54e635e7-e979-8a88-9e07-9e929d3e145e
+		summarizeBy: none
+		sourceColumn: "ratio"
+
+	column is_returned
+		dataType: boolean
+		lineageTag: 7747107c-8361-8b45-969c-85314f03fcb3
+		summarizeBy: none
+		sourceColumn: "is_returned"
+
+	column 'Ordered At'
+		dataType: dateTime
+		formatString: "yyyy-mm-dd hh:nn:ss"
+		lineageTag: c1b06742-cf08-8174-8eeb-daa13c729182
+		summarizeBy: none
+		sourceColumn: "ordered_at"
+
+	column 'Month Name'
+		dataType: string
+		lineageTag: ce95d900-214d-8a32-9b1e-97419af3822b
+		summarizeBy: none
+		sourceColumn: "month_name"
+		sortByColumn: month_no
+
+	column month_no
+		dataType: int64
+		isHidden
+		lineageTag: 0dd0fa5a-e5a7-8816-b4bc-e7f37b54d077
+		summarizeBy: none
+		sourceColumn: "month_no"
+
+	column 'Ville d''été'
+		dataType: string
+		dataCategory: "City"
+		lineageTag: 29bf910d-8c69-85b6-81e5-94d9130b2362
+		summarizeBy: none
+		sourceColumn: "ville_ete"
+
+	partition 'Order Lines' = entity
+		mode: directLake
+		source
+			entityName: "order_lines"
+			expressionSource: DirectLake
+
+=== definition/tables/Product_s _Catalog_-0bbdc267.tmdl ===
+table 'Product''s "Catalog"'
+	lineageTag: 19e265f7-a38c-8ac9-b402-fa6eaac440ed
+
+	column product_id
+		dataType: int64
+		lineageTag: 687a42f3-1dee-8975-86b3-0a30b5df2315
+		summarizeBy: none
+		sourceColumn: "product_id"
+
+	column 'Name.Full = x:y'
+		dataType: string
+		lineageTag: d13dde81-ece7-83ef-9e0c-8a7d08a713d6
+		summarizeBy: none
+		sourceColumn: "name_full"
+
+	partition 'Product''s "Catalog"' = entity
+		mode: directLake
+		source
+			entityName: "products"
+			schemaName: "dbo"
+			expressionSource: DirectLake

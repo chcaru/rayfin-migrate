@@ -1,0 +1,10 @@
+{
+  "columns": [{ "name": "[Region]" }, { "name": "[SUM(Sales)]" }],
+  "rows": [
+    ["Central", 501240.25],
+    ["East", 678781.5],
+    ["South", 391721.75],
+    ["West", 725458]
+  ],
+  "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region\", 'Orders'[Region],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Region]\n"
+}

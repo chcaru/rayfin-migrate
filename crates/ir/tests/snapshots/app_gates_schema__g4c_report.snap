@@ -1,0 +1,1673 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G4cReport>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "AppTooltipsEmpty": {
+      "description": "Why the app's evidence lists no tooltip for a chart, as the app's evidence reader states it\n(the probe's tooltip entry, `empty`).",
+      "oneOf": [
+        {
+          "const": "noRenderer",
+          "description": "The chart has no tooltip renderer at all.",
+          "type": "string"
+        },
+        {
+          "const": "unreachable",
+          "description": "Every mark tried lies under something else on the page, so no pointer reaches one.",
+          "type": "string"
+        },
+        {
+          "const": "notDrawn",
+          "description": "The chart has not drawn, or failed to.",
+          "type": "string"
+        },
+        {
+          "const": "noMarks",
+          "description": "The chart drew no mark of a layer.",
+          "type": "string"
+        },
+        {
+          "const": "noTemplate",
+          "description": "No layer the chart drew has a tooltip template: the generated app gives it none.",
+          "type": "string"
+        },
+        {
+          "const": "blank",
+          "description": "A layer has a template, and it renders no text on any mark drawn.",
+          "type": "string"
+        }
+      ]
+    },
+    "ColourCluster": {
+      "description": "A cluster of near colours.",
+      "properties": {
+        "color": {
+          "description": "The cluster's most frequent exact colour, `#rrggbb`.",
+          "type": "string"
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The shape of what is painted in this colour; absent for clusters too small to measure."
+        },
+        "opacity": {
+          "default": 1.0,
+          "description": "How opaque the colour is painted, from 0 to 1: the alpha of the cluster's more opaque\npixels (the 90th percentile; edges are less opaque). What a viewer sees on a white pane\nis `color` at this opacity over white.",
+          "format": "double",
+          "type": "number"
+        },
+        "pixels": {
+          "description": "Pixels in the cluster.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "share": {
+          "description": "Share of its class's pixels, from 0 to 1.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "pixels",
+        "share"
+      ],
+      "type": "object"
+    },
+    "ColourCount": {
+      "description": "A colour and how many pixels have it.",
+      "properties": {
+        "color": {
+          "description": "`#rrggbb`.",
+          "type": "string"
+        },
+        "pixels": {
+          "description": "Pixel count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "color",
+        "pixels"
+      ],
+      "type": "object"
+    },
+    "ColourCoverage": {
+      "description": "Whether the pixels counted are all the pixels the panes paint.",
+      "properties": {
+        "reasons": {
+          "description": "Why it is not complete, in words.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/CoverageStatus",
+          "description": "Complete, partial or none."
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "ColourHistogram": {
+      "description": "One side's pane pixels, by colour.",
+      "properties": {
+        "colours": {
+          "description": "The most frequent colours, most frequent first.",
+          "items": {
+            "$ref": "#/$defs/ColourCount"
+          },
+          "type": "array"
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColourCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether every pixel the panes paint was counted, and why not."
+        },
+        "guides": {
+          "description": "The clusters that are guides.",
+          "items": {
+            "$ref": "#/$defs/ColourCluster"
+          },
+          "type": "array"
+        },
+        "marks": {
+          "description": "The clusters that are marks, with their shapes.",
+          "items": {
+            "$ref": "#/$defs/ColourCluster"
+          },
+          "type": "array"
+        },
+        "opaquePixels": {
+          "description": "Pixels counted (at least half opaque on a screenshot; fully opaque on the canvases of an\nolder capture).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "opaquePixels",
+        "colours"
+      ],
+      "type": "object"
+    },
+    "ColourSide": {
+      "description": "One side of a comparison with Tableau's rendered view.",
+      "oneOf": [
+        {
+          "const": "tableau",
+          "description": "Tableau's rendered view.",
+          "type": "string"
+        },
+        {
+          "const": "app",
+          "description": "The app.",
+          "type": "string"
+        }
+      ]
+    },
+    "CoverageStatus": {
+      "description": "How much of a zone's panes a [`MarkColours`] covers.",
+      "oneOf": [
+        {
+          "const": "complete",
+          "description": "Every pixel the panes paint, and only those.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Some of them: what was counted is there, but something may be missing.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Nothing could be counted (for example server-rendered image tiles).",
+          "type": "string"
+        }
+      ]
+    },
+    "DifferenceDirection": {
+      "description": "Which side of a comparison has what differs.",
+      "oneOf": [
+        {
+          "const": "missingFromApp",
+          "description": "Tableau shows it and the app does not (an entry, a line, a control, a readout, a colour).",
+          "type": "string"
+        },
+        {
+          "const": "notInTableau",
+          "description": "The app shows it and Tableau does not.",
+          "type": "string"
+        },
+        {
+          "const": "differs",
+          "description": "Both sides show it, differently.",
+          "type": "string"
+        }
+      ]
+    },
+    "EvidenceCheck": {
+      "description": "One comparison of what the app shows with what Tableau's rendered view shows.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/EvidenceCheckKind",
+          "description": "What was compared."
+        },
+        "differences": {
+          "description": "What differs, in the order found.",
+          "items": {
+            "$ref": "#/$defs/EvidenceDifference"
+          },
+          "type": "array"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the comparison could not be made."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Fail when the two differ; not evaluable when Tableau's side was not captured or shows\nnothing to compare."
+        },
+        "subject": {
+          "description": "Which of the zone's elements, when the check has several kinds (`worksheet title`,\n`legend title`, `text`), with its position when the zone has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "check",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "EvidenceCheckKind": {
+      "description": "The comparisons with Tableau's rendered view that G4c makes.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "A text block's lines, runs and their styles (titles, text objects, legend titles).",
+          "type": "string"
+        },
+        {
+          "const": "legend",
+          "description": "A legend's kind, entries in order, and swatch colours or ramp stops.",
+          "type": "string"
+        },
+        {
+          "const": "control",
+          "description": "A filter or parameter control as displayed.",
+          "type": "string"
+        },
+        {
+          "const": "axes",
+          "description": "A chart's tick labels (the sequence on each side), axis titles, header labels and field\nlabels.",
+          "type": "string"
+        },
+        {
+          "const": "tooltips",
+          "description": "Tooltip text and styles, for the marks Tableau's capture hovered.",
+          "type": "string"
+        },
+        {
+          "const": "markColours",
+          "description": "The colours a chart's marks paint, counted the same way on both sides (a screenshot of\nthe panes with everything else hidden): each significant colour on one side is on the\nother. Not evaluable where Tableau's panes were not counted whole.",
+          "type": "string"
+        },
+        {
+          "const": "guideColours",
+          "description": "The colours of what a chart draws with its marks in the panes (gridlines, zero lines,\ndividers, reference lines and bands, mark labels), compared as mark colours are.",
+          "type": "string"
+        },
+        {
+          "const": "markGeometry",
+          "description": "The shape of each mark colour: a bar's thickness, a line's width, point markers drawn or\nnot.",
+          "type": "string"
+        },
+        {
+          "const": "mapMarks",
+          "description": "A drawn map's marks: as many on each layer as Tableau's scene lists, counted exactly.\nMade only for a zone where either side draws a map.",
+          "type": "string"
+        },
+        {
+          "const": "mapExtent",
+          "description": "A drawn map's view: how much of it the box of Tableau's marks fills (its zoom) and where\nits centre is, against Tableau's. Calibrating until its tolerance is approved.",
+          "type": "string"
+        },
+        {
+          "const": "mapPositions",
+          "description": "A drawn map's points: where the app draws each against where Tableau's coordinates for\nit fall in the app's view, with the app's geocoding (km) stated apart. Calibrating until\nits tolerance is approved.",
+          "type": "string"
+        },
+        {
+          "const": "markWindow",
+          "description": "A mark Tableau's capture hovered is in the app's rows but outside its visible window.",
+          "type": "string"
+        },
+        {
+          "const": "customShapes",
+          "description": "The custom shape images (icons) Tableau draws a chart's marks with. Made only for a zone\nTableau's capture lists as drawing them, or on every chart zone when that section failed;\nnot evaluable while the app draws no custom shape.",
+          "type": "string"
+        },
+        {
+          "const": "memberOrder",
+          "description": "A chart's discrete headers in Tableau's display order: every member of each level, per\nparent, those scrolled out of view included. Made only where Tableau's capture reads the\ndisplay order.",
+          "type": "string"
+        }
+      ]
+    },
+    "EvidenceCount": {
+      "description": "How the comparisons of one kind fared.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/EvidenceCheckKind",
+          "description": "The check."
+        },
+        "fail": {
+          "description": "Comparisons that failed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notEvaluable": {
+          "description": "Comparisons that could not be made.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pass": {
+          "description": "Comparisons that passed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "check",
+        "pass",
+        "fail",
+        "notEvaluable"
+      ],
+      "type": "object"
+    },
+    "EvidenceDifference": {
+      "description": "One difference between the app and Tableau's rendered view.",
+      "properties": {
+        "actual": {
+          "description": "The app's value.",
+          "type": "string"
+        },
+        "at": {
+          "description": "Where, for humans: the line, run, side or entry.",
+          "type": "string"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DifferenceDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which side has what differs. Absent in reports written before it was recorded."
+        },
+        "expected": {
+          "description": "Tableau's value.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Machine-readable kind (`text`, `fontSize`, `color`, `axisTicks`, `markColour`, …).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "at",
+        "expected",
+        "actual"
+      ],
+      "type": "object"
+    },
+    "EvidenceStatus": {
+      "description": "Whether the evidence comparison was made.",
+      "oneOf": [
+        {
+          "const": "compared",
+          "description": "The app was compared with the capture.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "No evidence capture was given: nothing the rendered view shows was checked.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The evidence capture could not be read, or its scenario failed.",
+          "type": "string"
+        }
+      ]
+    },
+    "EvidenceSummary": {
+      "description": "Whether the app was compared with Tableau's rendered view.",
+      "properties": {
+        "checks": {
+          "description": "Per check, how many comparisons passed, failed and could not be made.",
+          "items": {
+            "$ref": "#/$defs/EvidenceCount"
+          },
+          "type": "array"
+        },
+        "markColours": {
+          "default": 0,
+          "description": "Zones whose mark colours are reported beside their checks.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "description": "Details, for humans: why the comparison was not made.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "The evidence capture's path, when one was given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/EvidenceStatus",
+          "description": "Compared, or why not."
+        },
+        "tooltips": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TooltipTotals"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tooltip gate over the app's zones."
+        },
+        "uncompared": {
+          "description": "Sheets in the capture the app has nothing to compare with (standalone worksheets and\nstories, which the app does not draw as pages), by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "G4cDashboard": {
+      "description": "G4c for one dashboard.",
+      "properties": {
+        "dashboard": {
+          "description": "Dashboard name.",
+          "type": "string"
+        },
+        "domId": {
+          "description": "The dashboard's DOM id in the app.",
+          "type": "string"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the dashboard could not be compared."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when every zone compared passes."
+        },
+        "similarity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Similarity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How alike the app's screenshot and Tableau's look, as a whole and per zone: evidence for a\nreviewer, never a pass or a failure."
+        },
+        "zones": {
+          "description": "Every zone a check was made on, in the order the dashboard draws them.",
+          "items": {
+            "$ref": "#/$defs/G4cZone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dashboard",
+        "domId",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "G4cZone": {
+      "description": "G4c for one zone: its text blocks, legends and controls and, in a zone that draws a\nworksheet's chart, its axes and headers and its tooltips.",
+      "properties": {
+        "checks": {
+          "description": "The checks that failed or could not be made, in a fixed order.",
+          "items": {
+            "$ref": "#/$defs/EvidenceCheck"
+          },
+          "type": "array"
+        },
+        "markColours": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarkColourEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The colours the zone's panes paint on each side, as counted for the colour and geometry\nchecks: what a reviewer reads beside the screenshots."
+        },
+        "omissions": {
+          "description": "What the app says it leaves out of the zone (a map's \"Streets not shown\"), in its own\nwords: an omission for the scorecard to list, never a pass or a failure, and never\ncompared as text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Fail when a check failed; not evaluable when none failed and one could not be made."
+        },
+        "worksheet": {
+          "description": "The worksheet the zone draws.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone": {
+          "description": "The zone's DOM id.",
+          "type": "string"
+        },
+        "zoneId": {
+          "description": "Tableau's zone id.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "zone",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "MarkColourEvidence": {
+      "description": "The colours a zone's panes paint in Tableau and in the app, by pixel count. The checks\n([`EvidenceCheckKind::MarkColours`], [`EvidenceCheckKind::GuideColours`],\n[`EvidenceCheckKind::MarkGeometry`]) carry what differs; this is what they were made on.",
+      "properties": {
+        "app": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColourHistogram"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The app's histogram, counted on its mark screenshot over the zone's plot."
+        },
+        "differences": {
+          "description": "Unused since the colour checks joined the gate (their differences are on the checks);\nkept so that older reports still read.",
+          "items": {
+            "$ref": "#/$defs/EvidenceDifference"
+          },
+          "type": "array"
+        },
+        "note": {
+          "description": "Why a side is absent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "painted": {
+          "description": "The colours counted present only because the other side paints them exactly, its\nclusters there being named after neighbouring shades.",
+          "items": {
+            "$ref": "#/$defs/PaintedColour"
+          },
+          "type": "array"
+        },
+        "tableau": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColourHistogram"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tableau's histogram, counted on the evidence capture's marks screenshot when the gate\nran; absent when it has none."
+        }
+      },
+      "type": "object"
+    },
+    "MarkGeometry": {
+      "description": "The shape of what one colour paints, measured on pixels.\n\nEvery pixel's ink thickness is the shorter of its horizontal and vertical runs of the same\ncluster, each pixel weighed by its opacity (so that an anti-aliased one-pixel line measures\nabout one pixel). A bar's pixels have the bar's width (or height) as thickness; a line's\nhave its width (slanted lines read up to 1.4 times wider).",
+      "properties": {
+        "markers": {
+          "description": "Blobs at least 2 px thicker than the stroke and about as large as a disc that wide (point\nmarkers on a line); 0 when the cluster is not line-like (a stroke above 4 pixels).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "median": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrokeReading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The same shape read with the median of the ink thicknesses as the stroke. A difference\nin shape stands only where both readings find it: a cluster near a threshold can cross\nit under one statistic and not the other. Absent from evidence captured before it was\nrecorded, which is then judged on the lower quartile alone."
+        },
+        "thickness": {
+          "description": "The stroke: the lower quartile of the pixels' ink thicknesses, in pixels to a tenth (low,\nbecause where two strokes touch their runs join and measure both).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "thickness",
+        "markers"
+      ],
+      "type": "object"
+    },
+    "PaintedColour": {
+      "description": "A colour of one side that no cluster of the other side is named within the tolerance of,\ncounted present because the other side's marks screenshot paints it: the exact pixels that\nmatched.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/EvidenceCheckKind",
+          "description": "The check it was found for: mark colours or guide colours."
+        },
+        "cluster": {
+          "description": "The other side's cluster holding most of them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "description": "The colour's cluster, `#rrggbb`.",
+          "type": "string"
+        },
+        "exact": {
+          "description": "The exact colours that matched, most pixels first (at most five).",
+          "items": {
+            "$ref": "#/$defs/ColourCount"
+          },
+          "type": "array"
+        },
+        "nearestDeltaE": {
+          "description": "ΔE to the nearest cluster name on the other side; absent when it has none.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pageShare": {
+          "description": "Their share of the other side's pixels on the page, from 0 to 1.",
+          "format": "double",
+          "type": "number"
+        },
+        "pixels": {
+          "description": "The other side's exact pixels within the distance.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "share": {
+          "description": "The cluster's share of its class, from 0 to 1.",
+          "format": "double",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/ColourSide",
+          "description": "Whose colour it is: Tableau's (found in the app's pixels) or the app's (found in\nTableau's)."
+        }
+      },
+      "required": [
+        "side",
+        "check",
+        "color",
+        "share",
+        "pixels",
+        "pageShare",
+        "exact"
+      ],
+      "type": "object"
+    },
+    "Similarity": {
+      "description": "How alike two screenshots of a dashboard are (`1` identical), as a whole and per zone.",
+      "properties": {
+        "appScreenshot": {
+          "description": "The app's screenshot, relative to the run's output folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "picture": {
+          "description": "The reviewer's picture (Tableau, the app and their difference side by side, zones\noutlined and numbered worst first), relative to the run's output folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tableauScreenshot": {
+          "description": "Tableau's screenshot, as a path relative to the evidence capture.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "whole": {
+          "description": "The whole dashboard; absent when either screenshot is too small to score.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "zones": {
+          "description": "Each zone both sides draw, worst first; zones too small to score last.",
+          "items": {
+            "$ref": "#/$defs/ZoneSimilarity"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "zones"
+      ],
+      "type": "object"
+    },
+    "SimilarityZoneKind": {
+      "description": "What a scored zone shows.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "A text object or a title: compared by line structure.",
+          "type": "string"
+        },
+        {
+          "const": "viz",
+          "description": "A worksheet.",
+          "type": "string"
+        },
+        {
+          "const": "control",
+          "description": "A filter, parameter, legend, highlighter or button.",
+          "type": "string"
+        },
+        {
+          "const": "image",
+          "description": "An image or a web page.",
+          "type": "string"
+        }
+      ]
+    },
+    "StrokeReading": {
+      "description": "One reading of a cluster's shape: its stroke and the point markers above it.",
+      "properties": {
+        "markers": {
+          "description": "Blobs at least 2 px thicker than this stroke and about as large as a disc that wide.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "thickness": {
+          "description": "The stroke, in pixels to a tenth.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "thickness",
+        "markers"
+      ],
+      "type": "object"
+    },
+    "TooltipCoverage": {
+      "description": "How much of a worksheet a tooltip comparison covers.",
+      "properties": {
+        "hovered": {
+          "description": "Marks Tableau's capture hovered: the distinct tooltips it saw (two marks with one tooltip\ncount once, so a lower bound).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "of": {
+          "description": "Marks the app draws with a tooltip in the saved state (one tooltip per mark).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "points": {
+          "default": 0,
+          "description": "Points the capture hovered, on a mark or not (several may land on one mark).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "How the capture chose the marks it hovered.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hovered",
+        "of",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "TooltipDifference": {
+      "description": "How one hovered mark's tooltip differs.",
+      "properties": {
+        "actual": {
+          "description": "The tooltip of the app's mark with the hovered mark's values when the sample was tied by\nmark; else the app's closest tooltip.",
+          "type": "string"
+        },
+        "expected": {
+          "description": "Tableau's tooltip, one line per line.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/TooltipDifferenceKind",
+          "description": "The main difference."
+        },
+        "mark": {
+          "description": "The hovered mark's values as Tableau wrote them (`field = value`, one per line), when the\nsample was tied by mark.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sample": {
+          "description": "Tableau's sample, from 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sample",
+        "kind",
+        "expected",
+        "actual"
+      ],
+      "type": "object"
+    },
+    "TooltipDifferenceKind": {
+      "description": "What differs in a tooltip, the first that applies in this order.",
+      "oneOf": [
+        {
+          "const": "shownWhereHidden",
+          "description": "The app shows a tooltip where the workbook hides it.",
+          "type": "string"
+        },
+        {
+          "const": "hiddenWhereShown",
+          "description": "Tableau shows a tooltip and the app shows none.",
+          "type": "string"
+        },
+        {
+          "const": "fieldName",
+          "description": "A field is missing, extra or labelled otherwise (`Label: value` lines).",
+          "type": "string"
+        },
+        {
+          "const": "order",
+          "description": "The same fields in another order.",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "Text other than a `Label: value` line differs (an edited template's static text).",
+          "type": "string"
+        },
+        {
+          "const": "value",
+          "description": "A value differs.",
+          "type": "string"
+        },
+        {
+          "const": "format",
+          "description": "A number is the same value written in another format (`$0.7M` and `$715.8K`).",
+          "type": "string"
+        },
+        {
+          "const": "style",
+          "description": "The text agrees and a run's style differs (weight, size, colour, family, alignment).",
+          "type": "string"
+        },
+        {
+          "const": "actions",
+          "description": "The command buttons differ.",
+          "type": "string"
+        }
+      ]
+    },
+    "TooltipLine": {
+      "description": "The tooltip gate for one zone that draws a worksheet (a worksheet drawn twice has two lines):\nof the tooltips Tableau showed on the marks its capture hovered, how many the app shows\nexactly (text with the values, styled runs and command buttons), and how much of the\nworksheet the hover covered. Listed whatever the outcome, so that a worksheet whose tooltips\nagree is told apart from one whose tooltips were never compared.",
+      "properties": {
+        "agreeing": {
+          "description": "Of those, the tooltips the app shows exactly.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "appEmpty": {
+          "description": "When the app shows none, why, as its evidence states it for each chart in the zone (empty\nwhen it does not say, as before probe 11).",
+          "items": {
+            "$ref": "#/$defs/AppTooltipsEmpty"
+          },
+          "type": "array"
+        },
+        "appShowsNone": {
+          "description": "Whether the app shows no tooltip on any mark of the worksheet.",
+          "type": "boolean"
+        },
+        "compared": {
+          "description": "Marks whose tooltip Tableau showed, compared with the app's, excluding unpaired samples.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "coverage": {
+          "$ref": "#/$defs/TooltipCoverage",
+          "description": "How much of the worksheet the comparison covers."
+        },
+        "dashboard": {
+          "description": "The dashboard the zone is on.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "The first difference, or why nothing was compared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differences": {
+          "description": "One per differing mark, in the order of Tableau's samples.",
+          "items": {
+            "$ref": "#/$defs/TooltipDifference"
+          },
+          "type": "array"
+        },
+        "differing": {
+          "description": "Of those, the tooltips that differ (`compared - agreeing`), excluding unpaired samples.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TooltipReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why nothing was compared; present exactly when the status is not evaluated."
+        },
+        "shapes": {
+          "description": "Distinct shapes among the app's tooltips (lines, and the weights of each line's runs): a\nlayer, a pane or a null each can make one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shapesSeen": {
+          "description": "Of those shapes, how many a compared tooltip matched.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/TooltipStatus",
+          "description": "The worksheet's tooltips as a whole."
+        },
+        "tableauShows": {
+          "$ref": "#/$defs/TooltipMode",
+          "description": "When the workbook shows the worksheet's tooltips (`none` also when every layer turns\nthem off)."
+        },
+        "ties": {
+          "$ref": "#/$defs/TooltipTies",
+          "default": {
+            "covered": 0,
+            "mark": 0,
+            "misaimed": 0,
+            "noSuchMark": 0,
+            "text": 0
+          },
+          "description": "How each compared tooltip was tied to one of the app's."
+        },
+        "unpaired": {
+          "description": "Shown samples with no tie to an app mark or tooltip.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpairedBy": {
+          "$ref": "#/$defs/TooltipUnpairedCounts",
+          "description": "Why the unpaired samples could not be tied, counted by reason."
+        },
+        "unpairedSamples": {
+          "description": "The unpaired samples, in the order of Tableau's samples.",
+          "items": {
+            "$ref": "#/$defs/TooltipUnpaired"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "[`TOOLTIP_LINE_VERSION`].",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheet": {
+          "description": "The worksheet, as named in the visual plan.",
+          "type": "string"
+        },
+        "zone": {
+          "description": "The zone's DOM id.",
+          "type": "string"
+        },
+        "zoneId": {
+          "description": "Tableau's zone id.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "dashboard",
+        "zone",
+        "worksheet",
+        "tableauShows",
+        "status",
+        "compared",
+        "agreeing",
+        "differing",
+        "coverage",
+        "appShowsNone",
+        "shapes",
+        "shapesSeen"
+      ],
+      "type": "object"
+    },
+    "TooltipMode": {
+      "description": "When Tableau shows a worksheet's tooltips (the worksheet's tooltip mode).",
+      "oneOf": [
+        {
+          "const": "responsive",
+          "description": "As soon as the pointer is on a mark (Tableau's default, \"responsive\").",
+          "type": "string"
+        },
+        {
+          "const": "onHover",
+          "description": "After the pointer rests on a mark (\"on hover\", `sticky` in the workbook).",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Never: the worksheet's tooltips are switched off.",
+          "type": "string"
+        }
+      ]
+    },
+    "TooltipReason": {
+      "description": "Why a worksheet's tooltips were not compared.",
+      "oneOf": [
+        {
+          "const": "noEvidence",
+          "description": "No evidence capture, or it holds no such dashboard, zone or tooltip section.",
+          "type": "string"
+        },
+        {
+          "const": "hoverMissed",
+          "description": "Tableau's capture hovered no mark, or showed no tooltip on any mark it hovered, where\nthe workbook shows tooltips.",
+          "type": "string"
+        },
+        {
+          "const": "notDrawn",
+          "description": "The app does not draw the worksheet as a chart.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "No shown sample could be paired by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app, or its rendered-view evidence, did not render.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled ([`AppNotEvaluableReason::NotSettled`]).",
+          "type": "string"
+        }
+      ]
+    },
+    "TooltipStatus": {
+      "description": "A worksheet's tooltips, as a whole.",
+      "oneOf": [
+        {
+          "const": "agreeing",
+          "description": "At least one tooltip compared, and every one agrees.",
+          "type": "string"
+        },
+        {
+          "const": "differing",
+          "description": "A tooltip compared differs, or the app shows tooltips the workbook hides.",
+          "type": "string"
+        },
+        {
+          "const": "appShowsNone",
+          "description": "Tableau showed a tooltip on a mark it hovered and the app shows no tooltip on any mark of\nthe worksheet: a failure of its own, never passed.",
+          "type": "string"
+        },
+        {
+          "const": "switchedOff",
+          "description": "The workbook shows no tooltip and the app shows none: a pass.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluated",
+          "description": "Nothing compared: never counted as agreeing.",
+          "type": "string"
+        }
+      ]
+    },
+    "TooltipTies": {
+      "description": "How the tooltips compared on a line were tied to the app's: by the hovered mark, or by text.\n\nTableau's capture records, for each hover, the values of the mark it landed on; the app's\nevidence lists each mark it draws with its row's values and the tooltip a pointer on it shows.\nA sample is tied **by mark** when the app draws a mark with the same values, and compared with\nthat mark's tooltip only; otherwise it is tied **by text**, to whichever of the app's tooltips\nhas its text, as before marks were recorded.",
+      "properties": {
+        "covered": {
+          "description": "Tied by text because the app's mark with those values lies under something else on the\npage, where a pointer does not reach it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mark": {
+          "description": "Compared with the tooltip of the app's mark that has the hovered mark's values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "misaimed": {
+          "description": "Tied by text because Tableau's own tooltip contradicts the values its hover aimed at (a\n`Label: value` line of a hovered field with another value): the tooltip shown was another\nmark's, so the aim cannot say which of the app's marks to compare.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "noSuchMark": {
+          "description": "Tied by text because no mark the app draws has the hovered mark's values (the data\ndiffers, or a value is written another way: G1 judges the data).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text": {
+          "description": "Tied by text: the hover recorded no mark values, or the app's evidence lists no marks.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mark",
+        "text",
+        "noSuchMark",
+        "covered",
+        "misaimed"
+      ],
+      "type": "object"
+    },
+    "TooltipTotals": {
+      "description": "The tooltip gate over an app's zones.",
+      "properties": {
+        "agreeing": {
+          "description": "Lines (zones drawing a worksheet) whose every compared tooltip agrees.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "appShowsNone": {
+          "default": 0,
+          "description": "Lines where Tableau showed a tooltip and the app shows none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "differing": {
+          "description": "Lines with a compared tooltip that differs.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksAgreeing": {
+          "description": "Tooltips compared that agree.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksCompared": {
+          "description": "Tooltips compared, over all lines.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksDrawn": {
+          "description": "The app's tooltips, over the lines compared.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksHovered": {
+          "description": "Marks hovered, over all lines.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksTied": {
+          "default": 0,
+          "description": "Tooltips compared that were tied to the app's mark by the hovered mark's values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "marksUnpaired": {
+          "description": "Shown samples that could not be paired, over all lines.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notEvaluated": {
+          "description": "Lines whose tooltips were not compared.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notEvaluatedAppShowsNone": {
+          "default": 0,
+          "description": "Lines not compared where the app shows no tooltip on any mark although the workbook\nshows tooltips (counted in `not_evaluated` too).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "switchedOff": {
+          "description": "Lines whose tooltips both sides switch off.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpairedBy": {
+          "$ref": "#/$defs/TooltipUnpairedCounts",
+          "description": "The reasons the samples could not be paired, over all lines."
+        }
+      },
+      "required": [
+        "agreeing",
+        "differing",
+        "switchedOff",
+        "notEvaluated",
+        "marksCompared",
+        "marksAgreeing",
+        "marksHovered",
+        "marksDrawn"
+      ],
+      "type": "object"
+    },
+    "TooltipUnpaired": {
+      "description": "One shown tooltip that could not be paired with the app by mark or text.",
+      "properties": {
+        "detail": {
+          "description": "The evidence for that reason.",
+          "type": "string"
+        },
+        "mark": {
+          "description": "The hovered values when the app's query rows hold them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/TooltipUnpairedReason",
+          "description": "Why it could not be paired."
+        },
+        "sample": {
+          "description": "Tableau's sample number, from 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sample",
+        "reason",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "TooltipUnpairedCounts": {
+      "description": "The reasons shown tooltip samples could not be paired.",
+      "properties": {
+        "misaimed": {
+          "description": "Tableau's tooltip contradicts the values its hover recorded.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "noSuchMark": {
+          "description": "The app's rows do not hold the hovered values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outsideWindow": {
+          "description": "The app's rows hold the mark, but it does not draw it in the visible window.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "queryNotRun": {
+          "description": "The live query did not answer with rows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "TooltipUnpairedReason": {
+      "description": "Why a tooltip with no text match could not be paired by mark.",
+      "oneOf": [
+        {
+          "const": "queryNotRun",
+          "description": "The live query did not answer with rows.",
+          "type": "string"
+        },
+        {
+          "const": "misaimed",
+          "description": "Tableau's tooltip contradicts the values its hover recorded.",
+          "type": "string"
+        },
+        {
+          "const": "outsideWindow",
+          "description": "The app's rows hold the hovered values, outside the visible window.",
+          "type": "string"
+        },
+        {
+          "const": "noSuchMark",
+          "description": "The app's rows do not hold the hovered values.",
+          "type": "string"
+        }
+      ]
+    },
+    "ZoneSimilarity": {
+      "description": "How alike one zone looks in the app and in Tableau.",
+      "properties": {
+        "colour": {
+          "description": "The hue-set term.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimilarityZoneKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the zone shows, which decides how its structure is compared."
+        },
+        "look": {
+          "default": false,
+          "description": "Whether the score is below 0.7: a reviewer should look at this zone. Above it,\ncalibration saw benign differences only (a pixel or two of shift, a face 1% narrower).",
+          "type": "boolean"
+        },
+        "rank": {
+          "default": 0,
+          "description": "The zone's rank, worst first, from 1; 0 when it could not be scored. The reviewer's\npicture labels each zone with it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "score": {
+          "description": "`structure × colour`, `0` to `1` (`1` identical); absent when the zone is too small to\nscore.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "structure": {
+          "description": "The structural term: line structure for text, blurred SSIM otherwise.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "zone": {
+          "description": "The zone's DOM id.",
+          "type": "string"
+        },
+        "zoneId": {
+          "description": "Tableau's zone id.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "zone",
+        "zoneId"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The result of gate G4c (rendered fidelity) for one generated app: what each dashboard zone\nshows, compared with Tableau's rendered view of it (the oracle's evidence capture).",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "dashboards": {
+      "description": "The dashboards, in workbook order.",
+      "items": {
+        "$ref": "#/$defs/G4cDashboard"
+      },
+      "type": "array"
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceSummary",
+      "description": "Whether the app was compared with Tableau's rendered view, and how each check fared."
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing could be evaluated; present exactly when the outcome is not evaluable."
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every zone compared passes; not evaluable when there was no rendered view to\ncompare with, or nothing could be rendered."
+    },
+    "tooltips": {
+      "description": "The tooltip gate: a line per zone that draws a worksheet, in the order of the dashboards\nand their zones, whatever its status (also when nothing could be compared).",
+      "items": {
+        "$ref": "#/$defs/TooltipLine"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "evidence",
+    "dashboards"
+  ],
+  "title": "G4cReport",
+  "type": "object"
+}

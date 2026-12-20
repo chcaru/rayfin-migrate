@@ -1,0 +1,31 @@
+[package]
+name = "rfm-pipeline"
+description = "Orchestration of the data path: extract, resolve, capture, stage, derive, plan, model, query and gate G1."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+rfm-fabric = { workspace = true }
+rfm-geo = { workspace = true }
+rfm-ir = { workspace = true }
+rfm-layout = { workspace = true }
+rfm-model = { workspace = true }
+rfm-plan = { workspace = true }
+rfm-resolve = { workspace = true }
+rfm-tableau = { workspace = true }
+rfm-validate = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+rfm-testkit = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

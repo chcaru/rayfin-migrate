@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-16" standalone="no"?>
+<DataMacros xmlns="http://schemas.microsoft.com/office/accessservices/2010/12/application"><DataMacro Event="BeforeChange"><Statements><ConditionalBlock><If><Condition>IsNull([Notes])</Condition><Statements><Action Name="SetField"><Argument Name="Field">Notes</Argument><Argument Name="Value">"none"</Argument></Action></Statements></If></ConditionalBlock></Statements></DataMacro></DataMacros>

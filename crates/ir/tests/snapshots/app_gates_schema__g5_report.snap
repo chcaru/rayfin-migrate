@@ -1,0 +1,590 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G5Report>()"
+---
+{
+  "$defs": {
+    "G5Check": {
+      "description": "One check of the rule, on one dashboard: what a recorded deviation names.",
+      "properties": {
+        "appMs": {
+          "description": "The app's number the check compares, in milliseconds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "binds": {
+          "description": "Whether the check decides the gate: on a path that is a lower bound, ceilings always, and\nmedians against Tableau timed by the same harness. A check that does not bind is reported\nbut only indicates.",
+          "type": "boolean"
+        },
+        "check": {
+          "$ref": "#/$defs/G5CheckKind",
+          "description": "The check."
+        },
+        "dashboard": {
+          "description": "The dashboard.",
+          "type": "string"
+        },
+        "limitMs": {
+          "description": "What it is compared with: Tableau's median or the ceiling, in milliseconds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "message": {
+          "description": "The comparison, for humans.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "What the rule concludes on these numbers."
+        }
+      },
+      "required": [
+        "dashboard",
+        "check",
+        "outcome",
+        "binds",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G5CheckKind": {
+      "description": "The checks of the rule.",
+      "oneOf": [
+        {
+          "const": "coldMedian",
+          "description": "The app's cold median is no slower than Tableau's.",
+          "type": "string"
+        },
+        {
+          "const": "warmMedian",
+          "description": "The app's warm median is no slower than Tableau's.",
+          "type": "string"
+        },
+        {
+          "const": "warmCeiling",
+          "description": "No warm load exceeds the ceiling.",
+          "type": "string"
+        },
+        {
+          "const": "idleLoad",
+          "description": "The first load after the connector was idle does not exceed the ceiling.",
+          "type": "string"
+        }
+      ]
+    },
+    "G5Dashboard": {
+      "description": "One dashboard (view) measured.",
+      "properties": {
+        "cold": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Cold loads: a new browser with an empty profile per run (on the deployed paths, holding\nonly the signed-in user's session)."
+        },
+        "dashboard": {
+          "description": "Dashboard name.",
+          "type": "string"
+        },
+        "failures": {
+          "description": "Runs that did not finish, with the reason.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "indicative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the rule concludes for this dashboard on these numbers."
+        },
+        "stages": {
+          "description": "Where the time of a load goes, when the path exposes it: each stage's time from\nnavigation start, cold and warm.",
+          "items": {
+            "$ref": "#/$defs/G5Stage"
+          },
+          "type": "array"
+        },
+        "tableau": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G5Reference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tableau's time for the same view, when the capture has one."
+        },
+        "throttledCold": {
+          "description": "Cold loads left out of the series because a query of the load was throttled by the\nharness's identity (on the validation endpoint), not by anything the app did.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "throttledWarm": {
+          "description": "Warm loads left out of the series for the same reason.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warm": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Warm loads: repeated navigations in one browser after one unmeasured load."
+        }
+      },
+      "required": [
+        "dashboard",
+        "cold",
+        "warm"
+      ],
+      "type": "object"
+    },
+    "G5IdleLoad": {
+      "description": "The first load after the deployed connector has been idle: one sample per run.",
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard loaded.",
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the load did not finish.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "idleSeconds": {
+          "description": "How long nothing had called the connector before the load, in seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "loadMs": {
+          "description": "From navigation to all visuals drawn, when the load finished.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "slowestQueryMs": {
+          "description": "The slowest query of the load, from sent to settled.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "withinCeiling": {
+          "description": "Whether the load was within the warm ceiling: false too when it drew nothing within the\nharness's load timeout; absent when that is not known (the load failed otherwise).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dashboard",
+        "idleSeconds"
+      ],
+      "type": "object"
+    },
+    "G5Limit": {
+      "description": "One limit on what a G5 measurement shows.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/G5LimitReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "G5LimitReason": {
+      "description": "Machine-readable reasons a G5 measurement is not a verdict.",
+      "oneOf": [
+        {
+          "const": "notTheDeployedPath",
+          "description": "The app reached the model through another path than the deployed connector.",
+          "type": "string"
+        },
+        {
+          "const": "hostingNotMeasured",
+          "description": "The app's own bundle and client reached the deployed connector, but its files were not\nserved by the deployed site.",
+          "type": "string"
+        },
+        {
+          "const": "referenceNotComparable",
+          "description": "Tableau's time was not measured by the same harness, or with fewer runs.",
+          "type": "string"
+        },
+        {
+          "const": "noReference",
+          "description": "No Tableau timing for the view.",
+          "type": "string"
+        },
+        {
+          "const": "noMeasurement",
+          "description": "The app could not be built, served or rendered, or a run did not finish.",
+          "type": "string"
+        }
+      ]
+    },
+    "G5Query": {
+      "description": "One query's time, as the endpoint measured it, against the budget.",
+      "properties": {
+        "aboveFloorMs": {
+          "description": "The median minus the floor's median, never below zero.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The query module's name.",
+          "type": "string"
+        },
+        "runs": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Every run of the query, end to end through the tool's client, in milliseconds."
+        },
+        "throttledRuns": {
+          "description": "Runs left out of `runs` because the model refused them for the identity's request rate\nbefore answering: a throttled run times the wait, not the query. A query all of whose runs\nwere throttled is not timed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "withinBudget": {
+          "description": "Whether the time above the floor is within the budget.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "query",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "G5Reference": {
+      "description": "Tableau's load time for a view.",
+      "properties": {
+        "cold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G5Series"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cold loads, when Tableau was timed as a series."
+        },
+        "medianMs": {
+          "description": "From navigation to Tableau's `firstinteractive` event: the cold median when more than one\nrun.",
+          "format": "double",
+          "type": "number"
+        },
+        "runs": {
+          "description": "Cold runs behind it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where the number comes from.",
+          "type": "string"
+        },
+        "warm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G5Series"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Warm loads, when Tableau was timed as a series."
+        }
+      },
+      "required": [
+        "source",
+        "runs",
+        "medianMs"
+      ],
+      "type": "object"
+    },
+    "G5Separate": {
+      "description": "A cost a G5 measurement leaves out of the load, timed on its own.",
+      "properties": {
+        "note": {
+          "description": "When a load would pay it, and how it was timed.",
+          "type": "string"
+        },
+        "runs": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Its samples, in milliseconds."
+        },
+        "what": {
+          "description": "What was timed, for example `session exchange`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "runs",
+        "note"
+      ],
+      "type": "object"
+    },
+    "G5Series": {
+      "description": "A series of timings, in milliseconds.",
+      "properties": {
+        "maxMs": {
+          "description": "Their maximum.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "medianMs": {
+          "description": "Their median.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minMs": {
+          "description": "Their minimum.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p90Ms": {
+          "description": "Their 90th percentile by nearest rank: the smallest sample at least 90% of the samples do\nnot exceed (of 10 samples, the 9th smallest).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "samplesMs": {
+          "description": "The samples in run order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "samplesMs"
+      ],
+      "type": "object"
+    },
+    "G5Stage": {
+      "description": "One stage of a load: when it ended, from navigation start.",
+      "properties": {
+        "cold": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Its end in each cold load, in milliseconds from navigation start."
+        },
+        "stage": {
+          "description": "The stage, for example `first query sent`.",
+          "type": "string"
+        },
+        "warm": {
+          "$ref": "#/$defs/G5Series",
+          "description": "Its end in each warm load."
+        }
+      },
+      "required": [
+        "stage",
+        "cold",
+        "warm"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "RequestPath": {
+      "description": "How the measured app reached the semantic model.",
+      "oneOf": [
+        {
+          "const": "validationEndpoint",
+          "description": "The gate harness's validation endpoint: the fixture build in live mode, each query run by\nthe tool's own client on the public `executeQueries` endpoint.",
+          "type": "string"
+        },
+        {
+          "const": "connectorViaEndpoint",
+          "description": "The fixture build in live mode; the validation endpoint forwards each of the app's queries\nto the deployed app's semantic-model connector with a session the harness holds.",
+          "type": "string"
+        },
+        {
+          "const": "deployedBundle",
+          "description": "The app's production bundle served from the loopback interface with the deployed app's\nruntime configuration, opened with the session a signed-in user would have: the app's own\nclient calls the deployed connector across origins. Static hosting is not exercised.",
+          "type": "string"
+        },
+        {
+          "const": "deployedConnector",
+          "description": "The deployed site, as its users reach it, in a browser a person signed in to.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The report of gate G5 for one generated app.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "budgetMs": {
+      "description": "The budget for a query's time above the floor.",
+      "format": "double",
+      "type": "number"
+    },
+    "ceilingMs": {
+      "description": "The ceiling on a warm load.",
+      "format": "double",
+      "type": "number"
+    },
+    "checks": {
+      "description": "Every check of the rule, per dashboard.",
+      "items": {
+        "$ref": "#/$defs/G5Check"
+      },
+      "type": "array"
+    },
+    "dashboards": {
+      "description": "The view Tableau's timing refers to and the app's dashboard measured for it.",
+      "items": {
+        "$ref": "#/$defs/G5Dashboard"
+      },
+      "type": "array"
+    },
+    "floor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/G5Series"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The request floor: a trivial query (`EVALUATE {1}`) through the same client, end to end."
+    },
+    "idle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/G5IdleLoad"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The first load after the app's connector has been idle for a while: what a user meets who\nopens the app after a pause. Held to the warm ceiling."
+    },
+    "indicative": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GateOutcome"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the rule concludes on these numbers, ignoring the limits; absent when nothing could\nbe measured or there is no Tableau reference."
+    },
+    "limits": {
+      "description": "What the measurement leaves out, each with its reason: why a pass is not a verdict.",
+      "items": {
+        "$ref": "#/$defs/G5Limit"
+      },
+      "type": "array"
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "The gate's outcome: a failure when a check that binds fails; a pass when every check\npasses and nothing limits the measurement; otherwise not evaluable."
+    },
+    "path": {
+      "$ref": "#/$defs/RequestPath",
+      "description": "How the app reached the model."
+    },
+    "queries": {
+      "description": "Every query of the app, as the endpoint timed it.",
+      "items": {
+        "$ref": "#/$defs/G5Query"
+      },
+      "type": "array"
+    },
+    "separate": {
+      "description": "Costs the measured load leaves out, each timed on its own.",
+      "items": {
+        "$ref": "#/$defs/G5Separate"
+      },
+      "type": "array"
+    },
+    "throttled": {
+      "description": "What throttling left out, one line per query or dashboard (`throttled: N of M warm runs\nexcluded`): the series above are judged on the runs that were not throttled.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "limits",
+    "path",
+    "ceilingMs",
+    "budgetMs",
+    "dashboards",
+    "queries"
+  ],
+  "title": "G5Report",
+  "type": "object"
+}

@@ -1,0 +1,2 @@
+// One aggregate over the whole table.
+EVALUATE ROW("a", SUM('F'[amount]))

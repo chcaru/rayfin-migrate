@@ -1,0 +1,2 @@
+// The same month on the integer date key.
+EVALUATE SUMMARIZECOLUMNS('F'[region], FILTER(ALL('F'[date_key]), NOT ISBLANK('F'[date_key]) && 'F'[date_key] >= 20200301 && 'F'[date_key] <= 20200331), "a", SUM('F'[amount]))

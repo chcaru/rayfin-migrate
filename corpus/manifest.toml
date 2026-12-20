@@ -1,0 +1,77 @@
+# Test corpus: public sample workbooks, fetched by URL and never committed.
+#
+# Each workbook belongs to its author; `author` is the author's public profile name, kept here
+# for attribution. `cargo xtask corpus fetch` downloads `download_url` to
+# `corpus/workbooks/<id>.twbx` (gitignored) and pins its SHA-256 in `manifest.lock.toml`.
+#
+# Fields:
+#   id            short identifier, [a-z0-9][a-z0-9-]*
+#   title         title of the workbook
+#   author        public profile name of the author
+#   source_page   public page where the workbook is published
+#   download_url  URL of the packaged workbook (it serves a .twbx archive despite the .twb suffix)
+#   default_view  path of the default view, after /views/<workbook>/
+
+[[workbook]]
+id = "lod"
+title = "Mastering Tableau 8: LOD 1, FIXED INCLUDE EXCLUDE examples"
+author = "rub.nm"
+source_page = "https://public.tableau.com/views/MasteringTableau8_LOD1-FIXEDINCLUDEEXCLUDEexamples/Dashboard"
+download_url = "https://public.tableau.com/workbooks/MasteringTableau8_LOD1-FIXEDINCLUDEEXCLUDEexamples.twb"
+default_view = "Dashboard"
+
+[[workbook]]
+id = "window"
+title = "Mastering Tableau 17: Table calculations 2, Window comparisons"
+author = "rub.nm"
+source_page = "https://public.tableau.com/views/MasteringTableau17_Tablecalculations2-Windowcomparisons/Dashboard"
+download_url = "https://public.tableau.com/workbooks/MasteringTableau17_Tablecalculations2-Windowcomparisons.twb"
+default_view = "Dashboard"
+
+[[workbook]]
+id = "hr"
+title = "HR Dashboard RWFD 2024"
+author = "adrian.zinovei"
+source_page = "https://public.tableau.com/views/HRDashboardRWFD2024/HR_Dashboard"
+download_url = "https://public.tableau.com/workbooks/HRDashboardRWFD2024.twb"
+default_view = "HR_Dashboard"
+
+[[workbook]]
+id = "kpi"
+title = "KPI Superstore Dashboard"
+author = "fuadahmed"
+source_page = "https://public.tableau.com/views/KPISuperstoreDashboard/KPI"
+download_url = "https://public.tableau.com/workbooks/KPISuperstoreDashboard.twb"
+default_view = "KPI"
+
+[[workbook]]
+id = "drill"
+title = "All Different Types of Drill-Downs in Tableau"
+author = "alfred.chan8757"
+source_page = "https://public.tableau.com/views/AllDifferentTypesofDrill-DownsinTableau/Dashboard"
+download_url = "https://public.tableau.com/workbooks/AllDifferentTypesofDrill-DownsinTableau.twb"
+default_view = "Dashboard"
+
+[[workbook]]
+id = "crunch"
+title = "Performance Optimization with Crunchbase Data"
+author = "dianne.johnson.tableau"
+source_page = "https://public.tableau.com/views/PerformanceOptimizationwithCrunchbaseData/Series-AStartup"
+download_url = "https://public.tableau.com/workbooks/PerformanceOptimizationwithCrunchbaseData.twb"
+default_view = "Series-AStartup"
+
+[[workbook]]
+id = "seattle"
+title = "Seattle Incidents: Complex Dashboard"
+author = "behrooz"
+source_page = "https://public.tableau.com/views/Seattle-Incidents-ComplexDashboard/ComplexVisualizationofIncidentsReportsinSeattle"
+download_url = "https://public.tableau.com/workbooks/Seattle-Incidents-ComplexDashboard.twb"
+default_view = "ComplexVisualizationofIncidentsReportsinSeattle"
+
+[[workbook]]
+id = "twoeras"
+title = "Two Eras of Safety (Iron Viz 2025 winner)"
+author = "bo.mccready8742"
+source_page = "https://public.tableau.com/views/TwoErasofSafetyIronViz2025Winner/TwoEras"
+download_url = "https://public.tableau.com/workbooks/TwoErasofSafetyIronViz2025Winner.twb"
+default_view = "TwoEras"

@@ -1,0 +1,20 @@
+{
+  "name": "skeleton-app",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Reference output of the rayfin-migrate assembler: one synthetic dashboard as a Rayfin app.",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "rayfin dev",
+    "dev:frontend": "npm run -w @skeleton-app/frontend dev",
+    "build": "npm run -w @skeleton-app/frontend build",
+    "build:fabric": "npm run -w @skeleton-app/frontend build:fabric",
+    "typecheck": "npm run -w @skeleton-app/frontend typecheck",
+    "lint": "npm run -w @skeleton-app/frontend lint",
+    "test": "npm run -w @skeleton-app/frontend test",
+    "rayfin:up": "rayfin up"
+  }
+}

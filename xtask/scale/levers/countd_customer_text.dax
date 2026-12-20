@@ -1,0 +1,2 @@
+// Distinct count of the high-cardinality text column.
+EVALUATE ROW("n", DISTINCTCOUNT('F'[customer]))

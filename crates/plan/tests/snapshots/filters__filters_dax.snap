@@ -1,0 +1,541 @@
+---
+source: crates/plan/tests/filters.rs
+expression: queries
+---
+-- Action Exclude All
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Channel]), FALSE())
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Action Keep Filtered
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Action Show All
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Backslash Member
+-- blocked: PLN0308 quotedMember
+
+-- Context Aggregate
+-- blocked: PLN0302 contextFilter
+
+-- Context Members
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"North", "South"}, 'Shop'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Control All
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Date Range
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2021, 3, 1) && 'Shop'[Sold On] <= DATE(2021, 9, 30))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Empty Selection
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Line]), FALSE())
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Line],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Line", 'Shop'[Line],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Line]
+
+-- Hostile Members
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"It's ]] {odd} 'x'", "[y]"}, 'Shop'[Odd 'Name' [x]] "y"])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Odd 'Name' [x]] "y"],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Odd 'Name' [x] ""y""", 'Shop'[Odd 'Name' [x]] "y"],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Odd 'Name' [x]] "y"]
+
+-- Measure Hidden
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Units)] =
+        SUM('Shop'[Units])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [SUM(Units)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m2]) && [@m2] >= 5 && [@m2] <= 100.5)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Measure Members
+-- blocked: PLN0305 measureFilter
+
+-- Measure Non Null
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Rating)] =
+        SUM('Shop'[Rating])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)],
+            "@m2", [SUM(Rating)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m2]))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Measure Shown
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m1]) && [@m1] >= 20.5 && [@m1] <= 80.25)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Member Range Text
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        VAR __runEnd1 = CALCULATE(MIN('Shop'[Client (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Client] == "Birch") VAR __runEnd2 = CALCULATE(MIN('Shop'[Client (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Client] == "Maple") RETURN CALCULATETABLE(VALUES('Shop'[Client]), REMOVEFILTERS('Shop'), FILTER(ALL('Shop'[Client (rank)]), NOT ISBLANK('Shop'[Client (rank)]) && (ISBLANK(__runEnd1) || 'Shop'[Client (rank)] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Shop'[Client (rank)] <= __runEnd2)))
+    VAR __runEnds1 =
+        NOT ISBLANK(CALCULATE(MIN('Shop'[Client (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Client] == "Birch")) && NOT ISBLANK(CALCULATE(MIN('Shop'[Client (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Client] == "Maple"))
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            IF(__runEnds1, TRUE(), ERROR("an end of a run of text is not a member of the column, and where it falls in the column's collation is not established"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Member Range Unbounded
+-- blocked: PLN0307 memberRangeFilter:bounds
+
+-- Member Range Year
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On (Year)]), NOT ISBLANK('Shop'[Sold On (Year)]) && 'Shop'[Sold On (Year)] >= 2021 && 'Shop'[Sold On (Year)] <= 2022)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Year)],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Sold On (Year)", 'Shop'[Sold On (Year)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Year)]
+
+-- Month Day Year
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Sold On (Date)]), NOT 'Shop'[Sold On (Date)] IN {DATE(2021, 11, 14), DATE(2021, 11, 15)})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Sold On (Date)],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Sold On (Date)", 'Shop'[Sold On (Date)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Sold On (Date)]
+
+-- Null Exclude
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Line]), NOT 'Shop'[Line] IN {BLANK()})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Line],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Line", 'Shop'[Line],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Line]
+
+-- Null Include
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Line]), 'Shop'[Line] IN {BLANK(), "Bolt"})
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Line],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Line", 'Shop'[Line],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Line]
+
+-- Quoted Member
+-- blocked: PLN0308 quotedMember
+
+-- Range Min Only
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= 10.0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Range Non Null
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Rating]), NOT ISBLANK('Shop'[Rating]))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Range Or Null
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Rating]), ISBLANK('Shop'[Rating]) || ('Shop'[Rating] >= 1.0 && 'Shop'[Rating] <= 4.0))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Range Row
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= 10.0 && 'Shop'[Amount] <= 500.5)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Saved Action Selection
+-- blocked: PLN0309 actionFilter
+
+-- Shared Range One
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m1]) && [@m1] >= 20.5 && [@m1] <= 80.25)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Shared Range Two
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m1]) && [@m1] >= 20.5 && [@m1] <= 80.25)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "AVG(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Source Filtered
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Unknown Included Values
+-- blocked: PLN0307 rangeFilter
+
+-- Unshared Range
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            (NOT ISBLANK([@m1]) && [@m1] >= 20.5 && [@m1] <= 80.25)
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "AVG(Amount)", [@m1]
+    )
+ORDER BY [Area]

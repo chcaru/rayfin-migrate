@@ -1,0 +1,21 @@
+{
+  "name": "golden-orders",
+  "private": true,
+  "version": "0.0.0",
+  "description": "golden-orders, migrated from Tableau by rayfin-migrate.",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "rayfin dev",
+    "dev:frontend": "npm run -w @golden-orders/frontend dev",
+    "build": "npm run -w @golden-orders/frontend build",
+    "build:fabric": "npm run -w @golden-orders/frontend build:fabric",
+    "build:fixture": "npm run -w @golden-orders/frontend build:fixture",
+    "typecheck": "npm run -w @golden-orders/frontend typecheck",
+    "lint": "npm run -w @golden-orders/frontend lint",
+    "test": "npm run -w @golden-orders/frontend test",
+    "rayfin:up": "rayfin up"
+  }
+}

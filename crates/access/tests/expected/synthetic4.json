@@ -1,0 +1,913 @@
+{
+  "fixture": "synthetic4",
+  "templateFormat": "2",
+  "inventory": {
+    "counts": {
+      "tables": 2,
+      "tablesWithRows": 2,
+      "linkedTables": 0,
+      "dataMacros": 0,
+      "queries": 2,
+      "queriesSqlInPackage": 1,
+      "queriesSqlFromEngine": 1,
+      "forms": 2,
+      "reports": 1,
+      "macros": 1,
+      "modules": 1,
+      "relationships": 1,
+      "fields": 7,
+      "indexes": 3,
+      "rows": 5,
+      "controls": 27,
+      "eventHandlers": 5,
+      "embeddedMacros": 2,
+      "readsExternalSource": 0,
+      "externalSourceUndecided": 1,
+      "notRead": {}
+    },
+    "tables": [
+      {
+        "name": "Crate",
+        "rows": 2,
+        "fields": [
+          {
+            "name": "CrateId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Label",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 40,
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Kind",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Sealed",
+            "accessType": "yesno",
+            "sqlType": "bit",
+            "xsdType": "xsd:boolean",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "pk_crate",
+            "fields": [
+              {
+                "name": "CrateId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      },
+      {
+        "name": "Parcel",
+        "rows": 3,
+        "fields": [
+          {
+            "name": "ParcelId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "CrateId",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Remark",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 50,
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "CrateParcel",
+            "fields": [
+              {
+                "name": "CrateId",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          },
+          {
+            "name": "pk_parcel",
+            "fields": [
+              {
+                "name": "ParcelId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      }
+    ],
+    "relationships": [
+      {
+        "name": "CrateParcel",
+        "table": "Crate",
+        "foreignTable": "Parcel",
+        "fields": [
+          {
+            "column": "CrateId",
+            "foreignColumn": "CrateId"
+          }
+        ],
+        "flags": 4096,
+        "enforced": true,
+        "cascadeUpdate": false,
+        "cascadeDelete": true
+      }
+    ],
+    "queries": [
+      {
+        "name": "CrateLabels",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "SELECT CrateId, Label\r\nFROM Crate\r\nORDER BY Label;\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      },
+      {
+        "name": "ParcelsPerCrate",
+        "heldAs": "designTree",
+        "sqlSource": "engine",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "undecided"
+      }
+    ],
+    "forms": [
+      {
+        "name": "CrateCard",
+        "externalSource": "local",
+        "recordSource": "Crate",
+        "caption": "Crate card",
+        "hasCode": true,
+        "controlDefaults": [
+          "Label",
+          "CommandButton",
+          "OptionButton",
+          "CheckBox",
+          "OptionGroup",
+          "TextBox",
+          "ComboBox",
+          "Subform",
+          "Tab",
+          "Page"
+        ],
+        "sections": [
+          {
+            "type": "FormHeader",
+            "name": "FormHeader"
+          },
+          {
+            "type": "Section",
+            "name": "Detail"
+          },
+          {
+            "type": "FormFooter",
+            "name": "FormFooter"
+          }
+        ],
+        "controls": [
+          {
+            "section": "FormHeader",
+            "type": "Label",
+            "name": "lblHeading",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 400
+          },
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "txtLabel",
+            "controlSource": "Label",
+            "left": 1500,
+            "top": 300,
+            "width": 3000,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "Label",
+            "name": "lblLabel",
+            "parent": "txtLabel",
+            "left": 300,
+            "top": 300,
+            "width": 1100,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "CheckBox",
+            "name": "chkSealed",
+            "controlSource": "Sealed",
+            "left": 1500,
+            "top": 700,
+            "width": 300,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "Label",
+            "name": "lblSealed",
+            "parent": "chkSealed",
+            "left": 300,
+            "top": 700,
+            "width": 1100,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "ComboBox",
+            "name": "cboJump",
+            "rowSource": "CrateLabels",
+            "left": 1500,
+            "top": 1100,
+            "width": 2000,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "OptionGroup",
+            "name": "grpKind",
+            "controlSource": "Kind",
+            "left": 300,
+            "top": 1600,
+            "width": 2600,
+            "height": 900
+          },
+          {
+            "section": "Detail",
+            "type": "OptionButton",
+            "name": "optSmall",
+            "parent": "grpKind",
+            "left": 500,
+            "top": 1900,
+            "width": 300,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "Label",
+            "name": "lblSmall",
+            "parent": "optSmall",
+            "left": 850,
+            "top": 1900,
+            "width": 700,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "OptionButton",
+            "name": "optLarge",
+            "parent": "grpKind",
+            "left": 1700,
+            "top": 1900,
+            "width": 300,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "Label",
+            "name": "lblLarge",
+            "parent": "optLarge",
+            "left": 2050,
+            "top": 1900,
+            "width": 700,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "CommandButton",
+            "name": "cmdBeep",
+            "left": 3200,
+            "top": 1700,
+            "width": 1500,
+            "height": 400
+          },
+          {
+            "section": "Detail",
+            "type": "CommandButton",
+            "name": "cmdBeepTwo",
+            "left": 3200,
+            "top": 2200,
+            "width": 1500,
+            "height": 400
+          },
+          {
+            "section": "Detail",
+            "type": "CommandButton",
+            "name": "cmdRing",
+            "left": 4800,
+            "top": 1700,
+            "width": 1300,
+            "height": 400
+          },
+          {
+            "section": "Detail",
+            "type": "Tab",
+            "name": "tabMore",
+            "left": 300,
+            "top": 2800,
+            "width": 5205,
+            "height": 2405
+          },
+          {
+            "section": "Detail",
+            "type": "Page",
+            "name": "pgParcels",
+            "parent": "tabMore",
+            "left": 375,
+            "top": 3285,
+            "width": 5055,
+            "height": 1845
+          },
+          {
+            "section": "Detail",
+            "type": "Subform",
+            "name": "subParcels",
+            "parent": "pgParcels",
+            "sourceObject": "Form.ParcelList",
+            "linkChildFields": "CrateId",
+            "linkMasterFields": "CrateId",
+            "left": 500,
+            "top": 3400,
+            "width": 4600,
+            "height": 1500
+          },
+          {
+            "section": "Detail",
+            "type": "Page",
+            "name": "pgNotes",
+            "parent": "tabMore",
+            "left": 375,
+            "top": 3285,
+            "width": 5055,
+            "height": 1845
+          }
+        ],
+        "events": [
+          {
+            "on": "txtLabel",
+            "event": "AfterUpdate",
+            "handler": "expression",
+            "expression": "=Shout()"
+          },
+          {
+            "on": "txtLabel",
+            "event": "OnDblClick",
+            "handler": "code"
+          },
+          {
+            "on": "cmdBeep",
+            "event": "OnClick",
+            "handler": "embeddedMacro",
+            "actions": [
+              "Beep"
+            ]
+          },
+          {
+            "on": "cmdBeepTwo",
+            "event": "OnClick",
+            "handler": "embeddedMacro",
+            "actions": [
+              "Beep",
+              "Beep"
+            ]
+          },
+          {
+            "on": "cmdRing",
+            "event": "OnClick",
+            "handler": "macro",
+            "macro": "Ring"
+          }
+        ]
+      },
+      {
+        "name": "ParcelList",
+        "externalSource": "local",
+        "recordSource": "Parcel",
+        "hasCode": false,
+        "controlDefaults": [
+          "Label",
+          "TextBox"
+        ],
+        "sections": [
+          {
+            "type": "Section",
+            "name": "Detail"
+          }
+        ],
+        "controls": [
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "txtRemark",
+            "controlSource": "Remark",
+            "left": 1500,
+            "top": 100,
+            "width": 2500,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "Label",
+            "name": "lblRemark",
+            "parent": "txtRemark",
+            "left": 100,
+            "top": 100,
+            "width": 1300,
+            "height": 300
+          }
+        ],
+        "events": []
+      }
+    ],
+    "reports": [
+      {
+        "name": "CratesByKind",
+        "externalSource": "local",
+        "recordSource": "Crate",
+        "caption": "Crates by kind",
+        "hasCode": false,
+        "controlDefaults": [
+          "Label",
+          "CheckBox",
+          "TextBox"
+        ],
+        "groupLevels": [
+          {
+            "controlSource": "Kind",
+            "groupHeader": true,
+            "groupFooter": true
+          }
+        ],
+        "sections": [
+          {
+            "type": "FormHeader",
+            "name": "ReportHeader"
+          },
+          {
+            "type": "PageHeader",
+            "name": "PageHeaderSection"
+          },
+          {
+            "type": "BreakHeader",
+            "name": "GroupHeader0"
+          },
+          {
+            "type": "Section",
+            "name": "Detail"
+          },
+          {
+            "type": "BreakFooter",
+            "name": "GroupFooter1"
+          },
+          {
+            "type": "PageFooter",
+            "name": "PageFooterSection"
+          },
+          {
+            "type": "FormFooter",
+            "name": "ReportFooter"
+          }
+        ],
+        "controls": [
+          {
+            "section": "ReportHeader",
+            "type": "Label",
+            "name": "lblTitle",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 400
+          },
+          {
+            "section": "PageHeaderSection",
+            "type": "Label",
+            "name": "lblColumn",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 300
+          },
+          {
+            "section": "GroupHeader0",
+            "type": "TextBox",
+            "name": "txtKind",
+            "controlSource": "Kind",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "txtLabel",
+            "controlSource": "Label",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "CheckBox",
+            "name": "chkSealed",
+            "controlSource": "Sealed",
+            "left": 3600,
+            "top": 100,
+            "width": 300,
+            "height": 300
+          },
+          {
+            "section": "GroupFooter1",
+            "type": "TextBox",
+            "name": "txtCount",
+            "controlSource": "=Count(*)",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300
+          },
+          {
+            "section": "PageFooterSection",
+            "type": "TextBox",
+            "name": "txtPage",
+            "controlSource": "=\"Page \" & [Page]",
+            "left": 300,
+            "top": 100,
+            "width": 1500,
+            "height": 300
+          }
+        ],
+        "events": []
+      }
+    ],
+    "macros": [
+      {
+        "name": "Ring",
+        "actions": [
+          "Beep"
+        ]
+      }
+    ],
+    "modules": [
+      {
+        "name": "Helpers",
+        "lines": 6
+      }
+    ],
+    "dataMacros": [],
+    "linkedTables": [],
+    "navigationPane": {
+      "objectsNamed": 31,
+      "systemObjects": 22,
+      "namedWithNoPart": [],
+      "typeCodesNotKnown": []
+    }
+  },
+  "parts": {
+    "total": 44,
+    "byKind": {
+      "codeReferences": 1,
+      "databaseProperties": 1,
+      "form": 2,
+      "macro": 1,
+      "module": 1,
+      "navigationPane": 1,
+      "objectProperties": 12,
+      "packaging": 14,
+      "query": 2,
+      "relationships": 1,
+      "report": 1,
+      "resource": 2,
+      "table": 2,
+      "tableRows": 2,
+      "template": 1
+    }
+  },
+  "objectsByMetadata": {
+    "Form": [
+      "CrateCard",
+      "ParcelList"
+    ],
+    "Macro": [
+      "Ring"
+    ],
+    "Module": [
+      "Helpers"
+    ],
+    "Query": [
+      "CrateLabels",
+      "ParcelsPerCrate"
+    ],
+    "Report": [
+      "CratesByKind"
+    ],
+    "Table": [
+      "Crate",
+      "Parcel"
+    ]
+  },
+  "diagnostics": {
+    "total": 1,
+    "byCode": {
+      "ACC0302": 1
+    },
+    "items": [
+      {
+        "code": "ACC0302",
+        "severity": "info",
+        "node": "query:ParcelsPerCrate"
+      }
+    ]
+  },
+  "coverageTotals": {
+    "xml": {
+      "parts": 35,
+      "elements": 1051,
+      "attributes": 597
+    },
+    "text": {
+      "parts": 6,
+      "blocks": 62,
+      "anonymousBlocks": 31,
+      "binaryBlocks": 55,
+      "embeddedBlocks": 2,
+      "hexLines": 424,
+      "properties": 818,
+      "continuationLines": 0,
+      "codeLines": 9
+    },
+    "xmlParts": {
+      "_rels/.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "[Content_Types].xml": {
+        "elements": 8,
+        "attributes": 14
+      },
+      "docProps/core.xml": {
+        "elements": 5,
+        "attributes": 0
+      },
+      "template/_rels/template.xml.rels": {
+        "elements": 18,
+        "attributes": 51
+      },
+      "template/database/databaseProperties.xml": {
+        "elements": 17,
+        "attributes": 30
+      },
+      "template/database/navpane.xml": {
+        "elements": 401,
+        "attributes": 193
+      },
+      "template/database/objects/_rels/formCrateCard.txt.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/formParcelList.txt.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/macroRing.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/moduleHelpers.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/queryCrateLabels.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/queryParcelsPerCrate.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/reportCratesByKind.txt.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableCrate.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableParcel.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/properties/formCrateCard_Metadata.xml": {
+        "elements": 22,
+        "attributes": 0
+      },
+      "template/database/objects/properties/formCrateCard_Properties.axl": {
+        "elements": 7,
+        "attributes": 10
+      },
+      "template/database/objects/properties/formParcelList_Metadata.xml": {
+        "elements": 22,
+        "attributes": 0
+      },
+      "template/database/objects/properties/formParcelList_Properties.axl": {
+        "elements": 9,
+        "attributes": 14
+      },
+      "template/database/objects/properties/macroRing_Metadata.xml": {
+        "elements": 52,
+        "attributes": 0
+      },
+      "template/database/objects/properties/moduleHelpers_Metadata.xml": {
+        "elements": 52,
+        "attributes": 0
+      },
+      "template/database/objects/properties/queryCrateLabels_Metadata.xml": {
+        "elements": 52,
+        "attributes": 0
+      },
+      "template/database/objects/properties/queryParcelsPerCrate_Metadata.xml": {
+        "elements": 106,
+        "attributes": 0
+      },
+      "template/database/objects/properties/reportCratesByKind_Metadata.xml": {
+        "elements": 52,
+        "attributes": 0
+      },
+      "template/database/objects/properties/reportCratesByKind_Properties.axl": {
+        "elements": 9,
+        "attributes": 14
+      },
+      "template/database/objects/properties/tableCrate_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/tableParcel_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/sampleData/tableCrate.xml": {
+        "elements": 45,
+        "attributes": 57
+      },
+      "template/database/objects/sampleData/tableParcel.xml": {
+        "elements": 44,
+        "attributes": 54
+      },
+      "template/database/objects/tableCrate.xsd": {
+        "elements": 33,
+        "attributes": 56
+      },
+      "template/database/objects/tableParcel.xsd": {
+        "elements": 30,
+        "attributes": 53
+      },
+      "template/database/relationships.xml": {
+        "elements": 10,
+        "attributes": 0
+      },
+      "template/database/resources/_rels/Res1.thmx.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/vbaReferences.xml": {
+        "elements": 13,
+        "attributes": 0
+      },
+      "template/template.xml": {
+        "elements": 10,
+        "attributes": 0
+      }
+    },
+    "textParts": {
+      "template/database/objects/queryCrateLabels.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 1,
+        "embeddedBlocks": 0,
+        "hexLines": 1,
+        "properties": 4,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/queryParcelsPerCrate.txt": {
+        "blocks": 5,
+        "anonymousBlocks": 6,
+        "binaryBlocks": 3,
+        "embeddedBlocks": 0,
+        "hexLines": 18,
+        "properties": 55,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/formCrateCard.txt": {
+        "blocks": 32,
+        "anonymousBlocks": 13,
+        "binaryBlocks": 23,
+        "embeddedBlocks": 2,
+        "hexLines": 23,
+        "properties": 453,
+        "continuationLines": 0,
+        "codeLines": 9
+      },
+      "template/database/objects/formParcelList.txt": {
+        "blocks": 6,
+        "anonymousBlocks": 3,
+        "binaryBlocks": 6,
+        "embeddedBlocks": 0,
+        "hexLines": 10,
+        "properties": 94,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/reportCratesByKind.txt": {
+        "blocks": 19,
+        "anonymousBlocks": 7,
+        "binaryBlocks": 22,
+        "embeddedBlocks": 0,
+        "hexLines": 372,
+        "properties": 208,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/macroRing.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 0,
+        "embeddedBlocks": 0,
+        "hexLines": 0,
+        "properties": 4,
+        "continuationLines": 0,
+        "codeLines": 0
+      }
+    }
+  }
+}

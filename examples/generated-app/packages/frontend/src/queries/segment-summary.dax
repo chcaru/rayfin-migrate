@@ -1,0 +1,31 @@
+DEFINE
+    MEASURE 'Orders'[SUM(Profit)] =
+        SUM('Orders'[Profit])
+    MEASURE 'Orders'[SUM(Sales)] =
+        SUM('Orders'[Sales])
+    VAR __filter1 =
+        FILTER(ALL('Orders'[Order Date]), NOT ISBLANK('Orders'[Order Date]) && 'Orders'[Order Date] <= DATE(2025, 1, 15))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Orders'[Segment],
+            __filter1,
+            "@rows", COUNTROWS('Orders'),
+            "@m1", [SUM(Profit)],
+            "@m2", [SUM(Sales)]
+        )
+EVALUATE
+    UNION(
+        SELECTCOLUMNS(
+            __result,
+            "Segment", 'Orders'[Segment],
+            "Measure Names", "[federated.golden].[sum:Sales:qk]",
+            "Measure Values", [@m2]
+        ),
+        SELECTCOLUMNS(
+            __result,
+            "Segment", 'Orders'[Segment],
+            "Measure Names", "[federated.golden].[sum:Profit:qk]",
+            "Measure Values", [@m1]
+        )
+    )
+ORDER BY [Segment], [Measure Names]

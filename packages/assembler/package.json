@@ -1,0 +1,40 @@
+{
+  "name": "@rayfin-migrate/assembler",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Writes the source of a Rayfin app from an assembly input (rfm_ir::app).",
+  "type": "module",
+  "bin": {
+    "rfm-assembler": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "prebuild": "npm run build --prefix ../kit",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-template.js && node ../../scripts/source-stamp.mjs",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "golden": "node dist/cli.js ../../crates/assemble/tests/golden/app-input.json --out ../../examples/generated-app"
+  },
+  "dependencies": {
+    "@rayfin-migrate/kit": "0.0.0",
+    "prettier": "3.10.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.10.1",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

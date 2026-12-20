@@ -1,0 +1,729 @@
+{
+  "fixture": "synthetic1",
+  "templateFormat": "2",
+  "inventory": {
+    "counts": {
+      "tables": 3,
+      "tablesWithRows": 3,
+      "linkedTables": 0,
+      "dataMacros": 0,
+      "queries": 3,
+      "queriesSqlInPackage": 3,
+      "queriesSqlFromEngine": 0,
+      "forms": 1,
+      "reports": 1,
+      "macros": 0,
+      "modules": 1,
+      "relationships": 2,
+      "fields": 13,
+      "indexes": 5,
+      "rows": 7,
+      "controls": 6,
+      "eventHandlers": 0,
+      "embeddedMacros": 0,
+      "readsExternalSource": 0,
+      "externalSourceUndecided": 0,
+      "notRead": {}
+    },
+    "tables": [
+      {
+        "name": "Item",
+        "rows": 3,
+        "fields": [
+          {
+            "name": "ItemId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "ShelfId",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Title",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 80,
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Price",
+            "accessType": "currency",
+            "sqlType": "money",
+            "xsdType": "xsd:double",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Weight",
+            "accessType": "double",
+            "sqlType": "float",
+            "xsdType": "xsd:double",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Added",
+            "accessType": "datetime",
+            "sqlType": "datetime",
+            "xsdType": "xsd:dateTime",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Active",
+            "accessType": "yesno",
+            "sqlType": "bit",
+            "xsdType": "xsd:boolean",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "pk_item",
+            "fields": [
+              {
+                "name": "ItemId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          },
+          {
+            "name": "ShelfItem",
+            "fields": [
+              {
+                "name": "ShelfId",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          }
+        ],
+        "properties": []
+      },
+      {
+        "name": "ItemTag",
+        "rows": 2,
+        "fields": [
+          {
+            "name": "ItemId",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Tag",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 20,
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          }
+        ],
+        "indexes": [
+          {
+            "name": "ItemItemTag",
+            "fields": [
+              {
+                "name": "ItemId",
+                "descending": false
+              }
+            ],
+            "primary": false,
+            "unique": false
+          },
+          {
+            "name": "pk_itemtag",
+            "fields": [
+              {
+                "name": "ItemId",
+                "descending": false
+              },
+              {
+                "name": "Tag",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      },
+      {
+        "name": "Shelf",
+        "rows": 2,
+        "fields": [
+          {
+            "name": "ShelfId",
+            "accessType": "autonumber",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": true,
+            "autoNumber": true,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Label",
+            "accessType": "text",
+            "sqlType": "nvarchar",
+            "xsdType": "xsd:string",
+            "maxLength": 40,
+            "required": true,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": [
+              {
+                "name": "Required",
+                "text": "1"
+              }
+            ]
+          },
+          {
+            "name": "Capacity",
+            "accessType": "longinteger",
+            "sqlType": "int",
+            "xsdType": "xsd:int",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          },
+          {
+            "name": "Notes",
+            "accessType": "memo",
+            "sqlType": "ntext",
+            "xsdType": "xsd:string",
+            "maxLength": 536870910,
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "properties": []
+          }
+        ],
+        "indexes": [
+          {
+            "name": "pk_shelf",
+            "fields": [
+              {
+                "name": "ShelfId",
+                "descending": false
+              }
+            ],
+            "primary": true,
+            "unique": true
+          }
+        ],
+        "properties": []
+      }
+    ],
+    "relationships": [
+      {
+        "name": "ItemItemTag",
+        "table": "Item",
+        "foreignTable": "ItemTag",
+        "fields": [
+          {
+            "column": "ItemId",
+            "foreignColumn": "ItemId"
+          }
+        ],
+        "flags": 4096,
+        "enforced": true,
+        "cascadeUpdate": false,
+        "cascadeDelete": true
+      },
+      {
+        "name": "ShelfItem",
+        "table": "Shelf",
+        "foreignTable": "Item",
+        "fields": [
+          {
+            "column": "ShelfId",
+            "foreignColumn": "ShelfId"
+          }
+        ],
+        "flags": 256,
+        "enforced": true,
+        "cascadeUpdate": true,
+        "cascadeDelete": false
+      }
+    ],
+    "queries": [
+      {
+        "name": "Deactivate",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "UPDATE Item SET Active = False\r\nWHERE Price < 20;\r\n",
+        "firstKeyword": "UPDATE",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      },
+      {
+        "name": "ItemsOver",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "PARAMETERS MinPrice Currency;\r\nSELECT Title, Price\r\nFROM Item\r\nWHERE Price > [MinPrice]\r\nORDER BY Title;\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": true,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      },
+      {
+        "name": "ItemsPerShelf",
+        "heldAs": "sql",
+        "sqlSource": "package",
+        "sql": "SELECT Shelf.Label, Count(Item.ItemId) AS Items, Sum(Item.Price) AS Total\r\nFROM Shelf LEFT JOIN Item ON Shelf.ShelfId = Item.ShelfId\r\nGROUP BY Shelf.Label;\r\n",
+        "firstKeyword": "SELECT",
+        "declaresParameters": false,
+        "hasConnectionString": false,
+        "externalSource": "local"
+      }
+    ],
+    "forms": [
+      {
+        "name": "ItemDetail",
+        "externalSource": "local",
+        "recordSource": "Item",
+        "caption": "Item detail",
+        "hasCode": false,
+        "controlDefaults": [
+          "CheckBox",
+          "TextBox",
+          "ComboBox"
+        ],
+        "sections": [
+          {
+            "type": "Section",
+            "name": "Detail"
+          }
+        ],
+        "controls": [
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "txtTitle",
+            "controlSource": "Title",
+            "left": 1500,
+            "top": 300,
+            "width": 3000,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "txtPrice",
+            "controlSource": "Price",
+            "left": 1500,
+            "top": 700,
+            "width": 1500,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "CheckBox",
+            "name": "chkActive",
+            "controlSource": "Active",
+            "left": 1500,
+            "top": 1100,
+            "width": 300,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "ComboBox",
+            "name": "cboShelf",
+            "controlSource": "ShelfId",
+            "rowSource": "SELECT ShelfId, Label FROM Shelf ORDER BY Label; ",
+            "left": 1500,
+            "top": 1500,
+            "width": 2000,
+            "height": 300
+          }
+        ],
+        "events": []
+      }
+    ],
+    "reports": [
+      {
+        "name": "ShelfTotals",
+        "externalSource": "local",
+        "recordSource": "ItemsPerShelf",
+        "hasCode": false,
+        "controlDefaults": [
+          "TextBox"
+        ],
+        "groupLevels": [],
+        "sections": [
+          {
+            "type": "PageHeader",
+            "name": "PageHeaderSection"
+          },
+          {
+            "type": "Section",
+            "name": "Detail"
+          },
+          {
+            "type": "PageFooter",
+            "name": "PageFooterSection"
+          }
+        ],
+        "controls": [
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "Text0",
+            "controlSource": "Label",
+            "left": 300,
+            "top": 100,
+            "width": 3000,
+            "height": 300
+          },
+          {
+            "section": "Detail",
+            "type": "TextBox",
+            "name": "Text1",
+            "controlSource": "Total",
+            "left": 3600,
+            "top": 100,
+            "width": 1500,
+            "height": 300
+          }
+        ],
+        "events": []
+      }
+    ],
+    "macros": [],
+    "modules": [
+      {
+        "name": "Helpers",
+        "lines": 6
+      }
+    ],
+    "dataMacros": [],
+    "linkedTables": [],
+    "navigationPane": {
+      "objectsNamed": 31,
+      "systemObjects": 22,
+      "namedWithNoPart": [],
+      "typeCodesNotKnown": []
+    }
+  },
+  "parts": {
+    "total": 44,
+    "byKind": {
+      "codeReferences": 1,
+      "databaseProperties": 1,
+      "form": 1,
+      "module": 1,
+      "navigationPane": 1,
+      "objectProperties": 11,
+      "packaging": 14,
+      "query": 3,
+      "relationships": 1,
+      "report": 1,
+      "resource": 2,
+      "table": 3,
+      "tableRows": 3,
+      "template": 1
+    }
+  },
+  "objectsByMetadata": {
+    "Form": [
+      "ItemDetail"
+    ],
+    "Module": [
+      "Helpers"
+    ],
+    "Query": [
+      "Deactivate",
+      "ItemsOver",
+      "ItemsPerShelf"
+    ],
+    "Report": [
+      "ShelfTotals"
+    ],
+    "Table": [
+      "Item",
+      "ItemTag",
+      "Shelf"
+    ]
+  },
+  "diagnostics": {
+    "total": 0,
+    "byCode": {},
+    "items": []
+  },
+  "coverageTotals": {
+    "xml": {
+      "parts": 36,
+      "elements": 1255,
+      "attributes": 733
+    },
+    "text": {
+      "parts": 5,
+      "blocks": 16,
+      "anonymousBlocks": 9,
+      "binaryBlocks": 24,
+      "embeddedBlocks": 0,
+      "hexLines": 387,
+      "properties": 250,
+      "continuationLines": 3,
+      "codeLines": 0
+    },
+    "xmlParts": {
+      "_rels/.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "[Content_Types].xml": {
+        "elements": 8,
+        "attributes": 14
+      },
+      "docProps/core.xml": {
+        "elements": 5,
+        "attributes": 0
+      },
+      "template/_rels/template.xml.rels": {
+        "elements": 17,
+        "attributes": 48
+      },
+      "template/database/databaseProperties.xml": {
+        "elements": 16,
+        "attributes": 28
+      },
+      "template/database/navpane.xml": {
+        "elements": 387,
+        "attributes": 193
+      },
+      "template/database/objects/_rels/formItemDetail.txt.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/moduleHelpers.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/queryDeactivate.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/queryItemsOver.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/queryItemsPerShelf.txt.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/objects/_rels/reportShelfTotals.txt.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableItem.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableItemTag.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/_rels/tableShelf.xsd.rels": {
+        "elements": 3,
+        "attributes": 6
+      },
+      "template/database/objects/properties/formItemDetail_Metadata.xml": {
+        "elements": 58,
+        "attributes": 0
+      },
+      "template/database/objects/properties/formItemDetail_Properties.axl": {
+        "elements": 9,
+        "attributes": 14
+      },
+      "template/database/objects/properties/moduleHelpers_Metadata.xml": {
+        "elements": 82,
+        "attributes": 0
+      },
+      "template/database/objects/properties/queryDeactivate_Metadata.xml": {
+        "elements": 82,
+        "attributes": 0
+      },
+      "template/database/objects/properties/queryItemsOver_Metadata.xml": {
+        "elements": 82,
+        "attributes": 0
+      },
+      "template/database/objects/properties/queryItemsPerShelf_Metadata.xml": {
+        "elements": 82,
+        "attributes": 0
+      },
+      "template/database/objects/properties/reportShelfTotals_Metadata.xml": {
+        "elements": 82,
+        "attributes": 0
+      },
+      "template/database/objects/properties/reportShelfTotals_Properties.axl": {
+        "elements": 9,
+        "attributes": 14
+      },
+      "template/database/objects/properties/tableItem_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/tableItemTag_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/properties/tableShelf_Metadata.xml": {
+        "elements": 3,
+        "attributes": 0
+      },
+      "template/database/objects/sampleData/tableItem.xml": {
+        "elements": 71,
+        "attributes": 91
+      },
+      "template/database/objects/sampleData/tableItemTag.xml": {
+        "elements": 32,
+        "attributes": 39
+      },
+      "template/database/objects/sampleData/tableShelf.xml": {
+        "elements": 47,
+        "attributes": 57
+      },
+      "template/database/objects/tableItem.xsd": {
+        "elements": 47,
+        "attributes": 90
+      },
+      "template/database/objects/tableItemTag.xsd": {
+        "elements": 24,
+        "attributes": 38
+      },
+      "template/database/objects/tableShelf.xsd": {
+        "elements": 36,
+        "attributes": 56
+      },
+      "template/database/relationships.xml": {
+        "elements": 19,
+        "attributes": 0
+      },
+      "template/database/resources/_rels/Res1.thmx.rels": {
+        "elements": 2,
+        "attributes": 3
+      },
+      "template/database/vbaReferences.xml": {
+        "elements": 13,
+        "attributes": 0
+      },
+      "template/template.xml": {
+        "elements": 10,
+        "attributes": 0
+      }
+    },
+    "textParts": {
+      "template/database/objects/queryDeactivate.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 0,
+        "embeddedBlocks": 0,
+        "hexLines": 0,
+        "properties": 4,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/queryItemsOver.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 1,
+        "binaryBlocks": 0,
+        "embeddedBlocks": 0,
+        "hexLines": 0,
+        "properties": 4,
+        "continuationLines": 1,
+        "codeLines": 0
+      },
+      "template/database/objects/queryItemsPerShelf.txt": {
+        "blocks": 0,
+        "anonymousBlocks": 3,
+        "binaryBlocks": 3,
+        "embeddedBlocks": 0,
+        "hexLines": 3,
+        "properties": 6,
+        "continuationLines": 2,
+        "codeLines": 0
+      },
+      "template/database/objects/formItemDetail.txt": {
+        "blocks": 9,
+        "anonymousBlocks": 2,
+        "binaryBlocks": 8,
+        "embeddedBlocks": 0,
+        "hexLines": 22,
+        "properties": 140,
+        "continuationLines": 0,
+        "codeLines": 0
+      },
+      "template/database/objects/reportShelfTotals.txt": {
+        "blocks": 7,
+        "anonymousBlocks": 2,
+        "binaryBlocks": 13,
+        "embeddedBlocks": 0,
+        "hexLines": 362,
+        "properties": 96,
+        "continuationLines": 0,
+        "codeLines": 0
+      }
+    }
+  }
+}

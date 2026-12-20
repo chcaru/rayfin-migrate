@@ -1,0 +1,45 @@
+---
+source: crates/plan/tests/model.rs
+expression: text
+---
+-- sales_0a1b_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`product` AS STRING) AS `product`,
+    CAST(`zone` AS STRING) AS `zone`,
+    CAST(CASE WHEN (`kind` IS NULL) THEN FALSE ELSE (NOT (`kind` IN ('Alpha'))) END AS BOOLEAN) AS `kind_in_set`,
+    CAST(CASE WHEN CASE WHEN (`kind` IS NULL) THEN FALSE ELSE (NOT (`kind` IN ('Alpha'))) END THEN 'in' ELSE 'out' END AS STRING) AS `kind_label`,
+    CAST(CASE WHEN (`product` IS NULL) THEN FALSE ELSE (`product` IN ('Ink\'s', 'Pen')) END AS BOOLEAN) AS `product_flag`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `zone` AS `__rfm_v`, dense_rank() OVER (ORDER BY `zone`) AS `__rfm_n` FROM `staff_2c3d` WHERE `zone` IS NOT NULL GROUP BY `zone`) AS k WHERE k.`__rfm_v` = `zone`) AS BIGINT) AS `staff_key`,
+    CAST(TRUE AS BOOLEAN) AS `true_constant`,
+    CAST((FALSE = TRUE) AS BOOLEAN) AS `zone_flag`,
+    CAST(`kind` AS STRING) AS `kind`
+FROM `sales_0a1b`
+-- staff_2c3d_model
+SELECT
+    CAST(`manager` AS STRING) AS `manager`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `zone` AS `__rfm_v`, dense_rank() OVER (ORDER BY `zone`) AS `__rfm_n` FROM `staff_2c3d` WHERE `zone` IS NOT NULL GROUP BY `zone`) AS k WHERE k.`__rfm_v` = `zone`) AS BIGINT) AS `staff_key`,
+    CAST(`zone` AS STRING) AS `zone`
+FROM `staff_2c3d`
+-- Across Tables
+DEFINE
+    MEASURE 'Sales'[SUM(Amount)] =
+        SUM('Sales'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Staff'[Manager],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Manager", 'Staff'[Manager],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Manager]

@@ -1,0 +1,302 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the planner tests: parameters inside table calculations. Every name and value is invented. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Pick Year' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='2023'>
+        <calculation class='tableau' formula='2023' />
+        <members>
+          <member value='2022' />
+          <member value='2023' />
+          <member value='2024' />
+        </members>
+      </column>
+      <column caption='Factor' datatype='real' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='1.5'>
+        <calculation class='tableau' formula='1.5' />
+      </column>
+    </datasource>
+    <datasource caption='Shop' inline='true' name='federated.shop' version='18.1'>
+      <connection class='federated'>
+        <relation connection='db.one' name='Orders' table='[dbo].[Orders]' type='table' />
+      </connection>
+      <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+      <column caption='Open Window' datatype='real' name='[Calc_WinOpen]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_SUM(SUM([Amount] * [Parameters].[Parameter 3]))' />
+      </column>
+      <column caption='Year Window' datatype='real' name='[Calc_WinYear]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='WINDOW_SUM(SUM(IF YEAR([Sold On]) = [Parameters].[Parameter 1] THEN [Amount] END))' />
+      </column>
+      <column caption='Open Share' datatype='real' name='[Calc_TotalOpen]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Amount]) / TOTAL(SUM([Amount] * [Parameters].[Parameter 3]))' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/shop.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Area</remote-name>
+              <local-name>[Area]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Sold On</remote-name>
+              <local-name>[Sold On]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>date</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Window Open Part'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Pick Year' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='2023'>
+              <calculation class='tableau' formula='2023' />
+              <members>
+                <member value='2022' />
+                <member value='2023' />
+                <member value='2024' />
+              </members>
+            </column>
+            <column caption='Factor' datatype='real' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='1.5'>
+              <calculation class='tableau' formula='1.5' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Open Window' datatype='real' name='[Calc_WinOpen]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_SUM(SUM([Amount] * [Parameters].[Parameter 3]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_WinOpen]' derivation='User' name='[usr:Calc_WinOpen:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_WinOpen:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Window Listed Part'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Pick Year' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='2023'>
+              <calculation class='tableau' formula='2023' />
+              <members>
+                <member value='2022' />
+                <member value='2023' />
+                <member value='2024' />
+              </members>
+            </column>
+            <column caption='Factor' datatype='real' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='1.5'>
+              <calculation class='tableau' formula='1.5' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Year Window' datatype='real' name='[Calc_WinYear]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='WINDOW_SUM(SUM(IF YEAR([Sold On]) = [Parameters].[Parameter 1] THEN [Amount] END))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_WinYear]' derivation='User' name='[usr:Calc_WinYear:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_WinYear:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Total Open Part'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Pick Year' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='2023'>
+              <calculation class='tableau' formula='2023' />
+              <members>
+                <member value='2022' />
+                <member value='2023' />
+                <member value='2024' />
+              </members>
+            </column>
+            <column caption='Factor' datatype='real' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='1.5'>
+              <calculation class='tableau' formula='1.5' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />
+            <column caption='Open Share' datatype='real' name='[Calc_TotalOpen]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Amount]) / TOTAL(SUM([Amount] * [Parameters].[Parameter 3]))' />
+            </column>
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_TotalOpen]' derivation='User' name='[usr:Calc_TotalOpen:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Rows' />
+            </column-instance>
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[usr:Calc_TotalOpen:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Parameter Shown'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+            <datasource name='Parameters' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Pick Year' datatype='integer' name='[Parameter 1]' param-domain-type='list' role='measure' type='quantitative' value='2023'>
+              <calculation class='tableau' formula='2023' />
+              <members>
+                <member value='2022' />
+                <member value='2023' />
+                <member value='2024' />
+              </members>
+            </column>
+            <column caption='Factor' datatype='real' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='1.5'>
+              <calculation class='tableau' formula='1.5' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <text column='[Parameters].[Parameter 3]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Sorted By Hidden'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Shop' name='federated.shop' />
+          </datasources>
+          <datasource-dependencies datasource='federated.shop'>
+            <column datatype='string' name='[Area]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <shelf-sorts>
+            <shelf-sort-v2 dimension-to-sort='[federated.shop].[none:Area:nk]' direction='DESC' is-on-innermost-dimension='true' measure-to-sort-by='[federated.shop].[avg:Amount:qk]' shelf='rows' />
+          </shelf-sorts>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+          </pane>
+        </panes>
+        <rows>[federated.shop].[none:Area:nk]</rows>
+        <cols>[federated.shop].[sum:Amount:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Board'>
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='20000' id='2' name='Window Open Part' w='100000' x='0' y='0' />
+          <zone h='20000' id='3' name='Window Listed Part' w='100000' x='0' y='20000' />
+          <zone h='20000' id='4' name='Total Open Part' w='100000' x='0' y='40000' />
+          <zone h='20000' id='5' name='Parameter Shown' w='100000' x='0' y='60000' />
+          <zone h='20000' id='6' name='Sorted By Hidden' w='100000' x='0' y='80000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Window Open Part' />
+    <window class='worksheet' hidden='true' name='Window Listed Part' />
+    <window class='worksheet' hidden='true' name='Total Open Part' />
+    <window class='worksheet' hidden='true' name='Parameter Shown' />
+    <window class='worksheet' hidden='true' name='Sorted By Hidden' />
+    <window class='dashboard' name='Board' />
+  </windows>
+</workbook>

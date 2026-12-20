@@ -1,0 +1,21 @@
+---
+source: crates/plan/tests/filters.rs
+expression: sql(&plan)
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`area` AS STRING) AS `area`,
+    CAST(`channel` AS STRING) AS `channel`,
+    CAST(`client` AS STRING) AS `client`,
+    CAST(`line` AS STRING) AS `line`,
+    CAST(`odd` AS STRING) AS `odd`,
+    CAST(`rating` AS DOUBLE) AS `rating`,
+    CASE WHEN CAST(`sold_on` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`sold_on` AS DATE) END AS `sold_on`,
+    CAST(`units` AS BIGINT) AS `units`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `__rfm_v`, dense_rank() OVER (ORDER BY `__rfm_v`) AS `__rfm_n` FROM (SELECT DISTINCT `client` COLLATE UTF8_BINARY AS `__rfm_v` FROM `extract` WHERE `client` IS NOT NULL) AS d) AS k WHERE k.`__rfm_v` = `client` COLLATE UTF8_BINARY) AS BIGINT) AS `client__rank`,
+    CASE WHEN CAST(date_trunc('DAY', `sold_on`) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_trunc('DAY', `sold_on`) AS DATE) END AS `sold_on_date`,
+    CAST(year(`sold_on`) AS BIGINT) AS `sold_on_year`
+FROM `extract`
+WHERE (CAST(`channel` AS STRING) IS NULL OR NOT CAST(`channel` AS STRING) IN ('Internal'))
+    AND (CAST(`sold_on` AS DATE) IS NOT NULL AND CAST(`sold_on` AS DATE) >= DATE'2020-01-01' AND CAST(`sold_on` AS DATE) <= DATE'2024-12-31')

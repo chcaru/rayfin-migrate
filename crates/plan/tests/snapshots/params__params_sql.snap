@@ -1,0 +1,41 @@
+---
+source: crates/plan/tests/params.rs
+expression: sql()
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`area` AS STRING) AS `area`,
+    CAST(`channel` AS STRING) AS `channel`,
+    CAST(`client` AS STRING) AS `client`,
+    CASE WHEN CAST(`sold_on` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`sold_on` AS DATE) END AS `sold_on`,
+    CAST(`units` AS BIGINT) AS `units`,
+    CAST((`amount` > 100L) AS BOOLEAN) AS `all_or_big_show_all_false`,
+    CAST(sum(`amount`) OVER (PARTITION BY `area`) AS DOUBLE) AS `area_total`,
+    CAST(avg(`amount`) OVER (PARTITION BY `channel`) AS DOUBLE) AS `channel_mean`,
+    CAST((`units` > 2L) AS BOOLEAN) AS `conditioned_amount_condition`,
+    CAST(CASE WHEN (year(`sold_on`) = 2022L) THEN `amount` ELSE 0L END AS DOUBLE) AS `else_amount_pick_year_2022_value`,
+    CAST(CASE WHEN (year(`sold_on`) = 2023L) THEN `amount` ELSE 0L END AS DOUBLE) AS `else_amount_pick_year_2023_value`,
+    CAST(CASE WHEN (year(`sold_on`) = 2024L) THEN `amount` ELSE 0L END AS DOUBLE) AS `else_amount_pick_year_2024_value`,
+    CAST(FALSE AS BOOLEAN) AS `false_constant`,
+    CAST(sum(CASE WHEN (year(`sold_on`) = 2022L) THEN `amount` END) OVER (PARTITION BY `area`) AS DOUBLE) AS `fixed_year_amount_pick_year_2022`,
+    CAST(sum(CASE WHEN (year(`sold_on`) = 2023L) THEN `amount` END) OVER (PARTITION BY `area`) AS DOUBLE) AS `fixed_year_amount_pick_year_2023`,
+    CAST(sum(CASE WHEN (year(`sold_on`) = 2024L) THEN `amount` END) OVER (PARTITION BY `area`) AS DOUBLE) AS `fixed_year_amount_pick_year_2024`,
+    CAST(CASE WHEN (`units` > 3L) THEN 'a"b]\'); EVALUATE {1} --
+x' ELSE `area` END AS STRING) AS `hostile_label_odd_label_ab_evaluate_1_x_e31b918c`,
+    CAST(CASE WHEN (`units` > 3L) THEN 'plain' ELSE `area` END AS STRING) AS `hostile_label_odd_label_plain`,
+    CAST((year(`sold_on`) = 2022L) AS BOOLEAN) AS `is_picked_year_pick_year_2022`,
+    CAST((year(`sold_on`) = 2023L) AS BOOLEAN) AS `is_picked_year_pick_year_2023`,
+    CAST((year(`sold_on`) = 2024L) AS BOOLEAN) AS `is_picked_year_pick_year_2024`,
+    CAST(CASE WHEN ((year(`sold_on`) = 2022L) OR (`units` > 2L)) THEN `amount` END AS DOUBLE) AS `or_amount_pick_year_2022_value`,
+    CAST(CASE WHEN ((year(`sold_on`) = 2023L) OR (`units` > 2L)) THEN `amount` END AS DOUBLE) AS `or_amount_pick_year_2023_value`,
+    CAST(CASE WHEN ((year(`sold_on`) = 2024L) OR (`units` > 2L)) THEN `amount` END AS DOUBLE) AS `or_amount_pick_year_2024_value`,
+    CAST(month(`sold_on`) AS BIGINT) AS `sold_on_month`,
+    CASE WHEN CAST(date_trunc('MONTH', `sold_on`) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_trunc('MONTH', `sold_on`) AS DATE) END AS `sold_on_start_of_month`,
+    CASE WHEN CAST(date_trunc('QUARTER', `sold_on`) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_trunc('QUARTER', `sold_on`) AS DATE) END AS `sold_on_start_of_quarter`,
+    CASE WHEN CAST(date_trunc('YEAR', `sold_on`) AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(date_trunc('YEAR', `sold_on`) AS DATE) END AS `sold_on_start_of_year`,
+    CAST(year(`sold_on`) AS BIGINT) AS `sold_on_year`,
+    CAST((`units` > (2022L - 2020L)) AS BOOLEAN) AS `year_and_units_condition_2_pick_year_2022`,
+    CAST((`units` > (2023L - 2020L)) AS BOOLEAN) AS `year_and_units_condition_2_pick_year_2023`,
+    CAST((`units` > (2024L - 2020L)) AS BOOLEAN) AS `year_and_units_condition_2_pick_year_2024`
+FROM `extract`

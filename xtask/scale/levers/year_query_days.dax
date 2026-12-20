@@ -1,0 +1,2 @@
+// Group by the year computed in the query over the days (aggregate at the date grain first).
+EVALUATE GROUPBY(ADDCOLUMNS(SUMMARIZECOLUMNS('F'[sold_on], "d", SUM('F'[amount])), "y", YEAR('F'[sold_on])), [y], "a", SUMX(CURRENTGROUP(), [d]))

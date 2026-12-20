@@ -1,0 +1,347 @@
+---
+source: crates/access/tests/inventory.rs
+expression: read(fixture(name)).coverage
+---
+{
+  "xml": {
+    "parts": 36,
+    "elements": {
+      "total": 1255,
+      "consumed": 256,
+      "generic": 5,
+      "ignored": 999,
+      "unhandled": 0
+    },
+    "attributes": {
+      "total": 167,
+      "consumed": 128,
+      "generic": 10,
+      "ignored": 39,
+      "unhandled": 0
+    },
+    "ignored": [
+      {
+        "rule": "codeReferences/VBAReferences",
+        "reason": "later: the libraries the database's code refers to, for the code and macros slice",
+        "occurrences": 1,
+        "elements": 13
+      },
+      {
+        "rule": "databaseProperties/Application",
+        "reason": "later: properties of the database file (version, navigation pane settings, theme, project name)",
+        "occurrences": 1,
+        "elements": 16
+      },
+      {
+        "rule": "navigationPane/root/dataroot/MSysNavPaneGroupCategories",
+        "reason": "later: how the navigation pane groups objects",
+        "occurrences": 3,
+        "elements": 102
+      },
+      {
+        "rule": "navigationPane/root/dataroot/MSysNavPaneGroupToObjects",
+        "reason": "later: how the navigation pane groups objects",
+        "occurrences": 12,
+        "elements": 84
+      },
+      {
+        "rule": "navigationPane/root/dataroot/MSysNavPaneObjectIDs/Id",
+        "reason": "later: joins the navigation pane's groups to objects",
+        "occurrences": 31,
+        "elements": 31
+      },
+      {
+        "rule": "navigationPane/root/xsd:schema",
+        "reason": "declares the navigation pane's own tables",
+        "occurrences": 1,
+        "elements": 75
+      },
+      {
+        "rule": "objectProperties/AccessObject/NameMap",
+        "reason": "the name cache of Access's name autocorrect feature",
+        "occurrences": 6,
+        "elements": 450
+      },
+      {
+        "rule": "objectProperties/ObjectMetadata",
+        "reason": "later: properties of a form or report as an object (theme, publishing flags, identifiers)",
+        "occurrences": 2,
+        "elements": 18
+      },
+      {
+        "rule": "packaging/Relationships",
+        "reason": "packaging of the archive: content types, relationships between parts, document properties",
+        "occurrences": 3,
+        "elements": 22
+      },
+      {
+        "rule": "packaging/Relationships/Relationship",
+        "reason": "a relationship to a part this slice does not read (object properties, shared images)",
+        "occurrences": 2,
+        "elements": 2
+      },
+      {
+        "rule": "packaging/Types",
+        "reason": "packaging of the archive: content types, relationships between parts, document properties",
+        "occurrences": 1,
+        "elements": 8
+      },
+      {
+        "rule": "packaging/cp:coreProperties",
+        "reason": "packaging of the archive: content types, relationships between parts, document properties",
+        "occurrences": 1,
+        "elements": 5
+      },
+      {
+        "rule": "table/xsd:schema/xsd:element",
+        "reason": "declares the element that wraps the rows in the rows part",
+        "occurrences": 3,
+        "elements": 15
+      },
+      {
+        "rule": "table/xsd:schema/xsd:element/xsd:annotation/xsd:appinfo/od:tableProperty",
+        "reason": "an identifier Access assigns to the object",
+        "occurrences": 2,
+        "elements": 2
+      },
+      {
+        "rule": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+        "reason": "an identifier Access assigns to the object",
+        "occurrences": 11,
+        "elements": 11
+      },
+      {
+        "rule": "tableRows/root/dataroot/*/*",
+        "reason": "later: row values are read by the data slice",
+        "occurrences": 30,
+        "elements": 30
+      },
+      {
+        "rule": "tableRows/root/xsd:schema",
+        "reason": "a copy of the table's schema; the schema is read from the table's schema part",
+        "occurrences": 3,
+        "elements": 107
+      },
+      {
+        "rule": "template/Template/AccessServicesVersion",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/CollatingOrder",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/DataLocale",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/FlipRightToLeft",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/PerformLocalizationFixup",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/RequiredAccessVersion",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/Type",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      },
+      {
+        "rule": "template/Template/UILocale",
+        "reason": "later: locales and collating order, for the data slice; the other settings describe the template, not the database",
+        "occurrences": 1,
+        "elements": 1
+      }
+    ],
+    "genericElements": [
+      {
+        "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+        "occurrences": 5,
+        "elements": 5
+      }
+    ],
+    "unhandledElements": [],
+    "unhandledAttributes": [],
+    "ignoredAttributes": [
+      {
+        "path": "navigationPane/root/dataroot",
+        "attribute": "generated",
+        "reason": "the time of saving: the only content that differs between two saves of one database",
+        "occurrences": 1
+      },
+      {
+        "path": "packaging/Relationships/Relationship",
+        "attribute": "Id",
+        "reason": "an identifier within the relationships part",
+        "occurrences": 12
+      },
+      {
+        "path": "table/xsd:schema/xsd:element/xsd:annotation/xsd:appinfo/od:index",
+        "attribute": "clustered",
+        "reason": "no on every index of every package measured; the primary key is stated by primary",
+        "occurrences": 5
+      },
+      {
+        "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element",
+        "attribute": "minOccurs",
+        "reason": "occurrence bounds of the XML element; whether a value is required is read from od:nonNullable (minOccurs is 1 exactly when it is yes, on all 145 fields measured)",
+        "occurrences": 13
+      },
+      {
+        "path": "table/xsd:schema/xsd:element/xsd:complexType/xsd:sequence/xsd:element/xsd:annotation/xsd:appinfo/od:fieldProperty",
+        "attribute": "type",
+        "reason": "the property's data type code; the value is kept as text",
+        "occurrences": 5
+      },
+      {
+        "path": "tableRows/root/dataroot",
+        "attribute": "generated",
+        "reason": "the time of saving: the only content that differs between two saves of one database",
+        "occurrences": 3
+      }
+    ]
+  },
+  "text": {
+    "parts": 5,
+    "blocks": 16,
+    "anonymousBlocks": 9,
+    "binaryBlocks": 24,
+    "readBinaryBlocks": 0,
+    "unhandledBinaryBlocks": 5,
+    "embeddedBlocks": 0,
+    "hexLines": 387,
+    "continuationLines": 3,
+    "codeLines": 0,
+    "unhandledBlocks": 10,
+    "properties": {
+      "total": 250,
+      "consumed": 240,
+      "generic": 190,
+      "ignored": 2,
+      "unhandled": 8
+    },
+    "ignored": [
+      {
+        "rule": "Checksum",
+        "reason": "a checksum of the object's text as Access wrote it",
+        "occurrences": 2
+      }
+    ],
+    "ignoredBinary": [
+      {
+        "rule": "GUID",
+        "reason": "an identifier Access assigns",
+        "occurrences": 13
+      },
+      {
+        "rule": "NameMap",
+        "reason": "the name cache of Access's name autocorrect feature",
+        "occurrences": 2
+      },
+      {
+        "rule": "PrtDevNames",
+        "reason": "printer device names of the machine that saved the object",
+        "occurrences": 1
+      },
+      {
+        "rule": "PrtDevNamesW",
+        "reason": "printer device names of the machine that saved the object",
+        "occurrences": 1
+      },
+      {
+        "rule": "RecSrcDt",
+        "reason": "when the record source was last changed",
+        "occurrences": 2
+      }
+    ],
+    "unhandled": [
+      {
+        "path": [
+          "query",
+          "(top)"
+        ],
+        "blocks": 0,
+        "properties": 6,
+        "propertiesInReadBlocks": 6
+      },
+      {
+        "path": [
+          "query",
+          "(unnamed)"
+        ],
+        "blocks": 3,
+        "properties": 0,
+        "propertiesInReadBlocks": 0
+      },
+      {
+        "path": [
+          "query",
+          "(unnamed)",
+          "(unnamed)"
+        ],
+        "blocks": 2,
+        "properties": 2,
+        "propertiesInReadBlocks": 0
+      },
+      {
+        "path": [
+          "query",
+          "(unnamed)",
+          "(unnamed)",
+          "GUID="
+        ],
+        "blocks": 2,
+        "properties": 0,
+        "propertiesInReadBlocks": 0
+      },
+      {
+        "path": [
+          "report",
+          "Report",
+          "PrtDevMode="
+        ],
+        "blocks": 1,
+        "properties": 0,
+        "propertiesInReadBlocks": 0
+      },
+      {
+        "path": [
+          "report",
+          "Report",
+          "PrtDevModeW="
+        ],
+        "blocks": 1,
+        "properties": 0,
+        "propertiesInReadBlocks": 0
+      },
+      {
+        "path": [
+          "report",
+          "Report",
+          "PrtMip="
+        ],
+        "blocks": 1,
+        "properties": 0,
+        "propertiesInReadBlocks": 0
+      }
+    ]
+  }
+}

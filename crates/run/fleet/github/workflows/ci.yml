@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: Check the apps a change touches (every app when shared files change)
+    runs-on: ubuntu-latest
+    env:
+      RAYFIN_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - id: affected
+        name: Find the apps the change touches
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "apps=--all" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/affected.mjs "$BASE"
+          fi
+      - name: Unresolved conflicts (shared files, and the apps the change touches)
+        run: node scripts/conflicts.mjs --shared ${{ steps.affected.outputs.apps }}
+      - name: Read the component library from its registry (a fleet in registry mode)
+        if: hashFiles('.rayfin-migrate/library.json') != ''
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          host=$(node -p "new URL(require('./.rayfin-migrate/library.json').registry).host")
+          npm config set "//${host}/:_authToken" "$NODE_AUTH_TOKEN" --location=user
+      - run: npm ci --no-audit --no-fund
+      - name: Install the apps the change touches, each from its own lockfile
+        run: npm run ci:apps -- ${{ steps.affected.outputs.apps }}
+        if: steps.affected.outputs.apps != ''
+      - run: npm run typecheck -- ${{ steps.affected.outputs.apps }}
+        if: steps.affected.outputs.apps != ''
+      - run: npm run lint -- ${{ steps.affected.outputs.apps }}
+        if: steps.affected.outputs.apps != ''
+      - run: npm test -- ${{ steps.affected.outputs.apps }}
+        if: steps.affected.outputs.apps != ''
+      - run: npm run build -- ${{ steps.affected.outputs.apps }}
+        if: steps.affected.outputs.apps != ''

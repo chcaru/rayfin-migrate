@@ -1,0 +1,103 @@
+---
+source: crates/plan/tests/groups.rs
+expression: out
+---
+-- extract_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(floor(try_divide(`age`, 5L)) AS BIGINT) AS `age_bin`,
+    CAST(CASE WHEN (`age` IN (18L, 19L, 20L)) THEN 'Young' ELSE CAST(`age` AS STRING) END AS STRING) AS `age_band`,
+    CAST(floor(try_divide(`amount`, 10L)) AS BIGINT) AS `amount_bin_bin_size_10`,
+    CAST(floor(try_divide(`amount`, 5L)) AS BIGINT) AS `amount_bin_bin_size_5`,
+    CAST(CASE WHEN (`area` IN ('E1', 'E2')) THEN 'East' ELSE `area` END AS STRING) AS `area_group`,
+    CAST(CASE WHEN (`area` IN ('N1', 'N2')) THEN 'North' WHEN ((`area` IS NULL) OR (`area` IN ('S1'))) THEN 'South' WHEN (`area` IN ('N2', 'W1')) THEN 'Twice' ELSE 'Other' END AS STRING) AS `region`
+FROM `extract`
+-- Age Band Sales
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Age Band],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Age Band", 'Shop'[Age Band],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Age Band]
+
+-- Age Bin Sales
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Age (bin)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Age (bin)", 'Shop'[Age (bin)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Age (bin)]
+
+-- Amount Bin Count
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Amount (bin) (Bin Size = 10)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Amount (bin) (Bin Size = 10)", 'Shop'[Amount (bin) (Bin Size = 10)],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Amount (bin) (Bin Size = 10)]
+
+-- Area Group Sales
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area Group],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area Group", 'Shop'[Area Group],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area Group]
+
+-- Region Sales
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Region],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Region", 'Shop'[Region],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Region]

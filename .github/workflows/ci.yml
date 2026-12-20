@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes the running build.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Format, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Installs the toolchain and components pinned in rust-toolchain.toml.
+      - name: Install the Rust toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # The corpus is fetched by URL and never committed; cache it between runs. The lock pins
+      # content digests, so a cached copy stays valid until the manifest or the lock changes.
+      - name: Cache the corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: corpus/workbooks
+          key: corpus-${{ hashFiles('corpus/manifest.toml', 'corpus/manifest.lock.toml') }}
+
+      - name: Fetch the corpus
+        run: cargo xtask corpus fetch
+
+      # The samples of every other source that has a manifest (corpus/<source>/manifest.toml).
+      # A source with no manifest, or with an empty one, has nothing to fetch, and the command
+      # says so: a source's first sample needs no change here.
+      - name: Fetch the samples of the other sources
+        run: cargo xtask corpus fetch --other-sources
+
+      - name: Test
+        run: cargo test --workspace --locked
+        env:
+          # Corpus tests must fail, not skip, when a workbook is missing.
+          RFM_REQUIRE_CORPUS: "1"
+
+  node:
+    name: TypeScript packages and example apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The example apps' rayfin.yml files name their semantic models through these variables, and every
+      # rayfin command fails while they are unset. The build needs no real model and no Fabric
+      # access, so placeholders are enough.
+      SKELETON_MODEL_WORKSPACE_ID: 00000000-0000-0000-0000-000000000000
+      SKELETON_MODEL_ID: 00000000-0000-0000-0000-000000000000
+      GOLDEN_ORDERS_MODEL_WORKSPACE_ID: 00000000-0000-0000-0000-000000000000
+      GOLDEN_ORDERS_MODEL_ID: 00000000-0000-0000-0000-000000000000
+      RAYFIN_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build

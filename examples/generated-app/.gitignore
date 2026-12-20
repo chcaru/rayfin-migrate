@@ -1,0 +1,25 @@
+# Dependencies and build output
+node_modules
+dist
+dist-fixture
+dist-ssr
+*.tsbuildinfo
+.vite
+coverage
+*.log
+
+# Generated deployment and environment state (workspace-specific; never commit)
+.env.local
+*.local
+rayfin/.env*
+!rayfin/.env.example
+rayfin/.deployments.json
+rayfin/.*.tmp
+rayfin/.temp/
+rayfin/.project.json
+rayfin/.lockfile.json
+rayfin.config.json
+
+# Written by the Rayfin CLI into any project it touches; a fleet keeps one copy at its root
+/AGENTS.md
+/.agents/

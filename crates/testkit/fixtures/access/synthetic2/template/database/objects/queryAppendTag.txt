@@ -1,0 +1,7 @@
+dbMemo "SQL" ="INSERT INTO ItemTag ( ItemId, Tag )\015\012SELECT ItemId, 'new'\015\012FROM Item"
+    "\015\012WHERE Active = True;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

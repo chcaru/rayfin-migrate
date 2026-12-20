@@ -1,0 +1,3243 @@
+{
+  "files": {
+    "borders": {
+      "bytes": 93359,
+      "level": "border",
+      "lines": 385
+    },
+    "borders/004": {
+      "bytes": 7850,
+      "country": "004",
+      "level": "border",
+      "lines": 69
+    },
+    "borders/008": {
+      "bytes": 1725,
+      "country": "008",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/010": {
+      "bytes": 162,
+      "country": "010",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/012": {
+      "bytes": 9690,
+      "country": "012",
+      "level": "border",
+      "lines": 117
+    },
+    "borders/016": {
+      "bytes": 201,
+      "country": "016",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/020": {
+      "bytes": 479,
+      "country": "020",
+      "level": "border",
+      "lines": 10
+    },
+    "borders/024": {
+      "bytes": 6161,
+      "country": "024",
+      "level": "border",
+      "lines": 34
+    },
+    "borders/028": {
+      "bytes": 482,
+      "country": "028",
+      "level": "border",
+      "lines": 9
+    },
+    "borders/031": {
+      "bytes": 8667,
+      "country": "031",
+      "level": "border",
+      "lines": 162
+    },
+    "borders/032": {
+      "bytes": 7144,
+      "country": "032",
+      "level": "border",
+      "lines": 43
+    },
+    "borders/036": {
+      "bytes": 2316,
+      "country": "036",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/040": {
+      "bytes": 1819,
+      "country": "040",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/044": {
+      "bytes": 476,
+      "country": "044",
+      "level": "border",
+      "lines": 8
+    },
+    "borders/048": {
+      "bytes": 310,
+      "country": "048",
+      "level": "border",
+      "lines": 3
+    },
+    "borders/050": {
+      "bytes": 1292,
+      "country": "050",
+      "level": "border",
+      "lines": 10
+    },
+    "borders/051": {
+      "bytes": 1456,
+      "country": "051",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/052": {
+      "bytes": 863,
+      "country": "052",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/056": {
+      "bytes": 1885,
+      "country": "056",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/060": {
+      "bytes": 552,
+      "country": "060",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/064": {
+      "bytes": 2777,
+      "country": "064",
+      "level": "border",
+      "lines": 41
+    },
+    "borders/068": {
+      "bytes": 3539,
+      "country": "068",
+      "level": "border",
+      "lines": 16
+    },
+    "borders/070": {
+      "bytes": 932,
+      "country": "070",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/072": {
+      "bytes": 1774,
+      "country": "072",
+      "level": "border",
+      "lines": 25
+    },
+    "borders/076": {
+      "bytes": 20121,
+      "country": "076",
+      "level": "border",
+      "lines": 51
+    },
+    "borders/084": {
+      "bytes": 669,
+      "country": "084",
+      "level": "border",
+      "lines": 9
+    },
+    "borders/086": {
+      "bytes": 162,
+      "country": "086",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/090": {
+      "bytes": 213,
+      "country": "090",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/092": {
+      "bytes": 162,
+      "country": "092",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/096": {
+      "bytes": 226,
+      "country": "096",
+      "level": "border",
+      "lines": 2
+    },
+    "borders/100": {
+      "bytes": 5465,
+      "country": "100",
+      "level": "border",
+      "lines": 62
+    },
+    "borders/104": {
+      "bytes": 4946,
+      "country": "104",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/108": {
+      "bytes": 1947,
+      "country": "108",
+      "level": "border",
+      "lines": 34
+    },
+    "borders/112": {
+      "bytes": 3182,
+      "country": "112",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/116": {
+      "bytes": 3985,
+      "country": "116",
+      "level": "border",
+      "lines": 44
+    },
+    "borders/120": {
+      "bytes": 2700,
+      "country": "120",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/124": {
+      "bytes": 9412,
+      "country": "124",
+      "level": "border",
+      "lines": 26
+    },
+    "borders/132": {
+      "bytes": 1067,
+      "country": "132",
+      "level": "border",
+      "lines": 24
+    },
+    "borders/136": {
+      "bytes": 162,
+      "country": "136",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/140": {
+      "bytes": 4439,
+      "country": "140",
+      "level": "border",
+      "lines": 31
+    },
+    "borders/144": {
+      "bytes": 3695,
+      "country": "144",
+      "level": "border",
+      "lines": 58
+    },
+    "borders/148": {
+      "bytes": 4877,
+      "country": "148",
+      "level": "border",
+      "lines": 44
+    },
+    "borders/152": {
+      "bytes": 2770,
+      "country": "152",
+      "level": "border",
+      "lines": 16
+    },
+    "borders/156": {
+      "bytes": 35463,
+      "country": "156",
+      "level": "border",
+      "lines": 72
+    },
+    "borders/158": {
+      "bytes": 2363,
+      "country": "158",
+      "level": "border",
+      "lines": 33
+    },
+    "borders/170": {
+      "bytes": 10818,
+      "country": "170",
+      "level": "border",
+      "lines": 65
+    },
+    "borders/174": {
+      "bytes": 162,
+      "country": "174",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/178": {
+      "bytes": 2730,
+      "country": "178",
+      "level": "border",
+      "lines": 16
+    },
+    "borders/180": {
+      "bytes": 5458,
+      "country": "180",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/184": {
+      "bytes": 162,
+      "country": "184",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/188": {
+      "bytes": 1427,
+      "country": "188",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/191": {
+      "bytes": 2754,
+      "country": "191",
+      "level": "border",
+      "lines": 33
+    },
+    "borders/192": {
+      "bytes": 2647,
+      "country": "192",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/196": {
+      "bytes": 455,
+      "country": "196",
+      "level": "border",
+      "lines": 6
+    },
+    "borders/203": {
+      "bytes": 2656,
+      "country": "203",
+      "level": "border",
+      "lines": 26
+    },
+    "borders/204": {
+      "bytes": 1292,
+      "country": "204",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/208": {
+      "bytes": 532,
+      "country": "208",
+      "level": "border",
+      "lines": 4
+    },
+    "borders/212": {
+      "bytes": 769,
+      "country": "212",
+      "level": "border",
+      "lines": 17
+    },
+    "borders/214": {
+      "bytes": 4041,
+      "country": "214",
+      "level": "border",
+      "lines": 71
+    },
+    "borders/218": {
+      "bytes": 5438,
+      "country": "218",
+      "level": "border",
+      "lines": 53
+    },
+    "borders/222": {
+      "bytes": 1764,
+      "country": "222",
+      "level": "border",
+      "lines": 26
+    },
+    "borders/226": {
+      "bytes": 620,
+      "country": "226",
+      "level": "border",
+      "lines": 5
+    },
+    "borders/231": {
+      "bytes": 5716,
+      "country": "231",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/232": {
+      "bytes": 782,
+      "country": "232",
+      "level": "border",
+      "lines": 9
+    },
+    "borders/233": {
+      "bytes": 2272,
+      "country": "233",
+      "level": "border",
+      "lines": 25
+    },
+    "borders/234": {
+      "bytes": 162,
+      "country": "234",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/238": {
+      "bytes": 162,
+      "country": "238",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/239": {
+      "bytes": 162,
+      "country": "239",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/242": {
+      "bytes": 393,
+      "country": "242",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/246": {
+      "bytes": 6393,
+      "country": "246",
+      "level": "border",
+      "lines": 39
+    },
+    "borders/248": {
+      "bytes": 194,
+      "country": "248",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/250": {
+      "bytes": 21421,
+      "country": "250",
+      "level": "border",
+      "lines": 240
+    },
+    "borders/258": {
+      "bytes": 162,
+      "country": "258",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/260": {
+      "bytes": 162,
+      "country": "260",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/262": {
+      "bytes": 538,
+      "country": "262",
+      "level": "border",
+      "lines": 7
+    },
+    "borders/266": {
+      "bytes": 1593,
+      "country": "266",
+      "level": "border",
+      "lines": 15
+    },
+    "borders/268": {
+      "bytes": 1912,
+      "country": "268",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/270": {
+      "bytes": 389,
+      "country": "270",
+      "level": "border",
+      "lines": 5
+    },
+    "borders/275": {
+      "bytes": 162,
+      "country": "275",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/276": {
+      "bytes": 6486,
+      "country": "276",
+      "level": "border",
+      "lines": 30
+    },
+    "borders/288": {
+      "bytes": 2967,
+      "country": "288",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/292": {
+      "bytes": 162,
+      "country": "292",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/296": {
+      "bytes": 162,
+      "country": "296",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/300": {
+      "bytes": 1895,
+      "country": "300",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/304": {
+      "bytes": 952,
+      "country": "304",
+      "level": "border",
+      "lines": 9
+    },
+    "borders/308": {
+      "bytes": 484,
+      "country": "308",
+      "level": "border",
+      "lines": 9
+    },
+    "borders/316": {
+      "bytes": 162,
+      "country": "316",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/320": {
+      "bytes": 3671,
+      "country": "320",
+      "level": "border",
+      "lines": 49
+    },
+    "borders/324": {
+      "bytes": 5312,
+      "country": "324",
+      "level": "border",
+      "lines": 73
+    },
+    "borders/328": {
+      "bytes": 1828,
+      "country": "328",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/332": {
+      "bytes": 1131,
+      "country": "332",
+      "level": "border",
+      "lines": 16
+    },
+    "borders/334": {
+      "bytes": 162,
+      "country": "334",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/336": {
+      "bytes": 162,
+      "country": "336",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/340": {
+      "bytes": 3298,
+      "country": "340",
+      "level": "border",
+      "lines": 34
+    },
+    "borders/344": {
+      "bytes": 1320,
+      "country": "344",
+      "level": "border",
+      "lines": 32
+    },
+    "borders/348": {
+      "bytes": 6576,
+      "country": "348",
+      "level": "border",
+      "lines": 86
+    },
+    "borders/352": {
+      "bytes": 1433,
+      "country": "352",
+      "level": "border",
+      "lines": 15
+    },
+    "borders/356": {
+      "bytes": 22230,
+      "country": "356",
+      "level": "border",
+      "lines": 73
+    },
+    "borders/360": {
+      "bytes": 5223,
+      "country": "360",
+      "level": "border",
+      "lines": 31
+    },
+    "borders/364": {
+      "bytes": 9512,
+      "country": "364",
+      "level": "border",
+      "lines": 70
+    },
+    "borders/368": {
+      "bytes": 4358,
+      "country": "368",
+      "level": "border",
+      "lines": 40
+    },
+    "borders/372": {
+      "bytes": 3836,
+      "country": "372",
+      "level": "border",
+      "lines": 53
+    },
+    "borders/376": {
+      "bytes": 522,
+      "country": "376",
+      "level": "border",
+      "lines": 6
+    },
+    "borders/380": {
+      "bytes": 18784,
+      "country": "380",
+      "level": "border",
+      "lines": 253
+    },
+    "borders/384": {
+      "bytes": 4815,
+      "country": "384",
+      "level": "border",
+      "lines": 44
+    },
+    "borders/388": {
+      "bytes": 1097,
+      "country": "388",
+      "level": "border",
+      "lines": 23
+    },
+    "borders/392": {
+      "bytes": 7703,
+      "country": "392",
+      "level": "border",
+      "lines": 86
+    },
+    "borders/398": {
+      "bytes": 8206,
+      "country": "398",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/400": {
+      "bytes": 1459,
+      "country": "400",
+      "level": "border",
+      "lines": 23
+    },
+    "borders/404": {
+      "bytes": 2684,
+      "country": "404",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/408": {
+      "bytes": 2608,
+      "country": "408",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/410": {
+      "bytes": 2996,
+      "country": "410",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/414": {
+      "bytes": 541,
+      "country": "414",
+      "level": "border",
+      "lines": 10
+    },
+    "borders/417": {
+      "bytes": 2281,
+      "country": "417",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/418": {
+      "bytes": 3018,
+      "country": "418",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/422": {
+      "bytes": 649,
+      "country": "422",
+      "level": "border",
+      "lines": 8
+    },
+    "borders/426": {
+      "bytes": 1944,
+      "country": "426",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/428": {
+      "bytes": 14938,
+      "country": "428",
+      "level": "border",
+      "lines": 296
+    },
+    "borders/430": {
+      "bytes": 2191,
+      "country": "430",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/434": {
+      "bytes": 4148,
+      "country": "434",
+      "level": "border",
+      "lines": 44
+    },
+    "borders/438": {
+      "bytes": 1084,
+      "country": "438",
+      "level": "border",
+      "lines": 29
+    },
+    "borders/440": {
+      "bytes": 2458,
+      "country": "440",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/442": {
+      "bytes": 358,
+      "country": "442",
+      "level": "border",
+      "lines": 3
+    },
+    "borders/446": {
+      "bytes": 162,
+      "country": "446",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/450": {
+      "bytes": 162,
+      "country": "450",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/454": {
+      "bytes": 3393,
+      "country": "454",
+      "level": "border",
+      "lines": 53
+    },
+    "borders/458": {
+      "bytes": 2309,
+      "country": "458",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/462": {
+      "bytes": 162,
+      "country": "462",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/466": {
+      "bytes": 2782,
+      "country": "466",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/470": {
+      "bytes": 5522,
+      "country": "470",
+      "level": "border",
+      "lines": 160
+    },
+    "borders/478": {
+      "bytes": 2128,
+      "country": "478",
+      "level": "border",
+      "lines": 21
+    },
+    "borders/480": {
+      "bytes": 1221,
+      "country": "480",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/484": {
+      "bytes": 14605,
+      "country": "484",
+      "level": "border",
+      "lines": 72
+    },
+    "borders/492": {
+      "bytes": 162,
+      "country": "492",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/496": {
+      "bytes": 7956,
+      "country": "496",
+      "level": "border",
+      "lines": 45
+    },
+    "borders/498": {
+      "bytes": 4773,
+      "country": "498",
+      "level": "border",
+      "lines": 88
+    },
+    "borders/499": {
+      "bytes": 1911,
+      "country": "499",
+      "level": "border",
+      "lines": 41
+    },
+    "borders/500": {
+      "bytes": 267,
+      "country": "500",
+      "level": "border",
+      "lines": 3
+    },
+    "borders/504": {
+      "bytes": 3658,
+      "country": "504",
+      "level": "border",
+      "lines": 26
+    },
+    "borders/508": {
+      "bytes": 3109,
+      "country": "508",
+      "level": "border",
+      "lines": 15
+    },
+    "borders/512": {
+      "bytes": 1185,
+      "country": "512",
+      "level": "border",
+      "lines": 17
+    },
+    "borders/516": {
+      "bytes": 4398,
+      "country": "516",
+      "level": "border",
+      "lines": 24
+    },
+    "borders/520": {
+      "bytes": 1009,
+      "country": "520",
+      "level": "border",
+      "lines": 24
+    },
+    "borders/524": {
+      "bytes": 2853,
+      "country": "524",
+      "level": "border",
+      "lines": 21
+    },
+    "borders/528": {
+      "bytes": 1897,
+      "country": "528",
+      "level": "border",
+      "lines": 25
+    },
+    "borders/531": {
+      "bytes": 162,
+      "country": "531",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/533": {
+      "bytes": 162,
+      "country": "533",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/534": {
+      "bytes": 162,
+      "country": "534",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/540": {
+      "bytes": 306,
+      "country": "540",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/548": {
+      "bytes": 162,
+      "country": "548",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/554": {
+      "bytes": 3324,
+      "country": "554",
+      "level": "border",
+      "lines": 23
+    },
+    "borders/558": {
+      "bytes": 2856,
+      "country": "558",
+      "level": "border",
+      "lines": 37
+    },
+    "borders/562": {
+      "bytes": 1736,
+      "country": "562",
+      "level": "border",
+      "lines": 11
+    },
+    "borders/566": {
+      "bytes": 9891,
+      "country": "566",
+      "level": "border",
+      "lines": 85
+    },
+    "borders/570": {
+      "bytes": 162,
+      "country": "570",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/574": {
+      "bytes": 162,
+      "country": "574",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/578": {
+      "bytes": 4610,
+      "country": "578",
+      "level": "border",
+      "lines": 36
+    },
+    "borders/580": {
+      "bytes": 162,
+      "country": "580",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/581": {
+      "bytes": 162,
+      "country": "581",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/583": {
+      "bytes": 162,
+      "country": "583",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/584": {
+      "bytes": 162,
+      "country": "584",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/585": {
+      "bytes": 659,
+      "country": "585",
+      "level": "border",
+      "lines": 15
+    },
+    "borders/586": {
+      "bytes": 3376,
+      "country": "586",
+      "level": "border",
+      "lines": 14
+    },
+    "borders/591": {
+      "bytes": 2046,
+      "country": "591",
+      "level": "border",
+      "lines": 21
+    },
+    "borders/598": {
+      "bytes": 2997,
+      "country": "598",
+      "level": "border",
+      "lines": 32
+    },
+    "borders/600": {
+      "bytes": 4203,
+      "country": "600",
+      "level": "border",
+      "lines": 39
+    },
+    "borders/604": {
+      "bytes": 8388,
+      "country": "604",
+      "level": "border",
+      "lines": 52
+    },
+    "borders/608": {
+      "bytes": 6934,
+      "country": "608",
+      "level": "border",
+      "lines": 109
+    },
+    "borders/612": {
+      "bytes": 162,
+      "country": "612",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/616": {
+      "bytes": 4964,
+      "country": "616",
+      "level": "border",
+      "lines": 34
+    },
+    "borders/620": {
+      "bytes": 3463,
+      "country": "620",
+      "level": "border",
+      "lines": 34
+    },
+    "borders/624": {
+      "bytes": 1074,
+      "country": "624",
+      "level": "border",
+      "lines": 12
+    },
+    "borders/626": {
+      "bytes": 1291,
+      "country": "626",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/630": {
+      "bytes": 162,
+      "country": "630",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/634": {
+      "bytes": 799,
+      "country": "634",
+      "level": "border",
+      "lines": 13
+    },
+    "borders/642": {
+      "bytes": 8509,
+      "country": "642",
+      "level": "border",
+      "lines": 102
+    },
+    "borders/643": {
+      "bytes": 86545,
+      "country": "643",
+      "level": "border",
+      "lines": 200
+    },
+    "borders/646": {
+      "bytes": 669,
+      "country": "646",
+      "level": "border",
+      "lines": 8
+    },
+    "borders/652": {
+      "bytes": 162,
+      "country": "652",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/654": {
+      "bytes": 162,
+      "country": "654",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/659": {
+      "bytes": 836,
+      "country": "659",
+      "level": "border",
+      "lines": 19
+    },
+    "borders/660": {
+      "bytes": 986,
+      "country": "660",
+      "level": "border",
+      "lines": 23
+    },
+    "borders/662": {
+      "bytes": 837,
+      "country": "662",
+      "level": "border",
+      "lines": 19
+    },
+    "borders/663": {
+      "bytes": 162,
+      "country": "663",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/666": {
+      "bytes": 162,
+      "country": "666",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/670": {
+      "bytes": 412,
+      "country": "670",
+      "level": "border",
+      "lines": 7
+    },
+    "borders/674": {
+      "bytes": 668,
+      "country": "674",
+      "level": "border",
+      "lines": 15
+    },
+    "borders/678": {
+      "bytes": 162,
+      "country": "678",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/682": {
+      "bytes": 5070,
+      "country": "682",
+      "level": "border",
+      "lines": 27
+    },
+    "borders/686": {
+      "bytes": 2543,
+      "country": "686",
+      "level": "border",
+      "lines": 24
+    },
+    "borders/688": {
+      "bytes": 4794,
+      "country": "688",
+      "level": "border",
+      "lines": 53
+    },
+    "borders/690": {
+      "bytes": 1531,
+      "country": "690",
+      "level": "border",
+      "lines": 41
+    },
+    "borders/694": {
+      "bytes": 713,
+      "country": "694",
+      "level": "border",
+      "lines": 5
+    },
+    "borders/702": {
+      "bytes": 380,
+      "country": "702",
+      "level": "border",
+      "lines": 6
+    },
+    "borders/703": {
+      "bytes": 1728,
+      "country": "703",
+      "level": "border",
+      "lines": 12
+    },
+    "borders/704": {
+      "bytes": 9327,
+      "country": "704",
+      "level": "border",
+      "lines": 130
+    },
+    "borders/705": {
+      "bytes": 17316,
+      "country": "705",
+      "level": "border",
+      "lines": 489
+    },
+    "borders/706": {
+      "bytes": 1386,
+      "country": "706",
+      "level": "border",
+      "lines": 21
+    },
+    "borders/710": {
+      "bytes": 6449,
+      "country": "710",
+      "level": "border",
+      "lines": 17
+    },
+    "borders/716": {
+      "bytes": 3714,
+      "country": "716",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/724": {
+      "bytes": 14697,
+      "country": "724",
+      "level": "border",
+      "lines": 127
+    },
+    "borders/728": {
+      "bytes": 1782,
+      "country": "728",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/729": {
+      "bytes": 3517,
+      "country": "729",
+      "level": "border",
+      "lines": 28
+    },
+    "borders/732": {
+      "bytes": 162,
+      "country": "732",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/740": {
+      "bytes": 1342,
+      "country": "740",
+      "level": "border",
+      "lines": 18
+    },
+    "borders/748": {
+      "bytes": 622,
+      "country": "748",
+      "level": "border",
+      "lines": 5
+    },
+    "borders/752": {
+      "bytes": 4855,
+      "country": "752",
+      "level": "border",
+      "lines": 40
+    },
+    "borders/756": {
+      "bytes": 4456,
+      "country": "756",
+      "level": "border",
+      "lines": 81
+    },
+    "borders/760": {
+      "bytes": 2701,
+      "country": "760",
+      "level": "border",
+      "lines": 26
+    },
+    "borders/762": {
+      "bytes": 1196,
+      "country": "762",
+      "level": "border",
+      "lines": 5
+    },
+    "borders/764": {
+      "bytes": 15225,
+      "country": "764",
+      "level": "border",
+      "lines": 176
+    },
+    "borders/768": {
+      "bytes": 567,
+      "country": "768",
+      "level": "border",
+      "lines": 4
+    },
+    "borders/776": {
+      "bytes": 162,
+      "country": "776",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/780": {
+      "bytes": 1125,
+      "country": "780",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/784": {
+      "bytes": 1495,
+      "country": "784",
+      "level": "border",
+      "lines": 29
+    },
+    "borders/788": {
+      "bytes": 3288,
+      "country": "788",
+      "level": "border",
+      "lines": 47
+    },
+    "borders/792": {
+      "bytes": 16456,
+      "country": "792",
+      "level": "border",
+      "lines": 196
+    },
+    "borders/795": {
+      "bytes": 1405,
+      "country": "795",
+      "level": "border",
+      "lines": 7
+    },
+    "borders/796": {
+      "bytes": 162,
+      "country": "796",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/798": {
+      "bytes": 162,
+      "country": "798",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/800": {
+      "bytes": 13385,
+      "country": "800",
+      "level": "border",
+      "lines": 280
+    },
+    "borders/804": {
+      "bytes": 11057,
+      "country": "804",
+      "level": "border",
+      "lines": 54
+    },
+    "borders/807": {
+      "bytes": 8569,
+      "country": "807",
+      "level": "border",
+      "lines": 212
+    },
+    "borders/818": {
+      "bytes": 4619,
+      "country": "818",
+      "level": "border",
+      "lines": 64
+    },
+    "borders/826": {
+      "bytes": 27134,
+      "country": "826",
+      "level": "border",
+      "lines": 549
+    },
+    "borders/831": {
+      "bytes": 162,
+      "country": "831",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/832": {
+      "bytes": 162,
+      "country": "832",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/833": {
+      "bytes": 162,
+      "country": "833",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/834": {
+      "bytes": 7868,
+      "country": "834",
+      "level": "border",
+      "lines": 60
+    },
+    "borders/840": {
+      "bytes": 16434,
+      "country": "840",
+      "level": "border",
+      "lines": 121
+    },
+    "borders/850": {
+      "bytes": 162,
+      "country": "850",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/854": {
+      "bytes": 8255,
+      "country": "854",
+      "level": "border",
+      "lines": 108
+    },
+    "borders/858": {
+      "bytes": 3824,
+      "country": "858",
+      "level": "border",
+      "lines": 37
+    },
+    "borders/860": {
+      "bytes": 2970,
+      "country": "860",
+      "level": "border",
+      "lines": 20
+    },
+    "borders/862": {
+      "bytes": 6860,
+      "country": "862",
+      "level": "border",
+      "lines": 50
+    },
+    "borders/876": {
+      "bytes": 201,
+      "country": "876",
+      "level": "border",
+      "lines": 1
+    },
+    "borders/882": {
+      "bytes": 1107,
+      "country": "882",
+      "level": "border",
+      "lines": 22
+    },
+    "borders/887": {
+      "bytes": 4114,
+      "country": "887",
+      "level": "border",
+      "lines": 45
+    },
+    "borders/894": {
+      "bytes": 4031,
+      "country": "894",
+      "level": "border",
+      "lines": 16
+    },
+    "borders/CYN": {
+      "bytes": 162,
+      "country": "CYN",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/ESB": {
+      "bytes": 162,
+      "country": "ESB",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/KAS": {
+      "bytes": 162,
+      "country": "KAS",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/KOS": {
+      "bytes": 2928,
+      "country": "KOS",
+      "level": "border",
+      "lines": 68
+    },
+    "borders/PGA": {
+      "bytes": 162,
+      "country": "PGA",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/SOL": {
+      "bytes": 162,
+      "country": "SOL",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/USG": {
+      "bytes": 162,
+      "country": "USG",
+      "level": "border",
+      "lines": 0
+    },
+    "borders/WSB": {
+      "bytes": 162,
+      "country": "WSB",
+      "level": "border",
+      "lines": 0
+    },
+    "counties/840": {
+      "bytes": 1363122,
+      "country": "840",
+      "features": 3222,
+      "level": "county",
+      "licenceFile": "LICENSE-us-census.md",
+      "source": "US Census Bureau, cb_2023_us_county_20m (2023 cartographic boundary file, 1:20,000,000), simplified",
+      "sourceFeatures": 3222
+    },
+    "countries": {
+      "bytes": 455513,
+      "features": 248,
+      "level": "country"
+    },
+    "metros/840": {
+      "bytes": 494763,
+      "country": "840",
+      "features": 935,
+      "level": "cbsa",
+      "licenceFile": "LICENSE-us-census.md",
+      "source": "US Census Bureau, cb_2023_us_cbsa_20m (2023 cartographic boundary file, 1:20,000,000) for the list of areas, each drawn from cb_2018_us_cbsa_20m where that file holds it, simplified",
+      "sourceFeatures": 935
+    },
+    "regions/004": {
+      "bytes": 24092,
+      "country": "004",
+      "features": 32,
+      "level": "state",
+      "name": "Afghanistan"
+    },
+    "regions/008": {
+      "bytes": 6270,
+      "country": "008",
+      "features": 12,
+      "level": "state",
+      "name": "Albania"
+    },
+    "regions/010": {
+      "bytes": 94193,
+      "country": "010",
+      "features": 2,
+      "level": "state",
+      "name": "Antarctica"
+    },
+    "regions/012": {
+      "bytes": 28440,
+      "country": "012",
+      "features": 48,
+      "level": "state",
+      "name": "Algeria"
+    },
+    "regions/016": {
+      "bytes": 1431,
+      "country": "016",
+      "features": 5,
+      "level": "state",
+      "name": "American Samoa"
+    },
+    "regions/020": {
+      "bytes": 2095,
+      "country": "020",
+      "features": 7,
+      "level": "state",
+      "name": "Andorra"
+    },
+    "regions/024": {
+      "bytes": 17587,
+      "country": "024",
+      "features": 18,
+      "level": "state",
+      "name": "Angola"
+    },
+    "regions/028": {
+      "bytes": 2526,
+      "country": "028",
+      "features": 8,
+      "level": "state",
+      "name": "Antigua and Barb."
+    },
+    "regions/031": {
+      "bytes": 30126,
+      "country": "031",
+      "features": 75,
+      "level": "state",
+      "name": "Azerbaijan"
+    },
+    "regions/032": {
+      "bytes": 30083,
+      "country": "032",
+      "features": 24,
+      "level": "state",
+      "name": "Argentina"
+    },
+    "regions/036": {
+      "bytes": 42722,
+      "country": "036",
+      "features": 10,
+      "level": "state",
+      "name": "Australia"
+    },
+    "regions/040": {
+      "bytes": 7007,
+      "country": "040",
+      "features": 9,
+      "level": "state",
+      "name": "Austria"
+    },
+    "regions/044": {
+      "bytes": 10532,
+      "country": "044",
+      "features": 30,
+      "level": "state",
+      "name": "Bahamas"
+    },
+    "regions/048": {
+      "bytes": 1908,
+      "country": "048",
+      "features": 5,
+      "level": "state",
+      "name": "Bahrain"
+    },
+    "regions/050": {
+      "bytes": 8891,
+      "country": "050",
+      "features": 7,
+      "level": "state",
+      "name": "Bangladesh"
+    },
+    "regions/051": {
+      "bytes": 5295,
+      "country": "051",
+      "features": 11,
+      "level": "state",
+      "name": "Armenia"
+    },
+    "regions/052": {
+      "bytes": 3038,
+      "country": "052",
+      "features": 11,
+      "level": "state",
+      "name": "Barbados"
+    },
+    "regions/056": {
+      "bytes": 6663,
+      "country": "056",
+      "features": 11,
+      "level": "state",
+      "name": "Belgium"
+    },
+    "regions/060": {
+      "bytes": 3308,
+      "country": "060",
+      "features": 11,
+      "level": "state",
+      "name": "Bermuda"
+    },
+    "regions/064": {
+      "bytes": 9108,
+      "country": "064",
+      "features": 20,
+      "level": "state",
+      "name": "Bhutan"
+    },
+    "regions/068": {
+      "bytes": 11815,
+      "country": "068",
+      "features": 9,
+      "level": "state",
+      "name": "Bolivia"
+    },
+    "regions/070": {
+      "bytes": 5285,
+      "country": "070",
+      "features": 10,
+      "level": "state",
+      "name": "Bosnia and Herz."
+    },
+    "regions/072": {
+      "bytes": 7534,
+      "country": "072",
+      "features": 15,
+      "level": "state",
+      "name": "Botswana"
+    },
+    "regions/076": {
+      "bytes": 70739,
+      "country": "076",
+      "features": 27,
+      "level": "state",
+      "name": "Brazil"
+    },
+    "regions/084": {
+      "bytes": 2781,
+      "country": "084",
+      "features": 6,
+      "level": "state",
+      "name": "Belize"
+    },
+    "regions/086": {
+      "bytes": 399,
+      "country": "086",
+      "features": 1,
+      "level": "state",
+      "name": "Br. Indian Ocean Ter."
+    },
+    "regions/090": {
+      "bytes": 6506,
+      "country": "090",
+      "features": 9,
+      "level": "state",
+      "name": "Solomon Is."
+    },
+    "regions/092": {
+      "bytes": 441,
+      "country": "092",
+      "features": 1,
+      "level": "state",
+      "name": "British Virgin Is."
+    },
+    "regions/096": {
+      "bytes": 1278,
+      "country": "096",
+      "features": 4,
+      "level": "state",
+      "name": "Brunei"
+    },
+    "regions/100": {
+      "bytes": 16192,
+      "country": "100",
+      "features": 28,
+      "level": "state",
+      "name": "Bulgaria"
+    },
+    "regions/104": {
+      "bytes": 22502,
+      "country": "104",
+      "features": 14,
+      "level": "state",
+      "name": "Myanmar"
+    },
+    "regions/108": {
+      "bytes": 6481,
+      "country": "108",
+      "features": 17,
+      "level": "state",
+      "name": "Burundi"
+    },
+    "regions/112": {
+      "bytes": 9981,
+      "country": "112",
+      "features": 7,
+      "level": "state",
+      "name": "Belarus"
+    },
+    "regions/116": {
+      "bytes": 14584,
+      "country": "116",
+      "features": 24,
+      "level": "state",
+      "name": "Cambodia"
+    },
+    "regions/120": {
+      "bytes": 9638,
+      "country": "120",
+      "features": 10,
+      "level": "state",
+      "name": "Cameroon"
+    },
+    "regions/124": {
+      "bytes": 220193,
+      "country": "124",
+      "features": 13,
+      "level": "state",
+      "name": "Canada"
+    },
+    "regions/132": {
+      "bytes": 7086,
+      "country": "132",
+      "features": 22,
+      "level": "state",
+      "name": "Cabo Verde"
+    },
+    "regions/136": {
+      "bytes": 507,
+      "country": "136",
+      "features": 1,
+      "level": "state",
+      "name": "Cayman Is."
+    },
+    "regions/140": {
+      "bytes": 14986,
+      "country": "140",
+      "features": 17,
+      "level": "state",
+      "name": "Central African Rep."
+    },
+    "regions/144": {
+      "bytes": 12286,
+      "country": "144",
+      "features": 25,
+      "level": "state",
+      "name": "Sri Lanka"
+    },
+    "regions/148": {
+      "bytes": 14755,
+      "country": "148",
+      "features": 22,
+      "level": "state",
+      "name": "Chad"
+    },
+    "regions/152": {
+      "bytes": 60894,
+      "country": "152",
+      "features": 16,
+      "level": "state",
+      "name": "Chile"
+    },
+    "regions/156": {
+      "bytes": 109988,
+      "country": "156",
+      "features": 32,
+      "level": "state",
+      "name": "China"
+    },
+    "regions/158": {
+      "bytes": 8949,
+      "country": "158",
+      "features": 21,
+      "level": "state",
+      "name": "Taiwan"
+    },
+    "regions/170": {
+      "bytes": 34221,
+      "country": "170",
+      "features": 33,
+      "level": "state",
+      "name": "Colombia"
+    },
+    "regions/174": {
+      "bytes": 1023,
+      "country": "174",
+      "features": 3,
+      "level": "state",
+      "name": "Comoros"
+    },
+    "regions/178": {
+      "bytes": 9777,
+      "country": "178",
+      "features": 12,
+      "level": "state",
+      "name": "Congo"
+    },
+    "regions/180": {
+      "bytes": 18099,
+      "country": "180",
+      "features": 11,
+      "level": "state",
+      "name": "Dem. Rep. Congo"
+    },
+    "regions/184": {
+      "bytes": 2956,
+      "country": "184",
+      "features": 11,
+      "level": "state",
+      "name": "Cook Is."
+    },
+    "regions/188": {
+      "bytes": 5293,
+      "country": "188",
+      "features": 7,
+      "level": "state",
+      "name": "Costa Rica"
+    },
+    "regions/191": {
+      "bytes": 14100,
+      "country": "191",
+      "features": 20,
+      "level": "state",
+      "name": "Croatia"
+    },
+    "regions/192": {
+      "bytes": 12981,
+      "country": "192",
+      "features": 16,
+      "level": "state",
+      "name": "Cuba"
+    },
+    "regions/196": {
+      "bytes": 2039,
+      "country": "196",
+      "features": 5,
+      "level": "state",
+      "name": "Cyprus"
+    },
+    "regions/203": {
+      "bytes": 9854,
+      "country": "203",
+      "features": 14,
+      "level": "state",
+      "name": "Czechia"
+    },
+    "regions/204": {
+      "bytes": 5103,
+      "country": "204",
+      "features": 12,
+      "level": "state",
+      "name": "Benin"
+    },
+    "regions/208": {
+      "bytes": 7442,
+      "country": "208",
+      "features": 5,
+      "level": "state",
+      "name": "Denmark"
+    },
+    "regions/212": {
+      "bytes": 2703,
+      "country": "212",
+      "features": 10,
+      "level": "state",
+      "name": "Dominica"
+    },
+    "regions/214": {
+      "bytes": 13998,
+      "country": "214",
+      "features": 32,
+      "level": "state",
+      "name": "Dominican Rep."
+    },
+    "regions/218": {
+      "bytes": 17317,
+      "country": "218",
+      "features": 24,
+      "level": "state",
+      "name": "Ecuador"
+    },
+    "regions/222": {
+      "bytes": 6278,
+      "country": "222",
+      "features": 14,
+      "level": "state",
+      "name": "El Salvador"
+    },
+    "regions/226": {
+      "bytes": 2847,
+      "country": "226",
+      "features": 7,
+      "level": "state",
+      "name": "Eq. Guinea"
+    },
+    "regions/231": {
+      "bytes": 15337,
+      "country": "231",
+      "features": 11,
+      "level": "state",
+      "name": "Ethiopia"
+    },
+    "regions/232": {
+      "bytes": 4661,
+      "country": "232",
+      "features": 6,
+      "level": "state",
+      "name": "Eritrea"
+    },
+    "regions/233": {
+      "bytes": 9357,
+      "country": "233",
+      "features": 15,
+      "level": "state",
+      "name": "Estonia"
+    },
+    "regions/234": {
+      "bytes": 1602,
+      "country": "234",
+      "features": 1,
+      "level": "state",
+      "name": "Faeroe Is."
+    },
+    "regions/238": {
+      "bytes": 4390,
+      "country": "238",
+      "features": 1,
+      "level": "state",
+      "name": "Falkland Is."
+    },
+    "regions/239": {
+      "bytes": 2016,
+      "country": "239",
+      "features": 1,
+      "level": "state",
+      "name": "S. Geo. and the Is."
+    },
+    "regions/242": {
+      "bytes": 5192,
+      "country": "242",
+      "features": 5,
+      "level": "state",
+      "name": "Fiji"
+    },
+    "regions/246": {
+      "bytes": 23436,
+      "country": "246",
+      "features": 18,
+      "level": "state",
+      "name": "Finland"
+    },
+    "regions/248": {
+      "bytes": 3291,
+      "country": "248",
+      "features": 11,
+      "level": "state",
+      "name": "Åland"
+    },
+    "regions/250": {
+      "bytes": 65848,
+      "country": "250",
+      "features": 101,
+      "level": "state",
+      "name": "France"
+    },
+    "regions/258": {
+      "bytes": 3387,
+      "country": "258",
+      "features": 5,
+      "level": "state",
+      "name": "Fr. Polynesia"
+    },
+    "regions/260": {
+      "bytes": 3743,
+      "country": "260",
+      "features": 4,
+      "level": "state",
+      "name": "Fr. S. Antarctic Lands"
+    },
+    "regions/262": {
+      "bytes": 2241,
+      "country": "262",
+      "features": 6,
+      "level": "state",
+      "name": "Djibouti"
+    },
+    "regions/266": {
+      "bytes": 7442,
+      "country": "266",
+      "features": 9,
+      "level": "state",
+      "name": "Gabon"
+    },
+    "regions/268": {
+      "bytes": 6635,
+      "country": "268",
+      "features": 12,
+      "level": "state",
+      "name": "Georgia"
+    },
+    "regions/270": {
+      "bytes": 2544,
+      "country": "270",
+      "features": 6,
+      "level": "state",
+      "name": "Gambia"
+    },
+    "regions/275": {
+      "bytes": 957,
+      "country": "275",
+      "features": 2,
+      "level": "state",
+      "name": "Palestine"
+    },
+    "regions/276": {
+      "bytes": 21696,
+      "country": "276",
+      "features": 16,
+      "level": "state",
+      "name": "Germany"
+    },
+    "regions/288": {
+      "bytes": 8670,
+      "country": "288",
+      "features": 10,
+      "level": "state",
+      "name": "Ghana"
+    },
+    "regions/292": {
+      "bytes": 267,
+      "country": "292",
+      "features": 1,
+      "level": "state",
+      "name": "Gibraltar"
+    },
+    "regions/296": {
+      "bytes": 1785,
+      "country": "296",
+      "features": 2,
+      "level": "state",
+      "name": "Kiribati"
+    },
+    "regions/300": {
+      "bytes": 18101,
+      "country": "300",
+      "features": 14,
+      "level": "state",
+      "name": "Greece"
+    },
+    "regions/304": {
+      "bytes": 66372,
+      "country": "304",
+      "features": 5,
+      "level": "state",
+      "name": "Greenland"
+    },
+    "regions/308": {
+      "bytes": 1972,
+      "country": "308",
+      "features": 7,
+      "level": "state",
+      "name": "Grenada"
+    },
+    "regions/316": {
+      "bytes": 330,
+      "country": "316",
+      "features": 1,
+      "level": "state",
+      "name": "Guam"
+    },
+    "regions/320": {
+      "bytes": 10959,
+      "country": "320",
+      "features": 22,
+      "level": "state",
+      "name": "Guatemala"
+    },
+    "regions/324": {
+      "bytes": 18632,
+      "country": "324",
+      "features": 34,
+      "level": "state",
+      "name": "Guinea"
+    },
+    "regions/328": {
+      "bytes": 7211,
+      "country": "328",
+      "features": 10,
+      "level": "state",
+      "name": "Guyana"
+    },
+    "regions/332": {
+      "bytes": 4954,
+      "country": "332",
+      "features": 10,
+      "level": "state",
+      "name": "Haiti"
+    },
+    "regions/334": {
+      "bytes": 434,
+      "country": "334",
+      "features": 1,
+      "level": "state",
+      "name": "Heard I. and McDonald Is."
+    },
+    "regions/336": {
+      "bytes": 296,
+      "country": "336",
+      "features": 1,
+      "level": "state",
+      "name": "Vatican"
+    },
+    "regions/340": {
+      "bytes": 11558,
+      "country": "340",
+      "features": 18,
+      "level": "state",
+      "name": "Honduras"
+    },
+    "regions/344": {
+      "bytes": 5718,
+      "country": "344",
+      "features": 18,
+      "level": "state",
+      "name": "Hong Kong"
+    },
+    "regions/348": {
+      "bytes": 20759,
+      "country": "348",
+      "features": 43,
+      "level": "state",
+      "name": "Hungary"
+    },
+    "regions/352": {
+      "bytes": 11852,
+      "country": "352",
+      "features": 9,
+      "level": "state",
+      "name": "Iceland"
+    },
+    "regions/356": {
+      "bytes": 67608,
+      "country": "356",
+      "features": 36,
+      "level": "state",
+      "name": "India"
+    },
+    "regions/360": {
+      "bytes": 68495,
+      "country": "360",
+      "features": 33,
+      "level": "state",
+      "name": "Indonesia"
+    },
+    "regions/364": {
+      "bytes": 29575,
+      "country": "364",
+      "features": 30,
+      "level": "state",
+      "name": "Iran"
+    },
+    "regions/368": {
+      "bytes": 12913,
+      "country": "368",
+      "features": 18,
+      "level": "state",
+      "name": "Iraq"
+    },
+    "regions/372": {
+      "bytes": 16167,
+      "country": "372",
+      "features": 26,
+      "level": "state",
+      "name": "Ireland"
+    },
+    "regions/376": {
+      "bytes": 2643,
+      "country": "376",
+      "features": 6,
+      "level": "state",
+      "name": "Israel"
+    },
+    "regions/380": {
+      "bytes": 61800,
+      "country": "380",
+      "features": 110,
+      "level": "state",
+      "name": "Italy"
+    },
+    "regions/384": {
+      "bytes": 14695,
+      "country": "384",
+      "features": 19,
+      "level": "state",
+      "name": "Côte d'Ivoire"
+    },
+    "regions/388": {
+      "bytes": 4629,
+      "country": "388",
+      "features": 14,
+      "level": "state",
+      "name": "Jamaica"
+    },
+    "regions/392": {
+      "bytes": 39959,
+      "country": "392",
+      "features": 47,
+      "level": "state",
+      "name": "Japan"
+    },
+    "regions/398": {
+      "bytes": 30375,
+      "country": "398",
+      "features": 15,
+      "level": "state",
+      "name": "Kazakhstan"
+    },
+    "regions/400": {
+      "bytes": 4847,
+      "country": "400",
+      "features": 12,
+      "level": "state",
+      "name": "Jordan"
+    },
+    "regions/404": {
+      "bytes": 8196,
+      "country": "404",
+      "features": 8,
+      "level": "state",
+      "name": "Kenya"
+    },
+    "regions/408": {
+      "bytes": 10395,
+      "country": "408",
+      "features": 11,
+      "level": "state",
+      "name": "North Korea"
+    },
+    "regions/410": {
+      "bytes": 16495,
+      "country": "410",
+      "features": 17,
+      "level": "state",
+      "name": "South Korea"
+    },
+    "regions/414": {
+      "bytes": 2559,
+      "country": "414",
+      "features": 6,
+      "level": "state",
+      "name": "Kuwait"
+    },
+    "regions/417": {
+      "bytes": 8780,
+      "country": "417",
+      "features": 8,
+      "level": "state",
+      "name": "Kyrgyzstan"
+    },
+    "regions/418": {
+      "bytes": 13031,
+      "country": "418",
+      "features": 16,
+      "level": "state",
+      "name": "Laos"
+    },
+    "regions/422": {
+      "bytes": 2779,
+      "country": "422",
+      "features": 6,
+      "level": "state",
+      "name": "Lebanon"
+    },
+    "regions/426": {
+      "bytes": 5434,
+      "country": "426",
+      "features": 10,
+      "level": "state",
+      "name": "Lesotho"
+    },
+    "regions/428": {
+      "bytes": 45105,
+      "country": "428",
+      "features": 114,
+      "level": "state",
+      "name": "Latvia"
+    },
+    "regions/430": {
+      "bytes": 7541,
+      "country": "430",
+      "features": 15,
+      "level": "state",
+      "name": "Liberia"
+    },
+    "regions/434": {
+      "bytes": 13278,
+      "country": "434",
+      "features": 22,
+      "level": "state",
+      "name": "Libya"
+    },
+    "regions/438": {
+      "bytes": 2815,
+      "country": "438",
+      "features": 11,
+      "level": "state",
+      "name": "Liechtenstein"
+    },
+    "regions/440": {
+      "bytes": 7666,
+      "country": "440",
+      "features": 10,
+      "level": "state",
+      "name": "Lithuania"
+    },
+    "regions/442": {
+      "bytes": 1283,
+      "country": "442",
+      "features": 3,
+      "level": "state",
+      "name": "Luxembourg"
+    },
+    "regions/446": {
+      "bytes": 290,
+      "country": "446",
+      "features": 1,
+      "level": "state",
+      "name": "Macao"
+    },
+    "regions/450": {
+      "bytes": 6092,
+      "country": "450",
+      "features": 6,
+      "level": "state",
+      "name": "Madagascar"
+    },
+    "regions/454": {
+      "bytes": 11933,
+      "country": "454",
+      "features": 27,
+      "level": "state",
+      "name": "Malawi"
+    },
+    "regions/458": {
+      "bytes": 13226,
+      "country": "458",
+      "features": 16,
+      "level": "state",
+      "name": "Malaysia"
+    },
+    "regions/462": {
+      "bytes": 5709,
+      "country": "462",
+      "features": 20,
+      "level": "state",
+      "name": "Maldives"
+    },
+    "regions/466": {
+      "bytes": 10087,
+      "country": "466",
+      "features": 9,
+      "level": "state",
+      "name": "Mali"
+    },
+    "regions/470": {
+      "bytes": 19693,
+      "country": "470",
+      "features": 68,
+      "level": "state",
+      "name": "Malta"
+    },
+    "regions/478": {
+      "bytes": 7885,
+      "country": "478",
+      "features": 13,
+      "level": "state",
+      "name": "Mauritania"
+    },
+    "regions/480": {
+      "bytes": 4766,
+      "country": "480",
+      "features": 15,
+      "level": "state",
+      "name": "Mauritius"
+    },
+    "regions/484": {
+      "bytes": 48593,
+      "country": "484",
+      "features": 33,
+      "level": "state",
+      "name": "Mexico"
+    },
+    "regions/492": {
+      "bytes": 307,
+      "country": "492",
+      "features": 1,
+      "level": "state",
+      "name": "Monaco"
+    },
+    "regions/496": {
+      "bytes": 24738,
+      "country": "496",
+      "features": 22,
+      "level": "state",
+      "name": "Mongolia"
+    },
+    "regions/498": {
+      "bytes": 15840,
+      "country": "498",
+      "features": 38,
+      "level": "state",
+      "name": "Moldova"
+    },
+    "regions/499": {
+      "bytes": 7176,
+      "country": "499",
+      "features": 21,
+      "level": "state",
+      "name": "Montenegro"
+    },
+    "regions/500": {
+      "bytes": 903,
+      "country": "500",
+      "features": 3,
+      "level": "state",
+      "name": "Montserrat"
+    },
+    "regions/504": {
+      "bytes": 12960,
+      "country": "504",
+      "features": 16,
+      "level": "state",
+      "name": "Morocco"
+    },
+    "regions/508": {
+      "bytes": 13462,
+      "country": "508",
+      "features": 10,
+      "level": "state",
+      "name": "Mozambique"
+    },
+    "regions/512": {
+      "bytes": 6310,
+      "country": "512",
+      "features": 11,
+      "level": "state",
+      "name": "Oman"
+    },
+    "regions/516": {
+      "bytes": 12088,
+      "country": "516",
+      "features": 13,
+      "level": "state",
+      "name": "Namibia"
+    },
+    "regions/520": {
+      "bytes": 3643,
+      "country": "520",
+      "features": 14,
+      "level": "state",
+      "name": "Nauru"
+    },
+    "regions/524": {
+      "bytes": 9654,
+      "country": "524",
+      "features": 14,
+      "level": "state",
+      "name": "Nepal"
+    },
+    "regions/528": {
+      "bytes": 8320,
+      "country": "528",
+      "features": 15,
+      "level": "state",
+      "name": "Netherlands"
+    },
+    "regions/531": {
+      "bytes": 428,
+      "country": "531",
+      "features": 1,
+      "level": "state",
+      "name": "Curaçao"
+    },
+    "regions/533": {
+      "bytes": 281,
+      "country": "533",
+      "features": 1,
+      "level": "state",
+      "name": "Aruba"
+    },
+    "regions/534": {
+      "bytes": 304,
+      "country": "534",
+      "features": 1,
+      "level": "state",
+      "name": "Sint Maarten"
+    },
+    "regions/540": {
+      "bytes": 3309,
+      "country": "540",
+      "features": 3,
+      "level": "state",
+      "name": "New Caledonia"
+    },
+    "regions/548": {
+      "bytes": 4243,
+      "country": "548",
+      "features": 6,
+      "level": "state",
+      "name": "Vanuatu"
+    },
+    "regions/554": {
+      "bytes": 23018,
+      "country": "554",
+      "features": 24,
+      "level": "state",
+      "name": "New Zealand"
+    },
+    "regions/558": {
+      "bytes": 10031,
+      "country": "558",
+      "features": 17,
+      "level": "state",
+      "name": "Nicaragua"
+    },
+    "regions/562": {
+      "bytes": 6081,
+      "country": "562",
+      "features": 8,
+      "level": "state",
+      "name": "Niger"
+    },
+    "regions/566": {
+      "bytes": 27476,
+      "country": "566",
+      "features": 37,
+      "level": "state",
+      "name": "Nigeria"
+    },
+    "regions/570": {
+      "bytes": 306,
+      "country": "570",
+      "features": 1,
+      "level": "state",
+      "name": "Niue"
+    },
+    "regions/574": {
+      "bytes": 355,
+      "country": "574",
+      "features": 1,
+      "level": "state",
+      "name": "Norfolk Island"
+    },
+    "regions/578": {
+      "bytes": 58735,
+      "country": "578",
+      "features": 21,
+      "level": "state",
+      "name": "Norway"
+    },
+    "regions/580": {
+      "bytes": 1268,
+      "country": "580",
+      "features": 4,
+      "level": "state",
+      "name": "N. Mariana Is."
+    },
+    "regions/581": {
+      "bytes": 2116,
+      "country": "581",
+      "features": 8,
+      "level": "state",
+      "name": "U.S. Minor Outlying Is."
+    },
+    "regions/583": {
+      "bytes": 1342,
+      "country": "583",
+      "features": 4,
+      "level": "state",
+      "name": "Micronesia"
+    },
+    "regions/584": {
+      "bytes": 717,
+      "country": "584",
+      "features": 2,
+      "level": "state",
+      "name": "Marshall Is."
+    },
+    "regions/585": {
+      "bytes": 4602,
+      "country": "585",
+      "features": 16,
+      "level": "state",
+      "name": "Palau"
+    },
+    "regions/586": {
+      "bytes": 13449,
+      "country": "586",
+      "features": 8,
+      "level": "state",
+      "name": "Pakistan"
+    },
+    "regions/591": {
+      "bytes": 9454,
+      "country": "591",
+      "features": 12,
+      "level": "state",
+      "name": "Panama"
+    },
+    "regions/598": {
+      "bytes": 20252,
+      "country": "598",
+      "features": 20,
+      "level": "state",
+      "name": "Papua New Guinea"
+    },
+    "regions/600": {
+      "bytes": 12867,
+      "country": "600",
+      "features": 18,
+      "level": "state",
+      "name": "Paraguay"
+    },
+    "regions/604": {
+      "bytes": 25595,
+      "country": "604",
+      "features": 25,
+      "level": "state",
+      "name": "Peru"
+    },
+    "regions/608": {
+      "bytes": 45477,
+      "country": "608",
+      "features": 83,
+      "level": "state",
+      "name": "Philippines"
+    },
+    "regions/612": {
+      "bytes": 289,
+      "country": "612",
+      "features": 1,
+      "level": "state",
+      "name": "Pitcairn Is."
+    },
+    "regions/616": {
+      "bytes": 15155,
+      "country": "616",
+      "features": 16,
+      "level": "state",
+      "name": "Poland"
+    },
+    "regions/620": {
+      "bytes": 12783,
+      "country": "620",
+      "features": 20,
+      "level": "state",
+      "name": "Portugal"
+    },
+    "regions/624": {
+      "bytes": 6084,
+      "country": "624",
+      "features": 9,
+      "level": "state",
+      "name": "Guinea-Bissau"
+    },
+    "regions/626": {
+      "bytes": 4803,
+      "country": "626",
+      "features": 13,
+      "level": "state",
+      "name": "Timor-Leste"
+    },
+    "regions/630": {
+      "bytes": 807,
+      "country": "630",
+      "features": 1,
+      "level": "state",
+      "name": "Puerto Rico"
+    },
+    "regions/634": {
+      "bytes": 3199,
+      "country": "634",
+      "features": 7,
+      "level": "state",
+      "name": "Qatar"
+    },
+    "regions/642": {
+      "bytes": 24149,
+      "country": "642",
+      "features": 42,
+      "level": "state",
+      "name": "Romania"
+    },
+    "regions/643": {
+      "bytes": 301692,
+      "country": "643",
+      "features": 86,
+      "level": "state",
+      "name": "Russia"
+    },
+    "regions/646": {
+      "bytes": 2505,
+      "country": "646",
+      "features": 5,
+      "level": "state",
+      "name": "Rwanda"
+    },
+    "regions/652": {
+      "bytes": 305,
+      "country": "652",
+      "features": 1,
+      "level": "state",
+      "name": "St-Barthélemy"
+    },
+    "regions/654": {
+      "bytes": 874,
+      "country": "654",
+      "features": 3,
+      "level": "state",
+      "name": "Saint Helena"
+    },
+    "regions/659": {
+      "bytes": 4031,
+      "country": "659",
+      "features": 14,
+      "level": "state",
+      "name": "St. Kitts and Nevis"
+    },
+    "regions/660": {
+      "bytes": 4206,
+      "country": "660",
+      "features": 15,
+      "level": "state",
+      "name": "Anguilla"
+    },
+    "regions/662": {
+      "bytes": 3384,
+      "country": "662",
+      "features": 11,
+      "level": "state",
+      "name": "Saint Lucia"
+    },
+    "regions/663": {
+      "bytes": 352,
+      "country": "663",
+      "features": 1,
+      "level": "state",
+      "name": "St-Martin"
+    },
+    "regions/666": {
+      "bytes": 803,
+      "country": "666",
+      "features": 2,
+      "level": "state",
+      "name": "St. Pierre and Miquelon"
+    },
+    "regions/670": {
+      "bytes": 1741,
+      "country": "670",
+      "features": 6,
+      "level": "state",
+      "name": "St. Vin. and Gren."
+    },
+    "regions/674": {
+      "bytes": 2585,
+      "country": "674",
+      "features": 9,
+      "level": "state",
+      "name": "San Marino"
+    },
+    "regions/678": {
+      "bytes": 557,
+      "country": "678",
+      "features": 2,
+      "level": "state",
+      "name": "São Tomé and Principe"
+    },
+    "regions/682": {
+      "bytes": 16733,
+      "country": "682",
+      "features": 13,
+      "level": "state",
+      "name": "Saudi Arabia"
+    },
+    "regions/686": {
+      "bytes": 9749,
+      "country": "686",
+      "features": 14,
+      "level": "state",
+      "name": "Senegal"
+    },
+    "regions/688": {
+      "bytes": 14730,
+      "country": "688",
+      "features": 25,
+      "level": "state",
+      "name": "Serbia"
+    },
+    "regions/690": {
+      "bytes": 7175,
+      "country": "690",
+      "features": 26,
+      "level": "state",
+      "name": "Seychelles"
+    },
+    "regions/694": {
+      "bytes": 3203,
+      "country": "694",
+      "features": 4,
+      "level": "state",
+      "name": "Sierra Leone"
+    },
+    "regions/702": {
+      "bytes": 1640,
+      "country": "702",
+      "features": 5,
+      "level": "state",
+      "name": "Singapore"
+    },
+    "regions/703": {
+      "bytes": 5741,
+      "country": "703",
+      "features": 8,
+      "level": "state",
+      "name": "Slovakia"
+    },
+    "regions/704": {
+      "bytes": 37002,
+      "country": "704",
+      "features": 63,
+      "level": "state",
+      "name": "Vietnam"
+    },
+    "regions/705": {
+      "bytes": 60919,
+      "country": "705",
+      "features": 192,
+      "level": "state",
+      "name": "Slovenia"
+    },
+    "regions/706": {
+      "bytes": 5830,
+      "country": "706",
+      "features": 13,
+      "level": "state",
+      "name": "Somalia"
+    },
+    "regions/710": {
+      "bytes": 18596,
+      "country": "710",
+      "features": 9,
+      "level": "state",
+      "name": "South Africa"
+    },
+    "regions/716": {
+      "bytes": 10154,
+      "country": "716",
+      "features": 10,
+      "level": "state",
+      "name": "Zimbabwe"
+    },
+    "regions/724": {
+      "bytes": 42732,
+      "country": "724",
+      "features": 52,
+      "level": "state",
+      "name": "Spain"
+    },
+    "regions/728": {
+      "bytes": 7736,
+      "country": "728",
+      "features": 10,
+      "level": "state",
+      "name": "S. Sudan"
+    },
+    "regions/729": {
+      "bytes": 13434,
+      "country": "729",
+      "features": 16,
+      "level": "state",
+      "name": "Sudan"
+    },
+    "regions/732": {
+      "bytes": 895,
+      "country": "732",
+      "features": 1,
+      "level": "state",
+      "name": "W. Sahara"
+    },
+    "regions/740": {
+      "bytes": 5199,
+      "country": "740",
+      "features": 10,
+      "level": "state",
+      "name": "Suriname"
+    },
+    "regions/748": {
+      "bytes": 1873,
+      "country": "748",
+      "features": 4,
+      "level": "state",
+      "name": "eSwatini"
+    },
+    "regions/752": {
+      "bytes": 25038,
+      "country": "752",
+      "features": 21,
+      "level": "state",
+      "name": "Sweden"
+    },
+    "regions/756": {
+      "bytes": 13788,
+      "country": "756",
+      "features": 26,
+      "level": "state",
+      "name": "Switzerland"
+    },
+    "regions/760": {
+      "bytes": 9360,
+      "country": "760",
+      "features": 15,
+      "level": "state",
+      "name": "Syria"
+    },
+    "regions/762": {
+      "bytes": 6144,
+      "country": "762",
+      "features": 5,
+      "level": "state",
+      "name": "Tajikistan"
+    },
+    "regions/764": {
+      "bytes": 47669,
+      "country": "764",
+      "features": 77,
+      "level": "state",
+      "name": "Thailand"
+    },
+    "regions/768": {
+      "bytes": 2869,
+      "country": "768",
+      "features": 5,
+      "level": "state",
+      "name": "Togo"
+    },
+    "regions/776": {
+      "bytes": 1606,
+      "country": "776",
+      "features": 5,
+      "level": "state",
+      "name": "Tonga"
+    },
+    "regions/780": {
+      "bytes": 5145,
+      "country": "780",
+      "features": 16,
+      "level": "state",
+      "name": "Trinidad and Tobago"
+    },
+    "regions/784": {
+      "bytes": 6354,
+      "country": "784",
+      "features": 9,
+      "level": "state",
+      "name": "United Arab Emirates"
+    },
+    "regions/788": {
+      "bytes": 12630,
+      "country": "788",
+      "features": 23,
+      "level": "state",
+      "name": "Tunisia"
+    },
+    "regions/792": {
+      "bytes": 47968,
+      "country": "792",
+      "features": 81,
+      "level": "state",
+      "name": "Turkey"
+    },
+    "regions/795": {
+      "bytes": 7556,
+      "country": "795",
+      "features": 5,
+      "level": "state",
+      "name": "Turkmenistan"
+    },
+    "regions/796": {
+      "bytes": 2023,
+      "country": "796",
+      "features": 6,
+      "level": "state",
+      "name": "Turks and Caicos Is."
+    },
+    "regions/798": {
+      "bytes": 284,
+      "country": "798",
+      "features": 1,
+      "level": "state",
+      "name": "Tuvalu"
+    },
+    "regions/800": {
+      "bytes": 40370,
+      "country": "800",
+      "features": 111,
+      "level": "state",
+      "name": "Uganda"
+    },
+    "regions/804": {
+      "bytes": 32497,
+      "country": "804",
+      "features": 25,
+      "level": "state",
+      "name": "Ukraine"
+    },
+    "regions/807": {
+      "bytes": 28269,
+      "country": "807",
+      "features": 84,
+      "level": "state",
+      "name": "North Macedonia"
+    },
+    "regions/818": {
+      "bytes": 17227,
+      "country": "818",
+      "features": 27,
+      "level": "state",
+      "name": "Egypt"
+    },
+    "regions/826": {
+      "bytes": 101186,
+      "country": "826",
+      "features": 232,
+      "level": "state",
+      "name": "United Kingdom"
+    },
+    "regions/831": {
+      "bytes": 257,
+      "country": "831",
+      "features": 1,
+      "level": "state",
+      "name": "Guernsey"
+    },
+    "regions/832": {
+      "bytes": 294,
+      "country": "832",
+      "features": 1,
+      "level": "state",
+      "name": "Jersey"
+    },
+    "regions/833": {
+      "bytes": 385,
+      "country": "833",
+      "features": 1,
+      "level": "state",
+      "name": "Isle of Man"
+    },
+    "regions/834": {
+      "bytes": 23232,
+      "country": "834",
+      "features": 30,
+      "level": "state",
+      "name": "Tanzania"
+    },
+    "regions/840": {
+      "bytes": 134667,
+      "country": "840",
+      "features": 51,
+      "level": "state",
+      "name": "United States of America"
+    },
+    "regions/850": {
+      "bytes": 856,
+      "country": "850",
+      "features": 3,
+      "level": "state",
+      "name": "U.S. Virgin Is."
+    },
+    "regions/854": {
+      "bytes": 24048,
+      "country": "854",
+      "features": 45,
+      "level": "state",
+      "name": "Burkina Faso"
+    },
+    "regions/858": {
+      "bytes": 11365,
+      "country": "858",
+      "features": 19,
+      "level": "state",
+      "name": "Uruguay"
+    },
+    "regions/860": {
+      "bytes": 11984,
+      "country": "860",
+      "features": 14,
+      "level": "state",
+      "name": "Uzbekistan"
+    },
+    "regions/862": {
+      "bytes": 24234,
+      "country": "862",
+      "features": 26,
+      "level": "state",
+      "name": "Venezuela"
+    },
+    "regions/876": {
+      "bytes": 1000,
+      "country": "876",
+      "features": 3,
+      "level": "state",
+      "name": "Wallis and Futuna Is."
+    },
+    "regions/882": {
+      "bytes": 3726,
+      "country": "882",
+      "features": 11,
+      "level": "state",
+      "name": "Samoa"
+    },
+    "regions/887": {
+      "bytes": 13253,
+      "country": "887",
+      "features": 21,
+      "level": "state",
+      "name": "Yemen"
+    },
+    "regions/894": {
+      "bytes": 12370,
+      "country": "894",
+      "features": 10,
+      "level": "state",
+      "name": "Zambia"
+    },
+    "regions/CYN": {
+      "bytes": 644,
+      "country": "CYN",
+      "features": 1,
+      "level": "state",
+      "name": "N. Cyprus"
+    },
+    "regions/ESB": {
+      "bytes": 423,
+      "country": "ESB",
+      "features": 1,
+      "level": "state",
+      "name": "Dhekelia"
+    },
+    "regions/KAS": {
+      "bytes": 280,
+      "country": "KAS",
+      "features": 1,
+      "level": "state",
+      "name": "Siachen Glacier"
+    },
+    "regions/KOS": {
+      "bytes": 10401,
+      "country": "KOS",
+      "features": 30,
+      "level": "state",
+      "name": "Kosovo"
+    },
+    "regions/PGA": {
+      "bytes": 321,
+      "country": "PGA",
+      "features": 1,
+      "level": "state",
+      "name": "Spratly Is."
+    },
+    "regions/SOL": {
+      "bytes": 832,
+      "country": "SOL",
+      "features": 1,
+      "level": "state",
+      "name": "Somaliland"
+    },
+    "regions/USG": {
+      "bytes": 422,
+      "country": "USG",
+      "features": 1,
+      "level": "state",
+      "name": "USNB Guantanamo Bay"
+    },
+    "regions/WSB": {
+      "bytes": 387,
+      "country": "WSB",
+      "features": 1,
+      "level": "state",
+      "name": "Akrotiri"
+    }
+  },
+  "licence": "Public domain",
+  "licenceFile": "LICENSE-natural-earth.md",
+  "source": "Natural Earth 1:10m Cultural Vectors (admin 0 countries, admin 1 states and provinces), simplified",
+  "tolerance": {
+    "border": {
+      "country": 0.05,
+      "state": 0.03
+    },
+    "cbsa": 0.01,
+    "country": 0.1,
+    "county": 0.01,
+    "state": 0.03
+  }
+}

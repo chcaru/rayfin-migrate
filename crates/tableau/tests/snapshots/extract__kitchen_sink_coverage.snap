@@ -1,0 +1,140 @@
+---
+source: crates/tableau/tests/extract.rs
+expression: extraction.coverage
+---
+{
+  "elements": {
+    "total": 348,
+    "consumed": 337,
+    "generic": 14,
+    "ignored": 11,
+    "unhandled": 0
+  },
+  "attributes": {
+    "total": 673,
+    "consumed": 668,
+    "generic": 33,
+    "ignored": 5,
+    "unhandled": 0
+  },
+  "ignored": [
+    {
+      "rule": "workbook/windows/window/viewpoint",
+      "reason": "view state of the authoring window: highlight toolbar fields, mark selection, map tools (its zoom is read: see the window extractor)",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "rule": "workbook/windows/window/viewpoints",
+      "reason": "view state of each sheet in a dashboard window: highlight toolbar fields, map tools (its zoom is read: see the window extractor)",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "rule": "workbook/windows/window/active",
+      "reason": "the zone that had focus when the workbook was saved",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "rule": "workbook/thumbnails",
+      "reason": "rendered thumbnail images of sheets",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "rule": "workbook/document-format-change-manifest",
+      "reason": "list of document features the file uses, for version compatibility checks",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "rule": "*/repository-location",
+      "reason": "server publishing location (site, path, revision)",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "rule": "*/datasource/layout",
+      "reason": "data pane display options (sorting and grouping of the field list)",
+      "occurrences": 1,
+      "elements": 1
+    }
+  ],
+  "genericElements": [
+    {
+      "path": "workbook/dashboards/dashboard/zones/zone/flipboard/story-points/story-point/capturedDeltas",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "path": "workbook/datasources/datasource/connection/metadata-records/metadata-record/attributes",
+      "occurrences": 1,
+      "elements": 2
+    },
+    {
+      "path": "workbook/datasources/datasource/connection/metadata-records/metadata-record/collation",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "path": "workbook/worksheets/worksheet/table/annotations/annotation/point",
+      "occurrences": 1,
+      "elements": 5
+    },
+    {
+      "path": "workbook/worksheets/worksheet/table/forecast-specification",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "path": "workbook/worksheets/worksheet/table/panes/pane/dropline",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "path": "workbook/worksheets/worksheet/table/panes/pane/mark-sizing",
+      "occurrences": 1,
+      "elements": 1
+    },
+    {
+      "path": "workbook/worksheets/worksheet/table/panes/pane/trend-line",
+      "occurrences": 1,
+      "elements": 1
+    }
+  ],
+  "unhandledElements": [],
+  "unhandledAttributes": [],
+  "ignoredAttributes": [
+    {
+      "path": "workbook/datasources/datasource/connection/named-connections/named-connection/connection",
+      "attribute": "authentication",
+      "reason": "authentication method of a live connection",
+      "occurrences": 1
+    },
+    {
+      "path": "workbook/datasources/datasource/connection/named-connections/named-connection/connection",
+      "attribute": "odbc-native-protocol",
+      "reason": "driver protocol flag",
+      "occurrences": 1
+    },
+    {
+      "path": "workbook/datasources/datasource/connection/named-connections/named-connection/connection",
+      "attribute": "one-time-sql",
+      "reason": "session initial SQL for the driver",
+      "occurrences": 1
+    },
+    {
+      "path": "workbook/datasources/datasource/connection/named-connections/named-connection/connection",
+      "attribute": "username",
+      "reason": "credential; never extracted",
+      "occurrences": 1
+    },
+    {
+      "path": "workbook/windows",
+      "attribute": "source-height",
+      "reason": "height of the authoring window",
+      "occurrences": 1
+    }
+  ]
+}

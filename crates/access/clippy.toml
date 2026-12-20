@@ -1,0 +1,37 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-types = [
+    "std::string::String",
+    "std::vec::Vec",
+    "std::collections::BTreeMap",
+    "std::collections::BTreeSet",
+    "std::collections::HashMap",
+    "std::boxed::Box",
+    "rfm_ir::coverage::GenericPath",
+    "rfm_ir::coverage::IgnoredAttribute",
+    "rfm_ir::coverage::IgnoredPath",
+    "rfm_ir::coverage::UnhandledAttribute",
+    "rfm_ir::coverage::UnhandledElement",
+]
+
+disallowed-methods = [
+    "rfm_ir::Diagnostic::new",
+    "rfm_ir::Diagnostic::warning",
+    "rfm_ir::Diagnostic::error",
+    "rfm_ir::Diagnostic::info",
+    "rfm_ir::Diagnostic::with_location",
+    "rfm_ir::Diagnostic::with_node",
+    "rfm_ir::DocumentPath::new",
+    "rfm_ir::NodeId::new",
+    "rfm_ir::NodeId::root",
+    "rfm_ir::NodeId::child",
+    "rfm_ir::NodeId::parse",
+    "rfm_ir::SourceLocation::whole_document",
+    "rfm_ir::SourceLocation::with_document",
+    "rfm_ir::DiagnosticCode::new",
+    { path = "std::convert::TryFrom::try_from", reason = "R18: construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "std::str::FromStr::from_str", reason = "R18: construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "core::convert::TryInto::try_into", reason = "R18: use charged construction for shared text types" },
+    { path = "str::parse", reason = "R18: parse document text as integers at the sealed boundary" },
+]

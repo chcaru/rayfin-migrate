@@ -1,0 +1,7 @@
+/.github/ @chcaru
+
+# The contributor of a source is added here for its crate and its page when its first pull
+# request lands, so that a later change to either asks for their review
+# (docs/sources/README.md, "Ownership"):
+#   /crates/<source>/           @<handle>
+#   /docs/sources/<source>.md   @<handle>

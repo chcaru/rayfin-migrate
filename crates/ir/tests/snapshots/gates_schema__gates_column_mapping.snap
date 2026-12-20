@@ -1,0 +1,194 @@
+---
+source: crates/ir/tests/gates_schema.rs
+expression: "json_schema::<ColumnMapping>()"
+---
+{
+  "$defs": {
+    "BooleanEncoding": {
+      "description": "How a candidate may encode a boolean.",
+      "oneOf": [
+        {
+          "const": "zeroOne",
+          "description": "The integers 0 and 1 (or the reals 0.0 and 1.0).",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "The text `true` or `false`, in any ASCII case.",
+          "type": "string"
+        }
+      ]
+    },
+    "ColumnRule": {
+      "additionalProperties": false,
+      "description": "How one oracle column is compared.",
+      "properties": {
+        "absoluteTolerance": {
+          "description": "Absolute tolerance, for real columns.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "blankAsZero": {
+          "description": "Read a missing value as zero on both sides, for integer and real columns. Off by\ndefault: a blank and a zero are different values. The report counts the cells read so.",
+          "type": "boolean"
+        },
+        "booleanEncoding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BooleanEncoding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the candidate may encode a boolean column besides `true` and `false`."
+        },
+        "candidate": {
+          "description": "The candidate column it corresponds to. Exactly one of `candidate` and `ignore` is set.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compareAs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ValueType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Compare as this type instead of the oracle column's type."
+        },
+        "ignore": {
+          "description": "Why the oracle column is left out of the comparison. Exactly one of `candidate` and\n`ignore` is set.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "oracle": {
+          "description": "The oracle column: its field identifier, or its field name when Tableau reports no\nidentifier.",
+          "type": "string"
+        },
+        "relativeTolerance": {
+          "description": "Relative tolerance, for real columns.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "whenAbsent": {
+          "description": "Why Tableau's summary data may lack this oracle column. Where it has the column the rule\napplies as usual; where it does not, the rule's candidate column is left out of the\ncomparison with this reason instead of failing the mapping. Unset, a missing oracle\ncolumn fails the gate.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "oracle"
+      ],
+      "type": "object"
+    },
+    "IgnoredCandidate": {
+      "additionalProperties": false,
+      "description": "A candidate column left out of the comparison.",
+      "properties": {
+        "column": {
+          "description": "The candidate column.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it is left out.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ValueType": {
+      "description": "The type of a column, as declared by a candidate or forced by a mapping.",
+      "oneOf": [
+        {
+          "const": "text",
+          "description": "Text, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "integer",
+          "description": "Integers, compared exactly.",
+          "type": "string"
+        },
+        {
+          "const": "real",
+          "description": "Real numbers, compared within a tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "boolean",
+          "description": "Booleans.",
+          "type": "string"
+        },
+        {
+          "const": "date",
+          "description": "Calendar dates.",
+          "type": "string"
+        },
+        {
+          "const": "dateTime",
+          "description": "Dates with a wall-clock time.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The column correspondence of one worksheet: which oracle column is which candidate column.\n\nEvery oracle column needs exactly one rule, and every candidate column must be mapped or\nlisted in `ignoreCandidate`; anything else fails the gate. The query planner produces this\nfrom the workbook, where Tableau's field identifiers are the column-instance names.\n\n```json\n{\n  \"columns\": [\n    { \"oracle\": \"[none:Kind:nk]\", \"candidate\": \"Kind\" },\n    { \"oracle\": \"[sum:Amount:qk]\", \"candidate\": \"Amount\", \"absoluteTolerance\": 0.005 },\n    { \"oracle\": \"[Measure Names]\", \"ignore\": \"rendered as the column headers\" }\n  ]\n}\n```",
+  "properties": {
+    "absoluteTolerance": {
+      "description": "Absolute tolerance for every real column without its own; default\n[`DEFAULT_ABSOLUTE_TOLERANCE`].",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "columns": {
+      "description": "One rule per oracle column.",
+      "items": {
+        "$ref": "#/$defs/ColumnRule"
+      },
+      "type": "array"
+    },
+    "ignoreCandidate": {
+      "description": "Candidate columns deliberately left out of the comparison.",
+      "items": {
+        "$ref": "#/$defs/IgnoredCandidate"
+      },
+      "type": "array"
+    },
+    "relativeTolerance": {
+      "description": "Relative tolerance for every real column without its own; default\n[`DEFAULT_RELATIVE_TOLERANCE`].",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "columns"
+  ],
+  "title": "ColumnMapping",
+  "type": "object"
+}

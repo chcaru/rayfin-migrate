@@ -1,0 +1,512 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the extractor tests. Every name and value is invented. -->
+<workbook locale='en_US' original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <SheetIdentifierTracking />
+  </document-format-change-manifest>
+  <repository-location id='Sink' path='/t/site/workbooks' revision='1.0' site='site' />
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <color-palette custom='true' name='Sink Palette' type='regular'>
+      <color>#112233</color>
+      <color>#445566</color>
+    </color-palette>
+  </preferences>
+  <style>
+    <style-rule element='worksheet'>
+      <format attr='font-family' value='Arial' />
+    </style-rule>
+  </style>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Top N' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <range granularity='5' max='50' min='5' />
+      </column>
+      <column caption='Metric' datatype='string' name='[Parameter 2]' param-domain-type='list' role='measure' type='nominal' value='&quot;Sales&quot;'>
+        <calculation class='tableau' formula='&quot;Sales&quot;' />
+        <aliases>
+          <alias key='&quot;Sales&quot;' value='Revenue' />
+        </aliases>
+        <members>
+          <member value='&quot;Sales&quot;' />
+          <member alias='Units sold' value='&quot;Units&quot;' />
+        </members>
+      </column>
+      <column caption='Anything' datatype='real' default-format='p0%' name='[Parameter 3]' param-domain-type='any' role='measure' type='quantitative' value='0.5'>
+        <calculation class='tableau' formula='0.5' />
+      </column>
+    </datasource>
+    <datasource caption='Orders' inline='true' name='federated.sink' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='db.example' name='sqlserver.one'>
+            <connection authentication='sspi' class='sqlserver' dbname='Shop' odbc-native-protocol='' one-time-sql='' server='db.example' username='' />
+          </named-connection>
+        </named-connections>
+        <relation join='left' type='join'>
+          <clause type='join'>
+            <expression op='='>
+              <expression op='[Orders].[Region]' />
+              <expression op='[People].[Region]' />
+            </expression>
+          </clause>
+          <relation connection='sqlserver.one' name='Orders' table='[dbo].[Orders]' type='table' />
+          <relation name='Union' type='union'>
+            <relation connection='sqlserver.one' name='People' table='[dbo].[People]' type='table' />
+            <relation connection='sqlserver.one' name='Custom' type='text'>SELECT 1 AS x</relation>
+          </relation>
+        </relation>
+        <cols>
+          <map key='[Region]' value='[Orders].[Region]' />
+        </cols>
+        <metadata-records>
+          <metadata-record class='column'>
+            <remote-name>Region</remote-name>
+            <remote-type>130</remote-type>
+            <local-name>[Region]</local-name>
+            <parent-name>[Orders]</parent-name>
+            <remote-alias>Region</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <collation flag='1' name='LEN_RUS_S2' />
+            <attributes>
+              <attribute datatype='string' name='DebugRemoteType'>&quot;SQL_WVARCHAR&quot;</attribute>
+            </attributes>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' semantic-role='[State].[Name]' type='nominal'>
+        <aliases>
+          <alias key='&quot;E&quot;' value='East' />
+        </aliases>
+      </column>
+      <column aggregation='Sum' datatype='real' default-format='c&quot;$&quot;#,##0' name='[Sales]' role='measure' type='quantitative' />
+      <column datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column datatype='string' hidden='true' name='[Secret]' role='dimension' type='nominal' />
+      <column caption='Profit Ratio' datatype='real' name='[Calculation_1]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Sales]) / [Parameters].[Parameter 1]' />
+      </column>
+      <column caption='Region (group)' datatype='string' name='[Region (group)]' role='dimension' type='nominal'>
+        <calculation class='categorical-bin' column='[Region]' new-bin='true'>
+          <bin default-name='false' value='&quot;Coast&quot;'>
+            <value>&quot;E&quot;</value>
+            <value>&quot;W&quot;</value>
+          </bin>
+        </calculation>
+      </column>
+      <column caption='Sales (bin)' datatype='integer' name='[Sales (bin)]' role='dimension' type='ordinal'>
+        <calculation class='bin' decimals='0' formula='[Sales]' peg='0' size='100' />
+      </column>
+      <group caption='Top Regions' name='[Top Regions]' name-style='unqualified' user:ui-builder='filter-group'>
+        <groupfilter count='3' end='top' function='end' units='records' user:ui-marker='end' user:ui-top-by-field='true'>
+          <groupfilter direction='DESC' expression='SUM([Sales])' function='order' user:ui-marker='order'>
+            <groupfilter function='level-members' level='[Region]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </groupfilter>
+        </groupfilter>
+      </group>
+      <group caption='Action (Region)' hidden='true' name='[Action (Region)]' name-style='unqualified' user:auto-column='sheet_link'>
+        <groupfilter function='crossjoin'>
+          <groupfilter function='level-members' level='[Region]' />
+          <groupfilter function='level-members' level='[Order Date]' />
+        </groupfilter>
+      </group>
+      <drill-paths>
+        <drill-path name='Geo'>
+          <field>[Region]</field>
+          <field>[Secret]</field>
+        </drill-path>
+      </drill-paths>
+      <folders-common>
+        <folder name='Measures'>
+          <folder-item name='[Sales]' type='field' />
+        </folder>
+      </folders-common>
+      <filter class='categorical' column='[Region]'>
+        <groupfilter function='member' level='[Region]' member='&quot;E&quot;' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />
+      </filter>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/sink.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+        </connection>
+        <filter class='quantitative' column='[Sales]' included-values='in-range'>
+          <min>0</min>
+        </filter>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Orders' id='Orders_1'>
+            <properties context=''>
+              <relation connection='sqlserver.one' name='Orders' table='[dbo].[Orders]' type='table' />
+            </properties>
+          </object>
+          <object caption='People' id='People_2'>
+            <properties context=''>
+              <relation connection='sqlserver.one' name='People' table='[dbo].[People]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Region]' />
+              <expression op='[Region (People)]' />
+            </expression>
+            <first-end-point object-id='Orders_1' />
+            <second-end-point object-id='People_2' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sales Map'>
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold='true' fontsize='14'>Sales for </run>
+            <run>&lt;[Parameters].[Parameter 2]&gt;</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <table>
+        <view>
+          <datasources>
+            <datasource name='Parameters' />
+            <datasource caption='Orders' name='federated.sink' />
+          </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Top N' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+              <calculation class='tableau' formula='10' />
+              <range granularity='5' max='50' min='5' />
+            </column>
+            <column caption='Metric' datatype='string' name='[Parameter 2]' param-domain-type='list' role='measure' type='nominal' value='&quot;Sales&quot;'>
+              <calculation class='tableau' formula='&quot;Sales&quot;' />
+            </column>
+          </datasource-dependencies>
+          <datasource-dependencies datasource='federated.sink'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column caption='Profit Ratio' datatype='real' name='[Calculation_1]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='SUM([Sales]) / [Parameters].[Parameter 1]' />
+            </column>
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Calculation_1]' derivation='User' name='[usr:Calculation_1:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Sales]' derivation='Sum' name='[pcto:sum:Sales:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-field='[federated.sink].[tmn:Order Date:ok]' ordering-type='Field' type='PctTotal'>
+                <order field='[federated.sink].[tmn:Order Date:ok]' />
+              </table-calc>
+            </column-instance>
+            <column-instance column='[Sales]' derivation='Sum' name='[cum:sum:Sales:qk]' pivot='key' type='quantitative'>
+              <table-calc aggregation='Sum' ordering-type='Rows' type='CumTotal' />
+            </column-instance>
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.sink].[none:Region:nk]' context='true'>
+            <groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>
+              <groupfilter function='member' level='[none:Region:nk]' member='&quot;E&quot;' />
+              <groupfilter function='member' level='[none:Region:nk]' member='&quot;W&quot;' />
+            </groupfilter>
+          </filter>
+          <filter class='quantitative' column='[federated.sink].[sum:Sales:qk]' included-values='in-range'>
+            <min>10</min>
+            <max>1000</max>
+          </filter>
+          <filter class='relative-date' column='[federated.sink].[tmn:Order Date:ok]' first-period='-2' include-future='true' include-null='false' last-period='0' period-type='month' />
+          <slices>
+            <column>[federated.sink].[none:Region:nk]</column>
+            <column>[federated.sink].[sum:Sales:qk]</column>
+            <column>[federated.sink].[tmn:Order Date:ok]</column>
+          </slices>
+          <computed-sort column='[federated.sink].[none:Region:nk]' direction='DESC' using='[federated.sink].[sum:Sales:qk]' />
+          <manual-sort column='[federated.sink].[tmn:Order Date:ok]' direction='ASC'>
+            <dictionary>
+              <bucket>&quot;B&quot;</bucket>
+              <bucket>&quot;A&quot;</bucket>
+            </dictionary>
+          </manual-sort>
+          <shelf-sorts>
+            <shelf-sort-v2 dimension-to-sort='[federated.sink].[none:Region:nk]' direction='DESC' is-on-innermost-dimension='true' measure-to-sort-by='[federated.sink].[sum:Sales:qk]' shelf='rows' />
+          </shelf-sorts>
+          <aggregation value='true' />
+          <mapsources>
+            <mapsource name='Tableau' />
+          </mapsources>
+        </view>
+        <style>
+          <style-rule element='cell'>
+            <format attr='text-align' value='center' />
+          </style-rule>
+        </style>
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Bar' />
+            <encodings>
+              <color column='[federated.sink].[none:Region:nk]' />
+              <size column='[federated.sink].[sum:Sales:qk]' />
+              <text column='[federated.sink].[usr:Calculation_1:qk]' />
+              <tooltip column='[federated.sink].[pcto:sum:Sales:qk]' />
+              <lod column='[federated.sink].[cum:sum:Sales:qk]' />
+            </encodings>
+            <customized-tooltip>
+              <formatted-text>
+                <run fontcolor='#333333'>Sales: </run>
+                <run bold='true'>&lt;[federated.sink].[sum:Sales:qk]&gt;</run>
+              </formatted-text>
+            </customized-tooltip>
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-labels-show' value='true' />
+              </style-rule>
+            </style>
+          </pane>
+          <pane id='1' selection-relaxation-option='selection-relaxation-allow' y-axis-name='[federated.sink].[sum:Sales:qk]'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Line' />
+            <mark-sizing mark-sizing-setting='marks-scaling-off' />
+            <customized-label>
+              <formatted-text>
+                <run>&lt;[federated.sink].[sum:Sales:qk]&gt;</run>
+              </formatted-text>
+            </customized-label>
+            <reference-line axis-column='[federated.sink].[sum:Sales:qk]' enable-instant-analytics='true' formula='average' id='refline0' label-type='automatic' scope='per-table' tooltip-type='automatic' value-column='[federated.sink].[sum:Sales:qk]' z-order='1' />
+            <reference-line axis-column='[federated.sink].[sum:Sales:qk]' enable-instant-analytics='false' formula='constant' id='refline1' label-type='value' scope='per-pane' tooltip-type='none' value='500' value-column='[federated.sink].[sum:Sales:qk]' z-order='2' />
+            <dropline drop-when='always' haslabel='true' x-axis='true' y-axis='false' />
+            <trend-line enable-confidence-bands='false' exclude-color='false' fit='linear' />
+          </pane>
+        </panes>
+        <annotations>
+          <annotation class='mark' id='0' mark-position='3' pullback='20' text-width='120'>
+            <body x='10' y='-20' />
+            <formatted-text>
+              <run bold='true'>Peak</run>
+            </formatted-text>
+            <point>
+              <visual-coordinate class='axis'>
+                <tuple-reference>
+                  <tuple>
+                    <value>&quot;E&quot;</value>
+                  </tuple>
+                </tuple-reference>
+              </visual-coordinate>
+            </point>
+          </annotation>
+        </annotations>
+        <forecast-specification enabled='true' model-type='auto' range-type='by' />
+        <rows>([federated.sink].[none:Region:nk] / [federated.sink].[tmn:Order Date:ok])</rows>
+        <cols>([federated.sink].[sum:Sales:qk] + [federated.sink].[usr:Calculation_1:qk])</cols>
+        <show-full-range>
+          <column>[federated.sink].[tmn:Order Date:ok]</column>
+        </show-full-range>
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000001}' />
+    </worksheet>
+    <worksheet name='Detail'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.sink' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sink'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.sink].[Action (Region)]'>
+            <groupfilter function='level-members' level='[none:Region:nk]' user:ui-action-filter='[Action1]' user:ui-enumeration='all' user:ui-marker='enumerate' />
+          </filter>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.sink].[none:Region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000002}' />
+    </worksheet>
+  </worksheets>
+  <mapsources>
+    <mapsource name='Tableau' />
+  </mapsources>
+  <dashboards>
+    <dashboard name='Overview'>
+      <style />
+      <size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='2' param='vert' type-v2='layout-flow' w='98400' x='800' y='1000'>
+            <zone h='10000' id='3' type-v2='text' w='98400' x='800' y='1000'>
+              <formatted-text>
+                <run fontsize='20'>Overview</run>
+              </formatted-text>
+            </zone>
+            <zone h='60000' id='4' name='Sales Map' w='98400' x='800' y='11000'>
+              <zone-style>
+                <format attr='border-style' value='none' />
+              </zone-style>
+            </zone>
+            <zone h='28000' id='5' name='Detail' w='98400' x='800' y='71000' />
+          </zone>
+        </zone>
+        <zone h='8000' id='6' mode='checkdropdown' name='Sales Map' param='[federated.sink].[none:Region:nk]' type-v2='filter' values='relevant' w='20000' x='70000' y='2000' is-fixed='true' />
+        <zone h='8000' id='7' mode='slider' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='20000' x='50000' y='2000' />
+        <zone h='5000' id='8' is-scaled='true' param='Image/logo.png' type-v2='bitmap' w='5000' x='0' y='0' />
+        <zone h='5000' id='9' type-v2='dashboard-object' w='10000' x='10000' y='0'>
+          <button action='tabdoc:goto-sheet window-id=&quot;{00000000-0000-0000-0000-0000000000a2}&quot;' button-type='text'>
+            <button-visual-state>
+              <caption>Go to detail</caption>
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='5000' hidden-by-user='true' id='10' type-v2='color' name='Sales Map' param='[federated.sink].[none:Region:nk]' w='10000' x='20000' y='0' />
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='11' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='50000' id='12' name='Sales Map' w='100000' x='0' y='0' />
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000003}' />
+    </dashboard>
+    <dashboard name='Story' type='storyboard'>
+      <style />
+      <size maxheight='964' maxwidth='1016' minheight='964' minwidth='1016' sizing-mode='fixed' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='2' param='vert' type-v2='layout-flow' w='98000' x='1000' y='1000'>
+            <zone h='8000' id='3' paired-zone-id='4' type-v2='flipboard-nav' w='98000' x='1000' y='1000' />
+            <zone h='90000' id='4' paired-zone-id='3' type-v2='flipboard' w='98000' x='1000' y='9000'>
+              <flipboard active-id='1' nav-type='caption' show-nav-arrows='true'>
+                <story-points>
+                  <story-point caption='First point' captured-sheet='Overview' id='1' />
+                  <story-point captured-sheet='Sales Map' id='2'>
+                    <capturedDeltas>
+                      <worksheet name='Sales Map' />
+                    </capturedDeltas>
+                  </story-point>
+                </story-points>
+              </flipboard>
+            </zone>
+          </zone>
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000004}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' name='Sales Map'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='right'>
+          <strip size='160'>
+            <card mode='checkdropdown' param='[federated.sink].[none:Region:nk]' show-null-ctrls='false' type='filter' />
+            <card param='[federated.sink].[none:Region:nk]&#10;[federated.sink].[tmn:Order Date:ok]' pane-specification-id='0' type='color' />
+            <card param='[Parameters].[Parameter 1]' type='parameter' />
+          </strip>
+        </edge>
+      </cards>
+      <viewpoint>
+        <zoom type='entire-view' />
+      </viewpoint>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a1}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Detail'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a2}' />
+    </window>
+    <window class='dashboard' maximized='true' name='Overview'>
+      <viewpoints>
+        <viewpoint name='Sales Map' />
+      </viewpoints>
+      <active id='4' />
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a3}' />
+    </window>
+    <window class='dashboard' name='Story' tab-color='#17927d'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a4}' />
+    </window>
+  </windows>
+  <actions>
+    <action caption='Filter detail' name='[Action1]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales Map' />
+      <command command='tsc:tsl-filter'>
+        <param name='special-fields' value='all' />
+        <param name='target' value='Detail' />
+      </command>
+    </action>
+    <action caption='Highlight' name='[Action2]'>
+      <activation type='on-hover' />
+      <source dashboard='Overview' type='sheet' />
+      <command command='tsc:brush'>
+        <param name='field-captions' value='Region' />
+        <param name='target' value='Overview' />
+      </command>
+    </action>
+    <action caption='Search' name='[Action3]'>
+      <activation type='on-menu' />
+      <source datasource='federated.sink' type='datasource' />
+      <link caption='Search' delimiter=',' escape='\' expression='https://example.com/q=&lt;Region&gt;' include-null='true' multi-select='true' url-escape='true' />
+    </action>
+    <edit-parameter-action caption='Set parameter' name='[Action4]'>
+      <activation type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales Map'>
+        <exclude-sheet name='Detail' />
+      </source>
+      <agg-type type='attr' />
+      <clear-option type='do-nothing' value='b:false' />
+      <params>
+        <param name='source-field' value='[federated.sink].[none:Region:nk]' />
+        <param name='target-parameter' value='[Parameters].[Parameter 2]' />
+      </params>
+    </edit-parameter-action>
+    <edit-group-action caption='Set set' name='[Action5]'>
+      <activation type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales Map' />
+      <add-or-remove-marks value='assign' />
+      <params>
+        <param name='selection-clear-set-option' value='exclude-all' />
+        <param name='target-group' value='[federated.sink].[Top Regions]' />
+      </params>
+    </edit-group-action>
+    <action caption='Go to detail' name='[Action6]'>
+      <activation type='on-select' />
+      <source dashboard='Overview' type='sheet' worksheet='Sales Map' />
+      <command command='tsc:goto-sheet'>
+        <param name='target' value='Detail' />
+      </command>
+    </action>
+  </actions>
+  <thumbnails>
+    <thumbnail height='192' name='Sales Map' width='192'>AAAA</thumbnail>
+  </thumbnails>
+</workbook>

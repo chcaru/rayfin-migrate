@@ -1,0 +1,247 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook authored for the layout planner tests. Every name and value is invented. -->
+<workbook locale='en_US' original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='18.1'>
+      <aliases enabled='yes' />
+      <column caption='Top N' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <range granularity='1' max='20' min='1' />
+      </column>
+    </datasource>
+    <datasource caption='Orders' inline='true' name='federated.syn' version='18.1'>
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Map'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.syn' />
+          </datasources>
+          <datasource-dependencies datasource='federated.syn'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.syn].[none:Region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000001}' />
+    </worksheet>
+    <worksheet name='Detail'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='federated.syn' />
+          </datasources>
+          <datasource-dependencies datasource='federated.syn'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.syn].[none:Region:nk]</rows>
+        <cols />
+      </table>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000002}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Nested'>
+      <style />
+      <size maxheight='801' maxwidth='1001' minheight='801' minwidth='1001' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' param='horz' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone fixed-size='200' h='50000' id='3' is-fixed='true' name='Map' w='20000' x='0' y='0' />
+            <zone h='50000' id='4' param='vert' type-v2='layout-flow' w='80000' x='20000' y='0'>
+              <zone h='25000' id='5' name='Detail' show-title='false' w='80000' x='20000' y='0' />
+              <zone h='25000' id='6' type-v2='text' w='80000' x='20000' y='25000'>
+                <formatted-text>
+                  <run>Notes</run>
+                </formatted-text>
+              </zone>
+            </zone>
+          </zone>
+          <zone h='50000' id='7' type-v2='empty' w='100000' x='0' y='50000'>
+            <zone-style>
+              <format attr='margin' value='4' />
+              <format attr='padding' value='6' />
+              <format attr='border-style' value='solid' />
+              <format attr='border-width' value='2' />
+              <format attr='border-color' value='#112233' />
+              <format attr='background-color' value='#f0f0f0' />
+            </zone-style>
+          </zone>
+        </zone>
+        <zone h='20000' id='8' type-v2='text' w='30000' x='10000' y='10000'>
+          <formatted-text>
+            <run>Over</run>
+          </formatted-text>
+        </zone>
+        <zone h='10000' hidden-by-user='true' id='9' type-v2='empty' w='10000' x='50000' y='60000' />
+        <zone h='5000' id='10' type-v2='dashboard-object' w='10000' x='80000' y='0'>
+          <button button-type='text'>
+            <toggle-action>tabdoc:toggle-button-visibility zone-ids=[9]</toggle-action>
+            <button-visual-state>
+              <caption>Show</caption>
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='30000' id='11' param='vert' type-v2='layout-flow' w='20000' x='60000' y='0'>
+          <zone h='6000' id='12' mode='dropdown' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='filter' w='20000' x='60000' y='0'>
+            <zone-style>
+              <format attr='margin' value='4' />
+            </zone-style>
+          </zone>
+          <zone h='6000' id='13' mode='checkdropdown' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='filter' w='20000' x='60000' y='6000'>
+            <zone-style>
+              <format attr='margin' value='4' />
+            </zone-style>
+          </zone>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone'>
+          <size maxheight='700' minheight='700' sizing-mode='vscroll' />
+          <zones>
+            <zone h='100000' id='21' type-v2='layout-basic' w='100000' x='0' y='0'>
+              <zone h='50000' id='22' name='Map' w='100000' x='0' y='0' />
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000003}' />
+    </dashboard>
+    <dashboard name='Kinds'>
+      <style />
+      <size maxheight='1000' maxwidth='1000' minheight='1000' minwidth='1000' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' name='Detail' w='100000' x='0' y='0' />
+        </zone>
+        <zone h='10000' id='11' type-v2='text' w='10000' x='0' y='0'>
+          <formatted-text>
+            <run>Text</run>
+          </formatted-text>
+        </zone>
+        <zone h='10000' id='12' type-v2='title' w='10000' x='10000' y='0' />
+        <zone h='10000' id='13' is-scaled='true' param='Image/logo.png' type-v2='bitmap' w='10000' x='20000' y='0' />
+        <zone h='10000' id='14' type-v2='web' url='https://example.com/' w='10000' x='30000' y='0' />
+        <zone h='10000' id='15' type-v2='empty' w='10000' x='40000' y='0' />
+        <zone h='10000' id='16' mode='dropdown' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='filter' w='10000' x='50000' y='0' />
+        <zone h='10000' id='17' mode='slider' param='[Parameters].[Parameter 1]' type-v2='paramctrl' w='10000' x='60000' y='0' />
+        <zone h='10000' id='18' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='color' w='10000' x='70000' y='0' />
+        <zone h='10000' id='19' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='size' w='10000' x='80000' y='0' />
+        <zone h='10000' id='20' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='shape' w='10000' x='90000' y='0' />
+        <zone h='10000' id='21' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='map' w='10000' x='0' y='10000' />
+        <zone h='10000' id='22' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='highlighter' w='10000' x='10000' y='10000' />
+        <zone h='10000' id='23' type-v2='dashboard-object' w='10000' x='20000' y='10000'>
+          <button action='tabdoc:goto-sheet window-id=&quot;{00000000-0000-0000-0000-0000000000a1}&quot;' button-type='text'>
+            <button-visual-state>
+              <caption>Go</caption>
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='10000' id='24' type-v2='dashboard-object' w='10000' x='30000' y='10000'>
+          <button action='tabdoc:export-pdf' button-type='text'>
+            <button-visual-state>
+              <caption>Save</caption>
+            </button-visual-state>
+          </button>
+        </zone>
+        <zone h='10000' id='25' type-v2='extension' w='10000' x='40000' y='10000' />
+        <zone h='10000' id='26' type-v2='mystery' w='10000' x='50000' y='10000' />
+        <zone h='10000' id='27' name='Ghost' w='10000' x='60000' y='10000' />
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000004}' />
+    </dashboard>
+    <dashboard name='Auto'>
+      <style />
+      <size sizing-mode='automatic' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' param='horz' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone fixed-size='150' h='50000' id='3' is-fixed='true' name='Map' w='20000' x='0' y='0'>
+              <zone-style>
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+            <zone h='50000' id='4' type-v2='empty' w='30000' x='20000' y='0' />
+            <zone h='50000' id='5' name='Detail' w='50000' x='50000' y='0' />
+          </zone>
+          <zone h='50000' id='6' param='vert' type-v2='layout-flow' w='100000' x='0' y='50000'>
+            <zone h='10000' id='7' mode='slider' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='filter' w='100000' x='0' y='50000' />
+            <zone h='4000' id='8' mode='checkdropdown' name='Map' param='[federated.syn].[none:Region:nk]' type-v2='filter' w='100000' x='0' y='60000'>
+              <zone-style>
+                <format attr='margin' value='4' />
+              </zone-style>
+            </zone>
+          </zone>
+        </zone>
+        <zone h='20000' id='9' type-v2='text' w='20000' x='50000' y='50000'>
+          <formatted-text>
+            <run>Float</run>
+          </formatted-text>
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000005}' />
+    </dashboard>
+    <dashboard name='Ranged'>
+      <style />
+      <size maxheight='900' maxwidth='1200' minheight='600' minwidth='800' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='2' name='Map' w='100000' x='0' y='0' />
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000006}' />
+    </dashboard>
+    <dashboard name='Story' type='storyboard'>
+      <style />
+      <size maxheight='964' maxwidth='1016' minheight='964' minwidth='1016' sizing-mode='fixed' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='98000' id='2' param='vert' type-v2='layout-flow' w='98000' x='1000' y='1000'>
+            <zone h='8000' id='3' paired-zone-id='4' type-v2='flipboard-nav' w='98000' x='1000' y='1000' />
+            <zone h='90000' id='4' paired-zone-id='3' type-v2='flipboard' w='98000' x='1000' y='9000'>
+              <flipboard active-id='1' nav-type='caption' show-nav-arrows='true'>
+                <story-points>
+                  <story-point caption='First point' captured-sheet='Nested' id='1' />
+                </story-points>
+              </flipboard>
+            </zone>
+          </zone>
+        </zone>
+      </zones>
+      <simple-id uuid='{00000000-0000-0000-0000-000000000007}' />
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' hidden='true' name='Map'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a1}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Detail'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a2}' />
+    </window>
+    <window class='dashboard' name='Nested'>
+      <simple-id uuid='{00000000-0000-0000-0000-0000000000a3}' />
+    </window>
+  </windows>
+</workbook>

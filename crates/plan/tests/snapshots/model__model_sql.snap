@@ -1,0 +1,29 @@
+---
+source: crates/plan/tests/model.rs
+expression: sql(&plan)
+---
+-- sales_0a1b_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(`product` AS STRING) AS `product`,
+    CAST(`zone` AS STRING) AS `zone`,
+    CAST(CASE WHEN (`kind` IS NULL) THEN FALSE ELSE (NOT (`kind` IN ('Alpha'))) END AS BOOLEAN) AS `kind_in_set`,
+    CAST(CASE WHEN CASE WHEN (`kind` IS NULL) THEN FALSE ELSE (NOT (`kind` IN ('Alpha'))) END THEN 'in' ELSE 'out' END AS STRING) AS `kind_label`,
+    CAST(CASE WHEN (`product` IS NULL) THEN FALSE ELSE (`product` IN ('Ink\'s', 'Pen')) END AS BOOLEAN) AS `product_flag`,
+    CAST(TRUE AS BOOLEAN) AS `true_constant`,
+    CAST((FALSE = TRUE) AS BOOLEAN) AS `zone_flag`,
+    CAST(`kind` AS STRING) AS `kind`
+FROM `sales_0a1b`
+-- staff_2c3d_model
+SELECT
+    CAST(`manager` AS STRING) AS `manager`,
+    CAST(`zone` AS STRING) AS `zone`
+FROM `staff_2c3d`
+-- head_1_model
+SELECT
+    CAST(`note` AS STRING) AS `note`
+FROM `head_1`
+-- line_1_model
+SELECT
+    CAST(`qty` AS DOUBLE) AS `qty`
+FROM `line_1`

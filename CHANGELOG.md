@@ -1,0 +1,1594 @@
+# Changelog
+
+Entries dated before this repository's first commit describe merges in a private tree, whose
+history is not published.
+
+What each merge to `main` changes for someone who runs the tool, newest first. Read the entry
+before you rerun a workbook: it says which results can move and why. Numbers are measured on
+public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
+and [reading a result](docs/user/reading-results.md) explains the terms.
+
+## 2026-12-19: grand totals, layer copies, panes at their own grain, header padding, Measure Names controls, selection rules, actions counted by worksheet, map layers, pinned captures
+
+What can move when you rerun a workbook, and why. The checks were run on the tree as merged. A
+census of 300 public workbooks before and after, a rerun of 135 captured public workbooks
+against Tableau, and the eight samples end to end were run on its last commit before the Access
+database changes, which have entries of their own, were joined. Where a change was run against
+Tableau on live data, the bullet gives the result.
+
+**More worksheets convert: 3,725 of 6,190 (3,355 before): 373 gained in 80 workbooks, 3 lost
+in 2.** The gains by former blocker follow; a worksheet with more than one former blocker counts
+under each. Of the 3 lost, two are bars now refused by `tableCalcSort`: their sort, saved in the
+older form, is read now, and it orders the table calculation's addressing alphabetically, which
+is not planned yet. These are the two bars whose queries the service rejected (known limits of
+2026-12-18). The third is the dual axis that repeats a table calculation, refused as
+`layerCopies` (a known wrong result, below). Workbooks with every worksheet planned rise from 35
+to 41 (6 gained, none lost). Workbooks wholly migrated as planned, where every worksheet a viewer
+can reach plans and the app is complete, rise from 19 to 27. Complete apps, where every sheet on
+every dashboard is drawn with no placeholder and no named omission even if a worksheet's query
+does not plan, go from 49 to 53.
+
+**Why complete apps rise by only 4.** Part-way through this change the count reached 63. Ten
+apps then stopped counting as complete, because what they leave out is now named. Six have
+actions that did nothing before: the actions' targets or sources have no planned query. In a
+browser, a click on one of them redrew only the chart clicked. Four drew a treemap, word clouds
+or packed bubbles as one pile of marks at the pane's centre, and are now placeholders with a
+reason (`layout`, below). Seen in a browser beside Tableau's views before the refusal, none
+looked right: a treemap was an empty pane with its labels printed over each other, each word
+cloud one unreadable blot, packed bubbles one dot about 10 px across, and packed bubbles on a
+grid the same dot in every cell, so every cell looked alike.
+
+**Placeholders in the census apps** (workbooks, and worksheets or zones, that carry each kind):
+
+| Placeholder | Before | Now |
+|---|---:|---:|
+| `actions` | 136 / 992 | 176 / 1,258 |
+| `channel` | 95 / 214 | 10 / 15 |
+| `filterControl` | 99 / 430 | 93 / 407 |
+| `filterControlDomain` | 38 / 193 | 36 / 190 |
+| `legend` | 75 / 249 | 71 / 228 |
+| `mark` | 68 / 157 | 58 / 134 |
+| `measureValues` | 69 / 250 | 52 / 169 |
+| `referenceLine` | 36 / 79 | 15 / 34 |
+| `sheet` | 95 / 224 | 88 / 203 |
+| `totals` | 29 / 125 | 29 / 103 |
+| `scheme` | 1 / 2 | 1 / 1 |
+| `layout` | none | 25 / 54 |
+
+`dashboardObject` (66 / 301), `parameterControl` (8 / 22), `image` (5 / 22) and `shelves`
+(3 / 4) are unchanged. `actions` now counts worksheets with an action left out, and names more
+(dashboard actions, below). `channel` falls because generated coordinates are now typed as
+numbers (maps, below). `layout` is new (refused at plan, below). 26 legends fall to it (known
+limits).
+
+**Census counts are an upper bound where a blocker depends on the data.** A census plans offline,
+with no statistics of the data. A check that needs them, such as `caseVariants` (text that
+differs only in case), runs only when you run with data. A worksheet the census counts as
+planned can still be blocked in your run.
+
+- **Layers that list their marks more than once** (`layerCopies`, 190 worksheets in
+  49 workbooks). Layers at one grain are listed once in each arrangement the captures
+  establish. Layers that repeat an axis across grains are merged in one result. Run live on
+  33 captured workbooks, 147 newly planned worksheets: 124 pass the values gate, 20 fail it,
+  1 is refused at run for tied sort values, as intended, and 2 are not evaluable (held at run
+  for text values that differ only in case, which only the staged copy shows). Of the 20, 18
+  are a gap in the gate on two copies of one workbook (known limits) and 2 lacked padded rows
+  that the header padding below now adds. Every one of the 135 worksheets with a deliberate
+  violation fails under it.
+- **A FIXED value read inside another level-of-detail body** (`nestedLod`, 64 worksheets in
+  15 workbooks). Rule L10 keeps the inner FIXED value at its own grain, so the outer body
+  aggregates the rows' own values. Run live, 10 newly planned worksheets in 6 workbooks pass;
+  under the deliberate violation 9 of them, in 5 workbooks, fail. An aggregate that depends on
+  the number of rows, over values that read only FIXED values, is refused as
+  `fixedGrainAggregate`.
+- **An aggregate in a FIXED body over nested FIXED values** (rule L6w). It is taken once per
+  combination, as Tableau takes it. Five worksheets in three census workbooks plan with it and
+  pass the values gate in all nine captured runs (one worksheet in five filter states, four in
+  the saved state); under the deliberate violation 7 of the 9 fail. Four of the five are among
+  the `nestedLod` gains above; the fifth planned before and is a known wrong result (below).
+- **Table calculations under a view sort, and over a domain Tableau completes**
+  (`domainCompletion`, 37 worksheets in 13 workbooks; `tableCalcSort`, 19 in 5;
+  `tableCalcTextOrder:calculation`, 5 in 1). The addressing follows the view's supported sorts.
+  A table calculation that depends on positions, over dimensions whose domain Tableau
+  completes, now plans, with a check in the query (below). Five rank worksheets pass in all
+  10 captured states. Over panes at different grains it still blocks as `domainCompletion`.
+- **Measure Values on one layer of several** (`measureValues`, 28 worksheets in 6 workbooks).
+  Measure Values drawn on one layer, beside other layers at a shared grain, now plans.
+  `measureNames` was among the blockers of 30 newly planned worksheets in 7 workbooks.
+- **Panes at their own grain** (`paneGrains`, 23 worksheets in 12 workbooks). On a shelf that
+  concatenates two fields (`a + b`), each pane leaves out the dimensions of the axes it does not
+  draw, as Tableau does, and the other panes' rows carry a blank for them. A computed dimension
+  that reads no column of the model is admitted over panes at different grains. Proven live on
+  two worksheets that each show one of two concatenated axes per dashboard state: both pass in
+  UTC and in Los Angeles time; the deliberate violation fails both with no row matched.
+  A sort measure that only some panes draw is left blank on the other panes' rows only where
+  each pane reads a column the other does not; otherwise the view blocks as `paneGrains`. Where
+  a finer pane adds a dimension the concatenation leaves out, the sort stays refused. Measure
+  Names or Measure Values over such a concatenation still blocks.
+- **A top-N filter ranked by a measure that reads a parameter** (`topNFilter:by`, 10 worksheets
+  in 8 workbooks). The ranking reads the parameter at the state's value, as Tableau ranks.
+- **Smaller gains.** `PREVIOUS_VALUE` in its running form, for a number with a non-null
+  increment (1 worksheet). An `EXCLUDE` value inside an aggregate, by rule L-X (1 worksheet):
+  `AVG`, `MIN`, `MAX` or `ATTR` of `EXCLUDE` values, literals and parameters, and `SUM` or `AVG`
+  of a product or quotient with one. `SUM` of an `EXCLUDE` expression alone stays refused.
+
+**Refused at plan, where a result was wrong or not established.**
+- **A dual axis that repeats a table calculation** (`layerCopies`). In one captured view
+  Tableau lists each of 271 marks once per layer (542 rows); in another view of the same
+  arrangement over an aggregate it lists each mark once. Which decides is not established, so
+  the table calculation case blocks; the aggregate case plans as before.
+- **A layer named by a member of Measure Values, drawn alike** (`measureValuesMemberNamed`).
+  Tableau merged such a layer's rows onto the member's in one captured line, and kept them
+  apart in four other captured worksheets whose layers are drawn unlike. The alike arrangement
+  blocks; the others plan.
+- **A position calculation over a domain that a constant dimension hid** (`domainCompletion`).
+  Five worksheets the new sort rules would have planned stay refused: they passed live only
+  because their data holds every combination.
+- **A default sort set on another version of the field** (`tableCalcSort`). Along a table
+  calculation's addressing, a date part whose plain field has a default sort, in a view that
+  sets no sort, is refused rather than ordered in natural order.
+- **A manual sort in the older form along a table calculation's addressing** blocks as a manual
+  sort does. A descending data source order there blocks as `tableCalcSort`.
+- **A treemap, packed bubbles or a word cloud** (`layout`). The app drew every mark at the
+  pane's centre. The sheet is now a placeholder and counts as not ready; its query still runs
+  and the values gate still judges it. In the census this holds back 54 worksheets in
+  25 workbooks. In the rerun below, 24 such worksheets count as not ready: 20 were right before,
+  and the values gate still passes those 20. A heat map keeps its drawing; a map is not affected.
+- **A refused `PERCENTILE` is named `PERCENTILE`**, not `MEDIAN`, in the level-of-detail
+  refusals of rules L9 and L10.
+
+**Held at run, where the data decides.** A worksheet held at run is counted as blocked at run,
+never as right or wrong. On live data its sheet shows a query error and does not give the
+guard's reason; showing the reason there is planned. On `drill`'s dashboard the newly planned
+worksheet is held at run and shows such an error, where a worksheet that does not plan now
+says "This view is not migrated yet" (below).
+- **`domainCompletionNeeded`**: the query checks that its result already holds every
+  combination of the completed dimensions' members. Where it does not, Tableau would add empty
+  marks that shift the positions, so the query refuses.
+- **`areaPaddingNeeded`**: a line or area over a discrete header that the query does not pad
+  (another marks card, measures on both shelves or neither, or a calculation the padding is
+  not planned beside) is checked to be dense along the header. In the census, 4 worksheets
+  carry this check and 9 are padded (next section).
+
+**Results known to be wrong in the previous merge.** The entry of 2026-12-18 listed five wrong
+results in three workbooks and one sample worksheet predicted wrong. Three more were found
+since. In all, 9 worksheets in 6 workbooks:
+- **A nested FIXED value compared with its own inner value** (1 worksheet): fixed. The query
+  reads the layer's column instead of summing again. On the deployed model 13 of
+  49 partitions had lost their member. Live, all 10 groups pass; the deliberate violation
+  matches 6 of 10.
+- **A dual axis repeating a rank** (1 worksheet, same workbook): refused by name (above). In the
+  rerun below, of that workbook's other ready worksheets, 66 are right, 7 are held at run, and
+  1, newly planned, is a dual axis listed once where Tableau lists it once per layer (known
+  limits).
+- **Two continuous dates side by side, each with its own marks card** (2 worksheets): planned
+  with each pane at its own grain, and proven live (above).
+- **A class from percentile thresholds over a FIXED quotient** (1 worksheet): refused by rule
+  L10, then planned by rule L6w, which takes the percentile once per combination. Live, it
+  passes in five filter states; under the deliberate violation 3 of the 5 fail.
+- **A date part beside a measure on one shelf, in a sample** (1 worksheet): planned with each
+  pane at its own grain. Not judged: its views are published only inside a story.
+- **A line and an area over one discrete header, split by a colour** (2 worksheets, found since
+  2026-12-18): fixed. Tableau lists every pairing of a header member with a colour member, data
+  or not (62 and 200 rows, against the app's 57 and 186). The query now pads along the inner
+  header. Live, 4 of 4 padded worksheets pass, these two among them; the unpadded violation
+  fails all 4.
+- **A line over two discrete headers with a colour and a detail** (1 worksheet, found since):
+  predicted wrong from its capture, which lists 312 rows, 36 of them with no value; the query
+  listed 276. Its query now checks that the data is dense along the header
+  (`areaPaddingNeeded`), and those 36 empty rows say it is not, so in its saved state it is
+  refused at run. No run against Tableau has included it yet.
+
+**Grand totals and reference lines.**
+- **Grand totals are drawn.** A sheet with grand totals drew none and carried a `totals`
+  omission. It now sends its totals' queries with its own and draws their rows after the
+  chart's, labelled as Tableau labels them, with tooltips. In the census, 31 worksheets in
+  7 workbooks send queries for 33 totals. The omission is lifted on 25 of them; 6 keep it for a
+  part not drawn (subtotals on 4, a grand total column on 2). A row total on a nested row shelf
+  draws one row. Totals left out for other reasons stay left out by name.
+- **How totals are judged.** G4a compares each total with Tableau's total cells, row for row,
+  within half a unit of the last digit shown. Only evidence taken with
+  `oracle evidence --total-cells` holds those cells; older evidence judges no total. A table
+  that draws part of its rows is judged on the rows in view. In fixture mode a total's query is
+  answered with Tableau's cells, so the check proves count, place and the number shown, not the
+  model's own value. On the 4 captured workbooks: 28 checks, 23 judged, 20 right. 3 fail where
+  Tableau's totals are right in value: the gate read the rows in the order of Tableau's summary
+  data, where quarters run descending though both Tableau and the app draw them ascending, and
+  the app drew one or two totals of rows out of view. Both are fixed in the next merge. 5 are
+  not judged: 2 row totals sit below a last row out of view, in Tableau and in the app; on 2 the
+  evidence holds no mark text; and 1 total cell reads `#####` in Tableau. 3 workbooks with
+  5 totals on 3 sheets have no capture. Run live, so that the model computes its own totals,
+  the same 28 checks on the same 4 workbooks give the same verdicts, worksheet by worksheet:
+  23 judged, 20 right, the same 3 failing and 5 not judged. Every judged total the model
+  computes has Tableau's value.
+- **Reference lines at a parameter.** A line at a number or date parameter (or its average,
+  least, greatest or median) is drawn at the parameter's value. A sum of a parameter, and a
+  string or boolean parameter, still block. The gate judges such a line at the saved value and
+  compares a date as an instant: on the captured workbooks, 21 positions in 7 workbooks and the
+  values of 8 date references move from fail to pass, and none moves to fail. A parameter that
+  opens on a field's value, or whose saved value is outside its domain, is not judged at its
+  saved value. A line at a median is drawn, the mean of the two middle values for an even
+  count. A line on the axis a dual axis shares is drawn once per pane, not once per measure.
+
+**What changes on screen.**
+- **Sheets that were placeholders are drawn**: Measure Names on Size and Measure Values on
+  Detail or Size (17 worksheets in 10 workbooks); Measure Values as a line with Measure Names
+  on Path (with Measure Names also on Colour it still blocks); polygons not on a map. A polygon
+  is never offset by the marks before it, and a size on it is reported, not dropped silently;
+  a path on a polygon still blocks. In the census 14 sheets of 6 workbooks with nothing on a
+  shelf are now drawn, as Tableau draws them, with no mark.
+- **A pie on a shelf of discrete headers is drawn in each cell** at the cell's size (34 worksheets
+  in 17 workbooks). It was drawn across every cell, so the wedges covered each other.
+- **A measure on Detail splits no mark.** A line whose measure on Detail varied was drawn as
+  one-point paths, with no line.
+- **Nested headers draw only the pairs the data holds**, except a line or area and a chart
+  with an independent axis on the other shelf. Row field labels sit above their band; nested
+  column labels are joined by " / " in a 20 px strip.
+- **Header widths and row heights.** A row header band takes the width the worksheet stores
+  (374 captured zones); with none, 80 px, widening for long labels up to 160. A scrolling table
+  keeps the workbook's row height.
+- **Sorts in the older form are read**: 186 sorts in 64 workbooks, 120 on a drawn header in 49.
+  An unknown sort class is reported (`TWB0101`). A data source order keeps its direction
+  (33 descending on drawn headers).
+- **Ties follow where the sort was set.** Of 16 captured headers with a tie, 11 sorted from the
+  toolbar order equal values descending by member; 5 sorted in the dialog order them ascending,
+  ignoring accents.
+- **Other header orders.** A manual order places the members it does not list where the
+  workbook says (10 lists in the census). A header sorted by its own value is in natural order,
+  in its direction. A header sorted by an aggregate the rows do not give gets that value per
+  member; where it cannot, the plan says why (`PLN0507`). Aliased text read through the older
+  Excel connector is ordered by its aliases (13 worksheets in 6 workbooks).
+- **A whole number member of a real field**, which Tableau writes with a decimal point, now
+  matches its alias, filter or highlight (4 worksheets in 3 workbooks alias one; 53 in
+  9 name one in a filter or highlight).
+- **Fit and size.** A dashboard's per-sheet fit saved in the older zone form is read: 28 sheets
+  in 16 workbooks stop scrolling. Circles of one size beside a discrete axis, outside a
+  scatter, take a share of their band (93 layers in 83 worksheets of 42 workbooks). A sheet
+  with no axis and a continuous field on Size is drawn as squares.
+- **Labels.** Marks are labelled by the workbook's marks-to-label mode (line ends, a range);
+  modes the plan cannot reproduce label every mark and are reported (`VIS0703`). A range over a
+  grid with no measure on an axis takes the measure on Label (2 worksheets in 2 workbooks). An
+  automatic percent axis is labelled in percent (at most 81 worksheets in 23 workbooks).
+- **Legends and colours.** A categorical legend's swatches take the marks' opacity
+  (111 worksheets in 48 workbooks). A continuous legend's ends take the automatic number format.
+  A legend over several colour fields names its first field. A legend zone on a worksheet with
+  no colour field draws nothing. A colour stored under a key that differs only by case is used.
+- **Titles** take the workbook's and the theme's size, weight, font and colour.
+- **A date axis with the author's tick spacing** no longer stops the chart from drawing.
+- **A worksheet whose query is not written sends no request.** Its sheet says "This view is not
+  migrated yet". Before, 236 of 300 apps (2,173 worksheets) sent a request that could only
+  fail. On live data G4a and G4b report such a sheet as not evaluable, `notPlanned`.
+
+**Dashboard actions and filters.**
+- **Selections follow Tableau's rules across a dashboard.** A selection clears the other
+  sources of the same filter action, and releases another action's filter on a target where
+  the two share a field. An action on all fields whose sources show different fields sets one
+  filter per shape (rule A6). 21 such actions in 7 workbooks stay unserved (`sourcesDiffer`):
+  20 have a target that saved no filter for a source's shape, and 1 has a source that shows no
+  field the action filters on. A click on a chart that holds no selection does nothing. A
+  highlight from another source of the same action replaces the earlier one, and a source that
+  is also a target stays lit. An action on all fields filters a target on the date part its
+  source shows (rule A5).
+- **An action's exclude list keeps names** with a space at either end, a comma or a
+  backslash.
+- **Actions left out are counted by worksheet, and more are named.** The census's `actions`
+  placeholder count is the number of worksheets that carry at least one action left out, not
+  the number of actions: 1,258 worksheets in 176 workbooks (992 in 136 before). The census apps
+  wire 773 actions (664 before). An action left out has an `ASM0406` reason. Against the
+  earlier census, 173 worksheets no longer carry an action left out and 439 newly carry one.
+  What moved:
+  - **239 worksheets carry actions that did nothing before and were counted as working.** They
+    are now named: `filterTargetUnplanned` (143 worksheets: no target has a planned query),
+    `filterSourceUnplanned` (75: the source has no planned query) and `parameterUnread` (21:
+    nothing drawn reads the parameter). They lie in 77 workbooks, 30 of which had no action
+    left out before.
+  - **151 worksheets in 82 workbooks have an action whose source is a placeholder**, now named
+    `sourceNotDrawn`. Where a click source cannot be drawn, the dashboard shows a labelled box in
+    its place that names what is missing and lists the actions left out. There is nothing to
+    click, so the action never runs and the sheets it would filter stay unfiltered.
+  - **4 worksheets in 4 workbooks lose a click source** that is now refused for layout (10
+    actions in 9 workbooks are no longer wired). Those charts drew every mark on one point, so a
+    click could only select the top mark and set the same filter wherever the user clicked. They
+    lose that click and the wrong filter it set.
+  - **17 actions in 13 workbooks are newly wired**, because their source or target now plans.
+    17 worksheets in 10 workbooks lose their action left out. 10 worksheets in 4 workbooks,
+    targets of those actions, gain one where the action cannot be served there
+    (`unservedAction`).
+  - **185 worksheets in 34 workbooks no longer carry an action left out.** 108 had a highlight
+    with no drawn target: a highlight's own source is now one of its targets. 64 had an action
+    on a date part or a truncation, now served by rule A5. 11 had a highlight left out because
+    its source had no planned query. 2 had other reasons. 18 of the 185 carry an action left out
+    again at this merge, for a reason named above or below. 34 other worksheets gain one.
+  - `parameterDuplicate` names a parameter action kept once beside a twin that sets the same
+    parameter from the same marks. It counts as left out though the app does what Tableau's two
+    actions do (known limits). `filterTargetNotDrawn` names a recorded action that no drawn
+    sheet reads; the census has none. An action that runs from the tooltip menu is named
+    `activationMenu` (9 actions in 7 workbooks, 22 omissions).
+- **Measure Names controls are wired.** A filter control on Measure Names now changes the
+  measures the worksheet queries and draws. 14 drawings are wired; 10 worksheets change their
+  own query text. A state that ticks no measure shows nothing and sends no request. The
+  control lists its measures by code point, as 47 more captured lists show; only a label with
+  a character beyond U+FFFF is refused for its order. A data source with no logical tables
+  lists its count member, as every one of 18 captured lists does. A control the planner
+  cannot serve in every state stays unwired and is named `domainMember:<reason>` (`driven`,
+  `layout`, `shared`, `bound`, `arm`, `order`, `unlistedOrder`, `labelCollation`,
+  `textSource`, `objectModel`). Its worksheet is not blocked.
+- **Filter controls.** Member ranges are drop-downs or check lists as the workbook says. Lists
+  and sliders show search where the workbook does. A control over a date part writes its members
+  as the headers do. A default title names the aggregation. A multi-select list on (All) ticks
+  every member, so one can be unticked directly. A drawn control that is not wired says why
+  (`ASM0408`, with a reason by key, such as `noFilter`, `sheetUnplanned`, `controlNotMatched`
+  or `stage:<stage>`).
+
+**Data.**
+- **Shared subexpressions are written once.** A measure body binds a subexpression read more
+  than once as a variable, only where it cannot raise an error. 898 query texts change, in
+  640 worksheet queries of 79 workbooks; no plan changes. The largest query falls from
+  1,278,197 to 29,509 bytes; queries over 100 KB fall from 18 to 8.
+- **A fiscal year set on one field** makes only that field's year, quarter and week parts
+  undecided, not every date in the data source (5 worksheets in 2 workbooks change blockers
+  only; not judged).
+- **A just-created model that cannot read its tables yet** (`0xC14700DF`) is recreated, up to
+  3 times, before waiting.
+- **Staged tables are confirmed by their Delta log** (G0), not by the catalog listing, which
+  lagged by minutes (observed). A copy refused by G0 names the missing table.
+- **Query pacing per endpoint.** The tool keeps its own window for each endpoint, 110 a minute by
+  default (`RFM_EXECUTE_QUERIES_PER_MINUTE`, `RFM_EXECUTE_DAX_QUERIES_PER_MINUTE`), under the
+  documented limit of 120 a minute per user
+  ([Execute Queries](https://learn.microsoft.com/en-us/rest/api/power-bi/datasets/execute-queries),
+  [Execute Dax Queries](https://learn.microsoft.com/en-us/rest/api/power-bi/datasets/execute-dax-queries)).
+  A run can be given a share of each window with `RFM_QUOTA_LANE`, a name for this machine's
+  share. Without it, a rate is a ceiling on all of the identity's sends, as before.
+- **A request the combiner refuses in the saved state** is split, one per worksheet.
+
+**Runs, captures and reports.**
+- **A stale clock is judged, not held.** A worksheet that reads the clock is also planned one
+  day earlier, since Tableau can serve a view computed then. A pass at the capture's time is a
+  pass. A fail whose plan differs a day earlier is run again at that reading: a pass there is a
+  pass, named `clockMatchedEarlier`; where it cannot be run it is not evaluable, `clockStale`.
+  Captures load each view with `:refresh=yes` (`--no-refresh` turns it off).
+- **A live page that did not settle is read again, never judged.** The wait counts from the
+  last progress: 30 s, or 150 s while the endpoint answers, at most 300 s. The run records the
+  CPU load.
+- **The live-data check judges rows by the values gate's rules.** Where the values gate holds
+  a worksheet unjudged for a reason in Tableau's data, the check says `referenceUndecided`.
+  Visits that differ only by floating-point noise are the same data (5 worksheets in
+  2 workbooks were not evaluable).
+- **Labels and legends are judged as Tableau draws them.** A label shown with an empty
+  template is judged as no label, on both sides (15 layers in 6 workbooks). Legend entries
+  with neither label nor colour are not compared.
+- **G3 judges each chart's highlighted marks.** A sheet with no planned query is not
+  evaluable for highlights. A zone Tableau drew on its server is reported as not read. A
+  highlight keyed by a date no longer fails with extra marks. Highlighted marks with no value
+  on a continuous axis, which Tableau keys but does not draw, are counted apart. A capture
+  reads first the sheet a scenario ends on, so highlights shown as text decode in its state.
+- **G4c compares header order** with Tableau's (`memberOrder`) where the evidence records it.
+  A scrolling table's row headers are compared with Tableau's first rows, level by level.
+- **G4a counts a reference line** drawn in pieces across nested cells as one line.
+- **Hovers.** A hover on a mark the app does not draw is unpaired, not a difference. A hover
+  silent on both sides agrees only where the plan expects no tooltip. A tooltip line names a
+  page that did not settle.
+- **Captures.** Each selection step records its marks; the replay does not read them yet.
+  A worksheet whose sheet shows Tableau's error is a failed read (`viewError`), not an empty
+  one. In fixture mode a header sorted by a measure takes its order value from Tableau's data
+  where the data holds it for every member. A scenario can set a relative-date filter; a step
+  in hours, minutes or seconds is refused by name.
+  `ORC0009` names worksheets whose saved selections vary after a reload; `--read-deadline`
+  (default 120 s) bounds a worksheet's data read. The render gate no longer warns on a size
+  ordered by a discrete field; nothing drawn changes.
+- **`run --carry-from DIR`** reuses an earlier fixture-only run's app and offline gates; a step
+  not carried says why.
+- **Census.** `census closure` ranks the causes that hold workbooks back from wholly migrated.
+  `census changed --models` gives each workbook's model a content id, offline.
+
+**For contributors.** The samples' captures and evidence are pinned by SHA-256 in
+`corpus/captures.lock.toml`. A test, `fleet run` or `xtask corpus run` refuses a file that is
+not the pinned one, and the refusal gives the file's hash and the pinned one. With captures of
+your own, taken fresh, those tests fail. `RFM_CAPTURE_OVERRIDE=1` lets them go on and prints
+`CAPTURE NOT PINNED` for each such file; the result is then not the project's.
+`cargo xtask corpus pin` writes a new pin with its reason. Two pins move at this merge. The
+`seattle` sample has a new capture that holds its filter controls' member lists: on the same
+build, old capture against new, G3 goes from not evaluable to pass and 11 failing checks pass;
+nothing else moves. All eight samples have a newer rendered view: no verdict moves, and 10
+header-order checks (`memberOrder`) that had no evidence are now not evaluable.
+`corpus/fixture-eight.toml` is the one manifest for the eight samples.
+The design notes and code comments no longer name census workbooks or anything inside them:
+480 places, almost all in `docs/spikes`, now give a shape and a count; 7 more in tests and
+notes followed. Every count, explanation and construct name is unchanged.
+
+**Checks.** On the merged tree, 3,027 Rust tests pass on Windows and 3,026 on Linux (three tests
+are compiled on one system only); 0 fail and 49 are ignored. 945 tests pass in the TypeScript
+packages. Lint, typecheck, build and the kit's surface check are clean.
+
+**The eight samples.** The planner plans 106 of 116 sample worksheets (104 before). `hr` plans
+35 and blocks 0 (34 and 1 before); on an earlier build the newly planned worksheet passed the
+values gate on live data in 13 of 13 scenario runs across 3 captures. `drill` plans 17 and
+blocks 6 (16 and 7 before); the newly planned worksheet is held at run (below). `twoeras` still
+plans 7 of 8: its date part beside a measure is now planned pane by pane (wrong results, above).
+
+The eight samples were run again with this merge, live and in fixture, against the captures
+pinned at this merge (above), and compared with the previous merge's run of them. Of 106 ready
+worksheets (104 before), 90 are right (72 before), 1 is wrong (1 before), 8 are not judged (8
+before), 6 have tooltips not judged (23 before) and 1 is held at run (0 before). No worksheet
+that was right is anything else. Of the 18 more that are right, 15 are on `drill`, whose live
+pages did not draw in the previous merge's run, so their tooltips were not judged; 2 are on
+`hr`, whose tooltips are now judged; and 1 is the previous wrong one, a tooltip on `crunch`. The
+wrong one is the worksheet `hr` now plans: its values are right, and the app shows a tooltip on
+marks where Tableau showed none. Whether the capture missed a tooltip that Tableau shows is not
+established. The one held at run is the worksheet `drill` now plans: its table calculation runs
+over a domain Tableau completes, the result lacks some combinations, and the query stops rather
+than draw without them (`domainCompletionNeeded`; held at run, above).
+
+The values gate passes on `hr` (not evaluable before) and is unchanged on the other seven.
+`seattle` passes the interaction gate G3 in both modes (not evaluable before; its new capture,
+above). In the drawing comparison (G4c), in each mode, 52 control and legend checks on `seattle`
+and 8 chart checks on `kpi` that failed before no longer fail. `hr` now passes the layout gate
+(G4b) live, where it failed. `drill`'s live layout gate and live data check, not evaluable
+before, fail: on the stopped query and, for the layout, on three checks that fail in fixture
+too. Its live pages, drawn for the first time, also add 17 failing checks to its drawing
+comparison (guide colours, axes, text and mark geometry). On `crunch`, the live layout gate on
+two dashboards and the drawing comparison on a third, which failed before, are not evaluable
+now; the cause is not traced. `twoeras` compares no values, before or now: Tableau returns no
+data for a worksheet shown only in a story, so its date part beside a measure is still not
+judged.
+
+**Rerun against Tableau.** The 135 captured public workbooks of the previous merge's rerun were
+run again with this merge, live and in fixture, and each worksheet's verdict compared with that
+rerun's. Of 4,317 worksheets, 2,583 are ready (2,344 before). 2,375 are right by values (2,202
+before) and 20 are wrong (2 before): 18 on two copies of one workbook whose data lists a column
+the view does not draw, which the values gate cannot map (known limits); 1 where Tableau's
+published data is newer than the workbook file, a fault of the capture; and 1 dual axis that
+Tableau lists once per layer and the app once, with every value equal (known limits). The
+service refused 6 (5 before): 3 share one combined request that a guard on a fourth worksheet
+stops (known limits), and 3 exceed the service's limit on the size of a result, 2 of them as
+before. 117 were not judged (91 before): 55 are in no captured view, 31 are empty in Tableau in
+the captured states, 28 are in states whose filters and selections the capture could not read in
+time, and 3 for other reasons. 65 were held at run (44 before): 45 because the model can show
+only one spelling of text that differs only in case, 11 because the result does not hold every
+combination Tableau completes (`domainCompletionNeeded`), and 9 by another guard in the query.
+1,204 were blocked at plan (1,453 before), and 530 planned but are drawn as a placeholder or not
+drawn (520 before).
+
+Against the previous rerun, 259 worksheets are better and 83 worse. Better: 202 that were
+blocked at plan are right; 21 that were blocked at plan are held at run; 18 that were not ready
+and 10 that were not judged are right; 6 that were blocked at plan or not ready are not judged
+(5) or refused (1); and of the 2 wrong before, 1 is right and 1 is refused at plan (the first
+two wrong results above). Worse: 24 are `layout` placeholders (above); 34 that were right are
+not judged, on captures taken again (known limits); 20 are the wrong verdicts above, 19 of them
+newly planned and 1, on a capture taken again, right before; 3 are the combined request; and 2
+that the service refused are refused at plan (the two bars lost in the census, above).
+
+Five worksheets of one workbook that draw a continuous field beside a constant measure on one
+shelf now plan pane by pane; an earlier plan of their shape listed 6 rows against Tableau's 4.
+In the rerun all five are right, and their drawn data passes in fixture and live; their tooltips
+are not judged, as the evidence holds none. By workbook, the interaction gate G3 judges 25 live
+(11 before): 21 pass and 4 fail; on 104 no captured scenario changes an input of the app, and 6
+have no data plan; 12 of the 13 new passes are on captures taken again. Every live page settled
+(1,051, and 183 for the totals); 3 fixture pages of one workbook did not, as before. Up to eight
+runs went at once, so step times are times under that load,
+and no speed figure (G5) comes from this run. The workbook of the line over two headers (wrong
+results, above) is not in it.
+
+**Behind `--experimental-maps`.** A saved view on a neighbouring copy of the world is moved onto
+the one the app draws, and fills the surface with no fit margin. A layer is placed by its
+geographic dimensions, not by an aggregated place. A symbol takes the worksheet's border, a
+halo only where Tableau draws one, and Tableau's size slider; the fit's margin stays the same
+whatever the slider. Without a capture, any mark with an unplaced place holds the map. A
+deliberate violation that swaps the coordinates tests the geographic rule.
+
+Also behind the switch, `MAKEPOINT` of two numbers or two numeric literals is now planned, as a
+map's generated latitude and longitude; before, it was only drawn from rows supplied. A point on
+Detail places a layer's marks. US counties and metropolitan areas join the place lists shipped
+with the tool (open data, with the licence beside it). The kit draws text and path layers beside
+points and symbols. A map layer's label takes the worksheet's size and weight, and a map's line
+is split only by the dimensions on Detail, as a chart's is. Layers placed by different points
+are listed and computed apart, each at its own point. That rule is not yet proven against
+Tableau. Measure Names over such layers is refused (`measureNames`), with the switch on or off.
+`MAKEPOINT` with an SRID, inside a condition, or with text or spatial arguments is refused by
+name. A custom shape image with visible pixels, or one that cannot be decoded, is drawn as a
+circle and named (`ASM0191`). One whose image is blank draws no symbol and keeps its labels and
+tooltips; G4a judges such a mark, and a text mark, by its label. Tableau's own shapes are drawn
+as circles with nothing named, so a layer whose shape follows the sign of a value is drawn as
+circles. Maps draw no basemap tiles: the app loads nothing from an external tile host.
+Filled areas are drawn, as before, from the bundled outlines of countries, first-level regions,
+US counties and US metropolitan areas. Custom territories are not drawn and spatial files are
+not read. No filled map of the eight samples is drawn yet: the one filled sheet in `drill` is
+held by a measure filter across grains (`measureFilterAcrossGrains`). One census sheet draws
+28,270 rows where Tableau draws the first 10,000 within its mark budget.
+
+**Without the switch, generated coordinates are typed as numbers.** A workbook that declares no
+column for them used to give them a text type. That raised the `channel` cause on map sheets
+that are placeholders anyway, and it is gone: the census's `channel` placeholders fall from
+214 worksheets in 95 workbooks to 15 in 10. Those map sheets stay placeholders, for the reasons
+that are true of them. One census sheet whose only cause was `channel` is now drawn as a bar
+chart. No drawn value's format changes.
+
+**If you compare plan output across this change:** the app input moves from version 6 to 14:
+7 selection metadata, 8 search on lists and sliders, 9 grand totals and their queries,
+10 the marks-to-label mode, 11 Measure Names controls, 12 row header widths, 13 the layout
+refusal, 14 map layers of text and paths and a layer's shape (used behind
+`--experimental-maps`). The rules of G1, of tooltips and of domains change, so truth rows
+judged before read as stale until rerun (`fleet truth --stale`). 898 query texts change with
+shared subexpressions, with no plan change. A computed dimension's values are bound as a
+variable only where a key filter reads them, so some query texts change, with the same results.
+
+**Known limits in this merge.**
+- **G3's highlight check sees only the rows a chart draws.** On a chart that draws part of its
+  rows (a scrolling table, or a chart cut by its row budget), a wrong highlight on a row it
+  does not draw is not seen. The check can pass where Tableau's highlight differs. After a
+  scroll it can also fail wrongly.
+- **G4's render check can fail a sheet wrongly** when a query is replaced before its answer
+  arrives. It cannot pass a sheet wrongly this way.
+- **A parameter action that duplicates another counts as left out** (`parameterDuplicate`):
+  30 worksheets; the count of workbooks with an action left out overstates by 1. As actions
+  left out, 63 of 2,684 are such duplicates. The app does what Tableau's two actions do. The
+  next merge fixes the count.
+- **26 legends in 12 workbooks that were drawn before are placeholders now.** Each belongs to a
+  sheet now refused for having no layout (treemap, packed bubbles, word cloud). A sheet that is
+  not drawn passes no colour or size scale to its legend. No gate judges those legends. The
+  next merge fixes them.
+- **A guard on one worksheet stops its whole combined request.** A guard is a check that stops a
+  query rather than return a number that may differ from Tableau's. When the tool combines a
+  guarded worksheet's query with other worksheets' queries into one request, the guard stops the
+  whole request. In the census this reaches one request, in one workbook: three worksheets that
+  the previous merge drew share it with a fourth, newly planned, that is held at run because a
+  FIXED `MIN` or `MAX` of text meets more than one text in a partition (`textExtremeUndecided`).
+  In the rerun on live data the guard fires, and the three show a query error, though each
+  passes the values gate on its own query. The error is visible, not silent. One other workbook
+  already had this arrangement in the previous merge: eight worksheets, in two requests, are
+  combined with a guard they do not carry. Those guards do not fire on its data, so the eight
+  pass in both reruns. A fix is planned for the next merge, so that a worksheet's guard stops
+  only its own rows, or a guarded worksheet stays out of a combined request whose other
+  worksheets do not carry its guard.
+- **The `lod` sample fails three drawing checks**, in fixture and live alike, as it did before
+  this change. Two text boxes wrap their lines differently from Tableau: a first line on one row
+  in Tableau takes two in the app, and a third line on three rows in Tableau takes two. One
+  chart's axis shows a tick label at zero, on the pane's bottom edge, where Tableau leaves it
+  out. Its values pass (3 of 3 worksheets). Text wrapping under the stand-in font and the label
+  at an axis's edge are open items in `docs/backlog.md`.
+- **`census closure` was not computed on this merge's census.** It counts 14 wired Measure Names
+  controls in 4 workbooks as `filterControlDomain` causes. They list every measure in every
+  state, so the census's placeholder count rightly does not hold them. The closure checks itself
+  against the census report and stops at its first mismatch, so it ranks nothing and names only
+  the first workbook that differs.
+- **59 sheets in 38 workbooks are drawn taller than their zone.** Not fixed here.
+- **A Measure Names member that is a quick table calculation shows its formula text** where
+  Tableau shows its caption. Two newly drawn sheets fail the data check on it. The failure is
+  visible, not silent.
+- **Some totals are not judged.** 10 of the 33 totals are judged by no gate (counts above).
+  One totals worksheet with a filter on several columns exists only in a selected state that
+  no scenario exercises.
+- **Three scrolling tables fail their totals' placement**, live and in fixture alike. The gate
+  reads quarters in the summary data's descending order, and the app draws a total for a row
+  out of view; both are fixed in the next merge.
+- **A dual axis that Tableau lists once per layer can be listed once.** One newly planned
+  dual-axis worksheet lists each of its 361 rows once; Tableau lists each twice, once per layer
+  (722 rows). Every value is equal. The drawing check passes it in fixture and fails it live;
+  whether the chart on screen differs is not established. This arrangement is not refused,
+  unlike the one that repeats a table calculation (above). The values gate counts it wrong.
+- **The values gate stops at a column it cannot map** (`columnMapping`): Tableau's data lists
+  a calculated column the view does not draw. The gate then fails the worksheet and compares no
+  value. 390 captured worksheets in 73 captures list one. The 18 newly planned worksheets on two
+  copies of one workbook that fail in the layer copies' run fail this way, and they are the same
+  18 in the rerun.
+- **34 worksheets judged right in the previous rerun are not judged in this one.** Three of the
+  captures taken again since are at fault, not the app. One could not read its states' filters
+  and selections within the 120 s deadline (24 worksheets). The other two do not show the
+  remaining 10 worksheets in their saved state.
+- **Six scenarios stay not evaluable** until the replay reads each step's recorded marks.
+- **A Measure Names control with more than 27 members stays unwired** (`domainMember:bound`).
+  The bound is provisional, pending a benchmark. A descending Measure Names order is still
+  reported (`VIS0303`; 2 sorts, not drawn as headers).
+- **A line or area, or a chart with an independent axis on the other shelf**, still draws every
+  inner member under every outer member (16 worksheets in 12 workbooks, and 6 in 3).
+- **A colour legend lists its entries in the reverse of Tableau's order** on one captured
+  workbook. The cause is not known.
+- **Not judged:** each layer of a dual axis labels in its own measure's format (73 worksheets
+  in 38 workbooks), but the evidence holds no label text, so no gate judges it. Nor are the
+  fiscal-year change and the layout placeholders' drawing.
+
+## 2026-12-19: Adding a source, what a reader must bring
+
+**No result changes for someone who reruns a workbook.** [docs/sources/README.md](docs/sources/README.md)
+now says what a contributor of a new source brings before its reader lands, written from what
+the Access inventory had to do:
+- a reader whose memory and work are bounded by construction, with limits measured on the
+  source's files;
+- refusals by name, and no guesses;
+- an inventory in which an object not read stays in its list, marked;
+- fixtures that are byte-identical on every platform;
+- a census of what the reader cannot read;
+- an independent reading of each range before it lands.
+
+CI is the only check on Linux, so the page also says what to do when a first push fails there.
+The Tableau reader predates these rules. The page says which of them it meets today, and its
+gaps are one row in [docs/backlog.md](docs/backlog.md).
+
+## 2026-12-19: Access databases, objects not read stay in the inventory
+
+**No result changes for someone who reruns a workbook.** For an Access database, the
+inventory's JSON changes in two ways that a program reading it must handle; the shape is still
+not a contract ([docs/sources/access.md](docs/sources/access.md)).
+
+- **An object the reader does not read stays in its list, marked.** Every object list (`tables`,
+  `linkedTables`, `dataMacros`, `queries`, `forms`, `reports`, `macros`, `modules`) can now hold,
+  beside the objects read, an entry `{"read": false, "refusedBy": "<code>", "position": <n>}`,
+  with a `name` when the package gives one. An object read keeps its shape and has no `read`
+  field, so a program that takes every element of `forms` for a form must now check for
+  `"read": false`. `refusedBy` is the code that left it unread: `ACC0001`, `ACC0002` or `ACC0005`
+  for a part refused (a body that cannot be parsed is `ACC0001`, with or without metadata),
+  `ACC0501` for an object the navigation pane names with no part, and `ACC0503` for a body
+  that parses but has no matching metadata, a data macro no table claims, or a data macro a
+  table claims whose root is not a data macro list.
+- **`counts.<kind>` counts only the objects read**, so it is no longer the length of its list.
+  **`counts.notRead`**, in both outputs, gives the unread entries per list, `{}` when there are
+  none. An object whose metadata is refused, missing or of another kind has no name, so when the
+  navigation pane names it too, it is listed and counted twice: never less than once.
+- **Every undecided object says why.** An object whose `externalSource` is `undecided` now has
+  one diagnostic per cause at the object: `ACC0302` for a query whose SQL must come from the
+  database engine, `ACC0507` with a message naming the cause for each other one.
+- **A list is skipped only where Access was asked.** A row source whose type says it is a list
+  of values is skipped only on a list box or a combo box, where Access was measured. A modern
+  chart's statement is checked, and one whose type is stated as text is `undecided`; any other
+  control with the list type, or with a quoted type number, is `undecided`.
+- **`[Event Procedure]` and `[Embedded Macro]` count as event handlers only on event
+  properties** (`On…`, `Before…`, `After…`). The same text in another property is kept as that
+  property's value, and a macro block under another property is reported as not handled.
+
+## 2026-12-19: Access databases, the inventory of a database saved as a template
+
+**No result changes for someone who reruns a workbook.** Nothing is migrated yet for an Access
+database: this is the first of the steps in [docs/sources/access.md](docs/sources/access.md).
+
+- **`rayfin-migrate access inventory <package.accdt>` now reads the whole package** and prints,
+  as JSON, what the database holds: its tables with their fields, indexes and row counts; its
+  relationships; its queries, each with whether its SQL is in the package or must come from the
+  database engine; its forms and reports with their sections, controls and event handlers; its
+  macros, modules, data macros, linked tables and navigation pane. An object's name is the one
+  the database gives it, read from the package's metadata.
+- **It says how much of the package that reading accounts for.** `coverage` counts every XML
+  element and attribute and every property of a form's, report's or query's text in one of four
+  classes: interpreted, kept in the inventory as written, ignored by a named rule with its
+  reason, or not handled. What is not handled is never counted as read: each part that has any
+  raises `ACC0104`, and `coverage.text.unhandled` lists it by where it is.
+- **It says what it could not read**: `diagnostics`, codes `ACC0001` to `ACC0507`, each naming
+  the object and the part; `diagnosticCounts` gives the totals, including findings counted and
+  not listed. The page lists every code with its meaning.
+- **The complete output is as sensitive as the database.** It states every value it keeps as
+  the database holds it: a query's SQL, a record source, a validation text. Keep it where you
+  keep the database. **`--summary` is the output to share**: counts and diagnostic codes only,
+  no file name, no object name, no SQL, no diagnostic text.
+- **A structured connection is never printed**, in either output or in an error: a query's
+  connection string and a linked table's data source are reduced to a flag. An object that
+  reads an external source (a linked table, a query with a connection, a statement that names
+  another file or a server, including a table name qualified by another database, as in
+  `FROM other.T`, which Access reads as table `T` in the file `other`) has `externalSource` set
+  to `external`; one the reader cannot decide (a query whose SQL must come from the database
+  engine, a form or report it could not read whole, a control whose row source is of a type it
+  does not know, or whose type's text and number disagree) has `undecided`; the others have
+  `local`. Neither `external` nor `undecided` is
+  migrated automatically; `counts.readsExternalSource` and `counts.externalSourceUndecided` say
+  how many there are, in both outputs. `ACC0506` advises that a kept value may
+  hold a connection or a credential. It changes nothing and it can miss: a value without it is
+  not thereby safe to share.
+- **Limits, each reported and none silent.** A part larger than 32 MiB uncompressed (64 MiB for
+  a table's rows), an XML part over 2,000,000 nodes or over the limits checked before it is
+  parsed, or a text part of more than 200,000 properties and blocks is not read (`ACC0002`); a
+  package whose content decompresses to more than 2 GiB is refused. A package whose reading
+  would keep more than 80 MiB or take more than 586 million steps of work, the XML parser's
+  included, is refused whole (`ACC0002`, no inventory); both are at least 20 and 100 times what
+  the largest database measured needs, and a program that calls the library can raise them. An
+  object with a name of more than 1,024 characters, counting an XML name's prefix, is not read
+  (`ACC0005`). Past 100 findings of one code in one part, and past 10,000 in a package, the rest
+  are counted, not listed (`ACC0004`); the first finding in each part that leaves the part or an
+  object unread is always listed.
+- **A package the first command accepted can now be refused.** The reader names every part by
+  a checked relative path, so a package with an entry name that holds a `:`, an empty component
+  or a `.` component, or with two entries whose names read alike once decoded, is refused as a
+  whole. A package larger than 384 MiB, or whose ZIP layout is not the plain one Access writes
+  (no archive comment, one disk, no ZIP64, the directory directly before its end record, local
+  entries that neither overlap nor leave gaps), is refused before it is read, because the ZIP
+  library's handling of other layouts is not bounded; a package rewritten by another tool can be
+  refused this way, and the page lists the messages. None of the packages Access wrote for this
+  work has any of these.
+- **The shape of this JSON is not yet a contract**: it can change between merges while the
+  source is in progress, and the command's help says so.
+
+## 2026-12-19: `inspect` holds a workbook to the extractor's limit; every file that adding a source touches
+
+**One result changes for someone who reruns a workbook, and it is a refusal.** `rayfin-migrate
+inspect` now refuses a workbook whose XML holds more than 50,000,000 nodes, with exit code 1 and
+the words `extract` already uses, printed without the file's path, as `inspect`'s other errors
+are: "the workbook has more than 50000000 XML nodes". Before, it read such a file whole, where
+`extract` and every command after it refused it. Nothing else the tool writes for a workbook
+changes.
+
+**For contributors.**
+
+- **What each step of adding a source touches** is a table in
+  [docs/sources/README.md](docs/sources/README.md#what-each-step-touches): declaring a source,
+  moving it to its next state, claiming a diagnostic area, adding its crate with a command,
+  adding a synthetic fixture and listing a sample, each with every file it edits. No test and no
+  snapshot is among them: the tests of the list of sources and of the commands now state what
+  they state of made-up sources, and take the real ones from the list.
+- **CI fetches the samples of every source that has a manifest**, with `cargo xtask corpus fetch
+  --other-sources`, after the Tableau samples. A source with no manifest, or with an empty one,
+  has nothing to fetch, and the command says so and succeeds. A source's first sample is its
+  manifest and its lock, with no change to the workflow.
+- **Where a sample may be named** ([AGENTS.md](AGENTS.md), section 7): in its manifest, and on
+  the source's own page when the source's vendor publishes it as a template or an example, with
+  its terms and the page it is fetched from. Nothing else names a sample, and nothing anywhere
+  states a name or a value from inside one.
+- **No argument of a source's own command is called `workbook`.** An argument of that name, of
+  any command, is taken for a Tableau workbook and checked before the command runs, so a command
+  `rayfin-migrate <source> ...` that used it would be refused its own file. A test fails on such
+  an argument.
+- **Two questions for whoever reviews a reader**, in the guide's stage for a reader, each with
+  the test that answers it: which loop, depth or index the input sets, and what could make a
+  count that is asserted to be zero non-zero.
+- **A fixture's bytes** are kept as written only when [.gitattributes](.gitattributes) says so:
+  the guide says when a fixture needs it.
+- **The lock of a template package** hashes a part whole when a document type declaration comes
+  before the element that carries the time of saving.
+
+## 2026-12-18: Access databases, a first command that reads a database saved as a template and migrates nothing yet
+
+**No result changes for someone who reruns a workbook.** Access databases are now a source in
+progress: [docs/sources/access.md](docs/sources/access.md) says what is planned, in which steps,
+and what each step must prove before it lands.
+
+- **`rayfin-migrate access inventory <package.accdt>`** exists. It reads the template package
+  Access writes when a database is saved as a template with its data.
+- **It prints JSON:** the file's size and SHA-256, how far the package was read (the names of
+  its parts only), the count of its parts by kind (tables, queries, forms, reports, macros,
+  modules and the rest), and the names of the parts it did not recognise. It reads no part's
+  content and states no object's name.
+- **An `.accdb` or `.mdb` file is never opened.** Given one, the command stops and says to open
+  it in Access and save it as a template first. An archive that is not a template package, one
+  with two entries of one name, and one with an entry name that is not a safe relative path are
+  each refused, without repeating the name.
+- **A command that reads a workbook, given a template package (`.accdt`), now refuses it by
+  name** and points at `rayfin-migrate access`, as it does for an `.accdb` or `.mdb` file.
+  `rayfin-migrate sources` lists Access databases as in progress, with the three extensions.
+- **Nothing is migrated.**
+
+## 2026-12-18: the sources the tool knows, a file of another source refused by name, a guide to adding a source
+
+**No result changes for someone who reruns a workbook.** Tableau workbooks are still the only
+source the tool reads, and no plan, query, generated app or scorecard for one changes. This merge
+names the sources the tool knows, makes its commands answer for a file that is not a workbook,
+and gives a new source a place to start.
+
+- **`rayfin-migrate sources`** prints the sources the tool knows as JSON, each with its `id`,
+  `name`, `status`, `extensions`, `leadingBytes`, `diagnosticAreas` and `page`: Tableau workbooks
+  (supported), Power BI reports (planned) and Access databases (proposed). Nothing reads the last
+  two.
+- **A file of another source is refused by name.** A command that reads a workbook, given a file
+  of a listed source that it does not read, stops before it does anything, with exit code 1 and
+  one line that names the source, its state, how the file was recognised and the source's page.
+  A file is recognised by its first bytes (an Access database, whatever it is called) or by its
+  extension (`.pbix`, `.pbit`, `.pbip`, `.pbir`, `.accdb`, `.mdb`). One recognised by its
+  extension alone is refused only when the Tableau reader cannot open it, so a workbook saved
+  under another name is read as before.
+- **A file that no source claims gets one more line.** The command fails with its own error, as
+  before, and a `note:` line follows: the file is of no source the tool knows, and which sources
+  there are. The note appears only when the command failed, neither the file's first bytes nor
+  its extension are a source's (so never for a `.twb` or a `.twbx`), and the file is not a
+  workbook at all: it is neither a zip archive nor XML, or it is an archive that holds no
+  workbook, or XML whose root element is not `<workbook>`. A workbook that is damaged, too large
+  or in an encoding the tool does not read keeps its error and gets no note; so does a path that
+  is missing or is a directory.
+- **A location in the JSON the tool writes can name its document.** A source location has a new
+  optional key, `document`: for a source made of many parts, the part's path within the source,
+  relative, with `/` between its components. A Tableau workbook is one document, so the key is
+  absent from everything the tool writes today. The change is additive: the JSON Schemas of
+  `Diagnostic`, `Workbook`, `VisualPlans`, `AppInput`, `OracleCapture` and `EvidenceCapture` gain
+  the optional property and a definition, `DocumentPath`, that states the path's rule. One
+  description line of the `Coverage` schema changes, and `SourceList` is a new schema.
+- **`cargo xtask corpus list` and `cargo xtask corpus fetch` take `--source <id>`**, for the
+  samples of another source: listed with their terms in `corpus/<id>/manifest.toml`, pinned in a
+  lock beside it, fetched into `corpus/<id>/files/` and never committed
+  ([corpus/README.md](corpus/README.md#samples-of-another-source)). No source lists a sample yet.
+  Without `--source`, and with `--source tableau`, the commands are the Tableau corpus's, as they
+  were.
+
+**For contributors.** A new source starts at [docs/sources/README.md](docs/sources/README.md),
+"Adding a source": what a source is (a report format, or a data application that owns its data),
+what the tool gives one and what is not general yet, the stages with what proves each, where its
+code goes, and how its pull requests are judged. Open an issue with the "A new source" form
+first. [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) now state their rule as
+evidence of what the source does, and [docs/sources/tableau.md](docs/sources/tableau.md) shows
+where each part lives for Tableau workbooks.
+
+## 2026-12-18: opening parameters, member order, number and date formats, set filters, highlight actions, source binding
+
+What can move when you rerun a workbook, and why. Measured on the tree as merged: the checks, a
+census of 300 public workbooks before and after, and the eight samples end to end. A separate
+verification run of 135 public workbooks against Tableau finds 2,202 of the 2,344 worksheets the
+tool calls ready right and 2 wrong.
+
+**More worksheets convert: 3,355 of 6,190 (3,181 before): 175 gained in 22 workbooks, 1 lost.**
+The lost worksheet is now refused by `paneGrains`. A worksheet with more than one former
+blocker counts under each. Workbooks with every worksheet planned rise from 33 to 35. Complete
+apps stay at 49, of which 19 are complete and fully planned (the 19 workbooks wholly migrated
+as planned); the other 30 hold 115 query modules that fail by design because a worksheet did
+not plan. Workbooks wholly migrated as planned rise from 17 to 19.
+
+- **A parameter that opens on a field's value** (`parameter:fieldDefault`, 75 worksheets in
+  5 workbooks). The app queries the opening value when it loads.
+  A parameter can also open on a `FIXED` with no dimension inside another `FIXED`.
+- **A computed dimension that reads a parameter** (`parameter:computedDimension`, 58 worksheets
+  in 12 workbooks). The query now computes a member filter's value over an open domain.
+- **A selection or set filter** (28 worksheets in 3 workbooks, all with captures). A set on the
+  Filters shelf now plans as a filter on its members.
+- **A parameter in a row calculation** (`parameter:rowIterator`, 15 worksheets in 2 workbooks).
+- **A time part of `MAKEDATETIME`** (`function:MAKEDATETIME`, 10 worksheets in 2 workbooks).
+  A shelf can use the hour, minute or second of `MAKEDATETIME(date, date-time)`.
+- **A computed dimension that reads the clock** (`clock:computedDimension`, 5 worksheets in
+  2 workbooks).
+- **A table calculation within discrete aggregate headers** (`tableCalcOrdering:discreteAggregate`,
+  4 worksheets in 1 workbook). It follows the order of the aggregate's header values.
+
+The body of a level-of-detail calculation can read a parameter with a large domain.
+
+**Correction to the entry of 2026-12-17: the three worksheets it described as being in a workbook
+with no capture did have one. Rerun against it, two are right by values and one is not drawn and
+so not judged.**
+All three pass the values gate; the capture has no evidence images, so their tooltips were not
+judged.
+
+**What changes on screen.**
+- **Headers follow the workbook's sort when the rows supply the sort value.** The app can order
+  members alphabetically or by a field. With one row per member it uses the value as it stands.
+  With finer rows it sums sums and counts, takes the minimum of minima or the maximum of maxima.
+  Where the plan calls for nesting, it orders members within each group of enclosing headers.
+  Against Tableau's displayed order on 36 workbooks, the orders computed from fixture rows agree
+  on 83 of 85 headers (68 before), with none worse. This measures the computed order, not the
+  drawn app. Manual order lists agree on 11 of 11.
+- **Aliases determine the order of aliased text.** A view sort breaks ties along aliased members
+  by the rank of the alias text. A total drops the text's rank from its grouping when it drops
+  the text. The query ordering rules change 45 worksheets' query text. Four worksheets refused
+  by the previous merge are right again.
+- **Numbers keep literals, automatic decimals and the zero form.** A literal among the digits
+  stays where the format puts it. An unformatted number alone in a view takes decimals from
+  its magnitude, with 15 significant digits. The app rounds halfway values away from zero and
+  uses the zero section when a value rounds to zero. The census found 267 charts in 78 workbooks
+  where a lone real measure had the wrong decimals before.
+- **Currency formats show the amount.** A standard currency format showed a bare percent sign.
+  It now shows the amount for `en-US` and `ko-KR`; other locales keep the type's default. The
+  census finds these formats on 69 worksheets in 18 workbooks, including 66 worksheets in
+  15 workbooks in those locales. A bare `*` writes an integer without digit grouping where it
+  wrote nothing. The census finds it on 84 integer parameters in 4 workbooks and on 7 worksheets
+  in 6 workbooks. The currency and `*` changes bring 61 more tooltips into agreement. A bare
+  `N` writes the default number where it wrote nothing; the census finds 195 uses in 30 workbooks.
+- **Tooltips follow the format of the item they show.** A field on both a shelf and the marks
+  card uses its axis or header format rather than the cell format (37 worksheets in 21 workbooks;
+  19 more tooltips agree). A parameter on the marks card uses its display format (45 worksheets
+  in 11 workbooks; 34 more tooltips agree). A percent quick table calculation with no format
+  uses automatic decimals instead of always writing two (102 worksheets in 41 workbooks;
+  11 more tooltips agree). A real calculation containing table functions stays real, so a whole
+  value still takes the decimals for a real number (34 fields in 28 charts in 17 workbooks).
+  A default tooltip's label takes the measure's alias and the calculation's addressing.
+  A field reference reads a doubled `<` or `>` as one character.
+- **Dates with no format show the date parts the workbook uses.** In the captured cases, a full
+  date and time keeps its time, a minute shows the date and time, and a quarter shows the year
+  and quarter. An unformatted date parameter or a bare `*` on a week shows a short date.
+  The census finds these cases on 104 worksheets in 18 workbooks (84 in tooltips), plus
+  36 worksheets with a full date and time.
+  The captures hold 78,593 dated values in 80 public workbooks. In a replay, agreeing summary
+  cells rise from 55,940 to 74,472 of 75,582, and agreeing hovered values rise from 2,582 to
+  2,953 of 3,011.
+- **The formats check reads the hovered marks as shown.** G2 compares the format the rendered
+  view uses. Of 2,986 hovered values on 61 public workbooks, differing values fall from 117 to
+  96 with the number changes and from 96 to 10 with the date changes. The type fix for table
+  functions brings that to 6, before adding Measure Values to the check. Of 586 differing
+  tooltips, 31 agreed on replay before and 156 agree now; dates add none. The formats check
+  reports failures for individual marks.
+- **Measure Values uses the format of each member.** A member with no format takes the automatic
+  format of all Measure Values in the view, as real numbers. Of 147 hovered values, that rule
+  gets 135 right; a per-member rule gets 121 right, and the old rule got 39. The formats check
+  used to skip 503 hovered values on 95 worksheets in 34 public workbooks; it now compares
+  331 of them. On the earlier captures, differing Measure Values fell from 112 to 13. The check
+  now reads a format set on Measure Values itself, as the app already did: 11 values it reported
+  as different now agree. On the final captures for 61 public workbooks, 3,225 hovered values
+  are compared and 8 differ, 2 of them from Measure Values. Two workbooks use newer captures
+  after the capture index fix.
+- **Labels use the worksheet's cell format where it differs from the field's own.** This affects
+  26 worksheets in 17 public workbooks. A label size given in points is converted to pixels.
+  Charts lay out after the page's fonts load.
+- **Rulers are drawn only when the workbook sets them.** A ruler sits inside the pane at its
+  stated width. A header's edge uses its chart axis's ruler. Rulers use Tableau's default colour.
+- **A line stays together when its Path field is also on Detail.** A line over 209 weeks was
+  drawn as 209 one-point paths.
+- **Custom shape marks still draw as circles.** The rendered checks for those marks now read
+  `not evaluable (customShapesNotDrawn)` instead of failing on colour and geometry.
+
+**Dashboard actions and filters.**
+- **Selecting a mark can highlight other marks.** On-select actions on named fields dim
+  non-matching marks on drawn targets. Of 220 highlight actions, 16 are wired in 11 apps.
+  Plans record the source and target worksheets, the fields the actions use and the highlighter
+  cards. They find fields by their displayed names in each source's data source and explain
+  refusals without changing query text. For each action, every drawn source is wired or carries
+  exactly one named omission.
+- **A scenario capture keeps Tableau's highlights.** It records the highlighted marks at the
+  end of the scenario.
+  If Tableau supplies a value only as display text, the capture reads it from the same zone's
+  summary data. A selection step maps the shown text to its member.
+- **Totals keep the worksheet's filters.** A percent-of-total denominator keeps dimension
+  filters, so a worksheet with a donut chart now gives the right result. The deliberate
+  violation fails only that worksheet. A total keeps context and dimension filters on the
+  columns it removes.
+- **A context filter's relevant list uses only data source and context filters.** The rule is
+  `D2c`. A set used as a filter applies its member list.
+
+**Data.**
+- **A data source can reuse Delta tables.** `--binding <file>` binds its columns to tables
+  that already exist and pins one version for the run. This ran live on one sample with one
+  table.
+- **Copies with no bound table can reuse statistics from before source binding.** Fixture-only
+  and Fabric runs both accept them. A test found the statistics equal. A run that may not
+  compute statistics says it uses the stored ones.
+- **Some date-time queries read exact microseconds.** A fixed filter and a distinct count read
+  a date-time off the model's grid at its exact microsecond.
+- **The planner chooses the root logical table using every relationship in the workbook's object
+  graph.**
+  The tool fills an empty grain's count only beside a worksheet that computes it.
+- **Same-named measures stay in separate requests.** Measures whose names differ only by case
+  or by table stay in separate requests, however many states a dashboard has. One census
+  workbook hit this error before the fix.
+
+**Runs, captures and reports.**
+- **The fixture gates run without Fabric.** `fleet run --fixture-only` can compare with an earlier
+  run using `--base`. With `--statistics <dir>` it plans on copies staged by an earlier Fabric
+  run. The plan includes the data path's finishing columns and hand-off documents. All 104
+  query texts on the eight samples match the Fabric plan byte for byte. A fixture-only run
+  puts no fused failure on its worksheets.
+- **`census changed` finds captures by their recorded view.** It can read a capture index and
+  lists which captures hold each worksheet. It matches by the Tableau view URL, not by the
+  capture file name. On 6,190 worksheets the command dropped from 408 s to 21 s. It skips files
+  that cannot be captures.
+  It reports how the request and fused query texts changed for each worksheet.
+- **Captures record labels and header order.** The `labels` section reads the text, lines, styled
+  runs, point sizes and positions of the labels Tableau draws from its page model, tied to marks.
+  It reads story points and small multiples in their own panes and says when a view draws on
+  the server or has no page model. The `order` section records the order Tableau displays.
+- **The scorecard counts zones where the app shows no tooltip.** It reads the gate's own
+  `appShowsNone` status; the subtotal always read 0 before.
+- **Run reports distinguish memory refusals and fused failures.** A query Fabric refuses for
+  its memory limit reads `refused queryMemoryLimit`, not `queryError`, with its size and the
+  number of aggregate calls. If a member's own value check passed, a failed fused query reaches
+  that member's truth row as `fusedFailure` and `fusedDetail`. A member of a failed fused query
+  adds no strength to the truth tally.
+- **Interrupted Spark work is checked before new jobs start.** Runs settle notebook jobs and
+  Livy sessions left by interrupted runs. A job that is still running is reported that way,
+  not as a failed wait.
+- **`npm run build` works on a fresh install.** It builds the component library before the
+  generator.
+
+**For contributors.** A Tableau Public upgrade changed only the server build comment in each
+sample workbook, so the downloads no longer matched the lock. The lock now pins a digest of the
+archive entries' paths and uncompressed contents in path order, leaving out that leading comment
+in the top-level workbook; all eight sample workbooks can be fetched again and verify. A test
+that skips because the samples are missing now reports the skip in every run.
+
+**Checks.** On the merged tree, 2,308 Rust tests and 776 Node tests pass.
+
+**The eight samples.** Against the previous merge, the values gate is unchanged: 96 worksheets
+pass and 8 are not evaluable. No query text changed. The drawing comparison clears 63 failing
+checks and finds 10 new failures. Three were predicted from changes to the drawing and appear
+in both modes. Five are on one dashboard whose worksheet draws live for the first time.
+
+**Rerun against Tableau.** The 135-workbook run covers 4,317 worksheets, of which the tool
+calls 2,344 ready. Of those, 2,202 are right by values and 2 are wrong, both in one workbook
+(the first two of the wrong results under known limits). The service refused 5 queries (4 with
+a query error, 1 for its memory limit). 91 were not judged: 44 are in no captured view, 31 are
+empty in Tableau in the captured states, 9 read the clock in a zone not yet decided, and 7 for
+other reasons. 44 were held at run: 38 because the model can show only one spelling of text
+that differs only in case, and 6 by a guard in the query itself. Beside the ready worksheets,
+1,453 were blocked at plan, and 520 planned but are drawn as a placeholder or not drawn.
+Against the previous run's verdicts on the same worksheets, 66 are better (41 that were blocked
+at plan are right, and 4 that were wrong are right) and 3 are worse: two that were not judged
+are refused at plan, and one that passed is held at run for text that differs only in case.
+Of 1,216 live pages, 3 did not settle, also when rerun, so the tooltips of 206 worksheets in
+two workbooks were not judged. The run took 24 hours on one machine.
+Of the 2,818 planned worksheets in the 135 workbooks, 2,623 (93%) were judged with rows in at
+least one captured state; 47 can never be judged by a capture, because every state leaves them
+empty.
+
+**Behind `--experimental-maps`.** Maps are off by default. The switch is on `run` and `fleet run`,
+and fixture-only runs use it when they plan. Labels that would be black use the worksheet's
+text colour, and a label below a circle starts at its drawn radius. A filled area's outline follows
+its pane's border rather than always using the automatic grey. The fill is
+translucent unless the pane sets an opacity; outlines and symbols stay opaque.
+The default map tooltip lists the author's own coordinates.
+
+**Known limits in this merge.**
+- **Some header sorts are refused.** When the query does not return the sort value, or finer
+  rows cannot supply it (an average, distinct count, ratio, level-of-detail or table calculation),
+  the app names the refusal `ASM0117`: 362 header orders in 113 workbooks. None of the 9 refusals
+  compared was in Tableau's order. No capture proves nested order yet. The measurements do
+  not cover sorts by minimum, maximum or descending member name.
+- **Ties can fall in a different order.** Both differences among the 85 computed header orders
+  are ties. There are ties in 2 of 17 compared headers sorted by a field. The app keeps the data
+  order among equal values. Tableau's tie order depends on where the sort was set (a descending
+  sort from the toolbar orders equal members descending by name, a sort set in the dialog
+  ascending); the app follows that in the next merge. The alias tie-break
+  is not separately observable in the captured data. Of the 44 worksheets with a capture
+  whose query text changed under the ordering rules, 35 are right, 3 are refused or held, and
+  6 are not judgeable.
+- **Headers with no sort can differ from data source order.** Tableau uses the data source's
+  own order, which the app cannot reproduce yet. Of 93 compared, 74 agree and 19 differ. The app
+  draws numeric members in ascending order in this case.
+  No gate checks member order directly; tooltip comparisons see it only on a sheet that
+  scrolls. Before the computed-order change, the assembler recorded 776 order notes in 181
+  of 300 workbooks. Order accounted for 184 of 203 tooltips reported as being on a different mark.
+- **Selection steps can still refuse.** Highlight capture refuses missing or ambiguous display
+  text. A selection step fails if any of its values matches no selected mark; a null is refused
+  rather than mapped.
+- **A second selection does not release the first one's filter.** In Tableau a selection clears
+  the other source worksheets of the same filter action, and a filter action that runs releases
+  another filter action on the targets where the two share a field; a worksheet whose filter
+  actions are all released loses its selection. The app keeps every selection's filter. Six
+  captures of five public workbooks show the rule. In the census, 12 dashboards in 9 workbooks
+  have one filter action with two or more sources, and 18 dashboards have two filter actions that
+  share a field on a common target: on those the rows differ after a second click. Where the two
+  actions filter different fields, Tableau applies both, as the app does (22 dashboards). No
+  gate sees the difference: a scenario that selects on two worksheets in succession is refused.
+  The rule is built for the next merge. One part of it is derived, not captured: that releases
+  made by two successive selections add up toward every target being released.
+- **A click on empty space can reset a filter or a parameter.** On a chart that holds no
+  selection, Tableau does nothing. The app applies the chart's actions' clearing: a filter
+  target of an action with several sources goes back to all while another source still shows its
+  selection (12 dashboards in 9 workbooks), and a parameter action that assigns a value on
+  clearing resets its parameter (about 13 workbooks). Fixed in the next merge.
+- **An action can lose names from its exclude list.** A name with a space at either end, a comma
+  or a backslash is lost, so the excluded worksheet stays a target. This affects 25 actions in
+  14 workbooks. Fixed in the next merge.
+- **Custom images are not drawn.** The app draws circles where Tableau draws custom images.
+  In the census, 998 worksheets in 132 of 300 workbooks give shapes an image.
+- **Some unformatted dates stay in ISO form.** The app does not refuse those cases. This includes
+  hours, seconds, other languages and minutes in a day-first locale. An hour loses its time, as
+  does a day-first date and time. `en-AU`, `en-NZ` and `en-IE` follow `en-GB` by assumption.
+  Other day-first locales, a day in `en-IN`, and a date parameter with its own format are not
+  settled by captures. The new `MAKEDATETIME` count is about planning, not live proof of minutes
+  or seconds.
+- **Some formats still differ.** Five year-on-year values on a hidden axis are not shown, but
+  the gate compares them in the automatic format and reports a false difference. The remaining
+  Measure Values cases are a percent quick table calculation used as a member and a label format.
+- **No gate compares the text of mark labels yet.** Date labels take the tooltip formats without
+  a comparison.
+- **A relationship can drop members with no rows.** Grouping on a related table keeps only
+  groups for which the root table has rows. Tableau documents that a relationship keeps
+  dimension members with no fact rows. The only planned query that could expose the gap is
+  refused at run for a non-unique key. No public capture shows the case.
+- **Five results in three workbooks are known to be wrong.** In the first workbook, both
+  worksheets use the same query text as before. One returns 271 rows where Tableau returns 542;
+  the other differs on 4 of 10 groups. Both are fixed in the next merge: the first is planned
+  from the layer's column and the second is refused by name.
+  In a second workbook, two worksheets place two continuous dates side by side, each with its
+  own marks card. The app plans them at one grain, but Tableau lists every mark once per axis.
+  Tableau returns 194 rows against the app's 97 for one worksheet and 172 against 86 for the
+  other, with no rows matching. Both are visible only after a parameter is changed, because
+  the saved state leaves them empty. The next merge plans each pane at its own grain, as Tableau
+  lists them.
+  In a third workbook, one worksheet colours each mark by a class taken from percentile
+  thresholds. The app takes the thresholds over rows, but Tableau takes them once per
+  combination of the worksheet's two dimensions. The two members in the original captures agree
+  by coincidence, and three members captured on a prediction match Tableau's reading rather than
+  the app's. The class is wrong for 15 of 50 members in one year and 102 of 594 member-years.
+  The worksheet is refused by name in the next merge.
+  Only the first two were visible in a captured state judged before this merge.
+- **One sample worksheet is predicted wrong and was never judged.** It joins a continuous date
+  part with a measure on one shelf. The tool groups the measure's pane by the date part. A
+  capture of the same form in a public workbook shows that Tableau leaves a dimension in such
+  a concatenation out of the other pane's level of detail: the tool's query returns 408 rows
+  where that rule gives 34. No capture holds the worksheet, because the sample's views are
+  published only inside a story. The next merge plans that pane at its own grain. No other
+  planned worksheet in the census or the samples has this form.
+- **Nested headers can draw combinations that do not exist.** A chart whose shelf ends in two
+  or more discrete fields can draw every inner member under every outer member. Combinations
+  with no data are blank. In the census, 316 worksheets in 107 workbooks take a form that can
+  do this: 278 with no axis, 23 with a reference line per pane or per cell, and 15 with a line
+  or area. In the verification run, it affected 80 worksheets in 31 workbooks, drawing a median
+  of 7 times the rows the data holds. Values are not affected. The next merge fixes every form
+  except a line or area and a chart with an independent axis on the other shelf.
+- **A date axis with the author's own tick spacing can stop a chart from drawing.** The page
+  shows an error instead of the chart on 4 to 5 of the verification workbooks. The next merge
+  fixes this.
+- **Manual, natural and alphabetic sorts saved in an older form are not read.** The extractor
+  reads computed sorts saved that way, but the app draws headers with the other sorts as if no
+  sort was set. In the census, there are 124 manual sorts in 39 workbooks, 17 natural sorts in
+  7 workbooks and 16 alphabetic sorts in 7 workbooks. The next merge fixes this.
+- **An app sends queries for worksheets that did not plan.** Each such worksheet still gets a
+  query module, and its page sends a query that can only fail. The census finds 2,173 such
+  worksheets in 236 of 300 apps. The app shows the failure instead of drawing a result. In the
+  next merge, the page sends no request for these worksheets and the chart says it is not
+  migrated.
+- **Seven planned worksheets send a query the service rejects, and two detail tables exceed the
+  service's 15 MB result limit.** The service rejects 2 queries for Sankey bars because they
+  may hold duplicate rows and 5 for heatmaps because it does not accept the check for the full
+  range at run time. The app shows an error instead of drawing a wrong result.
+- **A capture of a workbook that reads the clock can be one day behind.** Tableau can return a
+  cached result from the day before. The run repeats the comparison or holds the verdict for
+  that worksheet. The next merge compares against the capture's own day.
+- **Differences in controls are not counted in completion.** This includes the order of a
+  control's members, whether it has a search box, its title and what it shows when nothing is
+  ticked.
+- **Some verification statistics were recomputed.** The run recomputed statistics for
+  101 of the 135 verification workbooks. Their shared copies used a statistics program from two
+  versions earlier. No test shows that version gives the same statistics. The report marks
+  those workbooks; compare query text to account for a worse verdict.
+
+## 2026-12-17: refusals where a result was wrong or unproven, unwired actions named, model columns for blocked worksheets, filter lists judged, styled mark labels, repair commands
+
+What can move when you rerun a workbook, and why. Measured on the tree as merged: the checks, a
+census of 300 public workbooks before and after, the eight samples end to end, and public
+workbooks rerun against Tableau where a change touches them and a capture exists.
+
+**Fewer worksheets convert: 3,181 of 6,190 (3,243 before): 6 gained in 1 workbook, 68 lost in
+12.** Every loss is a refusal: the tool had the worksheet wrong against Tableau, or could not
+show that it had it right. Counts of complete apps fall for a second reason, given
+[below](#2026-12-17-actions): actions the app does not wire are now named, where they were
+silent.
+
+**Refused at plan (68 worksheets).**
+- **A parameter that opens on a field's value** (`parameter:fieldDefault`, 54 worksheets in 6
+  workbooks). Tableau reads the field when the workbook opens; the file holds only the value
+  saved with it, which need not be the same. Every worksheet that reads such a parameter is
+  refused until the opening value is computed when the app loads. Where the two values happen to
+  agree in the published data, these worksheets were right and are refused all the same: of the
+  captured ones, 30 that were right against Tableau are now refused. In the one
+  captured workbook where the values differ, 9 worksheets were wrong under the saved value and
+  are right under the value Tableau opens on. A scenario step that sets the parameter gives it a
+  stated value, and under that state the worksheets plan.
+- **Measure Names on one layer and not on another** (`measureNames`, 10 worksheets, 7 of them
+  also `multipleTables`). On a dual axis Tableau either fills the named measure on the unnamed
+  layer's rows or leaves it blank, and the workbook does not always say which. Where it does not
+  (a plain field aggregate with no flag that settles the fill, a named constant beside a
+  different formula, an axis-only aggregate that neither reads the named measure nor repeats its
+  formula) the worksheet is refused. Two such worksheets were wrong: one left the measure blank
+  on 24 rows that Tableau fills, one filled 4 rows that Tableau leaves blank.
+- **A table calculation along a field the author sorts alphabetically** (`tableCalcSort`,
+  4 worksheets). Tableau runs the calculation in the sort's order, so a descending sort starts a
+  running sum from the last member. The tool read no such sort and ran it in the data's order;
+  it now reads the sort and refuses. All four were wrong against Tableau.
+
+**Held at run, where the data decides.** These plan, and the query refuses when the staged data
+shows the case; a worksheet held at run is counted as blocked at run, never as right or wrong.
+- **Text that differs only in case** (`caseVariants`). Under a collation that ignores case
+  Tableau counts such spellings as one member and still shows each mark's own spelling; the
+  model shows one spelling everywhere. A worksheet that shows text of a column holding such
+  variants is held; one that only filters on it plans. The rule looks at the column, not at the
+  worksheet's own marks, so it also holds worksheets whose rows happened to match.
+- **A table calculation along an unsorted field whose members have aliases.** Tableau orders the
+  members by their alias text. Where the alias list cannot settle the order the worksheet is
+  refused at plan (`tableCalcTextOrder:alias`); where it could only go wrong for a member the
+  data may or may not hold, the query checks and holds (`aliasOrderNeeded`). A top-N filter on a
+  field with aliases is refused (`topNFilter:alias`).
+- **A table calculation along a dimension placed after a discrete aggregate** on the same shelf
+  is refused (`tableCalcOrdering:discreteAggregate`): Tableau orders the marks by the
+  aggregate's headers first.
+- **A date-time the model cannot hold exactly** (`timeOffGrid`): the model keeps date-times on a
+  grid of 1/300 s, and a worksheet that needs the exact value is held where staging counted
+  values that round. A truncation computed in staging still plans.
+
+**One worksheet that was wrong is right.** An area chart along a continuous axis with stacking
+off in every pane no longer gains rows for pairings of axis value and series that have no data:
+Tableau lists 729 rows on one public worksheet, the padded query returned 756.
+
+**What newly plans (6 worksheets).** A condition inside an aggregate may read a parameter with
+too many values for a column per value when every part that depends on the row comes through one
+column. Five of the six are right against Tableau (in the saved state on this tree, and with the
+parameter changed on the change's own build); the sixth is refused at run because some of its
+marks have no value of the measure it is sorted by. `MIN`, `MAX` and `ATTR` of a true-or-false
+comparison with such a parameter plan the same way; that gains no worksheet in the census yet.
+What remains of the old `parameter:rowExpressionInAggregate` is named for what it needs:
+`parameter:lodPlacement` or `parameter:rowIterator`.
+
+<a id="2026-12-17-actions"></a>
+**Dashboard actions the app does not wire are named.** A source that is drawn lists, as an
+omission, each action on it that the app does not perform, named for why: a highlight, URL, set
+or navigation action, or a filter or parameter action that fires on hover, from the tooltip
+menu, or whose activation the workbook does not write. Until now such an action was simply
+absent, and the app counted as complete. A click still fires every action the app does wire.
+
+| Reason | Actions | Workbooks | Omissions on drawn sources |
+|---|---:|---:|---:|
+| `highlightAction` | 184 | 89 | 594 |
+| `urlAction` | 61 | 32 | 203 |
+| `setAction` | 38 | 8 | 58 |
+| `activationHover` | 13 | 8 | 17 |
+| `activationNotWritten` | 9 | 7 | 26 |
+
+So **complete apps read 49 of 300 (66 before)**: 17 apps are complete but for actions of these
+kinds (9 lack only highlight actions, 3 only URL actions, 2 only set actions, 1 only hover, 2 two
+kinds). Workbooks that plan every worksheet read 33 (34 before) and wholly migrated workbooks 17
+(22 before), for the two reasons together. Highlight actions are being built first.
+
+**The data model.**
+- **Columns for the worksheets a run leaves undone.** The model carries, hidden, the staged
+  columns a blocked worksheet reads, so whoever finishes it queries the deployed model instead
+  of rebuilding it. The worksheet's remainder says whether its data is complete and names any
+  column still missing and why. `--finishing-columns none` leaves them out. On the largest
+  sample the model grows from 26 to 33 columns, with derive time and storage unchanged within
+  noise.
+- **Two data sources over one extract** each get their own model table, where the second
+  overwrote the first and the model failed to deploy (2 public workbooks with 76 planned
+  worksheets). One of the two is rerun here: its model deploys and the 12
+  worksheets judged right before are right.
+- **Staging counts what the rules above need** (text that is not plain ASCII, spellings that
+  differ only in case, date-times off the model's grid). A check that needs a count the staged
+  copy does not have says `statistics:missing`; stage the workbook again to get it.
+
+**Filter controls: what they list is judged.**
+- `oracle capture` reads each filter's list of values by default, on every sheet a scenario
+  visits (`--no-domains` turns it off). A run compares a control's query with the list on
+  Tableau's own page of the worksheet, or with the captured list where there is no page. A
+  difference fails the run, apart from the value gate. With no captured list the check is not
+  evaluated (`domainsNotCaptured`, `filtersNotCaptured`), never passed: **recapture to have
+  controls judged.**
+- Known: the list of a control that shows only relevant values, under a context filter, can
+  still differ from Tableau's.
+
+**Captures and gates.**
+- Tableau's rendered view records header bands, the boxes of field labels, each zone's content
+  box, and the images of custom shape marks. No gate reads the bands or the shapes yet.
+- The probe measures panes, axes and marks where they are drawn, the view's padding included;
+  the rendered comparison no longer reads charts a few pixels up and left of where they are.
+- G4c counts a colour as present when the other side paints enough pixels of it, whatever its
+  cluster is called, and lists those pixels. In panes of text it reports thin strokes as
+  `textWeight` and no longer counts parts of letters as point markers.
+- A truth row records the rules that judged it; `fleet truth --stale` marks a row judged under
+  other rules. `cargo xtask census changed` lists the worksheets whose plan or query text moves
+  between two censuses and says whether a capture exists that can judge each: every such
+  worksheet with a capture is now rerun against Tableau before a change merges.
+
+**Drawing.**
+- **Mark labels carry the workbook's styles**: font, size, weight, italics and colour, on the
+  whole label or on parts of it, at the label's own position. G4a compares the declared styles.
+  Known: a size the workbook gives in points is drawn at that many pixels, about a quarter
+  smaller than Tableau draws it (fixed in the next change); underline is not drawn; a label of
+  several lines is not always aligned as Tableau aligns it.
+- A chart's panes and axes reach the edge of its zone's own padding, and an axis is drawn at the
+  size the worksheet stores: on captured views 50 of 51 stored sizes on 41 workbooks match to
+  the pixel.
+- Column headers are drawn in the band the worksheet stores, 20 px by default, one band per
+  nested level, above text tables and heat maps too. A heat map's horizontal cell borders fall
+  on one row of pixels.
+
+**Runs, repair and reports.**
+- **`rayfin-migrate repair`** hands what a run left undone to a coding agent of your choosing,
+  one bounded item at a time; the tool itself calls no model. `repair list` groups what remains
+  (failed checks, missing queries, placeholders, states not served, gates not evaluated) and
+  says what can be fixed in the app. `repair brief` gives one item: its differences, the files
+  and tests that pin it, the worksheet's definition from the workbook (literal values can be
+  redacted), and the command that checks it. `repair check` rechecks the pages an edit reaches
+  with the program that made the run, compares a query's rows with Tableau's, and reports what
+  passes and what regresses. See
+  [Finishing with an agent](docs/user/finishing-with-an-agent.md).
+- A run cut off before its scorecard reads `did not finish`: repair does not read it, a batch
+  does not reuse it, and the portfolio counts it apart from runs that finish and fail.
+- A notebook job whose wait fails is looked at again: the run reports its outcome if it ended,
+  and otherwise cancels it and waits; where it cannot confirm the end it names the job and says
+  how to stop it.
+
+**Behind `--experimental-maps`.** Selecting marks on a map drives filter and parameter actions.
+A layer draws points from `MAKEPOINT` of two data columns and lines from `MAKELINE` between two
+such points, where the rows are supplied (drawing only: such calculations are not yet planned).
+Adjoining areas share one simplified border; a map on supplied coordinates has an inner frame; a
+centred symbol label is drawn over its mark in a contrasting colour. Captures record positions
+on the ground and fit the map's projection. G4c counts marks layer by layer; scale, extent and
+point positions are measured and reported, not yet passed or failed (`calibrating`).
+
+**Checks.** Format; lint with warnings denied; 2,090 Rust tests pass with the corpus and the
+captures required (none fails, 41 are ignored); the TypeScript packages' type check, lint, 625
+tests and build; the component library's export surface is recorded.
+
+**The eight samples.** The value gate is unchanged: 96 right, none wrong, 8 not judged, of 104
+ready. Against the same Tableau captures as the last merge the truth table reads 81 pass, 3 fail,
+12 with tooltips not judged and 8 not judged, and 565 of 592 compared tooltips agree, all as
+before. Failing checks of the rendered comparison fall from 203 to 187 with fixtures and from 191
+to 176 on the deployed model; the layout gate's 19 and 33 are unchanged. **Eleven checks fail that
+passed before, all from styled mark labels.** On five zones, in both modes, a label whose size
+the workbook gives in points is drawn at that many pixels; the comparison sees it now because the
+label's colour is right where it was wrong. On one worksheet a two-line label that Tableau aligns
+left is drawn plain, and G4a with fixtures goes from not evaluable to fail on that sample. The
+samples' rendered views were captured again for the new evidence; against them the truth table
+reads 86 pass, 1 fail, 9 with tooltips not judged and 8 not judged, and 580 of 604 compared
+tooltips agree. Later entries compare with that run.
+
+**Rerun against Tableau.** Eighteen public workbooks that this change touches and that have a
+capture, rerun on the tree as merged (966 worksheets): **385 are right and none is wrong.**
+- Of the worksheets that were right, 367 are right again and 35 are refused: 30 by the parameter
+  rule; 4 at run by the check on a sort measure's ties (a table calculation along a field with
+  aliases used the stored text to break ties, which is not Tableau's order; ordering by the alias
+  text comes next); 1 held by the case-variants rule.
+- Of 6 that were wrong, 1 is right, 2 are refused at plan and 3 are held at run. The four table
+  calculations along an alphabetic sort, found wrong on a rerun of the previous merge, are
+  refused.
+- 17 are judged for the first time and are right.
+- Every worksheet whose own query changes (22) or that newly plans (6) is among them: 17 are
+  right, 6 are refused at run (5 by the tie check, 1 by the service's memory limit, as before),
+  1 is held at run, and 4 cannot be judged because the worksheet is empty in Tableau.
+- 118 more change only in the combined request they are fetched with (a neighbouring worksheet
+  left it; their own query is the same): 83 are right, 32 cannot be judged (31 the app does not
+  draw, 1 empty in Tableau), and 3 are in a workbook with no capture.
+
+**If you compare plan output across this change:** 22 existing worksheet query texts differ, in
+4 of the 300 workbooks, with 29 request texts and 4 fused texts; each is traced to a change
+above. Fingerprints of drawing change (vocabulary 9), so rows judged before this change read as
+stale until rerun. Staged copies need their counts taken again (one short job per workbook).
+
+**Known, for the next change:**
+- A mark label's size given in points is drawn at that many pixels, about a quarter smaller
+  than Tableau draws it. Fixed in the next change.
+- Four worksheets that were right are refused at run by the tie check (above). Ordering members
+  by their alias text is built and being judged.
+- The 54 worksheets refused as `parameter:fieldDefault` wait for the opening value to be computed
+  when the app loads; that is built and proven on one workbook.
+- The case-variants rule looks at the column, so it holds a worksheet whose own marks have no
+  variants (1 that was right, in the reruns).
+- No gate compares the text a mark label shows with Tableau's. One card on a sample writes a
+  custom number format wrongly (misplaced sign and scale suffix instead of a negative abbreviated
+  value) and passes every gate.
+  The format is fixed next; a check of label text is being designed.
+- A descending alphabetic sort is read, and its headers are still drawn ascending.
+- On the public workbooks rerun here, 668 of 1,254 compared tooltips agree, against 580 of 604
+  on the samples: tooltips are where public workbooks differ most, and a worksheet whose tooltip
+  differs fails the truth table with its numbers right.
+- Layers at one grain (`layerCopies`), the largest single blocker, are unchanged; the rule read
+  from captured worksheets is judged and comes next.
+- Not rerun for want of a capture: 3 worksheets of one workbook whose combined request changed.
+
+## 2026-12-16: parameters in aggregates, text extremes, `DATEPARSE` names, what a filter control lists, legends
+
+What can move when you rerun a workbook, and why. Measured on the tree as merged: the checks, a
+census of 300 public workbooks before and after, the eight samples end to end, and public
+workbooks rerun against Tableau where a change touches them and a capture exists.
+
+**More worksheets convert: 3,243 of 6,190 (3,171 before): 72 gained in 13 workbooks, none lost.**
+- **A parameter inside an aggregate**, where the parameter has too many values for a column per
+  value (42 worksheets). Two forms plan: the expression rewritten to the form computed at query
+  time, and a constant factor taken out of `SUM` or `AVG` (`x * k`, `x / k`, `-x`; a divisor of
+  zero gives no value, as in Tableau). A table calculation sorted by a measure with a parameter
+  condition no longer fails as `spark:emit`: that was a defect, and it accounts for 19 of the 42.
+  The two forms pass against Tableau on every captured worksheet that has them; the 19, and a
+  factor inside a table calculation, are planned and not yet run against Tableau.
+- **A `FIXED` `MIN` or `MAX` of text** (19 worksheets). The derive step adds one flag column per
+  such calculation; a query refuses at run (`textExtremeUndecided`, counted as blocked at run,
+  never as a pass or a failure) when a partition of the staged data holds more than one text. The
+  check reads the whole table, not only the rows the view keeps. One of the 19 has been run on
+  its data and passes the check; the other 18 are in one workbook not yet run.
+- **`DATEPARSE` with month names, quarter names and the 12-hour clock** (8 worksheets), read as
+  Tableau's extract engine reads them, in English (United States) and English (United Kingdom).
+  Other locales stay blocked. A `DATEPARSE` of a four-digit year changes its query text and not
+  its result.
+- **A comparison of an aggregate between the query and the derive step** is refused only for the
+  values that feed the compared number (2 worksheets).
+- **`showEmpty`** is refused only where discrete headers cross (on both shelves, or crossed on
+  one); a nest on one shelf converts. The worksheet the last change refused though it was right
+  plans again, and its numbers match Tableau's on rerun.
+- **An area chart beside a table calculation, a measure filter, a computed dimension or missing
+  values shown** plans without padding, with a check at run that every series has a value at
+  every point of its axis; where one does not, the worksheet is blocked at run
+  (`areaPaddingNeeded`). Beside a continuous field on the marks card it is refused at plan time
+  (`areaPadding`).
+
+**Two worksheets that were wrong against Tableau are right**, each confirmed by a rerun against
+Tableau.
+- A chart with an unnamed layer drawing an aggregate calculation on its axis lists the named
+  measure on that layer's rows (it returned an empty column there).
+- An area chart split by a colour along a continuous axis lists every pairing of axis value and
+  colour, as Tableau does; the added rows hold no value.
+
+**What a filter control lists.**
+- A control lists what its dashboard zone says, else what its card says, else every value of the
+  data. The filter's own setting is no longer read: in the five captured cases where it alone
+  spoke and the two lists differ, Tableau's page showed every value. In the census, 89 controls
+  in 22 workbooks change from relevant values to every value, 177 in 12 are marked as taking the
+  default, and one is now refused because its zone names a cascading listing. No worksheet's
+  query changes.
+- Lists and sliders are drawn with that listing, so fewer controls count as unfinished:
+  `filterControlDomain` falls from 290 controls in 56 workbooks to 193 in 38. With the legends
+  below, complete apps rise from 53 to 66 of 300, and wholly migrated workbooks read 22 of 300
+  (20 before).
+- `migrate data --domains --evidence` judges a list or a slider against what its worksheet's page
+  shows. A slider over relevant values with no page to compare with is not evaluable
+  (`relevantSliderUnmeasured`), never passed.
+- Not measured: which authoring action writes the zone's setting and which the card's (read from
+  the files, not seen in Tableau); and a control shown only on a worksheet's own page whose card
+  names a listing other than every value.
+
+**Captures: recapture to get the new evidence.**
+- Every single-value slider's label at each stop (`controls[].stops`), read by stepping the
+  slider: about 13 s per slider; `--slider-stops 0` turns it off. A capture under `--time-limit`
+  keeps its evidence when stepping runs long, and a slider it did not step says so.
+- A hover in a donut's hole is tagged, and the tooltip gate leaves it unjudged. A selection that
+  reads back none of its marks fails its zone (`noMatch`) where it passed silently.
+- G4a no longer counts a mark or a label no viewer can see (transparent, or covered by an element
+  that is not the component library's); a mark the workbook itself draws transparent still
+  counts. On the eight samples no G4a outcome changes in this merge.
+- G4c differences say which side has what differs (`direction`); G4b zones name their worksheet,
+  and a placeholder names what blocks it (`blockedBy`). A capture taken before these fields reads
+  as before.
+
+**Drawing.**
+- Size, shape and continuous colour legends are drawn where placeholders stood. A worksheet tab
+  is drawn at the size of the window it is compared with.
+- Grid lines, dividers, dashed and dotted lines, the clean theme's pane border and the table fill
+  follow the workbook. Pies are sized as Tableau sizes them, and a donut's hole no longer covers
+  its ring. A mark's labels are drawn opaque whatever the mark's opacity.
+- A chart drawn only with circles that no field sizes pads its automatic axis by the circles'
+  radius, as Tableau does, and can gain the last tick Tableau shows. A vertical number axis
+  draws its top and bottom labels inside the axis. Inside discrete panes, a synchronised dual
+  axis is drawn once per row or column of panes.
+
+**Runs and reports.**
+- When Tableau's rendered view is still being taken, a run whose capture has a field the
+  layer-null rule flags waits for the view before building the fixture, so the fixture, G4a, the
+  live-data check and G1 judge on the same view. Rerunning once the view has arrived is no longer
+  needed.
+- A batch run that stops before its scorecard is not given the earlier run's scorecard.
+- The portfolio summary shows how many failed checks of the modules gate are states a module does
+  not serve (on the samples all 205), and names the unit it counts for G4b (a check is a gate, a
+  mode, a subject and a kind of failure).
+- A worksheet blocked as `unstagedSource` names why: `unstagedSource:tde` (an extract in the
+  older `.tde` format: refresh or upgrade it in Tableau 10.5 or later, save the packaged workbook
+  and run again), `:noMetadata`, `:notExtract` or `:other`. In the census all 128 such worksheets
+  hold an extract the tool cannot read; none is a live or a published source.
+- A debug build (`cargo build` without `--release`) no longer stops while planning workbooks
+  whose worksheets read a calculated field of a related table.
+- `rayfin-migrate --help` says what the project is: personal and unofficial.
+
+**Behind `--experimental-maps`.** G4a compares each layer of a map with its own rows and tooltip
+lines, and a dual-axis map's generated dashboard test no longer fails G6.
+
+**The eight samples.** The value gate is unchanged: 96 right, none wrong, 8 not judged, of 104
+ready; the truth table reads 81 pass, 3 fail, 12 with tooltips not judged and 8 not judged, and
+565 of 592 compared tooltips agree, all as before. No gate's outcome is worse on any sample, and
+one sample now passes the rendered comparison in both modes. Failing checks of the rendered
+comparison fall from 213 to 203 with fixtures and from 196 to 191 on the deployed model; of the
+layout gate from 48 to 19 and from 62 to 33 (27 filter controls on one sample are drawn). **Some
+checks fail that passed before, and the old passes were false**: on three timelines of one sample
+the app passed on grid lines Tableau does not draw; on one worksheet of another a divider of the
+right colour is read as missing beside a donut whose size differs; and on two single-value cards
+a difference in the label's weight is now measured where the check could not run.
+
+**Rerun against Tableau.** Five public workbooks that this change touches and that have a capture
+(202 worksheets): 124 are right, none is wrong, one is not judged; no worksheet that was right is
+wrong or newly blocked; two that were wrong are right and one that was refused is right. Among
+them are 6 of the 8 padded area charts, the unpadded one with its check, and one of the two that
+fill the named measure.
+
+**If you compare plan output across this change:** 20 existing worksheet query texts differ, in 8
+of the 300 workbooks: 9 take the new form for a four-digit year, 8 are padded area charts, 2 fill
+the named measure, and 1 gains the check for an unpadded area chart. The blocker `unstagedSource`
+carries a member on 128 worksheets. Fingerprints of drawing change (vocabulary 8), so rows judged
+before this change read as stale until rerun.
+
+**Known, for the next change:**
+- Not yet run against Tableau, because no capture of their workbook exists yet: the 9 query
+  texts with the new four-digit-year form, 2 of the 8 padded area charts, 1 of the 2 worksheets
+  that fill the named measure, and the worksheets named above as planned and not yet run.
+- Two worksheets known to be wrong against Tableau: one shows a member in one spelling where
+  Tableau shows each row's own (the fix waits for the next rebuild of derived columns); one is
+  under investigation.
+- Layers at one grain (`layerCopies`), the largest single blocker, are unchanged; a rule read
+  from captured worksheets is in review.
+- The rendered comparison measures charts a few pixels up and left of where they are drawn; a
+  fix is in review, and position checks can move with it.
+
+## 2026-12-15: contributor documents, the public backlog and an evidence check
+
+**No result changes for someone who reruns.** This merge changes documents and the checks a pull
+request runs; no code the tool runs has changed.
+
+- **What the project is**, at the top of the [README](README.md) and of the
+  [kit's README](packages/kit/README.md): a personal, unofficial project, not a Microsoft product.
+- **For contributors:** [CONTRIBUTING.md](CONTRIBUTING.md) (a rule is accepted on evidence of what
+  Tableau does; working with AI agents; how a pull request lands), [SECURITY.md](SECURITY.md),
+  issue forms, a pull request template and `.github/CODEOWNERS`.
+- **The public backlog**, [docs/backlog.md](docs/backlog.md): what is left, ranked by what each
+  item frees in the census of 300 public workbooks, with what a fix must show.
+- **An evidence check on pull requests** (`.github/workflows/pr-evidence.yml`): it reads the
+  description and the list of changed files, never the pull request's code, and fails when the
+  evidence a code change needs is missing. The actions of every workflow are pinned by commit.
+- **Sources:** the README and the [roadmap](docs/roadmap.md) say what supporting a source means,
+  and [docs/sources/power-bi.md](docs/sources/power-bi.md) proposes Power BI reports as a source (a
+  proposal; nothing is built).
+- **The user documents** date their figures by date and tree rather than by commits, which are
+  not published; [limits](docs/user/limits.md), [blockers](docs/user/blockers.md) and
+  [the plan](docs/user/plan.md) give the figures of the merge before this one where they were
+  measured again, and date the rest. `AGENTS.md` describes the workflow as it is.
+
+## 2026-12-15: tooltips, click actions, text ranges, layers and a stricter report
+
+What can move when you rerun a workbook, and why. Measured on the tree as merged: the checks, a
+census of 300 public workbooks before and after, the eight samples end to end, and public
+workbooks rerun against Tableau where a change touches them.
+
+**More worksheets convert: 3,171 of 6,190 (3,028 before): 148 gained, five now refused.**
+- The month-and-year date part; `%` and `STR` of a number that is whole by construction; `MIN` and
+  `MAX` of text by the column's collation; a measure used only to sort; layers that share a
+  measure or a table calculation; a dual-axis trend whose layers draw different measures.
+- **A range of text members under a binary collation** compares by code point, as Tableau does
+  (the model compared without case). A range under a case-insensitive collation plans as before.
+  One gap is stated in [limits](docs/user/limits.md): a member at a range's edge whose order
+  differs between the two engines is not measured; a run against Tableau's data catches it.
+- **Two data sources whose tables share a name** (two extracts' `Sheet1`) no longer fail at the
+  model build: the second table's name carries its data source.
+- **Refused by name, where they planned before (five worksheets in four workbooks):** a worksheet
+  that shows empty rows across two headers (`showEmpty`: two of the three were wrong; the third
+  was right and the refusal is wider than it needs to be, narrowed in the next change), and a
+  layout of layers Tableau's data has never been captured for (`layerCopies`).
+
+**Tooltips: far fewer failures.** The comparison is now mark by mark. On the eight samples 565
+of 592 compared tooltips agree (244 of 524 before), and the truth table reads 81 pass, 3 fail
+(each on a tooltip), 12 with tooltips not judged and 8 not judged (before: 46 pass, 32 fail, 18
+with tooltips not judged, 8 not judged). The value gate is unchanged in meaning: 96 right, none
+wrong, 8 not judged, of 104 ready. Tabbed tooltip lines are drawn as aligned cells; a member's
+alias, Tableau's automatic percent and `True`/`False` are shown as Tableau shows them.
+
+**The report is stricter in two places; the generated app is not different there.**
+- **A filter control that lists only the members its saved states name counts as unfinished**
+  (`filterControlDomain`). Complete apps fall from 58 to 53 and wholly migrated workbooks
+  read 20 of 300 (19 before) for that reason and the gains above together; on one sample 27
+  controls are now named. The controls are emitted as before.
+- **A value Tableau's exported rows leave empty on a layer** is accepted only where Tableau's own
+  hover shows it; otherwise the worksheet is not judged (`layerNullUnconfirmed`), never passed.
+
+**Click actions are generated code.** An app's actions live in `state/actions.ts`, and the
+scenario gate clicks the app's marks as the capture did. A step Tableau refused or that matched no
+mark is counted apart as "not a scenario". A pass now records how much it shows: values that
+vary, a constant, a single row, or keys only.
+
+**Runs.** A failed retake of rendered evidence keeps the evidence it was to replace, and a kept
+capture is judged with hovers of its own view only. A model refresh answered with a server error
+is sent again. A worksheet planned before the data path stopped is blocked at run, not lost. A
+Node version the generated app cannot use is named before anything is installed. The scorecard
+records each rendered page's time. `fleet run --only` no longer shrinks the portfolio file.
+
+**Drawing.** Bars of one discrete field take Tableau's Standard widths where the page chooses no
+fit; bars on a band nested in a header get one cell per combination present. Behind the maps
+switch: a basemap from the app's own files, and each layer's tooltip.
+
+**If you compare plan output across this change:** 121 existing query texts differ, in 40 of the
+300 workbooks. A computed dimension keeps only values that have rows; layers that share a measure list it on
+every layer's rows; two worksheets whose names differ only in characters outside ASCII no longer
+write the same query file (the second is numbered); ranked text ranges change form. Fingerprints of drawing change (vocabulary 7), so rows judged before
+this change read as stale until rerun.
+
+**Known, for the next change:**
+- The `showEmpty` refusal narrowed to headers on both shelves.
+- Two worksheets known to be wrong against Tableau (a count in one census workbook and a fleet
+  table), each
+  with a fix in review.
+- A debug build (`cargo build` without `--release`) panics while planning some workbooks whose
+  tables are related; a release build plans them. Build with `--release` until it is fixed.
+
+## 2026-12-15: one entry per merge from here on
+
+Entries before this one summarise a private development tree in larger steps. From here on each
+merge to `main` of that tree gets an entry in this file.
+
+The tree of 2026-12-15. What it changed against the tree of 2026-12-14, for a reader of results:
+
+- **A census of your own workbooks is two commands**, offline, reading the files where they are:
+  `cargo xtask census run --from <folder> --dir <output dir> --cli <path to rayfin-migrate>`,
+  then `cargo xtask census report --dir <output dir>`
+  ([getting started](docs/user/getting-started.md)).
+- **A tooltip that differs from Tableau's now fails its worksheet.** "Fail" in the truth table
+  used to mean wrong numbers; it now also means a tooltip that differs, with the numbers right.
+  The value gate's own count is still printed and unchanged in meaning. On the 8 samples the
+  truth table reads 46 pass, 32 fail (every one on a tooltip), 18 with tooltips not judged and 8
+  not judged, where the value gate finds 96 right, none wrong and 8 not judged.
+- **Worksheets published only as a tab are drawn as pages of the app, and counted.** The census
+  counts 6,190 worksheets (5,784 before) and plans 3,028 of them; 19 of 300 workbooks are wholly
+  migrated as planned (16 before); 58 apps are complete (62 before, because a tab page with a
+  placeholder now makes its app incomplete).
+- **A run without Tableau evidence reads "passed, not fully evaluated"** (exit code 5), no longer
+  "passed". A worksheet whose data in Tableau is empty is not judged, never a pass.
+- **A calculation addressed "by cell" takes its total inside the cell.** Before, each mark's
+  share of itself was computed, 100 on every row.
+- `rayfin-migrate --version` names the commit the binary was built from, and each scorecard
+  records it. A failed retake of a Tableau data capture keeps the capture it was to replace.

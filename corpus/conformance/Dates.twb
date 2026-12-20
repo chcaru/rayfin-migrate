@@ -1,0 +1,225 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Sentinels' inline='true' name='federated.sentinels' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='conformance' name='textscan.sentinels'>
+            <connection class='textscan' directory='Data/conformance' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.sentinels' name='sentinels.csv' table='[sentinels#csv]' type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+            <column datatype='integer' name='Id' ordinal='0' />
+            <column datatype='date' name='D' ordinal='1' />
+            <column datatype='datetime' name='T' ordinal='2' />
+            <column datatype='integer' name='N' ordinal='3' />
+          </columns>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[sentinels.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Id</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Id]</local-name>
+            <parent-name>[sentinels.csv]</parent-name>
+            <remote-alias>Id</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>D</remote-name>
+            <remote-type>133</remote-type>
+            <local-name>[D]</local-name>
+            <parent-name>[sentinels.csv]</parent-name>
+            <remote-alias>D</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>date</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>T</remote-name>
+            <remote-type>135</remote-type>
+            <local-name>[T]</local-name>
+            <parent-name>[sentinels.csv]</parent-name>
+            <remote-alias>T</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>datetime</local-type>
+            <aggregation>Year</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>N</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[N]</local-name>
+            <parent-name>[sentinels.csv]</parent-name>
+            <remote-alias>N</remote-alias>
+            <ordinal>3</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Id]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='integer' name='[N]' role='measure' type='quantitative' />
+      <column datatype='datetime' name='[T]' role='dimension' type='ordinal' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/sentinels.hyper' default-settings='yes' schema='Extract' tablename='Extract' update-time='01/01/2026 12:00:00 AM'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Id</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Id]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>Id</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>D</remote-name>
+              <remote-type>133</remote-type>
+              <local-name>[D]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>D</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>date</local-type>
+              <aggregation>Year</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>T</remote-name>
+              <remote-type>135</remote-type>
+              <local-name>[T]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>T</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>datetime</local-type>
+              <aggregation>Year</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>N</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[N]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <remote-alias>N</remote-alias>
+              <ordinal>3</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sentinel values'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Sentinels' name='federated.sentinels' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sentinels'>
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column datatype='integer' name='[Id]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='integer' name='[N]' role='measure' type='quantitative' />
+            <column datatype='datetime' name='[T]' role='dimension' type='ordinal' />
+            <column-instance column='[D]' derivation='None' name='[none:D:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Id]' derivation='None' name='[none:Id:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[T]' derivation='None' name='[none:T:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[N]' derivation='Sum' name='[sum:N:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.sentinels].[sum:N:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.sentinels].[none:Id:ok] / [federated.sentinels].[none:D:ok] / [federated.sentinels].[none:T:ok])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Sentinel years'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Sentinels' name='federated.sentinels' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sentinels'>
+            <column datatype='date' name='[D]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='integer' name='[N]' role='measure' type='quantitative' />
+            <column-instance column='[N]' derivation='Sum' name='[sum:N:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[D]' derivation='Year' name='[yr:D:ok]' pivot='key' type='ordinal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.sentinels].[sum:N:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.sentinels].[yr:D:ok]</rows>
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Dates'>
+      <style />
+      <size maxheight='4000' maxwidth='1600' minheight='4000' minwidth='1600' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='50000' id='2' name='Sentinel values' w='100000' x='0' y='0' />
+          <zone h='50000' id='3' name='Sentinel years' w='100000' x='0' y='50000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' name='Sentinel values' />
+    <window class='worksheet' name='Sentinel years' />
+    <window class='dashboard' maximized='true' name='Dates' />
+  </windows>
+</workbook>

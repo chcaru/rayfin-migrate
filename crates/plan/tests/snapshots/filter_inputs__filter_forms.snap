@@ -1,0 +1,3088 @@
+---
+source: crates/plan/tests/filter_inputs.rs
+expression: forms
+---
+[
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "all"
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": []
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "notIn",
+      "values": []
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "dax": "TREATAS({\"North\"}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "😀"
+        },
+        {
+          "kind": "string",
+          "value": "～"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "～"
+        },
+        {
+          "kind": "string",
+          "value": "😀"
+        }
+      ]
+    },
+    "dax": "TREATAS({\"～\", \"😀\"}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "a"
+        },
+        {
+          "kind": "string",
+          "value": "A"
+        },
+        {
+          "kind": "string",
+          "value": "b"
+        },
+        {
+          "kind": "string",
+          "value": "B"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "A"
+        },
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "a"
+        },
+        {
+          "kind": "string",
+          "value": "b"
+        }
+      ]
+    },
+    "dax": "TREATAS({\"A\", \"B\", \"a\", \"b\"}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "South"
+        },
+        {
+          "kind": "string",
+          "value": "North"
+        },
+        {
+          "kind": "string",
+          "value": "South"
+        },
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        },
+        {
+          "kind": "string",
+          "value": "South"
+        }
+      ]
+    },
+    "dax": "TREATAS({\"North\", \"South\"}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        },
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        },
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), 'Shop'[Area] IN {BLANK(), \"North\"})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), 'Shop'[Area] IN {BLANK()})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        },
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), 'Shop'[Area] IN {BLANK()})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "South"
+        },
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        },
+        {
+          "kind": "string",
+          "value": "South"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT 'Shop'[Area] IN {\"North\", \"South\"})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        },
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "null"
+        },
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT 'Shop'[Area] IN {BLANK(), \"North\"})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT 'Shop'[Area] IN {BLANK()})"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "O'Hara \"x\""
+        },
+        {
+          "kind": "string",
+          "value": "--"
+        },
+        {
+          "kind": "string",
+          "value": ""
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": ""
+        },
+        {
+          "kind": "string",
+          "value": "--"
+        },
+        {
+          "kind": "string",
+          "value": "O'Hara \"x\""
+        }
+      ]
+    },
+    "dax": "TREATAS({\"\", \"--\", \"O'Hara \"\"x\"\"\"}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Rate]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "10.0"
+        },
+        {
+          "kind": "real",
+          "value": "9.5"
+        },
+        {
+          "kind": "real",
+          "value": "-1.0"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "-1.0"
+        },
+        {
+          "kind": "real",
+          "value": "10.0"
+        },
+        {
+          "kind": "real",
+          "value": "9.5"
+        }
+      ]
+    },
+    "dax": "TREATAS({(-1.0), 10.0, 9.5}, 'Shop'[Rate])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Rate]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "1.50"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "the real 1.50 is not in its canonical text"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Rate]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "10"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "the real 10 is not in its canonical text"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "integer",
+          "value": 3
+        },
+        {
+          "kind": "integer",
+          "value": -10
+        },
+        {
+          "kind": "integer",
+          "value": -2
+        },
+        {
+          "kind": "integer",
+          "value": 3
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "integer",
+          "value": -10
+        },
+        {
+          "kind": "integer",
+          "value": -2
+        },
+        {
+          "kind": "integer",
+          "value": 3
+        }
+      ]
+    },
+    "dax": "TREATAS({(-10), (-2), 3}, 'Shop'[Units])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Open]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "boolean",
+          "value": true
+        },
+        {
+          "kind": "boolean",
+          "value": false
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "boolean",
+          "value": false
+        },
+        {
+          "kind": "boolean",
+          "value": true
+        }
+      ]
+    },
+    "dax": "TREATAS({FALSE(), TRUE()}, 'Shop'[Open])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "date",
+          "value": "2024-02-29"
+        },
+        {
+          "kind": "date",
+          "value": "2000-01-01"
+        },
+        {
+          "kind": "date",
+          "value": "2023-12-31"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "date",
+          "value": "2000-01-01"
+        },
+        {
+          "kind": "date",
+          "value": "2023-12-31"
+        },
+        {
+          "kind": "date",
+          "value": "2024-02-29"
+        }
+      ]
+    },
+    "dax": "TREATAS({DATE(2000, 1, 1), DATE(2023, 12, 31), DATE(2024, 2, 29)}, 'Shop'[Sold On])"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "date",
+          "value": "1899-12-31"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "date",
+          "value": "1899-12-31"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "state: literal Date { value: \"1899-12-31\" } is not well formed"
+  },
+  {
+    "form": {
+      "kind": "members",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "dateTime",
+          "value": "2024-02-29T12:30:05"
+        },
+        {
+          "kind": "dateTime",
+          "value": "2024-02-29T00:00:00"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "dateTime",
+          "value": "2024-02-29T00:00:00"
+        },
+        {
+          "kind": "dateTime",
+          "value": "2024-02-29T12:30:05"
+        }
+      ]
+    },
+    "dax": "TREATAS({DATE(2024, 2, 29) + TIME(0, 0, 0), DATE(2024, 2, 29) + TIME(12, 30, 5)}, 'Shop'[Sold At])"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= (-1.0) && 'Shop'[Amount] <= 9.5)"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] <= 9.5)"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= (-1.0))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), ISBLANK('Shop'[Amount]) || ('Shop'[Amount] >= (-1.0) && 'Shop'[Amount] <= 9.5))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), ISBLANK('Shop'[Amount]) || ('Shop'[Amount] <= 9.5))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), ISBLANK('Shop'[Amount]) || ('Shop'[Amount] >= (-1.0)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= (-1.0) && 'Shop'[Amount] <= (-1.0))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "max": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": 3
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": 3
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), NOT ISBLANK('Shop'[Units]) && 'Shop'[Units] >= (-10) && 'Shop'[Units] <= 3)"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "integer",
+        "value": 3
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "integer",
+        "value": 3
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), NOT ISBLANK('Shop'[Units]) && 'Shop'[Units] <= 3)"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), NOT ISBLANK('Shop'[Units]) && 'Shop'[Units] >= (-10))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": 3
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": 3
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), ISBLANK('Shop'[Units]) || ('Shop'[Units] >= (-10) && 'Shop'[Units] <= 3))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "integer",
+        "value": 3
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "integer",
+        "value": 3
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), ISBLANK('Shop'[Units]) || ('Shop'[Units] <= 3))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), ISBLANK('Shop'[Units]) || ('Shop'[Units] >= (-10)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": -10
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": -10
+      },
+      "max": {
+        "kind": "integer",
+        "value": -10
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Units]), NOT ISBLANK('Shop'[Units]) && 'Shop'[Units] >= (-10) && 'Shop'[Units] <= (-10))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Units]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "integer",
+        "value": 3
+      },
+      "max": {
+        "kind": "integer",
+        "value": -10
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2023, 12, 31) && 'Shop'[Sold On] <= DATE(2024, 2, 29))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] <= DATE(2024, 2, 29))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2023, 12, 31))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), ISBLANK('Shop'[Sold On]) || ('Shop'[Sold On] >= DATE(2023, 12, 31) && 'Shop'[Sold On] <= DATE(2024, 2, 29)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "date",
+        "value": "2024-02-29"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), ISBLANK('Shop'[Sold On]) || ('Shop'[Sold On] <= DATE(2024, 2, 29)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), ISBLANK('Shop'[Sold On]) || ('Shop'[Sold On] >= DATE(2023, 12, 31)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2023-12-31"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2023-12-31"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2023-12-31"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold On]), NOT ISBLANK('Shop'[Sold On]) && 'Shop'[Sold On] >= DATE(2023, 12, 31) && 'Shop'[Sold On] <= DATE(2023, 12, 31))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold On]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "date",
+        "value": "2024-02-29"
+      },
+      "max": {
+        "kind": "date",
+        "value": "2023-12-31"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), NOT ISBLANK('Shop'[Sold At]) && 'Shop'[Sold At] >= DATE(2024, 2, 29) + TIME(0, 0, 0) && 'Shop'[Sold At] <= DATE(2024, 2, 29) + TIME(12, 30, 5))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), NOT ISBLANK('Shop'[Sold At]) && 'Shop'[Sold At] <= DATE(2024, 2, 29) + TIME(12, 30, 5))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), NOT ISBLANK('Shop'[Sold At]) && 'Shop'[Sold At] >= DATE(2024, 2, 29) + TIME(0, 0, 0))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), ISBLANK('Shop'[Sold At]) || ('Shop'[Sold At] >= DATE(2024, 2, 29) + TIME(0, 0, 0) && 'Shop'[Sold At] <= DATE(2024, 2, 29) + TIME(12, 30, 5)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), ISBLANK('Shop'[Sold At]) || ('Shop'[Sold At] <= DATE(2024, 2, 29) + TIME(12, 30, 5)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), ISBLANK('Shop'[Sold At]) || ('Shop'[Sold At] >= DATE(2024, 2, 29) + TIME(0, 0, 0)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Sold At]), NOT ISBLANK('Shop'[Sold At]) && 'Shop'[Sold At] >= DATE(2024, 2, 29) + TIME(0, 0, 0) && 'Shop'[Sold At] <= DATE(2024, 2, 29) + TIME(0, 0, 0))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Sold At]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "dateTime",
+        "value": "2024-02-29T12:30:05"
+      },
+      "max": {
+        "kind": "dateTime",
+        "value": "2024-02-29T00:00:00"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "M"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "M"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT ISBLANK('Shop'[Area]) && 'Shop'[Area] >= \"A\" && 'Shop'[Area] <= \"M\")"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT ISBLANK('Shop'[Area]) && 'Shop'[Area] <= \"M\")"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT ISBLANK('Shop'[Area]) && 'Shop'[Area] >= \"A\")"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), ISBLANK('Shop'[Area]) || ('Shop'[Area] >= \"A\" && 'Shop'[Area] <= \"M\"))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), ISBLANK('Shop'[Area]) || ('Shop'[Area] <= \"M\"))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "keepNull": true
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), ISBLANK('Shop'[Area]) || ('Shop'[Area] >= \"A\"))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      },
+      "max": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT ISBLANK('Shop'[Area]) && 'Shop'[Area] >= \"A\" && 'Shop'[Area] <= \"A\")"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "M"
+      },
+      "max": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "max": {
+        "kind": "real",
+        "value": "10.0"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "9.5"
+      },
+      "max": {
+        "kind": "real",
+        "value": "10.0"
+      }
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]) && 'Shop'[Amount] >= 9.5 && 'Shop'[Amount] <= 10.0)"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "10.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "9.5"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range"
+    },
+    "normalised": {
+      "kind": "range"
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), NOT ISBLANK('Shop'[Amount]))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), 'Shop'[Amount] IN {BLANK()})"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Amount]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "1.0"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "real",
+          "value": "1.0"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "query template: state: the state is not one of the slot's shape"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Amount]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "1.50"
+      }
+    },
+    "dax": null,
+    "refused": "the real 1.50 is not in its canonical text"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "Calls"
+      },
+      "max": {
+        "kind": "string",
+        "value": "Escalations"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "Calls"
+      },
+      "max": {
+        "kind": "string",
+        "value": "Escalations"
+      }
+    },
+    "dax": "VAR __runEnd1 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"Calls\") VAR __runEnd2 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"Escalations\") RETURN CALCULATETABLE(VALUES('Shop'[Area]), REMOVEFILTERS('Shop'), FILTER(ALL('Shop'[Area (rank)]), NOT ISBLANK('Shop'[Area (rank)]) && (ISBLANK(__runEnd1) || 'Shop'[Area (rank)] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Shop'[Area (rank)] <= __runEnd2)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "max": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "max": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "keepNull": true
+    },
+    "dax": "VAR __runEnd1 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"O'Hara \"\"x\"\"\") VAR __runEnd2 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"O'Hara \"\"x\"\"\") RETURN CALCULATETABLE(VALUES('Shop'[Area]), REMOVEFILTERS('Shop'), FILTER(ALL('Shop'[Area (rank)]), ISBLANK('Shop'[Area (rank)]) || ((ISBLANK(__runEnd1) || 'Shop'[Area (rank)] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Shop'[Area (rank)] <= __runEnd2))))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "dax": "VAR __runEnd1 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"M\") RETURN CALCULATETABLE(VALUES('Shop'[Area]), REMOVEFILTERS('Shop'), FILTER(ALL('Shop'[Area (rank)]), ISBLANK('Shop'[Area (rank)]) || ((ISBLANK(__runEnd1) || 'Shop'[Area (rank)] <= __runEnd1))))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "A"
+      }
+    },
+    "dax": "VAR __runEnd1 = CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"A\") RETURN CALCULATETABLE(VALUES('Shop'[Area]), REMOVEFILTERS('Shop'), FILTER(ALL('Shop'[Area (rank)]), NOT ISBLANK('Shop'[Area (rank)]) && (ISBLANK(__runEnd1) || 'Shop'[Area (rank)] >= __runEnd1)))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "b"
+      },
+      "max": {
+        "kind": "string",
+        "value": "B"
+      }
+    },
+    "dax": null,
+    "refused": "a range whose minimum exceeds its maximum"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range"
+    },
+    "normalised": {
+      "kind": "range"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), NOT ISBLANK('Shop'[Area]))"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), 'Shop'[Area] IN {BLANK()})"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "range",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "all"
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "Calls"
+      },
+      "max": {
+        "kind": "string",
+        "value": "Escalations"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "Calls"
+      },
+      "max": {
+        "kind": "string",
+        "value": "Escalations"
+      }
+    },
+    "dax": "NOT ISBLANK(CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"Calls\")) && NOT ISBLANK(CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"Escalations\"))"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "max": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "max": {
+        "kind": "string",
+        "value": "O'Hara \"x\""
+      },
+      "keepNull": true
+    },
+    "dax": "NOT ISBLANK(CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"O'Hara \"\"x\"\"\"))"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "string",
+        "value": "M"
+      },
+      "keepNull": true
+    },
+    "dax": "NOT ISBLANK(CALCULATE(MIN('Shop'[Area (rank)]), REMOVEFILTERS('Shop'), 'Shop'[Area] == \"M\"))"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "range"
+    },
+    "normalised": {
+      "kind": "range"
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "rankEnds",
+      "column": "'Shop'[Area]",
+      "rank": {
+        "column": "'Shop'[Area (rank)]",
+        "table": "'Shop'"
+      }
+    },
+    "state": {
+      "kind": "all"
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "10.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "90.0"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "10.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "90.0"
+      }
+    },
+    "dax": "NOT ISBLANK([@m1]) && [@m1] >= 10.0 && [@m1] <= 90.0"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "10.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "90.0"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "10.0"
+      },
+      "max": {
+        "kind": "real",
+        "value": "90.0"
+      },
+      "keepNull": true
+    },
+    "dax": "ISBLANK([@m1]) || ([@m1] >= 10.0 && [@m1] <= 90.0)"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "normalised": {
+      "kind": "range",
+      "max": {
+        "kind": "real",
+        "value": "-1.0"
+      }
+    },
+    "dax": "NOT ISBLANK([@m1]) && [@m1] <= (-1.0)"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "range",
+      "min": {
+        "kind": "real",
+        "value": "-1.0"
+      },
+      "keepNull": true
+    },
+    "dax": "ISBLANK([@m1]) || ([@m1] >= (-1.0))"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range"
+    },
+    "normalised": {
+      "kind": "range"
+    },
+    "dax": "NOT ISBLANK([@m1])"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "range",
+      "keepNull": true
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "null"
+        }
+      ]
+    },
+    "dax": "[@m1] IN {BLANK()}"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FALSE()"
+  },
+  {
+    "form": {
+      "kind": "measureRange",
+      "column": "[@m1]"
+    },
+    "state": {
+      "kind": "all"
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": null,
+    "refused": "query template: state: a filter slot writes no state that keeps every row"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": 1
+          }
+        ]
+      ]
+    },
+    "normalised": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": 1
+          }
+        ]
+      ]
+    },
+    "dax": "TREATAS({(\"North\", 1)}, 'Shop'[Area], 'Shop'[Units])"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "South"
+          },
+          {
+            "kind": "integer",
+            "value": 1
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": 2
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": -1
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "South"
+          },
+          {
+            "kind": "integer",
+            "value": 1
+          }
+        ]
+      ]
+    },
+    "normalised": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": -1
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "integer",
+            "value": 2
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "South"
+          },
+          {
+            "kind": "integer",
+            "value": 1
+          }
+        ]
+      ]
+    },
+    "dax": "TREATAS({(\"North\", (-1)), (\"North\", 2), (\"South\", 1)}, 'Shop'[Area], 'Shop'[Units])"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": []
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": "FILTER(ALL('Shop'[Area]), FALSE())"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "normalised": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "dax": null,
+    "refused": "state: a tuple with a null or of the wrong width has no verified DAX form"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          }
+        ]
+      ]
+    },
+    "normalised": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          }
+        ]
+      ]
+    },
+    "dax": null,
+    "refused": "state: a tuple with a null or of the wrong width has no verified DAX form"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]",
+        "'Shop'[Units]"
+      ]
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "North"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "query template: state: the state is not one of the slot's shape"
+  },
+  {
+    "form": {
+      "kind": "tuples",
+      "columns": [
+        "'Shop'[Area]"
+      ]
+    },
+    "state": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "South"
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          }
+        ]
+      ]
+    },
+    "normalised": {
+      "kind": "tuples",
+      "rows": [
+        [
+          {
+            "kind": "string",
+            "value": "North"
+          }
+        ],
+        [
+          {
+            "kind": "string",
+            "value": "South"
+          }
+        ]
+      ]
+    },
+    "dax": "TREATAS({(\"North\"), (\"South\")}, 'Shop'[Area])"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "all"
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "empty"
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": null,
+    "refused": "query template: state: a Measure Names condition cannot write an empty selection"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "A\"q"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        }
+      ]
+    },
+    "dax": "[Measure Names] IN {\"A\"\"q\", \"C,d\"}"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        }
+      ]
+    },
+    "dax": "[Measure Names] IN {\"A\"\"q\", \"C,d\", \"D\"}"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "notIn",
+      "values": []
+    },
+    "normalised": {
+      "kind": "all"
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "in",
+      "values": []
+    },
+    "normalised": {
+      "kind": "empty"
+    },
+    "dax": null,
+    "refused": "query template: state: a Measure Names condition cannot write an empty selection"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "outside"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "outside"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "query template: state: a Measure Names condition cannot write an empty selection"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "in",
+      "values": [
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        }
+      ]
+    },
+    "dax": "TRUE()"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "query template: state: a Measure Names condition cannot write an empty selection"
+  },
+  {
+    "form": {
+      "kind": "memberCondition",
+      "column": "[Measure Names]",
+      "members": [
+        "B",
+        "A\"q",
+        "C,d",
+        "E",
+        "D"
+      ]
+    },
+    "state": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        },
+        {
+          "kind": "string",
+          "value": "outside"
+        }
+      ]
+    },
+    "normalised": {
+      "kind": "notIn",
+      "values": [
+        {
+          "kind": "string",
+          "value": "A\"q"
+        },
+        {
+          "kind": "string",
+          "value": "B"
+        },
+        {
+          "kind": "string",
+          "value": "C,d"
+        },
+        {
+          "kind": "string",
+          "value": "D"
+        },
+        {
+          "kind": "string",
+          "value": "E"
+        },
+        {
+          "kind": "string",
+          "value": "outside"
+        }
+      ]
+    },
+    "dax": null,
+    "refused": "query template: state: a Measure Names condition cannot write an empty selection"
+  }
+]

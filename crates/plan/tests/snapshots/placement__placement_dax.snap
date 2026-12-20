@@ -1,0 +1,198 @@
+---
+source: crates/plan/tests/placement.rs
+expression: queries
+---
+-- Above Area Average
+DEFINE
+    MEASURE 'Place'[SUM(Above Area Average)] =
+        SUM('Place'[Above Area Average])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Client],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Above Area Average)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Place'[Client],
+        "SUM(Above Area Average)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Clients On Latest
+DEFINE
+    MEASURE 'Place'[Clients On Latest] =
+        COALESCE(COUNTA('Place'[Clients On Latest (value)]), 0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [Clients On Latest]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "Clients On Latest", [@m1]
+    )
+ORDER BY [Area]
+
+-- Include Year
+-- blocked: PLN0210 lodDimensionExpression
+
+-- Latest
+DEFINE
+    MEASURE 'Place'[SUM(Latest Amount)] =
+        SUM('Place'[Latest Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Latest Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "SUM(Latest Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Latest Context Filter
+DEFINE
+    MEASURE 'Place'[Latest Amount (lod)] =
+        CALCULATE(
+            MAX('Place'[Sold On]),
+            REMOVEFILTERS('Place'[Client], 'Place'[Area]),
+            TREATAS({"North"}, 'Place'[Area])
+        )
+    MEASURE 'Place'[SUM(Latest Amount)] =
+        (VAR __f1 = [Latest Amount (lod)] RETURN CALCULATE(SUM('Place'[Amount]), KEEPFILTERS(FILTER(ALL('Place'[Sold On]), (NOT((ISBLANK('Place'[Sold On]) || ISBLANK(__f1))) && ('Place'[Sold On] = __f1))))))
+    VAR __filter1 =
+        TREATAS({"North"}, 'Place'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Latest Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Place'[Client],
+        "SUM(Latest Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Latest Dimension Filter
+DEFINE
+    MEASURE 'Place'[SUM(Latest Amount)] =
+        SUM('Place'[Latest Amount])
+    VAR __filter1 =
+        TREATAS({"North"}, 'Place'[Area])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Latest Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Place'[Client],
+        "SUM(Latest Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Nested Average
+DEFINE
+    MEASURE 'Place'[SUM(Nested Average)] =
+        MIN('Place'[Nested Average])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Nested Average)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "SUM(Nested Average)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Ratio To Total
+DEFINE
+    MEASURE 'Place'[Ratio To Total (2)] =
+        DIVIDE(SUM('Place'[Amount]), MIN('Place'[Ratio To Total]))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [Ratio To Total (2)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "Ratio To Total (2)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Share Of Year
+DEFINE
+    MEASURE 'Place'[SUM(Share Of Year)] =
+        SUM('Place'[Share Of Year])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Share Of Year)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "SUM(Share Of Year)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Top Client
+DEFINE
+    MEASURE 'Place'[COUNTD(Area)] =
+        COALESCE(DISTINCTCOUNTNOBLANK('Place'[Area]), 0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Top Client],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [COUNTD(Area)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Top Client", 'Place'[Top Client],
+        "COUNTD(Area)", [@m1]
+    )
+ORDER BY [Top Client]
+
+-- Year Amount
+DEFINE
+    MEASURE 'Place'[SUM(Year Amount)] =
+        SUMX(SUMMARIZE('Place', 'Place'[Sold On (Start of Year)], 'Place'[Year Amount]), 'Place'[Year Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Place'[Area],
+            "@rows", COUNTROWS('Place'),
+            "@m1", [SUM(Year Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Place'[Area],
+        "SUM(Year Amount)", [@m1]
+    )
+ORDER BY [Area]

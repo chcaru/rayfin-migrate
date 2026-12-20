@@ -1,0 +1,149 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource name='A' inline='true'>
+      <column name='[Bench]' datatype='string' role='dimension' type='nominal' />
+      <column name='[Kiln Site]' datatype='string' role='dimension' type='nominal' />
+      <column name='[Shelf]' caption='Shelf Label' datatype='string' role='dimension' type='nominal' />
+      <column name='[Clay]' caption='Clay Body ' datatype='string' role='dimension' type='nominal' />
+      <column name='[Glaze]' caption='Glaze Code' datatype='string' role='dimension' type='nominal' />
+      <extract enabled='true'>
+        <connection class='hyper' dbname='Data/bench.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'><remote-name>Bench</remote-name><local-name>[Bench]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+            <metadata-record class='column'><remote-name>Kiln Site</remote-name><local-name>[Kiln Site]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+            <metadata-record class='column'><remote-name>Shelf</remote-name><local-name>[Shelf]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+            <metadata-record class='column'><remote-name>Clay</remote-name><local-name>[Clay]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+            <metadata-record class='column'><remote-name>Glaze</remote-name><local-name>[Glaze]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+    <datasource name='B' inline='true'>
+      <column name='[Firing Crew]' datatype='string' role='dimension' type='nominal' />
+      <column name='[Kiln Site]' datatype='string' role='dimension' type='nominal' />
+      <extract enabled='true'>
+        <connection class='hyper' dbname='Data/crew.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'><remote-name>Firing Crew</remote-name><local-name>[Firing Crew]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+            <metadata-record class='column'><remote-name>Kiln Site</remote-name><local-name>[Kiln Site]</local-name><parent-name>[Extract]</parent-name><local-type>string</local-type></metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Rack Tally'>
+      <table>
+        <view>
+          <datasources><datasource name='A' /><datasource name='B' /></datasources>
+          <datasource-dependencies datasource='A'>
+            <column-instance column='[Bench]' derivation='None' name='[none:Bench:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Shelf]' derivation='None' name='[none:Shelf:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Clay]' derivation='None' name='[none:Clay:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Glaze]' derivation='None' name='[none:Glaze:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <datasource-dependencies datasource='B'>
+            <column-instance column='[Firing Crew]' derivation='None' name='[none:Firing Crew:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><mark class='Text' /></pane></panes>
+        <rows>([A].[none:Bench:nk] * [A].[none:Shelf:nk] * [A].[none:Clay:nk] * [A].[none:Glaze:nk] * [B].[none:Firing Crew:nk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Bench Detail'>
+      <table>
+        <view>
+          <datasources><datasource name='A' /></datasources>
+          <datasource-dependencies datasource='A'>
+            <column-instance column='[Bench]' derivation='None' name='[none:Bench:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><mark class='Text' /></pane></panes>
+        <rows>[A].[none:Bench:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Glaze Ledger'>
+      <zones>
+        <zone id='1' type-v2='layout-basic' x='0' y='0' w='100000' h='100000'>
+          <zone id='2' name='Rack Tally' x='0' y='0' w='50000' h='100000' />
+          <zone id='3' name='Bench Detail' x='50000' y='0' w='50000' h='100000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <actions>
+    <action name='[Brush Bench]' caption='Brush Bench'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Bench' />
+      </command>
+    </action>
+    <action name='[Brush Shelf Label]' caption='Brush Shelf Label'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Shelf Label' />
+      </command>
+    </action>
+    <action name='[Brush Firing Crew]' caption='Brush Firing Crew'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Firing Crew' />
+      </command>
+    </action>
+    <action name='[Brush Kiln Site]' caption='Brush Kiln Site'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Kiln Site' />
+      </command>
+    </action>
+    <action name='[Brush Hidden Shelf Name]' caption='Brush Hidden Shelf Name'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Shelf' />
+      </command>
+    </action>
+    <action name='[Brush Clay Body]' caption='Brush Clay Body'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Clay Body ' />
+      </command>
+    </action>
+    <action name='[Brush Measure Names]' caption='Brush Measure Names'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='Measure Names' />
+      </command>
+    </action>
+    <action name='[Brush Glaze Counts]' caption='Brush Glaze Counts'>
+      <activation type='on-select' />
+      <source type='sheet' dashboard='Glaze Ledger' worksheet='Rack Tally' />
+      <command command='tsc:brush'>
+        <param name='target' value='Bench Detail' />
+        <param name='field-captions' value='CNT(Glaze Code),CNTD(Glaze Code)' />
+      </command>
+    </action>
+  </actions>
+</workbook>

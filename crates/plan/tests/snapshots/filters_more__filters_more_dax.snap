@@ -1,0 +1,479 @@
+---
+source: crates/plan/tests/filters_more.rs
+expression: queries
+---
+-- Escaped Member
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"100% \ sure", "say ""hi"" #1"}, 'Shop'[Client])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Tooltip Host
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Tooltip Inner
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", 'Shop'[Channel],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Channel]
+
+-- Tooltip Saved
+-- blocked: PLN0309 actionFilter
+
+-- Top And Dimension
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"Store", "Web"}, 'Shop'[Channel])
+    VAR __filter2 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Ascending
+-- blocked: PLN0303 topNFilter:direction
+
+-- Top Bottom
+-- blocked: PLN0303 topNFilter:bottom
+
+-- Top By Boolean
+-- blocked: PLN0303 topNFilter:by
+
+-- Top By Dynamic Fixed
+-- blocked: PLN0303 topNFilter:by
+-- blocked: PLN0303 topNFilter:lod
+
+-- Top By Fixed
+-- blocked: PLN0303 topNFilter:by
+
+-- Top By Measure Value
+-- blocked: PLN0303 topNFilter:by
+
+-- Top By Nested Fixed
+-- blocked: PLN0303 topNFilter:by
+
+-- Top By Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Scaled)] =
+        CALCULATE(SUM('Shop'[Amount]), KEEPFILTERS(FILTER(ALL('Shop'[Units]), (NOT((ISBLANK('Shop'[Units]))) && ('Shop'[Units] > 4)))))
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Scaled)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top By Unknown
+-- blocked: PLN0303 topNFilter:by
+
+-- Top Calc
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Ratio] =
+        DIVIDE(SUM('Shop'[Amount]), SUM('Shop'[Units]))
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    2,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [Ratio]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Context
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Hidden
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Units)] =
+        SUM('Shop'[Units])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Units)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Hostile
+DEFINE
+    MEASURE 'Shop'[SUM(Weird "w" [z]] 'q')] =
+        SUM('Shop'[Weird "w" [z]] 'q'])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Odd 'Name' [x]] "y"],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Weird "w" [z]] 'q')]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Odd 'Name' [x]] "y"], ASC
+                ),
+                "@key", 'Shop'[Odd 'Name' [x]] "y"]
+            ),
+            'Shop'[Odd 'Name' [x]] "y"]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Odd 'Name' [x]] "y"],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Weird "w" [z]] 'q')]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Odd 'Name' [x] ""y""", 'Shop'[Odd 'Name' [x]] "y"],
+        "SUM(Weird ""w"" [z] 'q')", [@m1]
+    )
+ORDER BY [Odd 'Name' [x]] "y"]
+
+-- Top Off View
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", 'Shop'[Area],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Area]
+
+-- Top Parameter
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    4,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Percent
+-- blocked: PLN0303 topNFilter:units
+
+-- Top Running
+-- blocked: PLN0303 topNFilter:by
+
+-- Top Selection
+-- blocked: PLN0303 topNFilter:selection
+
+-- Top Shown
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Two Contexts
+-- blocked: PLN0303 topNFilter:context
+
+-- Top With Lod
+-- blocked: PLN0303 topNFilter:lod
+
+-- Top Within Context
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __filter1 =
+        TREATAS({"North"}, 'Shop'[Area])
+    VAR __filter2 =
+        TREATAS(
+            SELECTCOLUMNS(
+                TOPN(
+                    3,
+                    SUMMARIZECOLUMNS(
+                        'Shop'[Client],
+                        __filter1,
+                        "@rows", COUNTROWS('Shop'),
+                        "@by", [SUM(Amount)]
+                    ),
+                    [@by], DESC,
+                    'Shop'[Client], ASC
+                ),
+                "@key", 'Shop'[Client]
+            ),
+            'Shop'[Client]
+        )
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Shop'[Client],
+            __filter1,
+            __filter2,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Shop'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]
+
+-- Top Zero
+-- blocked: PLN0303 topNFilter:count

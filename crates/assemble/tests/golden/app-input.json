@@ -1,0 +1,6742 @@
+{
+  "version": 14,
+  "workbook": "wb:workbook",
+  "app": {
+    "title": "golden-orders",
+    "package": "golden-orders",
+    "connector": "model",
+    "envPrefix": "GOLDEN_ORDERS"
+  },
+  "locale": "en_US",
+  "dashboards": [
+    {
+      "id": "db:Overview",
+      "name": "Overview",
+      "component": "Overview",
+      "file": "dashboards/Overview",
+      "domId": "overview",
+      "plan": {
+        "id": "db:Overview",
+        "name": "Overview",
+        "sizing": {
+          "mode": "fixed",
+          "explicit": false,
+          "minWidth": 1000,
+          "minHeight": 700,
+          "maxWidth": 1000,
+          "maxHeight": 700
+        },
+        "size": {
+          "width": 1000,
+          "height": 700
+        },
+        "sizeBasis": "authored",
+        "zones": [
+          {
+            "id": "zone:Overview/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 700
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 700
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2",
+            "zoneId": 2,
+            "parent": "zone:Overview/1",
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 700
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 700
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/3",
+            "zoneId": 3,
+            "parent": "zone:Overview/1/2",
+            "kind": "horizontalContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 84
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 84
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 2,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/3/4",
+            "zoneId": 4,
+            "parent": "zone:Overview/1/2/3",
+            "kind": "image",
+            "content": {
+              "type": "image",
+              "path": "Image/logo.svg",
+              "asset": "Image/logo.svg",
+              "scaled": false,
+              "centered": true
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 84
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 100,
+              "height": 84
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 3,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/3/5",
+            "zoneId": 5,
+            "parent": "zone:Overview/1/2/3",
+            "kind": "text",
+            "content": {
+              "type": "text",
+              "text": {
+                "runs": [
+                  {
+                    "text": "Orders overview",
+                    "bold": true,
+                    "fontSize": "18",
+                    "fontColor": "#1f3a5f"
+                  },
+                  {
+                    "text": "Æ\n"
+                  },
+                  {
+                    "text": "Sales and profit by region, segment and month. All figures are invented.",
+                    "fontColor": "#5b6b7b"
+                  }
+                ]
+              }
+            },
+            "outer": {
+              "x": 100,
+              "y": 0,
+              "width": 900,
+              "height": 84
+            },
+            "inner": {
+              "x": 108,
+              "y": 8,
+              "width": 884,
+              "height": 68
+            },
+            "decoration": {
+              "margin": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 4,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/6",
+            "zoneId": 6,
+            "parent": "zone:Overview/1/2",
+            "kind": "horizontalContainer",
+            "outer": {
+              "x": 0,
+              "y": 84,
+              "width": 1000,
+              "height": 616
+            },
+            "inner": {
+              "x": 0,
+              "y": 84,
+              "width": 1000,
+              "height": 616
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 5,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/6/7",
+            "zoneId": 7,
+            "parent": "zone:Overview/1/2/6",
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 0,
+              "y": 84,
+              "width": 340,
+              "height": 616
+            },
+            "inner": {
+              "x": 0,
+              "y": 84,
+              "width": 340,
+              "height": 616
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 6,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/6/7/8",
+            "zoneId": 8,
+            "parent": "zone:Overview/1/2/6/7",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Totals"
+            },
+            "outer": {
+              "x": 0,
+              "y": 84,
+              "width": 340,
+              "height": 140
+            },
+            "inner": {
+              "x": 0,
+              "y": 84,
+              "width": 340,
+              "height": 140
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 7,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Overview/1/2/6/7/9",
+            "zoneId": 9,
+            "parent": "zone:Overview/1/2/6/7",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Sales by Region"
+            },
+            "outer": {
+              "x": 0,
+              "y": 224,
+              "width": 340,
+              "height": 476
+            },
+            "inner": {
+              "x": 0,
+              "y": 224,
+              "width": 340,
+              "height": 476
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 8,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Overview/1/2/6/10",
+            "zoneId": 10,
+            "parent": "zone:Overview/1/2/6",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Monthly Sales"
+            },
+            "outer": {
+              "x": 340,
+              "y": 84,
+              "width": 500,
+              "height": 616
+            },
+            "inner": {
+              "x": 340,
+              "y": 84,
+              "width": 500,
+              "height": 616
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 9,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Overview/1/2/6/11",
+            "zoneId": 11,
+            "parent": "zone:Overview/1/2/6",
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 840,
+              "y": 84,
+              "width": 160,
+              "height": 616
+            },
+            "inner": {
+              "x": 840,
+              "y": 84,
+              "width": 160,
+              "height": 616
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 10,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Overview/1/2/6/11/12",
+            "zoneId": 12,
+            "parent": "zone:Overview/1/2/6/11",
+            "kind": "colorLegend",
+            "content": {
+              "type": "field",
+              "reference": {
+                "datasource": "federated.golden",
+                "name": "[none:Segment:nk]"
+              },
+              "field": "fld:federated.golden/Segment",
+              "worksheet": "ws:Monthly Sales"
+            },
+            "outer": {
+              "x": 840,
+              "y": 84,
+              "width": 160,
+              "height": 210
+            },
+            "inner": {
+              "x": 840,
+              "y": 84,
+              "width": 160,
+              "height": 210
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 11,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "estimated"
+          },
+          {
+            "id": "zone:Overview/1/2/6/11/13",
+            "zoneId": 13,
+            "parent": "zone:Overview/1/2/6/11",
+            "kind": "webPage",
+            "content": {
+              "type": "webPage",
+              "url": "https://example.com/"
+            },
+            "outer": {
+              "x": 840,
+              "y": 294,
+              "width": 160,
+              "height": 406
+            },
+            "inner": {
+              "x": 840,
+              "y": 294,
+              "width": 160,
+              "height": 406
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 12,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Overview/1/2/3/4",
+          "zoneId": 4,
+          "domId": "image-4",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 100,
+            "height": 84
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "image",
+            "asset": "logo.svg",
+            "fit": "none",
+            "center": true
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/3/5",
+          "zoneId": 5,
+          "domId": "text-5",
+          "rect": {
+            "x": 100,
+            "y": 0,
+            "width": 900,
+            "height": 84
+          },
+          "frame": {
+            "margin": {
+              "top": 8,
+              "right": 8,
+              "bottom": 8,
+              "left": 8
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "Orders overview",
+                    "bold": true,
+                    "fontSize": 18.0,
+                    "color": "#1f3a5f"
+                  }
+                ]
+              },
+              {
+                "runs": [
+                  {
+                    "text": "Sales and profit by region, segment and month. All figures are invented.",
+                    "color": "#5b6b7b"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/6/7/8",
+          "zoneId": 8,
+          "domId": "totals",
+          "rect": {
+            "x": 0,
+            "y": 84,
+            "width": 340,
+            "height": 140
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Totals"
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/6/7/9",
+          "zoneId": 9,
+          "domId": "sales-by-region",
+          "rect": {
+            "x": 0,
+            "y": 224,
+            "width": 340,
+            "height": 476
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Sales by Region"
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/6/10",
+          "zoneId": 10,
+          "domId": "monthly-sales",
+          "rect": {
+            "x": 340,
+            "y": 84,
+            "width": 500,
+            "height": 616
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Monthly Sales",
+            "untitled": true
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/6/11/12",
+          "zoneId": 12,
+          "domId": "legend-12",
+          "rect": {
+            "x": 840,
+            "y": 84,
+            "width": 160,
+            "height": 210
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "legend",
+            "channel": "color",
+            "scale": "segmentColors"
+          }
+        },
+        {
+          "zone": "zone:Overview/1/2/6/11/13",
+          "zoneId": 13,
+          "domId": "object-13",
+          "rect": {
+            "x": 840,
+            "y": 294,
+            "width": 160,
+            "height": 406
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "placeholder",
+            "construct": "dashboardObject",
+            "label": "Web page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "db:Details",
+      "name": "Details",
+      "component": "Details",
+      "file": "dashboards/Details",
+      "domId": "details",
+      "plan": {
+        "id": "db:Details",
+        "name": "Details",
+        "sizing": {
+          "mode": "fixed",
+          "explicit": false,
+          "minWidth": 600,
+          "minHeight": 400,
+          "maxWidth": 600,
+          "maxHeight": 400
+        },
+        "size": {
+          "width": 600,
+          "height": 400
+        },
+        "sizeBasis": "authored",
+        "zones": [
+          {
+            "id": "zone:Details/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 600,
+              "height": 400
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 600,
+              "height": 400
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/1/2",
+            "zoneId": 2,
+            "parent": "zone:Details/1",
+            "kind": "text",
+            "content": {
+              "type": "text",
+              "text": {
+                "runs": [
+                  {
+                    "text": "About these figures",
+                    "bold": true,
+                    "fontSize": "14",
+                    "fontColor": "#1f3a5f"
+                  },
+                  {
+                    "text": "Æ\n"
+                  },
+                  {
+                    "text": "As of <[Parameters].[Parameter 2]>"
+                  }
+                ],
+                "references": [
+                  {
+                    "target": {
+                      "kind": "field",
+                      "field": {
+                        "datasource": "Parameters",
+                        "name": "[Parameter 2]"
+                      }
+                    },
+                    "start": 28,
+                    "end": 56,
+                    "firstRun": 2,
+                    "lastRun": 2
+                  }
+                ]
+              }
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 600,
+              "height": 400
+            },
+            "inner": {
+              "x": 8,
+              "y": 8,
+              "width": 584,
+              "height": 384
+            },
+            "decoration": {
+              "margin": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/3",
+            "zoneId": 3,
+            "kind": "navigationButton",
+            "content": {
+              "type": "button",
+              "target": "db:Overview",
+              "caption": "Back to the overview",
+              "states": [
+                {
+                  "caption": "Back to the overview",
+                  "tooltip": "Open the overview",
+                  "font": {
+                    "bold": "true",
+                    "fontcolor": "#1f3a5f",
+                    "fontsize": "12"
+                  }
+                }
+              ]
+            },
+            "outer": {
+              "x": 12,
+              "y": 344,
+              "width": 180,
+              "height": 40
+            },
+            "inner": {
+              "x": 12,
+              "y": 344,
+              "width": 180,
+              "height": 40
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 2,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/4",
+            "zoneId": 4,
+            "kind": "showHideButton",
+            "content": {
+              "type": "button",
+              "toggles": [
+                "zone:Details/5"
+              ],
+              "caption": "Hide notes",
+              "states": [
+                {
+                  "caption": "Hide notes"
+                },
+                {
+                  "caption": "Show notes",
+                  "tooltip": "Show the notes"
+                }
+              ],
+              "activeState": 1
+            },
+            "outer": {
+              "x": 468,
+              "y": 8,
+              "width": 120,
+              "height": 40
+            },
+            "inner": {
+              "x": 468,
+              "y": 8,
+              "width": 120,
+              "height": 40
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 3,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/7",
+            "zoneId": 7,
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Segment Summary"
+            },
+            "outer": {
+              "x": 216,
+              "y": 200,
+              "width": 360,
+              "height": 136
+            },
+            "inner": {
+              "x": 216,
+              "y": 200,
+              "width": 360,
+              "height": 136
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 4,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored",
+            "title": {
+              "shown": true,
+              "estimatedHeight": 27
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Details/8",
+            "zoneId": 8,
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Sales by Breakdown"
+            },
+            "outer": {
+              "x": 12,
+              "y": 56,
+              "width": 192,
+              "height": 272
+            },
+            "inner": {
+              "x": 12,
+              "y": 56,
+              "width": 192,
+              "height": 272
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 5,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored",
+            "title": {
+              "shown": true,
+              "estimatedHeight": 27
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Details/5",
+            "zoneId": 5,
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 120,
+              "y": 80,
+              "width": 360,
+              "height": 240
+            },
+            "inner": {
+              "x": 120,
+              "y": 80,
+              "width": 360,
+              "height": 240
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 6,
+            "visibility": {
+              "initiallyVisible": false,
+              "toggledBy": [
+                "zone:Details/4"
+              ],
+              "hidden": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/5/6",
+            "zoneId": 6,
+            "parent": "zone:Details/5",
+            "kind": "text",
+            "content": {
+              "type": "text",
+              "text": {
+                "runs": [
+                  {
+                    "text": "Every figure in this workbook is invented."
+                  }
+                ]
+              }
+            },
+            "outer": {
+              "x": 120,
+              "y": 80,
+              "width": 360,
+              "height": 240
+            },
+            "inner": {
+              "x": 120,
+              "y": 80,
+              "width": 360,
+              "height": 240
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "background": "#f4f6f8"
+            },
+            "floating": true,
+            "z": 7,
+            "visibility": {
+              "initiallyVisible": false,
+              "toggledBy": [
+                "zone:Details/4"
+              ],
+              "hidden": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/9",
+            "zoneId": 9,
+            "kind": "parameterControl",
+            "content": {
+              "type": "parameter",
+              "parameter": "param:Parameter 1",
+              "reference": {
+                "datasource": "Parameters",
+                "name": "[Parameter 1]"
+              },
+              "mode": "compact"
+            },
+            "outer": {
+              "x": 216,
+              "y": 56,
+              "width": 180,
+              "height": 48
+            },
+            "inner": {
+              "x": 216,
+              "y": 56,
+              "width": 180,
+              "height": 48
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 8,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          },
+          {
+            "id": "zone:Details/10",
+            "zoneId": 10,
+            "kind": "parameterControl",
+            "content": {
+              "type": "parameter",
+              "parameter": "param:Parameter 1",
+              "reference": {
+                "datasource": "Parameters",
+                "name": "[Parameter 1]"
+              },
+              "mode": "compact"
+            },
+            "outer": {
+              "x": 216,
+              "y": 112,
+              "width": 180,
+              "height": 32
+            },
+            "inner": {
+              "x": 216,
+              "y": 112,
+              "width": 180,
+              "height": 32
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": true,
+            "z": 9,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "stored"
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Details/1/2",
+          "zoneId": 2,
+          "domId": "text-2",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 600,
+            "height": 400
+          },
+          "frame": {
+            "margin": {
+              "top": 8,
+              "right": 8,
+              "bottom": 8,
+              "left": 8
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "About these figures",
+                    "bold": true,
+                    "fontSize": 14.0,
+                    "color": "#1f3a5f"
+                  }
+                ]
+              },
+              {
+                "runs": [
+                  {
+                    "text": "As of "
+                  },
+                  {
+                    "text": "2026-02-19",
+                    "input": "asOf"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "zone": "zone:Details/3",
+          "zoneId": 3,
+          "domId": "button-3",
+          "rect": {
+            "x": 12,
+            "y": 344,
+            "width": 180,
+            "height": 40
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "navigationButton",
+            "dashboard": "db:Overview",
+            "face": {
+              "caption": {
+                "text": "Back to the overview",
+                "bold": true,
+                "fontSize": 12.0,
+                "color": "#1f3a5f"
+              },
+              "tooltip": "Open the overview"
+            }
+          }
+        },
+        {
+          "zone": "zone:Details/4",
+          "zoneId": 4,
+          "domId": "button-4",
+          "rect": {
+            "x": 468,
+            "y": 8,
+            "width": 120,
+            "height": 40
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "showHideButton",
+            "toggle": "notesShown",
+            "whenShown": {
+              "caption": {
+                "text": "Hide notes"
+              }
+            },
+            "whenHidden": {
+              "caption": {
+                "text": "Show notes"
+              },
+              "tooltip": "Show the notes"
+            }
+          }
+        },
+        {
+          "zone": "zone:Details/7",
+          "zoneId": 7,
+          "domId": "segment-summary",
+          "rect": {
+            "x": 216,
+            "y": 200,
+            "width": 360,
+            "height": 136
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Segment Summary"
+          }
+        },
+        {
+          "zone": "zone:Details/8",
+          "zoneId": 8,
+          "domId": "sales-by-breakdown",
+          "rect": {
+            "x": 12,
+            "y": 56,
+            "width": 192,
+            "height": 272
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Sales by Breakdown"
+          }
+        },
+        {
+          "zone": "zone:Details/5/6",
+          "zoneId": 6,
+          "domId": "text-6",
+          "rect": {
+            "x": 120,
+            "y": 80,
+            "width": 360,
+            "height": 240
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "background": "#f4f6f8"
+          },
+          "content": {
+            "kind": "text",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "text": "Every figure in this workbook is invented."
+                  }
+                ]
+              }
+            ]
+          },
+          "shownBy": "notesShown"
+        },
+        {
+          "zone": "zone:Details/9",
+          "zoneId": 9,
+          "domId": "parameter-9",
+          "rect": {
+            "x": 216,
+            "y": 56,
+            "width": 180,
+            "height": 48
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "parameterControl",
+            "input": "breakdown",
+            "mode": "dropdown",
+            "title": "Show sales by"
+          }
+        },
+        {
+          "zone": "zone:Details/10",
+          "zoneId": 10,
+          "domId": "parameter-10",
+          "rect": {
+            "x": 216,
+            "y": 112,
+            "width": 180,
+            "height": 32
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "parameterControl",
+            "input": "breakdown",
+            "mode": "dropdown",
+            "untitled": true
+          }
+        }
+      ],
+      "toggles": [
+        {
+          "name": "notesShown",
+          "button": "zone:Details/4",
+          "initiallyShown": false
+        }
+      ]
+    },
+    {
+      "id": "ws:Monthly Sales",
+      "name": "Monthly Sales",
+      "component": "MonthlySalesTab",
+      "file": "tabs/MonthlySalesTab",
+      "domId": "monthly-sales-tab",
+      "plan": {
+        "id": "ws:Monthly Sales",
+        "page": "worksheet",
+        "name": "Monthly Sales",
+        "sizing": {
+          "mode": "automatic",
+          "explicit": false
+        },
+        "size": {
+          "width": 1000,
+          "height": 673
+        },
+        "sizeBasis": "target",
+        "zones": [
+          {
+            "id": "zone:Monthly Sales/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Monthly Sales/2",
+            "zoneId": 2,
+            "parent": "zone:Monthly Sales/1",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Monthly Sales"
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 835,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 835,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved",
+            "title": {
+              "shown": true,
+              "estimatedHeight": 27
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Monthly Sales/3",
+            "zoneId": 3,
+            "parent": "zone:Monthly Sales/1",
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 673
+            },
+            "inner": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 2,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Monthly Sales/4",
+            "zoneId": 4,
+            "parent": "zone:Monthly Sales/3",
+            "kind": "colorLegend",
+            "content": {
+              "type": "field",
+              "reference": {
+                "datasource": "federated.golden",
+                "name": "[none:Segment:nk]"
+              },
+              "field": "fld:federated.golden/Segment",
+              "worksheet": "ws:Monthly Sales"
+            },
+            "outer": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 86
+            },
+            "inner": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 86
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 3,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "estimated"
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Monthly Sales/2",
+          "zoneId": 2,
+          "domId": "monthly-sales",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 835,
+            "height": 673
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Monthly Sales"
+          }
+        },
+        {
+          "zone": "zone:Monthly Sales/4",
+          "zoneId": 4,
+          "domId": "legend-4",
+          "rect": {
+            "x": 835,
+            "y": 0,
+            "width": 165,
+            "height": 86
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "legend",
+            "channel": "color",
+            "scale": "segmentColors"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ws:Sales Mix",
+      "name": "Sales Mix",
+      "component": "SalesMixTab",
+      "file": "tabs/SalesMixTab",
+      "domId": "sales-mix-tab",
+      "plan": {
+        "id": "ws:Sales Mix",
+        "page": "worksheet",
+        "name": "Sales Mix",
+        "sizing": {
+          "mode": "automatic",
+          "explicit": false
+        },
+        "size": {
+          "width": 1000,
+          "height": 673
+        },
+        "sizeBasis": "target",
+        "zones": [
+          {
+            "id": "zone:Sales Mix/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Sales Mix/2",
+            "zoneId": 2,
+            "parent": "zone:Sales Mix/1",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Sales Mix"
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Sales Mix/2",
+          "zoneId": 2,
+          "domId": "sales-mix",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1000,
+            "height": 673
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Sales Mix"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ws:Profit Grid",
+      "name": "Profit Grid",
+      "component": "ProfitGridTab",
+      "file": "tabs/ProfitGridTab",
+      "domId": "profit-grid-tab",
+      "plan": {
+        "id": "ws:Profit Grid",
+        "page": "worksheet",
+        "name": "Profit Grid",
+        "sizing": {
+          "mode": "automatic",
+          "explicit": false
+        },
+        "size": {
+          "width": 1000,
+          "height": 673
+        },
+        "sizeBasis": "target",
+        "zones": [
+          {
+            "id": "zone:Profit Grid/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Profit Grid/2",
+            "zoneId": 2,
+            "parent": "zone:Profit Grid/1",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Profit Grid"
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Profit Grid/2",
+          "zoneId": 2,
+          "domId": "profit-grid",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1000,
+            "height": 673
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Profit Grid"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ws:Segment Shapes",
+      "name": "Segment Shapes",
+      "component": "SegmentShapesTab",
+      "file": "tabs/SegmentShapesTab",
+      "domId": "segment-shapes-tab",
+      "plan": {
+        "id": "ws:Segment Shapes",
+        "page": "worksheet",
+        "name": "Segment Shapes",
+        "sizing": {
+          "mode": "automatic",
+          "explicit": false
+        },
+        "size": {
+          "width": 1000,
+          "height": 673
+        },
+        "sizeBasis": "target",
+        "zones": [
+          {
+            "id": "zone:Segment Shapes/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Segment Shapes/2",
+            "zoneId": 2,
+            "parent": "zone:Segment Shapes/1",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Segment Shapes"
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 835,
+              "height": 673
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 835,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          },
+          {
+            "id": "zone:Segment Shapes/3",
+            "zoneId": 3,
+            "parent": "zone:Segment Shapes/1",
+            "kind": "verticalContainer",
+            "outer": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 673
+            },
+            "inner": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 673
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 2,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Segment Shapes/4",
+            "zoneId": 4,
+            "parent": "zone:Segment Shapes/3",
+            "kind": "colorLegend",
+            "content": {
+              "type": "field",
+              "reference": {
+                "datasource": "federated.golden",
+                "name": "[sum:Profit:qk]"
+              },
+              "field": "fld:federated.golden/Profit",
+              "worksheet": "ws:Segment Shapes"
+            },
+            "outer": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 59
+            },
+            "inner": {
+              "x": 835,
+              "y": 0,
+              "width": 165,
+              "height": 59
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 3,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "estimated"
+          },
+          {
+            "id": "zone:Segment Shapes/5",
+            "zoneId": 5,
+            "parent": "zone:Segment Shapes/3",
+            "kind": "sizeLegend",
+            "content": {
+              "type": "field",
+              "reference": {
+                "datasource": "federated.golden",
+                "name": "[sum:Profit:qk]"
+              },
+              "field": "fld:federated.golden/Profit",
+              "worksheet": "ws:Segment Shapes"
+            },
+            "outer": {
+              "x": 835,
+              "y": 59,
+              "width": 165,
+              "height": 123
+            },
+            "inner": {
+              "x": 835,
+              "y": 59,
+              "width": 165,
+              "height": 123
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 4,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "estimated"
+          },
+          {
+            "id": "zone:Segment Shapes/6",
+            "zoneId": 6,
+            "parent": "zone:Segment Shapes/3",
+            "kind": "shapeLegend",
+            "content": {
+              "type": "field",
+              "reference": {
+                "datasource": "federated.golden",
+                "name": "[none:Region:nk]"
+              },
+              "field": "fld:federated.golden/Region",
+              "worksheet": "ws:Segment Shapes"
+            },
+            "outer": {
+              "x": 835,
+              "y": 182,
+              "width": 165,
+              "height": 67
+            },
+            "inner": {
+              "x": 835,
+              "y": 182,
+              "width": 165,
+              "height": 67
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 5,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "estimated"
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Segment Shapes/2",
+          "zoneId": 2,
+          "domId": "segment-shapes",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 835,
+            "height": 673
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Segment Shapes"
+          }
+        },
+        {
+          "zone": "zone:Segment Shapes/4",
+          "zoneId": 4,
+          "domId": "legend-4-2",
+          "rect": {
+            "x": 835,
+            "y": 0,
+            "width": 165,
+            "height": 59
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "legend",
+            "channel": "color",
+            "scale": "profitColors"
+          }
+        },
+        {
+          "zone": "zone:Segment Shapes/5",
+          "zoneId": 5,
+          "domId": "legend-5",
+          "rect": {
+            "x": 835,
+            "y": 59,
+            "width": 165,
+            "height": 123
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "fieldLegend",
+            "channel": "size",
+            "sheet": "ws:Segment Shapes",
+            "field": "profit"
+          }
+        },
+        {
+          "zone": "zone:Segment Shapes/6",
+          "zoneId": 6,
+          "domId": "legend-6",
+          "rect": {
+            "x": 835,
+            "y": 182,
+            "width": 165,
+            "height": 67
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "fieldLegend",
+            "channel": "shape",
+            "sheet": "ws:Segment Shapes",
+            "field": "region"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ws:Packing Card",
+      "name": "Packing Card",
+      "component": "PackingCardTab",
+      "file": "tabs/PackingCardTab",
+      "domId": "packing-card-tab",
+      "plan": {
+        "id": "ws:Packing Card",
+        "page": "worksheet",
+        "name": "Packing Card",
+        "sizing": {
+          "mode": "automatic",
+          "explicit": false
+        },
+        "size": {
+          "width": 1000,
+          "height": 800
+        },
+        "sizeBasis": "default",
+        "zones": [
+          {
+            "id": "zone:Packing Card/1",
+            "zoneId": 1,
+            "kind": "tiledContainer",
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 800
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 800
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 0,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved"
+          },
+          {
+            "id": "zone:Packing Card/2",
+            "zoneId": 2,
+            "parent": "zone:Packing Card/1",
+            "kind": "worksheet",
+            "content": {
+              "type": "worksheet",
+              "worksheet": "ws:Packing Card"
+            },
+            "outer": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 800
+            },
+            "inner": {
+              "x": 0,
+              "y": 0,
+              "width": 1000,
+              "height": 800
+            },
+            "decoration": {
+              "margin": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              },
+              "padding": {
+                "top": 0,
+                "right": 0,
+                "bottom": 0,
+                "left": 0
+              }
+            },
+            "floating": false,
+            "z": 1,
+            "visibility": {
+              "initiallyVisible": true
+            },
+            "geometry": "solved",
+            "title": {
+              "shown": false,
+              "estimatedHeight": 0
+            },
+            "caption": {
+              "shown": false
+            }
+          }
+        ]
+      },
+      "zones": [
+        {
+          "zone": "zone:Packing Card/2",
+          "zoneId": 2,
+          "domId": "packing-card",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 1000,
+            "height": 800
+          },
+          "frame": {
+            "margin": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "padding": {
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            }
+          },
+          "content": {
+            "kind": "sheet",
+            "sheet": "ws:Packing Card"
+          }
+        }
+      ]
+    }
+  ],
+  "sheets": [
+    {
+      "id": "ws:Totals",
+      "name": "Totals",
+      "component": "Totals",
+      "file": "sheets/Totals",
+      "domId": "totals",
+      "query": "totals",
+      "plan": {
+        "id": "ws:Totals",
+        "name": "Totals",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "labels",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {},
+          "columns": {},
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Totals/1",
+            "mark": "text",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "label",
+                "field": {
+                  "instance": "inst:Totals/federated.golden/sum:Sales:qk",
+                  "field": "fld:federated.golden/Sales",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              },
+              {
+                "channel": "label",
+                "field": {
+                  "instance": "inst:Totals/federated.golden/sum:Profit:qk",
+                  "field": "fld:federated.golden/Profit",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              }
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": true
+            },
+            "valueFormats": [
+              {
+                "instance": "inst:Totals/federated.golden/sum:Profit:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              },
+              {
+                "instance": "inst:Totals/federated.golden/sum:Sales:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              }
+            ]
+          }
+        ]
+      },
+      "chart": {
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "text",
+            "label": [
+              {
+                "field": "sales",
+                "continuous": true
+              },
+              {
+                "field": "profit",
+                "continuous": true
+              }
+            ],
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Profit:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "profit",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ws:Sales by Region",
+      "name": "Sales by Region",
+      "component": "SalesByRegion",
+      "file": "sheets/SalesByRegion",
+      "domId": "sales-by-region",
+      "query": "sales-by-region",
+      "plan": {
+        "id": "ws:Sales by Region",
+        "name": "Sales by Region",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "headers",
+            "support": "exact"
+          },
+          {
+            "feature": "referenceLines",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Sales by Region/federated.golden/none:Region:nk",
+                  "field": "fld:federated.golden/Region",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "columns": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Sales"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "columnSlot": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Sales by Region/1",
+            "mark": "bar",
+            "markSource": "workbook",
+            "detail": [
+              "inst:Sales by Region/federated.golden/none:Region:nk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Sales by Region/federated.golden/none:Region:nk",
+              "field": "fld:federated.golden/Region",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ],
+        "referenceLines": [
+          {
+            "id": "refline:Sales by Region/1/1",
+            "layer": 0,
+            "axis": {
+              "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+              "field": "fld:federated.golden/Sales",
+              "continuous": true,
+              "role": "measure"
+            },
+            "value": {
+              "kind": "aggregate",
+              "function": "average",
+              "field": {
+                "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+                "field": "fld:federated.golden/Sales",
+                "continuous": true,
+                "role": "measure"
+              }
+            },
+            "scope": "table",
+            "label": "none",
+            "tooltipType": "none",
+            "style": {
+              "strokeColor": "#555555",
+              "strokeSize": "2",
+              "pattern": "dotted"
+            }
+          },
+          {
+            "id": "refline:Sales by Region/1/2",
+            "layer": 0,
+            "axis": {
+              "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+              "field": "fld:federated.golden/Sales",
+              "continuous": true,
+              "role": "measure"
+            },
+            "value": {
+              "kind": "aggregate",
+              "function": "min",
+              "field": {
+                "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+                "field": "fld:federated.golden/Sales",
+                "continuous": true,
+                "role": "measure"
+              }
+            },
+            "scope": "table",
+            "bandWith": "refline:Sales by Region/1/3",
+            "label": "none",
+            "tooltipType": "none",
+            "bandStyle": {
+              "strokeColor": "#898989",
+              "strokeSize": "1",
+              "pattern": "dashed",
+              "fill": "#e6e6e6"
+            }
+          },
+          {
+            "id": "refline:Sales by Region/1/3",
+            "layer": 0,
+            "axis": {
+              "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+              "field": "fld:federated.golden/Sales",
+              "continuous": true,
+              "role": "measure"
+            },
+            "value": {
+              "kind": "aggregate",
+              "function": "max",
+              "field": {
+                "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+                "field": "fld:federated.golden/Sales",
+                "continuous": true,
+                "role": "measure"
+              }
+            },
+            "scope": "table",
+            "bandWith": "refline:Sales by Region/1/2",
+            "label": "none",
+            "tooltipType": "none"
+          }
+        ]
+      },
+      "chart": {
+        "rows": [
+          {
+            "kind": "discrete",
+            "field": "region"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "continuous",
+            "field": "sales"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "bar",
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Region:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "region",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ],
+            "band": 0.75
+          }
+        ],
+        "references": [
+          {
+            "kind": "line",
+            "axis": "sales",
+            "scope": "table",
+            "value": {
+              "kind": "aggregate",
+              "function": "average",
+              "field": "sales"
+            },
+            "line": {
+              "color": "#555555",
+              "width": 2.0,
+              "pattern": "dotted"
+            },
+            "plan": "refline:Sales by Region/1/1"
+          },
+          {
+            "kind": "band",
+            "axis": "sales",
+            "scope": "table",
+            "from": {
+              "kind": "aggregate",
+              "function": "minimum",
+              "field": "sales"
+            },
+            "to": {
+              "kind": "aggregate",
+              "function": "maximum",
+              "field": "sales"
+            },
+            "fill": "#e6e6e6",
+            "fillOpacity": 1.0,
+            "edges": {
+              "color": "#898989",
+              "width": 1.0,
+              "pattern": "dashed"
+            },
+            "plan": [
+              "refline:Sales by Region/1/2",
+              "refline:Sales by Region/1/3"
+            ]
+          }
+        ]
+      },
+      "scrollsRows": true
+    },
+    {
+      "id": "ws:Monthly Sales",
+      "name": "Monthly Sales",
+      "component": "MonthlySales",
+      "file": "sheets/MonthlySales",
+      "domId": "monthly-sales",
+      "query": "monthly-sales",
+      "plan": {
+        "id": "ws:Monthly Sales",
+        "name": "Monthly Sales",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "tooltips",
+            "support": "exact"
+          },
+          {
+            "feature": "colors",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Monthly Sales/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Sales"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ]
+              }
+            ]
+          },
+          "columns": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Monthly Sales/federated.golden/tmn:Order Date:qk",
+                      "field": "fld:federated.golden/Order Date",
+                      "continuous": true,
+                      "role": "dimension"
+                    },
+                    "title": {
+                      "default": "Month of Order Date"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "rowSlot": 0,
+                "columnSlot": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Monthly Sales/1",
+            "mark": "line",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "color",
+                "field": {
+                  "instance": "inst:Monthly Sales/federated.golden/none:Segment:nk",
+                  "field": "fld:federated.golden/Segment",
+                  "continuous": false,
+                  "role": "dimension"
+                }
+              }
+            ],
+            "detail": [
+              "inst:Monthly Sales/federated.golden/tmn:Order Date:qk",
+              "inst:Monthly Sales/federated.golden/none:Segment:nk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            },
+            "tooltip": {
+              "shown": true,
+              "template": {
+                "parts": [
+                  {
+                    "kind": "field",
+                    "field": {
+                      "instance": "inst:Monthly Sales/federated.golden/none:Segment:nk",
+                      "field": "fld:federated.golden/Segment",
+                      "continuous": false,
+                      "role": "dimension"
+                    },
+                    "style": {
+                      "bold": true,
+                      "color": "#1f3a5f"
+                    }
+                  },
+                  {
+                    "kind": "text",
+                    "text": "\n"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Month: ",
+                    "style": {
+                      "color": "#787878"
+                    }
+                  },
+                  {
+                    "kind": "field",
+                    "field": {
+                      "instance": "inst:Monthly Sales/federated.golden/tmn:Order Date:qk",
+                      "field": "fld:federated.golden/Order Date",
+                      "continuous": true,
+                      "role": "dimension"
+                    }
+                  },
+                  {
+                    "kind": "text",
+                    "text": "\n"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Sales: ",
+                    "style": {
+                      "color": "#787878"
+                    }
+                  },
+                  {
+                    "kind": "field",
+                    "field": {
+                      "instance": "inst:Monthly Sales/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "style": {
+                      "bold": true
+                    }
+                  }
+                ]
+              }
+            },
+            "color": {
+              "field": {
+                "instance": "inst:Monthly Sales/federated.golden/none:Segment:nk",
+                "field": "fld:federated.golden/Segment",
+                "continuous": false,
+                "role": "dimension"
+              }
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Monthly Sales/federated.golden/none:Segment:nk",
+              "field": "fld:federated.golden/Segment",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "title": [
+          {
+            "runs": [
+              {
+                "text": "Monthly Sales"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "kind": "continuous",
+            "field": "sales"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "continuous",
+            "field": "orderDateMonth"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "line",
+            "color": {
+              "kind": "categorical",
+              "scale": "segmentColors"
+            },
+            "tooltipText": [
+              {
+                "kind": "field",
+                "field": "segment",
+                "continuous": false,
+                "style": {
+                  "bold": true,
+                  "color": "#1f3a5f"
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\n"
+              },
+              {
+                "kind": "text",
+                "text": "Month: ",
+                "style": {
+                  "color": "#787878"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "orderDateMonth",
+                "continuous": true
+              },
+              {
+                "kind": "text",
+                "text": "\n"
+              },
+              {
+                "kind": "text",
+                "text": "Sales: ",
+                "style": {
+                  "color": "#787878"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ws:Segment Summary",
+      "name": "Segment Summary",
+      "component": "SegmentSummary",
+      "file": "sheets/SegmentSummary",
+      "domId": "segment-summary",
+      "query": "segment-summary",
+      "plan": {
+        "id": "ws:Segment Summary",
+        "name": "Segment Summary",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "measureFold",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "headers",
+            "support": "exact"
+          },
+          {
+            "feature": "labels",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Segment Summary/federated.golden/none:Segment:nk",
+                  "field": "fld:federated.golden/Segment",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "columns": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Segment Summary/federated.golden/:Measure Names",
+                  "field": "fld:federated.golden/:Measure Names",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          },
+          "measureFold": {
+            "measures": [
+              {
+                "instance": "inst:Segment Summary/federated.golden/sum:Sales:qk",
+                "field": "fld:federated.golden/Sales",
+                "continuous": true,
+                "role": "measure"
+              },
+              {
+                "instance": "inst:Segment Summary/federated.golden/sum:Profit:qk",
+                "field": "fld:federated.golden/Profit",
+                "continuous": true,
+                "role": "measure"
+              }
+            ],
+            "names": {
+              "instance": "inst:Segment Summary/federated.golden/:Measure Names",
+              "field": "fld:federated.golden/:Measure Names",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "values": {
+              "instance": "inst:Segment Summary/federated.golden/Multiple Values",
+              "field": "fld:federated.golden/Multiple Values",
+              "continuous": true,
+              "role": "measure"
+            },
+            "formats": [
+              {
+                "instance": "inst:Segment Summary/federated.golden/sum:Profit:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              },
+              {
+                "instance": "inst:Segment Summary/federated.golden/sum:Sales:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Segment Summary/1",
+            "mark": "text",
+            "markSource": "report",
+            "inferredMark": "text",
+            "channels": [
+              {
+                "channel": "label",
+                "field": {
+                  "instance": "inst:Segment Summary/federated.golden/Multiple Values",
+                  "field": "fld:federated.golden/Multiple Values",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              }
+            ],
+            "detail": [
+              "inst:Segment Summary/federated.golden/none:Segment:nk",
+              "inst:Segment Summary/federated.golden/:Measure Names"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": true
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Segment Summary/federated.golden/none:Segment:nk",
+              "field": "fld:federated.golden/Segment",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "title": [
+          {
+            "runs": [
+              {
+                "text": "Segment Summary"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "kind": "discrete",
+            "field": "segment"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "discrete",
+            "field": "measureNames"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "text",
+            "label": [
+              {
+                "field": "measureValues",
+                "continuous": true
+              }
+            ],
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Segment:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "segment",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\n",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "measureNames",
+                "continuous": false,
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "text",
+                "text": ":\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "measureValues",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ]
+          }
+        ],
+        "headers": [
+          {
+            "field": "measureNames",
+            "fieldLabelHidden": true
+          }
+        ],
+        "dividers": [
+          {
+            "shelf": "rows",
+            "level": 0,
+            "edges": "both"
+          }
+        ],
+        "measureValues": {
+          "names": "measureNames",
+          "values": "measureValues",
+          "members": [
+            {
+              "key": "[federated.golden].[sum:Sales:qk]",
+              "instance": "inst:Segment Summary/federated.golden/sum:Sales:qk",
+              "title": "Sales",
+              "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0"
+            },
+            {
+              "key": "[federated.golden].[sum:Profit:qk]",
+              "instance": "inst:Segment Summary/federated.golden/sum:Profit:qk",
+              "title": "Profit",
+              "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0"
+            }
+          ]
+        }
+      },
+      "scrollsRows": true
+    },
+    {
+      "id": "ws:Sales by Breakdown",
+      "name": "Sales by Breakdown",
+      "component": "SalesByBreakdown",
+      "file": "sheets/SalesByBreakdown",
+      "domId": "sales-by-breakdown",
+      "query": "sales-by-breakdown",
+      "plan": {
+        "id": "ws:Sales by Breakdown",
+        "name": "Sales by Breakdown",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "headers",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Sales by Breakdown/federated.golden/none:Calc_Breakdown:nk",
+                  "field": "fld:federated.golden/Calc_Breakdown",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "columns": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Sales by Breakdown/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Sales"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "columnSlot": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Sales by Breakdown/1",
+            "mark": "bar",
+            "markSource": "workbook",
+            "detail": [
+              "inst:Sales by Breakdown/federated.golden/none:Calc_Breakdown:nk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Sales by Breakdown/federated.golden/none:Calc_Breakdown:nk",
+              "field": "fld:federated.golden/Calc_Breakdown",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "title": [
+          {
+            "runs": [
+              {
+                "text": "Sales by Breakdown"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "kind": "discrete",
+            "field": "breakdownField"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "continuous",
+            "field": "sales"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "bar",
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Breakdown Field:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "breakdownField",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ],
+            "band": 0.75
+          }
+        ]
+      },
+      "scrollsRows": true
+    },
+    {
+      "id": "ws:Sales Mix",
+      "name": "Sales Mix",
+      "component": "SalesMix",
+      "file": "sheets/SalesMix",
+      "domId": "sales-mix",
+      "query": "sales-mix",
+      "plan": {
+        "id": "ws:Sales Mix",
+        "name": "Sales Mix",
+        "support": "approximate",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "measureFold",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "approximate",
+            "codes": [
+              "VIS0201",
+              "VIS0207"
+            ]
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "colors",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Sales Mix/federated.golden/Multiple Values",
+                      "field": "fld:federated.golden/Multiple Values",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Value"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear"
+                  },
+                  {
+                    "field": {
+                      "instance": "inst:Sales Mix/federated.golden/avg:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Avg. Sales"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ],
+                "dual": {
+                  "synchronized": false
+                }
+              }
+            ]
+          },
+          "columns": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Sales Mix/federated.golden/tmn:Order Date:qk",
+                      "field": "fld:federated.golden/Order Date",
+                      "continuous": true,
+                      "role": "dimension"
+                    },
+                    "title": {
+                      "default": "Month of Order Date"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "rowSlot": 0,
+                "columnSlot": 0,
+                "layers": [
+                  1,
+                  2
+                ]
+              }
+            ]
+          },
+          "measureFold": {
+            "measures": [
+              {
+                "instance": "inst:Sales Mix/federated.golden/sum:Sales:qk",
+                "field": "fld:federated.golden/Sales",
+                "continuous": true,
+                "role": "measure"
+              },
+              {
+                "instance": "inst:Sales Mix/federated.golden/sum:Profit:qk",
+                "field": "fld:federated.golden/Profit",
+                "continuous": true,
+                "role": "measure"
+              }
+            ],
+            "names": {
+              "instance": "inst:Sales Mix/federated.golden/:Measure Names",
+              "field": "fld:federated.golden/:Measure Names",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "values": {
+              "instance": "inst:Sales Mix/federated.golden/Multiple Values",
+              "field": "fld:federated.golden/Multiple Values",
+              "continuous": true,
+              "role": "measure"
+            },
+            "formats": [
+              {
+                "instance": "inst:Sales Mix/federated.golden/sum:Profit:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              },
+              {
+                "instance": "inst:Sales Mix/federated.golden/sum:Sales:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Sales Mix/1",
+            "mark": "line",
+            "markSource": "inferred",
+            "inferredMark": "line",
+            "detail": [
+              "inst:Sales Mix/federated.golden/tmn:Order Date:qk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            }
+          },
+          {
+            "index": 1,
+            "pane": "pane:Sales Mix/2",
+            "axis": {
+              "shelf": "rows",
+              "slot": 0,
+              "axis": 0
+            },
+            "mark": "line",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "color",
+                "field": {
+                  "instance": "inst:Sales Mix/federated.golden/none:Region:nk",
+                  "field": "fld:federated.golden/Region",
+                  "continuous": false,
+                  "role": "dimension"
+                }
+              },
+              {
+                "channel": "detail",
+                "field": {
+                  "instance": "inst:Sales Mix/federated.golden/:Measure Names",
+                  "field": "fld:federated.golden/:Measure Names",
+                  "continuous": false,
+                  "role": "dimension"
+                }
+              }
+            ],
+            "detail": [
+              "inst:Sales Mix/federated.golden/tmn:Order Date:qk",
+              "inst:Sales Mix/federated.golden/none:Region:nk",
+              "inst:Sales Mix/federated.golden/:Measure Names"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            },
+            "color": {
+              "field": {
+                "instance": "inst:Sales Mix/federated.golden/none:Region:nk",
+                "field": "fld:federated.golden/Region",
+                "continuous": false,
+                "role": "dimension"
+              }
+            }
+          },
+          {
+            "index": 2,
+            "pane": "pane:Sales Mix/3",
+            "axis": {
+              "shelf": "rows",
+              "slot": 0,
+              "axis": 1
+            },
+            "mark": "circle",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "color",
+                "field": {
+                  "instance": "inst:Sales Mix/federated.golden/none:Segment:nk",
+                  "field": "fld:federated.golden/Segment",
+                  "continuous": false,
+                  "role": "dimension"
+                }
+              }
+            ],
+            "detail": [
+              "inst:Sales Mix/federated.golden/tmn:Order Date:qk",
+              "inst:Sales Mix/federated.golden/none:Segment:nk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            },
+            "color": {
+              "field": {
+                "instance": "inst:Sales Mix/federated.golden/none:Segment:nk",
+                "field": "fld:federated.golden/Segment",
+                "continuous": false,
+                "role": "dimension"
+              }
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Sales Mix/federated.golden/none:Region:nk",
+              "field": "fld:federated.golden/Region",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          },
+          {
+            "field": {
+              "instance": "inst:Sales Mix/federated.golden/none:Segment:nk",
+              "field": "fld:federated.golden/Segment",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "rows": [
+          {
+            "kind": "dualAxis",
+            "primary": "measureValues",
+            "secondary": "avgSales",
+            "synchronized": false
+          }
+        ],
+        "columns": [
+          {
+            "kind": "continuous",
+            "field": "orderDateMonth"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 1,
+            "mark": "line",
+            "measure": "measureValues",
+            "color": {
+              "kind": "field",
+              "field": "region",
+              "continuous": false
+            },
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Region:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "region",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nMonth of Order Date:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "orderDateMonth",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\n",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "measureNames",
+                "continuous": false,
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "text",
+                "text": ":\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "measureValues",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ],
+            "detail": [
+              {
+                "field": "measureNames",
+                "continuous": false
+              }
+            ],
+            "grain": 1
+          },
+          {
+            "planLayer": 2,
+            "mark": "circle",
+            "measure": "avgSales",
+            "color": {
+              "kind": "field",
+              "field": "segment",
+              "continuous": false
+            },
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Segment:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "segment",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nMonth of Order Date:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "orderDateMonth",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nAvg. Sales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "avgSales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ],
+            "grain": 2
+          }
+        ],
+        "measureValues": {
+          "names": "measureNames",
+          "values": "measureValues",
+          "members": [
+            {
+              "key": "[federated.golden].[sum:Sales:qk]",
+              "instance": "inst:Sales Mix/federated.golden/sum:Sales:qk",
+              "title": "Sales",
+              "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0"
+            },
+            {
+              "key": "[federated.golden].[sum:Profit:qk]",
+              "instance": "inst:Sales Mix/federated.golden/sum:Profit:qk",
+              "title": "Profit",
+              "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0"
+            },
+            {
+              "key": "[federated.golden].[avg:Sales:qk]",
+              "instance": "inst:Sales Mix/federated.golden/avg:Sales:qk",
+              "title": "Avg. Sales"
+            }
+          ]
+        },
+        "grain": "grain"
+      }
+    },
+    {
+      "id": "ws:Profit Grid",
+      "name": "Profit Grid",
+      "component": "ProfitGrid",
+      "file": "sheets/ProfitGrid",
+      "domId": "profit-grid",
+      "query": "profit-grid",
+      "plan": {
+        "id": "ws:Profit Grid",
+        "name": "Profit Grid",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "headers",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Profit Grid/federated.golden/yr:Order Date:ok",
+                  "field": "fld:federated.golden/Order Date",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              },
+              {
+                "field": {
+                  "instance": "inst:Profit Grid/federated.golden/none:Segment:nk",
+                  "field": "fld:federated.golden/Segment",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              },
+              {
+                "field": {
+                  "instance": "inst:Profit Grid/federated.golden/none:Region:nk",
+                  "field": "fld:federated.golden/Region",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "columns": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Profit Grid/federated.golden/qr:Order Date:ok",
+                  "field": "fld:federated.golden/Order Date",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ],
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Profit Grid/federated.golden/sum:Profit:qk",
+                      "field": "fld:federated.golden/Profit",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Profit"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "columnSlot": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Profit Grid/1",
+            "mark": "bar",
+            "markSource": "workbook",
+            "detail": [
+              "inst:Profit Grid/federated.golden/yr:Order Date:ok",
+              "inst:Profit Grid/federated.golden/none:Segment:nk",
+              "inst:Profit Grid/federated.golden/none:Region:nk",
+              "inst:Profit Grid/federated.golden/qr:Order Date:ok"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            }
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Profit Grid/federated.golden/yr:Order Date:ok",
+              "field": "fld:federated.golden/Order Date",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          },
+          {
+            "field": {
+              "instance": "inst:Profit Grid/federated.golden/none:Segment:nk",
+              "field": "fld:federated.golden/Segment",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          },
+          {
+            "field": {
+              "instance": "inst:Profit Grid/federated.golden/none:Region:nk",
+              "field": "fld:federated.golden/Region",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          },
+          {
+            "field": {
+              "instance": "inst:Profit Grid/federated.golden/qr:Order Date:ok",
+              "field": "fld:federated.golden/Order Date",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "rows": [
+          {
+            "kind": "discrete",
+            "field": "yearOfOrderDate"
+          },
+          {
+            "kind": "discrete",
+            "field": "segment"
+          },
+          {
+            "kind": "discrete",
+            "field": "region"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "discrete",
+            "field": "quarterOfOrderDate"
+          },
+          {
+            "kind": "continuous",
+            "field": "profit"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "bar",
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Region:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "region",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSegment:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "segment",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nQuarter of Order Date:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "quarterOfOrderDate",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nYear of Order Date:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "yearOfOrderDate",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nProfit:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "profit",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ],
+            "band": 0.75
+          }
+        ],
+        "headers": [
+          {
+            "field": "yearOfOrderDate",
+            "sort": {
+              "by": "member",
+              "direction": "ascending"
+            }
+          },
+          {
+            "field": "quarterOfOrderDate",
+            "sort": {
+              "by": "member",
+              "direction": "ascending"
+            }
+          }
+        ],
+        "dividers": [
+          {
+            "shelf": "rows",
+            "level": 2,
+            "edges": "both"
+          }
+        ]
+      },
+      "scrollsRows": true
+    },
+    {
+      "id": "ws:Segment Shapes",
+      "name": "Segment Shapes",
+      "component": "SegmentShapes",
+      "file": "sheets/SegmentShapes",
+      "domId": "segment-shapes",
+      "query": "segment-shapes",
+      "plan": {
+        "id": "ws:Segment Shapes",
+        "name": "Segment Shapes",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "axes",
+            "support": "exact"
+          },
+          {
+            "feature": "headers",
+            "support": "exact"
+          },
+          {
+            "feature": "colors",
+            "support": "exact"
+          },
+          {
+            "feature": "shapes",
+            "support": "exact"
+          },
+          {
+            "feature": "sizes",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {
+            "headers": [
+              {
+                "field": {
+                  "instance": "inst:Segment Shapes/federated.golden/none:Segment:nk",
+                  "field": "fld:federated.golden/Segment",
+                  "continuous": false,
+                  "role": "dimension"
+                },
+                "visible": true
+              }
+            ]
+          },
+          "columns": {
+            "slots": [
+              {
+                "index": 0,
+                "axes": [
+                  {
+                    "field": {
+                      "instance": "inst:Segment Shapes/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "title": {
+                      "default": "Sales"
+                    },
+                    "visible": true,
+                    "range": {
+                      "kind": "automatic",
+                      "includeZero": true
+                    },
+                    "rangeScope": "shared",
+                    "scale": "linear",
+                    "tickFormat": "c\"$\"#,##0;-\"$\"#,##0"
+                  }
+                ]
+              }
+            ]
+          },
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "columnSlot": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Segment Shapes/1",
+            "mark": "shape",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "color",
+                "field": {
+                  "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+                  "field": "fld:federated.golden/Profit",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              },
+              {
+                "channel": "size",
+                "field": {
+                  "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+                  "field": "fld:federated.golden/Profit",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              },
+              {
+                "channel": "shape",
+                "field": {
+                  "instance": "inst:Segment Shapes/federated.golden/none:Region:nk",
+                  "field": "fld:federated.golden/Region",
+                  "continuous": false,
+                  "role": "dimension"
+                }
+              }
+            ],
+            "detail": [
+              "inst:Segment Shapes/federated.golden/none:Segment:nk",
+              "inst:Segment Shapes/federated.golden/none:Region:nk"
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": false
+            },
+            "color": {
+              "field": {
+                "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+                "field": "fld:federated.golden/Profit",
+                "continuous": true,
+                "role": "measure"
+              }
+            },
+            "shape": {
+              "field": {
+                "instance": "inst:Segment Shapes/federated.golden/none:Region:nk",
+                "field": "fld:federated.golden/Region",
+                "continuous": false,
+                "role": "dimension"
+              }
+            },
+            "size": {
+              "field": {
+                "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+                "field": "fld:federated.golden/Profit",
+                "continuous": true,
+                "role": "measure"
+              }
+            },
+            "valueFormats": [
+              {
+                "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              }
+            ]
+          }
+        ],
+        "orders": [
+          {
+            "field": {
+              "instance": "inst:Segment Shapes/federated.golden/none:Segment:nk",
+              "field": "fld:federated.golden/Segment",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          },
+          {
+            "field": {
+              "instance": "inst:Segment Shapes/federated.golden/none:Region:nk",
+              "field": "fld:federated.golden/Region",
+              "continuous": false,
+              "role": "dimension"
+            },
+            "order": {
+              "kind": "dataSource"
+            },
+            "source": "default"
+          }
+        ]
+      },
+      "chart": {
+        "rows": [
+          {
+            "kind": "discrete",
+            "field": "segment"
+          }
+        ],
+        "columns": [
+          {
+            "kind": "continuous",
+            "field": "sales"
+          }
+        ],
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "shape",
+            "color": {
+              "kind": "ramp",
+              "scale": "profitColors"
+            },
+            "size": {
+              "field": "profit",
+              "continuous": true
+            },
+            "shape": {
+              "field": "region",
+              "continuous": false
+            },
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Region:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "region",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSegment:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "segment",
+                "continuous": false,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nProfit:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "profit",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "scrollsRows": true
+    },
+    {
+      "id": "ws:Packing Card",
+      "name": "Packing Card",
+      "component": "PackingCard",
+      "file": "sheets/PackingCard",
+      "domId": "packing-card",
+      "query": "packing-card",
+      "plan": {
+        "id": "ws:Packing Card",
+        "name": "Packing Card",
+        "support": "exact",
+        "features": [
+          {
+            "feature": "table",
+            "support": "exact"
+          },
+          {
+            "feature": "marks",
+            "support": "exact"
+          },
+          {
+            "feature": "channels",
+            "support": "exact"
+          },
+          {
+            "feature": "labels",
+            "support": "exact"
+          }
+        ],
+        "table": {
+          "rows": {},
+          "columns": {},
+          "grid": {
+            "rows": 1,
+            "columns": 1,
+            "cells": [
+              {
+                "row": 0,
+                "column": 0,
+                "layers": [
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        "layers": [
+          {
+            "index": 0,
+            "pane": "pane:Packing Card/1",
+            "mark": "text",
+            "markSource": "workbook",
+            "channels": [
+              {
+                "channel": "label",
+                "field": {
+                  "instance": "inst:Packing Card/federated.golden/sum:Sales:qk",
+                  "field": "fld:federated.golden/Sales",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              },
+              {
+                "channel": "label",
+                "field": {
+                  "instance": "inst:Packing Card/federated.golden/sum:Profit:qk",
+                  "field": "fld:federated.golden/Profit",
+                  "continuous": true,
+                  "role": "measure"
+                }
+              }
+            ],
+            "stacking": {
+              "stacked": false,
+              "source": "rule"
+            },
+            "label": {
+              "shown": true,
+              "template": {
+                "parts": [
+                  {
+                    "kind": "field",
+                    "field": {
+                      "instance": "inst:Packing Card/federated.golden/sum:Sales:qk",
+                      "field": "fld:federated.golden/Sales",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "style": {
+                      "bold": false,
+                      "color": "#287758"
+                    }
+                  },
+                  {
+                    "kind": "text",
+                    "text": "\n",
+                    "style": {
+                      "bold": true,
+                      "fontSize": "18",
+                      "color": "#a6304f"
+                    }
+                  },
+                  {
+                    "kind": "field",
+                    "field": {
+                      "instance": "inst:Packing Card/federated.golden/sum:Profit:qk",
+                      "field": "fld:federated.golden/Profit",
+                      "continuous": true,
+                      "role": "measure"
+                    },
+                    "style": {
+                      "bold": true,
+                      "fontSize": "18",
+                      "color": "#a6304f"
+                    }
+                  }
+                ]
+              },
+              "style": {
+                "fontSize": "11",
+                "fontFamily": "Verdana",
+                "fontWeight": "bold"
+              }
+            },
+            "valueFormats": [
+              {
+                "instance": "inst:Packing Card/federated.golden/sum:Profit:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              },
+              {
+                "instance": "inst:Packing Card/federated.golden/sum:Sales:qk",
+                "format": "c\"$\"#,##0;-\"$\"#,##0"
+              }
+            ]
+          }
+        ]
+      },
+      "chart": {
+        "layers": [
+          {
+            "planLayer": 0,
+            "mark": "text",
+            "label": [
+              {
+                "field": "sales",
+                "continuous": true
+              },
+              {
+                "field": "profit",
+                "continuous": true
+              }
+            ],
+            "labelText": [
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": false,
+                  "color": "#287758"
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\n",
+                "style": {
+                  "fontSize": 18.0,
+                  "color": "#a6304f"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "profit",
+                "continuous": true,
+                "style": {
+                  "fontSize": 18.0,
+                  "color": "#a6304f"
+                }
+              }
+            ],
+            "labelFontSize": 11.0,
+            "labelFontFamily": "Verdana",
+            "labelBold": true,
+            "tooltipText": [
+              {
+                "kind": "text",
+                "text": "Profit:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "profit",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              },
+              {
+                "kind": "text",
+                "text": "\nSales:\t",
+                "style": {
+                  "color": "#757575"
+                }
+              },
+              {
+                "kind": "field",
+                "field": "sales",
+                "continuous": true,
+                "style": {
+                  "bold": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "key": "filterTotalsByRegion",
+      "input": {
+        "kind": "filter",
+        "id": "action:actfilter:Totals/Action1_Region",
+        "caption": "Filter Totals by Region",
+        "shape": "members",
+        "valueTypes": [
+          "string"
+        ],
+        "source": {
+          "kind": "action",
+          "actions": [
+            "action:Action1_Region"
+          ],
+          "worksheet": "ws:Totals"
+        },
+        "default": {
+          "kind": "all"
+        }
+      }
+    },
+    {
+      "key": "today",
+      "input": {
+        "kind": "clock",
+        "id": "clock:TODAY",
+        "valueType": "date",
+        "default": {
+          "kind": "date",
+          "value": "2025-01-15"
+        },
+        "expiry": "midnight",
+        "timeZone": "UTC"
+      }
+    },
+    {
+      "key": "breakdown",
+      "input": {
+        "kind": "parameter",
+        "id": "fld:Parameters/Parameter 1",
+        "parameter": "fld:Parameters/Parameter 1",
+        "caption": "Breakdown",
+        "valueType": "string",
+        "domain": {
+          "kind": "list",
+          "values": [
+            {
+              "kind": "string",
+              "value": "Region"
+            },
+            {
+              "kind": "string",
+              "value": "Segment"
+            }
+          ]
+        },
+        "default": {
+          "kind": "string",
+          "value": "Region"
+        }
+      }
+    },
+    {
+      "key": "asOf",
+      "input": {
+        "kind": "parameter",
+        "id": "fld:Parameters/Parameter 2",
+        "parameter": "fld:Parameters/Parameter 2",
+        "caption": "As Of",
+        "valueType": "date",
+        "domain": {
+          "kind": "any"
+        },
+        "default": {
+          "kind": "date",
+          "value": "2026-02-19"
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "kind": "filter",
+      "id": "action:Action1_Region",
+      "caption": "Filter Totals by Region",
+      "export": "filterTotalsByRegion",
+      "sources": [
+        {
+          "sheet": "ws:Sales by Region",
+          "panes": [
+            {
+              "pane": 0,
+              "fields": [
+                "region"
+              ]
+            }
+          ]
+        }
+      ],
+      "targets": [
+        {
+          "filter": "filterTotalsByRegion",
+          "target": "ws:Totals",
+          "fields": [
+            "fld:federated.golden/Region"
+          ],
+          "clearing": "showAll"
+        }
+      ]
+    }
+  ],
+  "selections": [
+    {
+      "sheet": "ws:Sales by Region",
+      "export": "salesByRegionSelection",
+      "layerPanes": [
+        0
+      ],
+      "actions": [
+        "filterTotalsByRegion"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "name": "totals",
+      "export": "totals",
+      "sheet": "ws:Totals",
+      "fields": [
+        {
+          "key": "sales",
+          "instance": "inst:Totals/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "profit",
+          "instance": "inst:Totals/federated.golden/sum:Profit:qk",
+          "tableauId": "[federated.golden].[sum:Profit:qk]",
+          "column": "[SUM(Profit)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Profit",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\n",
+      "module": {
+        "status": "partial",
+        "inputs": [
+          {
+            "input": "action:actfilter:Totals/Action1_Region",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "when": [
+              {
+                "tests": [
+                  {
+                    "kind": "hasNull",
+                    "input": "action:actfilter:Totals/Action1_Region",
+                    "outcome": false
+                  }
+                ]
+              }
+            ],
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n"
+                },
+                {
+                  "kind": "optional",
+                  "when": [
+                    {
+                      "kind": "keepsAll",
+                      "input": "action:actfilter:Totals/Action1_Region",
+                      "outcome": false
+                    }
+                  ],
+                  "segments": [
+                    {
+                      "kind": "text",
+                      "text": "    VAR __filter1 =\n        "
+                    },
+                    {
+                      "kind": "slot",
+                      "input": "action:actfilter:Totals/Action1_Region",
+                      "form": {
+                        "kind": "members",
+                        "column": "'Orders'[Region]"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": "\n"
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "    VAR __result =\n        SUMMARIZECOLUMNS(\n            "
+                },
+                {
+                  "kind": "optional",
+                  "when": [
+                    {
+                      "kind": "keepsAll",
+                      "input": "action:actfilter:Totals/Action1_Region",
+                      "outcome": false
+                    }
+                  ],
+                  "segments": [
+                    {
+                      "kind": "text",
+                      "text": "__filter1,\n            "
+                    }
+                  ]
+                },
+                {
+                  "kind": "text",
+                  "text": "\"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\n"
+                }
+              ]
+            }
+          },
+          {
+            "status": "unserved",
+            "when": {
+              "tests": [
+                {
+                  "kind": "hasNull",
+                  "input": "action:actfilter:Totals/Action1_Region",
+                  "outcome": true
+                }
+              ]
+            },
+            "check": "module:action:actfilter:Totals/Action1_Region has null is true",
+            "constructs": [
+              "actionFilter"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sales-by-region",
+      "export": "salesByRegion",
+      "sheet": "ws:Sales by Region",
+      "fields": [
+        {
+          "key": "region",
+          "instance": "inst:Sales by Region/federated.golden/none:Region:nk",
+          "tableauId": "[federated.golden].[none:Region:nk]",
+          "column": "[Region]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Region"
+        },
+        {
+          "key": "sales",
+          "instance": "inst:Sales by Region/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region\", 'Orders'[Region],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Region]\n"
+    },
+    {
+      "name": "monthly-sales",
+      "export": "monthlySales",
+      "sheet": "ws:Monthly Sales",
+      "fields": [
+        {
+          "key": "sales",
+          "instance": "inst:Monthly Sales/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "orderDateMonth",
+          "instance": "inst:Monthly Sales/federated.golden/tmn:Order Date:qk",
+          "tableauId": "[federated.golden].[tmn:Order Date:qk]",
+          "column": "[Order Date (Start of Month)]",
+          "type": "date",
+          "role": "dimension",
+          "title": "Month of Order Date"
+        },
+        {
+          "key": "segment",
+          "instance": "inst:Monthly Sales/federated.golden/none:Segment:nk",
+          "tableauId": "[federated.golden].[none:Segment:nk]",
+          "column": "[Segment]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Segment",
+          "aliases": [
+            {
+              "member": "Corporate",
+              "label": "Business"
+            }
+          ]
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Order Date (Start of Month)],\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Order Date (Start of Month)\", 'Orders'[Order Date (Start of Month)],\n        \"Segment\", 'Orders'[Segment],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Order Date (Start of Month)], [Segment]\n"
+    },
+    {
+      "name": "segment-summary",
+      "export": "segmentSummary",
+      "sheet": "ws:Segment Summary",
+      "fields": [
+        {
+          "key": "segment",
+          "instance": "inst:Segment Summary/federated.golden/none:Segment:nk",
+          "tableauId": "[federated.golden].[none:Segment:nk]",
+          "column": "[Segment]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Segment",
+          "aliases": [
+            {
+              "member": "Corporate",
+              "label": "Business"
+            }
+          ]
+        },
+        {
+          "key": "measureNames",
+          "instance": "inst:Segment Summary/federated.golden/:Measure Names",
+          "tableauId": "[federated.golden].[:Measure Names]",
+          "column": "[Measure Names]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Measure Names"
+        },
+        {
+          "key": "measureValues",
+          "instance": "inst:Segment Summary/federated.golden/Multiple Values",
+          "tableauId": "[federated.golden].[Multiple Values]",
+          "column": "[Measure Values]",
+          "type": "number",
+          "role": "measure",
+          "title": "Value"
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __filter1 =\n        FILTER(ALL('Orders'[Order Date]), NOT ISBLANK('Orders'[Order Date]) && 'Orders'[Order Date] <= DATE(2025, 1, 15))\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            __filter1,\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Sales:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Profit:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Segment], [Measure Names]\n",
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "clock:TODAY",
+            "effect": "literal"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __filter1 =\n        FILTER(ALL('Orders'[Order Date]), NOT ISBLANK('Orders'[Order Date]) && 'Orders'[Order Date] <= "
+                },
+                {
+                  "kind": "slot",
+                  "input": "clock:TODAY",
+                  "form": {
+                    "kind": "literal"
+                  }
+                },
+                {
+                  "kind": "text",
+                  "text": ")\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            __filter1,\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Sales:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Profit:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Segment], [Measure Names]\n"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "sales-by-breakdown",
+      "export": "salesByBreakdown",
+      "sheet": "ws:Sales by Breakdown",
+      "fields": [
+        {
+          "key": "breakdownField",
+          "instance": "inst:Sales by Breakdown/federated.golden/none:Calc_Breakdown:nk",
+          "tableauId": "[federated.golden].[none:Calc_Breakdown:nk]",
+          "column": "[Region]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Breakdown Field"
+        },
+        {
+          "key": "sales",
+          "instance": "inst:Sales by Breakdown/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region\", 'Orders'[Region],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Region]\n",
+      "module": {
+        "status": "complete",
+        "inputs": [
+          {
+            "input": "fld:Parameters/Parameter 1",
+            "effect": "shape"
+          }
+        ],
+        "variants": [
+          {
+            "status": "served",
+            "when": [
+              {
+                "tests": [
+                  {
+                    "kind": "oneOf",
+                    "input": "fld:Parameters/Parameter 1",
+                    "values": [
+                      {
+                        "kind": "string",
+                        "value": "Region"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region\", 'Orders'[Region],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Region]\n"
+                }
+              ]
+            }
+          },
+          {
+            "status": "served",
+            "when": [
+              {
+                "tests": [
+                  {
+                    "kind": "oneOf",
+                    "input": "fld:Parameters/Parameter 1",
+                    "values": [
+                      {
+                        "kind": "string",
+                        "value": "Segment"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Segment\", 'Orders'[Segment],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Segment]\n"
+                }
+              ]
+            },
+            "columns": {
+              "breakdownField": "[Segment]"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "sales-mix",
+      "export": "salesMix",
+      "sheet": "ws:Sales Mix",
+      "fields": [
+        {
+          "key": "measureValues",
+          "instance": "inst:Sales Mix/federated.golden/Multiple Values",
+          "tableauId": "[federated.golden].[Multiple Values]",
+          "column": "[Measure Values]",
+          "type": "number",
+          "role": "measure",
+          "title": "Value"
+        },
+        {
+          "key": "avgSales",
+          "instance": "inst:Sales Mix/federated.golden/avg:Sales:qk",
+          "tableauId": "[federated.golden].[avg:Sales:qk]",
+          "column": "[AVG(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Avg. Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "orderDateMonth",
+          "instance": "inst:Sales Mix/federated.golden/tmn:Order Date:qk",
+          "tableauId": "[federated.golden].[tmn:Order Date:qk]",
+          "column": "[Order Date (Start of Month)]",
+          "type": "date",
+          "role": "dimension",
+          "title": "Month of Order Date"
+        },
+        {
+          "key": "region",
+          "instance": "inst:Sales Mix/federated.golden/none:Region:nk",
+          "tableauId": "[federated.golden].[none:Region:nk]",
+          "column": "[Region]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Region"
+        },
+        {
+          "key": "measureNames",
+          "instance": "inst:Sales Mix/federated.golden/:Measure Names",
+          "tableauId": "[federated.golden].[:Measure Names]",
+          "column": "[Measure Names]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Measure Names"
+        },
+        {
+          "key": "segment",
+          "instance": "inst:Sales Mix/federated.golden/none:Segment:nk",
+          "tableauId": "[federated.golden].[none:Segment:nk]",
+          "column": "[Segment]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Segment",
+          "aliases": [
+            {
+              "member": "Corporate",
+              "label": "Business"
+            }
+          ]
+        },
+        {
+          "key": "grain",
+          "instance": "ws:Sales Mix",
+          "tableauId": "",
+          "column": "[@grain]",
+          "type": "number",
+          "role": "dimension",
+          "title": "Grain"
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[AVG(Sales)] =\n        AVERAGE('Orders'[Sales])\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Orders'[Order Date (Start of Month)],\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m2\", [SUM(Profit)],\n            \"@m3\", [SUM(Sales)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Orders'[Order Date (Start of Month)],\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [AVG(Sales)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Orders'[Order Date (Start of Month)],\n                \"@g2\", 'Orders'[Region],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", [@m3]\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", 'Orders'[Order Date (Start of Month)],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", 'Orders'[Segment],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE),\n                \"@m3\", CONVERT(BLANK(), DOUBLE)\n            )\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            FILTER(__result, [@grain] IN {1}),\n            \"Order Date (Start of Month)\", [@g1],\n            \"Region\", [@g2],\n            \"Segment\", [@g3],\n            \"AVG(Sales)\", [@m1],\n            \"Measure Names\", \"[federated.golden].[sum:Sales:qk]\",\n            \"Measure Values\", [@m3],\n            \"@grain\", [@grain]\n        ),\n        SELECTCOLUMNS(\n            FILTER(__result, [@grain] IN {1}),\n            \"Order Date (Start of Month)\", [@g1],\n            \"Region\", [@g2],\n            \"Segment\", [@g3],\n            \"AVG(Sales)\", [@m1],\n            \"Measure Names\", \"[federated.golden].[sum:Profit:qk]\",\n            \"Measure Values\", [@m2],\n            \"@grain\", [@grain]\n        ),\n        SELECTCOLUMNS(\n            FILTER(__result, [@grain] IN {2}),\n            \"Order Date (Start of Month)\", [@g1],\n            \"Region\", [@g2],\n            \"Segment\", [@g3],\n            \"AVG(Sales)\", [@m1],\n            \"Measure Names\", CONVERT(BLANK(), STRING),\n            \"Measure Values\", CONVERT(BLANK(), DOUBLE),\n            \"@grain\", [@grain]\n        )\n    )\nORDER BY [@grain], [Order Date (Start of Month)], [Region], [Segment], [Measure Names]\n"
+    },
+    {
+      "name": "profit-grid",
+      "export": "profitGrid",
+      "sheet": "ws:Profit Grid",
+      "fields": [
+        {
+          "key": "yearOfOrderDate",
+          "instance": "inst:Profit Grid/federated.golden/yr:Order Date:ok",
+          "tableauId": "[federated.golden].[yr:Order Date:ok]",
+          "column": "[Order Date (Year)]",
+          "type": "number",
+          "role": "dimension",
+          "title": "Year of Order Date"
+        },
+        {
+          "key": "segment",
+          "instance": "inst:Profit Grid/federated.golden/none:Segment:nk",
+          "tableauId": "[federated.golden].[none:Segment:nk]",
+          "column": "[Segment]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Segment",
+          "aliases": [
+            {
+              "member": "Corporate",
+              "label": "Business"
+            }
+          ]
+        },
+        {
+          "key": "region",
+          "instance": "inst:Profit Grid/federated.golden/none:Region:nk",
+          "tableauId": "[federated.golden].[none:Region:nk]",
+          "column": "[Region]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Region"
+        },
+        {
+          "key": "quarterOfOrderDate",
+          "instance": "inst:Profit Grid/federated.golden/qr:Order Date:ok",
+          "tableauId": "[federated.golden].[qr:Order Date:ok]",
+          "column": "[Order Date (Quarter)]",
+          "type": "number",
+          "role": "dimension",
+          "title": "Quarter of Order Date"
+        },
+        {
+          "key": "profit",
+          "instance": "inst:Profit Grid/federated.golden/sum:Profit:qk",
+          "tableauId": "[federated.golden].[sum:Profit:qk]",
+          "column": "[SUM(Profit)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Profit",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    VAR __filter1 =\n        TREATAS({\"Nowhere\"}, 'Orders'[Region])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Order Date (Year)],\n            'Orders'[Segment],\n            'Orders'[Region],\n            'Orders'[Order Date (Quarter)],\n            __filter1,\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Order Date (Year)\", 'Orders'[Order Date (Year)],\n        \"Segment\", 'Orders'[Segment],\n        \"Region\", 'Orders'[Region],\n        \"Order Date (Quarter)\", 'Orders'[Order Date (Quarter)],\n        \"SUM(Profit)\", [@m1]\n    )\nORDER BY [Order Date (Year)], [Segment], [Region], [Order Date (Quarter)]\n"
+    },
+    {
+      "name": "segment-shapes",
+      "export": "segmentShapes",
+      "sheet": "ws:Segment Shapes",
+      "fields": [
+        {
+          "key": "segment",
+          "instance": "inst:Segment Shapes/federated.golden/none:Segment:nk",
+          "tableauId": "[federated.golden].[none:Segment:nk]",
+          "column": "[Segment]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Segment",
+          "aliases": [
+            {
+              "member": "Corporate",
+              "label": "Business"
+            }
+          ]
+        },
+        {
+          "key": "sales",
+          "instance": "inst:Segment Shapes/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "profit",
+          "instance": "inst:Segment Shapes/federated.golden/sum:Profit:qk",
+          "tableauId": "[federated.golden].[sum:Profit:qk]",
+          "column": "[SUM(Profit)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Profit",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "region",
+          "instance": "inst:Segment Shapes/federated.golden/none:Region:nk",
+          "tableauId": "[federated.golden].[none:Region:nk]",
+          "column": "[Region]",
+          "type": "string",
+          "role": "dimension",
+          "title": "Region"
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Segment\", 'Orders'[Segment],\n        \"Region\", 'Orders'[Region],\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\nORDER BY [Segment], [Region]\n"
+    },
+    {
+      "name": "packing-card",
+      "export": "packingCard",
+      "sheet": "ws:Packing Card",
+      "fields": [
+        {
+          "key": "sales",
+          "instance": "inst:Packing Card/federated.golden/sum:Sales:qk",
+          "tableauId": "[federated.golden].[sum:Sales:qk]",
+          "column": "[SUM(Sales)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Sales",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        },
+        {
+          "key": "profit",
+          "instance": "inst:Packing Card/federated.golden/sum:Profit:qk",
+          "tableauId": "[federated.golden].[sum:Profit:qk]",
+          "column": "[SUM(Profit)]",
+          "type": "number",
+          "role": "measure",
+          "title": "Profit",
+          "tableauFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "columnFormat": "c\"$\"#,##0;-\"$\"#,##0",
+          "real": true
+        }
+      ],
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\n"
+    }
+  ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "export": "fused1",
+      "dashboard": "db:Overview",
+      "members": [
+        "monthly-sales",
+        "sales-by-region",
+        "totals"
+      ],
+      "inputs": [
+        {
+          "input": "action:actfilter:Totals/Action1_Region",
+          "effect": "literal"
+        }
+      ],
+      "variants": [
+        {
+          "status": "fused",
+          "when": [
+            {
+              "tests": [
+                {
+                  "kind": "keepsAll",
+                  "input": "action:actfilter:Totals/Action1_Region",
+                  "outcome": true
+                },
+                {
+                  "kind": "hasNull",
+                  "input": "action:actfilter:Totals/Action1_Region",
+                  "outcome": false
+                }
+              ]
+            }
+          ],
+          "template": {
+            "segments": [
+              {
+                "kind": "text",
+                "text": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    VAR __grain1 =\n        SUMMARIZECOLUMNS(\n            'Orders'[Order Date (Start of Month)],\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\n    VAR __grain2 =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\n    VAR __grain3 =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)],\n            \"@m2\", [SUM(Profit)]\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Orders'[Order Date (Start of Month)],\n                \"@g2\", 'Orders'[Segment],\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", CONVERT(BLANK(), DATETIME),\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", 'Orders'[Region],\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", CONVERT(BLANK(), DATETIME),\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@g3\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", [@m2]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Order Date (Start of Month)\", [@g1],\n        \"Segment\", [@g2],\n        \"Region\", [@g3],\n        \"SUM(Sales)\", [@m1],\n        \"SUM(Profit)\", [@m2],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Order Date (Start of Month)], [Segment], [Region]\n"
+              }
+            ]
+          },
+          "members": [
+            {
+              "query": "monthly-sales",
+              "grain": 1,
+              "columns": [
+                {
+                  "member": "Order Date (Start of Month)",
+                  "fused": "Order Date (Start of Month)"
+                },
+                {
+                  "member": "Segment",
+                  "fused": "Segment"
+                },
+                {
+                  "member": "SUM(Sales)",
+                  "fused": "SUM(Sales)"
+                }
+              ]
+            },
+            {
+              "query": "sales-by-region",
+              "grain": 2,
+              "columns": [
+                {
+                  "member": "Region",
+                  "fused": "Region"
+                },
+                {
+                  "member": "SUM(Sales)",
+                  "fused": "SUM(Sales)"
+                }
+              ]
+            },
+            {
+              "query": "totals",
+              "grain": 3,
+              "columns": [
+                {
+                  "member": "SUM(Profit)",
+                  "fused": "SUM(Profit)"
+                },
+                {
+                  "member": "SUM(Sales)",
+                  "fused": "SUM(Sales)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "status": "unfused"
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "name": "request-1",
+      "export": "request1",
+      "dashboard": "db:Details",
+      "issuers": [
+        {
+          "kind": "query",
+          "query": "sales-by-breakdown"
+        },
+        {
+          "kind": "query",
+          "query": "segment-summary"
+        }
+      ]
+    },
+    {
+      "name": "request-2",
+      "export": "request2",
+      "dashboard": "db:Overview",
+      "issuers": [
+        {
+          "kind": "fused",
+          "fused": "fused-1"
+        }
+      ]
+    }
+  ],
+  "scales": [
+    {
+      "name": "segmentColors",
+      "file": "sheets/segment-colors",
+      "sheet": "ws:Monthly Sales",
+      "query": "monthly-sales",
+      "field": "segment"
+    },
+    {
+      "name": "profitColors",
+      "file": "sheets/profit-colors",
+      "sheet": "ws:Segment Shapes",
+      "query": "segment-shapes",
+      "field": "profit",
+      "ramp": {
+        "diverging": false
+      }
+    }
+  ],
+  "assets": [
+    {
+      "file": "logo.svg",
+      "name": "logo",
+      "source": "Image/logo.svg",
+      "base64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDk2IDY0Ij4KICA8cmVjdCB3aWR0aD0iOTYiIGhlaWdodD0iNjQiIHJ4PSI4IiBmaWxsPSIjMWYzYTVmIiAvPgogIDxyZWN0IHg9IjE2IiB5PSIzNiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjE2IiBmaWxsPSIjOGZiOGRlIiAvPgogIDxyZWN0IHg9IjM2IiB5PSIyNCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjI4IiBmaWxsPSIjOGZiOGRlIiAvPgogIDxyZWN0IHg9IjU2IiB5PSIxMiIgd2lkdGg9IjEyIiBoZWlnaHQ9IjQwIiBmaWxsPSIjOGZiOGRlIiAvPgo8L3N2Zz4K"
+    }
+  ],
+  "fixtures": [
+    {
+      "query": "totals",
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"SUM(Profit)\", [@m1],\n        \"SUM(Sales)\", [@m2]\n    )\n",
+      "columns": [
+        "[SUM(Sales)]",
+        "[SUM(Profit)]"
+      ],
+      "rows": [
+        [
+          2297201.5,
+          286397.25
+        ]
+      ]
+    },
+    {
+      "query": "sales-by-region",
+      "columns": [
+        "[Region]",
+        "[SUM(Sales)]"
+      ],
+      "rows": [
+        [
+          "Central",
+          501240.25
+        ],
+        [
+          "East",
+          678781.5
+        ],
+        [
+          "South",
+          391721.75
+        ],
+        [
+          "West",
+          725458
+        ]
+      ]
+    },
+    {
+      "query": "monthly-sales",
+      "columns": [
+        "[SUM(Sales)]",
+        "[Order Date (Start of Month)]",
+        "[Segment]"
+      ],
+      "rows": [
+        [
+          52000,
+          "2024-01-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          33700,
+          "2024-01-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          18900,
+          "2024-01-01T00:00:00",
+          "Home Office"
+        ],
+        [
+          57900,
+          "2024-02-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          33600,
+          "2024-02-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          22200,
+          "2024-02-01T00:00:00",
+          "Home Office"
+        ],
+        [
+          63800,
+          "2024-03-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          38000,
+          "2024-03-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          21000,
+          "2024-03-01T00:00:00",
+          "Home Office"
+        ],
+        [
+          65200,
+          "2024-04-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          42400,
+          "2024-04-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          24300,
+          "2024-04-01T00:00:00",
+          "Home Office"
+        ],
+        [
+          71100,
+          "2024-05-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          42300,
+          "2024-05-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          27600,
+          "2024-05-01T00:00:00",
+          "Home Office"
+        ],
+        [
+          72500,
+          "2024-06-01T00:00:00",
+          "Consumer"
+        ],
+        [
+          46700,
+          "2024-06-01T00:00:00",
+          "Corporate"
+        ],
+        [
+          26400,
+          "2024-06-01T00:00:00",
+          "Home Office"
+        ]
+      ]
+    },
+    {
+      "query": "segment-summary",
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Profit)] =\n        SUM('Orders'[Profit])\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __filter1 =\n        FILTER(ALL('Orders'[Order Date]), NOT ISBLANK('Orders'[Order Date]) && 'Orders'[Order Date] <= DATE(2025, 1, 15))\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            __filter1,\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Profit)],\n            \"@m2\", [SUM(Sales)]\n        )\nEVALUATE\n    UNION(\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Sales:qk]\",\n            \"Measure Values\", [@m2]\n        ),\n        SELECTCOLUMNS(\n            __result,\n            \"Segment\", 'Orders'[Segment],\n            \"Measure Names\", \"[federated.golden].[sum:Profit:qk]\",\n            \"Measure Values\", [@m1]\n        )\n    )\nORDER BY [Segment], [Measure Names]\n",
+      "columns": [
+        "[Segment]",
+        "[Measure Names]",
+        "[Measure Values]"
+      ],
+      "rows": [
+        [
+          "Consumer",
+          "[federated.golden].[sum:Profit:qk]",
+          134119.25
+        ],
+        [
+          "Consumer",
+          "[federated.golden].[sum:Sales:qk]",
+          1161401.25
+        ],
+        [
+          "Corporate",
+          "[federated.golden].[sum:Profit:qk]",
+          91979
+        ],
+        [
+          "Corporate",
+          "[federated.golden].[sum:Sales:qk]",
+          706146.5
+        ],
+        [
+          "Home Office",
+          "[federated.golden].[sum:Profit:qk]",
+          60299
+        ],
+        [
+          "Home Office",
+          "[federated.golden].[sum:Sales:qk]",
+          429653.75
+        ]
+      ]
+    },
+    {
+      "query": "sales-by-breakdown",
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Region],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Region\", 'Orders'[Region],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Region]\n",
+      "columns": [
+        "[Region]",
+        "[SUM(Sales)]"
+      ],
+      "rows": [
+        [
+          "Central",
+          501240.25
+        ],
+        [
+          "East",
+          678781.5
+        ],
+        [
+          "South",
+          391721.75
+        ],
+        [
+          "West",
+          725458
+        ]
+      ]
+    },
+    {
+      "query": "sales-by-breakdown",
+      "scenario": "breakdown-segment",
+      "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Segment\", 'Orders'[Segment],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Segment]\n",
+      "columns": [
+        "[Segment]",
+        "[SUM(Sales)]"
+      ],
+      "rows": [
+        [
+          "Consumer",
+          1161401.25
+        ],
+        [
+          "Corporate",
+          706146.5
+        ],
+        [
+          "Home Office",
+          429653.75
+        ]
+      ]
+    },
+    {
+      "query": "sales-mix",
+      "columns": [
+        "[Measure Values]",
+        "[AVG(Sales)]",
+        "[Order Date (Start of Month)]",
+        "[Region]",
+        "[Measure Names]",
+        "[Segment]",
+        "[@grain]"
+      ],
+      "rows": [
+        [
+          -150,
+          null,
+          "2024-01-01T00:00:00",
+          null,
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          2100,
+          null,
+          "2024-01-01T00:00:00",
+          null,
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          5300,
+          null,
+          "2024-01-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          41200,
+          null,
+          "2024-01-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          4100,
+          null,
+          "2024-01-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          37900,
+          null,
+          "2024-01-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          5550,
+          null,
+          "2024-02-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          43000,
+          null,
+          "2024-02-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          4350,
+          null,
+          "2024-02-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          39700,
+          null,
+          "2024-02-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          5800,
+          null,
+          "2024-03-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          44800,
+          null,
+          "2024-03-01T00:00:00",
+          "East",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          4600,
+          null,
+          "2024-03-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Profit:qk]",
+          null,
+          1
+        ],
+        [
+          41500,
+          null,
+          "2024-03-01T00:00:00",
+          "West",
+          "[federated.golden].[sum:Sales:qk]",
+          null,
+          1
+        ],
+        [
+          null,
+          96.0,
+          "2024-01-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          null,
+          2
+        ],
+        [
+          null,
+          412.5,
+          "2024-01-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Consumer",
+          2
+        ],
+        [
+          null,
+          388.0,
+          "2024-01-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Corporate",
+          2
+        ],
+        [
+          null,
+          424.5,
+          "2024-02-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Consumer",
+          2
+        ],
+        [
+          null,
+          400.0,
+          "2024-02-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Corporate",
+          2
+        ],
+        [
+          null,
+          436.5,
+          "2024-03-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Consumer",
+          2
+        ],
+        [
+          null,
+          412.0,
+          "2024-03-01T00:00:00",
+          null,
+          "[federated.golden].[avg:Sales:qk]",
+          "Corporate",
+          2
+        ]
+      ]
+    },
+    {
+      "query": "profit-grid",
+      "columns": [
+        "[Order Date (Year)]",
+        "[Segment]",
+        "[Region]",
+        "[Order Date (Quarter)]",
+        "[SUM(Profit)]"
+      ],
+      "rows": []
+    },
+    {
+      "query": "segment-shapes",
+      "columns": [
+        "[Segment]",
+        "[SUM(Sales)]",
+        "[SUM(Profit)]",
+        "[Region]"
+      ],
+      "rows": [
+        [
+          "Consumer",
+          48200,
+          6100,
+          "East"
+        ],
+        [
+          "Consumer",
+          41900,
+          5200,
+          "West"
+        ],
+        [
+          "Corporate",
+          30500,
+          3400,
+          "East"
+        ],
+        [
+          "Corporate",
+          27300,
+          2900,
+          "West"
+        ],
+        [
+          "Home Office",
+          16800,
+          1900,
+          "East"
+        ],
+        [
+          "Home Office",
+          14100,
+          1500,
+          "West"
+        ]
+      ]
+    },
+    {
+      "query": "packing-card",
+      "columns": [
+        "[SUM(Sales)]",
+        "[SUM(Profit)]"
+      ],
+      "rows": [
+        [
+          2297201.5,
+          286397.25
+        ]
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "ASM0103",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Segment Shapes",
+      "message": "the color ramp of `Profit` on layer 0 is the library's default: the workbook sets no ramp, and Tableau's automatic ramp is not known"
+    },
+    {
+      "code": "ASM0111",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Sales by Region",
+      "message": "the dash lengths of reference line 0 are Tableau's at 1 px, not scaled to its width"
+    },
+    {
+      "code": "ASM0113",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Segment Shapes",
+      "message": "the sizes of `Profit` on layer 0 run over the library's range for shape marks: Tableau's range, which its size slider sets, is not in the workbook"
+    },
+    {
+      "code": "ASM0201",
+      "severity": "warning",
+      "support": "unsupported",
+      "node": "zone:Overview/1/2/6/11/13",
+      "message": "zone 13 (dashboardObject) is drawn as a placeholder: the app does not draw this kind of object yet"
+    },
+    {
+      "code": "ASM0203",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "zone:Monthly Sales/2",
+      "message": "zone 2 is drawn without the style Tableau gives a lone worksheet's title (Tableau Light, weight 300)"
+    },
+    {
+      "code": "ASM0204",
+      "severity": "info",
+      "support": "approximate",
+      "node": "zone:Details/3",
+      "message": "button zone 3 is drawn in the library's style where Tableau uses its own: its caption is centred"
+    },
+    {
+      "code": "ASM0204",
+      "severity": "info",
+      "support": "approximate",
+      "node": "zone:Details/4",
+      "message": "button zone 4 is drawn in the library's style where Tableau uses its own: its caption is centred; its caption is in the library's font size (10 pt); its caption is in the library's text color (#333333)"
+    },
+    {
+      "code": "ASM0205",
+      "severity": "info",
+      "support": "approximate",
+      "node": "ws:Monthly Sales",
+      "message": "the tooltip text of layer 0 takes the library's default for tooltip text for its font size (13 px), its color (#333333), its font (Tableau Book): the workbook leaves it unset and Tableau's style for a run its tooltip template leaves unset is not established"
+    }
+  ]
+}

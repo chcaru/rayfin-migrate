@@ -1,0 +1,31 @@
+// The quick table calculation percent difference from the previous, of SUM(Amount) along the day
+// (Date Key).
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+DEFINE
+    MEASURE 'Scale'[% Difference in SUM(Amount) (part 1)] =
+        COALESCE(SUM('Scale'[Amount]), 0.0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Date Key],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [% Difference in SUM(Amount) (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(OFFSET(-1, __result, ORDERBY('Scale'[Date Key], ASC)), [@m1])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", DIVIDE((VAR __l1 = [@m1] VAR __r2 = [@t1] RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 - __r2)), (VAR __d3 = [@t1] RETURN IF(ISBLANK(__d3), BLANK(), ABS(__d3))))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __calc2,
+        "Date Key", 'Scale'[Date Key],
+        "% Difference in SUM(Amount)", [@t2]
+    )
+ORDER BY [Date Key]

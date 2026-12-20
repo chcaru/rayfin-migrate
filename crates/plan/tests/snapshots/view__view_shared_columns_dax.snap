@@ -1,0 +1,1211 @@
+---
+source: crates/plan/tests/view.rs
+expression: queries
+---
+-- Channels KPI
+DEFINE
+    MEASURE 'Shop'[Channels] =
+        COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [Channels]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channels", [@m1]
+    )
+
+-- Continuous Copy On A Card
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Year],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Year],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Year],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Year],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Year", [@g1],
+        "Year (2)", IF([@grain] = 1, BLANK(), [@g1]),
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Year], [Year (2)]
+
+-- Copy In Another Pane
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "Area (2)", IF([@grain] = 2, BLANK(), [@g1]),
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel], [Area (2)]
+
+-- Count Beside A Card On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [SUM(Amount)],
+            "@m4", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3],
+                "@m4", [@m4]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "SUM(Amount)", [@m3],
+        "Per Channel", [@m4],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Count KPI
+DEFINE
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [COUNT(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "COUNT(Amount)", [@m1]
+    )
+
+-- Count Off The Angle On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[% of Total COUNT(Amount) (total)] =
+        CALCULATE(
+            COALESCE(COUNTA('Shop'[Amount]), 0),
+            REMOVEFILTERS('Shop'[Channel])
+        )
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[% of Total COUNT(Amount)] =
+        DIVIDE(COALESCE(COUNTA('Shop'[Amount]), 0), [% of Total COUNT(Amount) (total)])
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m4", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)],
+            "@m3", [% of Total COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", [@m4]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", [@m3],
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "% of Total COUNT(Amount)", [@m3],
+        "Per Channel", [@m4],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Count On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [COUNT(Amount)],
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Count On The Empty Grain Alone
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Count On The Empty Grain Beside An All Filter
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [COUNT(Amount)],
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Count On The Empty Grain Filtered
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __filter1 =
+        TREATAS({"Web"}, 'Shop'[Channel])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            __filter1,
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Distinct Count Beside A Parameter On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[Channels] =
+        COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [Channels]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "Channels", [@m2],
+        "Per Channel", [@m3],
+        "Pick Year", 2023,
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Distinct Count On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[Channels] =
+        COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [Channels],
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [Channels]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "AVG(Amount)", [@m1],
+        "Channels", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]
+
+-- Finer Average On Coarser Rows
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Finer Count On A Card
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), INTEGER),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "COUNT(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Finer Count On An Axis
+DEFINE
+    MEASURE 'Shop'[COUNT(Amount)] =
+        COALESCE(COUNTA('Shop'[Amount]), 0)
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [COUNT(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), INTEGER),
+                "@m2", [@m2]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "COUNT(Amount)", [@m1],
+        "Per Channel", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Finer Ratio On Coarser Rows
+DEFINE
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [Per Channel]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "SUM(Amount)", [@m1],
+        "Per Channel", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Finer Sum On A Card
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)],
+            "@m2", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "Per Channel", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Finer Sum On Coarser Rows
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- One Constant In Each Pane
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[MAX(Amount)] =
+        MAX('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[tag (constant)],
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[tag (constant)],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [MAX(Amount)]
+        )
+    VAR __grain3 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[tag (constant)],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[tag (constant)],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[tag (constant)],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain3,
+                "@grain", 3,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[tag (constant)],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "tag (constant)", IF([@grain] IN {2, 3}, BLANK(), [@g2]),
+        "tag (constant) (2)", IF([@grain] IN {1, 2}, BLANK(), [@g2]),
+        "tag (constant) (3)", IF([@grain] IN {1, 3}, BLANK(), [@g2]),
+        "AVG(Amount)", [@m1],
+        "MAX(Amount)", [@m2],
+        "SUM(Amount)", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [tag (constant)], [tag (constant) (2)], [tag (constant) (3)]
+
+-- One Test In Each Pane
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[MAX(Amount)] =
+        MAX('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Check One],
+            "@rows", COUNTROWS('Shop'),
+            "@m3", [SUM(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Check One],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [MAX(Amount)]
+        )
+    VAR __grain3 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Check One],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", (VAR __k = 'Shop'[Check One] RETURN IF(ISBLANK(__k), BLANK(), IF(__k, 1, 0))),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", (VAR __k = 'Shop'[Check One] RETURN IF(ISBLANK(__k), BLANK(), IF(__k, 1, 0))),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain3,
+                "@grain", 3,
+                "@g1", 'Shop'[Area],
+                "@g2", (VAR __k = 'Shop'[Check One] RETURN IF(ISBLANK(__k), BLANK(), IF(__k, 1, 0))),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Check One", (VAR __k = IF([@grain] IN {2, 3}, BLANK(), [@g2]) RETURN FILTER({__k = 1}, NOT(ISBLANK(__k)))),
+        "Check One (2)", (VAR __k = IF([@grain] IN {1, 2}, BLANK(), [@g2]) RETURN FILTER({__k = 1}, NOT(ISBLANK(__k)))),
+        "Check One (3)", (VAR __k = IF([@grain] IN {1, 3}, BLANK(), [@g2]) RETURN FILTER({__k = 1}, NOT(ISBLANK(__k)))),
+        "AVG(Amount)", [@m1],
+        "MAX(Amount)", [@m2],
+        "SUM(Amount)", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Check One], [Check One (2)], [Check One (3)]
+
+-- Sorted By An Undrawn Measure Across Grains
+DEFINE
+    MEASURE 'Shop'[MAX(Amount)] =
+        MAX('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [MAX(Amount)],
+            "@m3", [AVG(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)],
+            "@m3", [AVG(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", [@m3]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2],
+                "@m3", [@m3]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "MAX(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "AVG(Amount)", [@m3],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Sorted By The Finer Pane Measure
+DEFINE
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [AVG(Amount)]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Area],
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m2", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", 'Shop'[Area],
+                "@g2", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", CONVERT(BLANK(), DOUBLE)
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Area],
+                "@g2", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), DOUBLE),
+                "@m2", [@m2]
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Area", [@g1],
+        "Channel", [@g2],
+        "AVG(Amount)", [@m1],
+        "SUM(Amount)", [@m2],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Area], [Channel]
+
+-- Sum On The Empty Grain
+DEFINE
+    MEASURE 'Shop'[ATTR(Channel)] =
+        IF(MIN('Shop'[Channel]) = MAX('Shop'[Channel]), MIN('Shop'[Channel]))
+    MEASURE 'Shop'[AVG(Amount)] =
+        AVERAGE('Shop'[Amount])
+    MEASURE 'Shop'[SUM(Amount)] =
+        SUM('Shop'[Amount])
+    MEASURE 'Shop'[Per Channel] =
+        DIVIDE(SUM('Shop'[Amount]), COALESCE(DISTINCTCOUNTNOBLANK('Shop'[Channel]), 0))
+    VAR __grain1 =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Shop'),
+            "@m4", [Per Channel]
+        )
+    VAR __grain2 =
+        SUMMARIZECOLUMNS(
+            'Shop'[Channel],
+            "@rows", COUNTROWS('Shop'),
+            "@m1", [ATTR(Channel)],
+            "@m2", [AVG(Amount)],
+            "@m3", [SUM(Amount)]
+        )
+    VAR __result =
+        UNION(
+            SELECTCOLUMNS(
+                __grain1,
+                "@grain", 1,
+                "@g1", CONVERT(BLANK(), STRING),
+                "@rows", [@rows],
+                "@m1", CONVERT(BLANK(), STRING),
+                "@m2", CONVERT(BLANK(), DOUBLE),
+                "@m3", CONVERT(BLANK(), DOUBLE),
+                "@m4", [@m4]
+            ),
+            SELECTCOLUMNS(
+                __grain2,
+                "@grain", 2,
+                "@g1", 'Shop'[Channel],
+                "@rows", [@rows],
+                "@m1", [@m1],
+                "@m2", [@m2],
+                "@m3", [@m3],
+                "@m4", CONVERT(BLANK(), DOUBLE)
+            )
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Channel", [@g1],
+        "ATTR(Channel)", [@m1],
+        "AVG(Amount)", [@m2],
+        "SUM(Amount)", [@m3],
+        "Per Channel", [@m4],
+        "@grain", [@grain]
+    )
+ORDER BY [@grain], [Channel]

@@ -1,0 +1,28 @@
+# Store LF in the repository and check out LF on every platform.
+* text=auto eol=lf
+
+# Binary files: never normalize or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.twbx binary
+*.tdsx binary
+*.hyper binary
+*.tde binary
+*.xlsx binary
+*.xls binary
+*.parquet binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.exe binary
+*.dll binary

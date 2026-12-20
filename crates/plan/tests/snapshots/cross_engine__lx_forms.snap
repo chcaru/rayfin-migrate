@@ -1,0 +1,78 @@
+---
+source: crates/plan/tests/cross_engine.rs
+expression: out
+---
+-- lx_alone_avg
+DEFINE
+    MEASURE 'Cases'[lx_alone_avg dax (lod)] =
+        CALCULATE(
+            SUM('Cases'[X]),
+            REMOVEFILTERS('Cases'[G])
+        )
+    MEASURE 'Cases'[lx_alone_avg dax] =
+        (VAR __l1 = [lx_alone_avg dax (lod)] VAR __r2 = 2 RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Cases'[G],
+            'Cases'[lx_alone spark],
+            "@rows", COUNTROWS('Cases'),
+            "@m1", [lx_alone_avg dax]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "G", 'Cases'[G],
+        "lx_alone spark", 'Cases'[lx_alone spark],
+        "lx_alone_avg dax", [@m1]
+    )
+ORDER BY [G], [lx_alone spark]
+
+-- lx_divisor
+DEFINE
+    MEASURE 'Cases'[lx_divisor dax (lod)] =
+        CALCULATE(
+            SUM('Cases'[X]),
+            REMOVEFILTERS('Cases'[G])
+        )
+    MEASURE 'Cases'[lx_divisor dax] =
+        DIVIDE(SUM('Cases'[X]), [lx_divisor dax (lod)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Cases'[G],
+            'Cases'[lx_alone spark],
+            "@rows", COUNTROWS('Cases'),
+            "@m1", [lx_divisor dax]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "G", 'Cases'[G],
+        "lx_alone spark", 'Cases'[lx_alone spark],
+        "lx_divisor dax", [@m1]
+    )
+ORDER BY [G], [lx_alone spark]
+
+-- lx_factor
+DEFINE
+    MEASURE 'Cases'[lx_factor dax (lod)] =
+        CALCULATE(
+            SUM('Cases'[X]),
+            REMOVEFILTERS('Cases'[G])
+        )
+    MEASURE 'Cases'[lx_factor dax] =
+        (VAR __v3 = (VAR __l1 = [lx_factor dax (lod)] VAR __r2 = AVERAGE('Cases'[X]) RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 * __r2)) RETURN IF(ISBLANK(__v3), BLANK(), -__v3))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Cases'[G],
+            'Cases'[lx_alone spark],
+            "@rows", COUNTROWS('Cases'),
+            "@m1", [lx_factor dax]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "G", 'Cases'[G],
+        "lx_alone spark", 'Cases'[lx_alone spark],
+        "lx_factor dax", [@m1]
+    )
+ORDER BY [G], [lx_alone spark]

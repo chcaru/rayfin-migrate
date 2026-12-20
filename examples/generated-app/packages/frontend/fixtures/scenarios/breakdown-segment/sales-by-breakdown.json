@@ -1,0 +1,9 @@
+{
+  "columns": [{ "name": "[Segment]" }, { "name": "[SUM(Sales)]" }],
+  "rows": [
+    ["Consumer", 1161401.25],
+    ["Corporate", 706146.5],
+    ["Home Office", 429653.75]
+  ],
+  "dax": "DEFINE\n    MEASURE 'Orders'[SUM(Sales)] =\n        SUM('Orders'[Sales])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Orders'[Segment],\n            \"@rows\", COUNTROWS('Orders'),\n            \"@m1\", [SUM(Sales)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Segment\", 'Orders'[Segment],\n        \"SUM(Sales)\", [@m1]\n    )\nORDER BY [Segment]\n"
+}

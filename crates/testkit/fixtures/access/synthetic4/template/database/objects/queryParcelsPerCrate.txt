@@ -1,0 +1,101 @@
+Operation =1
+Option =0
+Where ="(((Crate.Sealed)=True))"
+Begin InputTables
+    Name ="Crate"
+    Name ="Parcel"
+End
+Begin OutputColumns
+    Expression ="Crate.Label"
+    Alias ="Parcels"
+    Expression ="Count(Parcel.ParcelId)"
+End
+Begin Joins
+    LeftTable ="Crate"
+    RightTable ="Parcel"
+    Expression ="Crate.CrateId = Parcel.CrateId"
+    Flag =2
+End
+Begin OrderBy
+    Expression ="Crate.Label"
+    Flag =0
+End
+Begin Groups
+    Expression ="Crate.Label"
+    GroupLevel =0
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBinary "GUID" = Begin
+    0x21d70c2c99023f4ba4fd23d337598855
+End
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e5500000000c64bbcba967dde418bd3279f491fa128000000003c300ab6 ,
+    0xd3a4e64000000000000000004300720061007400650000000000000055b9d0d9 ,
+    0x41425d40a4a764299ee88c990000000066239bb4d3a4e6400000000000000000 ,
+    0x500061007200630065006c00000000000000bce5e22d5e824545b9fc7e75372e ,
+    0x9085070000000000000000000000000000000000000050006100720063006500 ,
+    0x6c007300000000000000ca2f1284ec9abb4fae2a5075cf45295e07000000c64b ,
+    0xbcba967dde418bd3279f491fa1284c006100620065006c0000000000000068de ,
+    0x33e5812ca34782a325281e5fa2000700000055b9d0d941425d40a4a764299ee8 ,
+    0x8c99500061007200630065006c0049006400000000000000395a142dbe03e344 ,
+    0x92782f6279a6688e07000000c64bbcba967dde418bd3279f491fa12843007200 ,
+    0x610074006500490064000000000000005e509a580544ca40a96026f220e9b0d9 ,
+    0x0700000055b9d0d941425d40a4a764299ee88c99430072006100740065004900 ,
+    0x6400000000000000c23604756435cd4c90f4590b7180d8ca07000000c64bbcba ,
+    0x967dde418bd3279f491fa1285300650061006c00650064000000000000000000 ,
+    0x00000000000000000000000000000c0000000500000000000000000000000000 ,
+    0x00000000
+End
+Begin
+    Begin
+        dbText "Name" ="Crate.Label"
+        dbLong "AggregateType" ="-1"
+    End
+    Begin
+        dbText "Name" ="Parcels"
+        dbBinary "GUID" = Begin
+            0xbce5e22d5e824545b9fc7e75372e9085
+        End
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =40
+    Right =1667
+    Bottom =827
+    Left =-1
+    Top =-1
+    Right =1643
+    Bottom =507
+    Left =0
+    Top =0
+    ColumnsShown =543
+    Begin
+        Left =48
+        Top =12
+        Right =192
+        Bottom =156
+        Top =0
+        Name ="Crate"
+        Name =""
+    End
+    Begin
+        Left =240
+        Top =12
+        Right =384
+        Bottom =156
+        Top =0
+        Name ="Parcel"
+        Name =""
+    End
+End

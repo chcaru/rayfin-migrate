@@ -1,0 +1,2 @@
+// Group by a low-cardinality text column.
+EVALUATE SUMMARIZECOLUMNS('F'[region], "a", SUM('F'[amount]))

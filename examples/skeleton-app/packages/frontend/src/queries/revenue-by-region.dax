@@ -1,0 +1,8 @@
+DEFINE
+    VAR __Channel = {{channel}}
+    VAR __ChannelFilter =
+        FILTER ( ALL ( Sales[Channel] ), __Channel = "" || Sales[Channel] = __Channel )
+    MEASURE Sales[Total Revenue] = SUM ( Sales[Revenue] )
+EVALUATE
+SUMMARIZECOLUMNS ( Sales[Region], __ChannelFilter, "Revenue", [Total Revenue] )
+ORDER BY Sales[Region]

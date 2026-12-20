@@ -1,0 +1,127 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource name='federated.kilnglass' inline='true'>
+      <column name='[hue_id]' caption='Vitrified Hue' datatype='string' role='dimension' type='nominal' />
+      <column name='[cone_band]' caption='Cone Band' datatype='string' role='dimension' type='nominal' />
+      <column name='[texture_id]' caption='Batch Texture' datatype='string' role='dimension' type='nominal' />
+      <column name='[fired_at]' caption='Firing Moment' datatype='date' role='dimension' type='ordinal' />
+      <column name='[fired_units]' datatype='integer' role='measure' type='quantitative' aggregation='Sum' />
+      <extract enabled='true'>
+        <connection class='hyper' dbname='Data/kilnglass.hyper' schema='Extract' tablename='Extract'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>hue_id</remote-name>
+              <local-name>[hue_id]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>fired_units</remote-name>
+              <local-name>[fired_units]</local-name>
+              <parent-name>[Extract]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Hue Brush'>
+      <table>
+        <view>
+          <datasources><datasource name='federated.kilnglass' /></datasources>
+          <datasource-dependencies datasource='federated.kilnglass'>
+            <column-instance column='[hue_id]' derivation='None' name='[none:hue_id:nk]' pivot='key' type='nominal' />
+            <column-instance column='[fired_units]' derivation='Sum' name='[sum:fired_units:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><mark class='Bar' /></pane></panes>
+        <rows>[federated.kilnglass].[sum:fired_units:qk]</rows>
+        <cols>[federated.kilnglass].[none:hue_id:nk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Twin Firing'>
+      <table>
+        <view>
+          <datasources><datasource name='federated.kilnglass' /></datasources>
+          <datasource-dependencies datasource='federated.kilnglass'>
+            <column-instance column='[hue_id]' derivation='None' name='[none:hue_id:nk]' pivot='key' type='nominal' />
+            <column-instance column='[fired_units]' derivation='Sum' name='[sum:fired_units:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes>
+          <pane id='0'><mark class='Automatic' /></pane>
+          <pane id='1'>
+            <mark class='Bar' />
+            <encodings><color column='[federated.kilnglass].[none:hue_id:nk]' /></encodings>
+          </pane>
+          <pane id='2'>
+            <mark class='Circle' />
+            <encodings><color column='[federated.kilnglass].[none:hue_id:nk]' /></encodings>
+          </pane>
+        </panes>
+        <rows>[federated.kilnglass].[sum:fired_units:qk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Volume Only'>
+      <table>
+        <view>
+          <datasources><datasource name='federated.kilnglass' /></datasources>
+          <datasource-dependencies datasource='federated.kilnglass'>
+            <column-instance column='[fired_units]' derivation='Sum' name='[sum:fired_units:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><mark class='Bar' /></pane></panes>
+        <rows>[federated.kilnglass].[sum:fired_units:qk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Glaze Console'>
+      <zones>
+        <zone id='1' type-v2='layout-basic' x='0' y='0' w='100000' h='100000'>
+          <zone id='2' name='Hue Brush' x='0' y='0' w='50000' h='50000' />
+          <zone id='3' name='Twin Firing' x='50000' y='0' w='50000' h='50000' />
+          <zone id='4' name='Volume Only' x='0' y='50000' w='50000' h='50000' />
+          <zone id='5' type-v2='highlighter' name='Twin Firing' param='[federated.kilnglass].[none:hue_id:nk]' x='50000' y='50000' w='50000' h='50000' />
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout name='Phone'>
+          <zones>
+            <zone id='1' type-v2='layout-basic' x='0' y='0' w='100000' h='100000'>
+              <zone id='5' type-v2='highlighter' name='Twin Firing' param='[federated.kilnglass].[none:hue_id:nk]' x='0' y='0' w='100000' h='100000' />
+            </zone>
+          </zones>
+        </devicelayout>
+      </devicelayouts>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' name='Hue Brush'>
+      <cards><edge name='left'><strip>
+        <card type='marks' />
+        <card type='highlighter' param='[federated.kilnglass].[none:hue_id:nk]' />
+      </strip></edge></cards>
+    </window>
+  </windows>
+  <actions>
+    <action name='[Brush Hue]' caption='Brush hue'>
+      <activation type='on-select' auto-clear='true' />
+      <source type='sheet' dashboard='Glaze Console' worksheet='Hue Brush' />
+      <command command='tsc:brush'>
+        <param name='target' value='Glaze Console' />
+        <param name='exclude' value='Hue Brush,Volume Only' />
+        <param name='field-captions' value='Vitrified Hue' />
+      </command>
+    </action>
+  </actions>
+</workbook>

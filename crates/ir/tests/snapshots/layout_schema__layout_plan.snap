@@ -1,0 +1,1189 @@
+---
+source: crates/ir/tests/layout_schema.rs
+expression: "json_schema::<LayoutPlan>()"
+---
+{
+  "$defs": {
+    "Border": {
+      "description": "A border.",
+      "properties": {
+        "color": {
+          "description": "Color, when set.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "style": {
+          "description": "Style, for example `solid` or `dotted`.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels, on every side.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "style",
+        "width"
+      ],
+      "type": "object"
+    },
+    "ButtonStatePlan": {
+      "description": "One visual state of a button: what it draws.",
+      "properties": {
+        "asset": {
+          "description": "The packaged file of [`ButtonStatePlan::image`], when it is packaged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caption": {
+          "description": "The caption.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "font": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The caption's font attributes (`bold`, `fontname`, `fontsize`, `fontcolor`, …), verbatim.",
+          "type": "object"
+        },
+        "image": {
+          "description": "The image path, as the workbook names it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tooltip": {
+          "description": "The tooltip.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CaptionPlan": {
+      "description": "The caption of a worksheet zone.",
+      "properties": {
+        "shown": {
+          "description": "Whether the caption is shown (`show-caption`).",
+          "type": "boolean"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The caption; absent when the worksheet has none."
+        }
+      },
+      "required": [
+        "shown"
+      ],
+      "type": "object"
+    },
+    "DashboardPlan": {
+      "description": "The plan of one page: a dashboard, or a worksheet's own tab.",
+      "properties": {
+        "deviceLayouts": {
+          "description": "Device layouts (phone, tablet) the dashboard has; recorded, not planned.",
+          "items": {
+            "$ref": "#/$defs/NodeId"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The dashboard (`db:<name>`), or the worksheet a worksheet's tab shows (`ws:<name>`)."
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "page": {
+          "$ref": "#/$defs/PageKind",
+          "description": "What the page is."
+        },
+        "size": {
+          "$ref": "#/$defs/PixelSize",
+          "description": "The size the plan was computed for, in CSS pixels."
+        },
+        "sizeBasis": {
+          "$ref": "#/$defs/SizeBasis",
+          "description": "Where [`DashboardPlan::size`] comes from."
+        },
+        "sizing": {
+          "$ref": "#/$defs/Sizing",
+          "description": "The sizing behaviour as authored."
+        },
+        "zones": {
+          "description": "Every zone, in drawing order: the tiled tree depth first, then each floating zone with its\ndescendants, in document order. A container precedes its children.",
+          "items": {
+            "$ref": "#/$defs/ZonePlan"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "sizing",
+        "size",
+        "sizeBasis",
+        "zones"
+      ],
+      "type": "object"
+    },
+    "Decoration": {
+      "description": "Margin, border, padding and background of a zone, as authored.",
+      "properties": {
+        "background": {
+          "description": "Background color (`#rrggbb` or `#rrggbbaa`), when set.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Border"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Border; absent when none is drawn."
+        },
+        "margin": {
+          "$ref": "#/$defs/Edges",
+          "description": "Margin, outside the border."
+        },
+        "padding": {
+          "$ref": "#/$defs/Edges",
+          "description": "Padding, inside the border."
+        }
+      },
+      "required": [
+        "margin",
+        "padding"
+      ],
+      "type": "object"
+    },
+    "Edges": {
+      "description": "Widths of the four sides of a box, in pixels.",
+      "properties": {
+        "bottom": {
+          "description": "Bottom.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "left": {
+          "description": "Left.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "right": {
+          "description": "Right.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "top": {
+          "description": "Top.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ],
+      "type": "object"
+    },
+    "FieldRef": {
+      "description": "A reference to a field, column instance or parameter, as Tableau writes it:\n`[datasource].[name]`, or `[name]` inside a data source.\n\nThe data source is unbracketed (it compares equal to `datasource@name`); the name keeps its\nbrackets and may itself be compound, such as `[table].[cnt:Rows:qk]` (it compares equal to\n`column@name` or `column-instance@name`). Parameters are fields of the `Parameters` data\nsource.",
+      "properties": {
+        "datasource": {
+          "description": "Data source name, absent for a reference local to a data source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Field name, with brackets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "FormattedText": {
+      "description": "Formatted text (`<formatted-text>`): runs of text with font attributes, and the references\nembedded in the text.",
+      "properties": {
+        "references": {
+          "description": "References embedded in the text (`<[ds].[field]>`, `<Sheet Name>` and the like), in\norder. They are found in the concatenation of the runs, because Tableau may split a\nreference across runs.",
+          "items": {
+            "$ref": "#/$defs/TextReference"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "description": "Runs, in document order, verbatim (including the `Æ` character Tableau uses as a\nparagraph mark and the line breaks).",
+          "items": {
+            "$ref": "#/$defs/TextRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "runs"
+      ],
+      "type": "object"
+    },
+    "GeometrySource": {
+      "description": "How a zone's rectangle was obtained.",
+      "oneOf": [
+        {
+          "const": "stored",
+          "description": "From the coordinates stored in the workbook, at the size they were authored for.",
+          "type": "string"
+        },
+        {
+          "const": "solved",
+          "description": "Solved by the planner's layout rules at a size other than the authored one.",
+          "type": "string"
+        },
+        {
+          "const": "estimated",
+          "description": "An estimate: the file does not determine the rectangle (see the planner's diagnostics).",
+          "type": "string"
+        }
+      ]
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "PageKind": {
+      "description": "What a page of the plan is.",
+      "oneOf": [
+        {
+          "const": "dashboard",
+          "description": "A dashboard.",
+          "type": "string"
+        },
+        {
+          "const": "worksheet",
+          "description": "A worksheet published as a tab of its own, laid out as Tableau lays out a lone worksheet:\nthe view, with its legends and controls in a column on the edge of the window each card is\ndocked to. The page's zones and their ids are the plan's own (Tableau's are not in the\nworkbook): the root is 1, the view 2, then each card column followed by its cards.",
+          "type": "string"
+        }
+      ]
+    },
+    "PixelSize": {
+      "description": "A size in CSS pixels.",
+      "properties": {
+        "height": {
+          "description": "Height.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "width": {
+          "description": "Width.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Rect": {
+      "description": "A rectangle in CSS pixels, relative to the dashboard's top-left corner.",
+      "properties": {
+        "height": {
+          "description": "Height.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "width": {
+          "description": "Width.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "x": {
+          "description": "Left edge.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "y": {
+          "description": "Top edge.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "SizeBasis": {
+      "description": "Where the planned size of a dashboard comes from.",
+      "oneOf": [
+        {
+          "const": "authored",
+          "description": "The fixed size written in the workbook: the plan reproduces Tableau's rectangles.",
+          "type": "string"
+        },
+        {
+          "const": "target",
+          "description": "The target size given to the planner (clamped to the authored range, if any).",
+          "type": "string"
+        },
+        {
+          "const": "default",
+          "description": "No size was given for a dashboard that is not fixed-size: the planner's default.",
+          "type": "string"
+        }
+      ]
+    },
+    "Sizing": {
+      "description": "The size of a dashboard, story or device layout.",
+      "properties": {
+        "explicit": {
+          "description": "Whether [`Sizing::mode`] was written (`sizing-mode`) rather than derived.",
+          "type": "boolean"
+        },
+        "maxHeight": {
+          "description": "`maxheight`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxWidth": {
+          "description": "`maxwidth`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minHeight": {
+          "description": "`minheight`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minWidth": {
+          "description": "`minwidth`, in pixels.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "$ref": "#/$defs/SizingMode",
+          "description": "The sizing mode: `sizing-mode` when written; otherwise `automatic` without a `<size>`\nelement, `fixed` when the minimum and maximum sizes are equal, and `range` when they\nare not."
+        },
+        "presetIndex": {
+          "description": "Preset (`preset-index`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "explicit"
+      ],
+      "type": "object"
+    },
+    "SizingMode": {
+      "description": "Sizing mode of a dashboard or device layout (`size@sizing-mode`).",
+      "oneOf": [
+        {
+          "const": "fixed",
+          "description": "`fixed`",
+          "type": "string"
+        },
+        {
+          "const": "automatic",
+          "description": "`automatic`",
+          "type": "string"
+        },
+        {
+          "const": "range",
+          "description": "`range`",
+          "type": "string"
+        },
+        {
+          "const": "verticalScroll",
+          "description": "`vscroll`: fit width, scroll vertically (device layouts).",
+          "type": "string"
+        },
+        {
+          "const": "horizontalScroll",
+          "description": "`hscroll`: fit height, scroll horizontally.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value outside the known vocabulary, kept verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextReference": {
+      "description": "A reference embedded in formatted text, between `<` and `>`.",
+      "properties": {
+        "end": {
+          "description": "Byte offset just after the `>` in [`FormattedText::plain_text`].",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "firstRun": {
+          "description": "Index of the run that holds the `<`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lastRun": {
+          "description": "Index of the run that holds the `>`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Byte offset of the `<` in [`FormattedText::plain_text`].",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target": {
+          "$ref": "#/$defs/TextReferenceTarget",
+          "description": "What is referenced."
+        }
+      },
+      "required": [
+        "target",
+        "start",
+        "end",
+        "firstRun",
+        "lastRun"
+      ],
+      "type": "object"
+    },
+    "TextReferenceTarget": {
+      "description": "The target of a [`TextReference`].",
+      "oneOf": [
+        {
+          "description": "A field or parameter: `<[ds].[sum:Sales:qk]>` or `<[Parameters].[P1]>`.",
+          "properties": {
+            "field": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The field."
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A placeholder Tableau fills in: `<Sheet Name>`, `<Page Name>`, `<Full Name>` and the\nlike, by name as written.",
+          "properties": {
+            "kind": {
+              "const": "placeholder",
+              "type": "string"
+            },
+            "name": {
+              "description": "The placeholder name, for example `Sheet Name`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TextRun": {
+      "description": "A run of formatted text (`<run>`).",
+      "properties": {
+        "autoUrl": {
+          "description": "Whether URLs in the text become links (`auto-url`).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "bold": {
+          "description": "`bold`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fontAlignment": {
+          "description": "Alignment (`fontalignment`): `0` left, `1` center, `2` right.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontColor": {
+          "description": "Color (`fontcolor`), for example `#333333`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontName": {
+          "description": "Font family (`fontname`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontSize": {
+          "description": "Font size in points (`fontsize`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hyperlink": {
+          "description": "Link target (`hyperlink`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "italic": {
+          "description": "`italic`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text, verbatim.",
+          "type": "string"
+        },
+        "underline": {
+          "description": "`underline`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "TitlePlan": {
+      "description": "The title of a worksheet zone.",
+      "properties": {
+        "estimatedHeight": {
+          "description": "Estimated height of the title band at the top of [`ZonePlan::inner`], in pixels; zero\nwhen not shown. An estimate: it depends on font metrics.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "shown": {
+          "description": "Whether the title is shown.",
+          "type": "boolean"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormattedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The custom title; absent when the worksheet uses Tableau's default (its name)."
+        }
+      },
+      "required": [
+        "shown",
+        "estimatedHeight"
+      ],
+      "type": "object"
+    },
+    "ZoneContent": {
+      "description": "What a zone shows. References are resolved ids where the workbook defines the target.",
+      "oneOf": [
+        {
+          "description": "A worksheet.",
+          "properties": {
+            "type": {
+              "const": "worksheet",
+              "type": "string"
+            },
+            "worksheet": {
+              "$ref": "#/$defs/NodeId",
+              "description": "The worksheet (`ws:<name>`)."
+            }
+          },
+          "required": [
+            "type",
+            "worksheet"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Formatted text.",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/FormattedText",
+              "description": "The text."
+            },
+            "type": {
+              "const": "text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An image.",
+          "properties": {
+            "asset": {
+              "description": "The packaged file, when the workbook contains it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "centered": {
+              "description": "Centered in the zone (`is-centered`; Tableau's default is centered).",
+              "type": "boolean"
+            },
+            "path": {
+              "description": "The image path as written.",
+              "type": "string"
+            },
+            "scaled": {
+              "description": "Fit to the zone (`is-scaled`).",
+              "type": "boolean"
+            },
+            "type": {
+              "const": "image",
+              "type": "string"
+            },
+            "url": {
+              "description": "Link opened on click.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "path",
+            "scaled",
+            "centered"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A web page.",
+          "properties": {
+            "type": {
+              "const": "webPage",
+              "type": "string"
+            },
+            "url": {
+              "description": "The URL, when set.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A filter control or a legend: the field it shows, for a worksheet.",
+          "properties": {
+            "field": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The resolved field (`fld:<data source>/<name>`), when found."
+            },
+            "mode": {
+              "description": "The control mode, for example `dropdown`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reference": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The field as written."
+            },
+            "type": {
+              "const": "field",
+              "type": "string"
+            },
+            "worksheet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The worksheet the control or legend belongs to."
+            }
+          },
+          "required": [
+            "type",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A parameter control.",
+          "properties": {
+            "mode": {
+              "description": "The control mode, for example `slider`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parameter": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The resolved parameter (`param:<name>`), when found."
+            },
+            "reference": {
+              "$ref": "#/$defs/FieldRef",
+              "description": "The parameter as written."
+            },
+            "type": {
+              "const": "parameter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "reference"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A button.",
+          "properties": {
+            "activeState": {
+              "description": "The index in `states` of the state drawn when the dashboard opens\n(`active-visual-state-index`); absent: the first.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "caption": {
+              "description": "The caption of the initial state.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "image": {
+              "description": "The image of the initial state (a packaged file).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "states": {
+              "description": "Every visual state, in document order: one for a plain button, two for a show/hide\nbutton.",
+              "items": {
+                "$ref": "#/$defs/ButtonStatePlan"
+              },
+              "type": "array"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NodeId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The sheet a navigation button goes to (`ws:`, `db:` or `story:` id), when found."
+            },
+            "toggles": {
+              "description": "The zones a show/hide button toggles.",
+              "items": {
+                "$ref": "#/$defs/NodeId"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "button",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ZoneKind": {
+      "description": "The kind of a dashboard object.",
+      "oneOf": [
+        {
+          "const": "worksheet",
+          "description": "A worksheet, with its title and caption when shown (Tableau draws them inside the zone).",
+          "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "A text object.",
+          "type": "string"
+        },
+        {
+          "const": "dashboardTitle",
+          "description": "The dashboard title (`title` zone).",
+          "type": "string"
+        },
+        {
+          "const": "image",
+          "description": "An image.",
+          "type": "string"
+        },
+        {
+          "const": "webPage",
+          "description": "A web page.",
+          "type": "string"
+        },
+        {
+          "const": "blank",
+          "description": "A blank spacer.",
+          "type": "string"
+        },
+        {
+          "const": "filterControl",
+          "description": "A filter control.",
+          "type": "string"
+        },
+        {
+          "const": "parameterControl",
+          "description": "A parameter control.",
+          "type": "string"
+        },
+        {
+          "const": "colorLegend",
+          "description": "A color legend.",
+          "type": "string"
+        },
+        {
+          "const": "sizeLegend",
+          "description": "A size legend.",
+          "type": "string"
+        },
+        {
+          "const": "shapeLegend",
+          "description": "A shape legend.",
+          "type": "string"
+        },
+        {
+          "const": "mapLegend",
+          "description": "A map legend.",
+          "type": "string"
+        },
+        {
+          "const": "highlightControl",
+          "description": "A highlight control.",
+          "type": "string"
+        },
+        {
+          "const": "navigationButton",
+          "description": "A button that goes to a sheet.",
+          "type": "string"
+        },
+        {
+          "const": "showHideButton",
+          "description": "A button that shows or hides other zones.",
+          "type": "string"
+        },
+        {
+          "const": "downloadButton",
+          "description": "A download button (image, PDF, PowerPoint, crosstab).",
+          "type": "string"
+        },
+        {
+          "const": "button",
+          "description": "Any other button (`dashboard-object`).",
+          "type": "string"
+        },
+        {
+          "const": "extension",
+          "description": "A dashboard extension.",
+          "type": "string"
+        },
+        {
+          "const": "storyNavigator",
+          "description": "A story's point navigator.",
+          "type": "string"
+        },
+        {
+          "const": "tiledContainer",
+          "description": "The tiled root container (`layout-basic`): children are positioned freely within it.",
+          "type": "string"
+        },
+        {
+          "const": "horizontalContainer",
+          "description": "A horizontal layout container.",
+          "type": "string"
+        },
+        {
+          "const": "verticalContainer",
+          "description": "A vertical layout container.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A zone type outside the known vocabulary, verbatim.",
+          "properties": {
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unknown"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ZonePlan": {
+      "description": "A zone of a dashboard.",
+      "properties": {
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaptionPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The worksheet caption, for worksheet zones."
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ZoneContent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the zone shows."
+        },
+        "decoration": {
+          "$ref": "#/$defs/Decoration",
+          "description": "Margin, border, padding and background, as authored."
+        },
+        "floating": {
+          "description": "Whether the zone floats (positioned freely rather than tiled in a container).",
+          "type": "boolean"
+        },
+        "geometry": {
+          "$ref": "#/$defs/GeometrySource",
+          "description": "How [`ZonePlan::outer`] was obtained."
+        },
+        "id": {
+          "$ref": "#/$defs/NodeId",
+          "description": "The source zone (`zone:<dashboard>/<zone id>`)."
+        },
+        "inner": {
+          "$ref": "#/$defs/Rect",
+          "description": "The content rectangle: [`ZonePlan::outer`] less margin, border and padding."
+        },
+        "kind": {
+          "$ref": "#/$defs/ZoneKind",
+          "description": "What kind of object the zone is."
+        },
+        "outer": {
+          "$ref": "#/$defs/Rect",
+          "description": "The zone's rectangle, margins included (Tableau reports this rectangle for the object)."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The container this zone is laid out in; absent for the tiled root and top-level floating\nzones."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitlePlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The worksheet title, for worksheet zones."
+        },
+        "visibility": {
+          "$ref": "#/$defs/ZoneVisibility",
+          "description": "Whether the zone is shown initially, and what can change that."
+        },
+        "z": {
+          "description": "Drawing order: 0 is drawn first (furthest back). Equals the zone's index in\n[`DashboardPlan::zones`].",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "zoneId": {
+          "description": "Tableau's zone id (`id`), which is also the id Tableau's API reports for the object.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "outer",
+        "inner",
+        "decoration",
+        "floating",
+        "z",
+        "visibility",
+        "geometry"
+      ],
+      "type": "object"
+    },
+    "ZoneVisibility": {
+      "description": "Whether a zone is shown.",
+      "properties": {
+        "hidden": {
+          "description": "The zone itself is hidden (`hidden-by-user`); [`ZoneVisibility::initially_visible`] is\nalso false when only a container around it is.",
+          "type": "boolean"
+        },
+        "initiallyVisible": {
+          "description": "Whether the zone is shown when the dashboard opens: false when it, or a container around\nit, is hidden (`hidden-by-user`).",
+          "type": "boolean"
+        },
+        "toggledBy": {
+          "description": "Show/hide buttons that toggle the zone or a container around it.",
+          "items": {
+            "$ref": "#/$defs/NodeId"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "initiallyVisible"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The layout plan of a workbook.",
+  "properties": {
+    "dashboards": {
+      "description": "One plan per page: each dashboard, in document order, then each worksheet published as\na tab of its own ([`PageKind::Worksheet`]), in tab order. Stories and device layouts are\nnot planned.",
+      "items": {
+        "$ref": "#/$defs/DashboardPlan"
+      },
+      "type": "array"
+    },
+    "workbook": {
+      "$ref": "#/$defs/NodeId",
+      "description": "The id of the source workbook."
+    }
+  },
+  "required": [
+    "workbook",
+    "dashboards"
+  ],
+  "title": "LayoutPlan",
+  "type": "object"
+}

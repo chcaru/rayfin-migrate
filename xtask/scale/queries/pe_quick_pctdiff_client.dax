@@ -1,0 +1,39 @@
+// The quick table calculation percent difference from the previous, of SUM(Amount) along Client.
+// The planner's text for a worksheet added to a copy of scale.twb, with
+// Area, Client and Customer given a declared collation (LEN_RUS_S2) so that text addressing takes
+// the rank column; not in the fixture, because that collation would change its other worksheets.
+// The scale model has no `(rank)` column, so a column of the same cardinality stands for it:
+// 'Scale'[Fixed Client] (about 10,000 values, one per client) for `Client (rank)`, 'Scale'[Customer
+// Key] (one per customer) for `Customer (rank)`. A proxy for the cost, not the column.
+DEFINE
+    MEASURE 'Scale'[% Difference in SUM(Amount) (part 1)] =
+        COALESCE(SUM('Scale'[Amount]), 0.0)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            'Scale'[Fixed Client],
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [% Difference in SUM(Amount) (part 1)]
+        )
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", MAXX(OFFSET(-1, __result, ORDERBY('Scale'[Fixed Client], ASC, 'Scale'[Client], ASC)), [@m1])
+        )
+    VAR __calc2 =
+        ADDCOLUMNS(
+            __calc,
+            "@t2", DIVIDE((VAR __l1 = [@m1] VAR __r2 = [@t1] RETURN IF(ISBLANK(__l1) || ISBLANK(__r2), BLANK(), __l1 - __r2)), (VAR __d3 = [@t1] RETURN IF(ISBLANK(__d3), BLANK(), ABS(__d3))))
+        )
+    VAR __guarded =
+        FILTER(
+            __calc2,
+            IF(ISEMPTY(FILTER(__result, ISBLANK('Scale'[Fixed Client]))), TRUE(), ERROR("a table calculation runs along text with a null member, and the position Tableau gives it is not established"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Client", 'Scale'[Client],
+        "% Difference in SUM(Amount)", [@t2]
+    )
+ORDER BY [Client]

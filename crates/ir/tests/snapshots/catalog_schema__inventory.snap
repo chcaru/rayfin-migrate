@@ -1,0 +1,246 @@
+---
+source: crates/ir/tests/catalog_schema.rs
+expression: "json_schema::<Inventory>()"
+---
+{
+  "$defs": {
+    "InventoryWorkbook": {
+      "description": "One workbook.",
+      "properties": {
+        "dataSources": {
+          "description": "The published data sources it connects to, by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "file": {
+          "description": "The workbook file (`.twb` or `.twbx`), relative to the portfolio's directory (the one\n`fleet organize` is given, where a crawl writes its files), with `/`.",
+          "type": "string"
+        },
+        "fileSha256": {
+          "description": "The SHA-256 of the file's bytes, when the crawl recorded it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Stable within the origin: the site's workbook id, or the file's path.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The workbook's name on the site.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "description": "Its owner.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "description": "The project it is published in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "published": {
+          "description": "When it was first published (RFC 3339 or a date).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated": {
+          "description": "When it was last updated (RFC 3339 or a date).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Usage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How much it is used, when the site says."
+        },
+        "view": {
+          "description": "The published view a run compares against (`https://…`), when known.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "file"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "description": "Where an inventory's workbooks came from.",
+      "oneOf": [
+        {
+          "description": "Files in a directory.",
+          "properties": {
+            "kind": {
+              "const": "directory",
+              "type": "string"
+            },
+            "method": {
+              "description": "How the files were gathered, in a person's words (`a download of public workbooks`).",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A crawl of a Tableau site through its REST API.",
+          "properties": {
+            "kind": {
+              "const": "site",
+              "type": "string"
+            },
+            "server": {
+              "description": "The server's address.",
+              "type": "string"
+            },
+            "site": {
+              "description": "The site's content URL (empty for the default site).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "server",
+            "site"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PublishedDataSource": {
+      "description": "A data source published on the site.",
+      "properties": {
+        "certified": {
+          "default": false,
+          "description": "Whether the site marks it certified.",
+          "type": "boolean"
+        },
+        "file": {
+          "description": "Its downloaded file (`.tds` or `.tdsx`), relative to the portfolio's directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Its name, as workbooks refer to it.",
+          "type": "string"
+        },
+        "project": {
+          "description": "The project it is published in.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Usage": {
+      "description": "How much a workbook is used.",
+      "properties": {
+        "lastViewed": {
+          "description": "When a view was last opened (RFC 3339 or a date).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "views": {
+          "description": "Views of the workbook's views over `windowDays` (all time when absent).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "windowDays": {
+          "description": "The days the count covers.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "views"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The workbooks of a portfolio.",
+  "properties": {
+    "dataSources": {
+      "description": "The site's published data sources, when the origin is a site.",
+      "items": {
+        "$ref": "#/$defs/PublishedDataSource"
+      },
+      "type": "array"
+    },
+    "origin": {
+      "$ref": "#/$defs/Origin",
+      "description": "Where the workbooks came from."
+    },
+    "takenAt": {
+      "description": "When the inventory was taken (RFC 3339), when known: the reference for usage.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "description": "The format's version, [`INVENTORY_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "workbooks": {
+      "description": "The workbooks, in a stable order (by `id`).",
+      "items": {
+        "$ref": "#/$defs/InventoryWorkbook"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "origin",
+    "workbooks"
+  ],
+  "title": "Inventory",
+  "type": "object"
+}

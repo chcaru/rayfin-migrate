@@ -1,0 +1,30 @@
+// A run of text (a range filter on a text column between two members), compared by the column's
+// rank: the planner's text for the worksheet with the column's collation declared binary,
+// written by `migrate plan` and not by hand: each end's rank is read once, the
+// staged rank column is filtered directly, with the guard that raises when an end has no rank.
+// The scale model has no `(rank)` column, so a column standing for it is read in its place: a
+// proxy for the cost. 'Scale'[Customer Key] stands for `Customer (rank)`: a customer's text is
+// its key written with eight digits, so the key's order is the text's binary order and the run
+// keeps the same 8,000 members as the text form. Counted to one row; the count reads the last
+// step.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    VAR __filter1 =
+        VAR __runEnd1 = CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00010000") VAR __runEnd2 = CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00017999") RETURN CALCULATETABLE(VALUES('Scale'[Customer]), REMOVEFILTERS('Scale'), FILTER(ALL('Scale'[Customer Key]), NOT ISBLANK('Scale'[Customer Key]) && (ISBLANK(__runEnd1) || 'Scale'[Customer Key] >= __runEnd1) && (ISBLANK(__runEnd2) || 'Scale'[Customer Key] <= __runEnd2)))
+    VAR __runEnds1 =
+        NOT ISBLANK(CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00010000")) && NOT ISBLANK(CALCULATE(MIN('Scale'[Customer Key]), REMOVEFILTERS('Scale'), 'Scale'[Customer] == "C00017999"))
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            __filter1,
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            IF(__runEnds1, TRUE(), ERROR("an end of a run of text is not a member of the column, and where it falls in the column's collation is not established"))
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__result), "v", SUMX(__result, [@m1]))

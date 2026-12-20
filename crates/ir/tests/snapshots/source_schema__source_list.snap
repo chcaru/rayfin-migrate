@@ -1,0 +1,104 @@
+---
+source: crates/ir/tests/source_schema.rs
+expression: "json_schema::<SourceList>()"
+---
+{
+  "$defs": {
+    "LeadingBytes": {
+      "description": "Bytes that only one source's files start with, as lowercase hexadecimal digits, two per byte.",
+      "pattern": "^([0-9a-f]{2})+$",
+      "type": "string"
+    },
+    "Source": {
+      "description": "One source, as it declares itself.",
+      "properties": {
+        "diagnosticAreas": {
+          "description": "The areas of the diagnostic codes its front end reports (the letters of a\n[`DiagnosticCode`](crate::DiagnosticCode)), sorted. No two sources share an area. Empty\nuntil the source has code.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "extensions": {
+          "description": "The extensions of its files: lowercase, without the dot, sorted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The source's short name: lowercase letters, digits and hyphens, starting with a letter.\nIt names the source's page (`docs/sources/<id>.md`), its crate (`crates/<id>`, package\n`rfm-<id>`) and, while the source is in progress, its commands (`rayfin-migrate <id>\n...`).",
+          "type": "string"
+        },
+        "leadingBytes": {
+          "description": "Bytes that only its files start with. Empty when its files share their container with\nother formats; they are then recognised by extension alone.",
+          "items": {
+            "$ref": "#/$defs/LeadingBytes"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "What its files are called, in the plural, as the README's table of sources has it:\n`Tableau workbooks`.",
+          "type": "string"
+        },
+        "page": {
+          "description": "Its page, as a path from the repository's root, with `/`.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceStatus",
+          "description": "How far it has come."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "extensions",
+        "page"
+      ],
+      "type": "object"
+    },
+    "SourceStatus": {
+      "description": "How far a source has come (`docs/sources/README.md`, \"Status words\").\n\nVariants are ordered from the least to the most advanced.",
+      "oneOf": [
+        {
+          "const": "proposed",
+          "description": "Put forward, in an issue or in a proposal page under review. Nothing is built.",
+          "type": "string"
+        },
+        {
+          "const": "planned",
+          "description": "Its proposal page is in the tree, with its stages. Nothing is built.",
+          "type": "string"
+        },
+        {
+          "const": "inProgress",
+          "description": "Code for it has landed, and it does not yet meet the conditions for \"supported\".",
+          "type": "string"
+        },
+        {
+          "const": "supported",
+          "description": "It has a census, a value gate against the source's own output and the gates on what the\napp shows and does, and its numbers are published.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What `rayfin-migrate sources` prints.",
+  "properties": {
+    "sources": {
+      "description": "Every source the tool knows, the first source first.",
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "sources"
+  ],
+  "title": "SourceList",
+  "type": "object"
+}

@@ -1,0 +1,663 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<G4aReport>()"
+---
+{
+  "$defs": {
+    "AppNotEvaluable": {
+      "description": "Why a gate could not evaluate an item.",
+      "properties": {
+        "message": {
+          "description": "Details, for humans.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/AppNotEvaluableReason",
+          "description": "Machine-readable reason."
+        }
+      },
+      "required": [
+        "reason",
+        "message"
+      ],
+      "type": "object"
+    },
+    "AppNotEvaluableReason": {
+      "description": "Machine-readable reasons an app gate could not evaluate an item.",
+      "oneOf": [
+        {
+          "const": "noReference",
+          "description": "No capture was given, or it holds nothing for the item.",
+          "type": "string"
+        },
+        {
+          "const": "referenceFailed",
+          "description": "Tableau's description of the worksheet failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "noRender",
+          "description": "The app could not be built, served or opened in a browser.",
+          "type": "string"
+        },
+        {
+          "const": "notSettled",
+          "description": "The page was read before it settled: a query still unanswered, a chart still drawing or\nzones still moving when the settle limit passed. The message says what was pending, how\nlong the page was waited for and how loaded the machine was. Not a verdict on the app:\nthe run reads the page again.",
+          "type": "string"
+        },
+        {
+          "const": "queryFailed",
+          "description": "On live data, the item's query failed (the message says how), so what the app drew from\nit could not be judged. The data checks report the failure itself; the run reads the\npage again.",
+          "type": "string"
+        },
+        {
+          "const": "notAChart",
+          "description": "The item is drawn by a component that reports no chart grammar (a composite or a\nplaceholder).",
+          "type": "string"
+        },
+        {
+          "const": "dataNotCaptured",
+          "description": "Tableau's rows for the item are not known (the fixture's `missing`, by the rule G1\napplies, or a column the capture does not carry), so nothing that depends on them was\ncompared. The message says what was checked without them.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceMissing",
+          "description": "Tableau's rendered view of the item was not captured: no evidence capture was given, it\nholds no such sheet or zone, or the section failed to capture.",
+          "type": "string"
+        },
+        {
+          "const": "evidenceInsufficient",
+          "description": "Tableau's rendered view was captured but shows nothing to compare with (no axis, no\nopaque mark pixel, no hovered tooltip, a legend or control whose content is unknown).",
+          "type": "string"
+        },
+        {
+          "const": "layerNullUnconfirmed",
+          "description": "Every compared value matches, but cells were left out: Tableau's summary data leaves them\nnull on one marks layer of a field the layers share, the app fills them, and no hover on\nthat layer shows what Tableau draws there (the fixture's `unjudged`, by gate G1's\nlayer-null rule and in its words, as G1's `layerNullUnconfirmed`).",
+          "type": "string"
+        },
+        {
+          "const": "throttled",
+          "description": "The app sent the query and the model refused it for the caller's request rate (HTTP 429)\nuntil the runner's retries ran out: the identity's limit, not the app, so nothing was\ncompared.",
+          "type": "string"
+        },
+        {
+          "const": "unanswered",
+          "description": "The app sent the query and no answer had come from the model when the page was read,\nafter waiting for it: nothing was compared. The message says how long it waited.",
+          "type": "string"
+        },
+        {
+          "const": "notPlanned",
+          "description": "The query has no DAX yet (its worksheet is not planned): on live data the app sends nothing\nfor it and shows that the worksheet is not migrated, so there is nothing of the app's to\njudge. The worksheet is counted as not ready, not as failing.",
+          "type": "string"
+        },
+        {
+          "const": "calibrating",
+          "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
+          "type": "string"
+        },
+        {
+          "const": "unpaired",
+          "description": "None of the captured tooltip samples could be paired with the app by mark or text.",
+          "type": "string"
+        },
+        {
+          "const": "customShapesNotDrawn",
+          "description": "Tableau draws the zone's marks with custom shape images (icons the workbook brings) and\nthe app does not draw them: the message names the images. What the marks' pixels show is\nthen the images', so G4c's mark colours and geometry are not compared on the zone.",
+          "type": "string"
+        },
+        {
+          "const": "referenceUndecided",
+          "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
+          "type": "string"
+        }
+      ]
+    },
+    "G4aDisagreement": {
+      "description": "A difference between the rendered chart and Tableau's description.",
+      "properties": {
+        "channel": {
+          "description": "The channel, when the difference is in one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/G4aDisagreementKind",
+          "description": "Machine-readable kind."
+        },
+        "layer": {
+          "description": "The layer (marks card), when the difference is in one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reference": {
+          "description": "The reference line or band (`line <k>`, `band <k>`, numbered per kind in the chart's\norder), when the difference is in one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rendered": {
+          "description": "What the app rendered, in the same notation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tableau": {
+          "description": "What Tableau describes. Fields are written `[datasource].[instance](d|c)`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "G4aDisagreementKind": {
+      "description": "The kinds of G4a disagreement.",
+      "oneOf": [
+        {
+          "const": "rowFields",
+          "description": "The row shelf differs.",
+          "type": "string"
+        },
+        {
+          "const": "columnFields",
+          "description": "The column shelf differs.",
+          "type": "string"
+        },
+        {
+          "const": "layerCount",
+          "description": "The number of layers differs.",
+          "type": "string"
+        },
+        {
+          "const": "markType",
+          "description": "A layer's mark type differs.",
+          "type": "string"
+        },
+        {
+          "const": "channelField",
+          "description": "A channel is bound to a different field.",
+          "type": "string"
+        },
+        {
+          "const": "continuity",
+          "description": "A field is discrete on one side and continuous on the other.",
+          "type": "string"
+        },
+        {
+          "const": "missingChannel",
+          "description": "Tableau binds a channel the app does not.",
+          "type": "string"
+        },
+        {
+          "const": "extraChannel",
+          "description": "The app binds a channel Tableau does not.",
+          "type": "string"
+        },
+        {
+          "const": "unknownField",
+          "description": "A field the app binds has no column in the assembly input's query.",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "A reference line or band differs from the workbook's: its kind, axis, scope, values, line\nor fill. Tableau's visual specification does not describe reference lines, so the workbook\n(through the visual plan) is the reference.",
+          "type": "string"
+        },
+        {
+          "const": "tooltipText",
+          "description": "A layer's tooltip text differs from the workbook's: shown where the workbook hides it, or\nother literal text or fields than the template the app can draw. Tableau's visual\nspecification does not describe tooltip text, so the workbook (through the visual plan) is\nthe reference; the styles the template sets are compared (`channel` \"tooltip style\").",
+          "type": "string"
+        },
+        {
+          "const": "labelText",
+          "description": "A layer's mark label text differs from the workbook's: drawn where the workbook hides it,\nor other literal text or fields than the workbook's template (or, without one, the label\nfields one per line). As for tooltips, the workbook is the reference.",
+          "type": "string"
+        },
+        {
+          "const": "rowWindow",
+          "description": "A chart that draws part of its rows reports a window other than Tableau's rows make it:\na total other than Tableau's count, a first row other than the first, or (`channel`\n\"shown\") not as many rows as the zone's height holds (a scrolling table) or the mark\nbudget allows.",
+          "type": "string"
+        }
+      ]
+    },
+    "G4aLayerData": {
+      "description": "The data bound to one layer's marks.",
+      "properties": {
+        "expected": {
+          "description": "Points expected from the fixture rows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extra": {
+          "description": "Points marks carry that were not expected (at most 5).",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "fields": {
+          "description": "The fields a point is made of, as the probe names them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "description": "Marks drawn that a viewer cannot see (the probe's `hidden`: transparent, or covered by an\nelement that is not the kit's), not counted in `rendered` nor as points drawn.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layer": {
+          "description": "The layer.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Expected points no mark carries (at most 5), each as values in `fields` order.",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the points could not be compared."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the marks carry exactly the expected points, as a multiset; not evaluable when\nTableau's values of a field the points are made of are not known."
+        },
+        "rendered": {
+          "description": "Points bound to marks.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowWindow"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rows the chart draws when it does not draw all of the query's (the probe's `window`).\nThe gate does not take the rows from it: the expected points are those of the rows\nTableau's data puts in view (a run of the sheet's row headers in its order from the first,\nas many as the zone holds, or the query's first rows within the budget), and a window\nthat disagrees is a [`G4aDisagreementKind::RowWindow`]."
+        }
+      },
+      "required": [
+        "layer",
+        "outcome",
+        "fields",
+        "expected",
+        "rendered"
+      ],
+      "type": "object"
+    },
+    "G4aReferenceData": {
+      "description": "The values one reference line or band is drawn at: one point per table, pane or cell, made of\nthe pane's header fields and the values.",
+      "properties": {
+        "expected": {
+          "description": "Points expected from the fixture rows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extra": {
+          "description": "Points drawn that were not expected (at most 5).",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "fields": {
+          "description": "The fields a point is made of (the pane's header fields as the probe names them), then\n`value` (a line) or `from` and `to` (a band).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "description": "Expected points not drawn (at most 5), each as values in `fields` order.",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the values could not be compared."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the drawn points are exactly those computed from the fixture rows; not evaluable\nwhen Tableau's values of a field they are computed from are not known."
+        },
+        "reference": {
+          "description": "The reference, as in [`G4aDisagreement::reference`].",
+          "type": "string"
+        },
+        "rendered": {
+          "description": "Points drawn (a unit the probe reports hidden is not; the pieces of one line drawn across the\nfacet cells of a pane, under nested headers, are one point).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference",
+        "outcome",
+        "fields",
+        "expected",
+        "rendered"
+      ],
+      "type": "object"
+    },
+    "G4aTotalData": {
+      "description": "The rows one grand total is drawn from on one layer: the points its marks carry, compared with\nthe total's fixture rows, which are the total cells Tableau drew (the number each shows, at the\nprecision shown).",
+      "properties": {
+        "expected": {
+          "description": "Points expected from the total's fixture rows.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extra": {
+          "description": "Points marks carry that were not expected (at most 5).",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "fields": {
+          "description": "The fields a point is made of: the total query's, by key.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/TotalKind",
+          "description": "Which total."
+        },
+        "layer": {
+          "description": "The layer whose total marks were compared.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missing": {
+          "description": "Expected points no mark carries (at most 5), each as values in `fields` order.",
+          "items": {
+            "items": true,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the points could not be compared."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when the total's marks carry exactly the expected points, as a multiset; not\nevaluable when Tableau's total cells are not known (the evidence does not show them):\nthe total is drawn and not judged."
+        },
+        "rendered": {
+          "description": "Points the total's marks carry (a mark the probe reports hidden is not counted).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "layer",
+        "outcome",
+        "fields",
+        "expected",
+        "rendered"
+      ],
+      "type": "object"
+    },
+    "G4aWorksheet": {
+      "description": "G4a for one worksheet.",
+      "properties": {
+        "chart": {
+          "description": "The chart's id in the probe.",
+          "type": "string"
+        },
+        "data": {
+          "description": "The data bound to each layer's marks, compared with the fixture rows.",
+          "items": {
+            "$ref": "#/$defs/G4aLayerData"
+          },
+          "type": "array"
+        },
+        "disagreements": {
+          "description": "Where the rendered bindings differ from Tableau's description, in a fixed order.",
+          "items": {
+            "$ref": "#/$defs/G4aDisagreement"
+          },
+          "type": "array"
+        },
+        "fallback": {
+          "description": "Set when Tableau could not describe the worksheet: the failure. The disagreements then\ncompare the drawn chart with the workbook's visual plan in place of Tableau's description\n(their `tableau` side is the plan's), which is not independent evidence; only the data\ncompared with Tableau's rows is. Such a worksheet fails or is not evaluable, never passes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notEvaluable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppNotEvaluable"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the worksheet could not be evaluated."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "The outcome."
+        },
+        "references": {
+          "description": "The values each reference line and band is drawn at, compared with those computed from the\nfixture rows.",
+          "items": {
+            "$ref": "#/$defs/G4aReferenceData"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "description": "The rows each grand total the sheet draws is drawn from, compared with Tableau's total\ncells.",
+          "items": {
+            "$ref": "#/$defs/G4aTotalData"
+          },
+          "type": "array"
+        },
+        "worksheet": {
+          "description": "Worksheet name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worksheet",
+        "chart",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "RowWindow": {
+      "description": "Which of its rows a chart draws: the rows of a scrolling table in view, or the first rows\nwithin the component library's mark budget ([`crate::app::MARK_BUDGET`]).",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/RowWindowBy",
+          "description": "What `first`, `shown` and `total` count."
+        },
+        "first": {
+          "description": "The first shown, from 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shown": {
+          "description": "How many are shown.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "description": "How many there are.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "by",
+        "first",
+        "shown",
+        "total"
+      ],
+      "type": "object"
+    },
+    "RowWindowBy": {
+      "description": "What a [`RowWindow`] counts.",
+      "oneOf": [
+        {
+          "const": "headers",
+          "description": "Row header combinations, in header order: the rows of a scrolling table in view.",
+          "type": "string"
+        },
+        {
+          "const": "rows",
+          "description": "The query's rows, in its order: the first rows within the mark budget.",
+          "type": "string"
+        }
+      ]
+    },
+    "TotalKind": {
+      "description": "Which total of a view a [`TotalPlan`] is.",
+      "oneOf": [
+        {
+          "const": "rows",
+          "description": "The grand total across the rows shelf's dimensions (`rows total='true'`): a \"Grand\nTotal\" row below the row headers.",
+          "type": "string"
+        },
+        {
+          "const": "columns",
+          "description": "The grand total across the columns shelf's dimensions: a \"Grand Total\" column.",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "description": "Both grand totals: the cell where the total row and the total column cross.",
+          "type": "string"
+        },
+        {
+          "const": "subtotals",
+          "description": "The subtotals of the view's subtotalled dimensions; never planned yet.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The result of gate G4a for one generated app.",
+  "properties": {
+    "app": {
+      "description": "The app's package name.",
+      "type": "string"
+    },
+    "notEvaluable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppNotEvaluable"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why nothing could be evaluated; present exactly when the outcome is not evaluable for\nthe whole app."
+    },
+    "outcome": {
+      "$ref": "#/$defs/GateOutcome",
+      "description": "Pass when every worksheet passes; fail when any fails; otherwise not evaluable. Worksheets a\ncomposite draws declare no chart grammar and do not count."
+    },
+    "worksheets": {
+      "description": "The worksheets the app draws, in workbook order.",
+      "items": {
+        "$ref": "#/$defs/G4aWorksheet"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "app",
+    "outcome",
+    "worksheets"
+  ],
+  "title": "G4aReport",
+  "type": "object"
+}

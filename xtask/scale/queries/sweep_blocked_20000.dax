@@ -1,0 +1,25 @@
+// Cost against result rows: a running sum in blocks over 20000 rows. Rows are numbered in the
+// addressing order and cut into blocks of 256; the running sum is the sum of the earlier blocks'
+// totals plus the window within the row's block. Summed over every row to compare.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Customer],
+            FILTER(ALL('Scale'[Customer Key]), 'Scale'[Customer Key] < 20000),
+            "@rows", COUNTROWS('Scale'),
+            "@m1", SUM('Scale'[Amount])
+        )
+    VAR __numbered = ADDCOLUMNS(__result, "@i", ROWNUMBER(__result, ORDERBY('Scale'[Customer], ASC)))
+    VAR __bucketed = ADDCOLUMNS(__numbered, "@b", QUOTIENT([@i] - 1, 256))
+    VAR __blocks = GROUPBY(__bucketed, [@b], "@s", SUMX(CURRENTGROUP(), [@m1]))
+    VAR __before = SELECTCOLUMNS(
+        ADDCOLUMNS(__blocks, "@p", VAR __at = [@b] RETURN SUMX(FILTER(__blocks, [@b] < __at), [@s])),
+        "@b", [@b], "@p", [@p]
+    )
+    VAR __joined = NATURALLEFTOUTERJOIN(__bucketed, __before)
+    VAR __calc = ADDCOLUMNS(
+        __joined,
+        "@t1", COALESCE([@p], 0) + SUMX(WINDOW(-MOD([@i] - 1, 256), REL, 0, REL, __result, ORDERBY('Scale'[Customer], ASC)), [@m1])
+    )
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "t", MAXX(__calc, [@t1]), "s", SUMX(__calc, [@t1]))

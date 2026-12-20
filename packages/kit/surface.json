@@ -1,0 +1,4756 @@
+{
+  "version": "0.0.0",
+  "pending": [
+    {
+      "bump": "minor",
+      "what": "ALL_LABEL: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ActionClearing: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ActionPane: added"
+    },
+    {
+      "bump": "minor",
+      "what": "AnyQuery: added"
+    },
+    {
+      "bump": "minor",
+      "what": "AreaLoader: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ArrowAnswer: added"
+    },
+    {
+      "bump": "major",
+      "what": "AxisDescription.grid: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "AxisDescription.majorTicks: added"
+    },
+    {
+      "bump": "minor",
+      "what": "AxisDescription.ruler: added"
+    },
+    {
+      "bump": "minor",
+      "what": "AxisDescription.size: added"
+    },
+    {
+      "bump": "minor",
+      "what": "AxisDescription.ticks: added"
+    },
+    {
+      "bump": "major",
+      "what": "AxisDescription.zeroLine: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "BACKGROUND_IDLE_MS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "BASEMAP_COLORS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CLOCK_NOW: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CLOCK_TODAY: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CallHooks.background: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartDescription.background: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartDescription.dividers: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartDescription.keptMeasureNames: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartDescription.paneBorder: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartInfo.judgedByLabel: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartInfo.tooltips: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartInfo.window: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.background: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.highlight: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.keptMeasureNames: added"
+    },
+    {
+      "bump": "major",
+      "what": "ChartProps.onSelect: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.paneBorder: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.standard: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartProps.totals: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ChartTotal: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ClockInput: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ColorLegendProps.keptMeasureNames: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ColorLegendProps.opacity: added"
+    },
+    {
+      "bump": "major",
+      "what": "ColorLegendProps.title: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "CombineError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CombinedText: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompareOp: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompareOutcome: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompileOptions.orderRows: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompileOptions.standard: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompileOptions.totals: added"
+    },
+    {
+      "bump": "minor",
+      "what": "CompiledMap: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ConnectorFailure: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ConnectorRuntimes: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ControlKind: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ControlOption: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DEFAULT_FAMILY: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DEFAULT_ROW_HEIGHT: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DaxFragment: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DaxLiteralError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DaxQuery: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Divider: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DividerDescription: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DividerEdges: added"
+    },
+    {
+      "bump": "minor",
+      "what": "DomainRow: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FILTER_SIZE: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Field.real: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FieldOptions.real: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FieldSort: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FieldSpec.real: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Filter: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterActionSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterActionTarget: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterControlMode: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterInput: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterPredicate: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterShape: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterSource: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterSourceSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FilterStateError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FiltersOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FusedDefinition: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FusedMember: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FusedRendering: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FusedSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FusedStatementMember: added"
+    },
+    {
+      "bump": "minor",
+      "what": "GEONAMES_CREDIT: added"
+    },
+    {
+      "bump": "minor",
+      "what": "GRAIN_COLUMN: added"
+    },
+    {
+      "bump": "minor",
+      "what": "GRAND_TOTAL: added"
+    },
+    {
+      "bump": "minor",
+      "what": "GeographyFile: added"
+    },
+    {
+      "bump": "minor",
+      "what": "GrammarHeaderLevel.height: added"
+    },
+    {
+      "bump": "major",
+      "what": "GrammarLayer.labelBase: added, required"
+    },
+    {
+      "bump": "major",
+      "what": "GrammarLayer.labelStyles: added, required"
+    },
+    {
+      "bump": "major",
+      "what": "GrammarReference.values: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "GuardOptions.backgroundIdleMs: added"
+    },
+    {
+      "bump": "minor",
+      "what": "HeaderDescription.height: added"
+    },
+    {
+      "bump": "major",
+      "what": "HeaderDescription.order: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "HeaderDescription.width: added"
+    },
+    {
+      "bump": "minor",
+      "what": "HighlightAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "HighlightActionSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Input: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputChanges: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputDomain: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputPendingError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputStore: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputTest: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputType: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputValue: added"
+    },
+    {
+      "bump": "minor",
+      "what": "InputValueError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "JudgedByLabel: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LabelMarks: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LabelStyle.fontFamily: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LayerDescription.band: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LayerDescription.border: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LayerDescription.labelMarks: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LayerDescription.markers: added"
+    },
+    {
+      "bump": "minor",
+      "what": "LineStyle: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Literal: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAP_LAYER: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAP_MARKS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAP_ROW: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAP_TOOLTIP: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MARK_BUDGET: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAX_BACKGROUND_IN_FLIGHT: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MAX_FILTER_VALUES: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MULTIPLE_LABEL: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MajorTicks: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapBasemap: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapChart: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapChartProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapDescription: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapDualAxis: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapExtent: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapFeature: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapGeography: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapLayer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MapLines: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MarkType: gained 'polygon'"
+    },
+    {
+      "bump": "major",
+      "what": "MeasureValues.unpivoted: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "MemberOrder: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MemberPlacement: added"
+    },
+    {
+      "bump": "minor",
+      "what": "MemberSort: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ModuleInputs: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ModuleSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "NONE_LABEL: added"
+    },
+    {
+      "bump": "minor",
+      "what": "OpeningAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "OrderAggregate: added"
+    },
+    {
+      "bump": "major",
+      "what": "PROBE_VERSION: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "PaneMark: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterActionSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterClearing: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterCombine: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterControlMode: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterDomain: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterInput: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterOpening: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParameterSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ParametersOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "PlanInput: added"
+    },
+    {
+      "bump": "major",
+      "what": "ProbeChart.window: added, required"
+    },
+    {
+      "bump": "major",
+      "what": "ProbeComponent: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeComponentKind: gained 'control'"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeControlContent: added"
+    },
+    {
+      "bump": "major",
+      "what": "ProbeGrammar.order: added, required"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeHidden: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeItem.hidden: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeSnapshot.seen: added"
+    },
+    {
+      "bump": "major",
+      "what": "ProbeSnapshot.version: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeWindow: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QUERY_REFUSED: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryDefinition.background: added"
+    },
+    {
+      "bump": "major",
+      "what": "QueryDefinition.decode: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryDefinition.inputs: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryDefinition.render: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryDefinition.unwritten: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryErrorKind: gained 'refused'"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryEvent: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryModule: added"
+    },
+    {
+      "bump": "major",
+      "what": "QueryProvider: signature changed"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryProviderProps.requests: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryProviderProps.sendUnwritten: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryProviderProps.settleMs: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryProviderProps.store: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryRendering: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryRequests: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QuerySpec.background: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QuerySpec.text: became optional"
+    },
+    {
+      "bump": "major",
+      "what": "QuerySpec.text: type changed"
+    },
+    {
+      "bump": "major",
+      "what": "QueryState: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryTemplate: added"
+    },
+    {
+      "bump": "minor",
+      "what": "QueryVariant: added"
+    },
+    {
+      "bump": "minor",
+      "what": "REQUEST_BATCH_MS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RangeControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RangeControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RankForm: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ReferenceAggregate: gained 'median'"
+    },
+    {
+      "bump": "minor",
+      "what": "RenderError: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Rendering: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestCall: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestDefinition: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestExecutor: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestIssuer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestScheduler: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestSchedulerOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestStatement: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RequestTransport: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ResultColumn: added"
+    },
+    {
+      "bump": "major",
+      "what": "RfmProbe.evidence: added, required"
+    },
+    {
+      "bump": "major",
+      "what": "RfmProbe.isolateMarks: added, required"
+    },
+    {
+      "bump": "major",
+      "what": "RfmProbe.snapshot: type changed"
+    },
+    {
+      "bump": "major",
+      "what": "RfmProbe.version: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "RfmStateProbe: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RowWindow: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RulerStyle: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SETTLE_MS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "STATEMENT_NOT_RUN: added"
+    },
+    {
+      "bump": "minor",
+      "what": "STATE_BORDER_SPAN: added"
+    },
+    {
+      "bump": "minor",
+      "what": "STATE_PROBE_VERSION: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ScalarType: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ScrollingTable: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ScrollingTableProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SelectControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SelectControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SelectionAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SelectionScope: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SelectionSource: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ShapeLegendProps.keptMeasureNames: added"
+    },
+    {
+      "bump": "major",
+      "what": "ShapeLegendProps.scale: type changed"
+    },
+    {
+      "bump": "major",
+      "what": "ShapeLegendProps.title: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "SizeLegendProps.keptMeasureNames: added"
+    },
+    {
+      "bump": "major",
+      "what": "SizeLegendProps.scale: type changed"
+    },
+    {
+      "bump": "major",
+      "what": "SizeLegendProps.title: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "SliderControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SliderControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SlotForm: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SnapshotOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SortDirection: added"
+    },
+    {
+      "bump": "minor",
+      "what": "SplitResult: added"
+    },
+    {
+      "bump": "minor",
+      "what": "State: added"
+    },
+    {
+      "bump": "minor",
+      "what": "StateValue: added"
+    },
+    {
+      "bump": "minor",
+      "what": "StatementAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "StatementOutcome: added"
+    },
+    {
+      "bump": "minor",
+      "what": "StoreInput: added"
+    },
+    {
+      "bump": "minor",
+      "what": "TEXT_DEFAULTS: added"
+    },
+    {
+      "bump": "minor",
+      "what": "TemplateSegment: added"
+    },
+    {
+      "bump": "minor",
+      "what": "TypeInControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "TypeInControlProps: added"
+    },
+    {
+      "bump": "minor",
+      "what": "Unserved: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ValueCardProps.background: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ValueCardProps.highlight: added"
+    },
+    {
+      "bump": "major",
+      "what": "ValueCardProps.onSelect: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "ValueCardProps.paneBorder: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ValuesOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "VariantCase: added"
+    },
+    {
+      "bump": "minor",
+      "what": "WholeAnswersOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "aliasFormat: added"
+    },
+    {
+      "bump": "minor",
+      "what": "areaLoader: added"
+    },
+    {
+      "bump": "minor",
+      "what": "automaticNumberFormat: added"
+    },
+    {
+      "bump": "minor",
+      "what": "automaticPercentFormat: added"
+    },
+    {
+      "bump": "minor",
+      "what": "checkAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "checkFilterState: added"
+    },
+    {
+      "bump": "minor",
+      "what": "checkName: added"
+    },
+    {
+      "bump": "minor",
+      "what": "clearedState: added"
+    },
+    {
+      "bump": "minor",
+      "what": "clock: added"
+    },
+    {
+      "bump": "minor",
+      "what": "clockReading: added"
+    },
+    {
+      "bump": "minor",
+      "what": "combineStatements: added"
+    },
+    {
+      "bump": "minor",
+      "what": "compare: added"
+    },
+    {
+      "bump": "minor",
+      "what": "compareLiterals: added"
+    },
+    {
+      "bump": "minor",
+      "what": "compileMap: added"
+    },
+    {
+      "bump": "major",
+      "what": "compileToFit: signature changed"
+    },
+    {
+      "bump": "minor",
+      "what": "dax: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defaultTooltip: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineFilterAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineFilters: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineFused: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineHighlightAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineParameterAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "defineParameters: added"
+    },
+    {
+      "bump": "major",
+      "what": "defineQuery: signature changed"
+    },
+    {
+      "bump": "major",
+      "what": "defineQuery: type parameters changed"
+    },
+    {
+      "bump": "minor",
+      "what": "defineRequest: added"
+    },
+    {
+      "bump": "major",
+      "what": "describeChart: signature changed"
+    },
+    {
+      "bump": "minor",
+      "what": "displayValue: added"
+    },
+    {
+      "bump": "minor",
+      "what": "enableStateProbe: added"
+    },
+    {
+      "bump": "minor",
+      "what": "entry ./answer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "entry ./combine: added"
+    },
+    {
+      "bump": "minor",
+      "what": "entry ./conformance: added"
+    },
+    {
+      "bump": "minor",
+      "what": "featureOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "filterFormText: added"
+    },
+    {
+      "bump": "minor",
+      "what": "filterStateSize: added"
+    },
+    {
+      "bump": "minor",
+      "what": "fontStack: added"
+    },
+    {
+      "bump": "minor",
+      "what": "formatReal: added"
+    },
+    {
+      "bump": "major",
+      "what": "formats: type changed"
+    },
+    {
+      "bump": "minor",
+      "what": "fromLiteral: added"
+    },
+    {
+      "bump": "minor",
+      "what": "fused: added"
+    },
+    {
+      "bump": "minor",
+      "what": "hasNull: added"
+    },
+    {
+      "bump": "minor",
+      "what": "highlightRows: added"
+    },
+    {
+      "bump": "minor",
+      "what": "holds: added"
+    },
+    {
+      "bump": "minor",
+      "what": "indexFeatures: added"
+    },
+    {
+      "bump": "minor",
+      "what": "inputReference: added"
+    },
+    {
+      "bump": "minor",
+      "what": "inputs: added"
+    },
+    {
+      "bump": "minor",
+      "what": "isFilter: added"
+    },
+    {
+      "bump": "minor",
+      "what": "isPredicate: added"
+    },
+    {
+      "bump": "minor",
+      "what": "keepsAll: added"
+    },
+    {
+      "bump": "minor",
+      "what": "literalOrder: added"
+    },
+    {
+      "bump": "minor",
+      "what": "literalText: added"
+    },
+    {
+      "bump": "minor",
+      "what": "mapLayers: added"
+    },
+    {
+      "bump": "minor",
+      "what": "mapTooltipText: added"
+    },
+    {
+      "bump": "major",
+      "what": "markStage: signature changed"
+    },
+    {
+      "bump": "minor",
+      "what": "matchKey: added"
+    },
+    {
+      "bump": "minor",
+      "what": "measureNames: added"
+    },
+    {
+      "bump": "minor",
+      "what": "measureNamesState: added"
+    },
+    {
+      "bump": "minor",
+      "what": "median: added"
+    },
+    {
+      "bump": "minor",
+      "what": "memberLabel: added"
+    },
+    {
+      "bump": "minor",
+      "what": "memberLiteral: added"
+    },
+    {
+      "bump": "minor",
+      "what": "noVariant: added"
+    },
+    {
+      "bump": "minor",
+      "what": "normaliseFilter: added"
+    },
+    {
+      "bump": "minor",
+      "what": "oneOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "openParameters: added"
+    },
+    {
+      "bump": "minor",
+      "what": "optional: added"
+    },
+    {
+      "bump": "minor",
+      "what": "oversized: added"
+    },
+    {
+      "bump": "minor",
+      "what": "parameterLabel: added"
+    },
+    {
+      "bump": "minor",
+      "what": "parseContract: added"
+    },
+    {
+      "bump": "minor",
+      "what": "parseGeography: added"
+    },
+    {
+      "bump": "minor",
+      "what": "parseLines: added"
+    },
+    {
+      "bump": "minor",
+      "what": "queryFailure: added"
+    },
+    {
+      "bump": "minor",
+      "what": "readArrowAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "refusedAction: added"
+    },
+    {
+      "bump": "minor",
+      "what": "renderModule: added"
+    },
+    {
+      "bump": "minor",
+      "what": "requestAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "requestExecutor: added"
+    },
+    {
+      "bump": "minor",
+      "what": "requestScheduler: added"
+    },
+    {
+      "bump": "minor",
+      "what": "sameFilterState: added"
+    },
+    {
+      "bump": "minor",
+      "what": "selectOn: added"
+    },
+    {
+      "bump": "minor",
+      "what": "selectVariant: added"
+    },
+    {
+      "bump": "minor",
+      "what": "selectedValue: added"
+    },
+    {
+      "bump": "minor",
+      "what": "selectionState: added"
+    },
+    {
+      "bump": "minor",
+      "what": "sizeCheck: added"
+    },
+    {
+      "bump": "minor",
+      "what": "sliceFused: added"
+    },
+    {
+      "bump": "major",
+      "what": "snapshot: signature changed"
+    },
+    {
+      "bump": "minor",
+      "what": "soleResult: added"
+    },
+    {
+      "bump": "minor",
+      "what": "splitArrowAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "statementTransport: added"
+    },
+    {
+      "bump": "minor",
+      "what": "tableauDate: added"
+    },
+    {
+      "bump": "minor",
+      "what": "tableauDateFormat: added"
+    },
+    {
+      "bump": "minor",
+      "what": "tableauFormat: added"
+    },
+    {
+      "bump": "minor",
+      "what": "tableauNumber: added"
+    },
+    {
+      "bump": "minor",
+      "what": "textOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "toLiteral: added"
+    },
+    {
+      "bump": "minor",
+      "what": "unfused: added"
+    },
+    {
+      "bump": "minor",
+      "what": "unserved: added"
+    },
+    {
+      "bump": "minor",
+      "what": "useHighlight: added"
+    },
+    {
+      "bump": "minor",
+      "what": "useInput: added"
+    },
+    {
+      "bump": "minor",
+      "what": "useParameterLabel: added"
+    },
+    {
+      "bump": "minor",
+      "what": "useSelectOn: added"
+    },
+    {
+      "bump": "minor",
+      "what": "valueText: added"
+    },
+    {
+      "bump": "minor",
+      "what": "viewValue: added"
+    },
+    {
+      "bump": "minor",
+      "what": "washedOut: added"
+    },
+    {
+      "bump": "minor",
+      "what": "wholeAnswers: added"
+    }
+  ],
+  "entries": {
+    ".": {
+      "AnyScale": {
+        "kind": "type",
+        "declared": "ColorScale | ShapeScale | SizeScale"
+      },
+      "Assignments": {
+        "kind": "type",
+        "typeParameters": [
+          "V"
+        ],
+        "declared": "{ readonly [x: string]: V; }"
+      },
+      "Axis": {
+        "kind": "function",
+        "signatures": [
+          "(props: AxisDescription): null"
+        ]
+      },
+      "AxisDescription": {
+        "kind": "interface",
+        "members": {
+          "field": {
+            "type": "Field<string, FieldType> | FieldUse<string, FieldType>"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "grid": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "includeZero": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "independent": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "max": {
+            "type": "number | Date | undefined",
+            "optional": true
+          },
+          "min": {
+            "type": "number | Date | undefined",
+            "optional": true
+          },
+          "reversed": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "scale": {
+            "type": "'linear' | 'log' | undefined",
+            "optional": true
+          },
+          "tickCount": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | null | undefined",
+            "optional": true
+          },
+          "visible": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "zeroLine": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ButtonFace": {
+        "kind": "interface",
+        "members": {
+          "caption": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "image": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "style": {
+            "type": "RunStyle | undefined",
+            "optional": true
+          },
+          "tooltip": {
+            "type": "string | undefined",
+            "optional": true
+          }
+        }
+      },
+      "CallHooks": {
+        "kind": "interface",
+        "members": {
+          "onRetry": {
+            "type": "((retry: RetryInfo) => void) | undefined",
+            "optional": true
+          },
+          "onSend": {
+            "type": "(() => void) | undefined",
+            "optional": true
+          },
+          "signal": {
+            "type": "AbortSignal | undefined",
+            "optional": true
+          }
+        }
+      },
+      "CategoricalColorScale": {
+        "kind": "interface",
+        "members": {
+          "assign": {
+            "type": "Readonly<Record<string, string>> | undefined",
+            "optional": true
+          },
+          "channel": {
+            "type": "'color'"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "members": {
+            "type": "readonly Member[] | undefined",
+            "optional": true
+          },
+          "palette": {
+            "type": "readonly string[] | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'categorical'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "Chart": {
+        "kind": "function",
+        "signatures": [
+          "(props: ChartProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ChartData": {
+        "kind": "type",
+        "declared": "{ readonly [x: string]: readonly Readonly<Record<string, unknown>>[]; }"
+      },
+      "ChartDescription": {
+        "kind": "interface",
+        "members": {
+          "axes": {
+            "type": "readonly AxisDescription[] | undefined",
+            "optional": true
+          },
+          "columns": {
+            "type": "readonly ShelfItem[] | undefined",
+            "optional": true
+          },
+          "grain": {
+            "type": "Field<string, FieldType> | undefined",
+            "optional": true
+          },
+          "headers": {
+            "type": "readonly HeaderDescription[] | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "layers": {
+            "type": "readonly LayerDescription[]"
+          },
+          "referenceBands": {
+            "type": "readonly ReferenceBandDescription[] | undefined",
+            "optional": true
+          },
+          "referenceLines": {
+            "type": "readonly ReferenceLineDescription[] | undefined",
+            "optional": true
+          },
+          "rows": {
+            "type": "readonly ShelfItem[] | undefined",
+            "optional": true
+          },
+          "selectBy": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ChartInfo": {
+        "kind": "interface",
+        "members": {
+          "grammar": {
+            "type": "(() => ProbeGrammar | null) | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "(() => ProbeTextContent | null) | undefined",
+            "optional": true
+          },
+          "zone": {
+            "type": "string | null | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ChartInput": {
+        "kind": "interface",
+        "members": {
+          "data": {
+            "type": "Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>> | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "spec": {
+            "type": "TopLevelSpec"
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ChartProps": {
+        "kind": "interface",
+        "members": {
+          "children": {
+            "type": "ReactNode",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "columns": {
+            "type": "readonly ShelfItem[] | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "readonly Readonly<Record<string, unknown>>[]"
+          },
+          "grain": {
+            "type": "Field<string, FieldType> | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "onSelect": {
+            "type": "((selection: Selection) => void) | undefined",
+            "optional": true
+          },
+          "rows": {
+            "type": "readonly ShelfItem[] | undefined",
+            "optional": true
+          },
+          "selectBy": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "selected": {
+            "type": "Selection | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | readonly Paragraph[] | undefined",
+            "optional": true
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ChartView": {
+        "kind": "interface",
+        "members": {
+          "compiled": {
+            "type": "CompiledChart"
+          },
+          "log": {
+            "type": "CollectingLogger"
+          },
+          "view": {
+            "type": "View"
+          }
+        }
+      },
+      "CollectingLogger": {
+        "kind": "class",
+        "construct": [
+          "(): CollectingLogger"
+        ],
+        "members": {
+          "current": {
+            "type": "number"
+          },
+          "debug": {
+            "type": "() => CollectingLogger"
+          },
+          "error": {
+            "type": "(...args: unknown[]) => CollectingLogger"
+          },
+          "errors": {
+            "type": "string[]"
+          },
+          "info": {
+            "type": "() => CollectingLogger"
+          },
+          "level": {
+            "type": "Level"
+          },
+          "warn": {
+            "type": "(...args: unknown[]) => CollectingLogger"
+          },
+          "warnings": {
+            "type": "string[]"
+          }
+        }
+      },
+      "ColorLegend": {
+        "kind": "function",
+        "signatures": [
+          "(props: ColorLegendProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ColorLegendProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "readonly Readonly<Record<string, unknown>>[] | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "onSelect": {
+            "type": "((selection: Selection) => void) | undefined",
+            "optional": true
+          },
+          "scale": {
+            "type": "ColorScale"
+          },
+          "selected": {
+            "type": "Selection | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | null | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ColorScale": {
+        "kind": "type",
+        "declared": "CategoricalColorScale | SequentialColorScale | DivergingColorScale"
+      },
+      "CompileOptions": {
+        "kind": "interface",
+        "members": {
+          "cell": {
+            "type": "{ readonly width: number; readonly height: number; } | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          }
+        }
+      },
+      "CompiledChart": {
+        "kind": "interface",
+        "members": {
+          "scaleNames": {
+            "type": "string[]"
+          },
+          "vega": {
+            "type": "Spec"
+          }
+        }
+      },
+      "CompiledGrammar": {
+        "kind": "interface",
+        "members": {
+          "data": {
+            "type": "{ readonly rows: readonly Readonly<Record<string, unknown>>[]; }"
+          },
+          "layout": {
+            "type": "CompiledLayout"
+          },
+          "selection": {
+            "type": "SelectionModel"
+          },
+          "spec": {
+            "type": "TopLevelSpec"
+          },
+          "structure": {
+            "type": "ProbeGrammar"
+          },
+          "tooltips": {
+            "type": "readonly (Template | null)[]"
+          },
+          "warnings": {
+            "type": "readonly string[]"
+          }
+        }
+      },
+      "CompiledLayout": {
+        "kind": "interface",
+        "members": {
+          "cell": {
+            "type": "{ readonly width: number; readonly height: number; } | null"
+          },
+          "columns": {
+            "type": "number"
+          },
+          "composite": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "number"
+          }
+        }
+      },
+      "ContinuousSizeScale": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "'size'"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "max": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "min": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "range": {
+            "type": "readonly [number, number]"
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'continuous'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          },
+          "zero": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "CreateViewOptions": {
+        "kind": "interface",
+        "members": {
+          "container": {
+            "type": "HTMLElement | undefined",
+            "optional": true
+          },
+          "logger": {
+            "type": "CollectingLogger | undefined",
+            "optional": true
+          },
+          "renderer": {
+            "type": "'none' | 'svg' | undefined",
+            "optional": true
+          }
+        }
+      },
+      "DATASET": {
+        "kind": "const",
+        "type": "'rows'"
+      },
+      "DATE_UNIT_MS": {
+        "kind": "const",
+        "type": "Readonly<Record<DateUnit, number>>"
+      },
+      "DEFAULT_CHART_SIZE": {
+        "kind": "const",
+        "type": "{ readonly width: 400; readonly height: 300; }"
+      },
+      "DEFAULT_DIVERGING": {
+        "kind": "const",
+        "type": "readonly ['#c25b1b', '#ececec', '#2b6aa6']"
+      },
+      "DEFAULT_MARK_COLOR": {
+        "kind": "const",
+        "type": "'#4e79a7'"
+      },
+      "DEFAULT_NULL_COLOR": {
+        "kind": "const",
+        "type": "'#d4d4d4'"
+      },
+      "DEFAULT_SEQUENTIAL": {
+        "kind": "const",
+        "type": "readonly ['#c4dcef', '#2a5783']"
+      },
+      "DEFAULT_SHAPES": {
+        "kind": "const",
+        "type": "readonly ['circle', 'square', 'cross', 'diamond', 'triangle-up', 'triangle-down', 'triangle-left', 'triangle-right']"
+      },
+      "DEFAULT_SIZE_RANGES": {
+        "kind": "const",
+        "type": "Readonly<Record<MarkType, readonly [number, number]>>"
+      },
+      "DIM_FACTOR": {
+        "kind": "const",
+        "type": "0.2"
+      },
+      "Dashboard": {
+        "kind": "function",
+        "signatures": [
+          "({ id, width, height, background, className, children }: DashboardProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "DashboardProps": {
+        "kind": "interface",
+        "members": {
+          "background": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "children": {
+            "type": "ReactNode",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          }
+        }
+      },
+      "DateUnit": {
+        "kind": "type",
+        "declared": "'year' | 'quarter' | 'month' | 'week' | 'day'"
+      },
+      "DaxLiteral": {
+        "kind": "interface",
+        "members": {
+          "[literalBrand]": {
+            "type": "true"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscreteSizeScale": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "'size'"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "members": {
+            "type": "readonly Member[] | undefined",
+            "optional": true
+          },
+          "sizes": {
+            "type": "readonly number[]"
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'discrete'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "DivergingColorScale": {
+        "kind": "interface",
+        "members": {
+          "center": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "channel": {
+            "type": "'color'"
+          },
+          "colors": {
+            "type": "readonly string[] | undefined",
+            "optional": true
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "fullRange": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "max": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "min": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "nullColor": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "steps": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'diverging'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "DualAxis": {
+        "kind": "interface",
+        "members": {
+          "kind": {
+            "type": "'dual-axis'"
+          },
+          "primary": {
+            "type": "FieldUse<string, FieldType>"
+          },
+          "secondary": {
+            "type": "FieldUse<string, FieldType>"
+          },
+          "synchronized": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Edges": {
+        "kind": "type",
+        "declared": "number | readonly [number, number, number, number]"
+      },
+      "FOCUS_SIGNAL": {
+        "kind": "const",
+        "type": "'rfm_focus'"
+      },
+      "FORMAT_TYPE": {
+        "kind": "const",
+        "type": "'rfmFormat'"
+      },
+      "Field": {
+        "kind": "interface",
+        "typeParameters": [
+          "K extends string = string",
+          "T extends FieldType = FieldType"
+        ],
+        "members": {
+          "combination": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "continuous": {
+            "type": "FieldUse<K, T>"
+          },
+          "discrete": {
+            "type": "FieldUse<K, T>"
+          },
+          "format": {
+            "type": "Formatter | undefined"
+          },
+          "measureValues": {
+            "type": "MeasureValues | undefined",
+            "optional": true
+          },
+          "name": {
+            "type": "K"
+          },
+          "role": {
+            "type": "FieldRole"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "T"
+          }
+        }
+      },
+      "FieldKind": {
+        "kind": "type",
+        "declared": "'discrete' | 'continuous'"
+      },
+      "FieldOptions": {
+        "kind": "interface",
+        "members": {
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "role": {
+            "type": "FieldRole | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          }
+        }
+      },
+      "FieldRole": {
+        "kind": "type",
+        "declared": "'dimension' | 'measure'"
+      },
+      "FieldSpec": {
+        "kind": "interface",
+        "members": {
+          "column": {
+            "type": "string"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "role": {
+            "type": "FieldRole | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "FieldType"
+          }
+        }
+      },
+      "FieldType": {
+        "kind": "type",
+        "declared": "'string' | 'number' | 'date'"
+      },
+      "FieldUse": {
+        "kind": "interface",
+        "typeParameters": [
+          "K extends string = string",
+          "T extends FieldType = FieldType"
+        ],
+        "members": {
+          "field": {
+            "type": "Field<K, T>"
+          },
+          "kind": {
+            "type": "FieldKind"
+          }
+        }
+      },
+      "FieldsOf": {
+        "kind": "type",
+        "typeParameters": [
+          "F extends Readonly<Record<string, FieldSpec>>"
+        ],
+        "declared": "{ readonly [K in keyof F & string]: Field<K, F[K]['type']>; }"
+      },
+      "Formatter": {
+        "kind": "interface",
+        "members": {
+          "format": {
+            "type": "(value: unknown) => string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "DateUnit | undefined",
+            "optional": true
+          }
+        }
+      },
+      "GrammarBinding": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "'discrete' | 'continuous'"
+          }
+        }
+      },
+      "GrammarHeaderLevel": {
+        "kind": "interface",
+        "members": {
+          "field": {
+            "type": "string"
+          },
+          "members": {
+            "type": "{ value: string | number | boolean | null; label: string; start: number; end: number; }[]"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GrammarLayer": {
+        "kind": "interface",
+        "members": {
+          "encodings": {
+            "type": "GrammarBinding[]"
+          },
+          "label": {
+            "type": "(string | { field: string; })[] | null"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string | null"
+          },
+          "stack": {
+            "type": "'percent' | 'on' | 'off'"
+          },
+          "tooltip": {
+            "type": "(string | { field: string; })[] | null"
+          },
+          "tooltipStyles": {
+            "type": "(ProbeTextStyle | null)[] | null"
+          }
+        }
+      },
+      "GrammarPane": {
+        "kind": "interface",
+        "members": {
+          "column": {
+            "type": "number"
+          },
+          "marks": {
+            "type": "GrammarPaneMark[]"
+          },
+          "row": {
+            "type": "number"
+          },
+          "x": {
+            "type": "GrammarBinding | null"
+          },
+          "y": {
+            "type": "GrammarBinding | null"
+          }
+        }
+      },
+      "GrammarPaneMark": {
+        "kind": "interface",
+        "members": {
+          "encodings": {
+            "type": "GrammarBinding[]"
+          },
+          "layer": {
+            "type": "number"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "secondary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "GrammarReference": {
+        "kind": "interface",
+        "members": {
+          "axis": {
+            "type": "string"
+          },
+          "fill": {
+            "type": "{ color: string; opacity: number; } | null"
+          },
+          "kind": {
+            "type": "'line' | 'band'"
+          },
+          "mark": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "'table' | 'pane' | 'cell'"
+          },
+          "stroke": {
+            "type": "GrammarStroke | null"
+          },
+          "values": {
+            "type": "{ field: string | null; value: string | number | null; aggregate: 'average' | 'minimum' | 'maximum' | 'sum' | null; }[]"
+          }
+        }
+      },
+      "GrammarShelfField": {
+        "kind": "interface",
+        "members": {
+          "dualAxis": {
+            "type": "{ axis: 'primary' | 'secondary'; synchronized: boolean; } | null"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "'discrete' | 'continuous'"
+          },
+          "role": {
+            "type": "'dimension' | 'measure'"
+          }
+        }
+      },
+      "GrammarStroke": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string"
+          },
+          "opacity": {
+            "type": "number"
+          },
+          "pattern": {
+            "type": "'solid' | 'dashed' | 'dotted'"
+          },
+          "width": {
+            "type": "number"
+          }
+        }
+      },
+      "GuardOptions": {
+        "kind": "interface",
+        "members": {
+          "delaysMs": {
+            "type": "readonly number[] | undefined",
+            "optional": true
+          },
+          "jitter": {
+            "type": "((delayMs: number) => number) | undefined",
+            "optional": true
+          },
+          "maxInFlight": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "rowCap": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "GuardedExecutor": {
+        "kind": "interface",
+        "members": {
+          "run": {
+            "type": "(request: { readonly name: string; readonly dax: string; }, hooks?: CallHooks | undefined) => Promise<TabularResult>"
+          }
+        }
+      },
+      "HEADER_MARK": {
+        "kind": "const",
+        "type": "'rfm_header_'"
+      },
+      "Header": {
+        "kind": "function",
+        "signatures": [
+          "(props: HeaderDescription): null"
+        ]
+      },
+      "HeaderDescription": {
+        "kind": "interface",
+        "members": {
+          "field": {
+            "type": "Field<string, FieldType> | FieldUse<string, FieldType>"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "labelAngle": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "order": {
+            "type": "readonly Member[] | 'data' | undefined",
+            "optional": true
+          },
+          "showEmpty": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | null | undefined",
+            "optional": true
+          },
+          "visible": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ImageZone": {
+        "kind": "function",
+        "signatures": [
+          "({ id, src, alt, fit, center, width, height, className }: ImageZoneProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ImageZoneProps": {
+        "kind": "interface",
+        "members": {
+          "alt": {
+            "type": "string"
+          },
+          "center": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fit": {
+            "type": "'fit' | 'stretch' | 'none' | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "src": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "KEEPER_MARK": {
+        "kind": "const",
+        "type": "'rfm_keep'"
+      },
+      "KpiCard": {
+        "kind": "function",
+        "signatures": [
+          "(props: KpiCardProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "KpiCardProps": {
+        "kind": "interface",
+        "members": {
+          "align": {
+            "type": "'center' | 'left' | 'right' | undefined",
+            "optional": true
+          },
+          "background": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "secondary": {
+            "type": "{ readonly label: string; readonly value: unknown; readonly format?: Formatter | undefined; } | undefined",
+            "optional": true
+          },
+          "value": {
+            "type": "unknown"
+          },
+          "valueSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "LINE_DASHES": {
+        "kind": "const",
+        "type": "Record<'dashed' | 'dotted', readonly number[]>"
+      },
+      "LabelStyle": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "fontWeight": {
+            "type": "'normal' | 'bold' | undefined",
+            "optional": true
+          },
+          "visible": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "Layer": {
+        "kind": "function",
+        "signatures": [
+          "(props: LayerDescription): null"
+        ]
+      },
+      "LayerDescription": {
+        "kind": "interface",
+        "members": {
+          "angle": {
+            "type": "FieldUse<string, FieldType> | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | FieldUse<string, FieldType> | ColorScale | undefined",
+            "optional": true
+          },
+          "detail": {
+            "type": "FieldUse<string, FieldType> | readonly FieldUse<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "grain": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "label": {
+            "type": "FieldUse<string, FieldType> | Template | readonly FieldUse<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "labelStyle": {
+            "type": "LabelStyle | undefined",
+            "optional": true
+          },
+          "labelText": {
+            "type": "Template | undefined",
+            "optional": true
+          },
+          "mark": {
+            "type": "MarkType"
+          },
+          "measure": {
+            "type": "Field<string, FieldType> | undefined",
+            "optional": true
+          },
+          "opacity": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "path": {
+            "type": "FieldUse<string, FieldType> | undefined",
+            "optional": true
+          },
+          "shape": {
+            "type": "string | FieldUse<string, FieldType> | ShapeScale | undefined",
+            "optional": true
+          },
+          "size": {
+            "type": "number | FieldUse<string, FieldType> | SizeScale | undefined",
+            "optional": true
+          },
+          "stack": {
+            "type": "StackMode | undefined",
+            "optional": true
+          },
+          "stackOrder": {
+            "type": "'color' | 'data' | undefined",
+            "optional": true
+          },
+          "tooltip": {
+            "type": "FieldUse<string, FieldType> | Template | readonly FieldUse<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "tooltipText": {
+            "type": "Template | undefined",
+            "optional": true
+          }
+        }
+      },
+      "LegendEntry": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "label": {
+            "type": "string"
+          },
+          "shape": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "size": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "value": {
+            "type": "Member"
+          }
+        }
+      },
+      "LinePattern": {
+        "kind": "type",
+        "declared": "'solid' | 'dashed' | 'dotted'"
+      },
+      "MARK_TYPES": {
+        "kind": "const",
+        "type": "readonly MarkType[]"
+      },
+      "MAX_IN_FLIGHT": {
+        "kind": "const",
+        "type": "3"
+      },
+      "MEASURE_NAMES": {
+        "kind": "const",
+        "type": "':Measure Names'"
+      },
+      "MEASURE_VALUES": {
+        "kind": "const",
+        "type": "':Measure Values'"
+      },
+      "MarkType": {
+        "kind": "type",
+        "declared": "'area' | 'bar' | 'line' | 'text' | 'circle' | 'square' | 'pie' | 'gantt' | 'shape'"
+      },
+      "MeasureMember": {
+        "kind": "interface",
+        "members": {
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MeasureValues": {
+        "kind": "interface",
+        "members": {
+          "measures": {
+            "type": "readonly Field<string, 'number'>[]"
+          },
+          "names": {
+            "type": "Field<':Measure Names', 'string'>"
+          },
+          "unpivoted": {
+            "type": "{ readonly names: Field<string, FieldType>; readonly values: Field<string, FieldType>; } | undefined",
+            "optional": true
+          },
+          "values": {
+            "type": "Field<':Measure Values', 'number'>"
+          }
+        }
+      },
+      "Member": {
+        "kind": "type",
+        "declared": "string | number | boolean | Date | null"
+      },
+      "NAVIGATION_GLYPH": {
+        "kind": "const",
+        "type": "'→'"
+      },
+      "NavigationButton": {
+        "kind": "function",
+        "signatures": [
+          "({ id, to, caption, style, image, tooltip, className }: NavigationButtonProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "NavigationButtonProps": {
+        "kind": "interface",
+        "members": {
+          "caption": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "style": {
+            "type": "RunStyle | undefined",
+            "optional": true
+          },
+          "to": {
+            "type": "string"
+          },
+          "tooltip": {
+            "type": "string | undefined",
+            "optional": true
+          }
+        }
+      },
+      "PLACEHOLDER_FIELD": {
+        "kind": "const",
+        "type": "'__rfm_placeholder'"
+      },
+      "PROBE_VERSION": {
+        "kind": "const",
+        "type": "5"
+      },
+      "Paragraph": {
+        "kind": "interface",
+        "members": {
+          "align": {
+            "type": "'center' | 'left' | 'right' | undefined",
+            "optional": true
+          },
+          "runs": {
+            "type": "readonly Run[]"
+          }
+        }
+      },
+      "ProbeAxis": {
+        "kind": "interface",
+        "members": {
+          "labels": {
+            "type": "string[]"
+          },
+          "scale": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string | null"
+          }
+        }
+      },
+      "ProbeButtonContent": {
+        "kind": "interface",
+        "members": {
+          "action": {
+            "type": "'navigate' | 'toggle'"
+          },
+          "caption": {
+            "type": "string | null"
+          },
+          "image": {
+            "type": "string | null"
+          },
+          "shown": {
+            "type": "boolean | null"
+          },
+          "target": {
+            "type": "string | null"
+          },
+          "tooltip": {
+            "type": "string | null"
+          }
+        }
+      },
+      "ProbeChart": {
+        "kind": "interface",
+        "members": {
+          "axes": {
+            "type": "ProbeAxis[]"
+          },
+          "error": {
+            "type": "string | null"
+          },
+          "grammar": {
+            "type": "ProbeGrammar | null"
+          },
+          "id": {
+            "type": "string"
+          },
+          "layers": {
+            "type": "ProbeLayer[]"
+          },
+          "legends": {
+            "type": "ProbeLegend[]"
+          },
+          "rect": {
+            "type": "ProbeRect | null"
+          },
+          "scales": {
+            "type": "ProbeScale[]"
+          },
+          "status": {
+            "type": "'error' | 'pending' | 'rendered'"
+          },
+          "texts": {
+            "type": "string[]"
+          },
+          "title": {
+            "type": "ProbeTextContent | null"
+          },
+          "warnings": {
+            "type": "string[]"
+          },
+          "zone": {
+            "type": "string | null"
+          }
+        }
+      },
+      "ProbeComponent": {
+        "kind": "type",
+        "declared": "(ComponentBase & { kind: 'color-legend' | 'size-legend' | 'shape-legend'; content: ProbeLegendContent; }) | (ComponentBase & { kind: 'text'; content: ProbeTextContent; }) | (ComponentBase & { kind: 'image'; content: ProbeImageContent; }) | (ComponentBase & { kind: 'kpi'; content: ProbeKpiContent; }) | (ComponentBase & { kind: 'button'; content: ProbeButtonContent; })"
+      },
+      "ProbeComponentKind": {
+        "kind": "type",
+        "declared": "'image' | 'text' | 'color-legend' | 'size-legend' | 'shape-legend' | 'kpi' | 'button'"
+      },
+      "ProbeGrammar": {
+        "kind": "interface",
+        "members": {
+          "columns": {
+            "type": "GrammarShelfField[]"
+          },
+          "headers": {
+            "type": "{ rows: GrammarHeaderLevel[]; columns: GrammarHeaderLevel[]; }"
+          },
+          "layers": {
+            "type": "GrammarLayer[]"
+          },
+          "panes": {
+            "type": "GrammarPane[]"
+          },
+          "references": {
+            "type": "GrammarReference[]"
+          },
+          "rows": {
+            "type": "GrammarShelfField[]"
+          },
+          "selectBy": {
+            "type": "string[]"
+          }
+        }
+      },
+      "ProbeImageContent": {
+        "kind": "interface",
+        "members": {
+          "alt": {
+            "type": "string"
+          },
+          "center": {
+            "type": "boolean"
+          },
+          "fit": {
+            "type": "'fit' | 'stretch' | 'none'"
+          },
+          "src": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeItem": {
+        "kind": "interface",
+        "members": {
+          "bounds": {
+            "type": "ProbeRect"
+          },
+          "datum": {
+            "type": "ProbeValue"
+          }
+        }
+      },
+      "ProbeKpiContent": {
+        "kind": "interface",
+        "members": {
+          "label": {
+            "type": "string"
+          },
+          "secondary": {
+            "type": "{ label: string; value: string; } | null"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeLayer": {
+        "kind": "interface",
+        "members": {
+          "items": {
+            "type": "ProbeItem[]"
+          },
+          "markType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string | null"
+          }
+        }
+      },
+      "ProbeLegend": {
+        "kind": "interface",
+        "members": {
+          "labels": {
+            "type": "string[]"
+          },
+          "scales": {
+            "type": "Record<string, string>"
+          },
+          "title": {
+            "type": "string | null"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeLegendContent": {
+        "kind": "interface",
+        "members": {
+          "entries": {
+            "type": "ProbeLegendEntry[]"
+          },
+          "field": {
+            "type": "string"
+          },
+          "ramp": {
+            "type": "{ min: number; max: number; minLabel: string; maxLabel: string; stops: { value: number; color: string; }[]; } | null"
+          },
+          "selected": {
+            "type": "ProbeValue[]"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "'discrete' | 'continuous'"
+          }
+        }
+      },
+      "ProbeLegendEntry": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string | null"
+          },
+          "label": {
+            "type": "string"
+          },
+          "shape": {
+            "type": "string | null"
+          },
+          "size": {
+            "type": "number | null"
+          },
+          "value": {
+            "type": "ProbeValue"
+          }
+        }
+      },
+      "ProbeRect": {
+        "kind": "interface",
+        "members": {
+          "height": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        }
+      },
+      "ProbeScale": {
+        "kind": "interface",
+        "members": {
+          "domain": {
+            "type": "ProbeValue[]"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeSnapshot": {
+        "kind": "interface",
+        "members": {
+          "charts": {
+            "type": "ProbeChart[]"
+          },
+          "components": {
+            "type": "ProbeComponent[]"
+          },
+          "version": {
+            "type": "5"
+          }
+        }
+      },
+      "ProbeTextContent": {
+        "kind": "interface",
+        "members": {
+          "runs": {
+            "type": "ProbeTextRun[]"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeTextRun": {
+        "kind": "interface",
+        "members": {
+          "bold": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string | null"
+          },
+          "fontFamily": {
+            "type": "string | null"
+          },
+          "fontSize": {
+            "type": "number | null"
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "underline": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProbeTextStyle": {
+        "kind": "interface",
+        "members": {
+          "align": {
+            "type": "'center' | 'left' | 'right' | null"
+          },
+          "bold": {
+            "type": "boolean | null"
+          },
+          "color": {
+            "type": "string | null"
+          },
+          "fontFamily": {
+            "type": "string | null"
+          },
+          "fontSize": {
+            "type": "number | null"
+          },
+          "italic": {
+            "type": "boolean | null"
+          },
+          "underline": {
+            "type": "boolean | null"
+          }
+        }
+      },
+      "ProbeValue": {
+        "kind": "type",
+        "declared": "string | number | boolean | ProbeValue[] | { [key: string]: ProbeValue; } | null"
+      },
+      "QueryDefinition": {
+        "kind": "interface",
+        "typeParameters": [
+          "P",
+          "R",
+          "Fs = Readonly<Record<string, Field>>"
+        ],
+        "members": {
+          "bind": {
+            "type": "(params: P) => string"
+          },
+          "decode": {
+            "type": "(table: TabularResult) => R[]"
+          },
+          "fields": {
+            "type": "Fs"
+          },
+          "name": {
+            "type": "string"
+          },
+          "specs": {
+            "type": "Readonly<Record<string, FieldSpec>>"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "QueryError": {
+        "kind": "class",
+        "construct": [
+          "(kind: QueryErrorKind, message: string, options?: { cause?: unknown; } | undefined): QueryError"
+        ],
+        "members": {
+          "cause": {
+            "type": "unknown",
+            "optional": true
+          },
+          "kind": {
+            "type": "QueryErrorKind"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "'QueryError'"
+          },
+          "stack": {
+            "type": "string | undefined",
+            "optional": true
+          }
+        }
+      },
+      "QueryErrorKind": {
+        "kind": "type",
+        "declared": "'throttled' | 'truncated' | 'malformed' | 'cancelled'"
+      },
+      "QueryExecutor": {
+        "kind": "type",
+        "declared": "(request: { readonly name: string; readonly dax: string; }) => Promise<TabularResult>"
+      },
+      "QueryProvider": {
+        "kind": "function",
+        "signatures": [
+          "({ executor, limits, children }: QueryProviderProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "QueryProviderProps": {
+        "kind": "interface",
+        "members": {
+          "children": {
+            "type": "ReactNode",
+            "optional": true
+          },
+          "executor": {
+            "type": "QueryExecutor"
+          },
+          "limits": {
+            "type": "GuardOptions | undefined",
+            "optional": true
+          }
+        }
+      },
+      "QuerySpec": {
+        "kind": "interface",
+        "typeParameters": [
+          "P",
+          "F extends Readonly<Record<string, FieldSpec>>"
+        ],
+        "members": {
+          "fields": {
+            "type": "F"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "((params: P) => Readonly<Record<string, DaxLiteral>>) | undefined",
+            "optional": true
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "QueryState": {
+        "kind": "type",
+        "typeParameters": [
+          "R"
+        ],
+        "declared": "{ readonly status: 'loading'; readonly retrying?: RetryInfo; } | { readonly status: 'success'; readonly rows: readonly R[]; } | { readonly status: 'error'; readonly error: Error; }"
+      },
+      "REFERENCE_MARK": {
+        "kind": "const",
+        "type": "'rfm_ref_'"
+      },
+      "RESULT_ROW_CAP": {
+        "kind": "const",
+        "type": "1000000"
+      },
+      "ROW_FIELD": {
+        "kind": "const",
+        "type": "'__rfm_row'"
+      },
+      "RampStop": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        }
+      },
+      "ReferenceAggregate": {
+        "kind": "type",
+        "declared": "'average' | 'minimum' | 'maximum' | 'sum'"
+      },
+      "ReferenceBand": {
+        "kind": "function",
+        "signatures": [
+          "(props: ReferenceBandDescription): null"
+        ]
+      },
+      "ReferenceBandDescription": {
+        "kind": "interface",
+        "members": {
+          "axis": {
+            "type": "Field<string, FieldType> | FieldUse<string, FieldType>"
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "edges": {
+            "type": "ReferenceStroke | undefined",
+            "optional": true
+          },
+          "from": {
+            "type": "ReferenceValue"
+          },
+          "opacity": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "scope": {
+            "type": "ReferenceScope | undefined",
+            "optional": true
+          },
+          "to": {
+            "type": "ReferenceValue"
+          }
+        }
+      },
+      "ReferenceComputation": {
+        "kind": "interface",
+        "members": {
+          "aggregate": {
+            "type": "ReferenceAggregate"
+          },
+          "of": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "ReferenceLine": {
+        "kind": "function",
+        "signatures": [
+          "(props: ReferenceLineDescription): null"
+        ]
+      },
+      "ReferenceLineDescription": {
+        "kind": "interface",
+        "members": {
+          "axis": {
+            "type": "Field<string, FieldType> | FieldUse<string, FieldType>"
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "label": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "opacity": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "pattern": {
+            "type": "LinePattern | undefined",
+            "optional": true
+          },
+          "scope": {
+            "type": "ReferenceScope | undefined",
+            "optional": true
+          },
+          "value": {
+            "type": "ReferenceValue"
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ReferenceScope": {
+        "kind": "type",
+        "declared": "'table' | 'pane' | 'cell'"
+      },
+      "ReferenceStroke": {
+        "kind": "interface",
+        "members": {
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "opacity": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "pattern": {
+            "type": "LinePattern | undefined",
+            "optional": true
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ReferenceValue": {
+        "kind": "type",
+        "declared": "number | Date | ReferenceComputation | FieldUse<string, FieldType>"
+      },
+      "ResolvedContinuousScale": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "'color' | 'size'"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "'continuous'"
+          },
+          "max": {
+            "type": "number"
+          },
+          "maxLabel": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "minLabel": {
+            "type": "string"
+          },
+          "range": {
+            "type": "readonly [number, number] | null"
+          },
+          "stops": {
+            "type": "readonly RampStop[]"
+          },
+          "title": {
+            "type": "string"
+          },
+          "vegaLite": {
+            "type": "Readonly<Record<string, unknown>>"
+          }
+        }
+      },
+      "ResolvedDiscreteScale": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "'shape' | 'color' | 'size'"
+          },
+          "entries": {
+            "type": "readonly LegendEntry[]"
+          },
+          "field": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "'discrete'"
+          },
+          "title": {
+            "type": "string"
+          },
+          "vegaLite": {
+            "type": "{ readonly type: 'ordinal'; readonly domain: (string | number | boolean | null)[]; readonly range: (string | number)[]; }"
+          }
+        }
+      },
+      "ResolvedScale": {
+        "kind": "type",
+        "declared": "ResolvedDiscreteScale | ResolvedContinuousScale"
+      },
+      "RetryInfo": {
+        "kind": "interface",
+        "members": {
+          "attempt": {
+            "type": "number"
+          },
+          "delayMs": {
+            "type": "number"
+          }
+        }
+      },
+      "RfmProbe": {
+        "kind": "interface",
+        "members": {
+          "snapshot": {
+            "type": "() => ProbeSnapshot"
+          },
+          "version": {
+            "type": "5"
+          }
+        }
+      },
+      "Row": {
+        "kind": "type",
+        "declared": "{ readonly [x: string]: unknown; }"
+      },
+      "RowOf": {
+        "kind": "type",
+        "typeParameters": [
+          "F extends Readonly<Record<string, FieldSpec>>"
+        ],
+        "declared": "{ readonly [K in keyof F]: FieldValue<F[K]['type']> | null; }"
+      },
+      "Run": {
+        "kind": "type",
+        "declared": "TextRun | ValueRun"
+      },
+      "RunStyle": {
+        "kind": "interface",
+        "members": {
+          "bold": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontFamily": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "italic": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "underline": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "SELECTED_SIGNAL": {
+        "kind": "const",
+        "type": "'rfm_selected'"
+      },
+      "SHOW_HIDE_GLYPHS": {
+        "kind": "const",
+        "type": "{ readonly shown: '×'; readonly hidden: '☰'; }"
+      },
+      "SYMBOL_PATHS": {
+        "kind": "const",
+        "type": "Readonly<Record<string, string>>"
+      },
+      "Selection": {
+        "kind": "type",
+        "members": {
+          "[iterator]": {
+            "type": "() => ArrayIterator<Readonly<Record<string, Member>>>"
+          },
+          "[unscopables]": {
+            "type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; findLast?: boolean; findLastIndex?: boolean; toReversed?: boolean; toSorted?: boolean; toSpliced?: boolean; with?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }"
+          },
+          "at": {
+            "type": "(index: number) => Readonly<Record<string, Member>> | undefined"
+          },
+          "concat": {
+            "type": "{ (...items: ConcatArray<Readonly<Record<string, Member>>>[]): Readonly<Record<string, Member>>[]; (...items: (Readonly<Record<string, Member>> | ConcatArray<Readonly<Record<string, Member>>>)[]): Readonly<Record<string, Member>>[]; }"
+          },
+          "entries": {
+            "type": "() => ArrayIterator<[number, Readonly<Record<string, Member>>]>"
+          },
+          "every": {
+            "type": "{ <S extends Readonly<Record<string, Member>>>(predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => value is S, thisArg?: any): this is readonly S[]; (predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any): boolean; }"
+          },
+          "filter": {
+            "type": "{ <S extends Readonly<Record<string, Member>>>(predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => value is S, thisArg?: any): S[]; (predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any): Readonly<Record<string, Member>>[]; }"
+          },
+          "find": {
+            "type": "{ <S extends Readonly<Record<string, Member>>>(predicate: (value: Readonly<Record<string, Member>>, index: number, obj: readonly Readonly<Record<string, Member>>[]) => value is S, thisArg?: any): S | undefined; (predicate: (value: Readonly<Record<string, Member>>, index: number, obj: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any): Readonly<Record<string, Member>> | undefined; }"
+          },
+          "findIndex": {
+            "type": "(predicate: (value: Readonly<Record<string, Member>>, index: number, obj: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any) => number"
+          },
+          "findLast": {
+            "type": "{ <S extends Readonly<Record<string, Member>>>(predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => value is S, thisArg?: any): S | undefined; (predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any): Readonly<Record<string, Member>> | undefined; }"
+          },
+          "findLastIndex": {
+            "type": "(predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any) => number"
+          },
+          "flat": {
+            "type": "<A, D extends number = 1>(this: A, depth?: D | undefined) => FlatArray<A, D>[]"
+          },
+          "flatMap": {
+            "type": "<U, This = undefined>(callback: (this: This, value: Readonly<Record<string, Member>>, index: number, array: Readonly<Record<string, Member>>[]) => U | readonly U[], thisArg?: This | undefined) => U[]"
+          },
+          "forEach": {
+            "type": "(callbackfn: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => void, thisArg?: any) => void"
+          },
+          "includes": {
+            "type": "(searchElement: Readonly<Record<string, Member>>, fromIndex?: number | undefined) => boolean"
+          },
+          "indexOf": {
+            "type": "(searchElement: Readonly<Record<string, Member>>, fromIndex?: number | undefined) => number"
+          },
+          "join": {
+            "type": "(separator?: string | undefined) => string"
+          },
+          "keys": {
+            "type": "() => ArrayIterator<number>"
+          },
+          "lastIndexOf": {
+            "type": "(searchElement: Readonly<Record<string, Member>>, fromIndex?: number | undefined) => number"
+          },
+          "length": {
+            "type": "number"
+          },
+          "map": {
+            "type": "<U>(callbackfn: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => U, thisArg?: any) => U[]"
+          },
+          "reduce": {
+            "type": "{ (callbackfn: (previousValue: Readonly<Record<string, Member>>, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => Readonly<Record<string, Member>>): Readonly<Record<string, Member>>; (callbackfn: (previousValue: Readonly<Record<string, Member>>, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => Readonly<Record<string, Member>>, initialValue: Readonly<Record<string, Member>>): Readonly<Record<string, Member>>; <U>(callbackfn: (previousValue: U, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => U, initialValue: U): U; }"
+          },
+          "reduceRight": {
+            "type": "{ (callbackfn: (previousValue: Readonly<Record<string, Member>>, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => Readonly<Record<string, Member>>): Readonly<Record<string, Member>>; (callbackfn: (previousValue: Readonly<Record<string, Member>>, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => Readonly<Record<string, Member>>, initialValue: Readonly<Record<string, Member>>): Readonly<Record<string, Member>>; <U>(callbackfn: (previousValue: U, currentValue: Readonly<Record<string, Member>>, currentIndex: number, array: readonly Readonly<Record<string, Member>>[]) => U, initialValue: U): U; }"
+          },
+          "slice": {
+            "type": "(start?: number | undefined, end?: number | undefined) => Readonly<Record<string, Member>>[]"
+          },
+          "some": {
+            "type": "(predicate: (value: Readonly<Record<string, Member>>, index: number, array: readonly Readonly<Record<string, Member>>[]) => unknown, thisArg?: any) => boolean"
+          },
+          "toLocaleString": {
+            "type": "{ (): string; (locales: string | string[], options?: (NumberFormatOptions & DateTimeFormatOptions) | undefined): string; }"
+          },
+          "toReversed": {
+            "type": "() => Readonly<Record<string, Member>>[]"
+          },
+          "toSorted": {
+            "type": "(compareFn?: ((a: Readonly<Record<string, Member>>, b: Readonly<Record<string, Member>>) => number) | undefined) => Readonly<Record<string, Member>>[]"
+          },
+          "toSpliced": {
+            "type": "{ (start: number, deleteCount: number, ...items: Readonly<Record<string, Member>>[]): Readonly<Record<string, Member>>[]; (start: number, deleteCount?: number | undefined): Readonly<Record<string, Member>>[]; }"
+          },
+          "toString": {
+            "type": "() => string"
+          },
+          "values": {
+            "type": "() => ArrayIterator<Readonly<Record<string, Member>>>"
+          },
+          "with": {
+            "type": "(index: number, value: Readonly<Record<string, Member>>) => Readonly<Record<string, Member>>[]"
+          }
+        }
+      },
+      "SelectionModel": {
+        "kind": "interface",
+        "members": {
+          "fields": {
+            "type": "readonly string[]"
+          },
+          "positionFields": {
+            "type": "readonly string[]"
+          }
+        }
+      },
+      "SelectionTuple": {
+        "kind": "type",
+        "declared": "{ readonly [x: string]: Member; }"
+      },
+      "SequentialColorScale": {
+        "kind": "interface",
+        "members": {
+          "channel": {
+            "type": "'color'"
+          },
+          "colors": {
+            "type": "readonly string[] | undefined",
+            "optional": true
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "max": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "min": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "nullColor": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "steps": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'sequential'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "ShapeLegend": {
+        "kind": "function",
+        "signatures": [
+          "(props: ShapeLegendProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ShapeLegendProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "readonly Readonly<Record<string, unknown>>[] | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "onSelect": {
+            "type": "((selection: Selection) => void) | undefined",
+            "optional": true
+          },
+          "scale": {
+            "type": "ShapeScale"
+          },
+          "selected": {
+            "type": "Selection | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | null | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ShapeScale": {
+        "kind": "interface",
+        "members": {
+          "assign": {
+            "type": "Readonly<Record<string, string>> | undefined",
+            "optional": true
+          },
+          "channel": {
+            "type": "'shape'"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "members": {
+            "type": "readonly Member[] | undefined",
+            "optional": true
+          },
+          "palette": {
+            "type": "readonly string[] | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "type": {
+            "type": "'categorical'"
+          },
+          "use": {
+            "type": "FieldUse<string, FieldType>"
+          }
+        }
+      },
+      "ShelfItem": {
+        "kind": "type",
+        "declared": "DualAxis | FieldUse<string, FieldType>"
+      },
+      "ShowHideButton": {
+        "kind": "function",
+        "signatures": [
+          "({ id, shown, onToggle, whenShown, whenHidden, className }: ShowHideButtonProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ShowHideButtonProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "onToggle": {
+            "type": "(shown: boolean) => void"
+          },
+          "shown": {
+            "type": "boolean"
+          },
+          "whenHidden": {
+            "type": "ButtonFace | undefined",
+            "optional": true
+          },
+          "whenShown": {
+            "type": "ButtonFace | undefined",
+            "optional": true
+          }
+        }
+      },
+      "SizeLegend": {
+        "kind": "function",
+        "signatures": [
+          "(props: SizeLegendProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "SizeLegendProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "readonly Readonly<Record<string, unknown>>[] | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "mark": {
+            "type": "MarkType"
+          },
+          "measures": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "onSelect": {
+            "type": "((selection: Selection) => void) | undefined",
+            "optional": true
+          },
+          "scale": {
+            "type": "SizeScale"
+          },
+          "selected": {
+            "type": "Selection | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | null | undefined",
+            "optional": true
+          }
+        }
+      },
+      "SizeScale": {
+        "kind": "type",
+        "declared": "ContinuousSizeScale | DiscreteSizeScale"
+      },
+      "StackMode": {
+        "kind": "type",
+        "declared": "'percent' | 'on' | 'off'"
+      },
+      "StyleMark": {
+        "kind": "interface",
+        "members": {
+          "kind": {
+            "type": "'style'"
+          },
+          "style": {
+            "type": "TextStyle"
+          }
+        }
+      },
+      "TABLEAU_10": {
+        "kind": "const",
+        "type": "readonly ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac']"
+      },
+      "THROTTLE_DELAYS_MS": {
+        "kind": "const",
+        "type": "readonly number[]"
+      },
+      "TIMING_PREFIX": {
+        "kind": "const",
+        "type": "'rfm:'"
+      },
+      "TabularResult": {
+        "kind": "interface",
+        "members": {
+          "columns": {
+            "type": "readonly { readonly name: string; }[]"
+          },
+          "rows": {
+            "type": "readonly (readonly unknown[])[]"
+          }
+        }
+      },
+      "Template": {
+        "kind": "interface",
+        "members": {
+          "kind": {
+            "type": "'template'"
+          },
+          "parts": {
+            "type": "readonly TemplatePart[]"
+          }
+        }
+      },
+      "TemplateLine": {
+        "kind": "interface",
+        "members": {
+          "align": {
+            "type": "'center' | 'left' | 'right' | undefined"
+          },
+          "runs": {
+            "type": "ProbeTextRun[]"
+          }
+        }
+      },
+      "TemplatePart": {
+        "kind": "type",
+        "declared": "string | TemplateText | TemplateValue"
+      },
+      "TemplateText": {
+        "kind": "interface",
+        "members": {
+          "style": {
+            "type": "TextStyle"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "TemplateValue": {
+        "kind": "interface",
+        "members": {
+          "field": {
+            "type": "Field<string, FieldType>"
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "kind": {
+            "type": "FieldKind | undefined",
+            "optional": true
+          },
+          "style": {
+            "type": "TextStyle | undefined",
+            "optional": true
+          }
+        }
+      },
+      "TextBlock": {
+        "kind": "function",
+        "signatures": [
+          "(props: TextBlockProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "TextBlockProps": {
+        "kind": "interface",
+        "members": {
+          "background": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "base": {
+            "type": "RunStyle | undefined",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "readonly Paragraph[]"
+          },
+          "values": {
+            "type": "Readonly<Record<string, unknown>> | undefined",
+            "optional": true
+          },
+          "verticalAlign": {
+            "type": "'top' | 'middle' | 'bottom' | undefined",
+            "optional": true
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "TextRun": {
+        "kind": "interface",
+        "members": {
+          "bold": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontFamily": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "italic": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "underline": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "TextStyle": {
+        "kind": "interface",
+        "members": {
+          "align": {
+            "type": "'center' | 'left' | 'right' | undefined",
+            "optional": true
+          },
+          "bold": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontFamily": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "italic": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "underline": {
+            "type": "boolean | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ValueCard": {
+        "kind": "function",
+        "signatures": [
+          "(props: ValueCardProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ValueCardProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "readonly Readonly<Record<string, unknown>>[]"
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "NonNullable<FieldUse<string, FieldType> | Template | readonly FieldUse<string, FieldType>[] | undefined>"
+          },
+          "labelStyle": {
+            "type": "LabelStyle | undefined",
+            "optional": true
+          },
+          "labelText": {
+            "type": "Template | undefined",
+            "optional": true
+          },
+          "onSelect": {
+            "type": "((selection: Selection) => void) | undefined",
+            "optional": true
+          },
+          "selectBy": {
+            "type": "readonly Field<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "selected": {
+            "type": "Selection | undefined",
+            "optional": true
+          },
+          "title": {
+            "type": "string | readonly Paragraph[] | undefined",
+            "optional": true
+          },
+          "tooltip": {
+            "type": "FieldUse<string, FieldType> | Template | readonly FieldUse<string, FieldType>[] | undefined",
+            "optional": true
+          },
+          "tooltipText": {
+            "type": "Template | undefined",
+            "optional": true
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "ValueRun": {
+        "kind": "interface",
+        "members": {
+          "bold": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "color": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontFamily": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "fontSize": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "format": {
+            "type": "Formatter | undefined",
+            "optional": true
+          },
+          "italic": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "underline": {
+            "type": "boolean | undefined",
+            "optional": true
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "VegaChart": {
+        "kind": "function",
+        "signatures": [
+          "({ id, spec, data, width, height, className }: VegaChartProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "VegaChartProps": {
+        "kind": "interface",
+        "members": {
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "data": {
+            "type": "Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>> | undefined",
+            "optional": true
+          },
+          "height": {
+            "type": "number | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "spec": {
+            "type": "TopLevelSpec"
+          },
+          "width": {
+            "type": "number | undefined",
+            "optional": true
+          }
+        }
+      },
+      "Zone": {
+        "kind": "function",
+        "signatures": [
+          "({ id, rect, margin, background, border, padding, className, children }: ZoneProps): ReactElement<unknown, string | JSXElementConstructor<any>>"
+        ]
+      },
+      "ZoneProps": {
+        "kind": "interface",
+        "members": {
+          "background": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "border": {
+            "type": "{ readonly width: number; readonly color: string; readonly style?: 'solid' | 'dashed' | 'dotted' | undefined; } | undefined",
+            "optional": true
+          },
+          "children": {
+            "type": "ReactNode",
+            "optional": true
+          },
+          "className": {
+            "type": "string | undefined",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "margin": {
+            "type": "Edges | undefined",
+            "optional": true
+          },
+          "padding": {
+            "type": "Edges | undefined",
+            "optional": true
+          },
+          "rect": {
+            "type": "ZoneRect"
+          }
+        }
+      },
+      "ZoneRect": {
+        "kind": "type",
+        "members": {
+          "0": {
+            "type": "number"
+          },
+          "1": {
+            "type": "number"
+          },
+          "2": {
+            "type": "number"
+          },
+          "3": {
+            "type": "number"
+          },
+          "[iterator]": {
+            "type": "() => ArrayIterator<number>"
+          },
+          "[unscopables]": {
+            "type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; every?: boolean; some?: boolean; forEach?: boolean; map?: boolean; filter?: boolean; reduce?: boolean; reduceRight?: boolean; find?: boolean; findIndex?: boolean; entries?: boolean; keys?: boolean; values?: boolean; includes?: boolean; flatMap?: boolean; flat?: boolean; at?: boolean; findLast?: boolean; findLastIndex?: boolean; toReversed?: boolean; toSorted?: boolean; toSpliced?: boolean; with?: boolean; [Symbol.iterator]?: boolean; readonly [Symbol.unscopables]?: boolean; }"
+          },
+          "at": {
+            "type": "(index: number) => number | undefined"
+          },
+          "concat": {
+            "type": "{ (...items: ConcatArray<number>[]): number[]; (...items: (number | ConcatArray<number>)[]): number[]; }"
+          },
+          "entries": {
+            "type": "() => ArrayIterator<[number, number]>"
+          },
+          "every": {
+            "type": "{ <S extends number>(predicate: (value: number, index: number, array: readonly number[]) => value is S, thisArg?: any): this is readonly S[]; (predicate: (value: number, index: number, array: readonly number[]) => unknown, thisArg?: any): boolean; }"
+          },
+          "filter": {
+            "type": "{ <S extends number>(predicate: (value: number, index: number, array: readonly number[]) => value is S, thisArg?: any): S[]; (predicate: (value: number, index: number, array: readonly number[]) => unknown, thisArg?: any): number[]; }"
+          },
+          "find": {
+            "type": "{ <S extends number>(predicate: (value: number, index: number, obj: readonly number[]) => value is S, thisArg?: any): S | undefined; (predicate: (value: number, index: number, obj: readonly number[]) => unknown, thisArg?: any): number | undefined; }"
+          },
+          "findIndex": {
+            "type": "(predicate: (value: number, index: number, obj: readonly number[]) => unknown, thisArg?: any) => number"
+          },
+          "findLast": {
+            "type": "{ <S extends number>(predicate: (value: number, index: number, array: readonly number[]) => value is S, thisArg?: any): S | undefined; (predicate: (value: number, index: number, array: readonly number[]) => unknown, thisArg?: any): number | undefined; }"
+          },
+          "findLastIndex": {
+            "type": "(predicate: (value: number, index: number, array: readonly number[]) => unknown, thisArg?: any) => number"
+          },
+          "flat": {
+            "type": "<A, D extends number = 1>(this: A, depth?: D | undefined) => FlatArray<A, D>[]"
+          },
+          "flatMap": {
+            "type": "<U, This = undefined>(callback: (this: This, value: number, index: number, array: number[]) => U | readonly U[], thisArg?: This | undefined) => U[]"
+          },
+          "forEach": {
+            "type": "(callbackfn: (value: number, index: number, array: readonly number[]) => void, thisArg?: any) => void"
+          },
+          "includes": {
+            "type": "(searchElement: number, fromIndex?: number | undefined) => boolean"
+          },
+          "indexOf": {
+            "type": "(searchElement: number, fromIndex?: number | undefined) => number"
+          },
+          "join": {
+            "type": "(separator?: string | undefined) => string"
+          },
+          "keys": {
+            "type": "() => ArrayIterator<number>"
+          },
+          "lastIndexOf": {
+            "type": "(searchElement: number, fromIndex?: number | undefined) => number"
+          },
+          "length": {
+            "type": "4"
+          },
+          "map": {
+            "type": "<U>(callbackfn: (value: number, index: number, array: readonly number[]) => U, thisArg?: any) => U[]"
+          },
+          "reduce": {
+            "type": "{ (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: readonly number[]) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: readonly number[]) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: readonly number[]) => U, initialValue: U): U; }"
+          },
+          "reduceRight": {
+            "type": "{ (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: readonly number[]) => number): number; (callbackfn: (previousValue: number, currentValue: number, currentIndex: number, array: readonly number[]) => number, initialValue: number): number; <U>(callbackfn: (previousValue: U, currentValue: number, currentIndex: number, array: readonly number[]) => U, initialValue: U): U; }"
+          },
+          "slice": {
+            "type": "(start?: number | undefined, end?: number | undefined) => number[]"
+          },
+          "some": {
+            "type": "(predicate: (value: number, index: number, array: readonly number[]) => unknown, thisArg?: any) => boolean"
+          },
+          "toLocaleString": {
+            "type": "{ (): string; (locales: string | string[], options?: (NumberFormatOptions & DateTimeFormatOptions) | undefined): string; }"
+          },
+          "toReversed": {
+            "type": "() => number[]"
+          },
+          "toSorted": {
+            "type": "(compareFn?: ((a: number, b: number) => number) | undefined) => number[]"
+          },
+          "toSpliced": {
+            "type": "{ (start: number, deleteCount: number, ...items: number[]): number[]; (start: number, deleteCount?: number | undefined): number[]; }"
+          },
+          "toString": {
+            "type": "() => string"
+          },
+          "values": {
+            "type": "() => ArrayIterator<number>"
+          },
+          "with": {
+            "type": "(index: number, value: number) => number[]"
+          }
+        }
+      },
+      "average": {
+        "kind": "const",
+        "type": "(of: FieldUse<string, FieldType>) => ReferenceComputation"
+      },
+      "baseStyle": {
+        "kind": "const",
+        "type": "StyleMark"
+      },
+      "colorScale": {
+        "kind": "const",
+        "type": "{ readonly categorical: (use: FieldUse<string, FieldType>, options?: Opts<CategoricalColorScale>) => CategoricalColorScale; readonly sequential: (use: FieldUse<string, FieldType>, options?: Opts<SequentialColorScale>) => SequentialColorScale; readonly diverging: (use: FieldUse<string, FieldType>, options?: Opts<DivergingColorScale>) => DivergingColorScale; }"
+      },
+      "combine": {
+        "kind": "function",
+        "signatures": [
+          "(...fields: Field<string, FieldType>[]): Field<string, 'string'>"
+        ]
+      },
+      "compileChart": {
+        "kind": "function",
+        "signatures": [
+          "(input: ChartInput, logger?: LoggerInterface): CompiledChart"
+        ]
+      },
+      "compileGrammar": {
+        "kind": "function",
+        "signatures": [
+          "(desc: ChartDescription, input: readonly Readonly<Record<string, unknown>>[], options: CompileOptions): CompiledGrammar"
+        ]
+      },
+      "compileToFit": {
+        "kind": "function",
+        "signatures": [
+          "(desc: ChartDescription, rows: readonly Readonly<Record<string, unknown>>[], width: number, height: number): Promise<CompiledGrammar>"
+        ]
+      },
+      "createChartView": {
+        "kind": "function",
+        "signatures": [
+          "(input: ChartInput, options?: CreateViewOptions): Promise<ChartView>"
+        ]
+      },
+      "dashboardHref": {
+        "kind": "function",
+        "signatures": [
+          "(id: string): string"
+        ]
+      },
+      "daxLiteral": {
+        "kind": "const",
+        "type": "{ readonly string: (value: string) => DaxLiteral; readonly number: (value: number) => DaxLiteral; readonly boolean: (value: boolean) => DaxLiteral; readonly date: (value: Date) => DaxLiteral; }"
+      },
+      "defaultFormat": {
+        "kind": "function",
+        "signatures": [
+          "(type: 'string' | 'number' | 'date'): Formatter"
+        ]
+      },
+      "defineFormat": {
+        "kind": "function",
+        "signatures": [
+          "(id: string, format: (value: unknown) => string, unit?: DateUnit | undefined): Formatter"
+        ]
+      },
+      "defineQuery": {
+        "kind": "function",
+        "typeParameters": [
+          "P = void",
+          "F extends Readonly<Record<string, FieldSpec>> = Readonly<Record<string, FieldSpec>>"
+        ],
+        "signatures": [
+          "<P = void, F extends Readonly<Record<string, FieldSpec>> = Readonly<Record<string, FieldSpec>>>(spec: QuerySpec<P, F>): QueryDefinition<P, RowOf<F>, FieldsOf<F>>"
+        ]
+      },
+      "describeChart": {
+        "kind": "function",
+        "signatures": [
+          "(props: Pick<ChartProps, 'id' | 'rows' | 'columns' | 'grain' | 'selectBy' | 'children'>): ChartDescription"
+        ]
+      },
+      "descriptionKey": {
+        "kind": "function",
+        "signatures": [
+          "(desc: ChartDescription): string"
+        ]
+      },
+      "disableProbe": {
+        "kind": "function",
+        "signatures": [
+          "(): void"
+        ]
+      },
+      "dualAxis": {
+        "kind": "function",
+        "signatures": [
+          "(primary: FieldUse<string, FieldType>, secondary: FieldUse<string, FieldType>, options?: { synchronized?: boolean; }): DualAxis"
+        ]
+      },
+      "enableProbe": {
+        "kind": "function",
+        "signatures": [
+          "(): void"
+        ]
+      },
+      "field": {
+        "kind": "function",
+        "typeParameters": [
+          "K extends string",
+          "T extends FieldType"
+        ],
+        "signatures": [
+          "<K extends string, T extends FieldType>(name: K, type: T, options?: FieldOptions): Field<K, T>"
+        ]
+      },
+      "formatWith": {
+        "kind": "function",
+        "signatures": [
+          "(id: string, value: unknown): string"
+        ]
+      },
+      "formats": {
+        "kind": "const",
+        "type": "{ readonly text: Formatter; readonly number: Formatter; readonly integer: Formatter; readonly percent: Formatter; readonly currency: Formatter; readonly currencyCompact: Formatter; readonly date: Formatter; readonly monthYear: Formatter; readonly month: Formatter; }"
+      },
+      "guardExecutor": {
+        "kind": "function",
+        "signatures": [
+          "(executor: QueryExecutor, options?: GuardOptions): GuardedExecutor"
+        ]
+      },
+      "intlDateFormat": {
+        "kind": "function",
+        "signatures": [
+          "(id: string, options: DateTimeFormatOptions, locale?: string): Formatter"
+        ]
+      },
+      "intlNumberFormat": {
+        "kind": "function",
+        "signatures": [
+          "(id: string, options: NumberFormatOptions, locale?: string): Formatter"
+        ]
+      },
+      "isFieldUse": {
+        "kind": "function",
+        "signatures": [
+          "(value: unknown): value is FieldUse<string, FieldType>"
+        ]
+      },
+      "isFormatDefined": {
+        "kind": "function",
+        "signatures": [
+          "(id: string): boolean"
+        ]
+      },
+      "isProbeEnabled": {
+        "kind": "function",
+        "signatures": [
+          "(): boolean"
+        ]
+      },
+      "isTemplate": {
+        "kind": "function",
+        "signatures": [
+          "(value: unknown): value is Template"
+        ]
+      },
+      "isTemplateValue": {
+        "kind": "function",
+        "signatures": [
+          "(p: TemplatePart): p is TemplateValue"
+        ]
+      },
+      "isThrottle": {
+        "kind": "function",
+        "signatures": [
+          "(error: unknown): boolean"
+        ]
+      },
+      "markStage": {
+        "kind": "function",
+        "signatures": [
+          "(kind: 'query' | 'chart', id: string, stage: 'sent' | 'retry' | 'failed' | 'settled' | 'drawn'): void"
+        ]
+      },
+      "matchRows": {
+        "kind": "function",
+        "signatures": [
+          "(rows: readonly Readonly<Record<string, unknown>>[], selection: Selection): number[]"
+        ]
+      },
+      "maximum": {
+        "kind": "const",
+        "type": "(of: FieldUse<string, FieldType>) => ReferenceComputation"
+      },
+      "measureValues": {
+        "kind": "function",
+        "signatures": [
+          "(...measures: Field<string, 'number'>[]): MeasureValues"
+        ]
+      },
+      "memberKey": {
+        "kind": "function",
+        "signatures": [
+          "(value: unknown): string"
+        ]
+      },
+      "membersInData": {
+        "kind": "function",
+        "signatures": [
+          "(rows: readonly Readonly<Record<string, unknown>>[], name: string): Member[]"
+        ]
+      },
+      "minimum": {
+        "kind": "const",
+        "type": "(of: FieldUse<string, FieldType>) => ReferenceComputation"
+      },
+      "orderedMembers": {
+        "kind": "function",
+        "signatures": [
+          "(rows: readonly Readonly<Record<string, unknown>>[], name: string, members: readonly Member[] | undefined): Member[]"
+        ]
+      },
+      "plainText": {
+        "kind": "function",
+        "signatures": [
+          "(value: unknown): string"
+        ]
+      },
+      "referenceValueField": {
+        "kind": "function",
+        "signatures": [
+          "(mark: string, i: number): string"
+        ]
+      },
+      "registerFormatFunction": {
+        "kind": "function",
+        "signatures": [
+          "(): void"
+        ]
+      },
+      "renderLines": {
+        "kind": "function",
+        "signatures": [
+          "(t: Template, row: Readonly<Record<string, unknown>>): TemplateLine[]"
+        ]
+      },
+      "renderTemplate": {
+        "kind": "function",
+        "signatures": [
+          "(t: Template, row: Readonly<Record<string, unknown>>): string"
+        ]
+      },
+      "resolveRuns": {
+        "kind": "function",
+        "signatures": [
+          "(paragraphs: readonly Paragraph[], values: Readonly<Record<string, unknown>>, base?: RunStyle): ProbeTextRun[][]"
+        ]
+      },
+      "resolveScale": {
+        "kind": "function",
+        "signatures": [
+          "(scale: AnyScale, input: readonly Readonly<Record<string, unknown>>[]): ResolvedScale"
+        ]
+      },
+      "shapeScale": {
+        "kind": "const",
+        "type": "{ readonly categorical: (use: FieldUse<string, FieldType>, options?: Opts<ShapeScale>) => ShapeScale; }"
+      },
+      "sizeScale": {
+        "kind": "const",
+        "type": "{ readonly continuous: (use: FieldUse<string, FieldType>, options: Opts<ContinuousSizeScale>) => ContinuousSizeScale; readonly discrete: (use: FieldUse<string, FieldType>, options: Opts<DiscreteSizeScale>) => DiscreteSizeScale; }"
+      },
+      "snapshot": {
+        "kind": "function",
+        "signatures": [
+          "(): ProbeSnapshot"
+        ]
+      },
+      "sum": {
+        "kind": "const",
+        "type": "(of: FieldUse<string, FieldType>) => ReferenceComputation"
+      },
+      "symbolPath": {
+        "kind": "function",
+        "signatures": [
+          "(shape: string): string"
+        ]
+      },
+      "templateFields": {
+        "kind": "function",
+        "signatures": [
+          "(t: Template): Field<string, FieldType>[]"
+        ]
+      },
+      "text": {
+        "kind": "function",
+        "signatures": [
+          "(strings: TemplateStringsArray, ...values: TemplateArg[]): Template"
+        ]
+      },
+      "textStyle": {
+        "kind": "function",
+        "signatures": [
+          "(style: TextStyle): StyleMark"
+        ]
+      },
+      "unpivotedMeasures": {
+        "kind": "function",
+        "signatures": [
+          "(names: Field<string, 'string'>, values: Field<string, 'number'>, members: readonly MeasureMember[]): MeasureValues"
+        ]
+      },
+      "useDashboardRoute": {
+        "kind": "function",
+        "signatures": [
+          "(ids: readonly string[]): string"
+        ]
+      },
+      "useQuery": {
+        "kind": "function",
+        "typeParameters": [
+          "R"
+        ],
+        "signatures": [
+          "<R>(definition: QueryDefinition<void, R, Readonly<Record<string, Field<string, FieldType>>>>): QueryState<R>",
+          "<P, R>(definition: QueryDefinition<P, R, Readonly<Record<string, Field<string, FieldType>>>>, params: P): QueryState<R>"
+        ]
+      },
+      "useZoneId": {
+        "kind": "function",
+        "signatures": [
+          "(): string | null"
+        ]
+      },
+      "useZoneSize": {
+        "kind": "function",
+        "signatures": [
+          "(): { width: number; height: number; } | null"
+        ]
+      },
+      "vlField": {
+        "kind": "function",
+        "signatures": [
+          "(name: string): string"
+        ]
+      },
+      "withFormat": {
+        "kind": "function",
+        "signatures": [
+          "(f: Field<string, FieldType> | FieldUse<string, FieldType>, format: Formatter): TemplateValue"
+        ]
+      }
+    }
+  }
+}

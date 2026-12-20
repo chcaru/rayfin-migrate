@@ -1,0 +1,217 @@
+---
+source: crates/plan/tests/finishing.rs
+expression: text
+---
+==== Across Tables In Calc
+# Across Tables In Calc
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `multipleTables` (PLN0003): the worksheet reads 2 related logical tables (Sales, Staff); rule R2 does not plan it (the column `Both Missing` reads several tables)
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Manager | `'Staff'[Manager]` | string |
+| Zone | `'Sales'[Zone]` | string |
+
+## Calculations
+
+Not model columns unless a column is named: each is to be computed in the query from what it reads.
+
+### Both Missing (calculated, rowLevel)
+
+```
+ISNULL([Manager]) AND ISNULL([Zone])
+```
+
+- Reads: `fld:federated.store/Manager`, `fld:federated.store/Zone`
+
+## Relationships
+
+- `'Sales'[Zone]` = `'Staff'[Zone (Staff)]`
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Both Missing | `[none:Calc_BothMissing:nk]` |
+
+==== Computed Set
+# Computed Set
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `set` (PLN0103): [Big Products] is a set whose definition is not a list of members of one field
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Amount | `'Sales'[Amount]` | real |
+| Product | `'Sales'[Product]` | string |
+
+## Calculations
+
+Not model columns unless a column is named: each is to be computed in the query from what it reads.
+
+### Big Products (set)
+
+- Definition: not read by the tool; take it from the workbook (the field's dialog in Tableau's data pane)
+- Reads: `fld:federated.store/Amount`, `fld:federated.store/Product`
+
+### Cond Flag (calculated, rowLevel)
+
+```
+[Big Products]
+```
+
+- Reads: `fld:federated.store/Big Products`
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Cond Flag | `[none:Calc_CondFlag:nk]` |
+| columns | Amount | `[sum:Amount:qk]` |
+
+==== In Other Value
+# In Other Value
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `inSet` (PLN0214): IN against [Kind Set] with a value other than the set's field
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Amount | `'Sales'[Amount]` | real |
+| Kind | `'Sales'[Kind]` | string |
+| Product | `'Sales'[Product]` | string |
+
+## Calculations
+
+Not model columns unless a column is named: each is to be computed in the query from what it reads.
+
+### Other In (calculated, rowLevel)
+
+```
+[Product] IN [Kind Set]
+```
+
+- Reads: `fld:federated.store/Kind Set`, `fld:federated.store/Product`
+
+### Kind Set (set)
+
+- Members: `{"level":"fld:federated.store/Kind","members":["\"Alpha\"","%null%"],"mode":"exclude"}`
+- Reads: `fld:federated.store/Kind`
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Other In | `[none:Calc_OtherIn:nk]` |
+| columns | Amount | `[sum:Amount:qk]` |
+
+==== Joined Tables
+# Joined Tables
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `multipleTables` (PLN0003): the data source reads 2 physical tables that are not separate logical tables
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Note | `'Head_1'[Note]` | string |
+| Qty | `'Line_1'[Qty]` | real |
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Note | `[none:Note:nk]` |
+| columns | Qty | `[sum:Qty:qk]` |
+
+==== Quoted Member
+# Quoted Member
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `set` (PLN0103): the member "say ""hi""" of [Quoted Set] cannot be read as String
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Amount | `'Sales'[Amount]` | real |
+| Product | `'Sales'[Product]` | string |
+
+## Calculations
+
+Not model columns unless a column is named: each is to be computed in the query from what it reads.
+
+### Quoted Flag (calculated, rowLevel)
+
+```
+NOT [Quoted Set]
+```
+
+- Reads: `fld:federated.store/Quoted Set`
+
+### Quoted Set (set)
+
+- Members: `{"level":"fld:federated.store/Product","members":["\"say \"\"hi\"\"\"","\"Pen\""],"mode":"include"}`
+- Reads: `fld:federated.store/Product`
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Quoted Flag | `[none:Calc_QuotedFlag:nk]` |
+| columns | Amount | `[sum:Amount:qk]` |
+
+==== Set On Shelf
+# Set On Shelf
+
+**Data: complete.** The model holds every column of data this worksheet reads; those no converted worksheet reads are hidden, in the display folder `Finishing`.
+
+The data path planned no query for this worksheet:
+
+- `setMembership` (PLN0103): set membership (in/out) is not planned yet
+
+## Data
+
+| Field | Model column | Type |
+| --- | --- | --- |
+| Amount | `'Sales'[Amount]` | real |
+| Kind | `'Sales'[Kind]` | string |
+
+## Calculations
+
+Not model columns unless a column is named: each is to be computed in the query from what it reads.
+
+### Kind Set (set)
+
+- Members: `{"level":"fld:federated.store/Kind","members":["\"Alpha\"","%null%"],"mode":"exclude"}`
+- Reads: `fld:federated.store/Kind`
+
+## Shelves
+
+| Place | Field | Instance |
+| --- | --- | --- |
+| rows | Kind Set | `[io:Kind Set:nk]` |
+| columns | Amount | `[sum:Amount:qk]` |

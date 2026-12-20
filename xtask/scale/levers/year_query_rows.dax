@@ -1,0 +1,2 @@
+// Group by the year computed in the query per row.
+EVALUATE GROUPBY(ADDCOLUMNS('F', "y", YEAR('F'[sold_on])), [y], "a", SUMX(CURRENTGROUP(), 'F'[amount]))

@@ -1,0 +1,29 @@
+[package]
+name = "rfm-plan"
+description = "Planner: turns the semantic IR into a physical design and per-worksheet query plans, and emits Spark SQL and DAX from them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+jiff = { workspace = true }
+rfm-geo = { workspace = true }
+rfm-ir = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+rfm-calc = { workspace = true }
+rfm-resolve = { workspace = true }
+rfm-tableau = { workspace = true }
+rfm-testkit = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[lints]
+workspace = true

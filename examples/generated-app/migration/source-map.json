@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "workbook": "wb:workbook",
+  "app": "golden-orders",
+  "layers": { "composite": 7, "grammar": 2, "placeholder": 0 },
+  "sheets": [
+    {
+      "sheet": "ws:Totals",
+      "name": "Totals",
+      "component": "Totals",
+      "layer": "composite",
+      "composite": "ValueCard",
+      "grammar": true
+    },
+    {
+      "sheet": "ws:Sales by Region",
+      "name": "Sales by Region",
+      "component": "SalesByRegion",
+      "layer": "composite",
+      "composite": "ScrollingTable",
+      "grammar": true
+    },
+    { "sheet": "ws:Monthly Sales", "name": "Monthly Sales", "component": "MonthlySales", "layer": "grammar" },
+    {
+      "sheet": "ws:Segment Summary",
+      "name": "Segment Summary",
+      "component": "SegmentSummary",
+      "layer": "composite",
+      "composite": "ScrollingTable",
+      "grammar": true
+    },
+    {
+      "sheet": "ws:Sales by Breakdown",
+      "name": "Sales by Breakdown",
+      "component": "SalesByBreakdown",
+      "layer": "composite",
+      "composite": "ScrollingTable",
+      "grammar": true
+    },
+    { "sheet": "ws:Sales Mix", "name": "Sales Mix", "component": "SalesMix", "layer": "grammar" },
+    {
+      "sheet": "ws:Profit Grid",
+      "name": "Profit Grid",
+      "component": "ProfitGrid",
+      "layer": "composite",
+      "composite": "ScrollingTable",
+      "grammar": true
+    },
+    {
+      "sheet": "ws:Segment Shapes",
+      "name": "Segment Shapes",
+      "component": "SegmentShapes",
+      "layer": "composite",
+      "composite": "ScrollingTable",
+      "grammar": true
+    },
+    {
+      "sheet": "ws:Packing Card",
+      "name": "Packing Card",
+      "component": "PackingCard",
+      "layer": "composite",
+      "composite": "ValueCard",
+      "grammar": true
+    }
+  ],
+  "files": [
+    { "path": ".gitignore", "kind": "derived" },
+    { "path": ".prettierrc.json", "kind": "emitted" },
+    { "path": "LICENSE", "kind": "template" },
+    { "path": "README.md", "kind": "emitted" },
+    { "path": "migration/source-map.json", "kind": "emitted" },
+    { "path": "package.json", "kind": "derived" },
+    { "path": "packages/frontend/eslint.config.js", "kind": "derived" },
+    { "path": "packages/frontend/fixture.html", "kind": "emitted" },
+    { "path": "packages/frontend/fixtures/monthly-sales.json", "kind": "data", "nodes": ["ws:Monthly Sales"] },
+    { "path": "packages/frontend/fixtures/packing-card.json", "kind": "data", "nodes": ["ws:Packing Card"] },
+    { "path": "packages/frontend/fixtures/profit-grid.json", "kind": "data", "nodes": ["ws:Profit Grid"] },
+    {
+      "path": "packages/frontend/fixtures/sales-by-breakdown.json",
+      "kind": "data",
+      "nodes": ["ws:Sales by Breakdown"]
+    },
+    { "path": "packages/frontend/fixtures/sales-by-region.json", "kind": "data", "nodes": ["ws:Sales by Region"] },
+    { "path": "packages/frontend/fixtures/sales-mix.json", "kind": "data", "nodes": ["ws:Sales Mix"] },
+    {
+      "path": "packages/frontend/fixtures/scenarios/breakdown-segment/sales-by-breakdown.json",
+      "kind": "data",
+      "nodes": ["ws:Sales by Breakdown"]
+    },
+    { "path": "packages/frontend/fixtures/segment-shapes.json", "kind": "data", "nodes": ["ws:Segment Shapes"] },
+    { "path": "packages/frontend/fixtures/segment-summary.json", "kind": "data", "nodes": ["ws:Segment Summary"] },
+    { "path": "packages/frontend/fixtures/totals.json", "kind": "data", "nodes": ["ws:Totals"] },
+    { "path": "packages/frontend/index.html", "kind": "derived" },
+    { "path": "packages/frontend/package.json", "kind": "derived" },
+    { "path": "packages/frontend/public/app-icon.svg", "kind": "template" },
+    { "path": "packages/frontend/src/App.tsx", "kind": "emitted" },
+    { "path": "packages/frontend/src/ErrorFallback.tsx", "kind": "template" },
+    { "path": "packages/frontend/src/Root.tsx", "kind": "template" },
+    { "path": "packages/frontend/src/Workbook.tsx", "kind": "emitted" },
+    { "path": "packages/frontend/src/__tests__/Details.test.tsx", "kind": "emitted", "nodes": ["db:Details"] },
+    {
+      "path": "packages/frontend/src/__tests__/MonthlySalesTab.test.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Monthly Sales"]
+    },
+    { "path": "packages/frontend/src/__tests__/Overview.test.tsx", "kind": "emitted", "nodes": ["db:Overview"] },
+    {
+      "path": "packages/frontend/src/__tests__/PackingCardTab.test.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Packing Card"]
+    },
+    {
+      "path": "packages/frontend/src/__tests__/ProfitGridTab.test.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Profit Grid"]
+    },
+    { "path": "packages/frontend/src/__tests__/SalesMixTab.test.tsx", "kind": "emitted", "nodes": ["ws:Sales Mix"] },
+    {
+      "path": "packages/frontend/src/__tests__/SegmentShapesTab.test.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Segment Shapes"]
+    },
+    { "path": "packages/frontend/src/__tests__/clock.test.ts", "kind": "emitted", "nodes": ["db:Details"] },
+    {
+      "path": "packages/frontend/src/__tests__/drawing.ts",
+      "kind": "emitted",
+      "nodes": [
+        "db:Overview",
+        "db:Details",
+        "ws:Monthly Sales",
+        "ws:Sales Mix",
+        "ws:Profit Grid",
+        "ws:Segment Shapes",
+        "ws:Packing Card"
+      ]
+    },
+    { "path": "packages/frontend/src/__tests__/setup.ts", "kind": "derived" },
+    { "path": "packages/frontend/src/assets/logo.svg", "kind": "data", "nodes": ["Image/logo.svg"] },
+    { "path": "packages/frontend/src/components/SheetLegend.tsx", "kind": "emitted" },
+    { "path": "packages/frontend/src/components/Unsupported.tsx", "kind": "emitted" },
+    { "path": "packages/frontend/src/components/auth-gate.component.tsx", "kind": "template" },
+    {
+      "path": "packages/frontend/src/dashboards/Details.tsx",
+      "kind": "emitted",
+      "nodes": [
+        "db:Details",
+        "zone:Details/1/2",
+        "zone:Details/3",
+        "zone:Details/4",
+        "zone:Details/7",
+        "zone:Details/8",
+        "zone:Details/5/6",
+        "zone:Details/9",
+        "zone:Details/10"
+      ]
+    },
+    {
+      "path": "packages/frontend/src/dashboards/Overview.tsx",
+      "kind": "emitted",
+      "nodes": [
+        "db:Overview",
+        "zone:Overview/1/2/3/4",
+        "zone:Overview/1/2/3/5",
+        "zone:Overview/1/2/6/7/8",
+        "zone:Overview/1/2/6/7/9",
+        "zone:Overview/1/2/6/10",
+        "zone:Overview/1/2/6/11/12",
+        "zone:Overview/1/2/6/11/13"
+      ]
+    },
+    { "path": "packages/frontend/src/fixture/clock.ts", "kind": "emitted" },
+    { "path": "packages/frontend/src/fixture/executor.ts", "kind": "emitted" },
+    { "path": "packages/frontend/src/fixture/live.ts", "kind": "emitted" },
+    { "path": "packages/frontend/src/fixture/main.tsx", "kind": "emitted" },
+    { "path": "packages/frontend/src/global.css", "kind": "template" },
+    { "path": "packages/frontend/src/hooks/auth.context.ts", "kind": "template" },
+    { "path": "packages/frontend/src/hooks/theme.context.ts", "kind": "template" },
+    { "path": "packages/frontend/src/hooks/use-auth.tsx", "kind": "template" },
+    { "path": "packages/frontend/src/hooks/use-theme.ts", "kind": "template" },
+    { "path": "packages/frontend/src/lib/connectors.ts", "kind": "derived" },
+    { "path": "packages/frontend/src/lib/rayfin-client.ts", "kind": "template" },
+    { "path": "packages/frontend/src/lib/semantic-model.ts", "kind": "derived" },
+    { "path": "packages/frontend/src/main.tsx", "kind": "template" },
+    {
+      "path": "packages/frontend/src/queries/fused-1.ts",
+      "kind": "emitted",
+      "nodes": ["db:Overview", "ws:Monthly Sales", "ws:Sales by Region", "ws:Totals"]
+    },
+    { "path": "packages/frontend/src/queries/monthly-sales.dax", "kind": "emitted", "nodes": ["ws:Monthly Sales"] },
+    { "path": "packages/frontend/src/queries/monthly-sales.ts", "kind": "emitted", "nodes": ["ws:Monthly Sales"] },
+    { "path": "packages/frontend/src/queries/packing-card.dax", "kind": "emitted", "nodes": ["ws:Packing Card"] },
+    { "path": "packages/frontend/src/queries/packing-card.ts", "kind": "emitted", "nodes": ["ws:Packing Card"] },
+    { "path": "packages/frontend/src/queries/profit-grid.dax", "kind": "emitted", "nodes": ["ws:Profit Grid"] },
+    { "path": "packages/frontend/src/queries/profit-grid.ts", "kind": "emitted", "nodes": ["ws:Profit Grid"] },
+    { "path": "packages/frontend/src/queries/request-1.ts", "kind": "emitted", "nodes": ["db:Details"] },
+    { "path": "packages/frontend/src/queries/request-2.ts", "kind": "emitted", "nodes": ["db:Overview"] },
+    { "path": "packages/frontend/src/queries/requests.ts", "kind": "emitted", "nodes": ["db:Details", "db:Overview"] },
+    {
+      "path": "packages/frontend/src/queries/sales-by-breakdown.dax",
+      "kind": "emitted",
+      "nodes": ["ws:Sales by Breakdown"]
+    },
+    {
+      "path": "packages/frontend/src/queries/sales-by-breakdown.ts",
+      "kind": "emitted",
+      "nodes": ["ws:Sales by Breakdown"]
+    },
+    { "path": "packages/frontend/src/queries/sales-by-region.dax", "kind": "emitted", "nodes": ["ws:Sales by Region"] },
+    { "path": "packages/frontend/src/queries/sales-by-region.ts", "kind": "emitted", "nodes": ["ws:Sales by Region"] },
+    { "path": "packages/frontend/src/queries/sales-mix.dax", "kind": "emitted", "nodes": ["ws:Sales Mix"] },
+    { "path": "packages/frontend/src/queries/sales-mix.ts", "kind": "emitted", "nodes": ["ws:Sales Mix"] },
+    { "path": "packages/frontend/src/queries/segment-shapes.dax", "kind": "emitted", "nodes": ["ws:Segment Shapes"] },
+    { "path": "packages/frontend/src/queries/segment-shapes.ts", "kind": "emitted", "nodes": ["ws:Segment Shapes"] },
+    { "path": "packages/frontend/src/queries/segment-summary.dax", "kind": "emitted", "nodes": ["ws:Segment Summary"] },
+    { "path": "packages/frontend/src/queries/segment-summary.ts", "kind": "emitted", "nodes": ["ws:Segment Summary"] },
+    { "path": "packages/frontend/src/queries/totals.dax", "kind": "emitted", "nodes": ["ws:Totals"] },
+    { "path": "packages/frontend/src/queries/totals.ts", "kind": "emitted", "nodes": ["ws:Totals"] },
+    { "path": "packages/frontend/src/services/rayfin-auth.service.ts", "kind": "template" },
+    { "path": "packages/frontend/src/sheets/MonthlySales.tsx", "kind": "emitted", "nodes": ["ws:Monthly Sales"] },
+    { "path": "packages/frontend/src/sheets/PackingCard.tsx", "kind": "emitted", "nodes": ["ws:Packing Card"] },
+    { "path": "packages/frontend/src/sheets/ProfitGrid.tsx", "kind": "emitted", "nodes": ["ws:Profit Grid"] },
+    {
+      "path": "packages/frontend/src/sheets/SalesByBreakdown.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Sales by Breakdown"]
+    },
+    { "path": "packages/frontend/src/sheets/SalesByRegion.tsx", "kind": "emitted", "nodes": ["ws:Sales by Region"] },
+    { "path": "packages/frontend/src/sheets/SalesMix.tsx", "kind": "emitted", "nodes": ["ws:Sales Mix"] },
+    { "path": "packages/frontend/src/sheets/SegmentShapes.tsx", "kind": "emitted", "nodes": ["ws:Segment Shapes"] },
+    { "path": "packages/frontend/src/sheets/SegmentSummary.tsx", "kind": "emitted", "nodes": ["ws:Segment Summary"] },
+    { "path": "packages/frontend/src/sheets/SheetStatus.tsx", "kind": "template" },
+    { "path": "packages/frontend/src/sheets/Totals.tsx", "kind": "emitted", "nodes": ["ws:Totals"] },
+    { "path": "packages/frontend/src/sheets/profit-colors.ts", "kind": "emitted", "nodes": ["ws:Segment Shapes"] },
+    { "path": "packages/frontend/src/sheets/segment-colors.ts", "kind": "emitted", "nodes": ["ws:Monthly Sales"] },
+    { "path": "packages/frontend/src/state/actions.ts", "kind": "emitted", "nodes": ["action:Action1_Region"] },
+    { "path": "packages/frontend/src/state/clock.ts", "kind": "emitted", "nodes": ["clock:TODAY"] },
+    {
+      "path": "packages/frontend/src/state/filters.ts",
+      "kind": "emitted",
+      "nodes": ["action:actfilter:Totals/Action1_Region"]
+    },
+    {
+      "path": "packages/frontend/src/state/parameters.ts",
+      "kind": "emitted",
+      "nodes": ["fld:Parameters/Parameter 1", "fld:Parameters/Parameter 2"]
+    },
+    {
+      "path": "packages/frontend/src/tabs/MonthlySalesTab.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Monthly Sales", "zone:Monthly Sales/2", "zone:Monthly Sales/4"]
+    },
+    {
+      "path": "packages/frontend/src/tabs/PackingCardTab.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Packing Card", "zone:Packing Card/2"]
+    },
+    {
+      "path": "packages/frontend/src/tabs/ProfitGridTab.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Profit Grid", "zone:Profit Grid/2"]
+    },
+    {
+      "path": "packages/frontend/src/tabs/SalesMixTab.tsx",
+      "kind": "emitted",
+      "nodes": ["ws:Sales Mix", "zone:Sales Mix/2"]
+    },
+    {
+      "path": "packages/frontend/src/tabs/SegmentShapesTab.tsx",
+      "kind": "emitted",
+      "nodes": [
+        "ws:Segment Shapes",
+        "zone:Segment Shapes/2",
+        "zone:Segment Shapes/4",
+        "zone:Segment Shapes/5",
+        "zone:Segment Shapes/6"
+      ]
+    },
+    { "path": "packages/frontend/src/theme/fonts.css", "kind": "emitted" },
+    { "path": "packages/frontend/src/theme/fonts/OFL-public-sans.txt", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-300-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-400-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-500-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-600-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-700-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-ext-300-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-ext-400-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-ext-500-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-ext-600-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/theme/fonts/public-sans-latin-ext-700-normal.woff2", "kind": "library" },
+    { "path": "packages/frontend/src/vite-env.d.ts", "kind": "template" },
+    { "path": "packages/frontend/tsconfig.json", "kind": "template" },
+    { "path": "packages/frontend/vite.config.ts", "kind": "template" },
+    { "path": "packages/frontend/vite.fixture.config.ts", "kind": "emitted" },
+    { "path": "packages/frontend/vitest.config.ts", "kind": "template" },
+    { "path": "rayfin/.env.example", "kind": "derived" },
+    { "path": "rayfin/.gitignore", "kind": "template" },
+    { "path": "rayfin/connectors/model/schema.ts", "kind": "derived" },
+    { "path": "rayfin/rayfin.yml", "kind": "derived" },
+    { "path": "rayfin/tsconfig.json", "kind": "template" },
+    { "path": "tsconfig.base.json", "kind": "template" }
+  ],
+  "diagnostics": [
+    {
+      "code": "ASM0103",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Segment Shapes",
+      "message": "the color ramp of `Profit` on layer 0 is the library's default: the workbook sets no ramp, and Tableau's automatic ramp is not known"
+    },
+    {
+      "code": "ASM0111",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Sales by Region",
+      "message": "the dash lengths of reference line 0 are Tableau's at 1 px, not scaled to its width"
+    },
+    {
+      "code": "ASM0113",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "ws:Segment Shapes",
+      "message": "the sizes of `Profit` on layer 0 run over the library's range for shape marks: Tableau's range, which its size slider sets, is not in the workbook"
+    },
+    {
+      "code": "ASM0201",
+      "severity": "warning",
+      "support": "unsupported",
+      "node": "zone:Overview/1/2/6/11/13",
+      "message": "zone 13 (dashboardObject) is drawn as a placeholder: the app does not draw this kind of object yet"
+    },
+    {
+      "code": "ASM0203",
+      "severity": "warning",
+      "support": "approximate",
+      "node": "zone:Monthly Sales/2",
+      "message": "zone 2 is drawn without the style Tableau gives a lone worksheet's title (Tableau Light, weight 300)"
+    },
+    {
+      "code": "ASM0204",
+      "severity": "info",
+      "support": "approximate",
+      "node": "zone:Details/3",
+      "message": "button zone 3 is drawn in the library's style where Tableau uses its own: its caption is centred"
+    },
+    {
+      "code": "ASM0204",
+      "severity": "info",
+      "support": "approximate",
+      "node": "zone:Details/4",
+      "message": "button zone 4 is drawn in the library's style where Tableau uses its own: its caption is centred; its caption is in the library's font size (10 pt); its caption is in the library's text color (#333333)"
+    },
+    {
+      "code": "ASM0205",
+      "severity": "info",
+      "support": "approximate",
+      "node": "ws:Monthly Sales",
+      "message": "the tooltip text of layer 0 takes the library's default for tooltip text for its font size (13 px), its color (#333333), its font (Tableau Book): the workbook leaves it unset and Tableau's style for a run its tooltip template leaves unset is not established"
+    }
+  ]
+}

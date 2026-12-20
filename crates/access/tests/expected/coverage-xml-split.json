@@ -1,0 +1,71 @@
+{
+  "note": "XML coverage of each fixture under the rules of section 5 of the slice A brief, in the contract of the shared coverage type: every element is consumed, ignored or unhandled; generic is a part of consumed; attributes are counted on consumed elements only. Counted by a reference that shares no code with the reader. Counts only.",
+  "synthetic1": {
+    "parts": 36,
+    "elements": {
+      "total": 1255,
+      "consumed": 256,
+      "generic": 5,
+      "ignored": 999,
+      "unhandled": 0
+    },
+    "attributes": {
+      "total": 167,
+      "consumed": 128,
+      "generic": 10,
+      "ignored": 39,
+      "unhandled": 0
+    }
+  },
+  "synthetic2": {
+    "parts": 62,
+    "elements": {
+      "total": 2050,
+      "consumed": 512,
+      "generic": 30,
+      "ignored": 1538,
+      "unhandled": 0
+    },
+    "attributes": {
+      "total": 437,
+      "consumed": 329,
+      "generic": 60,
+      "ignored": 108,
+      "unhandled": 0
+    }
+  },
+  "synthetic3": {
+    "parts": 21,
+    "elements": {
+      "total": 478,
+      "consumed": 148,
+      "generic": 0,
+      "ignored": 330,
+      "unhandled": 0
+    },
+    "attributes": {
+      "total": 97,
+      "consumed": 75,
+      "generic": 0,
+      "ignored": 22,
+      "unhandled": 0
+    }
+  },
+  "synthetic4": {
+    "parts": 35,
+    "elements": {
+      "total": 1051,
+      "consumed": 207,
+      "generic": 2,
+      "ignored": 844,
+      "unhandled": 0
+    },
+    "attributes": {
+      "total": 106,
+      "consumed": 80,
+      "generic": 4,
+      "ignored": 26,
+      "unhandled": 0
+    }
+  }
+}

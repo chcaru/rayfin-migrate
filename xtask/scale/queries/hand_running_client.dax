@@ -1,0 +1,12 @@
+// A running sum (WINDOW) over the grouped result at the client grain, as the planner emits it,
+// counted so that the result is one row whatever the grain.
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS('Scale'[Client], "@rows", COUNTROWS('Scale'), "@m1", SUM('Scale'[Amount]))
+    VAR __calc =
+        ADDCOLUMNS(
+            __result,
+            "@t1", SUMX(WINDOW(1, ABS, 0, REL, __result, ORDERBY('Scale'[Client], ASC)), [@m1])
+        )
+EVALUATE
+    ROW("rows", COUNTROWS(__calc), "last", MAXX(__calc, [@t1]))

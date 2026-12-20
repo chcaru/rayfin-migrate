@@ -1,0 +1,23 @@
+// A run of text (a range filter on a text column between two members), compared as text: the
+// form the planner wrote before the rank column, which the model compares
+// without case whatever the column's collation. Kept to time against the rank form beside it.
+// Client between "Product 00100" and "Product 00900": 801 of 10,000 members.
+DEFINE
+    MEASURE 'Scale'[SUM(Amount)] =
+        SUM('Scale'[Amount])
+    VAR __filter1 =
+        FILTER(ALL('Scale'[Client]), NOT ISBLANK('Scale'[Client]) && 'Scale'[Client] >= "Product 00100" && 'Scale'[Client] <= "Product 00900")
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Scale'[Client],
+            __filter1,
+            "@rows", COUNTROWS('Scale'),
+            "@m1", [SUM(Amount)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Client", 'Scale'[Client],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Client]

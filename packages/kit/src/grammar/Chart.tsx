@@ -1,0 +1,688 @@
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import type { ScenegraphEvent, View } from 'vega';
+import { TABLE_FILL } from '../evidence.js';
+import { isFieldUse, type Field, type ShelfItem } from '../fields.js';
+import { drawWithFonts, fontWarning } from '../fonts.js';
+import { useZoneId, useZoneSize } from '../layout.js';
+import { errorMessage, LAYER_MARK, registerChart, type ChartRegistration } from '../probe.js';
+import { CollectingLogger, createChartView, type Row } from '../render.js';
+import { dropHighlight, noteHighlight } from '../state/probe.js';
+import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph } from '../text.js';
+import { markStage } from '../timing.js';
+import { compileGrammar, DATASET, FOCUS_SIGNAL, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, type CompiledGrammar } from './compile.js';
+import { memberKey, type Member } from './scales.js';
+import { drawAllTooltips, focusTooltip, pointerTooltip, TooltipBox, type TooltipState } from './tooltip.js';
+import { isTotalRow, totalRows, type ChartTotal } from './totals.js';
+import type {
+  AxisDescription,
+  ChartDescription,
+  DividerDescription,
+  HeaderDescription,
+  LayerDescription,
+  ReferenceBandDescription,
+  ReferenceLineDescription,
+} from './types.js';
+import { OrderRowsContext, RowWindowContext, withinBudget, type RowWindow } from './window.js';
+
+/** The field values of one selected mark (or legend entry), by field name. */
+export type SelectionTuple = Readonly<Record<string, Member>>;
+/** A selection: one tuple per selected mark. Empty: nothing selected. */
+export type Selection = readonly SelectionTuple[];
+
+/** A selected mark as the chart drew it, one per tuple of the {@link Selection} it comes with. */
+export interface SelectedMark {
+  /**
+   * The chart's layer that drew it (the index of its `Layer` child); `null` when the chart cannot
+   * say (a mark chosen by the keyboard on a chart whose layers draw the same rows).
+   */
+  readonly layer: number | null;
+  /** Its row's values by field name; for a whole line or area, its tuple's. */
+  readonly values: SelectionTuple;
+}
+
+/** Default size outside a zone when no `width`/`height` is given. */
+export const DEFAULT_CHART_SIZE = { width: 400, height: 300 } as const;
+
+/** A marks card. Renders nothing by itself; {@link Chart} reads it. */
+export function Layer(props: LayerDescription): null {
+  void props;
+  return null;
+}
+
+/** Formatting and range of a continuous axis. Renders nothing by itself. */
+export function Axis(props: AxisDescription): null {
+  void props;
+  return null;
+}
+
+/** Formatting and member order of a discrete field's headers. Renders nothing by itself. */
+export function Header(props: HeaderDescription): null {
+  void props;
+  return null;
+}
+
+/** A reference line on a continuous axis. Renders nothing by itself. */
+export function ReferenceLine(props: ReferenceLineDescription): null {
+  void props;
+  return null;
+}
+
+/** A reference band on a continuous axis. Renders nothing by itself. */
+export function ReferenceBand(props: ReferenceBandDescription): null {
+  void props;
+  return null;
+}
+
+/** Lines between a shelf's header groups. Renders nothing by itself. */
+export function Divider(props: DividerDescription): null {
+  void props;
+  return null;
+}
+
+export interface ChartProps {
+  /** Stable, unique chart id; the probe reports the chart under it. */
+  id: string;
+  /** The query's rows, in the order the query returns them. */
+  data: readonly Row[];
+  /**
+   * The Measure Names titles a control keeps: explicit Measure Names scales list only these,
+   * keeping each member's colour, shape or size. Absent: no mask.
+   */
+  keptMeasureNames?: readonly string[] | undefined;
+  /** Rows shelf: discrete fields first (outer to inner), then continuous fields or dual axes. */
+  rows?: readonly ShelfItem[] | undefined;
+  /** Columns shelf, same rules as rows. */
+  columns?: readonly ShelfItem[] | undefined;
+  /**
+   * The column saying which grain each row is at, when the query returns several grains as one
+   * result; each `Layer` then names the `grain` whose rows it draws.
+   */
+  grain?: Field | undefined;
+  /**
+   * Drawn above the plot, which takes the rest of the height: one line of text, or paragraphs of
+   * styled runs as a {@link TextBlock} takes them, from the same base style.
+   */
+  title?: string | readonly Paragraph[] | undefined;
+  /** Fields a selected mark reports. Default: the dimensions used discretely on shelves, color, size, shape and detail. */
+  selectBy?: readonly Field[] | undefined;
+  /**
+   * The fill behind the table (headers, axes and panes; not the title), a CSS colour: Tableau's
+   * worksheet shading, `transparent` for its "None". Default white. It is part of what the chart
+   * paints, so the probe's marks render keeps it, as Tableau's canvas keeps the sheet's fill.
+   */
+  background?: string | undefined;
+  /** A 1 px line round each pane, a CSS colour, as Tableau's clean theme draws it. Default none. */
+  paneBorder?: string | undefined;
+  /**
+   * Called when the user selects marks (click, Shift/Ctrl/Cmd-click to add, Enter/Space on the
+   * focused mark) or clears the selection, with the marks the tuples come from. A string it returns
+   * refuses the selection: the chart shows it and keeps the selection it had.
+   */
+  onSelect?: ((selection: Selection, marks: readonly SelectedMark[]) => unknown) | undefined;
+  /**
+   * Marks to highlight: matching marks keep their opacity, the others are dimmed. A tuple matches a
+   * mark when every field it names (and the chart has) is equal. Given: controlled; omitted: the
+   * chart highlights its own selection.
+   */
+  selected?: Selection | undefined;
+  /** Marks an action highlights in addition to the chart's own selection. */
+  highlight?: Selection | undefined;
+  /** Size in pixels. Default: the enclosing zone's inner size, else {@link DEFAULT_CHART_SIZE}. */
+  width?: number | undefined;
+  height?: number | undefined;
+  /**
+   * Placed with Tableau's Standard fit: columns of one discrete field over continuous rows take
+   * Tableau's fixed width per column and leave the rest of the zone blank, as Tableau does on a
+   * worksheet's own tab with no fit chosen. Default: the chart fills its zone.
+   */
+  standard?: boolean | undefined;
+  /**
+   * Grand totals drawn after the chart's rows, each from its own query's rows, under a header of
+   * its label: a row of totals below the table, a column of totals to its right.
+   */
+  totals?: readonly ChartTotal[] | undefined;
+  className?: string | undefined;
+  /** `Layer`, `Axis`, `Header`, `ReferenceLine`, `ReferenceBand` and `Divider` elements, in any order (fragments allowed). */
+  children?: ReactNode;
+}
+
+/** Reads the descriptor children into a chart description. */
+export function describeChart(props: Pick<ChartProps, 'id' | 'rows' | 'columns' | 'grain' | 'selectBy' | 'background' | 'paneBorder' | 'children'>): ChartDescription {
+  return describeChartWithKeptMeasureNames(props, undefined);
+}
+
+/** Reads the descriptor used by the chart and its scrolling table. */
+export function describeChartWithKeptMeasureNames(
+  props: Parameters<typeof describeChart>[0],
+  keptMeasureNames: readonly string[] | undefined,
+): ChartDescription {
+  const layers: LayerDescription[] = [];
+  const axes: AxisDescription[] = [];
+  const headers: HeaderDescription[] = [];
+  const referenceLines: ReferenceLineDescription[] = [];
+  const referenceBands: ReferenceBandDescription[] = [];
+  const dividers: DividerDescription[] = [];
+  const visit = (node: ReactNode): void => {
+    for (const child of Children.toArray(node)) {
+      if (!isValidElement(child)) continue;
+      if (child.type === Fragment) visit((child.props as { children?: ReactNode }).children);
+      else if (child.type === Layer) layers.push(child.props as LayerDescription);
+      else if (child.type === Axis) axes.push(child.props as AxisDescription);
+      else if (child.type === Header) headers.push(child.props as HeaderDescription);
+      else if (child.type === ReferenceLine) referenceLines.push(child.props as ReferenceLineDescription);
+      else if (child.type === ReferenceBand) referenceBands.push(child.props as ReferenceBandDescription);
+      else if (child.type === Divider) dividers.push(child.props as DividerDescription);
+      else throw new Error(`chart ${props.id}: unexpected child; use Layer, Axis, Header, ReferenceLine, ReferenceBand or Divider`);
+    }
+  };
+  visit(props.children);
+  return {
+    id: props.id,
+    rows: props.rows,
+    columns: props.columns,
+    ...(keptMeasureNames === undefined ? {} : { keptMeasureNames }),
+    layers,
+    axes,
+    headers,
+    referenceLines,
+    referenceBands,
+    dividers,
+    selectBy: props.selectBy,
+    grain: props.grain,
+    background: props.background,
+    paneBorder: props.paneBorder,
+  };
+}
+
+/** Row indexes matched by a selection; fields the rows do not have are ignored. */
+export function matchRows(rows: readonly Row[], selection: Selection): number[] {
+  if (selection.length === 0) return [];
+  const present = new Set<string>();
+  for (const r of rows) for (const k of Object.keys(r)) present.add(k);
+  const tests = selection
+    .map((t) => Object.entries(t).filter(([k]) => present.has(k)).map(([k, v]) => [k, memberKey(v)] as const))
+    .filter((t) => t.length > 0);
+  if (tests.length === 0) return [];
+  const out: number[] = [];
+  rows.forEach((r, i) => {
+    if (r[PLACEHOLDER_FIELD] === true || isTotalRow(r)) return;
+    if (tests.some((t) => t.every(([k, v]) => memberKey(r[k]) === v))) out.push(i);
+  });
+  return out;
+}
+
+// SELECT_TEST in compile.ts dims all marks when the signal is non-empty but matches no row.
+const DIM_ALL = [-1];
+
+/** The rows an action highlights, or DIM_ALL when its fields are present but nothing matches. */
+export function highlightRows(rows: readonly Row[], highlight: Selection | undefined): number[] {
+  if (highlight === undefined || highlight.length === 0) return [];
+  const present = new Set<string>();
+  for (const r of rows) {
+    if (r[PLACEHOLDER_FIELD] !== true && !isTotalRow(r)) for (const k of Object.keys(r)) present.add(k);
+  }
+  const tests = highlight
+    .map((t) => Object.entries(t).filter(([k]) => present.has(k)).map(([k, v]) => [k, memberKey(v)] as const))
+    .filter((t) => t.length > 0);
+  if (tests.length === 0) return [];
+  const out: number[] = [];
+  rows.forEach((r, i) => {
+    if (r[PLACEHOLDER_FIELD] === true || isTotalRow(r)) return;
+    if (tests.some((t) => t.every(([k, v]) => memberKey(r[k]) === v))) out.push(i);
+  });
+  return out.length === 0 ? DIM_ALL : out;
+}
+
+function sameTuple(a: SelectionTuple, b: SelectionTuple): boolean {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => memberKey(a[k]) === memberKey(b[k]));
+}
+
+/** A stable string identifying a description by content (see the use in {@link Chart}). */
+export function descriptionKey(desc: ChartDescription): string {
+  return JSON.stringify(desc, (_key, value: unknown) => {
+    const mv = (value as { measureValues?: { measures: readonly { name: string; title: string }[] } } | null)?.measureValues;
+    if (mv && typeof value === 'object') return { ...value, measures: mv.measures.map((m) => [m.name, m.title]) };
+    return value;
+  });
+}
+
+/**
+ * Total drawn size of a rendered view, padding included. The root group's bounds, not the `width`
+ * and `height` signals: those are 0 or one cell's size for facet and concat layouts.
+ */
+function measure(view: View): { width: number; height: number } {
+  const p = view.padding() as { left?: number; right?: number; top?: number; bottom?: number };
+  const b = (view.scenegraph() as unknown as { root: { bounds: { x1: number; x2: number; y1: number; y2: number } } }).root.bounds;
+  return { width: Math.ceil(b.x2 - b.x1) + (p.left ?? 0) + (p.right ?? 0), height: Math.ceil(b.y2 - b.y1) + (p.top ?? 0) + (p.bottom ?? 0) };
+}
+
+const FIT_PASSES = 3;
+
+/**
+ * Compiles, then for composite layouts (facets, several panes) renders headless, measures, and
+ * compiles again with the pane cells resized so the whole fills the target size, up to three times
+ * until it fits. Deterministic: the same inputs give the same passes and the same spec.
+ */
+export async function compileToFit(
+  desc: ChartDescription,
+  rows: readonly Row[],
+  width: number,
+  height: number,
+  standard = false,
+  orderRows: readonly Row[] = rows,
+  totals: readonly Row[] = [],
+): Promise<CompiledGrammar> {
+  let compiled = compileGrammar(desc, rows, { width, height, standard, orderRows, totals });
+  for (let pass = 0; pass < FIT_PASSES; pass++) {
+    const cell = compiled.layout.cell;
+    if (!compiled.layout.composite || !cell) return compiled;
+    const probe = await createChartView({ spec: compiled.spec, data: compiled.data });
+    const size = measure(probe.view);
+    probe.view.finalize();
+    const dw = width - size.width;
+    const dh = height - size.height;
+    // Fits, and within one pixel per cell of filling the target: done.
+    if (dw >= 0 && dh >= 0 && dw < compiled.layout.columns && dh < compiled.layout.rows) return compiled;
+    const next = {
+      width: Math.max(20, Math.floor(cell.width + dw / compiled.layout.columns)),
+      height: Math.max(20, Math.floor(cell.height + dh / compiled.layout.rows)),
+    };
+    if (next.width === cell.width && next.height === cell.height) return compiled;
+    compiled = compileGrammar(desc, rows, { width, height, cell: next, standard, orderRows, totals });
+  }
+  return compiled;
+}
+
+/**
+ * A chart in the grammar: shelves on the chart, one {@link Layer} per marks card, and formatting
+ * children. Compiles to a Vega-Lite spec rendered with the CSP-safe interpreter. A compile or render
+ * error is reported to the probe and shown as an empty container with `data-rfm-error`; it is never thrown.
+ */
+export function Chart(props: ChartProps): ReactElement {
+  const { id, data, onSelect, selected, highlight, className, standard = false } = props;
+  const zone = useZoneId();
+  const zoneSize = useZoneSize();
+  const width = props.width ?? zoneSize?.width ?? DEFAULT_CHART_SIZE.width;
+  const height = props.height ?? zoneSize?.height ?? DEFAULT_CHART_SIZE.height;
+  const ref = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<View | null>(null);
+  const liveId = useId();
+  const tooltipId = useId();
+  const [pointerTip, setPointerTip] = useState<TooltipState | null>(null);
+  const [focusTip, setFocusTip] = useState<TooltipState | null>(null);
+
+  const title = typeof props.title === 'string' ? [{ runs: [{ text: props.title }] }] : props.title;
+  const titleKey = JSON.stringify(title ?? null);
+  const titleRuns = useMemo(() => (title ? resolveRuns(title, {}, TEXT_DEFAULTS.worksheetTitle) : null), [titleKey]);
+  const titleContent = useRef<ReturnType<typeof textContent> | null>(null);
+  titleContent.current = titleRuns ? textContent(titleRuns) : null;
+  const titleRef = useRef<HTMLDivElement>(null);
+  // The plot is drawn once the title's height is known.
+  const [titleHeight, setTitleHeight] = useState<number | null>(() => (title ? null : 0));
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) {
+      setTitleHeight(0);
+      return undefined;
+    }
+    const read = (): void => setTitleHeight(Math.ceil(el.getBoundingClientRect().height));
+    read();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [titleKey]);
+  const plotHeight = titleHeight === null ? null : Math.max(0, height - titleHeight);
+
+  let description: ChartDescription | null = null;
+  let describeError: string | null = null;
+  try {
+    description = describeChartWithKeptMeasureNames(props, props.keptMeasureNames);
+  } catch (e) {
+    describeError = errorMessage(e);
+  }
+  // The description holds formatter objects and field references; its JSON (formatter ids and the
+  // folded measures of Measure Values fields included) identifies it.
+  const descKey = description ? descriptionKey(description) : '';
+  const descRef = useRef(description);
+  descRef.current = description;
+
+  // A scrolling table passes only the rows in view; any other chart draws what the mark budget allows.
+  const scrolling = useContext(RowWindowContext);
+  const bounded = useMemo(
+    () => (scrolling || !description ? { rows: data, window: scrolling } : withinBudget(data, description)),
+    // descKey stands for the description, as in the render effect below.
+    [data, descKey, scrolling],
+  );
+  // A computed member order is taken from all the rows, so that the part drawn is ordered as the whole is.
+  const orderRows = useContext(OrderRowsContext) ?? data;
+  // The totals are compared by content: an app passes new arrays on each render.
+  const totalsKey = JSON.stringify(props.totals ?? [], (_key, value: unknown) => (isFieldUse(value) ? value.field.name : value));
+  const totalsRef = useRef(props.totals);
+  totalsRef.current = props.totals;
+  const drawnTotals = useMemo(() => {
+    const rowsShelf = (descRef.current?.rows ?? []).flatMap((item) => (isFieldUse(item) && item.kind === 'discrete' ? [item.field.name] : []));
+    return totalRows(totalsRef.current ?? [], bounded.rows, bounded.window, rowsShelf);
+    // descKey stands for the shelves, totalsKey for the totals.
+  }, [totalsKey, bounded, descKey]);
+  const windowRef = useRef<RowWindow | null>(bounded.window);
+  windowRef.current = bounded.window;
+
+  const [compiled, setCompiled] = useState<CompiledGrammar | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [rendered, setRendered] = useState(0);
+  const [internal, setInternal] = useState<Selection>([]);
+  const [focus, setFocus] = useState(-1);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const current = selected ?? internal;
+  const compiledRef = useRef<CompiledGrammar | null>(null);
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  // The marks of the last selection committed, by tuple.
+  const marksRef = useRef<readonly { readonly tuple: SelectionTuple; readonly mark: SelectedMark }[]>([]);
+  const marksOf = (selection: Selection): SelectedMark[] =>
+    selection.map((t) => marksRef.current.find((m) => sameTuple(m.tuple, t))?.mark ?? { layer: null, values: t });
+
+  const commit = useCallback(
+    (next: Selection, marks: readonly SelectedMark[]) => {
+      const answer = onSelect?.(next, marks);
+      if (typeof answer === 'string') {
+        setRefusal(answer);
+        return;
+      }
+      setRefusal(null);
+      marksRef.current = next.map((tuple, i) => ({ tuple, mark: marks[i] ?? { layer: null, values: tuple } }));
+      if (selected === undefined) setInternal(next);
+    },
+    [selected, onSelect],
+  );
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(() => {
+    const el = ref.current;
+    const desc = descRef.current;
+    if (!el || plotHeight === null) return undefined;
+    let latest: CompiledGrammar | null = null;
+    let view: View | null = null;
+    const register = (): ChartRegistration =>
+      registerChart(id, () => ref.current, {
+        zone,
+        grammar: () => latest?.structure ?? null,
+        title: () => titleContent.current,
+        window: () => windowRef.current,
+        tooltips: (into) => (latest && view ? drawAllTooltips(latest, view, into) : { rows: 0, dispose: () => {}, empty: 'notDrawn' }),
+      });
+    let registration = register();
+    let log = new CollectingLogger();
+    let disposed = false;
+    if (!desc) {
+      registration.failed(new Error(describeError ?? 'invalid chart'), log);
+      markStage('chart', id, 'drawn');
+      setError(describeError);
+      return () => registration.dispose();
+    }
+    const draw = async (missingFonts: readonly string[]): Promise<void> => {
+      if (missingFonts.length > 0) log.warnings.push(fontWarning(missingFonts));
+      const c = await compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals);
+      latest = c;
+      log.warnings.push(...c.warnings);
+      if (disposed) return;
+      const chart = await createChartView({ spec: c.spec, data: c.data }, { container: el, logger: log });
+      if (disposed) {
+        chart.view.finalize();
+        return;
+      }
+      view = chart.view;
+      viewRef.current = view;
+      compiledRef.current = c;
+      view.addEventListener('click', (event: ScenegraphEvent, item: unknown) => onMarkClick(event, item));
+      view.tooltip((_handler: unknown, event: MouseEvent, item: unknown, value: unknown) =>
+        setPointerTip(value === null || value === undefined ? null : pointerTooltip(c, event, item)),
+      );
+      setCompiled(c);
+      setError(null);
+      setRendered((n) => n + 1);
+      registration.rendered(chart.view, chart.compiled.scaleNames, log);
+      markStage('chart', id, 'drawn');
+    };
+    // Laid out again with fonts that arrived late: the first layout leaves the probe at once.
+    const redrawing = (): void => {
+      registration.dispose();
+      registration = register();
+      log = new CollectingLogger();
+      view?.finalize();
+      view = null;
+      viewRef.current = null;
+      el.replaceChildren();
+    };
+    drawWithFonts(draw, redrawing, () => !disposed).catch((e: unknown) => {
+      if (disposed) return;
+      registration.failed(e, log);
+      markStage('chart', id, 'drawn');
+      setError(errorMessage(e));
+    });
+    return () => {
+      disposed = true;
+      view?.finalize();
+      dropHighlight(id);
+      setPointerTip(null);
+      viewRef.current = null;
+      compiledRef.current = null;
+      registration.dispose();
+      el.replaceChildren();
+    };
+    // descKey stands for the description (compared by content, not identity); describeError derives from it.
+  }, [id, zone, descKey, bounded, drawnTotals, orderRows, width, plotHeight, standard]);
+
+  const onMarkClick = (event: ScenegraphEvent, item: unknown): void => {
+    const c = compiledRef.current;
+    if (!c) return;
+    const mouse = event as MouseEvent;
+    const additive = mouse.shiftKey || mouse.ctrlKey || mouse.metaKey;
+    const datum = (item as { datum?: Record<string, unknown> } | null)?.datum;
+    const markType = (item as { mark?: { marktype?: string } } | null)?.mark?.marktype;
+    const markName = (item as { mark?: { name?: string } } | null)?.mark?.name;
+    const index = typeof datum?.[ROW_FIELD] === 'number' ? datum[ROW_FIELD] : -1;
+    if (index < 0) {
+      if (!additive && currentRef.current.length > 0) commitRef.current([], []);
+      return;
+    }
+    const drawn = typeof markName === 'string' ? LAYER_NAME.exec(markName) : null;
+    select(index, additive, markType === 'line' || markType === 'area', drawn ? Number(drawn[1]) : undefined);
+  };
+
+  const select = (index: number, additive: boolean, series: boolean, layer?: number): void => {
+    const c = compiledRef.current;
+    const row = c?.data[DATASET][index];
+    if (!c || !row || row[PLACEHOLDER_FIELD] === true || isTotalRow(row)) return;
+    const drop = series ? new Set(c.selection.positionFields) : new Set<string>();
+    const tuple: Record<string, Member> = {};
+    for (const f of c.selection.fields) if (!drop.has(f)) tuple[f] = (row[f] ?? null) as Member;
+    const mark: SelectedMark = { layer: layer ?? layerOfRow(descRef.current, row), values: series ? tuple : rowValues(row) };
+    const prev = currentRef.current;
+    if (!additive) {
+      if (prev.length === 1 && prev[0] && sameTuple(prev[0], tuple)) commitRef.current([], []);
+      else commitRef.current([tuple], [mark]);
+      return;
+    }
+    const without = prev.filter((t) => !sameTuple(t, tuple));
+    if (without.length < prev.length) commitRef.current(without, marksOf(without));
+    else commitRef.current([...prev, tuple], [...marksOf(prev), mark]);
+  };
+
+  // Highlight: the rows matched by the selection or by a highlight action, in the view's signal.
+  const highlightKey = JSON.stringify([current, highlight].map((s) => s?.map((t) => Object.entries(t).map(([k, v]) => [k, memberKey(v)]))));
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !compiled) return;
+    const rows = compiled.data[DATASET];
+    const selectedRows = [...new Set([...matchRows(rows, current), ...highlightRows(rows, highlight)])].sort((a, b) => a - b);
+    view.signal(SELECTED_SIGNAL, selectedRows);
+    noteHighlight(id, selectedRows.length > 0, selectedRows.flatMap((index) => {
+      const row = rows[index];
+      return row && row[PLACEHOLDER_FIELD] !== true ? [rowValues(row)] : [];
+    }));
+    view.signal(FOCUS_SIGNAL, focus);
+    void view.runAsync();
+    // `current` and `highlight` are compared by highlightKey.
+  }, [compiled, rendered, highlightKey, focus]);
+
+  // The focused mark shows its tooltip, as hovering it would.
+  useEffect(() => {
+    const view = viewRef.current;
+    const svg = ref.current;
+    setFocusTip(view && svg && compiled && focus >= 0 ? focusTooltip(compiled, view, svg, focus) : null);
+  }, [compiled, rendered, focus]);
+  const tooltip = pointerTip ?? focusTip;
+
+  const focusable = useMemo(
+    () => (compiled ? compiled.data[DATASET].flatMap((r, i) => (r[PLACEHOLDER_FIELD] === true || isTotalRow(r) ? [] : [i])) : []),
+    [compiled],
+  );
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (focusable.length === 0) return;
+    const at = focusable.indexOf(focus);
+    let next: number;
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        next = focusable[at < 0 ? 0 : Math.min(at + 1, focusable.length - 1)] ?? -1;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        next = focusable[at < 0 ? 0 : Math.max(at - 1, 0)] ?? -1;
+        break;
+      case 'Home':
+        next = focusable[0] ?? -1;
+        break;
+      case 'End':
+        next = focusable.at(-1) ?? -1;
+        break;
+      case 'Enter':
+      case ' ':
+        if (focus >= 0) select(focus, e.shiftKey || e.ctrlKey || e.metaKey, false);
+        e.preventDefault();
+        return;
+      case 'Escape':
+        if (currentRef.current.length > 0) commit([], []);
+        setPointerTip(null);
+        setFocusTip(null);
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+    setFocus(next);
+  };
+
+  const announcement = compiled && focus >= 0 ? describeRow(compiled, focus) : '';
+  const failure = describeError ?? error;
+  return (
+    <div
+      className={className}
+      data-rfm-chart={id}
+      style={{ position: 'relative', width, height }}
+      tabIndex={0}
+      role="group"
+      aria-roledescription="chart"
+      aria-label={titleContent.current?.text.replace(/\s+/g, ' ').trim() || id}
+      aria-describedby={liveId}
+      onKeyDown={onKeyDown}
+      onBlur={() => setFocus(-1)}
+      {...(failure ? { 'data-rfm-error': failure } : {})}
+    >
+      {title && titleRuns ? <TitleView paragraphs={title} resolved={titleRuns} innerRef={titleRef} /> : null}
+      <div ref={ref} {...(props.background !== undefined ? { [TABLE_FILL]: '' } : {})} />
+      {bounded.window?.by === 'rows' ? <BudgetNote window={bounded.window} /> : null}
+      {refusal === null ? null : (
+        <div role="status" data-rfm-refusal={refusal} style={REFUSAL_NOTE}>
+          {refusal}
+        </div>
+      )}
+      <div id={liveId} aria-live="polite" style={VISUALLY_HIDDEN}>
+        {announcement}
+      </div>
+      {tooltip ? <TooltipBox id={tooltipId} tooltip={tooltip} /> : null}
+    </div>
+  );
+}
+
+const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
+
+/** The chart's statement that it draws only its first rows: Tableau draws them all. */
+function BudgetNote({ window }: { window: RowWindow }): ReactElement {
+  const statement = `Draws the first ${window.shown.toLocaleString('en-US')} of ${window.total.toLocaleString('en-US')} rows`;
+  return (
+    <div data-rfm-omission={statement} style={BUDGET_NOTE}>
+      {statement}
+    </div>
+  );
+}
+
+const BUDGET_NOTE = {
+  position: 'absolute',
+  right: 4,
+  bottom: 4,
+  padding: '1px 4px',
+  background: 'rgba(255, 255, 255, 0.85)',
+  color: '#555555',
+  font: '11px Arial, sans-serif',
+  pointerEvents: 'none',
+} as const;
+
+/** A refused selection's statement, over the top of the chart. */
+const REFUSAL_NOTE = { ...BUDGET_NOTE, bottom: undefined, top: 4, color: '#a33a00' } as const;
+
+/** `rfm_layer_<i>_…`: the name of a mark layer `i` drew. */
+const LAYER_NAME = new RegExp(`^${LAYER_MARK}(\\d+)_`);
+
+/** A row's values, without the chart's own columns. */
+function rowValues(row: Row): SelectionTuple {
+  const out: Record<string, Member> = {};
+  for (const [k, v] of Object.entries(row)) if (!k.startsWith('__rfm_')) out[k] = (v ?? null) as Member;
+  return out;
+}
+
+/** The layer that draws a row: the one of its grain, or the chart's only layer; `null` otherwise. */
+function layerOfRow(desc: ChartDescription | null, row: Row): number | null {
+  if (!desc) return null;
+  const grain = desc.grain;
+  if (grain) {
+    const at = desc.layers.flatMap((l, i) => (l.grain === row[grain.name] ? [i] : []));
+    return at.length === 1 ? (at[0] ?? null) : null;
+  }
+  return desc.layers.length === 1 ? 0 : null;
+}
+
+/** The text read out for a focused mark: its first tooltip, else its selection fields. */
+function describeRow(c: CompiledGrammar, index: number): string {
+  const row = c.data[DATASET][index];
+  if (!row) return '';
+  for (const [k, v] of Object.entries(row)) if (k.startsWith('__rfm_tooltip_') && typeof v === 'string' && v !== '') return v.replaceAll('\n', ', ').replaceAll('\t', ' ');
+  return c.selection.fields.map((f) => `${f}: ${memberKey(row[f])}`).join(', ');
+}

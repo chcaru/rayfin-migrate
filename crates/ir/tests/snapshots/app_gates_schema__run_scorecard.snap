@@ -1,0 +1,2811 @@
+---
+source: crates/ir/tests/app_gates_schema.rs
+expression: "json_schema::<RunScorecard>()"
+---
+{
+  "$defs": {
+    "Acceptance": {
+      "description": "Who accepted a failed check as a deviation, and why.",
+      "properties": {
+        "acceptedBy": {
+          "description": "The person who accepted it.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the failure is accepted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "acceptedBy"
+      ],
+      "type": "object"
+    },
+    "AcceptedDeviations": {
+      "description": "The accepted deviations of the app, as read from the fleet: the file people write and the\ntool only reads.",
+      "properties": {
+        "commit": {
+          "description": "The commit of that branch, when the branch exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entries": {
+          "description": "Entries in the file (none when it is absent).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error": {
+          "description": "Why the file could not be read; the run fails then.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "The file, relative to the fleet's root.",
+          "type": "string"
+        },
+        "invalid": {
+          "description": "Entries that are not valid (a gate that cannot be accepted, no reason, no name). They\naccept nothing.",
+          "items": {
+            "$ref": "#/$defs/InvalidDeviation"
+          },
+          "type": "array"
+        },
+        "matched": {
+          "description": "Failed checks the file accepted.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "The branch it was read from: `<remote>/main` as the remote reported it when the fleet has\na remote, else the local `main`; never the working tree.",
+          "type": "string"
+        },
+        "stale": {
+          "description": "Entries whose check this run made and passed: no longer needed. They accept nothing, and\nthe run fails until a person removes them.",
+          "items": {
+            "$ref": "#/$defs/DeviationEntry"
+          },
+          "type": "array"
+        },
+        "unused": {
+          "description": "Entries that match no failed check of this run, whose check this run did not make or\ncannot tell passed (not run, not evaluable, or the subject failed other checks). They\naccept nothing; the run does not fail on them.",
+          "items": {
+            "$ref": "#/$defs/DeviationEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "source",
+        "entries",
+        "matched"
+      ],
+      "type": "object"
+    },
+    "AppSummary": {
+      "description": "The generated app.",
+      "properties": {
+        "lakehouse": {
+          "description": "The lakehouse the model reads, by name.",
+          "type": "string"
+        },
+        "layers": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Sheets per library layer (`grammar`, `composite`, `placeholder`).",
+          "type": "object"
+        },
+        "model": {
+          "description": "The semantic model the app queries, by name.",
+          "type": "string"
+        },
+        "package": {
+          "description": "The npm package and directory name of the app.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The app's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "package",
+        "model",
+        "lakehouse",
+        "layers"
+      ],
+      "type": "object"
+    },
+    "AppWorksheet": {
+      "description": "One of the app's worksheets.",
+      "properties": {
+        "name": {
+          "description": "The worksheet's name.",
+          "type": "string"
+        },
+        "reach": {
+          "description": "Every way a viewer reaches it, sorted.",
+          "items": {
+            "$ref": "#/$defs/Reach"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "reach"
+      ],
+      "type": "object"
+    },
+    "CarriedStep": {
+      "description": "Where a step's result was carried from: an earlier run in which the step settled with the\nsame key, that is, on the same generated app, kit, packages, evaluator and inputs, and whose\ninstalled dependencies were the same.",
+      "properties": {
+        "deps": {
+          "description": "The key of the installed dependencies in both runs (a SHA-256).",
+          "type": "string"
+        },
+        "from": {
+          "description": "The earlier run's output directory, with local paths scrubbed.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The step's key in both runs (a SHA-256).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "key",
+        "deps"
+      ],
+      "type": "object"
+    },
+    "CheckScope": {
+      "description": "Which apps a landing's checks covered.",
+      "oneOf": [
+        {
+          "description": "The landed app only: nothing shared changed.",
+          "properties": {
+            "app": {
+              "description": "The app's slug.",
+              "type": "string"
+            },
+            "scope": {
+              "const": "app",
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "app"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Every app in the fleet.",
+          "properties": {
+            "reason": {
+              "description": "Why: what shared changed.",
+              "type": "string"
+            },
+            "scope": {
+              "const": "all",
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "reason"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ConflictKind": {
+      "description": "The kind of a merge conflict.",
+      "oneOf": [
+        {
+          "const": "content",
+          "description": "Both changed the same lines; the file holds conflict markers.",
+          "type": "string"
+        },
+        {
+          "const": "binary",
+          "description": "Both changed a file that is not text; the file holds the version on `main`.",
+          "type": "string"
+        },
+        {
+          "const": "addAdd",
+          "description": "A file the tool generates for the first time was also added by hand, differently; the file\nholds conflict markers.",
+          "type": "string"
+        },
+        {
+          "const": "modifyDelete",
+          "description": "The tool no longer generates a file that was edited by hand; the file holds the hand-edited\nversion between conflict markers.",
+          "type": "string"
+        },
+        {
+          "const": "deleteModify",
+          "description": "A file deleted by hand was changed by the tool; the file holds the tool's version between\nconflict markers.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Any other conflict git reports (renames, a file against a directory).",
+          "type": "string"
+        }
+      ]
+    },
+    "Coverage": {
+      "description": "What a gate on a rendered app checked and what it could not, counted by kind.",
+      "properties": {
+        "issues": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Issues found, by kind: G4b's zone issues (`rectangle`, `headers`, …) and G4a's\ndisagreements (`channelField`, …).",
+          "type": "object"
+        },
+        "notEvaluable": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Checks not made, by reason (`dataNotCaptured`, `notAChart`, …): G4a's worksheets and\nlayers' data, G4b's dashboards and zone checks, the live-data check's queries and fields.",
+          "type": "object"
+        },
+        "scenarios": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tally"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G3: scenarios that pass over scenarios driven on a dashboard (each scenario once per\ndashboard it is on); the scenarios left at the saved state are in `not_evaluable`."
+        },
+        "states": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tally"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The modules gate: states in which the app's module answers as the plan's over states\nchecked, every filter and parameter state the planner checks included."
+        },
+        "uncheckedZones": {
+          "description": "G4b: zones with no issue but a check that could not be made; they do not pass.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CpuLoad": {
+      "description": "How busy the machine's processors were over a period, in percent of all of them, sampled\nonce a second.",
+      "properties": {
+        "max": {
+          "description": "The highest sample.",
+          "format": "double",
+          "type": "number"
+        },
+        "mean": {
+          "description": "The mean of the samples.",
+          "format": "double",
+          "type": "number"
+        },
+        "samples": {
+          "description": "How many samples were taken.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mean",
+        "max",
+        "samples"
+      ],
+      "type": "object"
+    },
+    "DashboardScore": {
+      "description": "One dashboard.",
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard name.",
+          "type": "string"
+        },
+        "g4bFixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4b in fixture mode."
+        },
+        "g4bLive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4b in live mode."
+        },
+        "g4cFixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4c (rendered fidelity against Tableau's rendered view) in fixture mode."
+        },
+        "g4cLive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4c in live mode."
+        },
+        "headerIssues": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "G4b's header issues (fields, order, visibility, bands or spans of a chart's headers), by\ndata mode; absent when none.",
+          "type": "object"
+        },
+        "placeholders": {
+          "description": "Labels of zones drawn as placeholders.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "uncheckedZones": {
+          "additionalProperties": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "G4b's zones with a check that could not be made, by data mode; absent when none.",
+          "type": "object"
+        },
+        "zones": {
+          "description": "The zones the app draws.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dashboard",
+        "zones"
+      ],
+      "type": "object"
+    },
+    "DataMode": {
+      "description": "Where the rendered app's query results came from.",
+      "oneOf": [
+        {
+          "const": "fixture",
+          "description": "The rows Tableau showed, recorded as the app's fixtures.",
+          "type": "string"
+        },
+        {
+          "const": "live",
+          "description": "The generated DAX run on the deployed model through the gate harness's validation endpoint.",
+          "type": "string"
+        }
+      ]
+    },
+    "DeploySummary": {
+      "description": "The deploy.",
+      "properties": {
+        "connector": {
+          "$ref": "#/$defs/GateCard",
+          "description": "Whether the deployed connector path returns the validation endpoint's rows for each\nquery; not evaluable without a token for that path."
+        },
+        "firstCallMs": {
+          "description": "The first connector call after the deploy, in milliseconds: what the first user after a\ndeployment meets. Carried from the deploy that measured it.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "item": {
+          "description": "The item name of the app.",
+          "type": "string"
+        },
+        "items": {
+          "description": "The items the deploy creates or updates, as `<type> <name>`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Whether the app is deployed."
+        },
+        "reason": {
+          "description": "Why not, when it is not.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "restored": {
+          "description": "The app's files the deploy added or changed, all restored afterwards.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "seconds": {
+          "description": "Seconds the deploy took.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "outcome",
+        "item",
+        "items",
+        "seconds",
+        "connector"
+      ],
+      "type": "object"
+    },
+    "DeviationEntry": {
+      "description": "An entry of the accepted-deviations file, as written.",
+      "properties": {
+        "acceptedBy": {
+          "description": "Who accepted it.",
+          "type": "string"
+        },
+        "cause": {
+          "description": "The cause, for an entry that accepts a worksheet's unserved states by the construct\nserving them needs (then `check` is empty).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "check": {
+          "description": "The check.",
+          "type": "string"
+        },
+        "gate": {
+          "description": "The gate, as written.",
+          "type": "string"
+        },
+        "mode": {
+          "description": "The data mode, as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "The reason.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The subject.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "subject",
+        "check",
+        "reason",
+        "acceptedBy"
+      ],
+      "type": "object"
+    },
+    "DomainCounts": {
+      "description": "Filter controls by the domain gate's outcome.",
+      "properties": {
+        "fail": {
+          "description": "Controls whose values differ from Tableau's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notEvaluable": {
+          "description": "Controls compared but not evaluable.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pass": {
+          "description": "Controls whose values are Tableau's.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pass",
+        "fail",
+        "notEvaluable"
+      ],
+      "type": "object"
+    },
+    "Evidence": {
+      "description": "The strength of a G1 pass ([`G1Report::evidence`]).",
+      "properties": {
+        "strength": {
+          "$ref": "#/$defs/Strength",
+          "description": "The strength."
+        },
+        "trivial": {
+          "description": "On [`Strength::Constant`] only: every constant is 0, 1, 100 or missing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "strength"
+      ],
+      "type": "object"
+    },
+    "FailedCheck": {
+      "description": "One check that failed at a gate. `gate`, `mode`, `subject` and `check` are its identifier: an\naccepted deviation names a check by exactly these four.",
+      "properties": {
+        "accepted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Acceptance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The accepted deviation that covers it, when one does."
+        },
+        "check": {
+          "description": "Which check: G4a's disagreement kind or `data`; G4b's issue kind or `console`; G1's\n`values`; the live-data check's field, `rows` or `error`; G5's check (`coldMedian`,\n`warmMedian`, `warmCeiling`, `idleLoad`); G6's step; the connector's `rows` or `exchange`;\nG3's check (`text`, `drawn`, `refused`, `values`, `silent`, `unserved`, `scenario`); the\nmodules gate's `module:<case>` for each unserved case of a partial module, or\n`conformance`.",
+          "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/GateId",
+          "description": "The gate."
+        },
+        "message": {
+          "description": "What failed, for humans.",
+          "type": "string"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data mode, for G4a, G4b and G3 only."
+        },
+        "subject": {
+          "description": "What was checked: a worksheet (G1, G4a, a partial module), `dashboard/zone` (G4b), a\ndashboard (G4b's console, G5), a query (the live-data check, the connector, a module's\nconformance), `scenario/worksheet` or `scenario/dashboard` (G3), `app` (G6) or `session`\n(the connector's session exchange).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "subject",
+        "check",
+        "message"
+      ],
+      "type": "object"
+    },
+    "FixturePlan": {
+      "description": "What a fixture-only run's data was planned on.",
+      "oneOf": [
+        {
+          "description": "Synthetic table and column names and no statistics: the rules that read statistics are\noff, so a worksheet one of them blocks on Fabric may be planned, and its names differ.",
+          "properties": {
+            "basis": {
+              "const": "synthetic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "basis"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The names, types and statistics of the staged copy an earlier run on Fabric left, with\nthe rules that read statistics on: what the data path plans on.",
+          "properties": {
+            "basis": {
+              "const": "stagedCopy",
+              "type": "string"
+            },
+            "stagingRun": {
+              "description": "The copy's staging run, which its statistics are of.",
+              "type": "string"
+            },
+            "statisticsProgram": {
+              "description": "The statistics program that computed them: this build's (a copy otherwise is\nrefused), as the first 12 hex digits of its key.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "basis",
+            "stagingRun",
+            "statisticsProgram"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FleetSummary": {
+      "description": "Landing in a fleet checkout.",
+      "properties": {
+        "appDir": {
+          "description": "The app's directory in the fleet.",
+          "type": "string"
+        },
+        "branch": {
+          "description": "The branch the app was committed on.",
+          "type": "string"
+        },
+        "catalog": {
+          "description": "The catalog entry in the fleet.",
+          "type": "string"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which apps the checks covered."
+        },
+        "checks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/GateOutcome"
+          },
+          "description": "The fleet's own checks in the checkout, by step (`install`, `typecheck`, `lint`, `test`,\n`build`, `conflicts`).",
+          "type": "object"
+        },
+        "commit": {
+          "description": "The commit, when one was made or found.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LandedGates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The gates run again on the app as it lands, when hand edits kept by the merge make it differ\nfrom the tool's untouched output (on which the run's gates ran)."
+        },
+        "library": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryChange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the landing changed the fleet's copy of the component library."
+        },
+        "regeneration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Regeneration"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the generated output was combined with the app on `main`."
+        }
+      },
+      "required": [
+        "branch",
+        "appDir",
+        "catalog",
+        "checks"
+      ],
+      "type": "object"
+    },
+    "G5IdleLoad": {
+      "description": "The first load after the deployed connector has been idle: one sample per run.",
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard loaded.",
+          "type": "string"
+        },
+        "failure": {
+          "description": "Why the load did not finish.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "idleSeconds": {
+          "description": "How long nothing had called the connector before the load, in seconds.",
+          "format": "double",
+          "type": "number"
+        },
+        "loadMs": {
+          "description": "From navigation to all visuals drawn, when the load finished.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "slowestQueryMs": {
+          "description": "The slowest query of the load, from sent to settled.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "withinCeiling": {
+          "description": "Whether the load was within the warm ceiling: false too when it drew nothing within the\nharness's load timeout; absent when that is not known (the load failed otherwise).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dashboard",
+        "idleSeconds"
+      ],
+      "type": "object"
+    },
+    "GateCard": {
+      "description": "One gate in one data mode.",
+      "properties": {
+        "accepted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tally"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Failed checks of this gate that an accepted deviation covers, over its failed checks;\nabsent when none failed. They are failures, never counted as passes."
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Coverage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For the gates on a rendered app: how much of a pass was actually checked."
+        },
+        "gate": {
+          "$ref": "#/$defs/GateId",
+          "description": "The gate."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data mode, for the gates on a rendered app."
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The outcome; absent when the gate did not run."
+        },
+        "passing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tally"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Items passed over items checked (worksheets, dashboards, queries or steps)."
+        },
+        "reason": {
+          "description": "Why the gate did not run or could not be evaluated.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "report": {
+          "description": "The report, relative to the output directory.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "gate"
+      ],
+      "type": "object"
+    },
+    "GateId": {
+      "description": "A gate.",
+      "oneOf": [
+        {
+          "const": "g0",
+          "description": "G0: the staged data equal the extract.",
+          "type": "string"
+        },
+        {
+          "const": "g1",
+          "description": "G1: each worksheet query returns Tableau's rows.",
+          "type": "string"
+        },
+        {
+          "const": "g2",
+          "description": "G2: the app's formats write Tableau's summary data as Tableau did.",
+          "type": "string"
+        },
+        {
+          "const": "g6",
+          "description": "G6: the app's code health.",
+          "type": "string"
+        },
+        {
+          "const": "g4b",
+          "description": "G4b: render and layout.",
+          "type": "string"
+        },
+        {
+          "const": "g4a",
+          "description": "G4a: chart bindings and the data bound to marks.",
+          "type": "string"
+        },
+        {
+          "const": "g4c",
+          "description": "G4c: rendered fidelity, what each zone shows against Tableau's rendered view.",
+          "type": "string"
+        },
+        {
+          "const": "liveData",
+          "description": "The live-data check: each query module's fields read Tableau's values from the live\nresult.",
+          "type": "string"
+        },
+        {
+          "const": "g5",
+          "description": "G5: speed.",
+          "type": "string"
+        },
+        {
+          "const": "connector",
+          "description": "The deployed connector path returns the validation endpoint's rows for each query.",
+          "type": "string"
+        },
+        {
+          "const": "g3",
+          "description": "G3: after a captured interaction, the app sends the planner's query for the new state and\ndraws Tableau's rows.",
+          "type": "string"
+        },
+        {
+          "const": "modules",
+          "description": "The app's query modules: each complete (a partial module fails one check per unserved\ncase), and each answering as the plan's module in every conformance state.",
+          "type": "string"
+        },
+        {
+          "const": "domains",
+          "description": "The domain gate: each filter control lists the values Tableau's control shows. It judges\nthe values the control's domain query returns, counted in filter controls; what the app's\ncontrol draws is G4c's (`controlMembers`, `controlValue`).",
+          "type": "string"
+        }
+      ]
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    },
+    "InvalidDeviation": {
+      "description": "An entry that is not valid, by its position in the file.",
+      "properties": {
+        "entry": {
+          "description": "The entry's position, from 1.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "description": "What is wrong with it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entry",
+        "message"
+      ],
+      "type": "object"
+    },
+    "LandedGates": {
+      "description": "The gates on the app as it lands in the fleet, merged with hand edits: G6, and G4b and G4a on\nfixtures, which need nothing but the app and the capture. Reported next to the gates on the\ntool's untouched output, not in place of them: a person who changed a chart on purpose fails\nG4a against Tableau, and that is a deviation to accept, not a defect of the tool.",
+      "properties": {
+        "differ": {
+          "description": "The gates whose outcome on the landed app differs from that on the tool's output, by name\n(`G4a (fixture)`): changed by hand, through the files in\n[`Regeneration::changed_by_hand`].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "failedChecks": {
+          "description": "The checks that failed on the landed app, named as on the tool's output. A G4 check an\naccepted deviation covers is marked so, for display: a G4 failure here never fails the\nrun. A G6 check is never marked: G6 on the landed app is the fleet's own check of what a\nperson edited, and no deviation accepts it.",
+          "items": {
+            "$ref": "#/$defs/FailedCheck"
+          },
+          "type": "array"
+        },
+        "gates": {
+          "description": "The gates on the landed app; a gate not run says why.",
+          "items": {
+            "$ref": "#/$defs/GateCard"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "gates"
+      ],
+      "type": "object"
+    },
+    "LibraryChange": {
+      "description": "The fleet's copy of the component library, before and after a landing.",
+      "properties": {
+        "affected": {
+          "description": "The other apps in the fleet that use the library: not re-gated by this landing.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changed": {
+          "description": "Whether the landing changed it.",
+          "type": "boolean"
+        },
+        "from": {
+          "description": "The tool commit the copy on `main` was built from, when it records one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "The tool commit of the copy the app was built and gated with.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "changed",
+        "to"
+      ],
+      "type": "object"
+    },
+    "MergeConflict": {
+      "description": "One file where a hand edit and the tool's change conflict.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ConflictKind",
+          "description": "The kind of conflict."
+        },
+        "path": {
+          "description": "The file, relative to the app's directory.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "MergeMethod": {
+      "description": "How the output reached the branch.",
+      "oneOf": [
+        {
+          "const": "first",
+          "description": "The first generation: no app on `main`.",
+          "type": "string"
+        },
+        {
+          "const": "threeWay",
+          "description": "Merged three ways from the previous baseline.",
+          "type": "string"
+        },
+        {
+          "const": "twoWay",
+          "description": "Merged two ways (an empty base): the app on `main` had no recorded baseline.",
+          "type": "string"
+        }
+      ]
+    },
+    "Migrated": {
+      "description": "Whether a workbook is wholly migrated, and what keeps it from it.",
+      "properties": {
+        "appComplete": {
+          "description": "Whether the app was emitted with no placeholder and no omission.",
+          "type": "boolean"
+        },
+        "causes": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "What keeps the workbook from being wholly migrated, by cause: the family of a plan\nblocker (`totals`, `generated`, …) or of a placeholder or omission, [`STANDALONE_SHEET`],\n[`VIZ_IN_TOOLTIP`], [`NO_APP`], [`NO_WORKSHEET`]; how many worksheets (for a placeholder,\nhow many places the app draws one) it holds back.",
+          "type": "object"
+        },
+        "planPlanned": {
+          "description": "Of them, planned.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planWorksheets": {
+          "description": "The worksheets of the data plan (those the resolver calls visible).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planned": {
+          "description": "Of them, planned (with generated DAX, where the caller knows it).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worksheets": {
+          "description": "The app's worksheets ([`app_worksheets`]).",
+          "items": {
+            "$ref": "#/$defs/AppWorksheet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "worksheets",
+        "planned",
+        "planWorksheets",
+        "planPlanned",
+        "appComplete"
+      ],
+      "type": "object"
+    },
+    "ModuleStatus": {
+      "description": "Whether a module serves every state of its inputs.",
+      "oneOf": [
+        {
+          "const": "complete",
+          "description": "Every variant is served.",
+          "type": "string"
+        },
+        {
+          "const": "partial",
+          "description": "Some states are not served; the saved state is.",
+          "type": "string"
+        }
+      ]
+    },
+    "PackagesIdentity": {
+      "description": "The TypeScript packages (`kit` and `assembler`) a run used: read when the run starts, from\nthe checkout `RFM_PACKAGES_DIR` names or else the one the tool was built in.",
+      "properties": {
+        "assembler": {
+          "description": "The assembler's source hash.",
+          "type": "string"
+        },
+        "commit": {
+          "description": "The commit of the checkout they were read from, with `-dirty` when its tree had changes;\n`unknown` when not known. It differs from the tool's when the checkout moved after the\nbuild or the packages are pinned elsewhere.",
+          "type": "string"
+        },
+        "kit": {
+          "description": "The kit's source hash (its build's `dist.source.json`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "kit",
+        "assembler"
+      ],
+      "type": "object"
+    },
+    "PageTime": {
+      "description": "The time one page of the app took to render and read, in seconds.",
+      "properties": {
+        "attempts": {
+          "description": "How many times it was opened (more than one when an attempt stalled and was discarded).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cpu": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CpuLoad"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How busy the machine was while the page was waited for, when it could be measured."
+        },
+        "loadSeconds": {
+          "description": "Opening the page until its load event.",
+          "format": "double",
+          "type": "number"
+        },
+        "page": {
+          "description": "The dashboard or worksheet tab.",
+          "type": "string"
+        },
+        "readSeconds": {
+          "description": "Reading the evidence and screenshots from the page once settled.",
+          "format": "double",
+          "type": "number"
+        },
+        "reads": {
+          "description": "How many times the page was read while it was waited for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seconds": {
+          "description": "Everything, attempts discarded before the last one included.",
+          "format": "double",
+          "type": "number"
+        },
+        "settleSeconds": {
+          "description": "From the load until the page settled, or until the wait for it gave up.",
+          "format": "double",
+          "type": "number"
+        },
+        "settled": {
+          "description": "Whether it settled before the wait gave up.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "seconds",
+        "loadSeconds",
+        "settleSeconds",
+        "reads",
+        "readSeconds",
+        "settled",
+        "attempts"
+      ],
+      "type": "object"
+    },
+    "PinStatus": {
+      "description": "How a run's oracle file compares with a sample's pin.",
+      "oneOf": [
+        {
+          "const": "pinned",
+          "description": "The file is the pinned one.",
+          "type": "string"
+        },
+        {
+          "const": "differs",
+          "description": "The file is not the pinned one: a comparison with it is not the project's.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The run had no such file.",
+          "type": "string"
+        },
+        {
+          "const": "notPinned",
+          "description": "The lock pins no file of this kind for the sample.",
+          "type": "string"
+        }
+      ]
+    },
+    "Reach": {
+      "description": "How a viewer reaches a worksheet.",
+      "oneOf": [
+        {
+          "const": "dashboard",
+          "description": "On a dashboard.",
+          "type": "string"
+        },
+        {
+          "const": "tooltip",
+          "description": "In the tooltip of an app worksheet.",
+          "type": "string"
+        },
+        {
+          "const": "tab",
+          "description": "As a tab of its own in the published workbook.",
+          "type": "string"
+        }
+      ]
+    },
+    "Regeneration": {
+      "description": "How a landing combined the tool's new output with the app on `main`.",
+      "properties": {
+        "baseline": {
+          "description": "The tree id of the new untouched output, recorded as the catalog entry's baseline.",
+          "type": "string"
+        },
+        "changedByHand": {
+          "description": "The files of the landed app that differ from the tool's untouched output, relative to the\napp's directory: hand edits the merge kept and files in conflict. The tool's own\n`migration/` is not listed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conflicts": {
+          "description": "The files where the hand edits and the tool's changes conflict, for a person or an agent\nto resolve on the branch.",
+          "items": {
+            "$ref": "#/$defs/MergeConflict"
+          },
+          "type": "array"
+        },
+        "handEdits": {
+          "description": "Whether the landed app differs from the untouched output: hand edits were kept.",
+          "type": "boolean"
+        },
+        "method": {
+          "$ref": "#/$defs/MergeMethod",
+          "description": "The merge."
+        },
+        "previousBaseline": {
+          "description": "The baseline the merge started from.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "method",
+        "baseline",
+        "handEdits"
+      ],
+      "type": "object"
+    },
+    "RunResult": {
+      "description": "The run's result.",
+      "oneOf": [
+        {
+          "const": "passed",
+          "description": "Everything passed: no check failed and no step failed.",
+          "type": "string"
+        },
+        {
+          "const": "passedWithAcceptedDeviations",
+          "description": "Every failure is a check a named person accepted as a deviation, with a reason; nothing\nelse failed. Not a pass.",
+          "type": "string"
+        },
+        {
+          "const": "passedNotFullyEvaluated",
+          "description": "Nothing failed (or every failure was accepted), but a gate on how the app looks or\nbehaves was not evaluated for want of an input the user can give\n([`RunScorecard::unevaluated`] names each and what to supply). Not a pass.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Something failed that nobody accepted, or a step failed.",
+          "type": "string"
+        }
+      ]
+    },
+    "SamplePins": {
+      "description": "How a run of a corpus sample stands to the sample's pins: whether its comparisons are the\nproject's.",
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/PinStatus",
+          "description": "The data capture the run was given, against its pin."
+        },
+        "evidence": {
+          "$ref": "#/$defs/PinStatus",
+          "description": "The rendered view the run was given, against its pin."
+        },
+        "id": {
+          "description": "The sample's corpus id.",
+          "type": "string"
+        },
+        "overridden": {
+          "description": "Whether the run was told to go on with files that are not the pinned ones\n(`--capture-override`): its comparisons are then not the project's.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "capture",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "SheetDomains": {
+      "description": "A worksheet's filter controls by the domain gate (`rfm_pipeline::domains`): each control's\nlisted values compared with Tableau's, counted by the rule that decided the comparison.",
+      "properties": {
+        "failures": {
+          "description": "Each failing control, one line: its field and what it lists against what Tableau shows.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notJudged": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The controls not compared, by cause, one of a closed set of camelCase words:\n`controlPairingAmbiguous` (the page does not name one control for it),\n`filtersNotCaptured` (the capture holds no filters of its worksheet: Tableau's API reads\nthose of the sheet a scenario shows), `domainsNotCaptured` (the capture was taken\nwith `--no-domains`, or before domains were read by default), `blocked` (no domain\nquery is planned), `error` (its query or comparison failed), `notEvaluable` (the gate\nnamed no reason). A relevant slider the view does not show (`relevantSliderUnmeasured`)\nis counted under rule `b` instead.",
+          "type": "object"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Fail when a control fails; pass when one passes and none fails; not evaluable otherwise."
+        },
+        "passed": {
+          "description": "The fields of the controls that passed, so that a deviation accepted for one control is\nknown stale by that control alone, not by its worksheet's other controls.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DomainCounts"
+          },
+          "description": "The controls compared, by the rule that decided: `a`, what the control shows on its\nworksheet's page in Tableau's rendered view; `b`, a slider over relevant values the view\ndoes not show (not evaluable); `c`, the domain Tableau's API returns.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "SheetTooltips": {
+      "description": "A worksheet's tooltips as a whole, by G4c's tooltip comparison in every data mode and every\nzone that draws it: the worst of them, with each mode's own line.\n\nA worksheet whose tooltips were never compared is never counted as agreeing: it is\n[`TooltipsStatus::NotEvaluated`], with the reason.",
+      "properties": {
+        "agreeing": {
+          "description": "Of those, the tooltips the app shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "compared": {
+          "description": "Distinct tooltips Tableau showed on the marks its capture hovered, compared with the\napp's, excluding unpaired samples.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "detail": {
+          "description": "The first difference, or why nothing was compared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differing": {
+          "description": "Of those, the tooltips that differ.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TooltipsLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "In fixture mode, when G4c ran in it."
+        },
+        "hovered": {
+          "description": "Marks Tableau's capture hovered.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "live": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TooltipsLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "In live mode, when G4c ran in it."
+        },
+        "outsideWindow": {
+          "description": "Of the unpaired samples, marks in the app's rows but outside its visible window.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why nothing was compared, when the status is not evaluated: `noEvidence`, `hoverMissed`,\n`notDrawn` (no chart of the grammar), `noRender`, `throttled`, `unanswered`,\n`dataNotCaptured`, `notRun`, `notOnDashboard`, `unpaired`, `queryNotRun`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/TooltipsStatus",
+          "description": "The worst zone's status."
+        },
+        "unpaired": {
+          "description": "Shown samples with no tie to an app mark or tooltip.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "zones": {
+          "description": "G4c's subjects (`dashboard/zone`) of the zones that draw the worksheet: what an accepted\ntooltip deviation names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "compared",
+        "agreeing",
+        "differing",
+        "hovered"
+      ],
+      "type": "object"
+    },
+    "SpeedDashboard": {
+      "description": "G5 for one dashboard, in milliseconds.",
+      "properties": {
+        "cold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeedTail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The app's cold loads: fastest, median, 90th percentile and slowest."
+        },
+        "coldMedianMs": {
+          "description": "Median of the cold loads.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "dashboard": {
+          "description": "The dashboard.",
+          "type": "string"
+        },
+        "runs": {
+          "description": "Runs per series.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tableauCold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeedTail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tableau's cold loads, when Tableau was timed as a series."
+        },
+        "tableauMs": {
+          "description": "Tableau's time for the same view, and how it was measured.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tableauWarm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeedTail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tableau's warm loads, when Tableau was timed as a series."
+        },
+        "tableauWarmMs": {
+          "description": "Tableau's warm median, when Tableau was timed as a series.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "warm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeedTail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The app's warm loads."
+        },
+        "warmMaxMs": {
+          "description": "Slowest warm load.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "warmMedianMs": {
+          "description": "Median of the warm loads.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dashboard",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "SpeedPath": {
+      "description": "One request path G5 measured, in short.",
+      "properties": {
+        "dashboards": {
+          "description": "Per dashboard.",
+          "items": {
+            "$ref": "#/$defs/SpeedDashboard"
+          },
+          "type": "array"
+        },
+        "floorMs": {
+          "description": "The median of the request floor on this path, in milliseconds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "idle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G5IdleLoad"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first load after the deployed connector was idle, on this path."
+        },
+        "indicative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rule applied to this path's numbers as if they were final."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "The gate's outcome on this path."
+        },
+        "path": {
+          "description": "The request path.",
+          "type": "string"
+        },
+        "report": {
+          "description": "The full report, relative to the output directory.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "report",
+        "outcome",
+        "dashboards"
+      ],
+      "type": "object"
+    },
+    "SpeedQuery": {
+      "description": "G5 for one query, in milliseconds.",
+      "properties": {
+        "aboveFloorMs": {
+          "description": "The median above the request floor.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "medianMs": {
+          "description": "The median time.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "The query module.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "SpeedSeparate": {
+      "description": "A cost a G5 measurement leaves out of the load, in short.",
+      "properties": {
+        "medianMs": {
+          "description": "Its median, in milliseconds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "note": {
+          "description": "When a load would pay it.",
+          "type": "string"
+        },
+        "what": {
+          "description": "What was timed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "note"
+      ],
+      "type": "object"
+    },
+    "SpeedSummary": {
+      "description": "G5 in short; the full report is an artifact.",
+      "properties": {
+        "dashboards": {
+          "description": "Per dashboard.",
+          "items": {
+            "$ref": "#/$defs/SpeedDashboard"
+          },
+          "type": "array"
+        },
+        "floorMs": {
+          "description": "The median of the request floor, in milliseconds.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "idle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/G5IdleLoad"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first load after the deployed connector was idle, on this path."
+        },
+        "indicative": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rule applied to the numbers as if they were final."
+        },
+        "limits": {
+          "description": "What the numbers do and do not show.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "Which request path the app's queries took.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Every request path measured in this run, nearest to the deployed app last; the summary\nabove is the last one's.",
+          "items": {
+            "$ref": "#/$defs/SpeedPath"
+          },
+          "type": "array"
+        },
+        "queries": {
+          "description": "Per query: median time and time above the floor, in milliseconds.",
+          "items": {
+            "$ref": "#/$defs/SpeedQuery"
+          },
+          "type": "array"
+        },
+        "separate": {
+          "description": "Costs the measured load leaves out, each timed on its own.",
+          "items": {
+            "$ref": "#/$defs/SpeedSeparate"
+          },
+          "type": "array"
+        },
+        "throttled": {
+          "description": "What throttling left out of the series, one line per query or dashboard.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "limits",
+        "dashboards",
+        "queries"
+      ],
+      "type": "object"
+    },
+    "SpeedTail": {
+      "description": "A series' spread, in milliseconds.",
+      "properties": {
+        "maxMs": {
+          "description": "The slowest sample.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "medianMs": {
+          "description": "The median.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minMs": {
+          "description": "The fastest sample.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p90Ms": {
+          "description": "The 90th percentile, by nearest rank.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "StepScore": {
+      "description": "One step of the run.",
+      "properties": {
+        "carried": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CarriedStep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "For a step whose result this run took from an earlier run (`run --carry-from`) instead\nof running it: that run and the key both had. `None` for every other step."
+        },
+        "detail": {
+          "description": "Why it was skipped, did not run or failed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pages": {
+          "description": "For a step that renders the app, where its time went, page by page, in the order read.\nEmpty for every other step, for a skipped one, and in a scorecard written before this\nwas recorded.",
+          "items": {
+            "$ref": "#/$defs/PageTime"
+          },
+          "type": "array"
+        },
+        "seconds": {
+          "description": "Wall-clock seconds, including the check that decided to skip.",
+          "format": "double",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/StepStatus",
+          "description": "What happened."
+        },
+        "step": {
+          "description": "The step.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step",
+        "status",
+        "seconds"
+      ],
+      "type": "object"
+    },
+    "StepStatus": {
+      "description": "What happened to a step.",
+      "oneOf": [
+        {
+          "const": "ran",
+          "description": "It ran and completed.",
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "Its inputs had not changed; its earlier result was used.",
+          "type": "string"
+        },
+        {
+          "const": "notRun",
+          "description": "It was not requested, or a step it needs did not complete.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "It ran and failed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Strength": {
+      "description": "How much a G1 pass shows, weakest first: a pass stays a pass whatever its strength.",
+      "oneOf": [
+        {
+          "const": "keysOnly",
+          "description": "No numeric measure was compared: the rows agree on their keys (and texts) only.",
+          "type": "string"
+        },
+        {
+          "const": "single",
+          "description": "One row: every measure is one number, which a wrong calculation can still equal.",
+          "type": "string"
+        },
+        {
+          "const": "constant",
+          "description": "Two or more rows and every numeric measure takes one value on Tableau's side: the\ngrouping is shown right, a measure that would vary under another calculation is not.",
+          "type": "string"
+        },
+        {
+          "const": "varying",
+          "description": "Two or more rows and at least one numeric measure takes more than one value.",
+          "type": "string"
+        }
+      ]
+    },
+    "Tally": {
+      "description": "Items that pass over items checked.",
+      "properties": {
+        "of": {
+          "description": "Items checked.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pass": {
+          "description": "Items that pass.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pass",
+        "of"
+      ],
+      "type": "object"
+    },
+    "ToolIdentity": {
+      "description": "The tool that ran.",
+      "properties": {
+        "commit": {
+          "description": "The commit the tool was built from, with `-dirty` when its sources differed from it;\n`unknown` when not known.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The tool's version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "commit"
+      ],
+      "type": "object"
+    },
+    "TooltipsLine": {
+      "description": "A worksheet's tooltips in one data mode, over the zones that draw it.",
+      "properties": {
+        "agreeing": {
+          "description": "Of those, the tooltips the app shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "compared": {
+          "description": "Distinct tooltips Tableau showed on the marks its capture hovered, compared with the\napp's, excluding unpaired samples.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "detail": {
+          "description": "The first difference, or why nothing was compared.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differing": {
+          "description": "Of those, the tooltips that differ.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hovered": {
+          "description": "Marks Tableau's capture hovered.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outsideWindow": {
+          "description": "Of the unpaired samples, marks in the app's rows but outside its visible window.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "description": "Why nothing was compared, when the status is not evaluated: `noEvidence`, `hoverMissed`,\n`notDrawn` (no chart of the grammar), `noRender`, `throttled`, `unanswered`,\n`dataNotCaptured`, `notRun`, `notOnDashboard`, `unpaired`, `queryNotRun`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/TooltipsStatus",
+          "description": "The worst zone's status."
+        },
+        "unpaired": {
+          "description": "Shown samples with no tie to an app mark or tooltip.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "compared",
+        "agreeing",
+        "differing",
+        "hovered"
+      ],
+      "type": "object"
+    },
+    "TooltipsStatus": {
+      "description": "A worksheet's tooltips, as a whole.",
+      "oneOf": [
+        {
+          "const": "agreeing",
+          "description": "At least one tooltip compared, and every one agrees.",
+          "type": "string"
+        },
+        {
+          "const": "switchedOff",
+          "description": "The workbook shows no tooltip, and the app shows none on the marks hovered: a pass.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluated",
+          "description": "Nothing compared: never counted as agreeing.",
+          "type": "string"
+        },
+        {
+          "const": "differing",
+          "description": "A compared tooltip differs, or the app shows tooltips the workbook hides.",
+          "type": "string"
+        },
+        {
+          "const": "appShowsNone",
+          "description": "Tableau showed a tooltip on a mark it hovered and the app shows none for the worksheet:\na failure of its own, never passed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Unevaluated": {
+      "description": "A gate a run could not evaluate for want of an input the user can give.",
+      "properties": {
+        "cause": {
+          "description": "Why it was not evaluated: `noEvidence` (no rendered view of Tableau was given),\n`evidenceUnreadable` (the one given could not be read, or its scenario failed) or\n`noScenario` (the app reads an input and the capture records no scenario that changes\none).",
+          "type": "string"
+        },
+        "gate": {
+          "$ref": "#/$defs/GateId",
+          "description": "The gate."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The data mode, for the gates that have one."
+        },
+        "supply": {
+          "description": "What to supply for the next run to evaluate it, for people.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gate",
+        "cause",
+        "supply"
+      ],
+      "type": "object"
+    },
+    "UnheldDates": {
+      "description": "The dates of one model column the model cannot hold, written as null.",
+      "properties": {
+        "column": {
+          "description": "The column.",
+          "type": "string"
+        },
+        "count": {
+          "description": "How many values were written as null.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "table": {
+          "description": "The model table.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "column",
+        "count"
+      ],
+      "type": "object"
+    },
+    "WorkbookIdentity": {
+      "description": "The source workbook.",
+      "properties": {
+        "capture": {
+          "description": "The data capture's path, with the home directory as `~`; absent when it had none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "captureSha256": {
+          "description": "SHA-256 of the oracle's data capture the run was given; absent when it had none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "description": "The rendered view's path, with the home directory as `~`; absent when it had none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceSha256": {
+          "description": "SHA-256 of the oracle's rendered view (the evidence) the run was given; absent when it had\nnone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "description": "The file name.",
+          "type": "string"
+        },
+        "sample": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SamplePins"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the view is a corpus sample's: its files against the sample's pins\n(`corpus/captures.lock.toml` of the tool's source)."
+        },
+        "sha256": {
+          "description": "SHA-256 of the file, in lowercase hex.",
+          "type": "string"
+        },
+        "viewUrl": {
+          "description": "The published view the oracle captured.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "sha256",
+        "viewUrl"
+      ],
+      "type": "object"
+    },
+    "WorksheetScore": {
+      "description": "One visible worksheet.",
+      "properties": {
+        "blockers": {
+          "description": "What keeps it from being planned; when it is planned, what its run found in the result\nthat holds it back (`geocode:unplacedMembers`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changedByHand": {
+          "description": "The module was changed by hand: it differs from what the assembler writes.",
+          "type": "boolean"
+        },
+        "component": {
+          "description": "The component that draws it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conformance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the app's module answers as the plan's in every conformance state."
+        },
+        "dataComplete": {
+          "description": "For a blocked worksheet whose plan keeps its hand-off: whether the model holds every\ncolumn of data it reads, so that its query can be written against the model (its\nremainder document, `queries/<query>.remainder.md`, names them). Absent when it is\nplanned or the plan keeps no hand-off.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "dax": {
+          "description": "Whether the query module carries generated DAX (false: the placeholder that fails).",
+          "type": "boolean"
+        },
+        "domains": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetDomains"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its filter controls, by the domain gate: what each lists against what Tableau shows;\nabsent when it has no control the data path ran (or the scorecard predates the line,\nversion 5 and earlier). A workbook with a failing control fails; G1 is not changed."
+        },
+        "fusedDetail": {
+          "description": "The fused query's name and message: `` `fused-1`: … ``.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fusedFailure": {
+          "description": "How the fused query that serves this worksheet in the app failed, when it did, as its\nown query's would be named (`queryMemoryLimit`, `queryTimedOut`, `queryError`). The\nworksheet's own G1 is unchanged; its verdict takes this class when its own G1 passed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "g1": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G1."
+        },
+        "g1Cause": {
+          "description": "Why G1 did not pass, in one word, as its check names it: `queryError` (Fabric answered\nthe query with an error), the failure's class (`queryTimedOut`, `refused`), the reason G1\ncould not judge (`worksheetNotFound`, …) or the failure classes joined with `+`. Absent\nwhen it passed or no query was planned.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "g1Detail": {
+          "description": "What G1 or the query said beside [`Self::g1_cause`], in one line: G1's message when it\ncould not judge, the row counts (and the first issue) when it failed, Fabric's error when\nthe query was refused, the guard's message or the time limit when the query did not\nanswer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "g1Evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strength of G1's pass ([`super::G1Report::evidence`]): the strongest of the saved\nstate's and of each live filter scenario whose rows G3 judged with G1 and found right.\nAbsent when G1 did not pass, and on a scorecard that predates it (not recorded)."
+        },
+        "g3Fixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G3 in fixture mode, over every scenario that sets an input of the app."
+        },
+        "g3Live": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G3 in live mode."
+        },
+        "g4aFixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4a in fixture mode."
+        },
+        "g4aLive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "G4a in live mode."
+        },
+        "layer": {
+          "description": "The library layer it is drawn with (`grammar`, `composite`, `placeholder`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "liveData": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GateOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The live-data check of its query."
+        },
+        "liveMismatches": {
+          "description": "Fields whose live column does not carry Tableau's values, with the reason.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "module": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModuleStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether its query module serves every state of its inputs; absent when it has none."
+        },
+        "omissions": {
+          "description": "What the drawn sheet leaves out, by construct (`totals`): the app is not complete.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "planned": {
+          "description": "Whether the data path planned a query for it.",
+          "type": "boolean"
+        },
+        "query": {
+          "description": "The app's query module for it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "queryMs": {
+          "description": "The data path's median warm query time, in milliseconds.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "queryPrint": {
+          "description": "The print of its query and of the fused queries it is a member of, in the plan a census\nof this tool would make of the workbook (16 hex digits; `none` when nothing was planned;\n`rfm_run::judged`). Absent when that plan could not be made or read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "readsClock": {
+          "description": "Whether the worksheet reads Tableau's clock (`TODAY()` or `NOW()`, a relative-date filter):\nits plan reads the capture's instant, or a use of the clock blocks it. Its rows depend on\nwhen the capture was taken ([`RunScorecard::captured_at`]) and in what zone.",
+          "type": "boolean"
+        },
+        "rows": {
+          "description": "The result's row count, from the data path.",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tooltips": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetTooltips"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its tooltips, against what Tableau showed on hover; absent when the app has no module for\nit (or the scorecard predates the line, version 3 and earlier). Not evaluated\n(`notOnDashboard`) when no zone of the app's dashboards draws it."
+        },
+        "unserved": {
+          "description": "The checks a partial module leaves unserved (`module:<case>`), each a failed check of the\nmodules gate.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unservedCauses": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": "The unserved checks by the construct serving them needs (`actionFilter`,\n`parameter:variants`, a planner blocker): the cause by which a person may accept them. A\ncheck that needs two constructs is under each.",
+          "type": "object"
+        },
+        "warnings": {
+          "description": "What its planned query answers over the capacity's budget (`groupingMembers`), one line\neach: the worksheet is migrated, slower than measured within budget.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "worksheet": {
+          "description": "The worksheet name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worksheet",
+        "planned",
+        "dax"
+      ],
+      "type": "object"
+    },
+    "WorkspaceItems": {
+      "description": "The workspace items of one run, each as `<type> <name>`. A workspace holds at most 1,000\nitems, so what a migrated workbook leaves is what bounds a wave (`docs/architecture.md`,\n\"The workspace's 1,000 items\").",
+      "properties": {
+        "created": {
+          "description": "The items this run created.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "deleted": {
+          "description": "The items this run created and deleted before it ended: the job notebooks.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "left": {
+          "description": "The workbook's own items in the workspace when the run ended, whether this run created\nthem or an earlier one: its semantic model; its app's backend and function when\ndeployed; a job notebook left behind. The lakehouse, which every workbook of a scope\nshares, is not counted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reasons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Why an item that is normally deleted was left, by item.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The scorecard of one run.",
+  "properties": {
+    "acceptedDeviations": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AcceptedDeviations"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The accepted deviations read for the app, when a fleet checkout was given."
+    },
+    "app": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AppSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The generated app, when the run got that far."
+    },
+    "artifacts": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Artifacts by name, as paths relative to the output directory with `/` separators.",
+      "type": "object"
+    },
+    "capturedAt": {
+      "description": "When the oracle's data capture the run gated against was taken (RFC 3339), when it had\none: the instant a worksheet that reads the clock is planned at.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dashboards": {
+      "description": "Per dashboard of the app.",
+      "items": {
+        "$ref": "#/$defs/DashboardScore"
+      },
+      "type": "array"
+    },
+    "deploy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeploySummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The deploy, when requested."
+    },
+    "diagnostics": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Diagnostics of the assembly, by code, with their count.",
+      "type": "object"
+    },
+    "failedChecks": {
+      "description": "Every check that failed at a gate, by the identifier an accepted deviation names it with,\nand whether one accepted it.",
+      "items": {
+        "$ref": "#/$defs/FailedCheck"
+      },
+      "type": "array"
+    },
+    "failures": {
+      "description": "Why it did not pass, in plain sentences, without the failures accepted as deviations;\nempty unless the result is failed.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "fixtureOnly": {
+      "description": "Whether the run was fixture-only: the data planned offline, no Fabric reached, and G0,\nG1, the domains and every live gate not run. Such a run's result is always failed; only\nits fixture gates are read, to compare two builds.",
+      "type": "boolean"
+    },
+    "fixturePlan": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FixturePlan"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What a fixture-only run's offline plan was made on; absent when the run was not\nfixture-only or its data was not planned, and in a scorecard written before it was\nrecorded (which planned on synthetic names)."
+    },
+    "fleet": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FleetSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Landing in a fleet checkout, when requested."
+    },
+    "gates": {
+      "description": "One entry per gate and data mode, in a fixed order.",
+      "items": {
+        "$ref": "#/$defs/GateCard"
+      },
+      "type": "array"
+    },
+    "items": {
+      "$ref": "#/$defs/WorkspaceItems",
+      "default": {},
+      "description": "The workspace items this run created, deleted and left: what the workbook occupies of\nthe workspace's 1,000 items."
+    },
+    "migrated": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Migrated"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Whether the workbook is wholly migrated ([`crate::reach`]), when the run planned the app."
+    },
+    "modelPrint": {
+      "description": "The print of the model's derive program in the plan a census of this tool would make of\nthe workbook (16 hex digits, `none` without a table; `rfm_run::judged`): what main's\ncensus is compared with to tell whether a worksheet's verdict is stale. Absent when that\nplan could not be made or read.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "omissions": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "What the drawn sheets leave out, by construct, with the sheets that leave it out: counted\nwith the placeholders for completeness (an app with one is not complete).",
+      "type": "object"
+    },
+    "packages": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PackagesIdentity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The TypeScript packages the run generated and built the app with; absent in a scorecard\nwritten before they were recorded."
+    },
+    "passed": {
+      "description": "Whether the run passed outright: every visible worksheet is planned, emitted without a\nplaceholder, and passes every gate that could be evaluated, every step ran, and no gate\nwas left unevaluated for want of an input the user can give. False when a failure was\naccepted as a deviation or a gate is in [`Self::unevaluated`]: see [`Self::result`].",
+      "type": "boolean"
+    },
+    "placeholders": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Constructs drawn as placeholders, with their count.",
+      "type": "object"
+    },
+    "result": {
+      "$ref": "#/$defs/RunResult",
+      "description": "The run's result: passed, passed with accepted deviations, passed but not fully\nevaluated, or failed."
+    },
+    "rules": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "The digest of each gate's rules this run judged with, by gate (`rfm_run::rules`: a\nSHA-256 of the gate's own source files, made when the tool was built): what a truth row\nread from this scorecard says it was judged under. Empty in a scorecard written before\nthey were recorded.",
+      "type": "object"
+    },
+    "speed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpeedSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "G5, as far as it could be measured."
+    },
+    "steps": {
+      "description": "Every step, in the order it ran, with its status and time.",
+      "items": {
+        "$ref": "#/$defs/StepScore"
+      },
+      "type": "array"
+    },
+    "tokens": {
+      "description": "Tokens spent by language models: always zero, the run is deterministic.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolIdentity",
+      "description": "The tool that ran."
+    },
+    "unevaluated": {
+      "description": "The gates on how the app looks or behaves that this run could not evaluate for want of an\ninput the user can give, each with what to supply. Recorded whatever the result; when\nnothing failed, they make the result [`RunResult::PassedNotFullyEvaluated`].",
+      "items": {
+        "$ref": "#/$defs/Unevaluated"
+      },
+      "type": "array"
+    },
+    "unheldDates": {
+      "description": "A stated deviation of the data: per model column, the dates the semantic model cannot\nhold (before 1899-12-30 or after 9999-12-31), written as null with their rows kept. A\nworksheet that shows such a value fails G1 on it.",
+      "items": {
+        "$ref": "#/$defs/UnheldDates"
+      },
+      "type": "array"
+    },
+    "version": {
+      "description": "Version of this format: [`RUN_SCORECARD_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "workbook": {
+      "$ref": "#/$defs/WorkbookIdentity",
+      "description": "The source workbook."
+    },
+    "worksheets": {
+      "description": "Per visible worksheet, in the workbook's order.",
+      "items": {
+        "$ref": "#/$defs/WorksheetScore"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "tool",
+    "workbook",
+    "passed",
+    "result",
+    "tokens",
+    "gates",
+    "dashboards",
+    "worksheets",
+    "steps",
+    "placeholders",
+    "diagnostics",
+    "artifacts"
+  ],
+  "title": "RunScorecard",
+  "type": "object"
+}

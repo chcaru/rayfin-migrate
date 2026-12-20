@@ -1,0 +1,2154 @@
+---
+source: crates/plan/tests/model.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.store",
+      "tables": [
+        {
+          "name": "Sales",
+          "sourceTable": "sales_0a1b",
+          "deltaTable": "sales_0a1b_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.store/Amount"
+              ]
+            },
+            {
+              "name": "Product",
+              "deltaName": "product",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "product"
+              },
+              "represents": [
+                "fld:federated.store/Product",
+                "inst:Product Set/federated.store/none:Product:nk"
+              ]
+            },
+            {
+              "name": "Zone",
+              "deltaName": "zone",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "zone"
+              },
+              "represents": [
+                "fld:federated.store/Zone",
+                "inst:Fact Only/federated.store/none:Zone:nk"
+              ]
+            },
+            {
+              "name": "Kind In Set",
+              "deltaName": "kind_in_set",
+              "valueType": "boolean",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "boolean",
+                  "nullable": false,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "call",
+                            "function": {
+                              "name": "isNull"
+                            },
+                            "args": [
+                              {
+                                "valueType": "string",
+                                "nullable": true,
+                                "node": {
+                                  "kind": "source",
+                                  "column": "kind"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "then": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "boolean",
+                              "value": false
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "valueType": "boolean",
+                      "nullable": false,
+                      "node": {
+                        "kind": "unary",
+                        "op": "not",
+                        "operand": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "call",
+                            "function": {
+                              "name": "inMembers"
+                            },
+                            "args": [
+                              {
+                                "valueType": "string",
+                                "nullable": true,
+                                "node": {
+                                  "kind": "source",
+                                  "column": "kind"
+                                }
+                              },
+                              {
+                                "valueType": "string",
+                                "nullable": false,
+                                "node": {
+                                  "kind": "literal",
+                                  "value": {
+                                    "kind": "string",
+                                    "value": "Alpha"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.store/Calc_KindIn",
+                "inst:Kind Sets/federated.store/none:Calc_KindIn:nk"
+              ]
+            },
+            {
+              "name": "Kind Label",
+              "deltaName": "kind_label",
+              "valueType": "string",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "string",
+                  "nullable": false,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "if",
+                            "branches": [
+                              {
+                                "when": {
+                                  "valueType": "boolean",
+                                  "nullable": false,
+                                  "node": {
+                                    "kind": "call",
+                                    "function": {
+                                      "name": "isNull"
+                                    },
+                                    "args": [
+                                      {
+                                        "valueType": "string",
+                                        "nullable": true,
+                                        "node": {
+                                          "kind": "source",
+                                          "column": "kind"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "then": {
+                                  "valueType": "boolean",
+                                  "nullable": false,
+                                  "node": {
+                                    "kind": "literal",
+                                    "value": {
+                                      "kind": "boolean",
+                                      "value": false
+                                    }
+                                  }
+                                }
+                              }
+                            ],
+                            "otherwise": {
+                              "valueType": "boolean",
+                              "nullable": false,
+                              "node": {
+                                "kind": "unary",
+                                "op": "not",
+                                "operand": {
+                                  "valueType": "boolean",
+                                  "nullable": false,
+                                  "node": {
+                                    "kind": "call",
+                                    "function": {
+                                      "name": "inMembers"
+                                    },
+                                    "args": [
+                                      {
+                                        "valueType": "string",
+                                        "nullable": true,
+                                        "node": {
+                                          "kind": "source",
+                                          "column": "kind"
+                                        }
+                                      },
+                                      {
+                                        "valueType": "string",
+                                        "nullable": false,
+                                        "node": {
+                                          "kind": "literal",
+                                          "value": {
+                                            "kind": "string",
+                                            "value": "Alpha"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "string",
+                          "nullable": false,
+                          "node": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "string",
+                              "value": "in"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "valueType": "string",
+                      "nullable": false,
+                      "node": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "string",
+                          "value": "out"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.store/Calc_KindCase",
+                "inst:Kind Sets/federated.store/none:Calc_KindCase:nk"
+              ]
+            },
+            {
+              "name": "Product Flag",
+              "deltaName": "product_flag",
+              "valueType": "boolean",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "boolean",
+                  "nullable": false,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "call",
+                            "function": {
+                              "name": "isNull"
+                            },
+                            "args": [
+                              {
+                                "valueType": "string",
+                                "nullable": true,
+                                "node": {
+                                  "kind": "source",
+                                  "column": "product"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "then": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "literal",
+                            "value": {
+                              "kind": "boolean",
+                              "value": false
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "otherwise": {
+                      "valueType": "boolean",
+                      "nullable": false,
+                      "node": {
+                        "kind": "call",
+                        "function": {
+                          "name": "inMembers"
+                        },
+                        "args": [
+                          {
+                            "valueType": "string",
+                            "nullable": true,
+                            "node": {
+                              "kind": "source",
+                              "column": "product"
+                            }
+                          },
+                          {
+                            "valueType": "string",
+                            "nullable": false,
+                            "node": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "string",
+                                "value": "Ink's"
+                              }
+                            }
+                          },
+                          {
+                            "valueType": "string",
+                            "nullable": false,
+                            "node": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "string",
+                                "value": "Pen"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.store/Calc_ProductFlag",
+                "inst:Product Set/federated.store/none:Calc_ProductFlag:nk"
+              ]
+            },
+            {
+              "name": "True (constant)",
+              "deltaName": "true_constant",
+              "valueType": "boolean",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "boolean",
+                  "nullable": false,
+                  "node": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "boolean",
+                      "value": true
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.store/Calc_AllFlag",
+                "inst:Product Set/federated.store/none:Calc_AllFlag:nk"
+              ]
+            },
+            {
+              "name": "Zone Flag",
+              "deltaName": "zone_flag",
+              "valueType": "boolean",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "boolean",
+                  "nullable": false,
+                  "node": {
+                    "kind": "binary",
+                    "op": "eq",
+                    "left": {
+                      "valueType": "boolean",
+                      "nullable": false,
+                      "node": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "boolean",
+                          "value": false
+                        }
+                      }
+                    },
+                    "right": {
+                      "valueType": "boolean",
+                      "nullable": false,
+                      "node": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "boolean",
+                          "value": true
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.store/Calc_ZoneFlag",
+                "inst:Product Set/federated.store/none:Calc_ZoneFlag:nk"
+              ]
+            },
+            {
+              "name": "Kind",
+              "deltaName": "kind",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "kind"
+              },
+              "represents": [
+                "fld:federated.store/Kind"
+              ],
+              "finishing": true
+            }
+          ]
+        },
+        {
+          "name": "Staff",
+          "sourceTable": "staff_2c3d",
+          "deltaTable": "staff_2c3d_model",
+          "columns": [
+            {
+              "name": "Manager",
+              "deltaName": "manager",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "manager"
+              },
+              "represents": [
+                "fld:federated.store/Manager",
+                "inst:Dimension Only/federated.store/none:Manager:nk"
+              ]
+            },
+            {
+              "name": "Zone (Staff)",
+              "deltaName": "zone",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "zone"
+              },
+              "represents": [
+                "fld:federated.store/Zone (Staff)"
+              ],
+              "finishing": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "datasource": "federated.joined",
+      "tables": [
+        {
+          "name": "Head_1",
+          "sourceTable": "head_1",
+          "deltaTable": "head_1_model",
+          "columns": [
+            {
+              "name": "Note",
+              "deltaName": "note",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "note"
+              },
+              "represents": [
+                "fld:federated.joined/Note"
+              ],
+              "finishing": true
+            }
+          ]
+        },
+        {
+          "name": "Line_1",
+          "sourceTable": "line_1",
+          "deltaTable": "line_1_model",
+          "columns": [
+            {
+              "name": "Qty",
+              "deltaName": "qty",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "qty"
+              },
+              "represents": [
+                "fld:federated.joined/Qty"
+              ],
+              "finishing": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Across Tables",
+      "name": "Across Tables",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0003",
+          "construct": "multipleTables",
+          "message": "the worksheet reads 2 related logical tables (Sales, Staff); a query across a relationship is not planned yet"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.store/Manager",
+            "caption": "Manager",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            },
+            "valueType": "string"
+          }
+        ],
+        "joins": [
+          {
+            "first": {
+              "field": "fld:federated.store/Zone",
+              "caption": "Zone",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            },
+            "second": {
+              "field": "fld:federated.store/Zone (Staff)",
+              "caption": "Zone (Staff)",
+              "column": {
+                "table": "Staff",
+                "column": "Zone (Staff)"
+              }
+            },
+            "inModel": false
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Manager",
+            "caption": "Manager",
+            "instance": "[none:Manager:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Across Tables In Calc",
+      "name": "Across Tables In Calc",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0003",
+          "construct": "multipleTables",
+          "message": "the worksheet reads 2 related logical tables (Sales, Staff); a query across a relationship is not planned yet"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Manager",
+            "caption": "Manager",
+            "column": {
+              "table": "Staff",
+              "column": "Manager"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.store/Zone",
+            "caption": "Zone",
+            "column": {
+              "table": "Sales",
+              "column": "Zone"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.store/Calc_BothMissing",
+            "caption": "Both Missing",
+            "kind": "calculated",
+            "formula": "ISNULL([Manager]) AND ISNULL([Zone])",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.store/Manager",
+              "fld:federated.store/Zone"
+            ]
+          }
+        ],
+        "joins": [
+          {
+            "first": {
+              "field": "fld:federated.store/Zone",
+              "caption": "Zone",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            },
+            "second": {
+              "field": "fld:federated.store/Zone (Staff)",
+              "caption": "Zone (Staff)",
+              "column": {
+                "table": "Staff",
+                "column": "Zone (Staff)"
+              }
+            },
+            "inModel": false
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Calc_BothMissing",
+            "caption": "Both Missing",
+            "instance": "[none:Calc_BothMissing:nk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Computed Set",
+      "name": "Computed Set",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0103",
+          "construct": "set",
+          "node": "fld:federated.store/Big Products",
+          "message": "[Big Products] is a set whose definition is not a list of members of one field"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.store/Product",
+            "caption": "Product",
+            "column": {
+              "table": "Sales",
+              "column": "Product"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.store/Big Products",
+            "caption": "Big Products",
+            "kind": "set",
+            "dependsOn": [
+              "fld:federated.store/Amount",
+              "fld:federated.store/Product"
+            ]
+          },
+          {
+            "field": "fld:federated.store/Calc_CondFlag",
+            "caption": "Cond Flag",
+            "kind": "calculated",
+            "formula": "[Big Products]",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.store/Big Products"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Calc_CondFlag",
+            "caption": "Cond Flag",
+            "instance": "[none:Calc_CondFlag:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Constants",
+      "name": "Constants",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Sales",
+        "measures": [
+          {
+            "name": "Half",
+            "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": false,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "toReal"
+                    },
+                    "args": [
+                      {
+                        "valueType": "integer",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "integer",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "One",
+            "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "literal",
+                "value": {
+                  "kind": "integer",
+                  "value": 1
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Half",
+            "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+            "oracleField": "[federated.store].[usr:Calc_Half:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "Half"
+            }
+          },
+          {
+            "name": "One",
+            "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+            "oracleField": "[federated.store].[usr:Calc_One:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "One"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[Half] =\n        DIVIDE((VAR __a1 = 1 RETURN CONVERT(__a1, DOUBLE)), 2)\n    MEASURE 'Sales'[One] =\n        1\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [Half],\n            \"@m2\", [One]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Half\", [@m1],\n        \"One\", [@m2]\n    )\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Half",
+                "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+                "oracleField": "[federated.store].[usr:Calc_Half:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "Half"
+                }
+              },
+              {
+                "name": "One",
+                "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+                "oracleField": "[federated.store].[usr:Calc_One:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "One"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Counted Constant",
+      "name": "Counted Constant",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Sales",
+        "measures": [
+          {
+            "name": "Counted",
+            "instance": "inst:Counted Constant/federated.store/usr:Calc_Counted:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "literal",
+                "value": {
+                  "kind": "integer",
+                  "value": 1
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Counted",
+            "instance": "inst:Counted Constant/federated.store/usr:Calc_Counted:qk",
+            "oracleField": "[federated.store].[usr:Calc_Counted:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "Counted"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[Counted] =\n        1\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [Counted]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Counted\", [@m1]\n    )\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Counted",
+                "instance": "inst:Counted Constant/federated.store/usr:Calc_Counted:qk",
+                "oracleField": "[federated.store].[usr:Calc_Counted:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "Counted"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Dimension Only",
+      "name": "Dimension Only",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Staff",
+        "groupBy": [
+          {
+            "table": "Staff",
+            "column": "Manager"
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Manager",
+            "instance": "inst:Dimension Only/federated.store/none:Manager:nk",
+            "oracleField": "[federated.store].[none:Manager:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Staff",
+                "column": "Manager"
+              }
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Staff'[Manager],\n            \"@rows\", COUNTROWS('Staff')\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Manager\", 'Staff'[Manager]\n    )\nORDER BY [Manager]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Manager",
+                "instance": "inst:Dimension Only/federated.store/none:Manager:nk",
+                "oracleField": "[federated.store].[none:Manager:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Staff",
+                    "column": "Manager"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Fact Only",
+      "name": "Fact Only",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Sales",
+            "column": "Zone"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Zone",
+            "instance": "inst:Fact Only/federated.store/none:Zone:nk",
+            "oracleField": "[federated.store].[none:Zone:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+            "oracleField": "[federated.store].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Sales'[Zone],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Zone\", 'Sales'[Zone],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Zone]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Zone",
+                "instance": "inst:Fact Only/federated.store/none:Zone:nk",
+                "oracleField": "[federated.store].[none:Zone:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Zone"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+                "oracleField": "[federated.store].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:In Other Value",
+      "name": "In Other Value",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0214",
+          "construct": "inSet",
+          "node": "fld:federated.store/Calc_OtherIn",
+          "message": "IN against [Kind Set] with a value other than the set's field"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.store/Kind",
+            "caption": "Kind",
+            "column": {
+              "table": "Sales",
+              "column": "Kind"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.store/Product",
+            "caption": "Product",
+            "column": {
+              "table": "Sales",
+              "column": "Product"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.store/Calc_OtherIn",
+            "caption": "Other In",
+            "kind": "calculated",
+            "formula": "[Product] IN [Kind Set]",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.store/Kind Set",
+              "fld:federated.store/Product"
+            ]
+          },
+          {
+            "field": "fld:federated.store/Kind Set",
+            "caption": "Kind Set",
+            "kind": "set",
+            "set": {
+              "level": "fld:federated.store/Kind",
+              "mode": "exclude",
+              "members": [
+                "\"Alpha\"",
+                "%null%"
+              ]
+            },
+            "dependsOn": [
+              "fld:federated.store/Kind"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Calc_OtherIn",
+            "caption": "Other In",
+            "instance": "[none:Calc_OtherIn:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Joined Tables",
+      "name": "Joined Tables",
+      "datasource": "federated.joined",
+      "blockers": [
+        {
+          "code": "PLN0003",
+          "construct": "multipleTables",
+          "message": "the data source reads 2 physical tables that are not separate logical tables"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.joined/Note",
+            "caption": "Note",
+            "column": {
+              "table": "Head_1",
+              "column": "Note"
+            },
+            "valueType": "string"
+          },
+          {
+            "field": "fld:federated.joined/Qty",
+            "caption": "Qty",
+            "column": {
+              "table": "Line_1",
+              "column": "Qty"
+            },
+            "valueType": "real"
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.joined/Note",
+            "caption": "Note",
+            "instance": "[none:Note:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.joined/Qty",
+            "caption": "Qty",
+            "instance": "[sum:Qty:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Kind Sets",
+      "name": "Kind Sets",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Sales",
+            "column": "Kind In Set"
+          },
+          {
+            "table": "Sales",
+            "column": "Kind Label"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Kind Sets/federated.store/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Kind In Set",
+            "instance": "inst:Kind Sets/federated.store/none:Calc_KindIn:nk",
+            "oracleField": "[federated.store].[none:Calc_KindIn:nk]",
+            "valueType": "boolean",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Kind In Set"
+              }
+            }
+          },
+          {
+            "name": "Kind Label",
+            "instance": "inst:Kind Sets/federated.store/none:Calc_KindCase:nk",
+            "oracleField": "[federated.store].[none:Calc_KindCase:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Kind Label"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Kind Sets/federated.store/sum:Amount:qk",
+            "oracleField": "[federated.store].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ],
+        "sets": [
+          {
+            "set": "fld:federated.store/Kind Set",
+            "actions": [
+              "action:Action1_SET"
+            ]
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Sales'[Kind In Set],\n            'Sales'[Kind Label],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Kind In Set\", 'Sales'[Kind In Set],\n        \"Kind Label\", 'Sales'[Kind Label],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Kind In Set], [Kind Label]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Kind In Set",
+                "instance": "inst:Kind Sets/federated.store/none:Calc_KindIn:nk",
+                "oracleField": "[federated.store].[none:Calc_KindIn:nk]",
+                "valueType": "boolean",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Kind In Set"
+                  }
+                }
+              },
+              {
+                "name": "Kind Label",
+                "instance": "inst:Kind Sets/federated.store/none:Calc_KindCase:nk",
+                "oracleField": "[federated.store].[none:Calc_KindCase:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Kind Label"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Kind Sets/federated.store/sum:Amount:qk",
+                "oracleField": "[federated.store].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Product Set",
+      "name": "Product Set",
+      "datasource": "federated.store",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Sales",
+            "column": "Product"
+          },
+          {
+            "table": "Sales",
+            "column": "Product Flag"
+          },
+          {
+            "table": "Sales",
+            "column": "Zone Flag"
+          },
+          {
+            "table": "Sales",
+            "column": "True (constant)"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Product Set/federated.store/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Product",
+            "instance": "inst:Product Set/federated.store/none:Product:nk",
+            "oracleField": "[federated.store].[none:Product:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Product"
+              }
+            }
+          },
+          {
+            "name": "Product Flag",
+            "instance": "inst:Product Set/federated.store/none:Calc_ProductFlag:nk",
+            "oracleField": "[federated.store].[none:Calc_ProductFlag:nk]",
+            "valueType": "boolean",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Product Flag"
+              }
+            }
+          },
+          {
+            "name": "Zone Flag",
+            "instance": "inst:Product Set/federated.store/none:Calc_ZoneFlag:nk",
+            "oracleField": "[federated.store].[none:Calc_ZoneFlag:nk]",
+            "valueType": "boolean",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Zone Flag"
+              }
+            }
+          },
+          {
+            "name": "True (constant)",
+            "instance": "inst:Product Set/federated.store/none:Calc_AllFlag:nk",
+            "oracleField": "[federated.store].[none:Calc_AllFlag:nk]",
+            "valueType": "boolean",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "True (constant)"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Product Set/federated.store/sum:Amount:qk",
+            "oracleField": "[federated.store].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ],
+        "sets": [
+          {
+            "set": "fld:federated.store/All Kinds"
+          },
+          {
+            "set": "fld:federated.store/Product Set"
+          },
+          {
+            "set": "fld:federated.store/Zone Set"
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Sales'[Product],\n            'Sales'[Product Flag],\n            'Sales'[Zone Flag],\n            'Sales'[True (constant)],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Product\", 'Sales'[Product],\n        \"Product Flag\", 'Sales'[Product Flag],\n        \"Zone Flag\", 'Sales'[Zone Flag],\n        \"True (constant)\", 'Sales'[True (constant)],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Product], [Product Flag], [Zone Flag], [True (constant)]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Product",
+                "instance": "inst:Product Set/federated.store/none:Product:nk",
+                "oracleField": "[federated.store].[none:Product:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Product"
+                  }
+                }
+              },
+              {
+                "name": "Product Flag",
+                "instance": "inst:Product Set/federated.store/none:Calc_ProductFlag:nk",
+                "oracleField": "[federated.store].[none:Calc_ProductFlag:nk]",
+                "valueType": "boolean",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Product Flag"
+                  }
+                }
+              },
+              {
+                "name": "Zone Flag",
+                "instance": "inst:Product Set/federated.store/none:Calc_ZoneFlag:nk",
+                "oracleField": "[federated.store].[none:Calc_ZoneFlag:nk]",
+                "valueType": "boolean",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Zone Flag"
+                  }
+                }
+              },
+              {
+                "name": "True (constant)",
+                "instance": "inst:Product Set/federated.store/none:Calc_AllFlag:nk",
+                "oracleField": "[federated.store].[none:Calc_AllFlag:nk]",
+                "valueType": "boolean",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "True (constant)"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Product Set/federated.store/sum:Amount:qk",
+                "oracleField": "[federated.store].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Quoted Member",
+      "name": "Quoted Member",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0103",
+          "construct": "set",
+          "node": "fld:federated.store/Quoted Set",
+          "message": "the member \"say \"\"hi\"\"\" of [Quoted Set] cannot be read as String"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.store/Product",
+            "caption": "Product",
+            "column": {
+              "table": "Sales",
+              "column": "Product"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.store/Calc_QuotedFlag",
+            "caption": "Quoted Flag",
+            "kind": "calculated",
+            "formula": "NOT [Quoted Set]",
+            "level": "rowLevel",
+            "dependsOn": [
+              "fld:federated.store/Quoted Set"
+            ]
+          },
+          {
+            "field": "fld:federated.store/Quoted Set",
+            "caption": "Quoted Set",
+            "kind": "set",
+            "set": {
+              "level": "fld:federated.store/Product",
+              "mode": "include",
+              "members": [
+                "\"say \"\"hi\"\"\"",
+                "\"Pen\""
+              ]
+            },
+            "dependsOn": [
+              "fld:federated.store/Product"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Calc_QuotedFlag",
+            "caption": "Quoted Flag",
+            "instance": "[none:Calc_QuotedFlag:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Set On Shelf",
+      "name": "Set On Shelf",
+      "datasource": "federated.store",
+      "blockers": [
+        {
+          "code": "PLN0103",
+          "construct": "setMembership",
+          "node": "inst:Set On Shelf/federated.store/io:Kind Set:nk",
+          "message": "set membership (in/out) is not planned yet"
+        }
+      ],
+      "finishing": {
+        "complete": true,
+        "reads": [
+          {
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "column": {
+              "table": "Sales",
+              "column": "Amount"
+            },
+            "valueType": "real"
+          },
+          {
+            "field": "fld:federated.store/Kind",
+            "caption": "Kind",
+            "column": {
+              "table": "Sales",
+              "column": "Kind"
+            },
+            "valueType": "string"
+          }
+        ],
+        "derived": [
+          {
+            "field": "fld:federated.store/Kind Set",
+            "caption": "Kind Set",
+            "kind": "set",
+            "set": {
+              "level": "fld:federated.store/Kind",
+              "mode": "exclude",
+              "members": [
+                "\"Alpha\"",
+                "%null%"
+              ]
+            },
+            "dependsOn": [
+              "fld:federated.store/Kind"
+            ]
+          }
+        ],
+        "shelves": [
+          {
+            "place": {
+              "kind": "rows"
+            },
+            "field": "fld:federated.store/Kind Set",
+            "caption": "Kind Set",
+            "instance": "[io:Kind Set:nk]"
+          },
+          {
+            "place": {
+              "kind": "columns"
+            },
+            "field": "fld:federated.store/Amount",
+            "caption": "Amount",
+            "instance": "[sum:Amount:qk]"
+          }
+        ]
+      }
+    }
+  ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "dashboard": "db:Board",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Sales",
+            "column": "Zone"
+          }
+        ],
+        "measures": [
+          {
+            "name": "Half",
+            "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "binary",
+                "op": "div",
+                "left": {
+                  "valueType": "real",
+                  "nullable": false,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "toReal"
+                    },
+                    "args": [
+                      {
+                        "valueType": "integer",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "integer",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "right": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "literal",
+                    "value": {
+                      "kind": "integer",
+                      "value": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "One",
+            "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": false,
+              "node": {
+                "kind": "literal",
+                "value": {
+                  "kind": "integer",
+                  "value": 1
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "measures": [
+              "Half",
+              "One"
+            ]
+          },
+          {
+            "measures": [
+              "One"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            ],
+            "measures": [
+              "SUM(Amount)"
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Zone",
+            "instance": "inst:Fact Only/federated.store/none:Zone:nk",
+            "oracleField": "[federated.store].[none:Zone:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Sales",
+                "column": "Zone"
+              }
+            }
+          },
+          {
+            "name": "Half",
+            "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+            "oracleField": "[federated.store].[usr:Calc_Half:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "Half"
+            }
+          },
+          {
+            "name": "One",
+            "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+            "oracleField": "[federated.store].[usr:Calc_One:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "One"
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+            "oracleField": "[federated.store].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "db:Board",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "members": [
+        {
+          "worksheet": "ws:Constants",
+          "grain": 1,
+          "columns": [
+            {
+              "member": "Half",
+              "fused": "Half"
+            },
+            {
+              "member": "One",
+              "fused": "One"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Counted Constant",
+          "grain": 2,
+          "columns": [
+            {
+              "member": "Counted",
+              "fused": "One"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Fact Only",
+          "grain": 3,
+          "columns": [
+            {
+              "member": "Zone",
+              "fused": "Zone"
+            },
+            {
+              "member": "SUM(Amount)",
+              "fused": "SUM(Amount)"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "always",
+        "variants": [
+          {
+            "status": "fused",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[Half] =\n        DIVIDE((VAR __a1 = 1 RETURN CONVERT(__a1, DOUBLE)), 2)\n    MEASURE 'Sales'[One] =\n        1\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __grain1 =\n        FILTER(\n            SUMMARIZECOLUMNS(\n                \"@rows\", COUNTROWS('Sales'),\n                \"@m1\", [Half],\n                \"@m2\", [One]\n            ),\n            NOT ISBLANK([@rows])\n        )\n    VAR __grain2 =\n        FILTER(\n            SUMMARIZECOLUMNS(\n                \"@rows\", COUNTROWS('Sales'),\n                \"@m2\", [One]\n            ),\n            NOT ISBLANK([@rows])\n        )\n    VAR __grain3 =\n        FILTER(\n            SUMMARIZECOLUMNS(\n                'Sales'[Zone],\n                \"@rows\", COUNTROWS('Sales'),\n                \"@m3\", [SUM(Amount)]\n            ),\n            NOT ISBLANK([@rows])\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2],\n                \"@m3\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain3,\n                \"@grain\", 3,\n                \"@g1\", 'Sales'[Zone],\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", CONVERT(BLANK(), INTEGER),\n                \"@m3\", [@m3]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Zone\", [@g1],\n        \"Half\", [@m1],\n        \"One\", [@m2],\n        \"SUM(Amount)\", [@m3],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Zone]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Zone",
+                "instance": "inst:Fact Only/federated.store/none:Zone:nk",
+                "oracleField": "[federated.store].[none:Zone:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Sales",
+                    "column": "Zone"
+                  }
+                }
+              },
+              {
+                "name": "Half",
+                "instance": "inst:Constants/federated.store/usr:Calc_Half:qk",
+                "oracleField": "[federated.store].[usr:Calc_Half:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "Half"
+                }
+              },
+              {
+                "name": "One",
+                "instance": "inst:Constants/federated.store/usr:Calc_One:qk",
+                "oracleField": "[federated.store].[usr:Calc_One:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "One"
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Fact Only/federated.store/sum:Amount:qk",
+                "oracleField": "[federated.store].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "db:Board",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ],
+            "members": [
+              {
+                "worksheet": "ws:Constants",
+                "grain": 1,
+                "columns": [
+                  {
+                    "member": "Half",
+                    "fused": "Half"
+                  },
+                  {
+                    "member": "One",
+                    "fused": "One"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Counted Constant",
+                "grain": 2,
+                "columns": [
+                  {
+                    "member": "Counted",
+                    "fused": "One"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Fact Only",
+                "grain": 3,
+                "columns": [
+                  {
+                    "member": "Zone",
+                    "fused": "Zone"
+                  },
+                  {
+                    "member": "SUM(Amount)",
+                    "fused": "SUM(Amount)"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "fused",
+              "fused": "fused-1"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Dimension Only"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Kind Sets"
+            },
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:Product Set"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

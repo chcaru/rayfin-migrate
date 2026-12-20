@@ -1,0 +1,28 @@
+[package]
+name = "rfm-assemble"
+description = "Builder of the assembly input: what a generated app draws, from the plans, the semantic IR and the capture."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+rfm-geo = { workspace = true }
+rfm-ir = { workspace = true }
+rfm-layout = { workspace = true }
+rfm-plan = { workspace = true }
+rfm-resolve = { workspace = true }
+rfm-tableau = { workspace = true }
+rfm-validate = { workspace = true }
+rfm-visual = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+rfm-pipeline = { workspace = true }
+rfm-testkit = { workspace = true }
+
+[lints]
+workspace = true

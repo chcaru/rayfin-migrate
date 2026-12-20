@@ -1,0 +1,961 @@
+<?xml version='1.0' encoding='utf-8' ?>
+
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Relationships' inline='true' name='federated.relationships' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='conformance' name='textscan.relationships'>
+            <connection class='textscan' directory='Data/conformance' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation type='collection'>
+          <relation connection='textscan.relationships' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='integer' name='Amount' ordinal='1' />
+            </columns>
+          </relation>
+          <relation connection='textscan.relationships' name='relationships-dim.csv' table='[relationships-dim#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='string' name='Name' ordinal='1' />
+              <column datatype='integer' name='Weight' ordinal='2' />
+            </columns>
+          </relation>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Amount</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Amount]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Amount</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key (Dim)]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Name</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Name]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Name</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Weight</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Weight]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Weight</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='string' name='[Key]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Key (Dim)]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='integer' name='[Weight]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/relationships.hyper' default-settings='yes' schema='Extract' tablename='Extract' update-time='01/01/2026 12:00:00 AM'>
+          <relation type='collection'>
+            <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Amount</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key (Dim)]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Name]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Name</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Weight</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Weight]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Weight</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <object-graph>
+        <objects>
+          <object caption='Fact' id='Fact_00000000000000000000000000000001'>
+            <properties context=''>
+              <relation connection='textscan.relationships' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            </properties>
+          </object>
+          <object caption='Dim' id='Dim_00000000000000000000000000000002'>
+            <properties context=''>
+              <relation connection='textscan.relationships' name='relationships-dim.csv' table='[relationships-dim#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Key]' />
+              <expression op='[Key (Dim)]' />
+            </expression>
+            <first-end-point object-id='Fact_00000000000000000000000000000001' />
+            <second-end-point object-id='Dim_00000000000000000000000000000002' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+    <datasource caption='Relationships Filtered' inline='true' name='federated.relationships_filtered' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='conformance' name='textscan.relationships_filtered'>
+            <connection class='textscan' directory='Data/conformance' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation type='collection'>
+          <relation connection='textscan.relationships_filtered' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='integer' name='Amount' ordinal='1' />
+            </columns>
+          </relation>
+          <relation connection='textscan.relationships_filtered' name='relationships-dim.csv' table='[relationships-dim#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='string' name='Name' ordinal='1' />
+              <column datatype='integer' name='Weight' ordinal='2' />
+            </columns>
+          </relation>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Amount</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Amount]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Amount</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key (Dim)]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Name</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Name]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Name</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Weight</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Weight]</local-name>
+            <parent-name>[relationships-dim.csv]</parent-name>
+            <remote-alias>Weight</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='string' name='[Key]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Key (Dim)]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='integer' name='[Weight]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/relationships_filtered.hyper' default-settings='yes' schema='Extract' tablename='Extract' update-time='01/01/2026 12:00:00 AM'>
+          <relation type='collection'>
+            <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Amount</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key (Dim)]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Name]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Name</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Weight</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Weight]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Weight</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <filter class='categorical' column='[Name]'>
+        <groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' user:ui-marker='enumerate'>
+          <groupfilter function='level-members' level='[Name]' />
+          <groupfilter function='member' level='[Name]' member='&quot;Beta&quot;' />
+        </groupfilter>
+      </filter>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <object-graph>
+        <objects>
+          <object caption='Fact' id='Fact_00000000000000000000000000000001'>
+            <properties context=''>
+              <relation connection='textscan.relationships_filtered' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            </properties>
+          </object>
+          <object caption='Dim' id='Dim_00000000000000000000000000000002'>
+            <properties context=''>
+              <relation connection='textscan.relationships_filtered' name='relationships-dim.csv' table='[relationships-dim#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Key]' />
+              <expression op='[Key (Dim)]' />
+            </expression>
+            <first-end-point object-id='Fact_00000000000000000000000000000001' />
+            <second-end-point object-id='Dim_00000000000000000000000000000002' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+    <datasource caption='Relationships Empty Dim' inline='true' name='federated.relationships_empty' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='conformance' name='textscan.relationships_empty'>
+            <connection class='textscan' directory='Data/conformance' workgroup-auth-mode='as-is' />
+          </named-connection>
+        </named-connections>
+        <relation type='collection'>
+          <relation connection='textscan.relationships_empty' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='integer' name='Amount' ordinal='1' />
+            </columns>
+          </relation>
+          <relation connection='textscan.relationships_empty' name='relationships-dim-empty.csv' table='[relationships-dim-empty#csv]' type='table'>
+            <columns character-set='UTF-8' header='yes' locale='en_US' separator=','>
+              <column datatype='string' name='Key' ordinal='0' />
+              <column datatype='string' name='Name' ordinal='1' />
+              <column datatype='integer' name='Weight' ordinal='2' />
+            </columns>
+          </relation>
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name>[relationships-dim-empty.csv]</parent-name>
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter'>&quot;,&quot;</attribute>
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en_US&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Amount</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Amount]</local-name>
+            <parent-name>[relationships-fact.csv]</parent-name>
+            <remote-alias>Amount</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Key</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Key (Dim)]</local-name>
+            <parent-name>[relationships-dim-empty.csv]</parent-name>
+            <remote-alias>Key</remote-alias>
+            <ordinal>0</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Name</remote-name>
+            <remote-type>129</remote-type>
+            <local-name>[Name]</local-name>
+            <parent-name>[relationships-dim-empty.csv]</parent-name>
+            <remote-alias>Name</remote-alias>
+            <ordinal>1</ordinal>
+            <local-type>string</local-type>
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+          <metadata-record class='column'>
+            <remote-name>Weight</remote-name>
+            <remote-type>20</remote-type>
+            <local-name>[Weight]</local-name>
+            <parent-name>[relationships-dim-empty.csv]</parent-name>
+            <remote-alias>Weight</remote-alias>
+            <ordinal>2</ordinal>
+            <local-type>integer</local-type>
+            <aggregation>Sum</aggregation>
+            <contains-null>true</contains-null>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+      <column caption='One' datatype='integer' name='[Calc_One]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='MIN(1)' />
+      </column>
+      <column datatype='string' name='[Key]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Key (Dim)]' role='dimension' type='nominal' />
+      <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+      <column aggregation='Sum' datatype='integer' name='[Weight]' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/relationships_empty.hyper' default-settings='yes' schema='Extract' tablename='Extract' update-time='01/01/2026 12:00:00 AM'>
+          <relation type='collection'>
+            <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Fact_00000000000000000000000000000001]</parent-name>
+              <remote-alias>Amount</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Key</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Key (Dim)]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Key</remote-alias>
+              <ordinal>0</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Name</remote-name>
+              <remote-type>129</remote-type>
+              <local-name>[Name]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Name</remote-alias>
+              <ordinal>1</ordinal>
+              <local-type>string</local-type>
+              <aggregation>Count</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Weight</remote-name>
+              <remote-type>20</remote-type>
+              <local-name>[Weight]</local-name>
+              <parent-name>[Dim_00000000000000000000000000000002]</parent-name>
+              <remote-alias>Weight</remote-alias>
+              <ordinal>2</ordinal>
+              <local-type>integer</local-type>
+              <aggregation>Sum</aggregation>
+              <contains-null>true</contains-null>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <object-graph>
+        <objects>
+          <object caption='Fact' id='Fact_00000000000000000000000000000001'>
+            <properties context=''>
+              <relation connection='textscan.relationships_empty' name='relationships-fact.csv' table='[relationships-fact#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Fact_00000000000000000000000000000001' table='[Extract].[Fact_00000000000000000000000000000001]' type='table' />
+            </properties>
+          </object>
+          <object caption='Dim' id='Dim_00000000000000000000000000000002'>
+            <properties context=''>
+              <relation connection='textscan.relationships_empty' name='relationships-dim-empty.csv' table='[relationships-dim-empty#csv]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Dim_00000000000000000000000000000002' table='[Extract].[Dim_00000000000000000000000000000002]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Key]' />
+              <expression op='[Key (Dim)]' />
+            </expression>
+            <first-end-point object-id='Fact_00000000000000000000000000000001' />
+            <second-end-point object-id='Dim_00000000000000000000000000000002' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Name and Amount'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.relationships].[none:Name:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Name alone'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows>[federated.relationships].[none:Name:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Weight and Amount'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column aggregation='Sum' datatype='integer' name='[Weight]' role='measure' type='quantitative' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Weight]' derivation='Sum' name='[sum:Weight:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Weight:qk]' />
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.relationships].[none:Name:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Amount total'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Name and Amount filtered'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships Filtered' name='federated.relationships_filtered' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships_filtered'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships_filtered].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.relationships_filtered].[none:Name:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Constant over an empty Dim'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships Empty Dim' name='federated.relationships_empty' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships_empty'>
+            <column caption='One' datatype='integer' name='[Calc_One]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='MIN(1)' />
+            </column>
+            <column-instance column='[Calc_One]' derivation='User' name='[usr:Calc_One:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships_empty].[usr:Calc_One:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Fact keys'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Key]' role='dimension' type='nominal' />
+            <column-instance column='[Key]' derivation='None' name='[none:Key:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.relationships].[none:Key:nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Dim keys'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Key (Dim)]' role='dimension' type='nominal' />
+            <column-instance column='[Key (Dim)]' derivation='None' name='[none:Key (Dim):nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.relationships].[none:Key (Dim):nk]</rows>
+        <cols />
+      </table>
+    </worksheet>
+    <worksheet name='Fact key and Name'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Relationships' name='federated.relationships' />
+          </datasources>
+          <datasource-dependencies datasource='federated.relationships'>
+            <column aggregation='Sum' datatype='integer' name='[Amount]' role='measure' type='quantitative' />
+            <column datatype='string' name='[Key]' role='dimension' type='nominal' />
+            <column datatype='string' name='[Name]' role='dimension' type='nominal' />
+            <column-instance column='[Key]' derivation='None' name='[none:Key:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Name]' derivation='None' name='[none:Name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Text' />
+            <encodings>
+              <text column='[federated.relationships].[sum:Amount:qk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>([federated.relationships].[none:Key:nk] / [federated.relationships].[none:Name:nk])</rows>
+        <cols />
+      </table>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Relationships'>
+      <style />
+      <size maxheight='4000' maxwidth='1600' minheight='4000' minwidth='1600' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='11111' id='2' name='Name and Amount' w='100000' x='0' y='0' />
+          <zone h='11111' id='3' name='Name alone' w='100000' x='0' y='11111' />
+          <zone h='11111' id='4' name='Weight and Amount' w='100000' x='0' y='22222' />
+          <zone h='11111' id='5' name='Amount total' w='100000' x='0' y='33333' />
+          <zone h='11111' id='6' name='Name and Amount filtered' w='100000' x='0' y='44444' />
+          <zone h='11111' id='7' name='Constant over an empty Dim' w='100000' x='0' y='55555' />
+          <zone h='11111' id='8' name='Fact keys' w='100000' x='0' y='66666' />
+          <zone h='11111' id='9' name='Dim keys' w='100000' x='0' y='77777' />
+          <zone h='11111' id='10' name='Fact key and Name' w='100000' x='0' y='88888' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows source-height='30'>
+    <window class='worksheet' name='Name and Amount' />
+    <window class='worksheet' name='Name alone' />
+    <window class='worksheet' name='Weight and Amount' />
+    <window class='worksheet' name='Amount total' />
+    <window class='worksheet' name='Name and Amount filtered' />
+    <window class='worksheet' name='Constant over an empty Dim' />
+    <window class='worksheet' name='Fact keys' />
+    <window class='worksheet' name='Dim keys' />
+    <window class='worksheet' name='Fact key and Name' />
+    <window class='dashboard' maximized='true' name='Relationships' />
+  </windows>
+</workbook>

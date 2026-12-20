@@ -1,0 +1,204 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-653388606
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =4
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x55eae20dd0a4e640
+    End
+    GUID = Begin
+        0x2f8a28e55e58584bbaef40affe424049
+    End
+    NameMap = Begin
+        0x0acc0e5500000000a36ee76d9484d041a856888a3eb0f5a100000000fafce20d ,
+        0xd0a4e64000000000000000004900740065006d000000000000006a4b7aac3978 ,
+        0xd541be304caa6a9dc9ed07000000a36ee76d9484d041a856888a3eb0f5a15400 ,
+        0x690074006c00650000000000000078bddbd119d2c547a9a5b5939b205e1d0700 ,
+        0x0000a36ee76d9484d041a856888a3eb0f5a15000720069006300650000000000 ,
+        0x00007000dea728e64440b01ca89e1b2f4a7607000000a36ee76d9484d041a856 ,
+        0x888a3eb0f5a1410063007400690076006500000000000000852e53337ab2674c ,
+        0xa7bb0d32d9fa5d7007000000a36ee76d9484d041a856888a3eb0f5a153006800 ,
+        0x65006c006600490064000000000000006c559723ed6ac04798608c1a456522a3 ,
+        0x000000000b1ce30dd0a4e64000000000000000005300680065006c0066000000 ,
+        0x000000001b94925ad4d44c43abe2067d01615409070000006c559723ed6ac047 ,
+        0x98608c1a456522a35300680065006c00660049006400000000000000e88fe485 ,
+        0xa1cd464dbcdae9cbfb33499d070000006c559723ed6ac04798608c1a456522a3 ,
+        0x4c006100620065006c0000000000000000000000000000000000000000000000 ,
+        0x0c000000050000000000000000000000000000000000
+    End
+    RecordSource ="Item"
+    Caption ="Item detail"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin CheckBox
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ComboBox
+            AddColon = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =2102279
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x39ae0eeedf0fa448915051859a10c8a3
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1500
+                    Top =300
+                    Width =3000
+                    Height =300
+                    Name ="txtTitle"
+                    ControlSource ="Title"
+                    GUID = Begin
+                        0xef2cf2cf5d07384e9c82d40048b1d976
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =300
+                    LayoutCachedWidth =4500
+                    LayoutCachedHeight =600
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1500
+                    Top =700
+                    Width =1500
+                    Height =300
+                    TabIndex =1
+                    Name ="txtPrice"
+                    ControlSource ="Price"
+                    GUID = Begin
+                        0xf05d15bc1287ba4f850920a26e3f261d
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =700
+                    LayoutCachedWidth =3000
+                    LayoutCachedHeight =1000
+                End
+                Begin CheckBox
+                    OverlapFlags =85
+                    Left =1500
+                    Top =1100
+                    Width =300
+                    Height =300
+                    TabIndex =2
+                    Name ="chkActive"
+                    ControlSource ="Active"
+                    GUID = Begin
+                        0x7e4d8b5ecc2456449efdc2fcac7a9cfa
+                    End
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =1100
+                    LayoutCachedWidth =1800
+                    LayoutCachedHeight =1400
+                End
+                Begin ComboBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =2
+                    Left =1500
+                    Top =1500
+                    Width =2000
+                    Height =300
+                    TabIndex =3
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"4\";\"4\""
+                    GUID = Begin
+                        0xca17d95e10cc4a4ba1152fb80fd3ce8b
+                    End
+                    Name ="cboShelf"
+                    ControlSource ="ShelfId"
+                    RowSourceType ="Table/Query"
+                    RowSource ="SELECT ShelfId, Label FROM Shelf ORDER BY Label; "
+
+                    LayoutCachedLeft =1500
+                    LayoutCachedTop =1500
+                    LayoutCachedWidth =3500
+                    LayoutCachedHeight =1800
+                End
+            End
+        End
+    End
+End
