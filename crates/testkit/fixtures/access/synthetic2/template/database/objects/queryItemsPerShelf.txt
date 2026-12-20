@@ -4,5 +4,6 @@ dbMemo "SQL" ="SELECT Shelf.Label, Count(Item.ItemId) AS Items, Sum(Item.Price) 
 dbMemo "Connect" =""
 dbBoolean "ReturnsRecords" ="-1"
 dbInteger "ODBCTimeout" ="60"
+dbText "My Note" ="invented"
 Begin
 End

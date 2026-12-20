@@ -200,7 +200,6 @@
     "forms": [
       {
         "name": "CrateCard",
-        "externalSource": "local",
         "recordSource": "Crate",
         "caption": "Crate card",
         "hasCode": true,
@@ -445,11 +444,11 @@
             "handler": "macro",
             "macro": "Ring"
           }
-        ]
+        ],
+        "externalSource": "local"
       },
       {
         "name": "ParcelList",
-        "externalSource": "local",
         "recordSource": "Parcel",
         "hasCode": false,
         "controlDefaults": [
@@ -484,13 +483,13 @@
             "height": 300
           }
         ],
-        "events": []
+        "events": [],
+        "externalSource": "local"
       }
     ],
     "reports": [
       {
         "name": "CratesByKind",
-        "externalSource": "local",
         "recordSource": "Crate",
         "caption": "Crates by kind",
         "hasCode": false,
@@ -498,13 +497,6 @@
           "Label",
           "CheckBox",
           "TextBox"
-        ],
-        "groupLevels": [
-          {
-            "controlSource": "Kind",
-            "groupHeader": true,
-            "groupFooter": true
-          }
         ],
         "sections": [
           {
@@ -606,7 +598,15 @@
             "height": 300
           }
         ],
-        "events": []
+        "events": [],
+        "externalSource": "local",
+        "groupLevels": [
+          {
+            "controlSource": "Kind",
+            "groupHeader": true,
+            "groupFooter": true
+          }
+        ]
       }
     ],
     "macros": [
@@ -635,21 +635,21 @@
   "parts": {
     "total": 44,
     "byKind": {
-      "codeReferences": 1,
-      "databaseProperties": 1,
-      "form": 2,
-      "macro": 1,
-      "module": 1,
-      "navigationPane": 1,
-      "objectProperties": 12,
-      "packaging": 14,
-      "query": 2,
-      "relationships": 1,
-      "report": 1,
-      "resource": 2,
       "table": 2,
       "tableRows": 2,
-      "template": 1
+      "query": 2,
+      "form": 2,
+      "report": 1,
+      "macro": 1,
+      "module": 1,
+      "objectProperties": 12,
+      "relationships": 1,
+      "navigationPane": 1,
+      "databaseProperties": 1,
+      "codeReferences": 1,
+      "template": 1,
+      "resource": 2,
+      "packaging": 14
     }
   },
   "objectsByMetadata": {
@@ -691,7 +691,7 @@
   "coverageTotals": {
     "xml": {
       "parts": 35,
-      "elements": 1051,
+      "elements": 1057,
       "attributes": 597
     },
     "text": {
@@ -700,7 +700,7 @@
       "anonymousBlocks": 31,
       "binaryBlocks": 55,
       "embeddedBlocks": 2,
-      "hexLines": 424,
+      "hexLines": 156,
       "properties": 818,
       "continuationLines": 0,
       "codeLines": 9
@@ -727,7 +727,7 @@
         "attributes": 30
       },
       "template/database/navpane.xml": {
-        "elements": 401,
+        "elements": 400,
         "attributes": 193
       },
       "template/database/objects/_rels/formCrateCard.txt.rels": {

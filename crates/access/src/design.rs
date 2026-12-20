@@ -149,7 +149,22 @@ pub(crate) fn read_query(
     }
     check_statements(root, "SQL", UndecidedCause::AmbiguousSql, &mut values)?;
     let sql = values.optional(sql, "SQL")?;
-    let statement = sql.as_deref().unwrap_or_default();
+    let (first_keyword, declares_parameters) =
+        sql_header(budget, sql.as_deref().unwrap_or_default())?;
+    check_unvisited(&tree.blocks[(ROOT + 1)..], ["SQL", "Connect"], &mut values)?;
+    Ok(Query {
+        name,
+        held_as,
+        sql_source,
+        sql: sql.filter(|sql| !sql.is_empty()),
+        first_keyword,
+        declares_parameters,
+        has_connection_string,
+        external_source: values.external_source(),
+    })
+}
+
+pub(crate) fn sql_header(budget: &Budget, statement: &str) -> Result<(Option<Kept>, bool), Spent> {
     budget.work(statement.len())?;
     let statement = statement.trim_start();
     let declares_parameters = statement
@@ -169,17 +184,7 @@ pub(crate) fn read_query(
             budget.keep(&word.to_uppercase())
         })
         .transpose()?;
-    check_unvisited(&tree.blocks[(ROOT + 1)..], ["SQL", "Connect"], &mut values)?;
-    Ok(Query {
-        name,
-        held_as,
-        sql_source,
-        sql: sql.filter(|sql| !sql.is_empty()),
-        first_keyword,
-        declares_parameters,
-        has_connection_string,
-        external_source: values.external_source(),
-    })
+    Ok((first_keyword, declares_parameters))
 }
 
 pub(crate) fn read_design(

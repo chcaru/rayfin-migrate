@@ -1,0 +1,357 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 221184,
+    "sha256": "12fccae0fa5e7654f60d08eadeee5a9cba484250a666fed079554a65269f1aec"
+  },
+  "package": {
+    "bytes": 12011,
+    "sha256": "78e1fca71d438be85b6c55c8352ca4dcc77983da87854d933543fa7ad57c1da2"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Order Details",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Order ID",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Unit Price",
+          "typeCode": 5,
+          "type": "currency",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Qty/Box",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Ünits per Box",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "100% Done?",
+          "typeCode": 1,
+          "type": "yesNo",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Name",
+          "typeCode": 10,
+          "type": "text",
+          "size": 30,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "a-b_c",
+          "typeCode": 10,
+          "type": "text",
+          "size": 5,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "by price and name",
+          "fields": [
+            {
+              "name": "Unit Price",
+              "descending": true
+            },
+            {
+              "name": "Name",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": false
+        },
+        {
+          "name": "pk order",
+          "fields": [
+            {
+              "name": "Order ID",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 2,
+        "file": "tables/t0001.rows",
+        "sha256": "2d67bba6b67c5c6c59d6adb0a9de0daf1906f8d6352ae3df1d7301f7c10682d5",
+        "hashesSha256": "0d254fef4ef46fa718f98df508fe743cab248f3f619e3507ae10782b9abee7c9"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "Tbl_x0020_Odd",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Id",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Order ID",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "Odd to Order Details",
+          "fields": [
+            {
+              "name": "Order ID",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "pk_odd",
+          "fields": [
+            {
+              "name": "Id",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 0,
+        "file": "tables/t0002.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hashesSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [
+    {
+      "name": "Odd to Order Details",
+      "table": "Order Details",
+      "foreignTable": "Tbl_x0020_Odd",
+      "fields": [
+        {
+          "name": "Order ID",
+          "foreignName": "Order ID"
+        }
+      ],
+      "attributes": 0,
+      "enforced": true,
+      "cascadeUpdate": false,
+      "cascadeDelete": false
+    }
+  ],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "It's mine",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT [Order ID], [Unit Price]\r\nFROM [Order Details];\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Order ID",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Unit Price",
+            "typeCode": 5,
+            "type": "currency",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0001.rows",
+        "sha256": "5f503fad30f44cb3ac0abd9b40cd60b1933750fdbc38a9fa7c897057f9c6aa9a"
+      }
+    },
+    {
+      "id": "q0002",
+      "name": "say \"hi\"",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT [Name]\r\nFROM [Order Details];\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Name",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0002.rows",
+        "sha256": "ddfe97eacb53532299bb99e547d12c739300a3aaad8675a62edde1ec159ed9a7"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.0.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "savedAt",
+      "count": 3
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.0.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.0.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

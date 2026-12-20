@@ -1,0 +1,31 @@
+all null
+high
+low
+small
+tenth
+needs seventeen digits
+negative zero
+date before the zero date, with a time
+date 1752
+date with milliseconds
+time only
+text empty
+text spaces
+text controls
+text quotes and variables
+text outside the first plane
+text lone surrogate
+text nul
+text long
+hash and link-like text
+guid
+binary
+binary empty
+decimal scale
+decimal scale small
+decimal scale whole
+date finer than a millisecond
+currency by SQL
+one
+two
+one

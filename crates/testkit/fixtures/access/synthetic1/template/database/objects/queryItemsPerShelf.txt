@@ -5,19 +5,19 @@ dbMemo "Connect" =""
 dbBoolean "ReturnsRecords" ="-1"
 dbInteger "ODBCTimeout" ="60"
 dbBinary "GUID" = Begin
-    0x36e11223f90f1344b9837444a8eb9964
+    0x33b6369a5289c74296371ef5bc0469d2
 End
 Begin
     Begin
         dbText "Name" ="Items"
         dbBinary "GUID" = Begin
-            0x85d8fc8a962e5847a91eb7bfdf459839
+            0xfe7280917930af4c85ce2a07523a5609
         End
     End
     Begin
         dbText "Name" ="Total"
         dbBinary "GUID" = Begin
-            0xd3d7a7992015684390bb41986f9604c1
+            0xc55d9adb0500b54c8292a73641b51081
         End
     End
 End

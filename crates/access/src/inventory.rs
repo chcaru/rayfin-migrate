@@ -337,6 +337,16 @@ impl InventoryCounts {
         self.reads_external_source += usize::from(source == ExternalSource::External);
         self.external_source_undecided += usize::from(source == ExternalSource::Undecided);
     }
+
+    pub(crate) fn replace_source(&mut self, before: ExternalSource, after: ExternalSource) {
+        if before != after {
+            let mut removed = Self::default();
+            removed.add_source(before);
+            self.reads_external_source -= removed.reads_external_source;
+            self.external_source_undecided -= removed.external_source_undecided;
+            self.add_source(after);
+        }
+    }
 }
 
 impl ExternalSource {

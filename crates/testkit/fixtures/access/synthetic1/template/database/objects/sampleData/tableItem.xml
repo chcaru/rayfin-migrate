@@ -14,7 +14,7 @@
 <xsd:appinfo>
 <od:index index-name="pk_item" index-key="ItemId " primary="yes" unique="yes" clustered="no" order="asc"/>
 <od:index index-name="ShelfItem" index-key="ShelfId " primary="no" unique="no" clustered="no" order="asc"/>
-<od:tableProperty name="GUID" type="9" value="o27nbZSE0EGoVoiKPrD1oQ==
+<od:tableProperty name="GUID" type="9" value="+C8teTUeSUeQGkkG70uEAA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -23,7 +23,7 @@
 <xsd:element name="ItemId" minOccurs="1" od:jetType="autonumber" od:sqlSType="int" od:autoUnique="yes" od:nonNullable="yes" type="xsd:int">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="D3I80dVVUE2MgDthi9VCdA==
+<od:fieldProperty name="GUID" type="9" value="JlPKhoLOn0Wcq9j8SIolqQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -32,7 +32,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
-<od:fieldProperty name="GUID" type="9" value="hS5TM3qyZ0ynuw0y2fpdcA==
+<od:fieldProperty name="GUID" type="9" value="Bh81mgy6+0mkhkcg6M/Uqw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -41,7 +41,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
-<od:fieldProperty name="GUID" type="9" value="akt6rDl41UG+MEyqap3J7Q==
+<od:fieldProperty name="GUID" type="9" value="wyHm5WUhQUSISyZBFDYFXA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -54,7 +54,7 @@
 <xsd:element name="Price" minOccurs="0" od:jetType="currency" od:sqlSType="money" type="xsd:double">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="eL3b0RnSxUeppbWTmyBeHQ==
+<od:fieldProperty name="GUID" type="9" value="c/B468SKiEOdzFhl8SqcIQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -62,7 +62,7 @@
 <xsd:element name="Weight" minOccurs="0" od:jetType="double" od:sqlSType="float" type="xsd:double">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="06LvPZSuwEeirwU0C4TreA==
+<od:fieldProperty name="GUID" type="9" value="av5LyQQ5rkC+t/DORI4uTA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -70,7 +70,7 @@
 <xsd:element name="Added" minOccurs="0" od:jetType="datetime" od:sqlSType="datetime" type="xsd:dateTime">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="dS9432ENh0Ct9rMNVcQj7Q==
+<od:fieldProperty name="GUID" type="9" value="64rJrnCq9kiTBnH2Z6YRVQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -78,7 +78,7 @@
 <xsd:element name="Active" minOccurs="1" od:jetType="yesno" od:sqlSType="bit" od:nonNullable="yes" type="xsd:boolean">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="cADepyjmRECwHKieGy9Kdg==
+<od:fieldProperty name="GUID" type="9" value="qzgJq11BUUChHyu/Yyi+QA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>

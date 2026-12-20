@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="UTF-16" standalone="no"?>
-<LinkedTable xmlns="http://schemas.microsoft.com/office/accessservices/2009/11/application"><ForeignName>Depot</ForeignName><DataSourceName>C:\synthetic\linked.accdb</DataSourceName></LinkedTable>
+<LinkedTable xmlns="http://schemas.microsoft.com/office/accessservices/2009/11/application"><ForeignName>Depot</ForeignName><DataSourceName>kind:access;digest:042b2628a5d2608777c17b802e6aa7a39699bac8b0bb448255bd347680f472f1</DataSourceName></LinkedTable>

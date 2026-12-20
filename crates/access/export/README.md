@@ -56,7 +56,7 @@ folder that is not synced.
 Write the manifest to a temporary file beside its final name, with `"complete": true` as
 the final member, then rename it into place. A partial manifest, a missing manifest, or a
 manifest not marked complete is never a successful export. Two exports of the same
-database on the same machine must produce identical files.
+database on the same Windows and .NET Framework build must produce identical files.
 
 Text is UTF-8 without a byte order mark, with LF line endings. Paths in the oracle use `/`
 and are relative to `oracle/`. Table ordinals are `t0001`, `t0002`, and so on; query
@@ -64,17 +64,53 @@ ordinals are `q0001`, `q0002`, and so on. The numeric part has at least four dig
 sequence starts at one, ordering names by their UTF-16 code units, not by locale and
 without folding case. A database name is never used in a filesystem path.
 
-For engine-only inspection, use the shipped Windows PowerShell or let the script
-restart there in the engine's bitness:
+To export a database you own or trust:
 
 ```powershell
-powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database .\synthetic.accdb -Out .\engine-check -EngineOnly
+powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database .\synthetic.accdb -Out .\bundle
 ```
 
-This mode opens only a private database copy and does not start Access. It leaves
+If the PowerShell host's policy is `Restricted`, allow scripts for that one process.
+
+To regenerate the test fixtures, see [synthetic Access databases](synthetic/README.md).
+
+The exporter runs on Windows PowerShell in the engine's bitness. Add `-EngineOnly` to
+inspect only a private database copy without starting Access. That mode leaves
 `<Out>\engine-oracle.json` with `package: null` and `complete: false`. It does
 not write `oracle\oracle.json` and cannot produce a complete bundle. The exporter
 refuses compiled or password-protected databases and databases with a lock file beside them.
+
+`-TimeLimitSeconds` defaults to 900 and accepts 1–3,600. Access opens a separate private
+copy with code disabled. Startup macro actions that need no trust may still run, and
+forms or reports may open. The copy keeps its linked tables and pass-through queries,
+so a startup form or an AutoExec action that needs no trust can reach a linked file,
+share or ODBC source with your credentials, or wait on a hidden prompt until the
+watchdog ends Access. The exporter says what to expect before Access opens the copy,
+then closes objects without saving. Neither the copy nor the original is saved.
+The watchdog ends only the identified Access process when it exceeds the time limit.
+A hung Access run has exit code 1 and no complete manifest. An interrupt stops the
+worker, but hidden Access can stay running until the watchdog deadline (900 seconds
+by default). The final console line of a successful run states whether the process
+needed to be ended after `Quit` and the time from the `Quit` call to process exit.
+This timing is not written into the bundle.
+
+Refusals exit with code 2. `timeLimit` means the requested time limit was not positive.
+The terminal finding `collectionTooLarge` reports a `limit` from this closed list.
+It is not an entry in an oracle, because the export did not finish.
+
+| `limit` | Limit |
+|---|---|
+| `MaxDatabaseBytes` | 2 GiB source database, checked on the opened file |
+| `MaxTimeLimitSeconds` | The configured whole-export time limit, at most 3,600 seconds |
+| `MaxTables` | 32,768 tables per collection |
+| `MaxQueries` | 32,768 saved queries per collection |
+| `MaxColumns` | 255 columns per table or query result, or fields per index or relationship |
+| `MaxIndexes` | 255 indexes per table |
+| `MaxRelationships` | 32,768 relationships per collection |
+| `MaxDocuments` | 32,768 documents per collection |
+| `MaxConnectionBytes` | 1 MiB of connection text in UTF-16 |
+| `MaxParameters` | 255 parameters per saved query |
+| `MaxChildOutputBytes` | 64 KiB across stdout and stderr of an exporter subprocess |
 
 ### Version 1 limits
 
@@ -322,33 +358,33 @@ concern. `table` and `query` are local ids; `field` and `name` are engine names.
 
 | Kind | Remaining members | Exported fixture |
 |---|---|---|
-| `notFinite` | `table`, `field`, `count` | Not yet measured |
-| `finerThanMillisecond` | `table`, `field`, `count` | Not yet measured |
+| `notFinite` | `table`, `field`, `count` | `synthetic5` |
+| `finerThanMillisecond` | `table`, `field`, `count` | `synthetic5` |
 | `tableTooLarge` | `table`, `count`, `limit` | Not yet measured |
-| `noCanonicalForm` | `table`, `field`, `typeCode` | Not yet measured |
-| `complexField` | `table`, `field`, `complexKind`, `parentRows`, `entries` | Not yet measured |
-| `startsWith` | `macro`, `form` (booleans) | Not yet measured |
-| `unknownType` | `table` or `query`, `field`, `typeCode` | Not yet measured |
+| `noCanonicalForm` | `table`, `field`, `typeCode` | `synthetic2`, `synthetic5` |
+| `complexField` | `table`, `field`, `complexKind`, `parentRows`, `entries` | `synthetic2` |
+| `startsWith` | `macro`, `form` (booleans) | All six |
+| `unknownType` | `table` or `query`, `field`, `typeCode` | `synthetic2` |
 | `unknownQueryKind` | `query`, `typeCode` | Not yet measured |
-| `link` | `name`, `linkKind` | Not yet measured |
-| `queryNotRun` | `query`, `reason`, then `cause`, `error` only when `reason` is `failed` | Not yet measured |
+| `link` | `name`, `linkKind` | `synthetic2` |
+| `queryNotRun` | `query`, `reason`, then `cause`, `error` only when `reason` is `failed` | `synthetic1`, `synthetic2`, `synthetic5` |
 | `readFailed` | `table`, `cause`, `error` for unreadable rows or complex counts; `name`, `objectKind`, `cause`, `error` for an unreadable description | Not yet measured |
 | `resultTooLarge` | `query`, `count` (null if the exact count is unknown), `limit` | Not yet measured |
 | `valueTooLarge` | `table` or `query`, `column` (one-based schema ordinal), `count`, `bytes`, `limit` | Not yet measured |
 | `rowTooLarge` | `table` or `query`, `count`, `bytes`, `limit` | Not yet measured |
 | `sourceRedacted` | `query`, `count` | Not yet measured |
 | `hiddenNotRead` | none | Not yet measured |
-| `systemObjectsSkipped` | `count` | Not yet measured |
-| `openedAtStart` | `forms`, `reports` (counts) | Not yet measured |
-| `packageCleaned` | `what`, `count` | Not yet measured |
+| `systemObjectsSkipped` | `count` | All six |
+| `openedAtStart` | `forms`, `reports` (counts) | All six |
+| `packageCleaned` | `what`, `count` | All six |
 
 | Closed member | Values | Exported fixture |
 |---|---|---|
-| `complexField.complexKind` | `attachment`, `multiValue` | Not yet measured |
-| `link.linkKind` | `access`, `odbc`, `excel`, `text`, `sharepoint`, `other` | Not yet measured |
-| `queryNotRun.reason` | `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSource`, `engineNotSandboxed`, `failed` | Not yet measured |
+| `complexField.complexKind` | `attachment`, `multiValue` | Both in `synthetic2` |
+| `link.linkKind` | `access`, `odbc`, `excel`, `text`, `sharepoint`, `other` | `access`: `synthetic2`. Others: not yet measured. |
+| `queryNotRun.reason` | `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSource`, `engineNotSandboxed`, `failed` | `parameters`, `action`: `synthetic1`, `synthetic2`, `synthetic5`; `crosstab`, `failed`: `synthetic2`, `synthetic5`; `dataDefinition`, `passThrough`: `synthetic2`. Others: not yet measured. |
 | `readFailed.objectKind` | `table`, `query` | Not yet measured |
-| `packageCleaned.what` | `savedAt`, `printer`, `dataSource`, `connection` | Not yet measured |
+| `packageCleaned.what` | `savedAt`, `printer`, `dataSource`, `connection` | `savedAt`: all six; `printer`: `synthetic1`, `synthetic2`, `synthetic4`, `synthetic6`; `dataSource`, `connection`: `synthetic2`. |
 
 The `failed` reason covers both execution and parameter enumeration errors and does
 not also produce `readFailed`. Both failure findings require `cause` and `error`;
@@ -356,7 +392,7 @@ the reader refuses a missing or mismatched member.
 
 | `cause` | Meaning | Required `error` value | Exported fixture |
 |---|---|---|---|
-| `engineError` | The engine or automation layer reported an error. | The error number reported: a DAO error number, or, for an error the automation layer raises, its HRESULT as a signed 32-bit integer (negative). | Not yet measured |
+| `engineError` | The engine or automation layer reported an error. | The error number reported: a DAO error number, or, for an error the automation layer raises, its HRESULT as a signed 32-bit integer (negative). | `synthetic2` (3085), `synthetic5` (-2147352558) |
 | `emptyHandOver` | The engine supplied no value, not even `DBNull`. | `null` | Not yet measured; the affected table is excluded before row export |
 | `nullCountDisagrees` | The received null count differs from the engine's count. | `null` | Not yet measured |
 
@@ -376,6 +412,51 @@ the queries to run and the refusals by reason before execution. These rules keep
 ordinary database's queries inside the database; they are not a defence against a
 database made to attack the machine that exports it; export a database you own or
 trust.
+
+### Bundle verification example
+
+Measured on 2026-12-19 on the first sample ([Samples](../../../docs/sources/access.md#samples)),
+counts only, the verified bundle and its input package agree on 9 tables, 87 fields, 233 rows,
+5 relationships and 30 queries.
+The exporter retains SQL for all 30 queries.
+The export log accounts for all queries before any result recordset is opened.
+
+| Query outcome | Count |
+|---|---:|
+| Preflight refused: `parameters` | 2 |
+| Preflight refused: `failed`, `engineError` 3085 | 6 |
+| Attempted, result verified | 21 |
+| Attempted, `columnType` (attachment) | 1 |
+| Other attempted failures | 0 |
+
+There are 22 planned attempts and 8 preflight refusals.
+The attempted query with an unsupported result column has no published result.
+
+| Diagnostic or finding | Count | Outcome |
+|---|---:|---|
+| `ACC0104` | 71 | Package text coverage warnings |
+| `ACC0806` | 1 | The engine lists one macro absent from the package |
+| `ACC0814` | 9 | Eight preflight refusals and one unsupported result column |
+| `complexField` | 1 | Attachment |
+| `openedAtStart` | 1 | Two forms and no reports |
+| `packageCleaned` | 2 | Timestamps and printer blocks |
+| `queryNotRun` | 9 | The query outcomes above |
+| `startsWith` | 1 | Startup macro and no startup form |
+| `systemObjectsSkipped` | 1 | 15 objects |
+| `unknownType` | 1 | The unsupported result column |
+
+The proof checks these outcomes and confirms that no other differences are present.
+All five `notExactInDouble` counts are zero.
+The proof prints no object names, values or SQL.
+
+### Running the proofs
+
+The Rust library tests cover inventories, verified engine rows, the independent package row witness, and partial-bundle refusals on synthetic fixtures.
+The optional counts-only check takes the bundle and source template paths from `RFM_ACCESS_EXPORT_SAMPLE_BUNDLE` and `RFM_ACCESS_EXPORT_SAMPLE_PACKAGE`.
+
+On Windows, `proofs/repeat.ps1` repeats a full export of a synthetic database and checks every file.
+`proofs/one-row.ps1` mutates one row in a copy of the fifth synthetic database and compares the engine-only exports.
+`proofs/windows-boundaries.ps1` has three modes: `Sources` checks privacy and query refusal, `Watchdog` checks a partial export, and `Launcher` checks relaunch and missing-engine refusal.
 
 ## Rows and hashes
 
@@ -432,14 +513,29 @@ engine's hand-over.
 
 ## Clean package and reader
 
+The cleaned package is for the tool's reader and does not require Access to open.
+
 Access saves the template with rows from a second private copy, never the copy the engine
-read. The exporter fixes each rows part's `generated` time to `2000-01-01T00:00:00`,
-zeroes the printer blocks (`PrtMip`, `PrtDevMode`, `PrtDevModeW`, `PrtDevNames`,
+read. In each rows part and `template/database/navpane.xml`, the exporter fixes the
+`generated` time on a `dataroot` at the root or directly below `root` to
+`2000-01-01T00:00:00`. A `generated` attribute elsewhere in a selected part or a second
+one in the same part is refused as `unexpectedStamp`. Unselected parts are not scanned
+for timestamps.
+
+In `root/dataroot/MSysNavPaneObjectIDs/Name` of `template/database/navpane.xml`, the exporter replaces the 32 hex digits of a generated name with the zero-padded hex `Id` of its row.
+Only rows of `Type` 1 with a unique positive `Id` qualify.
+The exporter refuses ambiguous rows, collisions and occurrences of either name elsewhere in the package.
+The occurrence check does not decode compressed or base64 content inside a package part.
+
+The exporter zeroes the printer blocks (`PrtMip`, `PrtDevMode`, `PrtDevModeW`, `PrtDevNames`,
 `PrtDevNamesW`) without changing payload lengths, and replaces linked `DataSourceName`
 and query `Connect` values with `kind:<kind>;digest:<digest>`. Redact outside sources in
 a package query's SQL the same way as in the oracle's SQL. Rewrite the ZIP with names
 in byte order, fixed entry times and no extra field. The oracle's package digest is over
-this rewritten ZIP.
+this rewritten ZIP. Before rewriting, the exporter caps the compressed package at
+384 MiB, its central directory at 2.5 MiB and expanded parts at 2 GiB in total.
+Parts are capped at 32 MiB, or 64 MiB for rows. XML has no DTD or external resolver
+and is limited to 2,000,000 nodes and a depth of 128 per part.
 
 Before using any payload, `rfm_access::bundle::open` checks for the final complete
 manifest and a known format and version. It refuses noncanonical bytes or name order,

@@ -4,8 +4,8 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
 ---
 {
   "fileName": "synthetic4.accdt",
-  "sha256": "a308868874d1f157abb7b911047f7305d4ed3d322dfc9614503870c93e9b940d",
-  "bytes": 32614,
+  "sha256": "45fd47f8726c0b00d65e41daa838a2f57bafa74ed46ba8d8cb31b42c96ae060d",
+  "bytes": 32152,
   "read": "inventory",
   "templateFormat": 2,
   "parts": {
@@ -1857,7 +1857,7 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
           },
           {
             "name": "Bottom",
-            "text": "11580"
+            "text": "10875"
           },
           {
             "name": "DatasheetGridlinesColor",
@@ -3112,10 +3112,10 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
     "xml": {
       "parts": 35,
       "elements": {
-        "total": 1051,
+        "total": 1057,
         "consumed": 207,
         "generic": 2,
-        "ignored": 844,
+        "ignored": 850,
         "unhandled": 0
       },
       "attributes": {
@@ -3142,13 +3142,13 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
           "rule": "navigationPane/root/dataroot/MSysNavPaneGroupCategories",
           "reason": "later: how the navigation pane groups objects",
           "occurrences": 3,
-          "elements": 102
+          "elements": 101
         },
         {
           "rule": "navigationPane/root/dataroot/MSysNavPaneGroupToObjects",
           "reason": "later: how the navigation pane groups objects",
-          "occurrences": 14,
-          "elements": 98
+          "occurrences": 15,
+          "elements": 105
         },
         {
           "rule": "navigationPane/root/dataroot/MSysNavPaneObjectIDs/Id",
@@ -3333,7 +3333,7 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
       "readBinaryBlocks": 0,
       "unhandledBinaryBlocks": 5,
       "embeddedBlocks": 2,
-      "hexLines": 424,
+      "hexLines": 156,
       "continuationLines": 0,
       "codeLines": 9,
       "unhandledBlocks": 12,
@@ -3515,8 +3515,8 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
       "location": {
         "document": "template/database/objects/formCrateCard.txt",
         "span": {
-          "start": 16249,
-          "end": 16264
+          "start": 16251,
+          "end": 16266
         },
         "line": 462,
         "column": 25,
@@ -3575,8 +3575,8 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
       "location": {
         "document": "template/database/objects/reportCratesByKind.txt",
         "span": {
-          "start": 1324,
-          "end": 1338
+          "start": 1323,
+          "end": 1337
         },
         "line": 39,
         "column": 5,

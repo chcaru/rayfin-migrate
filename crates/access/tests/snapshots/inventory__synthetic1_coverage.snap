@@ -227,7 +227,7 @@ expression: read(fixture(name)).coverage
     "readBinaryBlocks": 0,
     "unhandledBinaryBlocks": 5,
     "embeddedBlocks": 0,
-    "hexLines": 387,
+    "hexLines": 386,
     "continuationLines": 3,
     "codeLines": 0,
     "unhandledBlocks": 10,

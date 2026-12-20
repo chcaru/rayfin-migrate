@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =-582712029
+Checksum =-866113494
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -15,16 +15,16 @@ Begin Form
     ItemSuffix =2
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0x66239bb4d3a4e640
+        0x7d2330aafea4e640
     End
     GUID = Begin
-        0xa5e6b64aef56a4439e4c3d63fb0d7f18
+        0xa1a1b1f099d69743b803ce9489926dd1
     End
     NameMap = Begin
-        0x0acc0e550000000055b9d0d941425d40a4a764299ee88c990000000066239bb4 ,
-        0xd3a4e6400000000000000000500061007200630065006c00000000000000f34c ,
-        0x241bcd51f54894d33810c0c7a92c0700000055b9d0d941425d40a4a764299ee8 ,
-        0x8c99520065006d00610072006b00000000000000000000000000000000000000 ,
+        0x0acc0e5500000000057b9548d0d3b84fbf21b53381df60a2000000007d2330aa ,
+        0xfea4e6400000000000000000500061007200630065006c00000000000000c149 ,
+        0x94a63f27114fa86669273ae4dd2607000000057b9548d0d3b84fbf21b53381df ,
+        0x60a2520065006d00610072006b00000000000000000000000000000000000000 ,
         0x000000000c000000050000000000000000000000000000000000
     End
     RecordSource ="Parcel"
@@ -85,7 +85,7 @@ Begin Form
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x9a0654deac601f4db0a09fe357fb822c
+                0xfdcbb8dfb8df8641a989e63ceef0d405
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -103,7 +103,7 @@ Begin Form
                     Name ="txtRemark"
                     ControlSource ="Remark"
                     GUID = Begin
-                        0xfdd635860a32754cb21f441f286ae008
+                        0xdc2a54f877b17a45bbf3aef73344a678
                     End
 
                     LayoutCachedLeft =1500
@@ -120,7 +120,7 @@ Begin Form
                             Name ="lblRemark"
                             Caption ="Remark"
                             GUID = Begin
-                                0x22f5596f2add194fbd4331526b9d9500
+                                0x8f06517d800a4a4dbeb29df6d861dc99
                             End
                             LayoutCachedLeft =100
                             LayoutCachedTop =100

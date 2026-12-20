@@ -1,0 +1,811 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 413696,
+    "sha256": "16e463b818061dd4470f09b7197cf30c2879f33298ace890fabb53edbe1d7dcc"
+  },
+  "package": {
+    "bytes": 25021,
+    "sha256": "67a4f479b24d2ce87dbf7f372fb3711f6383d0b8f08943118364800120990be0"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Edge",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Id",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 60,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "B",
+          "typeCode": 1,
+          "type": "yesNo",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "U1",
+          "typeCode": 2,
+          "type": "byte",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "I2",
+          "typeCode": 3,
+          "type": "integer",
+          "size": 2,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "I4",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "R4",
+          "typeCode": 6,
+          "type": "single",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "R8",
+          "typeCode": 7,
+          "type": "double",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Cy",
+          "typeCode": 5,
+          "type": "currency",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Dt",
+          "typeCode": 8,
+          "type": "dateTime",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Tx",
+          "typeCode": 10,
+          "type": "text",
+          "size": 255,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mm",
+          "typeCode": 12,
+          "type": "longText",
+          "size": 0,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Gu",
+          "typeCode": 15,
+          "type": "guid",
+          "size": 16,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Bin",
+          "typeCode": 11,
+          "type": "oleObject",
+          "size": 0,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Big",
+          "typeCode": 16,
+          "type": "largeNumber",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "NextByte",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[U1]+1",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Dec2",
+          "typeCode": 20,
+          "type": "decimal",
+          "size": 16,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": 28,
+          "scale": 10,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_edge",
+          "fields": [
+            {
+              "name": "Id",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 28,
+        "file": "tables/t0001.rows",
+        "sha256": "4838fff3c4ac873df076794347a6625c4ebb6c8e7fd2bc12ec1e0398cab3feda",
+        "hashesSha256": "9bbba42b7474bf28527b9172f9f0e562fb08f00f9ac6287ce45e01b41deaf48d"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "ImplicitDecimal",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 60,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Dec",
+          "typeCode": 20,
+          "type": "decimal",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": 38,
+          "scale": 0,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_implicit",
+          "fields": [
+            {
+              "name": "Label",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": null
+    },
+    {
+      "id": "t0003",
+      "name": "Loose",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "N",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "S",
+          "typeCode": 10,
+          "type": "text",
+          "size": 10,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0003.rows",
+        "sha256": "4797c4418a185c54fbca99f04ecb1470ecd4c201a5788ee33f5922132b176edf",
+        "hashesSha256": "3c32d9467f4b55bced917d1562b9330ab406a179e5bedfa871f1d5e28d8bb08a"
+      }
+    },
+    {
+      "id": "t0004",
+      "name": "NonFinite",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 60,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "R4",
+          "typeCode": 6,
+          "type": "single",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "R8",
+          "typeCode": 7,
+          "type": "double",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_nonfinite",
+          "fields": [
+            {
+              "name": "Label",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0004.rows",
+        "sha256": "4ea69e3719a0885d1db3fcceeee159f468e4a7b0f082c1d810228b439d328555",
+        "hashesSha256": "1f1d60681c1c6b49d40d5db91e70c39a34ea4c6c61f2b2308f53c63ecfae75bd"
+      }
+    },
+    {
+      "id": "t0005",
+      "name": "Pair",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "A",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "K",
+          "typeCode": 10,
+          "type": "text",
+          "size": 10,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "V",
+          "typeCode": 7,
+          "type": "double",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "EdgePair",
+          "fields": [
+            {
+              "name": "A",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "pk_pair",
+          "fields": [
+            {
+              "name": "A",
+              "descending": false
+            },
+            {
+              "name": "K",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0005.rows",
+        "sha256": "2c18f95418e6b65cf90ec7f3255e79a8b0be83357b51f6e699ec4961f831c52e",
+        "hashesSha256": "05ec52eff13798f6a166abb79f6c9eef0bf621fee7e3d388156340a2f2cfccac"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [
+    {
+      "name": "EdgePair",
+      "table": "Edge",
+      "foreignTable": "Pair",
+      "fields": [
+        {
+          "name": "Id",
+          "foreignName": "A"
+        }
+      ],
+      "attributes": 4352,
+      "enforced": true,
+      "cascadeUpdate": true,
+      "cascadeDelete": true
+    }
+  ],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "Above",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "PARAMETERS Minimum Long;\r\nSELECT Id\r\nFROM Edge\r\nWHERE Id > [Minimum];\r\n",
+      "parameters": [
+        {
+          "name": "Minimum",
+          "typeCode": 4,
+          "type": "longInteger"
+        }
+      ],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0002",
+      "name": "ClearLoose",
+      "hidden": false,
+      "typeCode": 32,
+      "kind": "delete",
+      "sql": "DELETE *\r\nFROM Loose;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0003",
+      "name": "Divide",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Id\r\nFROM Edge\r\nWHERE 1/(Id-1) > 0;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0004",
+      "name": "DynamicCounts",
+      "hidden": false,
+      "typeCode": 16,
+      "kind": "crosstab",
+      "sql": "TRANSFORM Count(*) AS Copies\r\nSELECT N\r\nFROM Loose\r\nGROUP BY N\r\nPIVOT S;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0005",
+      "name": "FixedCounts",
+      "hidden": false,
+      "typeCode": 16,
+      "kind": "crosstab",
+      "sql": "TRANSFORM Count(*) AS Copies\r\nSELECT N\r\nFROM Loose\r\nGROUP BY N\r\nPIVOT S IN (\"same\", \"other\");\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "N",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "same",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "other",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0005.rows",
+        "sha256": "820f54aad499fdfe6dbb9f8cc17340a57db6847a8da883cff6d0f0833c30cf5a"
+      }
+    },
+    {
+      "id": "q0006",
+      "name": "Labels",
+      "hidden": false,
+      "typeCode": 128,
+      "kind": "union",
+      "sql": "SELECT Label FROM Edge UNION ALL SELECT K FROM Pair;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Label",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 31,
+        "file": "queries/q0006.rows",
+        "sha256": "052793e6ee67eecb4158e97d75314b37e74fdf06c53d2c9356951a5bbf4da7a5"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "finerThanMillisecond",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "Dt",
+      "count": 1
+    },
+    {
+      "kind": "noCanonicalForm",
+      "exporter": "1.0.0",
+      "table": "t0002",
+      "field": "Dec",
+      "typeCode": 20
+    },
+    {
+      "kind": "notFinite",
+      "exporter": "1.0.0",
+      "table": "t0004",
+      "field": "R4",
+      "count": 1
+    },
+    {
+      "kind": "notFinite",
+      "exporter": "1.0.0",
+      "table": "t0004",
+      "field": "R8",
+      "count": 2
+    },
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.0.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "savedAt",
+      "count": 6
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0001",
+      "reason": "parameters"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0002",
+      "reason": "action"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0003",
+      "reason": "failed",
+      "cause": "engineError",
+      "error": -2147352558
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0004",
+      "reason": "crosstab"
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.0.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.0.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =398736573
+Checksum =-1488147848
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -16,14 +16,14 @@ Begin Form
     ItemSuffix =3
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0x917ac56fdfa4e640
+        0xeb9645b0fea4e640
     End
     GUID = Begin
-        0xe4cb94008a894a428cad2659ab02778c
+        0x19d75eb1df5aca47aa77369060427c1b
     End
     NameMap = Begin
-        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
-        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0acc0e550000000048bd83f83872ca48830c1c936f97796200000000a88d60af ,
+        0xfea4e64000000000000000005400680069006e00670000000000000000000000 ,
         0x0000000000000000000000000c00000005000000000000000000000000000000 ,
         0x0000
     End
@@ -82,7 +82,7 @@ Begin Form
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x25c665632d7f7540b736c42a74e2eb9b
+                0x4cfacd0355a5ec448c144f15f5f80bf0
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -98,7 +98,7 @@ Begin Form
                     Height =300
                     Name ="k114"
                     GUID = Begin
-                        0x79e1c1e62530bc479f6977390a0358ee
+                        0x51a5db869039c049b19f37b3b7b06b7f
                     End
 
                     LayoutCachedLeft =300
@@ -115,7 +115,7 @@ Begin Form
                     TabIndex =1
                     Name ="k119"
                     GUID = Begin
-                        0xa37cccea60bd3a449fae28335195636b
+                        0xdddfcd2104d5f349b9aaab2306477eca
                     End
 
                     LayoutCachedLeft =300
@@ -132,7 +132,7 @@ Begin Form
                     TabIndex =2
                     Name ="k128"
                     GUID = Begin
-                        0x79c857c7c74f3e4fb164555cca4dc711
+                        0x2ab77072bf95b040bdb775a34ce4bd57
                     End
 
                     LayoutCachedLeft =300

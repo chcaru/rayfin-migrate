@@ -6,10 +6,10 @@ expression: read(fixture(name)).coverage
   "xml": {
     "parts": 35,
     "elements": {
-      "total": 1051,
+      "total": 1057,
       "consumed": 207,
       "generic": 2,
-      "ignored": 844,
+      "ignored": 850,
       "unhandled": 0
     },
     "attributes": {
@@ -36,13 +36,13 @@ expression: read(fixture(name)).coverage
         "rule": "navigationPane/root/dataroot/MSysNavPaneGroupCategories",
         "reason": "later: how the navigation pane groups objects",
         "occurrences": 3,
-        "elements": 102
+        "elements": 101
       },
       {
         "rule": "navigationPane/root/dataroot/MSysNavPaneGroupToObjects",
         "reason": "later: how the navigation pane groups objects",
-        "occurrences": 14,
-        "elements": 98
+        "occurrences": 15,
+        "elements": 105
       },
       {
         "rule": "navigationPane/root/dataroot/MSysNavPaneObjectIDs/Id",
@@ -227,7 +227,7 @@ expression: read(fixture(name)).coverage
     "readBinaryBlocks": 0,
     "unhandledBinaryBlocks": 5,
     "embeddedBlocks": 2,
-    "hexLines": 424,
+    "hexLines": 156,
     "continuationLines": 0,
     "codeLines": 9,
     "unhandledBlocks": 12,

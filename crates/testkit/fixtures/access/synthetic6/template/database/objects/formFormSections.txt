@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =-1070148111
+Checksum =-1430035998
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -16,14 +16,14 @@ Begin Form
     ItemSuffix =5
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0x110f7687dfa4e640
+        0x55be2cb3fea4e640
     End
     GUID = Begin
-        0x7586ed6c542aa247a600bb5841480042
+        0x6813a5b97428b04b89d871890d7b4c0e
     End
     NameMap = Begin
-        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
-        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0acc0e550000000048bd83f83872ca48830c1c936f97796200000000a88d60af ,
+        0xfea4e64000000000000000005400680069006e00670000000000000000000000 ,
         0x0000000000000000000000000c00000005000000000000000000000000000000 ,
         0x0000
     End
@@ -65,7 +65,7 @@ Begin Form
             BackColor =15783096
             Name ="FormHeader"
             GUID = Begin
-                0xefcafcd7a3989b4983d8cb1880afb3c4
+                0x8cd5cee45d3401419424fbcbf05083a6
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -82,7 +82,7 @@ Begin Form
                     Name ="s1"
                     Caption ="Section 1"
                     GUID = Begin
-                        0x931f3e8b5d5ca348a5ed0a473e69ec54
+                        0xc46884628063de47853d03937c6d1e62
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -96,7 +96,7 @@ Begin Form
             Height =400
             Name ="PageHeaderSection"
             GUID = Begin
-                0x7b749178878365419d63bc6916f90788
+                0x2e1eaa403201a344852e6ff76ffcc915
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -112,7 +112,7 @@ Begin Form
                     Name ="s3"
                     Caption ="Section 3"
                     GUID = Begin
-                        0xc8bf92c5d554ba489d1cce661e6dab1a
+                        0xd66db1e1a5e17f4baf79a82260e70260
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -125,7 +125,7 @@ Begin Form
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x84a7ef9816234f4399de66a668d7f245
+                0x9d05f2981850904f9adabf8473f04f7a
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -142,7 +142,7 @@ Begin Form
                     Name ="s0"
                     Caption ="Section 0"
                     GUID = Begin
-                        0x66cf530eeef2b6459b8afcb46d25bd9a
+                        0xd4518e2404482a4b893f9a03905b4bb8
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -156,7 +156,7 @@ Begin Form
             Height =400
             Name ="PageFooterSection"
             GUID = Begin
-                0xb2f10f9463932f489b811da264eb10af
+                0xc1f15bf50a10ff49ad14c920e7a9cdf3
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -172,7 +172,7 @@ Begin Form
                     Name ="s4"
                     Caption ="Section 4"
                     GUID = Begin
-                        0xc0e119b2e14dbe4bbd006fed8ec2ed54
+                        0xa89f046ee8eacf4d8a41fa24a8325e57
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -185,7 +185,7 @@ Begin Form
             Height =400
             Name ="FormFooter"
             GUID = Begin
-                0xf5a419a24086fd44acaa5d824367e5e7
+                0x8bcbe564a928f5408ee5d791d5baa9fe
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -201,7 +201,7 @@ Begin Form
                     Name ="s2"
                     Caption ="Section 2"
                     GUID = Begin
-                        0x70bd97a824077a45b3738ac973d24e76
+                        0xffcf1651062daa418079bb9ec18b7f1f
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100

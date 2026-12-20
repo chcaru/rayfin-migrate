@@ -1,7 +1,8 @@
 //! Stable Access diagnostic codes.
 //!
 //! `00xx`: package and parts; `01xx`: coverage; `02xx`: tables; `03xx`: queries;
-//! `04xx`: relationships; `05xx`: objects and their metadata; `06xx`: forms and their assembly.
+//! `04xx`: relationships; `05xx`: objects and their metadata; `06xx`: forms and their assembly;
+//! `08xx`: comparison of a package with the engine's inventory.
 
 use rfm_ir::DiagnosticCode;
 
@@ -63,3 +64,23 @@ pub const SUBFORM_NOT_LINKED: DiagnosticCode = DiagnosticCode::from_static("ACC0
 pub const BASE_DEFAULT_USED: DiagnosticCode = DiagnosticCode::from_static("ACC0606");
 /// A colour is linked to the theme with no stored colour.
 pub const THEME_COLOUR_UNRESOLVED: DiagnosticCode = DiagnosticCode::from_static("ACC0607");
+/// The engine lists a hidden object absent from the package.
+pub const HIDDEN_ENGINE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC0801");
+/// The engine supplies a field type the package does not state.
+pub const ENGINE_FIELD_TYPE: DiagnosticCode = DiagnosticCode::from_static("ACC0803");
+/// The engine lists an index for a relationship absent from the package.
+pub const ENGINE_RELATIONSHIP_INDEX: DiagnosticCode = DiagnosticCode::from_static("ACC0805");
+/// An unexplained package and engine inventory difference.
+pub const INVENTORY_DIFFERENCE: DiagnosticCode = DiagnosticCode::from_static("ACC0806");
+/// The engine found non-finite values.
+pub const NON_FINITE_VALUE: DiagnosticCode = DiagnosticCode::from_static("ACC0811");
+/// The engine rounded finer date values to milliseconds.
+pub const FINER_THAN_MILLISECOND: DiagnosticCode = DiagnosticCode::from_static("ACC0812");
+/// A table has no exported rows.
+pub const TABLE_ROWS_NOT_EXPORTED: DiagnosticCode = DiagnosticCode::from_static("ACC0813");
+/// A query has no exported result.
+pub const QUERY_NOT_RUN: DiagnosticCode = DiagnosticCode::from_static("ACC0814");
+/// The engine failed to read an object's description or rows.
+pub const ENGINE_READ_FAILED: DiagnosticCode = DiagnosticCode::from_static("ACC0815");
+/// The exporter predates the reader's known version.
+pub const OLDER_EXPORTER: DiagnosticCode = DiagnosticCode::from_static("ACC0816");

@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT Id\015\012FROM Edge\015\012WHERE 1/(Id-1) > 0;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

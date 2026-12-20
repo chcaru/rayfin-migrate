@@ -140,7 +140,6 @@
 <Flags>0</Flags>
 <Id>2</Id>
 <Position>2</Position>
-<SelectedObjectID>1</SelectedObjectID>
 <Type>0</Type>
 <MSysNavPaneGroups>
 <Flags>0</Flags>
@@ -413,7 +412,7 @@
 </MSysNavPaneObjectIDs>
 <MSysNavPaneObjectIDs>
 <Id>69</Id>
-<Name>f_543BF4F774B742CB912839254DD0AFCC_Data</Name>
+<Name>f_00000000000000000000000000000045_Data</Name>
 <Type>1</Type>
 </MSysNavPaneObjectIDs>
 <MSysNavPaneObjectIDs>

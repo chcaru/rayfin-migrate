@@ -2156,6 +2156,32 @@ fn a_tilde_prefixed_navigation_name_without_a_part_is_reported() {
 }
 
 #[test]
+fn a_cleaned_generated_navigation_name_is_still_a_system_object() {
+    let with_name = |name| {
+        read(template().file(
+            "template/database/navpane.xml",
+            format!(
+                "<root><dataroot><MSysNavPaneObjectIDs><Name>{name}</Name><Type>1</Type>\
+                 <Id>26</Id></MSysNavPaneObjectIDs></dataroot></root>"
+            ),
+        ))
+    };
+    let original = with_name("f_ABCDEF0123456789ABCDEF0123456789_Synthetic");
+    let cleaned = with_name("f_0000000000000000000000000000001a_Synthetic");
+    assert_eq!(
+        original.inventory.navigation_pane,
+        cleaned.inventory.navigation_pane
+    );
+    assert_eq!(cleaned.inventory.navigation_pane.system_objects, 1);
+    assert!(
+        cleaned
+            .diagnostics
+            .iter()
+            .all(|diagnostic| diagnostic.code != codes::OBJECT_WITHOUT_PART)
+    );
+}
+
+#[test]
 fn a_repeated_navigation_name_without_a_part_is_only_counted_once() {
     use serde_json::json;
 

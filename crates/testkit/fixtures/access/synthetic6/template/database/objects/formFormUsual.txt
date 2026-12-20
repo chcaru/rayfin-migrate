@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =1504005810
+Checksum =970029139
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -16,14 +16,14 @@ Begin Form
     ItemSuffix =26
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0xee7df96edfa4e640
+        0x3a8160affea4e640
     End
     GUID = Begin
-        0xcd0374bb1cd84f40b852d892f63b51f7
+        0x14fa2044bdc539438baaa341c570134d
     End
     NameMap = Begin
-        0x0acc0e55000000009dc9b6f827b5f446b378e61398a1c49500000000c996f96e ,
-        0xdfa4e64000000000000000005400680069006e00670000000000000000000000 ,
+        0x0acc0e550000000048bd83f83872ca48830c1c936f97796200000000a88d60af ,
+        0xfea4e64000000000000000005400680069006e00670000000000000000000000 ,
         0x0000000000000000000000000c00000005000000000000000000000000000000 ,
         0x0000
     End
@@ -385,7 +385,7 @@ Begin Form
             Height =14070
             Name ="Detail"
             GUID = Begin
-                0x9b07695a94ad6743acc49d54eabb7fc8
+                0xd58f43cc27072a43801be2143f7a53fc
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -401,7 +401,7 @@ Begin Form
                     Height =300
                     Name ="k100"
                     GUID = Begin
-                        0x5beb0495a8de2f45a233a50dd6af535d
+                        0x6296610ee78f17459a727621789ea576
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -416,7 +416,7 @@ Begin Form
                     Height =300
                     Name ="k101"
                     GUID = Begin
-                        0x65be14dbf6293c44bca7ae4dae66246c
+                        0x031628b3a23fe543a8992ef79ebd1b26
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =500
@@ -431,7 +431,7 @@ Begin Form
                     Height =300
                     Name ="k102"
                     GUID = Begin
-                        0x7ec561bb758610448da9d0d635fc1649
+                        0x512dd56235bf6a44977d6890d2b24135
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =900
@@ -445,7 +445,7 @@ Begin Form
                     Height =300
                     Name ="k103"
                     GUID = Begin
-                        0x50ac3ac6ba43e44eba3ceef0a2038c7a
+                        0xa02ac236cc9dea4f9ef27e04a6542fe9
                     End
 
                     LayoutCachedLeft =300
@@ -462,7 +462,7 @@ Begin Form
                     Height =300
                     Name ="k104"
                     GUID = Begin
-                        0x067ac4329a6aca4d9e0eb823400d5aab
+                        0xd5f2a49abb3e0e479f51c05ef9805f74
                     End
 
                     LayoutCachedLeft =300
@@ -483,7 +483,7 @@ Begin Form
                     TabIndex =1
                     Name ="k105"
                     GUID = Begin
-                        0x2d71f26aeeb1ff4baa0839ac7775a28a
+                        0x38946e0428b5e14ba7caaa5deb9fcad8
                     End
 
                     LayoutCachedLeft =300
@@ -500,7 +500,7 @@ Begin Form
                     TabIndex =2
                     Name ="k106"
                     GUID = Begin
-                        0xefd581bc4968784a91b1b29a7220ba74
+                        0x68f361dbe3a0c44faaf2233e66fe1898
                     End
 
                     LayoutCachedLeft =300
@@ -517,7 +517,7 @@ Begin Form
                     TabIndex =3
                     Name ="k107"
                     GUID = Begin
-                        0xefec18ff1e487341905b9f09d56057d9
+                        0x1a980aca4d118942a5624b4e95625bfe
                     End
 
                     LayoutCachedLeft =300
@@ -534,7 +534,7 @@ Begin Form
                     TabIndex =4
                     Name ="k108"
                     GUID = Begin
-                        0xb78864aca1d4d74687f50819f8d651c7
+                        0xab8091be19e3b846b369f8e36bccdcb2
                     End
 
                     LayoutCachedLeft =300
@@ -552,7 +552,7 @@ Begin Form
                     TabIndex =5
                     Name ="k109"
                     GUID = Begin
-                        0xf18c5635280a1c4fb113cf50d01b07ab
+                        0xec390ea82207e54eaa2629be4bc0fec0
                     End
 
                     LayoutCachedLeft =300
@@ -571,7 +571,7 @@ Begin Form
                     Name ="k110"
                     RowSourceType ="Table/Query"
                     GUID = Begin
-                        0x5d9390dd50691c4f81525595ad105e1c
+                        0x658628ecd92b904981598fdf6cf0ea92
                     End
 
                     LayoutCachedLeft =300
@@ -588,7 +588,7 @@ Begin Form
                     Height =300
                     TabIndex =7
                     GUID = Begin
-                        0xf3f2a9d72e020e448d8a7e581fe526da
+                        0xac00e27c9ff5f64cb7c968a04e08dc98
                     End
                     Name ="k111"
                     RowSourceType ="Table/Query"
@@ -607,7 +607,7 @@ Begin Form
                     TabIndex =8
                     Name ="k112"
                     GUID = Begin
-                        0x989997f9c8dc6e49a639e7ac1b616640
+                        0x1b4cc8fe73e17e48b4b3dea2a6fdbf23
                     End
 
                     LayoutCachedLeft =300
@@ -620,7 +620,7 @@ Begin Form
                     Top =5300
                     Name ="k118"
                     GUID = Begin
-                        0xad93e564c4b2614ab7095300fa20ecfc
+                        0x4c222f152cd84a4581a6f216d2e0bb95
                     End
                 End
                 Begin ToggleButton
@@ -632,7 +632,7 @@ Begin Form
                     TabIndex =9
                     Name ="k122"
                     GUID = Begin
-                        0x87e634a2d5153541acb3e9a111c5c59f
+                        0xbae10da48bff4245b633be28361cd191
                     End
 
                     LayoutCachedLeft =300
@@ -653,7 +653,7 @@ Begin Form
                     TabIndex =10
                     Name ="TabCtl15"
                     GUID = Begin
-                        0x42162ce2ddaf8a438e005553af2fda7d
+                        0x80fa87ed84c80b4484e9a5b560a66f74
                     End
 
                     LayoutCachedLeft =300
@@ -669,7 +669,7 @@ Begin Form
                             Height =0
                             Name ="Page16"
                             GUID = Begin
-                                0x35f5c053eacb8641ac7379f0077fb5f7
+                                0x328f690c6d26d5409c195334ab831565
                             End
                             LayoutCachedLeft =375
                             LayoutCachedTop =6585
@@ -688,7 +688,7 @@ Begin Form
                             Height =0
                             Name ="Page17"
                             GUID = Begin
-                                0x7e118c5c4fc3254db81d5ee5c40f4995
+                                0x1e354a681aa6bc47a5a73ad3662090d5
                             End
                             LayoutCachedLeft =375
                             LayoutCachedTop =6585
@@ -708,7 +708,7 @@ Begin Form
                     Height =300
                     Name ="k126"
                     GUID = Begin
-                        0xbc4492cf1548f548a2b1485adf47237b
+                        0x8f03933e52bc714cad2a8827ba1cc0c8
                     End
                     TabIndex =11
 
@@ -727,7 +727,7 @@ Begin Form
                     TabIndex =12
                     Name ="k129"
                     GUID = Begin
-                        0xab4e51ce064c9a4a847506d4619975a2
+                        0x0cdea2244200434bb79b852f1087769d
                     End
                     GroupTable =2
                     TopPadding =0
@@ -749,7 +749,7 @@ Begin Form
                             Height =405
                             Name ="k130"
                             GUID = Begin
-                                0xbe151dad5571344c82f6b479449d8d22
+                                0x4384ce519eca884e898322592c154ff6
                             End
                             GroupTable =1
                             LeftPadding =0
@@ -774,7 +774,7 @@ Begin Form
                             Caption ="[Add New]"
                             ControlTipText ="Add a form or report by dropping it here"
                             GUID = Begin
-                                0xc620b64eec45b84eb20fdfc6e421a6c7
+                                0x6a714bcb94c35843b1bb2fdf98fd8b35
                             End
                             GroupTable =1
                             LeftPadding =0
@@ -804,7 +804,7 @@ Begin Form
                     TabIndex =13
                     Name ="NavigationSubform"
                     GUID = Begin
-                        0xee13921450b55b418b18d21d815b1d09
+                        0x9cc5fe2fb9bc9d4e9c1bdf7a637f639f
                     End
                     GroupTable =2
                     TopPadding =0

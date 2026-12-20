@@ -8,24 +8,19 @@
 )]
 
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use rfm_access::bundle::Oracle;
 use rfm_access::{PartKind, codes};
 use rfm_ir::Severity;
-use rfm_testkit::access::{TEMPLATE_XML, fixture, template_package};
+use rfm_testkit::access::{TEMPLATE_XML, bundle, connection_package, fixture, template_package};
 use rfm_testkit::{Fixture, TwbxBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
-const LINK_PART: &str = "template/database/objects/linkDepot.axl";
-const QUERY: &str = include_str!(
-    "../../testkit/fixtures/access/synthetic2/template/database/objects/queryRemote.txt"
-);
-const LINK: &str = include_str!(
-    "../../testkit/fixtures/access/synthetic2/template/database/objects/linkDepot.axl"
-);
 const SYNTHETIC_2: &str = include_str!("../../access/tests/expected/synthetic2.json");
 
 fn inventory(path: &Path, summary: bool) -> Output {
@@ -95,7 +90,7 @@ fn summary_prints_the_exact_counts_and_codes_for_synthetic2() {
     let mut text = expected["coverageTotals"]["text"].clone();
     text["unhandledBlocks"] = json!(14);
     text["properties"] = json!({
-        "total": 249, "consumed": 219, "generic": 161, "ignored": 2, "unhandled": 28
+        "total": 250, "consumed": 219, "generic": 161, "ignored": 2, "unhandled": 29
     });
     let full = report(&inventory(package.path(), false));
     assert_eq!(full["inventory"]["counts"]["readsExternalSource"], 2);
@@ -290,6 +285,53 @@ fn summaries_do_not_print_file_or_object_names() {
     }
 }
 
+#[test]
+fn bundle_summary_keeps_only_counts_and_codes() {
+    let fixture = bundle("synthetic5");
+    let full = report(&inventory(fixture.dir(), false));
+    let summary = report(&inventory(fixture.dir(), true));
+    assert_eq!(full["oracle"]["tables"][0]["rows"], 28);
+    assert!(full["oracle"]["findings"].is_array());
+    assert!(summary.get("sha256").is_none());
+    assert_eq!(
+        summary["oracle"]["notExactInDouble"],
+        json!({"currency": 2, "decimal": 1, "largeNumber": 2, "double": 0, "single": 0})
+    );
+    let mut names = BTreeSet::from(["package.accdt", "oracle.json"]);
+    inventory_names(&full, &mut names);
+    assert_no_inventory_names(&summary, &names, &summary_vocabulary());
+}
+
+#[test]
+fn an_unexplained_bundle_difference_prints_counts_and_fails() {
+    let fixture = bundle("synthetic1");
+    let manifest = fixture.dir().join("oracle/oracle.json");
+    let mut oracle: Oracle = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+    let field = oracle
+        .tables
+        .iter_mut()
+        .flat_map(|table| &mut table.fields)
+        .find(|field| field.type_code == 12)
+        .unwrap();
+    field.size += 1;
+    let name = field.name.clone();
+    fs::write(
+        manifest,
+        serde_json::to_string_pretty(&oracle).unwrap() + "\n",
+    )
+    .unwrap();
+
+    let output = inventory(fixture.dir(), true);
+    assert_eq!(output.status.code(), Some(1));
+    let errors = stderr(&output);
+    assert!(errors.contains("ACC0806"));
+    assert!(!errors.contains(&name));
+    let summary: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0806"], 1);
+    let names = BTreeSet::from([name.as_str(), "package.accdt", "oracle.json"]);
+    assert_no_inventory_names(&summary, &names, &summary_vocabulary());
+}
+
 fn inventory_names<'a>(value: &'a Value, names: &mut BTreeSet<&'a str>) {
     match value {
         Value::Array(values) => {
@@ -372,6 +414,17 @@ fn assert_no_inventory_names(value: &Value, names: &BTreeSet<&str>, words: &BTre
         "diagnostics",
         "bySeverity",
         "byCode",
+        "oracle",
+        "notExactInDouble",
+        "tableRows",
+        "queriesWithResults",
+        "queryRows",
+        "findings",
+        "currency",
+        "decimal",
+        "largeNumber",
+        "double",
+        "single",
     ];
     match value {
         Value::Object(object) => {
@@ -454,6 +507,16 @@ fn summary_vocabulary() -> BTreeSet<String> {
         codes::DUPLICATE_OBJECT,
         codes::CONNECTION_ADVISORY,
         codes::EXTERNAL_SOURCE_UNDECIDED,
+        codes::HIDDEN_ENGINE_OBJECT,
+        codes::ENGINE_FIELD_TYPE,
+        codes::ENGINE_RELATIONSHIP_INDEX,
+        codes::INVENTORY_DIFFERENCE,
+        codes::NON_FINITE_VALUE,
+        codes::FINER_THAN_MILLISECOND,
+        codes::TABLE_ROWS_NOT_EXPORTED,
+        codes::QUERY_NOT_RUN,
+        codes::ENGINE_READ_FAILED,
+        codes::OLDER_EXPORTER,
     ];
     kinds
         .into_iter()
@@ -849,22 +912,14 @@ fn retained_connections_are_private_and_advisories_do_not_change_values() {
 
 #[test]
 fn planted_secrets_are_absent_even_when_the_query_cannot_be_read() {
-    let query = QUERY.replace(
-        "ODBC;DSN=NoSuchSource",
-        "ODBC;DSN=Planted;UID=someone;PWD=PLANTED-SECRET-1",
+    let query = concat!(
+        "dbMemo \"SQL\" =\"SELECT 1 AS One\"\n",
+        "dbMemo \"Connect\" =\"ODBC;DSN=Planted;UID=someone;PWD=PLANTED-SECRET-1\"\n",
+        "Begin\nEnd\n",
     );
-    let link = LINK.replace(
-        r"C:\synthetic\linked.accdb",
-        r"\\host\share\PLANTED-SECRET-2.accdb",
-    );
-    let builder = fixture("synthetic2").replace_file(LINK_PART, link);
-    let good = builder
-        .clone()
-        .replace_file(QUERY_PART, query.clone())
-        .write_temp("synthetic2.accdt");
-    let bad = builder
-        .replace_file(QUERY_PART, format!("{query}\nEnd\n"))
-        .write_temp("synthetic2.accdt");
+    let link = r"\\host\share\PLANTED-SECRET-2.accdb";
+    let good = connection_package(query, link).write_temp("synthetic2.accdt");
+    let bad = connection_package(&format!("{query}End\n"), link).write_temp("synthetic2.accdt");
     let full = private_report(&good, false, &["PLANTED-SECRET"]);
     let query = full["inventory"]["queries"]
         .as_array()

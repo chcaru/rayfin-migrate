@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
+use rfm_access::bundle::{self, Finding, InexactInDouble, Inspection, Oracle};
 use rfm_access::coverage::{InventoryCoverage, TextCoverage, XmlCoverage};
 use rfm_access::inventory::{Inventory, InventoryCounts, InventoryRead};
 use rfm_access::{DiagnosticKey, KeptMap, PartKind, SourceInfo};
@@ -21,7 +22,7 @@ pub struct Args {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
-    /// Print the objects, coverage and diagnostics of a template package (.accdt) as JSON.
+    /// Print the objects, coverage and diagnostics of a template package or export bundle as JSON.
     ///
     /// The shape of this output is not yet a contract: it can change between merges while this
     /// source is in progress.
@@ -34,8 +35,8 @@ enum Command {
 /// Arguments of `access inventory`.
 #[derive(Debug, clap::Args)]
 struct InventoryArgs {
-    /// Path of the template package (.accdt): a database saved as a template by Access.
-    package: PathBuf,
+    /// Template package (.accdt) or the folder produced by the Access exporter.
+    path: PathBuf,
     /// Print shareable counts and diagnostic codes, without the file's name, object names,
     /// SQL or diagnostic details.
     #[arg(long)]
@@ -52,6 +53,8 @@ struct Report<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     template_format: Option<u8>,
     parts: Parts<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    oracle: Option<OracleReport<'a>>,
     #[serde(flatten)]
     mode: Mode<'a>,
 }
@@ -60,7 +63,11 @@ struct Report<'a> {
 #[serde(untagged)]
 enum ReportSource<'a> {
     Full(&'a SourceInfo),
-    Summary { sha256: &'a str, bytes: u64 },
+    Summary {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        sha256: Option<&'a str>,
+        bytes: u64,
+    },
 }
 
 #[derive(Serialize)]
@@ -131,22 +138,125 @@ struct DiagnosticSummary<'a> {
     by_code: &'a KeptMap<DiagnosticKey, usize>,
 }
 
-/// Runs an `access` command and prints its JSON.
-pub fn run(args: &Args) -> anyhow::Result<()> {
-    match &args.command {
-        Command::Inventory(args) => {
-            let result = match rfm_access::open_inventory(&args.package) {
-                Err(error @ rfm_access::Error::Budget(_)) => return Err(error.into()),
-                result => result.with_context(|| {
-                    format!("cannot read template package {}", args.package.display())
-                })?,
-            };
-            crate::print_json(&report(&result, args.summary))
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OracleReport<'a> {
+    counts: OracleCounts,
+    not_exact_in_double: InexactInDouble,
+    #[serde(flatten)]
+    detail: Option<OracleObjects<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OracleCounts {
+    tables: usize,
+    tables_with_rows: usize,
+    table_rows: u64,
+    linked_tables: usize,
+    queries: usize,
+    queries_with_results: usize,
+    query_rows: u64,
+    findings: usize,
+}
+
+#[derive(Serialize)]
+struct OracleObjects<'a> {
+    tables: Vec<ObjectRows<'a>>,
+    queries: Vec<ObjectRows<'a>>,
+    findings: &'a [Finding],
+}
+
+#[derive(Serialize)]
+struct ObjectRows<'a> {
+    name: &'a str,
+    rows: Option<u64>,
+}
+
+impl<'a> OracleReport<'a> {
+    fn new(inspection: &'a Inspection, summary: bool) -> Self {
+        let Oracle {
+            tables,
+            links,
+            queries,
+            findings,
+            ..
+        } = &inspection.bundle.oracle;
+        let table_counts = || {
+            tables
+                .iter()
+                .filter_map(|t| t.rows.as_ref().map(|rows| rows.count))
+        };
+        let query_counts = || {
+            queries
+                .iter()
+                .filter_map(|q| q.result.as_ref().map(|rows| rows.count))
+        };
+        Self {
+            counts: OracleCounts {
+                tables: tables.len(),
+                tables_with_rows: table_counts().count(),
+                table_rows: table_counts().sum(),
+                linked_tables: links.len(),
+                queries: queries.len(),
+                queries_with_results: query_counts().count(),
+                query_rows: query_counts().sum(),
+                findings: findings.len(),
+            },
+            not_exact_in_double: inspection.not_exact_in_double,
+            detail: (!summary).then(|| OracleObjects {
+                tables: tables
+                    .iter()
+                    .map(|table| ObjectRows {
+                        name: &table.name,
+                        rows: table.rows.as_ref().map(|rows| rows.count),
+                    })
+                    .collect(),
+                queries: queries
+                    .iter()
+                    .map(|query| ObjectRows {
+                        name: &query.name,
+                        rows: query.result.as_ref().map(|rows| rows.count),
+                    })
+                    .collect(),
+                findings,
+            }),
         }
     }
 }
 
-fn report(result: &InventoryRead, summary: bool) -> Report<'_> {
+/// Runs an `access` command and prints its JSON.
+pub fn run(args: &Args) -> anyhow::Result<()> {
+    match &args.command {
+        Command::Inventory(args) if args.path.is_dir() => {
+            let inspected = bundle::inspect(&args.path)?;
+            crate::print_json(&report(
+                &inspected.bundle.package,
+                args.summary,
+                Some(&inspected),
+            ))?;
+            if inspected.differs {
+                anyhow::bail!("ACC0806: the package and engine inventories differ");
+            }
+            Ok(())
+        }
+        Command::Inventory(args) => {
+            let result = match rfm_access::open_inventory(&args.path) {
+                Err(error @ rfm_access::Error::Budget(_)) => return Err(error.into()),
+                result => result.with_context(|| {
+                    format!("cannot read template package {}", args.path.display())
+                })?,
+            };
+            crate::print_json(&report(&result, args.summary, None))
+        }
+    }
+}
+
+fn report<'a>(
+    result: &'a InventoryRead,
+    summary: bool,
+    inspection: Option<&'a Inspection>,
+) -> Report<'a> {
     let package = &result.package;
     let mut by_kind = BTreeMap::new();
     for part in &package.parts {
@@ -172,7 +282,7 @@ fn report(result: &InventoryRead, summary: bool) -> Report<'_> {
     let (source, mode) = if summary {
         (
             ReportSource::Summary {
-                sha256: &package.source.sha256,
+                sha256: inspection.is_none().then(|| package.source.sha256.as_str()),
                 bytes: package.source.bytes,
             },
             Mode::Summary {
@@ -201,6 +311,7 @@ fn report(result: &InventoryRead, summary: bool) -> Report<'_> {
             by_kind,
             unrecognised,
         },
+        oracle: inspection.map(|inspection| OracleReport::new(inspection, summary)),
         mode,
     }
 }

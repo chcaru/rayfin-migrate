@@ -1,0 +1,1136 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 569344,
+    "sha256": "804750c316e836df4f275eefbfbd3b328f23702c526c57220b4e96321da65517"
+  },
+  "package": {
+    "bytes": 51299,
+    "sha256": "371b94bffaa71b079b13a0c3e2db323d2b2d82c5939670b832864dafd70150a3"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Item",
+      "hidden": false,
+      "validationRule": "[Price] Is Null Or [Price]>=0",
+      "fields": [
+        {
+          "name": "ItemId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ShelfId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Title",
+          "typeCode": 10,
+          "type": "text",
+          "size": 80,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Price",
+          "typeCode": 5,
+          "type": "currency",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Qty",
+          "typeCode": 3,
+          "type": "integer",
+          "size": 2,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": "1",
+          "validationRule": ">=0\u0000",
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Weight",
+          "typeCode": 7,
+          "type": "double",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Ratio",
+          "typeCode": 6,
+          "type": "single",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Level",
+          "typeCode": 2,
+          "type": "byte",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Added",
+          "typeCode": 8,
+          "type": "dateTime",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Active",
+          "typeCode": 1,
+          "type": "yesNo",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Tag",
+          "typeCode": 15,
+          "type": "guid",
+          "size": 16,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Picture",
+          "typeCode": 11,
+          "type": "oleObject",
+          "size": 0,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Code",
+          "typeCode": 10,
+          "type": "text",
+          "size": 12,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "LineTotal",
+          "typeCode": 5,
+          "type": "currency",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[Price]*[Qty]",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Link",
+          "typeCode": 12,
+          "type": "longText",
+          "size": 0,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Big",
+          "typeCode": 16,
+          "type": "largeNumber",
+          "size": 8,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Exact",
+          "typeCode": 20,
+          "type": "decimal",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": 38,
+          "scale": 0,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": false
+        },
+        {
+          "name": "AddedExact",
+          "typeCode": 26,
+          "type": null,
+          "size": 42,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": false
+        },
+        {
+          "name": "Files",
+          "typeCode": 101,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "attachment",
+            "parentRows": 0,
+            "entries": 0
+          },
+          "inRow": false
+        },
+        {
+          "name": "Colours",
+          "typeCode": 109,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "multiValue",
+            "parentRows": 0,
+            "entries": 0
+          },
+          "inRow": false
+        },
+        {
+          "name": "Numbers",
+          "typeCode": 104,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "multiValue",
+            "parentRows": 0,
+            "entries": 0
+          },
+          "inRow": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ShelfItem",
+          "fields": [
+            {
+              "name": "ShelfId",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "ix_item_title",
+          "fields": [
+            {
+              "name": "Title",
+              "descending": false
+            },
+            {
+              "name": "Added",
+              "descending": true
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": false
+        },
+        {
+          "name": "pk_item",
+          "fields": [
+            {
+              "name": "ItemId",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        },
+        {
+          "name": "ux_item_code",
+          "fields": [
+            {
+              "name": "Code",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": true,
+          "ignoreNulls": true,
+          "required": false,
+          "foreign": false
+        }
+      ],
+      "rows": null
+    },
+    {
+      "id": "t0002",
+      "name": "ItemTag",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "ItemId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Tag",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ItemItemTag",
+          "fields": [
+            {
+              "name": "ItemId",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "pk_itemtag",
+          "fields": [
+            {
+              "name": "ItemId",
+              "descending": false
+            },
+            {
+              "name": "Tag",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 2,
+        "file": "tables/t0002.rows",
+        "sha256": "4a1c70f30247b1878072b2ad79e99f10087c502e4818ae6e3bf6c32d03be6e51",
+        "hashesSha256": "2725e4e166440621005a77228e1509b3612d4d27fc1e20bba0164a2fb51ed0d9"
+      }
+    },
+    {
+      "id": "t0003",
+      "name": "Kind",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "KindCode",
+          "typeCode": 10,
+          "type": "text",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "KindName",
+          "typeCode": 10,
+          "type": "text",
+          "size": 30,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_kind",
+          "fields": [
+            {
+              "name": "KindCode",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 1,
+        "file": "tables/t0003.rows",
+        "sha256": "2eb431e2a3c86e6d34f2016a04330fe36ba7a962c9f2318327320e08dec0296d",
+        "hashesSha256": "b191fa8945d79ac282c8146d44b44094ad336a67760bd5dd0765c9d187aa5406"
+      }
+    },
+    {
+      "id": "t0004",
+      "name": "Shelf",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "ShelfId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 40,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Capacity",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Notes",
+          "typeCode": 12,
+          "type": "longText",
+          "size": 0,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ParentShelfId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ShelfParent",
+          "fields": [
+            {
+              "name": "ParentShelfId",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "pk_shelf",
+          "fields": [
+            {
+              "name": "ShelfId",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 2,
+        "file": "tables/t0004.rows",
+        "sha256": "0d8e7b2aecd750dadcba8c8cb0f0cedce88aa4732103243f858c5ca94ca272b3",
+        "hashesSha256": "f5b2f4bb0496ba55c703adf9262ab5d7c260eaedfff00b817ac7bd585c1a41d9"
+      }
+    }
+  ],
+  "links": [
+    {
+      "name": "Depot",
+      "kind": "access",
+      "digest": "a0d03eeaec4c742f38f88f30e0246cf0d64457ea5f6029e3e97cef370c33eac0"
+    }
+  ],
+  "relationships": [
+    {
+      "name": "ItemItemTag",
+      "table": "Item",
+      "foreignTable": "ItemTag",
+      "fields": [
+        {
+          "name": "ItemId",
+          "foreignName": "ItemId"
+        }
+      ],
+      "attributes": 4096,
+      "enforced": true,
+      "cascadeUpdate": false,
+      "cascadeDelete": true
+    },
+    {
+      "name": "KindItemLoose",
+      "table": "Kind",
+      "foreignTable": "Item",
+      "fields": [
+        {
+          "name": "KindCode",
+          "foreignName": "Code"
+        }
+      ],
+      "attributes": 2,
+      "enforced": false,
+      "cascadeUpdate": false,
+      "cascadeDelete": false
+    },
+    {
+      "name": "ShelfItem",
+      "table": "Shelf",
+      "foreignTable": "Item",
+      "fields": [
+        {
+          "name": "ShelfId",
+          "foreignName": "ShelfId"
+        }
+      ],
+      "attributes": 256,
+      "enforced": true,
+      "cascadeUpdate": true,
+      "cascadeDelete": false
+    },
+    {
+      "name": "ShelfParent",
+      "table": "Shelf",
+      "foreignTable": "Shelf",
+      "fields": [
+        {
+          "name": "ShelfId",
+          "foreignName": "ParentShelfId"
+        }
+      ],
+      "attributes": 0,
+      "enforced": true,
+      "cascadeUpdate": false,
+      "cascadeDelete": false
+    }
+  ],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "AddColumn",
+      "hidden": false,
+      "typeCode": 96,
+      "kind": "dataDefinition",
+      "sql": "ALTER TABLE Kind ADD COLUMN Remark TEXT(20)",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0002",
+      "name": "AllLabels",
+      "hidden": false,
+      "typeCode": 128,
+      "kind": "union",
+      "sql": "SELECT Label AS Name FROM Shelf UNION ALL SELECT Title FROM Item;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Name",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 6,
+        "file": "queries/q0002.rows",
+        "sha256": "68253bc200008eb2eb29cf3b2dc5c7a67bfa62473015a73a132e2ebead22227d"
+      }
+    },
+    {
+      "id": "q0003",
+      "name": "AppendTag",
+      "hidden": false,
+      "typeCode": 64,
+      "kind": "append",
+      "sql": "INSERT INTO ItemTag ( ItemId, Tag )\r\nSELECT ItemId, 'new'\r\nFROM Item\r\nWHERE Active = True;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0004",
+      "name": "Deactivate",
+      "hidden": false,
+      "typeCode": 48,
+      "kind": "update",
+      "sql": "UPDATE Item SET Active = False\r\nWHERE Price < 20;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0005",
+      "name": "DeleteTags",
+      "hidden": false,
+      "typeCode": 32,
+      "kind": "delete",
+      "sql": "DELETE *\r\nFROM ItemTag\r\nWHERE Tag = 'old';\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0006",
+      "name": "ItemsLike",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Title, IIf([Active], 'yes', 'no') AS IsActive, Nz([Price], 0) AS PriceOrZero, Format([Added], 'yyyy-mm') AS AddedMonth\r\nFROM Item\r\nWHERE Title Like 'C*' OR Added > #2026-01-31#;\r\n",
+      "parameters": null,
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0007",
+      "name": "ItemsOver",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "PARAMETERS MinPrice Currency;\r\nSELECT Title, Price\r\nFROM Item\r\nWHERE Price > [MinPrice]\r\nORDER BY Title;\r\n",
+      "parameters": [
+        {
+          "name": "MinPrice",
+          "typeCode": 5,
+          "type": "currency"
+        }
+      ],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0008",
+      "name": "ItemsPerShelf",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Shelf.Label, Count(Item.ItemId) AS Items, Sum(Item.Price) AS Total\r\nFROM Shelf LEFT JOIN Item ON Shelf.ShelfId = Item.ShelfId\r\nGROUP BY Shelf.Label;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Label",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "Items",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Total",
+            "typeCode": 5,
+            "type": "currency",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0008.rows",
+        "sha256": "2f26b1245503eda341d1cc918bffcbec1e46f66498dd9d81ada4b7d6dbe56b1b"
+      }
+    },
+    {
+      "id": "q0009",
+      "name": "MakeCopy",
+      "hidden": false,
+      "typeCode": 80,
+      "kind": "makeTable",
+      "sql": "SELECT Item.* INTO ItemCopy\r\nFROM Item;\r\n",
+      "parameters": null,
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0010",
+      "name": "OnQuery",
+      "hidden": true,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Label, Items\r\nFROM ItemsPerShelf\r\nWHERE Items > 0;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Label",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "Items",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0010.rows",
+        "sha256": "8f85e33cd35e836b5887c8da03c8ddbc1710ccb58802346918fbbdbaf22ba7c8"
+      }
+    },
+    {
+      "id": "q0011",
+      "name": "PriceByShelf",
+      "hidden": false,
+      "typeCode": 16,
+      "kind": "crosstab",
+      "sql": "TRANSFORM Sum(Item.Price) AS SumOfPrice\r\nSELECT Item.Active\r\nFROM Item\r\nGROUP BY Item.Active\r\nPIVOT Item.ShelfId;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": null
+    },
+    {
+      "id": "q0012",
+      "name": "Remote",
+      "hidden": false,
+      "typeCode": 112,
+      "kind": "passThrough",
+      "sql": "SELECT 1 AS One",
+      "parameters": null,
+      "connection": {
+        "kind": "odbc",
+        "digest": "aaee6293699ab69e198a32b82cdc9e76785a3eca2d6f1fbe67dcb003f058c267"
+      },
+      "result": null
+    }
+  ],
+  "forms": [
+    "ItemTagList"
+  ],
+  "reports": [
+    "ItemsByShelf"
+  ],
+  "macros": [
+    "ShowSaved"
+  ],
+  "modules": [
+    "Helpers"
+  ],
+  "findings": [
+    {
+      "kind": "complexField",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "Files",
+      "complexKind": "attachment",
+      "parentRows": 0,
+      "entries": 0
+    },
+    {
+      "kind": "complexField",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "Colours",
+      "complexKind": "multiValue",
+      "parentRows": 0,
+      "entries": 0
+    },
+    {
+      "kind": "complexField",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "Numbers",
+      "complexKind": "multiValue",
+      "parentRows": 0,
+      "entries": 0
+    },
+    {
+      "kind": "link",
+      "exporter": "1.0.0",
+      "name": "Depot",
+      "linkKind": "access"
+    },
+    {
+      "kind": "noCanonicalForm",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "Exact",
+      "typeCode": 20
+    },
+    {
+      "kind": "noCanonicalForm",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "AddedExact",
+      "typeCode": 26
+    },
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.0.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "savedAt",
+      "count": 5
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "printer",
+      "count": 5
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "dataSource",
+      "count": 1
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "connection",
+      "count": 1
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0001",
+      "reason": "dataDefinition"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0003",
+      "reason": "action"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0004",
+      "reason": "action"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0005",
+      "reason": "action"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0006",
+      "reason": "failed",
+      "cause": "engineError",
+      "error": 3085
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0007",
+      "reason": "parameters"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0009",
+      "reason": "action"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0011",
+      "reason": "crosstab"
+    },
+    {
+      "kind": "queryNotRun",
+      "exporter": "1.0.0",
+      "query": "q0012",
+      "reason": "passThrough"
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.0.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.0.0",
+      "count": 12
+    },
+    {
+      "kind": "unknownType",
+      "exporter": "1.0.0",
+      "table": "t0001",
+      "field": "AddedExact",
+      "typeCode": 26
+    }
+  ],
+  "complete": true
+}

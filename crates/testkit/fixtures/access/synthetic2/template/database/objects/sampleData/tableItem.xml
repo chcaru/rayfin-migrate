@@ -18,7 +18,7 @@
 <od:index index-name="ux_item_code" index-key="Code " primary="no" unique="yes" clustered="no" order="asc"/>
 <od:tableProperty name="ValidationRule" type="12" value="[Price] Is Null Or [Price]&gt;=0"/>
 <od:tableProperty name="ValidationText" type="10" value="Price cannot be negative"/>
-<od:tableProperty name="GUID" type="9" value="jzFpc74X6E2+a0pjk5BKSw==
+<od:tableProperty name="GUID" type="9" value="wSyCzcwbFk68JltHOMW3Zg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -27,7 +27,7 @@
 <xsd:element name="ItemId" minOccurs="1" od:jetType="autonumber" od:sqlSType="int" od:autoUnique="yes" od:nonNullable="yes" type="xsd:int">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="x8iEUGPd+k+HGuEjXONpMg==
+<od:fieldProperty name="GUID" type="9" value="NtJr4CNBd0aTBPlxr7s/tw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -41,7 +41,7 @@
 <od:fieldProperty name="RowSource" type="12" value="SELECT ShelfId, Label FROM Shelf ORDER BY Label"/>
 <od:fieldProperty name="BoundColumn" type="3" value="1"/>
 <od:fieldProperty name="ColumnCount" type="3" value="2"/>
-<od:fieldProperty name="GUID" type="9" value="IFLfarSNY0ybppRe6LRrfg==
+<od:fieldProperty name="GUID" type="9" value="5BE8/YUkg06qGlQHsa+Zmg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -51,7 +51,7 @@
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
 <od:fieldProperty name="Description" type="10" value="What the item is called"/>
-<od:fieldProperty name="GUID" type="9" value="XE11LFjteEGCC1e8VE+Iag==
+<od:fieldProperty name="GUID" type="9" value="xaYwAGSLsUWCUX40EnRVWQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -66,7 +66,7 @@
 <xsd:appinfo>
 <od:fieldProperty name="Caption" type="10" value="Unit price"/>
 <od:fieldProperty name="Format" type="10" value="Currency"/>
-<od:fieldProperty name="GUID" type="9" value="Azw5zsS38UaC2k3LB87swg==
+<od:fieldProperty name="GUID" type="9" value="rtvCe61Ps0GeadYMkohNAw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -77,7 +77,7 @@
 <od:fieldProperty name="DefaultValue" type="12" value="1"/>
 <od:fieldProperty name="ValidationRule" type="12" value="&gt;=0"/>
 <od:fieldProperty name="ValidationText" type="10" value="Quantity cannot be negative"/>
-<od:fieldProperty name="GUID" type="9" value="HPJQjsxRuUOH6z2yzcYUNQ==
+<od:fieldProperty name="GUID" type="9" value="jAxxTg1pNkaDhcUQrzwtlQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -85,7 +85,7 @@
 <xsd:element name="Weight" minOccurs="0" od:jetType="double" od:sqlSType="float" type="xsd:double">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="2Ux4Olo7qk6GHIdo+WdqAQ==
+<od:fieldProperty name="GUID" type="9" value="1OR+sivAvEyUPh6GHxVl7A==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -93,7 +93,7 @@
 <xsd:element name="Ratio" minOccurs="0" od:jetType="single" od:sqlSType="real" type="xsd:float">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="66IwiBb/3kOFj512JBj6Sg==
+<od:fieldProperty name="GUID" type="9" value="TcIswwYh+0KqQK+985rK1w==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -101,7 +101,7 @@
 <xsd:element name="Level" minOccurs="0" od:jetType="byte" od:sqlSType="tinyint" type="xsd:unsignedByte">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="rjgQ55Uq9UCV8YcKSPeFSw==
+<od:fieldProperty name="GUID" type="9" value="u+YSIHDUVk2fTV8SF0GINQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -109,7 +109,7 @@
 <xsd:element name="Added" minOccurs="0" od:jetType="datetime" od:sqlSType="datetime" type="xsd:dateTime">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="zFNBOI8/tEChuV+EaE7H5w==
+<od:fieldProperty name="GUID" type="9" value="BWI6iVebZkGXjfICMk5DCw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -117,7 +117,7 @@
 <xsd:element name="Active" minOccurs="1" od:jetType="yesno" od:sqlSType="bit" od:nonNullable="yes" type="xsd:boolean">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="A+B+N54dA0KuVkZ+mGA20A==
+<od:fieldProperty name="GUID" type="9" value="xikqJeGIg0OEW683UOgZAw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -125,7 +125,7 @@
 <xsd:element name="Tag" minOccurs="0" od:jetType="replicationid" od:sqlSType="uniqueidentifier">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="dm3SlP9ZbEWuPRFcEMphKg==
+<od:fieldProperty name="GUID" type="9" value="/f8d6DWYPkiO+BhzZjAgOw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -138,7 +138,7 @@
 <xsd:element name="Picture" minOccurs="0" od:jetType="oleobject" od:sqlSType="image">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="lCtoTdVZ+0eTEr85KVcT4A==
+<od:fieldProperty name="GUID" type="9" value="WaTvOdj+EE+SrrQ8BxHA/g==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -151,7 +151,7 @@
 <xsd:element name="Code" minOccurs="0" od:jetType="text" od:sqlSType="nvarchar">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="6OTl+dpyU0WIQRaDcDntGA==
+<od:fieldProperty name="GUID" type="9" value="KkwXosGObUqUyHfto/yWNQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -167,7 +167,7 @@
 <od:fieldProperty name="Expression" type="12" value="[Price]*[Qty]"/>
 <od:fieldProperty name="ResultType" type="2" value="5"/>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="Hj4Dk+HPUU6dgMvigkO0TA==
+<od:fieldProperty name="GUID" type="9" value="8UC6BZKu1UmsToSIWiTP3g==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -177,7 +177,7 @@
 <xsd:appinfo>
 <od:fieldProperty name="AllowZeroLength" type="1" value="0"/>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="w+sr4TH95UG9vQamUQnroQ==
+<od:fieldProperty name="GUID" type="9" value="yX5SZ3I84EuRwxuQUzMxgw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -191,7 +191,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="4XxJZHTpvEi7SUxtRPkHZQ==
+<od:fieldProperty name="GUID" type="9" value="aYxm8jXRqESkIeWiot0Avw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -206,7 +206,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="HV0D371Rmk6r3FnITFMI9A==
+<od:fieldProperty name="GUID" type="9" value="SdvEQft+/UyVLNfc5xwldg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -221,7 +221,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="nnrMYepQvUS14GIOCXq8/Q==
+<od:fieldProperty name="GUID" type="9" value="FukVJGAH406poLtvn7s0iA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -235,7 +235,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="Z3YsUScXIk+DVyQ9AG/Q9Q==
+<od:fieldProperty name="GUID" type="9" value="9tKtQCWqlEqW0ywJr/slOw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -278,7 +278,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="0"/>
-<od:fieldProperty name="GUID" type="9" value="5d3xGONF50aG6Be760Ve0A==
+<od:fieldProperty name="GUID" type="9" value="x9nbfBknskGwsqAqvWcVeg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -291,6 +291,20 @@
 </xsd:restriction>
 </xsd:simpleType>
 </xsd:element>
+</xsd:sequence>
+</xsd:complexType>
+</xsd:element>
+<xsd:element name="Numbers" minOccurs="0" od:jetType="complex" od:jetComplexType="MSysComplexType_Long" maxOccurs="unbounded">
+<xsd:annotation>
+<xsd:appinfo>
+<od:fieldProperty name="Required" type="1" value="0"/>
+<od:fieldProperty name="GUID" type="9" value="UG2Ou/J4EUiU1yXfjwXVfQ==
+"/>
+</xsd:appinfo>
+</xsd:annotation>
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element name="Value" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
 </xsd:sequence>
 </xsd:complexType>
 </xsd:element>

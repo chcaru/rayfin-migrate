@@ -13,7 +13,7 @@
 <xsd:appinfo>
 <od:index index-name="ItemItemTag" index-key="ItemId " primary="no" unique="no" clustered="no" order="asc"/>
 <od:index index-name="pk_itemtag" index-key="ItemId Tag " primary="yes" unique="yes" clustered="no" order="asc asc"/>
-<od:tableProperty name="GUID" type="9" value="CmEHstjO9E+PUrrv9FHamA==
+<od:tableProperty name="GUID" type="9" value="Vo3fG1pceUmRcvHN+7T8EQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -23,7 +23,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
-<od:fieldProperty name="GUID" type="9" value="37IIe+sUJ0CEsdPaEb1YIA==
+<od:fieldProperty name="GUID" type="9" value="PD1wuozXN0WF2Zw3uen9GQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -32,7 +32,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
-<od:fieldProperty name="GUID" type="9" value="dfFsB5CeskuMmwTGHB0W0w==
+<od:fieldProperty name="GUID" type="9" value="exITs+MFDE6IgJpUNeJvsg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>

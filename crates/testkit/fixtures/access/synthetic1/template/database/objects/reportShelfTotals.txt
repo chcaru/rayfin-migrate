@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =757210519
+Checksum =380683921
 Begin Report
     LayoutForPrint = NotDefault
     DividingLines = NotDefault
@@ -18,18 +18,18 @@ Begin Report
     ItemSuffix =2
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0xc212360ed0a4e640
+        0xd16f86b5faa4e640
     End
     GUID = Begin
-        0x82022c0d561005488057b302a9740f32
+        0x9b11e36fd59ab4438fa88f6b7bf53220
     End
     NameMap = Begin
-        0x0acc0e550000000036e11223f90f1344b9837444a8eb996400000000f818360e ,
-        0xd0a4e64000000000000000004900740065006d00730050006500720053006800 ,
-        0x65006c006600000000000000e88fe485a1cd464dbcdae9cbfb33499d07000000 ,
-        0x36e11223f90f1344b9837444a8eb99644c006100620065006c00000000000000 ,
-        0xd3d7a7992015684390bb41986f9604c10700000036e11223f90f1344b9837444 ,
-        0xa8eb996454006f00740061006c00000000000000000000000000000000000000 ,
+        0x0acc0e550000000033b6369a5289c74296371ef5bc0469d2000000003f7c86b5 ,
+        0xfaa4e64000000000000000004900740065006d00730050006500720053006800 ,
+        0x65006c006600000000000000fb4362751eadd149856bc6b4d0943f9207000000 ,
+        0x33b6369a5289c74296371ef5bc0469d24c006100620065006c00000000000000 ,
+        0xc55d9adb0500b54c8292a73641b510810700000033b6369a5289c74296371ef5 ,
+        0xbc0469d254006f00740061006c00000000000000000000000000000000000000 ,
         0x000000000c000000050000000000000000000000000000000000
     End
     RecordSource ="ItemsPerShelf"
@@ -211,7 +211,7 @@ Begin Report
     PrtDevNames = Begin
         0x0000000000000000000000000000000000000000000000000000000000000000 ,
         0x0000000000000000000000000000000000000000000000000000000000000000 ,
-        0x0000000000000000000000000000
+        0x0000
     End
     FilterOnLoad =0
     FitToPage =1
@@ -401,8 +401,7 @@ Begin Report
         0x0000000000000000000000000000000000000000000000000000000000000000 ,
         0x0000000000000000000000000000000000000000000000000000000000000000 ,
         0x0000000000000000000000000000000000000000000000000000000000000000 ,
-        0x0000000000000000000000000000000000000000000000000000000000000000 ,
-        0x0000000000000000000000000000000000000000
+        0x00000000000000000000000000000000000000000000000000000000
     End
     NoSaveCTIWhenDisabled =1
     Begin
@@ -432,7 +431,7 @@ Begin Report
             Height =360
             Name ="PageHeaderSection"
             GUID = Begin
-                0x7cfda19ac73d1d46b068e03186194436
+                0xa37aa311a357b94685ce47d2338f6b10
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -444,7 +443,7 @@ Begin Report
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x6d1021ef75c1304fa096440ad0481b74
+                0x3faef3717a41f349a19410b2c3da0986
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -461,7 +460,7 @@ Begin Report
                     Name ="Text0"
                     ControlSource ="Label"
                     GUID = Begin
-                        0x35602a547ae7c14091f12a58b7741dd6
+                        0xb735aa52e6ed5f46bc4c0611849d9d0b
                     End
 
                     LayoutCachedLeft =300
@@ -479,7 +478,7 @@ Begin Report
                     Name ="Text1"
                     ControlSource ="Total"
                     GUID = Begin
-                        0xf4e793e0fe9e1744b8a97f375a43b705
+                        0xc872fdc2580ee041bc0c0149ae551cbd
                     End
 
                     LayoutCachedLeft =3600
@@ -493,7 +492,7 @@ Begin Report
             Height =360
             Name ="PageFooterSection"
             GUID = Begin
-                0x818f63fab9e2414aa3a2242d037ef840
+                0x85187d929255d64288bd23dfa5a5d21f
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1

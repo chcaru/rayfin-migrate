@@ -8,6 +8,8 @@
     reason = "the template inventory has its own budget; bundle::Limits bounds bundle files"
 )]
 
+mod compare;
+mod double;
 mod finding;
 mod input;
 mod json;
@@ -32,6 +34,7 @@ use serde_json::value::RawValue;
 
 use crate::inventory::InventoryRead;
 
+pub use double::InexactInDouble;
 pub use finding::{
     CleaningKind, Finding, FindingDetail, ObjectId, ObjectKind, QueryNotRunReason, ReadFailure,
     ReadFailureObject,
@@ -72,6 +75,17 @@ pub struct Bundle {
     pub oracle: Oracle,
     /// Inventory read independently from the cleaned template.
     pub package: InventoryRead,
+}
+
+/// An inspected bundle, with its engine and package inventories compared.
+#[derive(Debug)]
+pub struct Inspection {
+    /// Verified bundle with engine SQL and comparison diagnostics in its inventory.
+    pub bundle: Bundle,
+    /// An unexplained difference was reported and the inventory must not be accepted.
+    pub differs: bool,
+    /// Exported local table values that would change if written through a double.
+    pub not_exact_in_double: InexactInDouble,
 }
 
 /// The indexed object that produced a row.
@@ -250,6 +264,28 @@ pub enum Error {
 /// Returns [`Error`] if the bundle is incomplete, unknown, unreadable, or inconsistent.
 pub fn open(dir: impl AsRef<Path>) -> Result<Bundle, Error> {
     open_with(dir, &Limits::default())
+}
+
+/// Verifies a bundle and compares both inventories, without retaining rows.
+///
+/// # Errors
+///
+/// As for [`open`], or if comparison exceeds its remaining inventory budget. Unexplained
+/// inventory differences are reported in [`Inspection::differs`] and the diagnostics.
+pub fn inspect(dir: impl AsRef<Path>) -> Result<Inspection, Error> {
+    let limits = Limits::default();
+    let mut not_exact_in_double = InexactInDouble::default();
+    let mut bundle = visit_rows(dir, &limits, |source, cells| {
+        if let RowSource::Table { table, .. } = source {
+            not_exact_in_double.observe(table, cells);
+        }
+    })?;
+    let differs = compare::compare(&mut bundle, limits.package)?;
+    Ok(Inspection {
+        bundle,
+        differs,
+        not_exact_in_double,
+    })
 }
 
 /// Opens a bundle and verifies its contents with the given limits.

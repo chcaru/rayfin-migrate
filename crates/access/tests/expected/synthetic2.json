@@ -15,7 +15,7 @@
       "macros": 1,
       "modules": 1,
       "relationships": 4,
-      "fields": 29,
+      "fields": 30,
       "indexes": 9,
       "rows": 9,
       "controls": 4,
@@ -404,6 +404,32 @@
                 "sqlType": "nvarchar",
                 "xsdType": "xsd:string",
                 "maxLength": 255,
+                "required": false,
+                "autoNumber": false,
+                "hyperlink": false,
+                "properties": []
+              }
+            ],
+            "properties": [
+              {
+                "name": "Required",
+                "text": "0"
+              }
+            ]
+          },
+          {
+            "name": "Numbers",
+            "accessType": "complex",
+            "complexType": "MSysComplexType_Long",
+            "required": false,
+            "autoNumber": false,
+            "hyperlink": false,
+            "subFields": [
+              {
+                "name": "Value",
+                "accessType": "longinteger",
+                "sqlType": "int",
+                "xsdType": "xsd:int",
                 "required": false,
                 "autoNumber": false,
                 "hyperlink": false,
@@ -1000,8 +1026,8 @@
       }
     ],
     "navigationPane": {
-      "objectsNamed": 45,
-      "systemObjects": 24,
+      "objectsNamed": 46,
+      "systemObjects": 25,
       "namedWithNoPart": [
         {
           "name": "OnQuery",
@@ -1119,8 +1145,8 @@
   "coverageTotals": {
     "xml": {
       "parts": 62,
-      "elements": 2050,
-      "attributes": 1338
+      "elements": 2075,
+      "attributes": 1378
     },
     "text": {
       "parts": 14,
@@ -1128,8 +1154,8 @@
       "anonymousBlocks": 17,
       "binaryBlocks": 21,
       "embeddedBlocks": 0,
-      "hexLines": 374,
-      "properties": 249,
+      "hexLines": 107,
+      "properties": 250,
       "continuationLines": 7,
       "codeLines": 0
     },
@@ -1151,11 +1177,11 @@
         "attributes": 81
       },
       "template/database/databaseProperties.xml": {
-        "elements": 12,
-        "attributes": 20
+        "elements": 16,
+        "attributes": 28
       },
       "template/database/navpane.xml": {
-        "elements": 519,
+        "elements": 524,
         "attributes": 193
       },
       "template/database/objects/_rels/formItemTagList.txt.rels": {
@@ -1335,8 +1361,8 @@
         "attributes": 0
       },
       "template/database/objects/sampleData/tableItem.xml": {
-        "elements": 212,
-        "attributes": 321
+        "elements": 220,
+        "attributes": 337
       },
       "template/database/objects/sampleData/tableItemTag.xml": {
         "elements": 35,
@@ -1351,8 +1377,8 @@
         "attributes": 57
       },
       "template/database/objects/tableItem.xsd": {
-        "elements": 173,
-        "attributes": 320
+        "elements": 181,
+        "attributes": 336
       },
       "template/database/objects/tableItemTag.xsd": {
         "elements": 27,
@@ -1460,7 +1486,7 @@
         "binaryBlocks": 0,
         "embeddedBlocks": 0,
         "hexLines": 0,
-        "properties": 4,
+        "properties": 5,
         "continuationLines": 2,
         "codeLines": 0
       },

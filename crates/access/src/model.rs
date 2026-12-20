@@ -530,7 +530,7 @@ pub struct Query {
     pub held_as: HeldAs,
     /// Where the SQL statement comes from.
     pub sql_source: SqlSource,
-    /// SQL from the part, with escapes resolved and continuations joined.
+    /// SQL from the engine or, for package-only reads, the decoded part.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sql: Option<Kept>,
     /// Uppercase first word after the optional parameter declarations.

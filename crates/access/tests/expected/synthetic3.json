@@ -240,16 +240,16 @@
   "parts": {
     "total": 23,
     "byKind": {
-      "codeReferences": 1,
-      "databaseProperties": 1,
-      "navigationPane": 1,
-      "objectProperties": 4,
-      "packaging": 8,
-      "query": 2,
-      "relationships": 1,
       "table": 2,
       "tableRows": 2,
-      "template": 1
+      "query": 2,
+      "objectProperties": 4,
+      "relationships": 1,
+      "navigationPane": 1,
+      "databaseProperties": 1,
+      "codeReferences": 1,
+      "template": 1,
+      "packaging": 8
     }
   },
   "objectsByMetadata": {

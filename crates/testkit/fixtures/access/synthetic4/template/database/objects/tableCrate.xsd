@@ -12,7 +12,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:index index-name="pk_crate" index-key="CrateId " primary="yes" unique="yes" clustered="no" order="asc"/>
-<od:tableProperty name="GUID" type="9" value="xku8upZ93kGL0yefSR+hKA==
+<od:tableProperty name="GUID" type="9" value="BuhCK/55O0C79kpCv5i4Kg==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -21,7 +21,7 @@
 <xsd:element name="CrateId" minOccurs="1" od:jetType="autonumber" od:sqlSType="int" od:autoUnique="yes" od:nonNullable="yes" type="xsd:int">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="OVoULb4D40SSeC9ieaZojg==
+<od:fieldProperty name="GUID" type="9" value="2UIQv7OIRUa6dJeWfmRPpA==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -30,7 +30,7 @@
 <xsd:annotation>
 <xsd:appinfo>
 <od:fieldProperty name="Required" type="1" value="1"/>
-<od:fieldProperty name="GUID" type="9" value="yi8ShOyau0+uKlB1z0UpXg==
+<od:fieldProperty name="GUID" type="9" value="zdyRFMFfDEyRuVbYqZ5tBQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -43,7 +43,7 @@
 <xsd:element name="Kind" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="5dQm/y8FMkWZEUkDT4z2qw==
+<od:fieldProperty name="GUID" type="9" value="jWf5HpDIXUmMMgq9VlizSQ==
 "/>
 </xsd:appinfo>
 </xsd:annotation>
@@ -51,7 +51,7 @@
 <xsd:element name="Sealed" minOccurs="1" od:jetType="yesno" od:sqlSType="bit" od:nonNullable="yes" type="xsd:boolean">
 <xsd:annotation>
 <xsd:appinfo>
-<od:fieldProperty name="GUID" type="9" value="wjYEdWQ1zUyQ9FkLcYDYyg==
+<od:fieldProperty name="GUID" type="9" value="fvuVZwTCZEGvLtB3wmf/tw==
 "/>
 </xsd:appinfo>
 </xsd:annotation>

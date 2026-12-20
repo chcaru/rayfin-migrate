@@ -3,7 +3,7 @@ dbMemo "Connect" =""
 dbBoolean "ReturnsRecords" ="-1"
 dbInteger "ODBCTimeout" ="60"
 dbBinary "GUID" = Begin
-    0xb729e99202fb7948afa35926b7c7dbf4
+    0x10628c8c355a16488a387e399b91d688
 End
 Begin
 End

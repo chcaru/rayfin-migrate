@@ -1,0 +1,334 @@
+[
+    {
+        "name":  "[Content_Types].xml",
+        "bytes":  509,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "_rels/.rels",
+        "bytes":  435,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "docProps/core.xml",
+        "bytes":  518,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/_rels/template.xml.rels",
+        "bytes":  2463,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/databaseProperties.xml",
+        "bytes":  1456,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/navpane.xml",
+        "bytes":  27676,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryAbove.txt.rels",
+        "bytes":  328,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryClearLoose.txt.rels",
+        "bytes":  338,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryDivide.txt.rels",
+        "bytes":  330,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryDynamicCounts.txt.rels",
+        "bytes":  344,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryFixedCounts.txt.rels",
+        "bytes":  340,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryLabels.txt.rels",
+        "bytes":  330,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableEdge.xsd.rels",
+        "bytes":  472,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableImplicitDecimal.xsd.rels",
+        "bytes":  516,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableLoose.xsd.rels",
+        "bytes":  476,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableNonFinite.xsd.rels",
+        "bytes":  492,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tablePair.xsd.rels",
+        "bytes":  472,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/properties/queryAbove_Metadata.xml",
+        "bytes":  204,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryClearLoose_Metadata.xml",
+        "bytes":  209,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryDivide_Metadata.xml",
+        "bytes":  205,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryDynamicCounts_Metadata.xml",
+        "bytes":  212,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryFixedCounts_Metadata.xml",
+        "bytes":  210,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryLabels_Metadata.xml",
+        "bytes":  205,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableEdge_Metadata.xml",
+        "bytes":  203,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableImplicitDecimal_Metadata.xml",
+        "bytes":  214,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableLoose_Metadata.xml",
+        "bytes":  204,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableNonFinite_Metadata.xml",
+        "bytes":  208,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tablePair_Metadata.xml",
+        "bytes":  203,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/queryAbove.txt",
+        "bytes":  442,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryClearLoose.txt",
+        "bytes":  306,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryDivide.txt",
+        "bytes":  358,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryDynamicCounts.txt",
+        "bytes":  460,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryFixedCounts.txt",
+        "bytes":  510,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryLabels.txt",
+        "bytes":  356,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableEdge.xml",
+        "bytes":  77909,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf",
+        "lfLines":  [
+                        221
+                    ]
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableImplicitDecimal.xml",
+        "bytes":  1590,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableLoose.xml",
+        "bytes":  1125,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableNonFinite.xml",
+        "bytes":  1473,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tablePair.xml",
+        "bytes":  1767,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableEdge.xsd",
+        "bytes":  4172,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableImplicitDecimal.xsd",
+        "bytes":  1276,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableLoose.xsd",
+        "bytes":  884,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableNonFinite.xsd",
+        "bytes":  1120,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tablePair.xsd",
+        "bytes":  1510,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/relationships.xml",
+        "bytes":  404,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/vbaReferences.xml",
+        "bytes":  549,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/template.xml",
+        "bytes":  496,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    }
+]

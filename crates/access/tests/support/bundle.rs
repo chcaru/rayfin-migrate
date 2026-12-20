@@ -6,13 +6,24 @@
     reason = "test helpers may panic"
 )]
 
-use std::fs;
+#[path = "bundle-witness.rs"]
+mod witness;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use rfm_access::bundle::{
-    Bundle, BundleFile, Cell, Error, FindingDetail, Limits, ObjectKind, Oracle, QueryNotRunReason,
-    ReadFailure, ReadFailureObject, RowSource, Sha256Digest, open, open_with, visit_rows,
+    Bundle, BundleFile, Cell, CleaningKind, ComplexKind, Error, FindingDetail, InexactInDouble,
+    Limits, ObjectId, ObjectKind, Oracle, QueryNotRunReason, ReadFailure, ReadFailureObject,
+    RowSource, Sha256Digest, inspect, open, open_with, visit_rows,
 };
-use rfm_testkit::{Fixture, TwbxBuilder, access::TEMPLATE_XML};
+use rfm_access::codes;
+use rfm_access::inventory::SqlSource;
+use rfm_ir::Severity;
+use rfm_testkit::access::{self, TEMPLATE_XML};
+use rfm_testkit::{Fixture, TwbxBuilder};
 use serde_json::{Value, json};
 
 use crate as rfm_access;
@@ -181,6 +192,527 @@ fn rows_round_trip_without_losing_code_units_or_duplicate_rows() {
     .unwrap();
     assert_eq!(count, 4);
     assert_eq!(bundle.package.template_format, Some(2));
+}
+
+fn verify_exported_rows(name: &str) -> Bundle {
+    let fixture = access::bundle(name);
+    let mut tables = 0_u64;
+    let mut queries = 0_u64;
+    let bundle = visit_rows(
+        fixture.dir(),
+        &Limits::default(),
+        |source, _| match source {
+            RowSource::Table { .. } => tables += 1,
+            RowSource::Query(_) => queries += 1,
+        },
+    )
+    .unwrap_or_else(|error| panic!("exported fixture {name}: {error}"));
+    assert_eq!(
+        tables,
+        bundle
+            .oracle
+            .tables
+            .iter()
+            .filter_map(|table| table.rows.as_ref())
+            .map(|rows| rows.count)
+            .sum::<u64>()
+    );
+    assert_eq!(
+        queries,
+        bundle
+            .oracle
+            .queries
+            .iter()
+            .filter_map(|query| query.result.as_ref())
+            .map(|result| result.count)
+            .sum::<u64>()
+    );
+    println!("{name}: {tables} table rows; {queries} query rows");
+    bundle
+}
+
+macro_rules! exported_fixture {
+    ($test:ident, $fixture:literal) => {
+        #[test]
+        fn $test() {
+            verify_exported_rows($fixture);
+        }
+    };
+}
+
+exported_fixture!(synthetic1_fixture_round_trip, "synthetic1");
+exported_fixture!(synthetic2_fixture_round_trip, "synthetic2");
+exported_fixture!(synthetic3_fixture_round_trip, "synthetic3");
+exported_fixture!(synthetic4_fixture_round_trip, "synthetic4");
+exported_fixture!(synthetic6_fixture_round_trip, "synthetic6");
+
+#[test]
+fn synthetic_bundle_inventories_agree() {
+    let mut differs = false;
+    for name in [
+        "synthetic1",
+        "synthetic2",
+        "synthetic3",
+        "synthetic4",
+        "synthetic5",
+        "synthetic6",
+    ] {
+        let fixture = access::bundle(name);
+        let result =
+            inspect(fixture.dir()).unwrap_or_else(|error| panic!("fixture {name}: {error}"));
+        let diagnostics = &result.bundle.package.diagnostic_counts_by_code;
+        println!(
+            "{name}: counts by code {diagnostics:?}; notExactInDouble {:?}",
+            result.not_exact_in_double,
+        );
+        for diagnostic in &result.bundle.package.diagnostics {
+            if diagnostic.code == codes::INVENTORY_DIFFERENCE {
+                println!("{name}: ACC0806 {}", diagnostic.message);
+            }
+        }
+        let expected = if name == "synthetic5" {
+            InexactInDouble {
+                currency: 2,
+                decimal: 1,
+                large_number: 2,
+                ..InexactInDouble::default()
+            }
+        } else {
+            InexactInDouble::default()
+        };
+        assert_eq!(result.not_exact_in_double, expected, "{name}");
+        differs |= result.differs;
+    }
+    assert!(
+        !differs,
+        "the synthetic bundles must have no unexplained differences"
+    );
+}
+
+#[test]
+#[ignore = "requires paths to an export bundle and source template"]
+fn sample_bundle_counts_match_its_input_package() {
+    let path =
+        PathBuf::from(std::env::var_os("RFM_ACCESS_EXPORT_SAMPLE_BUNDLE").expect("sample bundle"));
+    let template = std::env::var_os("RFM_ACCESS_EXPORT_SAMPLE_PACKAGE").expect("sample package");
+    let started = std::time::Instant::now();
+    let checked = inspect(&path).unwrap_or_else(|_| panic!("sample bundle refused"));
+    println!(
+        "notExactInDouble {}",
+        serde_json::to_string(&checked.not_exact_in_double).unwrap()
+    );
+    assert_eq!(checked.not_exact_in_double, InexactInDouble::default());
+    println!(
+        "bundle verification: {:.3} s",
+        started.elapsed().as_secs_f64()
+    );
+
+    let started = std::time::Instant::now();
+    let input = rfm_access::open_inventory(template)
+        .unwrap_or_else(|_| panic!("sample input package refused"));
+    println!("input inventory: {:.3} s", started.elapsed().as_secs_f64());
+    let counts = &input.inventory.counts;
+    let expected = (
+        counts.tables,
+        counts.fields,
+        counts.rows,
+        counts.relationships,
+        counts.queries,
+    );
+    let oracle = &checked.bundle.oracle;
+    let actual = (
+        oracle.tables.len(),
+        oracle.tables.iter().map(|table| table.fields.len()).sum(),
+        oracle
+            .tables
+            .iter()
+            .filter_map(|table| table.rows.as_ref())
+            .map(|rows| rows.count)
+            .sum(),
+        oracle.relationships.len(),
+        oracle.queries.len(),
+    );
+    println!("tables, fields, rows, relationships, queries: {actual:?}");
+    assert_eq!(expected, (9, 87, 233, 5, 30));
+    assert_eq!(actual, expected);
+    assert!(
+        checked.differs,
+        "the comparison must still report the difference"
+    );
+    check_sample_comparison(&checked.bundle);
+    check_sample_findings(oracle);
+    check_sample_queries(&path, oracle);
+}
+
+fn check_sample_comparison(bundle: &Bundle) {
+    let counts = &bundle.package.diagnostic_counts_by_code;
+    assert_eq!(counts.len(), 3);
+    assert_eq!(counts.get(&codes::UNHANDLED_TEXT), Some(&71));
+    assert_eq!(counts.get(&codes::INVENTORY_DIFFERENCE), Some(&1));
+    assert_eq!(counts.get(&codes::QUERY_NOT_RUN), Some(&9));
+    let mut differences = bundle
+        .package
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == codes::INVENTORY_DIFFERENCE);
+    let difference = differences.next().expect("one sample inventory difference");
+    assert!(differences.next().is_none());
+    assert_eq!(difference.message, "object");
+    let node = difference.node.as_ref().expect("sample difference node");
+    assert_eq!(node.kind(), "macro");
+    let mut segments = node.segments();
+    let segment = segments.next().expect("sample macro node segment");
+    assert!(segments.next().is_none());
+    assert_eq!(bundle.oracle.macros.len(), 5);
+    assert!(
+        segment.as_ref() == bundle.oracle.macros[4],
+        "expected engine macro row 5"
+    );
+    println!(concat!(
+        "| Diagnostic | Count | Outcome |\n",
+        "|---|---:|---|\n",
+        "| ACC0104 | 71 | Package text coverage warnings |\n",
+        "| ACC0806 | 1 | The engine lists one macro absent from the package |\n",
+        "| ACC0814 | 9 | Explained by the query outcome ledger |",
+    ));
+}
+
+fn check_sample_findings(oracle: &Oracle) {
+    use FindingDetail as F;
+
+    let column_type = oracle
+        .findings
+        .iter()
+        .find_map(|finding| match finding.detail {
+            F::QueryNotRun {
+                query,
+                reason: QueryNotRunReason::ColumnType,
+            } => Some(query),
+            _ => None,
+        });
+    let mut counts = [0; 8];
+    for finding in &oracle.findings {
+        counts[match finding.detail {
+            F::ComplexField {
+                complex_kind: ComplexKind::Attachment,
+                parent_rows: 9,
+                entries: 9,
+                ..
+            } => 0,
+            F::OpenedAtStart {
+                forms: 2,
+                reports: 0,
+            } => 1,
+            F::PackageCleaned {
+                what: CleaningKind::SavedAt,
+                count: 10,
+            } => 2,
+            F::PackageCleaned {
+                what: CleaningKind::Printer,
+                count: 180,
+            } => 3,
+            F::QueryNotRun { .. } => 4,
+            F::StartsWith {
+                r#macro: true,
+                form: false,
+            } => 5,
+            F::SystemObjectsSkipped { count: 15 } => 6,
+            F::UnknownType {
+                object: ObjectId::Query { query: id },
+                type_code: 101,
+                ..
+            } if Some(id) == column_type => 7,
+            _ => panic!("unexpected sample exporter finding"),
+        }] += 1;
+    }
+    assert_eq!(counts, [1, 1, 1, 1, 9, 1, 1, 1]);
+    for findings in oracle
+        .findings
+        .chunk_by(|a, b| a.detail.order_key().0 == b.detail.order_key().0)
+    {
+        println!(
+            "finding {}: {}",
+            serde_json::to_string(&findings[0].detail.order_key().0).unwrap(),
+            findings.len()
+        );
+    }
+}
+
+fn sample_query_plan(dir: &Path) -> [usize; 4] {
+    let log = fs::read_to_string(dir.join("export.log")).expect("read sample export log");
+    let mut plans = log
+        .lines()
+        .filter_map(|line| line.strip_prefix("Query results planned: "));
+    let plan = plans.next().expect("sample query plan");
+    assert!(plans.next().is_none(), "multiple sample query plans");
+    let (attempts, skips) = plan.split_once("; skipped: ").expect("sample plan counts");
+    let (skipped, reasons) = skips.split_once(" (failed=").expect("sample failure count");
+    let (failed, parameters) = reasons
+        .strip_suffix(").")
+        .and_then(|reasons| reasons.split_once(", parameters="))
+        .expect("sample parameter count");
+    [attempts, skipped, failed, parameters]
+        .map(|value| serde_json::from_str(value).unwrap_or_else(|_| panic!("sample plan number")))
+}
+
+fn check_sample_queries(dir: &Path, oracle: &Oracle) {
+    let [attempts, skipped, planned_failed, planned_parameters] = sample_query_plan(dir);
+    let (mut results, mut preflight_failed, mut parameters, mut failed_after_plan, mut column_type) =
+        (0, 0, 0, 0, 0);
+    for query in &oracle.queries {
+        let mut reasons = oracle.findings.iter().filter_map(|finding| {
+            if let FindingDetail::QueryNotRun { query: id, reason } = finding.detail
+                && id == query.id
+            {
+                Some(reason)
+            } else {
+                None
+            }
+        });
+        match (
+            query.result.is_some(),
+            query.parameters.as_deref(),
+            reasons.next(),
+        ) {
+            (true, Some([]), None) => results += 1,
+            (
+                false,
+                None,
+                Some(QueryNotRunReason::Failed {
+                    failure: ReadFailure::EngineError { error: 3085 },
+                }),
+            ) => preflight_failed += 1,
+            (false, Some([_, ..]), Some(QueryNotRunReason::Parameters)) => parameters += 1,
+            (false, Some([]), Some(QueryNotRunReason::Failed { .. })) => failed_after_plan += 1,
+            (false, Some([]), Some(QueryNotRunReason::ColumnType)) => column_type += 1,
+            _ => panic!("unexpected sample query outcome"),
+        }
+        assert!(reasons.next().is_none(), "multiple sample query outcomes");
+    }
+    let sql = oracle
+        .queries
+        .iter()
+        .filter(|query| !query.sql.is_empty())
+        .count();
+    println!(
+        "queries with SQL: {sql}; planned attempts: {attempts}; preflight refusals: {skipped} (engineError 3085: {preflight_failed}; parameters: {parameters}); results: {results}; attempted failures: {failed_after_plan}; columnType: {column_type}"
+    );
+    assert_eq!(
+        (preflight_failed, parameters),
+        (planned_failed, planned_parameters)
+    );
+    assert_eq!(skipped, preflight_failed + parameters);
+    assert_eq!(attempts, results + failed_after_plan + column_type);
+    assert_eq!(sql, attempts + skipped);
+    assert_eq!(
+        (
+            sql,
+            attempts,
+            results,
+            preflight_failed,
+            parameters,
+            failed_after_plan,
+            column_type
+        ),
+        (30, 22, 21, 6, 2, 0, 1)
+    );
+}
+
+fn write_oracle(dir: &Path, oracle: &Oracle) {
+    fs::write(
+        dir.join(ORACLE),
+        serde_json::to_string_pretty(oracle).unwrap() + "\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn autonumber_and_yes_no_required_flags_agree_without_rewriting_them() {
+    let fixture = access::bundle("synthetic1");
+    let result = inspect(fixture.dir()).unwrap();
+    assert!(!result.differs);
+    let Bundle { oracle, package } = result.bundle;
+    let engine = &oracle.tables[0];
+    let packaged = package
+        .inventory
+        .tables
+        .iter()
+        .filter_map(rfm_access::inventory::InventoryEntry::as_read)
+        .find(|table| table.name.as_str() == engine.name)
+        .unwrap();
+    for (code, auto_number) in [(1, false), (4, true)] {
+        let column = engine
+            .fields
+            .iter()
+            .find(|field| field.type_code == code && field.auto_number == auto_number)
+            .unwrap();
+        assert!(!column.required);
+        assert!(
+            packaged
+                .fields
+                .iter()
+                .any(|field| field.name.as_str() == column.name && field.required)
+        );
+    }
+}
+
+#[test]
+fn ordinary_required_flags_must_agree() {
+    let fixture = access::bundle("synthetic1");
+    let mut oracle = open(fixture.dir()).unwrap().oracle;
+    let field = oracle.tables[0]
+        .fields
+        .iter_mut()
+        .find(|field| field.type_code == 10 && field.required)
+        .unwrap();
+    field.required = false;
+    write_oracle(fixture.dir(), &oracle);
+
+    let result = inspect(fixture.dir()).unwrap();
+    assert!(result.differs);
+    let difference = result
+        .bundle
+        .package
+        .diagnostics
+        .iter()
+        .find(|item| item.code == codes::INVENTORY_DIFFERENCE)
+        .unwrap();
+    assert_eq!(difference.message, "field required");
+}
+
+#[test]
+fn a_multi_valued_long_agrees_between_package_and_engine() {
+    let fixture = access::bundle("synthetic2");
+    let result = inspect(fixture.dir()).unwrap();
+    assert!(!result.differs);
+    let engine = result
+        .bundle
+        .oracle
+        .tables
+        .iter()
+        .find(|table| table.name == "Item")
+        .unwrap();
+    assert!(
+        engine
+            .fields
+            .iter()
+            .any(|field| field.name == "Numbers" && field.type_code == 104)
+    );
+    let packaged = result
+        .bundle
+        .package
+        .inventory
+        .tables
+        .iter()
+        .filter_map(rfm_access::inventory::InventoryEntry::as_read)
+        .find(|table| table.name.as_str() == engine.name)
+        .unwrap();
+    assert!(packaged.fields.iter().any(|field| {
+        field.name.as_str() == "Numbers"
+            && field.complex_type.as_deref() == Some("MSysComplexType_Long")
+    }));
+}
+
+#[test]
+fn a_query_result_missing_without_a_finding_warns_without_a_difference() {
+    let fixture = access::bundle("synthetic1");
+    let mut oracle = open(fixture.dir()).unwrap().oracle;
+    let finding = oracle
+        .findings
+        .iter()
+        .position(|finding| matches!(finding.detail, FindingDetail::QueryNotRun { .. }))
+        .unwrap();
+    oracle.findings.remove(finding);
+    write_oracle(fixture.dir(), &oracle);
+
+    let result = inspect(fixture.dir()).unwrap();
+    assert!(!result.differs);
+    let mut warnings = result
+        .bundle
+        .package
+        .diagnostics
+        .iter()
+        .filter(|item| item.code == codes::QUERY_NOT_RUN && item.severity == Severity::Warning);
+    assert_eq!(
+        warnings.next().unwrap().message,
+        "Query result not exported: no finding."
+    );
+    assert!(warnings.next().is_none());
+}
+
+#[test]
+fn engine_sql_replaces_package_sql_and_answers_the_missing_sql_diagnostic() {
+    const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
+    for source in ["Operation =1\n", "dbMemo \"SQL\" =\"DELETE FROM Local;\"\n"] {
+        let fixture = access::bundle("synthetic2");
+        let bytes = access::fixture("synthetic2")
+            .replace_file(QUERY_PART, source)
+            .build();
+        let mut oracle = open(fixture.dir()).unwrap().oracle;
+        oracle.package.bytes = bytes.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&bytes);
+        write_oracle(fixture.dir(), &oracle);
+        fs::write(fixture.path(), &bytes).unwrap();
+        let engine = oracle
+            .queries
+            .iter()
+            .find(|q| q.connection.is_some())
+            .unwrap();
+
+        let previous = open(fixture.dir()).unwrap();
+        assert_eq!(
+            previous
+                .package
+                .diagnostic_counts_by_code
+                .contains_key(&codes::QUERY_NEEDS_ENGINE),
+            source.starts_with("Operation")
+        );
+        let result = inspect(fixture.dir()).unwrap();
+        assert!(!result.differs);
+        let package = &result.bundle.package;
+        let query = package
+            .inventory
+            .queries
+            .iter()
+            .filter_map(rfm_access::inventory::InventoryEntry::as_read)
+            .find(|q| q.name.as_str() == engine.name)
+            .unwrap();
+        assert_eq!(query.sql_source, SqlSource::Engine);
+        assert_eq!(query.sql.as_deref(), Some(engine.sql.as_str()));
+        assert_eq!(query.first_keyword.as_deref(), Some("SELECT"));
+        assert!(
+            !package
+                .diagnostic_counts_by_code
+                .contains_key(&codes::QUERY_NEEDS_ENGINE)
+        );
+        assert!(
+            package
+                .diagnostics
+                .iter()
+                .all(|diagnostic| diagnostic.code != codes::QUERY_NEEDS_ENGINE)
+        );
+    }
+}
+
+#[test]
+fn synthetic5_fixture_round_trip() {
+    let bundle = verify_exported_rows("synthetic5");
+    let divide = bundle
+        .oracle
+        .queries
+        .iter()
+        .find(|query| query.name == "Divide")
+        .unwrap();
+    assert!(divide.result.is_none());
+    assert!(bundle.oracle.findings.iter().any(|finding| matches!(
+        finding.detail,
+        FindingDetail::QueryNotRun {
+            query,
+            reason: QueryNotRunReason::Failed {
+                failure: ReadFailure::EngineError { error: -2_147_352_558 }
+            }
+        } if query == divide.id
+    )));
 }
 
 #[test]

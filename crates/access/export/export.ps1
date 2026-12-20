@@ -5,8 +5,10 @@ param(
     [string]$Out,
     [ValidateRange(1, 1000000)][int]$MaxRowsPerTable = 100000,
     [ValidatePattern('^DAO\.DBEngine\.[0-9]{1,6}$')][string]$EngineProgId = 'DAO.DBEngine.120',
+    [int]$TimeLimitSeconds = 900,
     [switch]$EngineOnly,
-    [Parameter(DontShow)][switch]$Restarted
+    [Parameter(DontShow)][long]$DeadlineTicks,
+    [Parameter(DontShow)][ValidatePattern('^[0-9a-f]{32}$')][string]$WorkId
 )
 
 $script:ExporterVersion = '1.0.0'
@@ -20,6 +22,28 @@ $script:MaxTables = 32768
 $script:MaxQueries = 32768
 $script:MaxColumns = 255
 $script:MaxNameScalars = 1024
+$script:MaxDatabaseBytes = 2147483648L
+$script:MaxTimeLimitSeconds = 3600
+$script:MaxIndexes = 255
+$script:MaxRelationships = 32768
+$script:MaxDocuments = 32768
+$script:MaxConnectionBytes = 1048576
+$script:MaxParameters = 255
+$script:MaxChildOutputBytes = 65536
+$script:ExportLimits = [ordered]@{
+    MaxDatabaseBytes = $script:MaxDatabaseBytes
+    MaxTimeLimitSeconds = $script:MaxTimeLimitSeconds
+    MaxTables = $script:MaxTables
+    MaxQueries = $script:MaxQueries
+    MaxColumns = $script:MaxColumns
+    MaxIndexes = $script:MaxIndexes
+    MaxRelationships = $script:MaxRelationships
+    MaxDocuments = $script:MaxDocuments
+    MaxConnectionBytes = $script:MaxConnectionBytes
+    MaxParameters = $script:MaxParameters
+    MaxChildOutputBytes = $script:MaxChildOutputBytes
+}
+$script:IsWorker = $DeadlineTicks -ne 0
 $script:Utf8 = [Text.UTF8Encoding]::new($false, $true)
 $script:Invariant = [Globalization.CultureInfo]::InvariantCulture
 $script:Ordinal = [StringComparer]::Ordinal
@@ -104,6 +128,7 @@ function Get-CodeUnitBytes([AllowEmptyString()][string]$Text) {
 }
 
 function Get-ConnectionDigest([string]$Connection) {
+    Assert-ExportLimit (2L * $Connection.Length) 'MaxConnectionBytes' 'Connection text exceeds the byte limit.'
     $sha = [Security.Cryptography.SHA256]::Create()
     try { Get-Hex ($sha.ComputeHash((Get-CodeUnitBytes $Connection))) }
     finally { $sha.Dispose() }
@@ -329,6 +354,7 @@ function Stop-ValueRead([string]$Cause) {
 
 function Get-ReadFailure([Management.Automation.ErrorRecord]$Failure) {
     for ($exception = $Failure.Exception; $null -ne $exception; $exception = $exception.InnerException) {
+        if ($exception.Data.Contains('AccessRefusal')) { throw $Failure }
         if ($exception.Data.Contains('AccessCause')) {
             return @{ cause = $exception.Data['AccessCause']; error = $null }
         }
@@ -341,10 +367,35 @@ function Get-ReadFailure([Management.Automation.ErrorRecord]$Failure) {
     throw $Failure
 }
 
-function Stop-Export([string]$Message) {
+function Stop-Export([string]$Message, [string]$Finding = '', [string]$Limit = '') {
     $failure = [IO.InvalidDataException]::new($Message)
     $failure.Data['AccessRefusal'] = $true
+    $failure.Data['AccessRefusalKind'] = $Finding
+    if ($Limit) { $failure.Data['AccessRefusalLimit'] = $Limit }
     throw $failure
+}
+
+function Stop-ExportLimit([string]$Limit, [string]$Message) {
+    Stop-Export $Message 'collectionTooLarge' $Limit
+}
+
+function Get-TimeLeft([int]$GraceMilliseconds = 0) {
+    $ticks = $script:DeadlineTicks - [Diagnostics.Stopwatch]::GetTimestamp()
+    [int][Math]::Max(0, [Math]::Ceiling(1000.0 * $ticks / [Diagnostics.Stopwatch]::Frequency) + $GraceMilliseconds)
+}
+
+function Assert-ExportTime {
+    if ($script:DeadlineTicks -ne 0 -and (Get-TimeLeft) -eq 0) {
+        Stop-ExportLimit 'MaxTimeLimitSeconds' 'The export exceeded the time limit.'
+    }
+}
+
+function Assert-ExportLimit([long]$Count, [string]$Limit, [string]$Message = 'An engine collection exceeds the item limit.') {
+    $maximum = $script:ExportLimits[$Limit]
+    if ($null -eq $maximum) { throw [InvalidOperationException]::new('Unknown exporter limit.') }
+    if ($Count -gt $maximum) {
+        Stop-ExportLimit $Limit $Message
+    }
 }
 
 function New-Finding([string]$Kind, [Collections.Specialized.OrderedDictionary]$Members) {
@@ -395,9 +446,12 @@ function Read-Name([string]$Name) {
     $Name
 }
 
-function Get-SortedNames($Collection) {
+function Get-SortedNames($Collection, [string]$Limit) {
     $names = [Collections.Generic.List[string]]::new()
-    foreach ($item in $Collection) { $names.Add([string]$item.Name) }
+    foreach ($item in $Collection) {
+        Assert-ExportLimit ($names.Count + 1) $Limit
+        $names.Add([string]$item.Name)
+    }
     $names.Sort($script:Ordinal)
     return ,$names.ToArray()
 }
@@ -405,9 +459,7 @@ function Get-SortedNames($Collection) {
 function Get-TableDescription($Definition) {
     $fields = [Collections.Generic.List[object]]::new()
     foreach ($field in $Definition.Fields) {
-        if ($fields.Count -ge $script:MaxColumns) {
-            Stop-Export 'A table exceeds the column limit.'
-        }
+        Assert-ExportLimit ($fields.Count + 1) 'MaxColumns' 'A table exceeds the column limit.'
         $code = [int]$field.Type
         $type = $script:ValueTypes[$code]
         $precision = $null
@@ -437,8 +489,9 @@ function Get-TableDescription($Definition) {
         })
     }
     $indexes = [Collections.Generic.List[object]]::new()
-    foreach ($name in (Get-SortedNames $Definition.Indexes)) {
+    foreach ($name in (Get-SortedNames $Definition.Indexes 'MaxIndexes')) {
         $index = $Definition.Indexes.Item($name)
+        Assert-ExportLimit $index.Fields.Count 'MaxColumns'
         $indexFields = @(
             foreach ($field in $index.Fields) {
                 [ordered]@{ name = (Read-Name $field.Name); descending = (([int]$field.Attributes -band 1) -ne 0) }
@@ -654,8 +707,7 @@ function Read-Tables($Db, [string]$Folder, $Budget, $Findings, $External, $Locus
     $tables = [Collections.Generic.List[object]]::new()
     $links = [Collections.Generic.List[object]]::new()
     $skipped = 0L
-    $names = Get-SortedNames $Db.TableDefs
-    if ($names.Length -gt $script:MaxTables) { Stop-Export 'The database exceeds the table limit.' }
+    $names = Get-SortedNames $Db.TableDefs 'MaxTables'
     for ($i = 0; $i -lt $names.Length; $i++) {
         $name = $names[$i]
         $Locus.value = 'table entry ' + ($i + 1)
@@ -696,11 +748,15 @@ function Read-Tables($Db, [string]$Folder, $Budget, $Findings, $External, $Locus
 function Read-Relationships($Db, $Locus) {
     $relationships = [Collections.Generic.List[object]]::new()
     $byName = [Collections.Generic.SortedDictionary[string, object]]::new($script:Ordinal)
-    foreach ($relation in $Db.Relations) { $byName.Add([string]$relation.Name, $relation) }
+    foreach ($relation in $Db.Relations) {
+        Assert-ExportLimit ($byName.Count + 1) 'MaxRelationships'
+        $byName.Add([string]$relation.Name, $relation)
+    }
     foreach ($name in $byName.Keys) {
         if (Test-SystemName $name) { continue }
         $Locus.value = 'relationship ' + ($relationships.Count + 1)
         $relation = $byName[$name]
+        Assert-ExportLimit $relation.Fields.Count 'MaxColumns'
         $flags = [int]$relation.Attributes
         $fields = @(
             foreach ($field in $relation.Fields) {
@@ -725,7 +781,7 @@ function Read-Documents($Db, [string]$Container, $Locus) {
         if ((Get-ReadFailure $_).error -eq 3265) { return ,@() }
         throw
     }
-    $names = Get-SortedNames $documents
+    $names = Get-SortedNames $documents 'MaxDocuments'
     for ($i = 0; $i -lt $names.Length; $i++) {
         $Locus.value = "$Container entry " + ($i + 1)
         [void](Read-Name $names[$i])
@@ -749,8 +805,7 @@ function Test-EngineSandbox($Engine, [string]$Work) {
 }
 
 function Read-QueryDescriptions($Db, $External, $Findings, $Locus) {
-    $names = Get-SortedNames $Db.QueryDefs
-    if ($names.Length -gt $script:MaxQueries) { Stop-Export 'The database exceeds the saved query limit.' }
+    $names = Get-SortedNames $Db.QueryDefs 'MaxQueries'
     $sources = [Collections.Generic.HashSet[string]]::new($script:OrdinalIgnoreCase)
     $sources.UnionWith($External)
     $sources.UnionWith($names)
@@ -824,11 +879,11 @@ function Open-IsolatedQueries($Engine, [string]$EngineCopy, [string]$Work) {
     [IO.File]::Copy($EngineCopy, $path)
     $copy = $Engine.OpenDatabase($path, $false, $false)
     try {
-        foreach ($name in (Get-SortedNames $copy.QueryDefs)) {
+        foreach ($name in (Get-SortedNames $copy.QueryDefs 'MaxQueries')) {
             $query = $copy.QueryDefs.Item($name)
             if ([int]$query.Type -eq 112 -or $query.Connect) { $copy.QueryDefs.Delete($name) }
         }
-        foreach ($name in (Get-SortedNames $copy.TableDefs)) {
+        foreach ($name in (Get-SortedNames $copy.TableDefs 'MaxTables')) {
             if ($copy.TableDefs.Item($name).Connect) { $copy.TableDefs.Delete($name) }
         }
     } finally { $copy.Close() }
@@ -861,6 +916,7 @@ function Get-QueryReason($Plan, $External, [bool]$Sandbox) {
 function Read-QueryParameters($Definition, $Query, $Findings) {
     $parameters = [Collections.Generic.List[object]]::new()
     foreach ($parameter in $Definition.Parameters) {
+        Assert-ExportLimit ($parameters.Count + 1) 'MaxParameters' 'A saved query exceeds the parameter limit.'
         $code = [int]$parameter.Type
         $name = Read-Name $parameter.Name
         $type = $script:ValueTypes[$code]
@@ -875,7 +931,7 @@ function Read-QueryParameters($Definition, $Query, $Findings) {
 function Read-ResultColumns($Recordset) {
     $columns = [Collections.Generic.List[object]]::new()
     foreach ($field in $Recordset.Fields) {
-        if ($columns.Count -ge $script:MaxColumns) { Stop-Export 'A query result exceeds the column limit.' }
+        Assert-ExportLimit ($columns.Count + 1) 'MaxColumns' 'A query result exceeds the column limit.'
         $code = [int]$field.Type
         $precision = $null
         $scale = $null
@@ -960,9 +1016,13 @@ function Read-QueryResult($Definition, $Plan, [string]$Folder, [string]$Work, $B
 
 function Write-ExportLog([string]$Path, [string]$Line) {
     [IO.File]::AppendAllText($Path, $Line + "`n", $script:Utf8)
-    [Console]::Error.WriteLine($Line)
+    Write-ExportConsole $Line
 }
 
+function Write-ExportConsole([string]$Line) {
+    $prefix = if ($script:IsWorker) { 'rfm: ' } else { '' }
+    [Console]::Error.WriteLine($prefix + $Line)
+}
 function Read-Queries($Engine, $Descriptions, $External, [bool]$Sandbox, [string]$Folder,
     [string]$Work, [string]$EngineCopy, [string]$Log, $Budget, $Findings, $Locus) {
     $copy = $null
@@ -1066,9 +1126,11 @@ function Assert-UnlockedDatabase([string]$Path) {
 }
 
 function Copy-EngineDatabase([string]$Source, [string]$Destination) {
+    Assert-ExportTime
     Assert-UnlockedDatabase $Source
     $original = [IO.File]::Open($Source, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
+        Assert-ExportLimit $original.Length 'MaxDatabaseBytes' 'The source database exceeds the byte limit.'
         $copy = [IO.File]::Open($Destination, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
         try { $original.CopyTo($copy) } finally { $copy.Dispose() }
         Assert-UnlockedDatabase $Source
@@ -1159,6 +1221,21 @@ function Write-ExportWorkRemovalWarning([string]$Folder, [bool]$CreatedOut) {
     [Console]::Error.WriteLine("Could not remove '$workPath'. Delete $target after the export's processes have stopped.")
 }
 
+function Test-ExportAccessRunning([string]$Work) {
+    $receipt = [IO.FileInfo]::new([IO.Path]::Combine($Work, 'access-process'))
+    if (-not $receipt.Exists) { return $false }
+    if ((Test-ExportPathLink $receipt.FullName $receipt.Attributes) -or $receipt.Length -gt 32) {
+        return $true
+    }
+    if ([IO.File]::ReadAllText($receipt.FullName) -cnotmatch '\A([0-9]{1,10}) ([0-9]{1,19})\z') { return $true }
+    $id = [int]$Matches[1]
+    $started = [long]$Matches[2]
+    try { $process = [Diagnostics.Process]::GetProcessById($id) }
+    catch [ArgumentException] { return $false }
+    try { -not $process.HasExited -and $process.StartTime.ToUniversalTime().Ticks -eq $started }
+    finally { $process.Dispose() }
+}
+
 function Remove-ExportWork([string]$Folder, [string]$WorkId, [bool]$CreatedOut) {
     $workPath = [IO.Path]::Combine($Folder, '.work')
     $work = [IO.DirectoryInfo]::new($workPath)
@@ -1178,6 +1255,10 @@ function Remove-ExportWork([string]$Folder, [string]$WorkId, [bool]$CreatedOut) 
                 return $false
             }
             $owned = $true
+            if (Test-ExportAccessRunning $work.FullName) {
+                [Console]::Error.WriteLine('Access may still be running until the watchdog deadline.')
+                break
+            }
             # Scratch files are flat. Never recurse or read through a link.
             $entries = $work.GetFileSystemInfos()
             foreach ($entry in $entries) {
@@ -1212,9 +1293,13 @@ function Remove-ExportWork([string]$Folder, [string]$WorkId, [bool]$CreatedOut) 
     $false
 }
 
-function Complete-Export([int]$Status, [bool]$Clean) {
+function Complete-Export([int]$Status, [bool]$Clean, [string]$Folder, [bool]$InspectOnly) {
     if ($Status -ne 0) { return $Status }
     if (-not $Clean) { return 1 }
+    if (-not $InspectOnly) {
+        $manifest = [IO.Path]::Combine($Folder, 'oracle', 'oracle.json')
+        [IO.File]::Move("$manifest.pending", $manifest)
+    }
     0
 }
 
@@ -1288,10 +1373,10 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
         forms = $forms; reports = $reports; macros = $macros; modules = $modules
         findings = (Get-OrderedFindings $findings); complete = $false
     }
-    Write-PrivateManifest $work $manifest $budget
-    [IO.File]::Move((Join-Path $work 'engine-oracle.json'), (Join-Path $Folder 'engine-oracle.json'))
-    Write-ExportLog $log ('Engine phase finished: {0} tables; {1} queries; {2} findings. No bundle was published.' -f
+    Write-ExportLog $log ('Engine phase finished: {0} tables; {1} queries; {2} findings.' -f
         $manifest.tables.Length, $manifest.queries.Length, $manifest.findings.Length)
+    @{ folder = $Folder; work = $work; log = $log; database = $engineCopy
+       manifest = $manifest; budget = $budget; findings = $findings }
 }
 
 function Get-WindowsPowerShell([bool]$Want64) {
@@ -1302,10 +1387,82 @@ function Get-WindowsPowerShell([bool]$Want64) {
     Join-Path $env:SystemRoot "$system\WindowsPowerShell\v1.0\powershell.exe"
 }
 
-function Invoke-Exporter($Locus) {
-    if (-not $EngineOnly -or -not $Database -or -not $Out) {
-        Stop-Export 'Specify -Database, -Out and -EngineOnly. This phase does not publish a bundle.'
+function Format-ProcessArguments([string[]]$Arguments) {
+    $quoted = foreach ($argument in $Arguments) {
+        if ($argument.Contains('"')) { Stop-Export 'A process argument is not valid.' }
+        '"' + ($argument -replace '(\\+)$', '$1$1') + '"'
     }
+    $quoted -join ' '
+}
+
+function Invoke-ExportWorker([string]$Shell, [string]$Source, [string]$Folder, $Locus) {
+    Assert-ExportTime
+    $arguments = @('-NoLogo', '-NoProfile', '-NonInteractive', '-File', $PSCommandPath,
+        '-Database', $Source, '-Out', $Folder, '-MaxRowsPerTable', [string]$MaxRowsPerTable,
+        '-EngineProgId', $EngineProgId, '-TimeLimitSeconds', [string]$TimeLimitSeconds,
+        '-DeadlineTicks', [string]$script:DeadlineTicks, '-WorkId', $Locus.workId)
+    if ($EngineOnly) { $arguments += '-EngineOnly' }
+    $info = [Diagnostics.ProcessStartInfo]::new($Shell, (Format-ProcessArguments $arguments))
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $worker = [Diagnostics.Process]::Start($info)
+    $Locus.workerStopped = $false
+    try {
+        $streams = @($worker.StandardOutput.BaseStream, $worker.StandardError.BaseStream)
+        $buffers = @([byte[]]::new(8192), [byte[]]::new(8192))
+        $text = @('', '')
+        $tasks = @($streams[0].ReadAsync($buffers[0], 0, $buffers[0].Length),
+            $streams[1].ReadAsync($buffers[1], 0, $buffers[1].Length))
+        $total = 0
+        while ($null -ne $tasks[0] -or $null -ne $tasks[1]) {
+            $wait = Get-TimeLeft 5000
+            if ($wait -eq 0) { Assert-ExportTime }
+            $pending = @($tasks | Where-Object { $null -ne $_ })
+            [void][Threading.Tasks.Task]::WaitAny($pending, [Math]::Min($wait, 1000))
+            for ($i = 0; $i -lt $streams.Length; $i++) {
+                if ($null -eq $tasks[$i] -or -not $tasks[$i].IsCompleted) { continue }
+                $count = $tasks[$i].GetAwaiter().GetResult()
+                if ($count -eq 0) { $tasks[$i] = $null; continue }
+                $total += $count
+                Assert-ExportLimit $total 'MaxChildOutputBytes' 'Exporter subprocess output exceeds the byte limit.'
+                $text[$i] += [Text.Encoding]::ASCII.GetString($buffers[$i], 0, $count)
+                while (($end = $text[$i].IndexOf("`n")) -ge 0) {
+                    $line = $text[$i].Substring(0, $end).TrimEnd("`r")
+                    if ($line.StartsWith('rfm: ', [StringComparison]::Ordinal)) {
+                        Write-ExportConsole ($line.Substring(5))
+                    }
+                    $text[$i] = $text[$i].Substring($end + 1)
+                }
+                $tasks[$i] = $streams[$i].ReadAsync($buffers[$i], 0, $buffers[$i].Length)
+            }
+        }
+        if (-not $worker.WaitForExit((Get-TimeLeft 5000))) { Assert-ExportTime }
+        $worker.ExitCode
+    } finally {
+        try {
+            if (-not $worker.HasExited) {
+                $worker.Kill()
+                [void]$worker.WaitForExit(2000)
+            }
+        } catch { }
+        finally {
+            try { $Locus.workerStopped = $worker.HasExited } catch { }
+            $worker.Dispose()
+        }
+    }
+}
+
+function Invoke-Exporter($Locus) {
+    if (-not $Database -or -not $Out) {
+        Stop-Export 'Specify -Database and -Out.'
+    }
+    if ($TimeLimitSeconds -lt 1) {
+        Stop-Export 'The requested time limit must be positive.' 'timeLimit'
+    }
+    if ($script:IsWorker -ne [bool]$WorkId) { Stop-Export 'The worker arguments are incomplete.' }
+    Assert-ExportLimit $TimeLimitSeconds 'MaxTimeLimitSeconds' 'The requested time limit exceeds the supported range.'
     $source = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
     $folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
     $extension = [IO.Path]::GetExtension($source)
@@ -1317,34 +1474,52 @@ function Invoke-Exporter($Locus) {
         Stop-Export 'The database must not be a filesystem link.'
     }
     Assert-UnlockedDatabase $source
+    if (-not $script:IsWorker) {
+        $Locus.createdOut = Test-ExportOutputAbsent $folder
+        $script:DeadlineTicks = [Diagnostics.Stopwatch]::GetTimestamp() +
+            [Diagnostics.Stopwatch]::Frequency * $TimeLimitSeconds
+        $clean = $false
+        try {
+            $want64 = [Environment]::Is64BitProcess
+            $shell = Get-WindowsPowerShell $want64
+            $status = if ([IO.File]::Exists($shell)) { Invoke-ExportWorker $shell $source $folder $Locus } else { 3 }
+            if ($status -eq 3 -and [Environment]::Is64BitOperatingSystem) {
+                $shell = Get-WindowsPowerShell (-not $want64)
+                if ([IO.File]::Exists($shell)) { $status = Invoke-ExportWorker $shell $source $folder $Locus }
+            }
+        } finally {
+            if ($Locus.workerStopped) {
+                $clean = Remove-ExportWork $folder $Locus.workId $Locus.createdOut
+            } else {
+                [Console]::Error.WriteLine('The export worker may still be running.')
+                $work = [IO.Path]::Combine($folder, '.work')
+                if ([IO.File]::Exists([IO.Path]::Combine($work, "owner-$($Locus.workId)"))) {
+                    Write-ExportWorkRemovalWarning $folder $Locus.createdOut
+                }
+            }
+        }
+        if ($status -eq 3) {
+            Stop-Export "No supported Access database engine was found (tried $EngineProgId). Install Microsoft Access or the Access Runtime."
+        }
+        return (Complete-Export $status $clean $folder $EngineOnly.IsPresent)
+    }
     $engine = $null
     try {
         try { $engine = New-Object -ComObject $EngineProgId }
-        catch { }
-        $windowsPowerShell = $PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1
-        if (-not $windowsPowerShell -or $null -eq $engine) {
-            $want64 = [Environment]::Is64BitProcess
-            if ($null -eq $engine -and [Environment]::Is64BitOperatingSystem) { $want64 = -not $want64 }
-            if (-not $Restarted -and (-not $windowsPowerShell -or [Environment]::Is64BitOperatingSystem)) {
-                $shell = Get-WindowsPowerShell $want64
-                if ([IO.File]::Exists($shell)) {
-                    if ($null -ne $engine) {
-                        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($engine)
-                        $engine = $null
-                    }
-                    & $shell -NoLogo -NoProfile -NonInteractive -File $PSCommandPath -Database $source -Out $folder `
-                        -MaxRowsPerTable $MaxRowsPerTable -EngineProgId $EngineProgId -EngineOnly -Restarted
-                    return $LASTEXITCODE
-                }
-            }
-            Stop-Export "No supported Access database engine was found (tried New-Object -ComObject $EngineProgId). Install Microsoft Access or the Access Runtime."
-        }
-        $Locus.folder = $folder
-        Invoke-EngineExport $engine $source $folder $Locus
-        return 0
+        catch { return 3 }
+        $state = Invoke-EngineExport $engine $source $folder $Locus
     } finally {
         if ($null -ne $engine) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($engine) }
     }
+    if ($EngineOnly) {
+        Write-PrivateManifest $state.work $state.manifest $state.budget
+        [IO.File]::Move((Join-Path $state.work 'engine-oracle.json'), (Join-Path $folder 'engine-oracle.json'))
+        Write-ExportLog $state.log 'No bundle was published.'
+    } else {
+        . (Join-Path $PSScriptRoot 'package.ps1')
+        Complete-AccessExport $state $Locus
+    }
+    0
 }
 
 function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $Findings) {
@@ -1470,15 +1645,19 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
 
 if ($MyInvocation.InvocationName -ne '.') {
     $ErrorActionPreference = 'Stop'
-    $locus = @{ value = 'input'; log = $null; folder = $null; workId = [Guid]::NewGuid().ToString('N')
-        createdOut = $false; workCreated = $false }
-    try { $status = Invoke-Exporter $locus }
+    $locus = @{ value = 'input'; log = $null; workerStopped = $true; createdOut = $false; workCreated = $false
+        workId = if ($script:IsWorker) { $WorkId } else { [Guid]::NewGuid().ToString('N') } }
+    try { exit (Invoke-Exporter $locus) }
     catch {
-        $message = 'The exporter could not finish the engine phase.'
+        $message = 'The exporter could not finish this phase.'
+        $kind = ''
+        $limit = ''
         $exitCode = 1
         for ($exception = $_.Exception; $null -ne $exception; $exception = $exception.InnerException) {
             if ($exception.Data.Contains('AccessRefusal')) {
                 $message = $exception.Message
+                $kind = [string]$exception.Data['AccessRefusalKind']
+                $limit = [string]$exception.Data['AccessRefusalLimit']
                 $exitCode = 2
                 break
             }
@@ -1488,14 +1667,13 @@ if ($MyInvocation.InvocationName -ne '.') {
                 break
             }
         }
-        $line = Get-ExportRefusalLine "Refused at $($locus.value): $message" $locus
+        $label = if ($limit) { "Refused [$kind limit=$limit]" }
+            elseif ($kind) { "Refused [$kind]" } else { 'Refused' }
+        $line = Get-ExportRefusalLine "$label at $($locus.value): $message" $locus
         if ($null -ne $locus.log) {
             try { Write-ExportLog $locus.log $line }
-            catch { [Console]::Error.WriteLine($line) }
-        } else { [Console]::Error.WriteLine($line) }
-        $status = $exitCode
-    } finally {
-        $clean = if ($locus.folder) { Remove-ExportWork $locus.folder $locus.workId $locus.createdOut } else { $true }
+            catch { Write-ExportConsole $line }
+        } else { Write-ExportConsole $line }
+        exit $exitCode
     }
-    exit (Complete-Export $status $clean)
 }

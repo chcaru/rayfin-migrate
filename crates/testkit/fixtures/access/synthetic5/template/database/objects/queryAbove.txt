@@ -1,0 +1,7 @@
+dbMemo "SQL" ="PARAMETERS Minimum Long;\015\012SELECT Id\015\012FROM Edge\015\012WHERE Id > [Mi"
+    "nimum];\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

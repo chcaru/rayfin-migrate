@@ -1,9 +1,9 @@
 # Microsoft Access databases as a source
 
 **Status: in progress.** Nothing is migrated yet. What exists: `rayfin-migrate access inventory`
-reads the typed inventory from a database saved as a template (`.accdt`) and reports coverage and
-diagnostics. This document says what reading and migrating an Access database takes and what
-the result would be, slice by slice. A statement marked "checked" or
+reads a database saved as a template (`.accdt`) or the exporter's bundle folder and reports its
+inventory, coverage and diagnostics. This document says what reading and migrating an Access
+database takes and what the result would be, slice by slice. A statement marked "checked" or
 "measured" was tried by hand or with a prototype: with Access 16.0 (build 20729) and its engine
 on synthetic databases made for the purpose, on the first sample in counts only, or against a
 SQL database in a Fabric workspace, as each says. A statement about Access that was not tried
@@ -157,6 +157,8 @@ What it leaves out or changes, each of which the front end reports by name:
 4. An index's setting to ignore nulls is not stated.
 5. An AutoNumber field and a Yes/No field are stated as not nullable where the engine's own
    "required" flag is off. The data is the same; the two descriptions differ.
+   Access treats both kinds as never empty even when the engine's `Required` is false.
+   For Long Text, Hyperlink, OLE Object and GUID, the package and engine write the size differently.
 6. Two properties are written as they are and can hold a secret or name a person: a
    pass-through query's connection string, and a linked table's data source, which is a
    connection string or the full path of another file. Neither structured connection leaves
@@ -249,7 +251,8 @@ Rules for driving the engine and Access. Each comes from a failure seen in pract
 - **Bitness.** A machine's Access can be 32-bit where its shell is 64-bit, and the engine loads
   only into a process of its own bitness. The script finds the engine's bitness and starts
   itself again, once, in the host of that bitness that Windows ships. Where there is no such
-  host, or no engine, it refuses by name and prints the command to run. The refusal is tested.
+  host, or no engine, it names the attempted engine and asks you to install Microsoft Access
+  or the Access Runtime. The refusal is tested.
 - Access is asked to save the template from an instance that holds nothing else: every object
   is closed first, unsaved ones without saving. (Checked: an object left open and unsaved is
   what made Access stop on the dialog above.)
@@ -360,8 +363,8 @@ did under the newer shell these measurements were made with.
    tool does not convert, each with its location and what refers to it.
 
 Its diagnostics have a code area of their own, `ACC`, with a band of numbers per subject: the
-file and opening it, coverage, types, queries, keys and relationships, application objects, and
-forms and their assembly.
+file and opening it, coverage, types, queries, keys and relationships, application objects,
+forms and their assembly, and the comparison of a package with the engine's inventory.
 A code, once published, keeps its meaning. A diagnostic is of the tool's shared kind. It names
 the part of the package it concerns and the object: a kind and the object's own name, a field
 under its table. Such a name is one the database's author chose and can be a person's or an
@@ -856,9 +859,14 @@ need the second assembly input
 
 ### Inventory diagnostics
 
-These are the codes reported by `rayfin-migrate access inventory` when reading a template
-package. **The complete output is as sensitive as the database.** Use `--summary` for
-shareable counts and codes; it does not print names, retained values or diagnostic details.
+Run `rayfin-migrate access inventory <PATH>` on a template package or an export bundle folder.
+For a bundle, the reader verifies the exported files, uses the engine's SQL when supplied, and
+reports engine row counts and findings under `oracle`. An unexplained difference between the
+package and engine inventories produces an error and a failing exit status.
+**The complete output is as sensitive as the database.** Use `--summary` for shareable counts
+and codes; it does not print names, retained values or diagnostic details. A bundle summary
+includes `oracle.notExactInDouble`: counts by type of exported table values that would change
+when written through a double.
 In both modes, `counts.notRead` counts the objects listed as not read (refused, missing,
 without matching metadata or owner, or a data macro with another root). Its keys match the
 plural inventory list names (such as `forms`), omitting kinds with no refusals; it is `{}`
@@ -888,6 +896,16 @@ if none.
 | `ACC0505` | warning | A duplicate object of the same kind and name was assigned a suffixed node ID. |
 | `ACC0506` | warning | A retained value may hold a connection or a credential. The message gives a fixed label or property ordinal, not input text. |
 | `ACC0507` | warning | Whether a statement reads an external source was not decided. |
+| `ACC0801` | info | The engine lists a hidden object absent from the package. |
+| `ACC0803` | info | The engine supplies the field's type code. |
+| `ACC0805` | info | The engine lists a relationship index absent from the package. |
+| `ACC0806` | error | The two inventories differ in a way no other code names, for example a macro the engine lists and the package omits. |
+| `ACC0811` | warning | The field has non-finite values. |
+| `ACC0812` | info | The engine rounded dates to milliseconds. |
+| `ACC0813` | warning | Rows not exported: the message gives the reason or says `no finding`. |
+| `ACC0814` | info; warning when no finding explains the omission | Query not run or query result not exported: the message gives the reason or says `no finding`. |
+| `ACC0815` | warning | The engine could not read the object or its rows. |
+| `ACC0816` | info | The exporter predates the reader's known version. |
 
 The first finding of each of `ACC0001`, `ACC0002`, `ACC0005`, `ACC0101`, and `ACC0503`
 in each part is listed outside the caps, regardless of severity. The other findings, including

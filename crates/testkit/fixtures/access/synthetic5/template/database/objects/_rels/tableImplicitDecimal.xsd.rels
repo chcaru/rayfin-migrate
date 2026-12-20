@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="tableImplicitDecimal_Metadata.xml" Type="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata" Target="properties/tableImplicitDecimal_Metadata.xml"/><Relationship Id="tableImplicitDecimal.xml" Type="http://schemas.microsoft.com/office/access/2005/04/template/table-data" Target="sampleData/tableImplicitDecimal.xml"/></Relationships>

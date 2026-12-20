@@ -1,5 +1,5 @@
 dbMemo "SQL" ="SELECT 1 AS One"
-dbMemo "Connect" ="ODBC;DSN=NoSuchSource"
+dbMemo "Connect" ="kind:odbc;digest:aaee6293699ab69e198a32b82cdc9e76785a3eca2d6f1fbe67dcb003f058c267"
 dbBoolean "ReturnsRecords" ="-1"
 dbInteger "ODBCTimeout" ="60"
 Begin

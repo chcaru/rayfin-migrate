@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =-6189232
+Checksum =-599541222
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -16,13 +16,13 @@ Begin Form
     ItemSuffix =18
     Top =600
     Right =10665
-    Bottom =11580
+    Bottom =10875
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0x3c300ab6d3a4e640
+        0x57e309abfea4e640
     End
     GUID = Begin
-        0x0e6ac4e95ee1a04fb2cf7cf594f394b5
+        0x88e315c3666e42418935d8f89c1a8945
     End
     RecordSource ="Crate"
     Caption ="Crate card"
@@ -221,7 +221,7 @@ Begin Form
             BackColor =15783096
             Name ="FormHeader"
             GUID = Begin
-                0x6003458dd703b14aa8e4214e5b0d7090
+                0x35d74fd9d65e764aa3eb9296725dda70
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1
@@ -238,7 +238,7 @@ Begin Form
                     Name ="lblHeading"
                     Caption ="Crate"
                     GUID = Begin
-                        0xf61d1bbe36a4744ea11238594bfa85bb
+                        0xfb86f3b5ec32e64a8a786e937856f4e8
                     End
                     LayoutCachedLeft =300
                     LayoutCachedTop =100
@@ -251,7 +251,7 @@ Begin Form
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x8e41290706426249be1b5e993aad9e4d
+                0xe0d6f5f366001340a1bc634ffa5cda21
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -271,7 +271,7 @@ Begin Form
                     AfterUpdate ="=Shout()"
                     OnDblClick ="[Event Procedure]"
                     GUID = Begin
-                        0xdab581dd5383904db808a3b8e1bc1113
+                        0x0ce8c699463e7b4d9f562135f0e13156
                     End
 
                     LayoutCachedLeft =1500
@@ -288,7 +288,7 @@ Begin Form
                             Name ="lblLabel"
                             Caption ="Label"
                             GUID = Begin
-                                0x9de0d8ee3e63d24db3c7079bd38749b5
+                                0xd0a590a1e23fb54590b81af2fbc2212e
                             End
                             LayoutCachedLeft =300
                             LayoutCachedTop =300
@@ -307,7 +307,7 @@ Begin Form
                     Name ="chkSealed"
                     ControlSource ="Sealed"
                     GUID = Begin
-                        0xa582f1d5b481de4dbcff5561526f9d60
+                        0xc8d7b739eefd7642aaded4f1cb085b69
                     End
 
                     LayoutCachedLeft =1500
@@ -324,7 +324,7 @@ Begin Form
                             Name ="lblSealed"
                             Caption ="Sealed"
                             GUID = Begin
-                                0x0dc0c6dcfc89bb4abd001e27590f8ae0
+                                0xae8db4e7605d4b4fbfe4d2fae232e104
                             End
                             LayoutCachedLeft =300
                             LayoutCachedTop =700
@@ -344,7 +344,7 @@ Begin Form
                     TabIndex =2
                     ColumnInfo ="\"\";\"\";\"\";\"\";\"4\";\"4\""
                     GUID = Begin
-                        0x08321f4f78c804409bbb99b047cc36d7
+                        0x32ce0f186ed1694d8a358ad6aee28157
                     End
                     Name ="cboJump"
                     RowSourceType ="Table/Query"
@@ -365,7 +365,7 @@ Begin Form
                     Name ="grpKind"
                     ControlSource ="Kind"
                     GUID = Begin
-                        0x9f019b965a96d644931163390b0b4ee0
+                        0xb7f34b03d575b04eaee0c1a9fb68b471
                     End
 
                     LayoutCachedLeft =300
@@ -382,7 +382,7 @@ Begin Form
                             OptionValue =1
                             Name ="optSmall"
                             GUID = Begin
-                                0x30a7aa3c35176d439f8db91b5d23b55f
+                                0xcf8a5f4e4510114c9c83dd904f09baab
                             End
 
                             LayoutCachedLeft =500
@@ -399,7 +399,7 @@ Begin Form
                                     Name ="lblSmall"
                                     Caption ="Small"
                                     GUID = Begin
-                                        0x072b51529e7a0443986f780d9550f8eb
+                                        0x617635bbfc10a8489daf36b5272d5f50
                                     End
                                     LayoutCachedLeft =850
                                     LayoutCachedTop =1900
@@ -417,7 +417,7 @@ Begin Form
                             OptionValue =2
                             Name ="optLarge"
                             GUID = Begin
-                                0x266a2bb2549dd94588c26832e55761e4
+                                0x6c9d14f1e2d68f4abae9c025ece768f9
                             End
 
                             LayoutCachedLeft =1700
@@ -434,7 +434,7 @@ Begin Form
                                     Name ="lblLarge"
                                     Caption ="Large"
                                     GUID = Begin
-                                        0x607c855da63f94469b0634b9b2ef96eb
+                                        0x7071ea5199d76b4a967e8acaa4439d6b
                                     End
                                     LayoutCachedLeft =2050
                                     LayoutCachedTop =1900
@@ -456,7 +456,7 @@ Begin Form
                     Caption ="Beep"
                     OnClick ="[Embedded Macro]"
                     GUID = Begin
-                        0x7c3e73f5866e0442a3636db51c254b92
+                        0x34c58ad7c8e8ba4fbdac847fb2826730
                     End
                     OnClickEmMacro = Begin
                         Version =196611
@@ -485,7 +485,7 @@ Begin Form
                     Name ="cmdBeepTwo"
                     Caption ="Beep twice"
                     GUID = Begin
-                        0x271991ba4c605d4cb64e5e423b1a8d0a
+                        0x3ec7dbf20585384282171f5476a4b2f0
                     End
                     OnClickEmMacro = Begin
                         Version =196611
@@ -518,7 +518,7 @@ Begin Form
                     Caption ="Ring"
                     OnClick ="Ring"
                     GUID = Begin
-                        0x281dffee40a25146869970ac1f7362cc
+                        0x5a5d48f90fed6647940fbc58848ff896
                     End
 
                     LayoutCachedLeft =4800
@@ -539,7 +539,7 @@ Begin Form
                     TabIndex =7
                     Name ="tabMore"
                     GUID = Begin
-                        0x7d5e55f1d3ebe044a988545c5e32a309
+                        0x8d7c5eaff8fae74c9af19638949808d8
                     End
 
                     LayoutCachedLeft =300
@@ -556,7 +556,7 @@ Begin Form
                             Name ="pgParcels"
                             Caption ="Parcels"
                             GUID = Begin
-                                0x2646745e123cc74097cdb02fbb6a16b6
+                                0x2bba2436f041c546b186d2f067ba9d3b
                             End
                             LayoutCachedLeft =375
                             LayoutCachedTop =3285
@@ -578,7 +578,7 @@ Begin Form
                                     LinkChildFields ="CrateId"
                                     LinkMasterFields ="CrateId"
                                     GUID = Begin
-                                        0x79fa3a4fa493404d882a8b901a743617
+                                        0xaceed0789477a24d9ecd8e2c8a202b4d
                                     End
 
                                     LayoutCachedLeft =500
@@ -597,7 +597,7 @@ Begin Form
                             Name ="pgNotes"
                             Caption ="Notes"
                             GUID = Begin
-                                0x4f739c06165b7b49b362c9d84991f415
+                                0xd5c3610157cc78448f51a8aa6a418c0d
                             End
                             LayoutCachedLeft =375
                             LayoutCachedTop =3285
@@ -616,7 +616,7 @@ Begin Form
             Height =360
             Name ="FormFooter"
             GUID = Begin
-                0x41d84df39b7548408936ef47ae094a71
+                0x66a0bbb4572a47449e8f4427ea1e4719
             End
             AutoHeight =1
             AlternateBackThemeColorIndex =1

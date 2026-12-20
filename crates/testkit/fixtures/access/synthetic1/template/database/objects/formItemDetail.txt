@@ -1,7 +1,7 @@
 Version =21
 VersionRequired =20
 PublishOption =1
-Checksum =-653388606
+Checksum =-1618633857
 Begin Form
     DividingLines = NotDefault
     AllowDesignChanges = NotDefault
@@ -16,25 +16,25 @@ Begin Form
     ItemSuffix =4
     DatasheetGridlinesColor =15263976
     RecSrcDt = Begin
-        0x55eae20dd0a4e640
+        0x1f6eafb4faa4e640
     End
     GUID = Begin
-        0x2f8a28e55e58584bbaef40affe424049
+        0x24177d69e02e7e45abe687dd7fffe4e8
     End
     NameMap = Begin
-        0x0acc0e5500000000a36ee76d9484d041a856888a3eb0f5a100000000fafce20d ,
-        0xd0a4e64000000000000000004900740065006d000000000000006a4b7aac3978 ,
-        0xd541be304caa6a9dc9ed07000000a36ee76d9484d041a856888a3eb0f5a15400 ,
-        0x690074006c00650000000000000078bddbd119d2c547a9a5b5939b205e1d0700 ,
-        0x0000a36ee76d9484d041a856888a3eb0f5a15000720069006300650000000000 ,
-        0x00007000dea728e64440b01ca89e1b2f4a7607000000a36ee76d9484d041a856 ,
-        0x888a3eb0f5a1410063007400690076006500000000000000852e53337ab2674c ,
-        0xa7bb0d32d9fa5d7007000000a36ee76d9484d041a856888a3eb0f5a153006800 ,
-        0x65006c006600490064000000000000006c559723ed6ac04798608c1a456522a3 ,
-        0x000000000b1ce30dd0a4e64000000000000000005300680065006c0066000000 ,
-        0x000000001b94925ad4d44c43abe2067d01615409070000006c559723ed6ac047 ,
-        0x98608c1a456522a35300680065006c00660049006400000000000000e88fe485 ,
-        0xa1cd464dbcdae9cbfb33499d070000006c559723ed6ac04798608c1a456522a3 ,
+        0x0acc0e5500000000f82f2d79351e4947901a4906ef4b8400000000001f6eafb4 ,
+        0xfaa4e64000000000000000004900740065006d00000000000000c321e6e56521 ,
+        0x4144884b26411436055c07000000f82f2d79351e4947901a4906ef4b84005400 ,
+        0x690074006c00650000000000000073f078ebc48a88439dcc5865f12a9c210700 ,
+        0x0000f82f2d79351e4947901a4906ef4b84005000720069006300650000000000 ,
+        0x0000ab3809ab5d415140a11f2bbf6328be4007000000f82f2d79351e4947901a ,
+        0x4906ef4b8400410063007400690076006500000000000000061f359a0cbafb49 ,
+        0xa4864720e8cfd4ab07000000f82f2d79351e4947901a4906ef4b840053006800 ,
+        0x65006c00660049006400000000000000bcd72ac140b8d9428377fe5b5366b2f3 ,
+        0x000000001f6eafb4faa4e64000000000000000005300680065006c0066000000 ,
+        0x0000000000028e38661aff44a32d94e400eeafc207000000bcd72ac140b8d942 ,
+        0x8377fe5b5366b2f35300680065006c00660049006400000000000000fb436275 ,
+        0x1eadd149856bc6b4d0943f9207000000bcd72ac140b8d9428377fe5b5366b2f3 ,
         0x4c006100620065006c0000000000000000000000000000000000000000000000 ,
         0x0c000000050000000000000000000000000000000000
     End
@@ -112,7 +112,7 @@ Begin Form
             Height =7560
             Name ="Detail"
             GUID = Begin
-                0x39ae0eeedf0fa448915051859a10c8a3
+                0xbdcb7f8b6900684297d0ea8eafbc6a73
             End
             AutoHeight =1
             AlternateBackColor =15921906
@@ -130,7 +130,7 @@ Begin Form
                     Name ="txtTitle"
                     ControlSource ="Title"
                     GUID = Begin
-                        0xef2cf2cf5d07384e9c82d40048b1d976
+                        0x9080bd5891b00147acca7e9cc1c2494b
                     End
 
                     LayoutCachedLeft =1500
@@ -149,7 +149,7 @@ Begin Form
                     Name ="txtPrice"
                     ControlSource ="Price"
                     GUID = Begin
-                        0xf05d15bc1287ba4f850920a26e3f261d
+                        0x8b9d1bbb7bcfa6499a04ec8b6919a0d1
                     End
 
                     LayoutCachedLeft =1500
@@ -167,7 +167,7 @@ Begin Form
                     Name ="chkActive"
                     ControlSource ="Active"
                     GUID = Begin
-                        0x7e4d8b5ecc2456449efdc2fcac7a9cfa
+                        0x363ddea58b0b654fbc19897ced2d3064
                     End
 
                     LayoutCachedLeft =1500
@@ -186,7 +186,7 @@ Begin Form
                     TabIndex =3
                     ColumnInfo ="\"\";\"\";\"\";\"\";\"4\";\"4\""
                     GUID = Begin
-                        0xca17d95e10cc4a4ba1152fb80fd3ce8b
+                        0xf2ee6b92b3505349850af243b37f27a4
                     End
                     Name ="cboShelf"
                     ControlSource ="ShelfId"

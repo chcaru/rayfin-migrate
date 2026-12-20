@@ -13,10 +13,9 @@ use rfm_access::inventory::{ExternalSource, InventoryEntry, InventoryRead};
 use rfm_access::{Limits, codes, read_inventory};
 use rfm_ir::{DocumentPath, NodeId, Severity, SourceLocation};
 use rfm_testkit::TwbxBuilder;
-use rfm_testkit::access::fixture;
+use rfm_testkit::access::{connection_package, fixture};
 
 const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
-const LINK_PART: &str = "template/database/objects/linkDepot.axl";
 const FORM_PART: &str = "template/database/objects/formCrateCard.txt";
 const FORM_NODE: &str = "form:CrateCard";
 const QUERY_NODE: &str = "query:Remote";
@@ -25,12 +24,12 @@ const QUOTED_TYPE: &str = "The RowSourceTypeInt property was written in quotes."
 const INVALID_TYPE: &str = "The RowSourceTypeInt values are invalid or disagree.";
 const UNDECIDED_TYPE: &str =
     "The row source type text or list does not establish how to read the row source.";
-const QUERY: &str = include_str!(
-    "../../testkit/fixtures/access/synthetic2/template/database/objects/queryRemote.txt"
+const PLANTED_QUERY: &str = concat!(
+    "dbMemo \"SQL\" =\"SELECT 1 AS One\"\n",
+    "dbMemo \"Connect\" =\"ODBC;DSN=Planted;UID=someone;PWD=PLANTED-SECRET-1\"\n",
+    "Begin\nEnd\n",
 );
-const LINK: &str = include_str!(
-    "../../testkit/fixtures/access/synthetic2/template/database/objects/linkDepot.axl"
-);
+const PLANTED_LINK: &str = r"\\host\share\PLANTED-SECRET-2.accdb";
 
 fn read(builder: TwbxBuilder) -> InventoryRead {
     read_inventory(
@@ -41,15 +40,12 @@ fn read(builder: TwbxBuilder) -> InventoryRead {
     .unwrap()
 }
 
-fn planted_query(malformed: bool) -> String {
-    let mut query = QUERY.replace(
-        "ODBC;DSN=NoSuchSource",
-        "ODBC;DSN=Planted;UID=someone;PWD=PLANTED-SECRET-1",
-    );
+fn planted_connections(malformed: bool) -> TwbxBuilder {
+    let mut query = PLANTED_QUERY.to_owned();
     if malformed {
-        query.push_str("\nEnd\n");
+        query.push_str("End\n");
     }
-    query
+    connection_package(&query, PLANTED_LINK)
 }
 
 fn assert_no_secrets(result: &InventoryRead, needles: &[&str]) {
@@ -106,16 +102,25 @@ fn original_connection_text_is_not_in_the_reader_result() {
 }
 
 #[test]
+fn a_rewritten_query_retains_its_redacted_sql_and_escaped_characters() {
+    const REDACTED: &str =
+        "kind:access;digest:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let part = format!(
+        concat!(
+            r#"dbMemo "SQL" ="SELECT \"a\\b\"\015\012FROM Depot IN '{}';\015\012""#,
+            "\nBegin\nEnd\n",
+        ),
+        REDACTED,
+    );
+    let result = read(connection_package(&part, REDACTED));
+    let query = result.inventory.queries[0].as_read().unwrap();
+    let expected = format!("SELECT \"a\\b\"\r\nFROM Depot IN '{REDACTED}';\r\n");
+    assert_eq!(query.sql.as_deref(), Some(expected.as_str()));
+}
+
+#[test]
 fn planted_connection_text_is_reduced_to_presence_flags() {
-    let link = LINK.replace(
-        r"C:\synthetic\linked.accdb",
-        r"\\host\share\PLANTED-SECRET-2.accdb",
-    );
-    let result = read(
-        fixture("synthetic2")
-            .replace_file(QUERY_PART, planted_query(false))
-            .replace_file(LINK_PART, link),
-    );
+    let result = read(planted_connections(false));
     let query = result
         .inventory
         .queries
@@ -146,7 +151,7 @@ fn planted_connection_text_is_reduced_to_presence_flags() {
 
 #[test]
 fn a_malformed_query_does_not_disclose_its_connection_text_in_a_diagnostic() {
-    let result = read(fixture("synthetic2").replace_file(QUERY_PART, planted_query(true)));
+    let result = read(planted_connections(true));
     let diagnostic = result
         .diagnostics
         .iter()

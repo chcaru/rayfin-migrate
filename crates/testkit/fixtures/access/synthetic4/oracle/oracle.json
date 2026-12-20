@@ -1,0 +1,328 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 491520,
+    "sha256": "9c810f2bae6f50ec77fef41b84c0951710c65195178eda0aa6c0581a73bdabe3"
+  },
+  "package": {
+    "bytes": 35547,
+    "sha256": "cd2f78e8e0caef214acfbf6b534367e99395ba70dd796eeeda075376be20a4df"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Crate",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "CrateId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 40,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Kind",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Sealed",
+          "typeCode": 1,
+          "type": "yesNo",
+          "size": 1,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "pk_crate",
+          "fields": [
+            {
+              "name": "CrateId",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 2,
+        "file": "tables/t0001.rows",
+        "sha256": "763ca0b2543b48cc38b991f57771f0b808adf55a53d72442d171d687c93c8dd5",
+        "hashesSha256": "2b8f5b334b073a100c546cd160a5bf0cf4ae11d939e50f948958279bad8b40b4"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "Parcel",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "ParcelId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": true,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "CrateId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Remark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 50,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "CrateParcel",
+          "fields": [
+            {
+              "name": "CrateId",
+              "descending": false
+            }
+          ],
+          "primary": false,
+          "unique": false,
+          "ignoreNulls": false,
+          "required": false,
+          "foreign": true
+        },
+        {
+          "name": "pk_parcel",
+          "fields": [
+            {
+              "name": "ParcelId",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0002.rows",
+        "sha256": "316a6e95ffd2b2ce8a40c3cb864a66f5173660e1184116bd8469d9ea3d7bd09b",
+        "hashesSha256": "dbfbee15a680e26e00773c4fcb4628857681cc9da68b540d48e279b7d5f3d7ad"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [
+    {
+      "name": "CrateParcel",
+      "table": "Crate",
+      "foreignTable": "Parcel",
+      "fields": [
+        {
+          "name": "CrateId",
+          "foreignName": "CrateId"
+        }
+      ],
+      "attributes": 4096,
+      "enforced": true,
+      "cascadeUpdate": false,
+      "cascadeDelete": true
+    }
+  ],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "CrateLabels",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT CrateId, Label\r\nFROM Crate\r\nORDER BY Label;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "CrateId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Label",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0001.rows",
+        "sha256": "f10559b0d4d71b63267cc3e50dfda0f32bb9a037b664e373c3386ad5e67fc9a8"
+      }
+    },
+    {
+      "id": "q0002",
+      "name": "ParcelsPerCrate",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Crate.Label, Count(Parcel.ParcelId) AS Parcels\r\nFROM Crate LEFT JOIN Parcel ON Crate.CrateId = Parcel.CrateId\r\nWHERE (((Crate.Sealed)=True))\r\nGROUP BY Crate.Label\r\nORDER BY Crate.Label;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Label",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "Parcels",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 1,
+        "file": "queries/q0002.rows",
+        "sha256": "b4ce57af033a6ab2cd721a32d628b42bac5767dc92925fb5efe4b527d083a341"
+      }
+    }
+  ],
+  "forms": [
+    "CrateCard",
+    "ParcelList"
+  ],
+  "reports": [
+    "CratesByKind"
+  ],
+  "macros": [
+    "Ring"
+  ],
+  "modules": [
+    "Helpers"
+  ],
+  "findings": [
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.0.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "savedAt",
+      "count": 3
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "printer",
+      "count": 5
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.0.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.0.0",
+      "count": 13
+    }
+  ],
+  "complete": true
+}

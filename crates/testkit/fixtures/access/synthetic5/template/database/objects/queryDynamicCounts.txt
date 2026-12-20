@@ -1,0 +1,7 @@
+dbMemo "SQL" ="TRANSFORM Count(*) AS Copies\015\012SELECT N\015\012FROM Loose\015\012GROUP BY N"
+    "\015\012PIVOT S;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

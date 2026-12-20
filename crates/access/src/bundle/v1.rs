@@ -197,4 +197,72 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn terminal_export_limits_are_a_closed_list() {
+        let expected = [
+            "MaxDatabaseBytes",
+            "MaxTimeLimitSeconds",
+            "MaxTables",
+            "MaxQueries",
+            "MaxColumns",
+            "MaxIndexes",
+            "MaxRelationships",
+            "MaxDocuments",
+            "MaxConnectionBytes",
+            "MaxParameters",
+            "MaxChildOutputBytes",
+        ];
+        let writer = include_str!("../../export/export.ps1");
+        let documented = include_str!("../../export/README.md");
+        let reportable = writer
+            .lines()
+            .skip_while(|line| *line != "$script:ExportLimits = [ordered]@{")
+            .skip(1)
+            .take_while(|line| *line != "}")
+            .map(|line| line.trim().split_once(" = ").unwrap().0);
+        let documented_limits = documented.lines().filter_map(|line| {
+            let (name, _) = line.strip_prefix("| `")?.split_once("` | ")?;
+            name.starts_with("Max").then_some(name)
+        });
+        assert!(reportable.eq(expected));
+        assert!(documented_limits.eq(expected));
+    }
+
+    #[cfg(windows)]
+    fn assert_offline_exporter_test(test: &str) {
+        let system = std::env::var_os("SystemRoot").expect("Windows system root");
+        let shell =
+            std::path::Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let output = std::process::Command::new(shell)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-File"])
+            .arg(test)
+            .output()
+            .expect("launch the offline Windows exporter test");
+        assert!(
+            output.status.success(),
+            "offline exporter test failed: {}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn exporter_rewrites_only_the_selected_save_timestamp() {
+        assert_offline_exporter_test(r"tests\exporter-stamp.ps1");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn exporter_rewrites_only_unambiguous_generated_navigation_names() {
+        assert_offline_exporter_test(r"tests\exporter-navigation.ps1");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn every_named_export_limit_passes_at_the_limit_and_refuses_one_more() {
+        assert_offline_exporter_test(r"tests\exporter-limits.ps1");
+    }
 }

@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT Label FROM Edge UNION ALL SELECT K FROM Pair;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

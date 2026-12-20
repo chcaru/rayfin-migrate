@@ -339,7 +339,6 @@
     "forms": [
       {
         "name": "ItemDetail",
-        "externalSource": "local",
         "recordSource": "Item",
         "caption": "Item detail",
         "hasCode": false,
@@ -397,19 +396,18 @@
             "height": 300
           }
         ],
-        "events": []
+        "events": [],
+        "externalSource": "local"
       }
     ],
     "reports": [
       {
         "name": "ShelfTotals",
-        "externalSource": "local",
         "recordSource": "ItemsPerShelf",
         "hasCode": false,
         "controlDefaults": [
           "TextBox"
         ],
-        "groupLevels": [],
         "sections": [
           {
             "type": "PageHeader",
@@ -446,7 +444,9 @@
             "height": 300
           }
         ],
-        "events": []
+        "events": [],
+        "externalSource": "local",
+        "groupLevels": []
       }
     ],
     "macros": [],
@@ -468,20 +468,20 @@
   "parts": {
     "total": 44,
     "byKind": {
-      "codeReferences": 1,
-      "databaseProperties": 1,
-      "form": 1,
-      "module": 1,
-      "navigationPane": 1,
-      "objectProperties": 11,
-      "packaging": 14,
-      "query": 3,
-      "relationships": 1,
-      "report": 1,
-      "resource": 2,
       "table": 3,
       "tableRows": 3,
-      "template": 1
+      "query": 3,
+      "form": 1,
+      "report": 1,
+      "module": 1,
+      "objectProperties": 11,
+      "relationships": 1,
+      "navigationPane": 1,
+      "databaseProperties": 1,
+      "codeReferences": 1,
+      "template": 1,
+      "resource": 2,
+      "packaging": 14
     }
   },
   "objectsByMetadata": {
@@ -522,7 +522,7 @@
       "anonymousBlocks": 9,
       "binaryBlocks": 24,
       "embeddedBlocks": 0,
-      "hexLines": 387,
+      "hexLines": 386,
       "properties": 250,
       "continuationLines": 3,
       "codeLines": 0

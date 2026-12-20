@@ -4,6 +4,7 @@
 //! |---|---|
 //! | `table` | table name |
 //! | `field` | table name, field name, then one segment per nested sub-field |
+//! | `index` | table name, index name |
 //! | `link` | linked table name |
 //! | `query` | query name |
 //! | `relationship` | relationship name |
@@ -16,6 +17,8 @@ use rfm_ir::NodeKind;
 pub const TABLE: NodeKind = NodeKind::new("table");
 /// A table's field or sub-field.
 pub const FIELD: NodeKind = NodeKind::new("field");
+/// A table's index.
+pub const INDEX: NodeKind = NodeKind::new("index");
 /// A linked table.
 pub const LINK: NodeKind = NodeKind::new("link");
 /// A saved query.

@@ -169,9 +169,10 @@ workbook next. Then read, in order:
 5. [Limits](docs/user/limits.md), [the plan](docs/user/plan.md),
    [reporting a finding](docs/user/reporting.md).
 
-For Access, run `rayfin-migrate access inventory <package.accdt> [--summary]` on a database
-saved as a template. Full JSON includes the objects, stored SQL, coverage and diagnostics.
-Use `--summary` for counts and codes without the file's name, object names or SQL.
+For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
+template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,
+coverage and diagnostics, plus engine counts and findings for a bundle. Use `--summary` for
+counts and codes without the file's name, object names or SQL.
 
 ## Repository layout
 
