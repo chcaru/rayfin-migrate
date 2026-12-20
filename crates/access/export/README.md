@@ -1,0 +1,454 @@
+# Access export bundle, version 1
+
+A bundle contains two accounts of one Access database: a cleaned template that Access
+saved, and the engine's inventory and values. The package is a second witness, not the
+source of the bundle's row values. The reader in `rfm-access` needs neither Access nor its
+database engine.
+
+A bundle contains private database values, including rows and expressions. Its privacy
+promise is narrower: it omits facts about the machine and person that made it, and
+represents structured connections by kind and digest, not by their original strings.
+The inventory of a standalone template keeps its original values and is private too.
+Only the inventory command's `--summary` is intended for sharing counts.
+
+## Files and publication
+
+```text
+package.accdt
+oracle/
+  oracle.json
+  tables/<id>.rows
+  tables/<id>.hashes
+  queries/<id>.rows
+export.log
+```
+
+`package.accdt` is the template including rows. `oracle.json` indexes the package, every
+exported table's two files, and every exported query result. The table and query folders
+exist only if they contain an indexed file. A reader refuses other files and directories,
+including `.work`, links, and junctions. `export.log` is the one exception: the writer
+produces it for a person, without object names, values, host details, or a time of export.
+It is not indexed and the reader never opens it.
+
+The writer requires an absent or empty output folder. Neither the output folder nor
+its `.work` may itself be a link or junction. The writer keeps private copies in
+`<Out>\.work` and removes its work folder before publishing `oracle.json`. If the
+export is ended from outside, or an interrupt leaves Access running, `<Out>\.work`
+can keep up to three database copies. The export advises deleting `<Out>\.work`
+after its processes have stopped only if it created `.work`. It names `<Out>`
+instead only if it also created `<Out>`. If `.work` holds a link or a folder the
+export did not create, cleanup leaves it alone and gives no delete advice.
+Failed cleanup preserves refusal and error exit codes, but an otherwise successful
+run, including engine-only, exits 1 without publishing a complete manifest.
+
+Use an output folder outside any synced location. OneDrive or a similar service
+can upload the private copies in `.work` during the export and keep them in the
+cloud after the exporter removes them from the machine. Use a folder that only
+you can write to. Another program that can write to `<Out>` during the export
+could replace `.work` with a link between the check for links and the deletion
+of its files.
+
+The first time the link check encounters a reparse point, as on a synced folder,
+Windows PowerShell compiles a small helper with the .NET compiler. If policy
+blocks compilation, the exporter refuses with exit 2 and asks for an output
+folder that is not synced.
+
+Write the manifest to a temporary file beside its final name, with `"complete": true` as
+the final member, then rename it into place. A partial manifest, a missing manifest, or a
+manifest not marked complete is never a successful export. Two exports of the same
+database on the same machine must produce identical files.
+
+Text is UTF-8 without a byte order mark, with LF line endings. Paths in the oracle use `/`
+and are relative to `oracle/`. Table ordinals are `t0001`, `t0002`, and so on; query
+ordinals are `q0001`, `q0002`, and so on. The numeric part has at least four digits. Each
+sequence starts at one, ordering names by their UTF-16 code units, not by locale and
+without folding case. A database name is never used in a filesystem path.
+
+For engine-only inspection, use the shipped Windows PowerShell or let the script
+restart there in the engine's bitness:
+
+```powershell
+powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database .\synthetic.accdb -Out .\engine-check -EngineOnly
+```
+
+This mode opens only a private database copy and does not start Access. It leaves
+`<Out>\engine-oracle.json` with `package: null` and `complete: false`. It does
+not write `oracle\oracle.json` and cannot produce a complete bundle. The exporter
+refuses compiled or password-protected databases and databases with a lock file beside them.
+
+### Version 1 limits
+
+| Limit | Maximum | Basis |
+|---|---:|---|
+| Tables including links or saved queries | 32,768 each | Access objects per database |
+| Columns per table or query result | 255 | Access columns per table |
+| Name | 1,024 Unicode scalars | Template inventory's name limit |
+| Rows per table or query result | 1,000,000 | Data gate |
+| Statement or expression | 1 MiB UTF-8 | Version 1 |
+| Encoded cell | 1 MiB | Version 1 |
+| Encoded row | 4 MiB including tabs and LF | Version 1 |
+| Manifest | 32 MiB | Version 1 |
+| Bundle | 512 MiB including manifest and indexed files, not `export.log` | Version 1 |
+
+`-MaxRowsPerTable` defaults to 100,000, because the writer holds one table's rows to
+sort them. A table over that count or a query result over its own row limit is omitted.
+An oversized cell or line likewise omits the entire table's rows and hashes, or the
+entire result; never write a prefix or a substitute. A manifest or bundle over its byte
+limit cannot be published. The reader enforces the same version 1 ceilings; callers
+can lower their verification byte limits without changing the format.
+Do not modify the bundle directory during verification. Its file count is bounded by
+the manifest's index, and the reader checks type and length on the opened file before
+reading its contents.
+The reader streams one encoded and decoded row at a time, with the previous
+table hash for ordering. It checks file digests as it streams. A row visitor's
+results are provisional until the entire bundle passes verification.
+
+Before decoding a typed manifest, the reader limits JSON to depth 16, 262,144 total
+array elements, 1,310,733 container starts and 6 MiB of encoded bytes within one string.
+The memory allowance is at most 384 MiB: four times the sum of the manifest byte length
+and 256 bytes per array element. The manifest types assert the largest element fits
+those 256 bytes; the multiplier covers allocation growth, the input and parser scratch.
+
+## Manifest
+
+The following defines the object shapes and member order. The sample names and numbers are
+invented; the digests show the digest of an empty file. The layout is exactly
+`serde_json::to_string_pretty` plus one final LF: every object member and every array
+element on its own line, two spaces per level, `: ` after a key, and no trailing spaces.
+Empty arrays and objects are `[]` and `{}`. Use `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`
+and lowercase `\u00xx` for the other code units below U+0020. Leave all other characters
+as they are. An unpaired surrogate in an oracle name or expression is a refusal (exit
+code 2): report the kind and ordinal, not the text. The rows format below preserves
+unpaired surrogates.
+
+```json
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "package": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Items",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Number",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": true,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Parent",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ByNumber",
+          "fields": [
+            {
+              "name": "Number",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 0,
+        "file": "tables/t0001.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hashesSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "links": [
+    {
+      "name": "Linked",
+      "kind": "access",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "relationships": [
+    {
+      "name": "ByParent",
+      "table": "Items",
+      "foreignTable": "Items",
+      "fields": [
+        {
+          "name": "Number",
+          "foreignName": "Parent"
+        }
+      ],
+      "attributes": 2,
+      "enforced": false,
+      "cascadeUpdate": false,
+      "cascadeDelete": false
+    }
+  ],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "Numbers",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT [Number] FROM [Items];",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Number",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 0,
+        "file": "queries/q0001.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "hiddenNotRead",
+      "exporter": "1.0.0"
+    }
+  ],
+  "complete": true
+}
+```
+
+All shown members are required. The nullable fields deliberately use JSON `null`; do not
+omit them. JSON numbers are integers, including counts, sizes and engine codes. All
+digests are SHA-256 written in 64 lowercase hex digits. `database` describes the original
+file, which is not included; `package` describes the cleaned archive.
+
+- `tables` lists local user tables. Omit system tables beginning with `MSys` (ASCII
+  case-insensitive), `~`, or `f_` and exactly 32 hexadecimal digits followed by `_`. Fields
+  are in the table's order; indexes by name, their fields in index order. Expressions are
+  the engine's text, or `null` when empty. Precision and scale are non-null only for
+  Decimal. An unknown value `typeCode` has `type: null`. `rows: null` means the table was
+  not exported; a finding gives the reason. A zero-row table has two empty files and a
+  non-null index. If the engine cannot read an object's description, the object is
+  omitted and named in a `readFailed` finding instead of recording an empty description.
+- `complex` is null for value fields. For attachments (code 101) and multi-valued fields
+  (102–109), it is `{ "kind": "attachment" | "multiValue", "parentRows": n, "entries": m }`.
+  The counts are parents with at least one entry and all child entries, respectively.
+  If they cannot be read, both counts are `null`; the table has `rows: null` and a
+  `readFailed` finding in place of a `complexField` finding for that field. These fields
+  have `inRow: false`: their child table is not exported. A calculated value field has
+  `inRow: true` and its `expression` is stated.
+- `links` lists linked tables by name. `kind` is one of `access`, `odbc`, `excel`, `text`,
+  `sharepoint`, `other`. `digest` hashes the connection string's UTF-16 code units, low
+  byte first, without a mark. Never write the connection string or follow the link.
+- `relationships` are in name order, field pairs in relationship order. `enforced` means
+  bit 2 is absent from `attributes`; `cascadeUpdate` and `cascadeDelete` test `0x100` and
+  `0x1000`, respectively.
+- `queries` lists saved queries in name order, excluding names starting with `~`. Kinds
+  are `select`, `union`, `crosstab`, `append`, `update`, `delete`, `makeTable`,
+  `dataDefinition`, `passThrough`, or `null` for an unmapped code. The engine's SQL is
+  included except for external source literals. Replace a quoted source after `IN` or
+  the content of brackets containing a connect string with `kind:<kind>;digest:<digest>`,
+  retaining the enclosing quotes or brackets and leaving the rest unchanged. A
+  `sourceRedacted` finding counts the replacements. A parameter is `{ "name": string,
+  "typeCode": integer, "type": string or null }`, in engine order. An empty array
+  means the query takes no parameters. If its parameters could not be enumerated,
+  `parameters` is null, the query is not run, and there is no result. A pass-through
+  connection is `{ "kind": string, "digest": string }`, as for links; otherwise it is
+  null. A query that runs and exports its result has a non-null `result` even if it
+  returns no rows (`count: 0` and an empty file). The columns are in engine order, with
+  `scale` set only for a Decimal. A query with unsupported result column types has no
+  result file.
+- Read-only, parameterless `select` and `union` queries are eligible for execution, and a
+  crosstab is eligible only when `PIVOT` has a fixed `IN (…)` headings list. Actions,
+  pass-throughs and data-definition statements never run. An absent result has a finding.
+- A table's or query's `hidden` is what Access reports for the object in the copy it
+  opened. If Access cannot state the flag, `hidden` is null; one `hiddenNotRead` finding
+  covers this for the bundle. Forms, reports, macros and modules are arrays of names in
+  UTF-16 order, hidden ones included.
+
+### Findings
+
+Each finding writes `kind`, `exporter` (the same script version as at the top level), then
+the following members in order. Findings are sorted by kind, then by the id or name they
+concern. `table` and `query` are local ids; `field` and `name` are engine names.
+
+| Kind | Remaining members | Exported fixture |
+|---|---|---|
+| `notFinite` | `table`, `field`, `count` | Not yet measured |
+| `finerThanMillisecond` | `table`, `field`, `count` | Not yet measured |
+| `tableTooLarge` | `table`, `count`, `limit` | Not yet measured |
+| `noCanonicalForm` | `table`, `field`, `typeCode` | Not yet measured |
+| `complexField` | `table`, `field`, `complexKind`, `parentRows`, `entries` | Not yet measured |
+| `startsWith` | `macro`, `form` (booleans) | Not yet measured |
+| `unknownType` | `table` or `query`, `field`, `typeCode` | Not yet measured |
+| `unknownQueryKind` | `query`, `typeCode` | Not yet measured |
+| `link` | `name`, `linkKind` | Not yet measured |
+| `queryNotRun` | `query`, `reason`, then `cause`, `error` only when `reason` is `failed` | Not yet measured |
+| `readFailed` | `table`, `cause`, `error` for unreadable rows or complex counts; `name`, `objectKind`, `cause`, `error` for an unreadable description | Not yet measured |
+| `resultTooLarge` | `query`, `count` (null if the exact count is unknown), `limit` | Not yet measured |
+| `valueTooLarge` | `table` or `query`, `column` (one-based schema ordinal), `count`, `bytes`, `limit` | Not yet measured |
+| `rowTooLarge` | `table` or `query`, `count`, `bytes`, `limit` | Not yet measured |
+| `sourceRedacted` | `query`, `count` | Not yet measured |
+| `hiddenNotRead` | none | Not yet measured |
+| `systemObjectsSkipped` | `count` | Not yet measured |
+| `openedAtStart` | `forms`, `reports` (counts) | Not yet measured |
+| `packageCleaned` | `what`, `count` | Not yet measured |
+
+| Closed member | Values | Exported fixture |
+|---|---|---|
+| `complexField.complexKind` | `attachment`, `multiValue` | Not yet measured |
+| `link.linkKind` | `access`, `odbc`, `excel`, `text`, `sharepoint`, `other` | Not yet measured |
+| `queryNotRun.reason` | `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSource`, `engineNotSandboxed`, `failed` | Not yet measured |
+| `readFailed.objectKind` | `table`, `query` | Not yet measured |
+| `packageCleaned.what` | `savedAt`, `printer`, `dataSource`, `connection` | Not yet measured |
+
+The `failed` reason covers both execution and parameter enumeration errors and does
+not also produce `readFailed`. Both failure findings require `cause` and `error`;
+the reader refuses a missing or mismatched member.
+
+| `cause` | Meaning | Required `error` value | Exported fixture |
+|---|---|---|---|
+| `engineError` | The engine or automation layer reported an error. | The error number reported: a DAO error number, or, for an error the automation layer raises, its HRESULT as a signed 32-bit integer (negative). | Not yet measured |
+| `emptyHandOver` | The engine supplied no value, not even `DBNull`. | `null` | Not yet measured; the affected table is excluded before row export |
+| `nullCountDisagrees` | The received null count differs from the engine's count. | `null` | Not yet measured |
+
+An engine error's text is never written. For a `valueTooLarge` or `rowTooLarge`
+finding, `count` is the number of affected rows and `bytes` is the largest size
+found.
+`unknownKind` also produces `unknownQueryKind`.
+
+### Query execution limit
+
+The engine must first demonstrate its expression sandbox: a scratch database's query
+calling `CurDir()` must fail with engine error 3085. If not, do not run the database's
+queries. Refuse statements referencing external sources through `IN`, a linked table, a
+pass-through query, or a saved query that does any of those things. Run eligible queries
+on a separate private copy with linked tables and pass-through queries removed. Count
+the queries to run and the refusals by reason before execution. These rules keep an
+ordinary database's queries inside the database; they are not a defence against a
+database made to attack the machine that exports it; export a database you own or
+trust.
+
+## Rows and hashes
+
+A canonical row is the concatenation of its cells in field order, skipping fields with
+`inRow: false`. A result row uses column order. Each cell has the following binary form:
+
+1. Null: byte `00` only.
+2. Binary: byte `01`, an unsigned 8-byte big-endian byte length, then that many bytes.
+3. Text (including canonical numeric or date text): byte `02`, an unsigned 8-byte
+   big-endian **byte** length, then the original UTF-16 code units, low byte first.
+
+Do not pass the UTF-16 units through a Unicode encoder; an unpaired surrogate must remain
+the same two bytes. Compute the row SHA-256 directly from engine values, before writing
+the rows files.
+
+Every file line ends in LF. Separate the cells on the line with literal tabs. The entire
+cell `\N` is null. A binary cell is nonempty lowercase hexadecimal; the column type
+distinguishes it from text. In a text cell write `\\` for `\`, `\t` for tab, `\n` for LF
+and `\r` for CR. Escape the other controls below U+0020, U+007F, and unpaired surrogates
+as `\uXXXX` with uppercase digits. Leave surrogate pairs as the characters they are.
+Escape U+FEFF as `\uFEFF` only if it would otherwise be the first code unit of the file.
+An empty cell is empty text, not null. A row with no value fields is just LF, and a file
+with no rows is empty.
+
+Sort table rows by lowercase hexadecimal hash; keep duplicate rows. Write the hashes in
+the same order, one lowercase digest and LF per row. Write query results in engine order
+with no separate hashes file. The file digest covers exactly the stored bytes; the row
+hash covers the canonical binary form, not the escaped line.
+
+| Engine code | `type` | Canonical value |
+|---|---|---|
+| 1 | `yesNo` | `1` or `0`, never null |
+| 2 | `byte` | Unsigned decimal digits |
+| 3 | `integer` | Signed 16-bit decimal integer |
+| 4 | `longInteger` | Signed 32-bit decimal integer |
+| 16 | `largeNumber` | Signed 64-bit decimal integer |
+| 5 | `currency` | Exactly four decimal places |
+| 20 | `decimal` | Exactly the field's scale, no point for scale zero |
+| 6 | `single` | Eight uppercase hex digits of the IEEE 754 bits |
+| 7 | `double` | Sixteen uppercase hex digits of the IEEE 754 bits |
+| 8 | `dateTime` | `yyyy-MM-ddTHH:mm:ss.fff`; rounded on hand-over |
+| 10 | `text` | Text as held |
+| 12 | `longText` | Text as held, including hyperlinks |
+| 15 | `guid` | 36 lowercase characters with hyphens, no braces |
+| 9 | `binary` | Bytes; an empty engine value is null |
+| 11 | `oleObject` | Bytes; an empty engine value is null |
+| 17 | `varBinary` | Bytes; an empty engine value is null |
+
+Other value types have no version 1 canonical form. Integer and decimal forms are
+locale-independent, with `-` for a negative value. Floating point bits preserve negative
+zero, NaN and infinities. `notFinite` reports their non-finite count; the values are
+still written. `finerThanMillisecond` counts source date values that lose precision in the
+engine's hand-over.
+
+## Clean package and reader
+
+Access saves the template with rows from a second private copy, never the copy the engine
+read. The exporter fixes each rows part's `generated` time to `2000-01-01T00:00:00`,
+zeroes the printer blocks (`PrtMip`, `PrtDevMode`, `PrtDevModeW`, `PrtDevNames`,
+`PrtDevNamesW`) without changing payload lengths, and replaces linked `DataSourceName`
+and query `Connect` values with `kind:<kind>;digest:<digest>`. Redact outside sources in
+a package query's SQL the same way as in the oracle's SQL. Rewrite the ZIP with names
+in byte order, fixed entry times and no extra field. The oracle's package digest is over
+this rewritten ZIP.
+
+Before using any payload, `rfm_access::bundle::open` checks for the final complete
+manifest and a known format and version. It refuses noncanonical bytes or name order,
+unresolved object and field references, and results for ineligible queries. Unknown
+members and file references outside the ordinal scheme are refused. Then it verifies
+the package's bytes and SHA-256, reads the
+template, and checks all indexed row and hash files. A text file starting with the
+UTF-8 mark is refused. It checks row counts and table hash order, verifies each decoded
+cell against its column's canonical value form, and rebuilds each row hash for comparison.
+It identifies a malformed cell by the table or query id, one-based line and one-based
+column, without quoting the value. The same bytes checked for the digest are used for
+parsing. The reader has explicit limits on byte lengths, rows, cells and archive parts.

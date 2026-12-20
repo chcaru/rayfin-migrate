@@ -58,6 +58,58 @@ fn word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+pub(crate) fn fixed_crosstab_headings(budget: &Budget, mut text: &str) -> Result<bool, Spent> {
+    #[derive(Clone, Copy)]
+    enum Heading {
+        Search,
+        Value,
+        Separator,
+        Close,
+        End,
+    }
+    budget.work(text.len())?;
+    let mut state = Heading::Search;
+    let mut depth = 0_i32;
+    let mut pivot = false;
+    let mut after_in = false;
+    loop {
+        budget.step(1)?;
+        let (current, tail) = match token(budget, text) {
+            Ok(Some(pair)) => pair,
+            Ok(None) => return Ok(matches!(state, Heading::Close | Heading::End)),
+            Err(TokenError::Unclosed) => return Ok(false),
+            Err(TokenError::Budget(spent)) => return Err(spent),
+        };
+        state = match (state, &current) {
+            (Heading::Search, Token::Word(word))
+                if depth == 0 && word.eq_ignore_ascii_case("PIVOT") =>
+            {
+                pivot = true;
+                Heading::Search
+            }
+            (Heading::Search, Token::Punctuation('(')) if depth == 0 && pivot && after_in => {
+                Heading::Value
+            }
+            (Heading::Search, _) => Heading::Search,
+            (
+                Heading::Value,
+                Token::Word(_) | Token::Number | Token::Literal | Token::Bracketed(_),
+            ) => Heading::Separator,
+            (Heading::Separator, Token::Punctuation(',')) => Heading::Value,
+            (Heading::Separator, Token::Punctuation(')')) => Heading::Close,
+            (Heading::Close, Token::Punctuation(';')) => Heading::End,
+            _ => return Ok(false),
+        };
+        match current {
+            Token::Punctuation('(') => depth += 1,
+            Token::Punctuation(')') => depth -= 1,
+            _ => {}
+        }
+        after_in = matches!(current, Token::Word(word) if word.eq_ignore_ascii_case("IN"));
+        text = tail;
+    }
+}
+
 const MAX_PARENTHESES: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

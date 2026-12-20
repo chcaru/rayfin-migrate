@@ -39,6 +39,7 @@ mod values;
 mod working;
 mod xml;
 
+pub mod bundle;
 pub mod codes;
 pub mod coverage;
 pub mod inventory;

@@ -414,3 +414,26 @@ fn undecided_is_only_constructed_at_the_diagnostic_boundary() {
         );
     });
 }
+
+#[test]
+fn inventory_sources_do_not_name_the_bundle() {
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let module = src.join("bundle.rs");
+    let submodules = src.join("bundle");
+    let lib = src.join("lib.rs");
+    visit_sources(&src, |path, source| {
+        if path == module || path.parent() == Some(submodules.as_path()) {
+            return;
+        }
+        let source: String = source
+            .lines()
+            .filter(|line| path != lib || line.trim() != "pub mod bundle;")
+            .flat_map(str::split_whitespace)
+            .collect();
+        assert!(
+            !source.contains("bundle::") && !source.contains("crate::bundle"),
+            "{} depends on the separate bundle representation",
+            path.display()
+        );
+    });
+}

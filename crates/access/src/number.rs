@@ -4,8 +4,11 @@ mod sealed {
     /// Private supertrait restricting `Integer` to the types listed here.
     pub trait Sealed {}
 
+    impl Sealed for i16 {}
+    impl Sealed for i32 {}
     impl Sealed for i64 {}
     impl Sealed for u8 {}
+    impl Sealed for u32 {}
     impl Sealed for u64 {}
     impl Sealed for usize {}
 }
@@ -13,8 +16,11 @@ mod sealed {
 /// The integer field types that the reader can parse from document text.
 pub(crate) trait Integer: FromStr + sealed::Sealed {}
 
+impl Integer for i16 {}
+impl Integer for i32 {}
 impl Integer for i64 {}
 impl Integer for u8 {}
+impl Integer for u32 {}
 impl Integer for u64 {}
 impl Integer for usize {}
 
