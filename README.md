@@ -63,10 +63,11 @@ are for Tableau workbooks.
 
 ## How this project is built
 
-This project is built largely by AI coding agents, directed and reviewed by its maintainer. The
-agents write the tool; the conversion itself uses no language model, as above. Every change is
-held to the gates that compare a migrated app with its source ([docs/validation.md](docs/validation.md)),
-and the census and the samples are rerun on it before it merges; what each merge moved is in
+This project is built largely by AI coding agents, directed by its maintainer; an agent that did
+not write a change reads it before it lands. The agents write the tool; the conversion itself uses
+no language model, as above. Every change to code is rerun on the census before it merges, and a
+change that can move a Tableau result is also held to the gates that compare a migrated app with
+its source ([docs/validation.md](docs/validation.md)) on the samples; what each merge moved is in
 [CHANGELOG.md](CHANGELOG.md). Contributions made with agents are welcome: the bar is evidence,
 not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 

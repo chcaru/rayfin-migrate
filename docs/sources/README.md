@@ -380,8 +380,10 @@ digest in a snapshot differed on Linux. Every check had passed on Windows.
 - **Land in slices of one finding a commit**, each with a test that fails without it. A reader of
   the range can then judge each alone, and a fix can be reverted alone.
 - **Expect readings until one finds nothing new in the reader's own code.** The Access inventory
-  had four line-by-line readings and two confirmations of the fixes; each reading found faults
-  the one before had not. Fix the kind a finding belongs to, not the input named.
+  had four readings by two agents, neither of them its writer, and two confirmations of the fixes;
+  each of the second to fourth readings found faults the earlier ones had missed. The third and
+  fourth were led by stated questions and record what they did not read. Fix the kind a finding
+  belongs to, not the input named.
 - **Give the reader of the range two questions, and a list of where to look.** What the reader
   produces on the fixtures answers neither; a test does.
   - **Which loop, depth or index does the input set?** Wherever the file decides how many times

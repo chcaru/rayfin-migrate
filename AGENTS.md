@@ -264,7 +264,8 @@ else in the tree names a sample, and nothing anywhere states a name or a value f
   through a pull request. Anyone but the maintainer opens it from a fork, or, as a collaborator
   with write access, from a branch under `contrib/` in the repository (`contrib/<topic>`). `main`
   and every other branch are the maintainer's.
-- The maintainer lands the reviewed commit. No one else writes to `main`.
+- The maintainer lands a pull request's own commit after an agent that did not write it has read
+  it. No one else writes to `main`.
 - An agent commits only where the person directing it says to, never pushes to `main` and never
   rewrites published history.
 - Stay within the area you were given.

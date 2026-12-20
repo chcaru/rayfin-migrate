@@ -103,12 +103,15 @@ Two kinds of change show more:
 
 ## Working with AI agents
 
-This project is built largely by AI coding agents, directed and reviewed by its maintainer; the
-commits say so in their `Co-authored-by` trailer. Contributions made with agents are welcome and
+This project is built largely by AI coding agents, directed by its maintainer; the commits say so
+in their `Co-authored-by` trailer. Before a change lands, an agent that did not write it reads it
+for the maintainer, and what it finds is fixed or answered first. A change can land without a
+person reading it: the Authorship section of each of the maintainer's pull requests says what a
+person checked, and says "nothing" when nobody did. Contributions made with agents are welcome and
 encouraged. [AGENTS.md](AGENTS.md) is written to be given to an agent as its rules. The bar is the
-same for everyone, and it is evidence, not authorship. Say in the pull request whether and how an
-agent was used, and what a person checked, and keep the `Co-authored-by` trailer where your tool
-writes one.
+same for everyone, and it is evidence, not authorship. In your pull request's Authorship section,
+say whether and how an agent was used and what a person checked, and keep the `Co-authored-by`
+trailer where your tool writes one.
 
 ## What happens to a pull request
 
@@ -133,14 +136,16 @@ writes one.
   engine where one was used.
 - **Results.** A pull request that changes results without the evidence above is closed with a
   pointer to this section, however well it reads.
-- **Before it lands**, the maintainer reruns the gates on the merged tree, a census of 300 public
-  workbooks before and after, the 8 samples end to end and, where the change touches them, public
-  workbooks against Tableau.
+- **Before it lands**, both workflows above pass on the commit that lands. A change to code is
+  also run on a census of 300 public workbooks before and after, alone or with the pull requests
+  that land with it. A change that can move a Tableau result is also run on the 8 samples end to
+  end and, where it touches them, on public workbooks against Tableau.
 - **Landing.** A pull request comes from a fork. A collaborator with write access works instead
   on a branch under `contrib/` in the repository (`contrib/<topic>`) and opens the pull request
-  from it; `main` and every other branch are the maintainer's. In both cases the maintainer
-  reviews and lands the pull request's own commit, and nobody else writes to `main`. Add an entry
-  to [CHANGELOG.md](CHANGELOG.md) when a result can change for someone who reruns a workbook.
+  from it; `main` and every other branch are the maintainer's. In both cases the change is read
+  first ([Working with AI agents](#working-with-ai-agents)), the maintainer lands the pull
+  request's own commit, and nobody else writes to `main`. Add an entry to
+  [CHANGELOG.md](CHANGELOG.md) when a result can change for someone who reruns a workbook.
 - **Credit.** Each merge's results are recorded in `CHANGELOG.md`, and a contributor's work is
   credited there by GitHub handle; the backlog item it closes is marked done with a link to the
   pull request.
