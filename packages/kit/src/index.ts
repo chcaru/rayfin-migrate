@@ -1,5 +1,7 @@
 export { VegaChart, type VegaChartProps } from './VegaChart.js';
 export { Dashboard, Zone, useZoneId, useZoneSize, type DashboardProps, type Edges, type ZoneProps, type ZoneRect } from './layout.js';
+export { ExactNumber } from './exact.js';
+export { accessFormat, type RegionalSettings } from './accessFormat.js';
 export {
   MEASURE_NAMES,
   MEASURE_VALUES,

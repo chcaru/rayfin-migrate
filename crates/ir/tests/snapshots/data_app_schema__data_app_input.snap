@@ -1,0 +1,3594 @@
+---
+source: crates/ir/tests/data_app_schema.rs
+expression: "json_schema::<DataAppInput>()"
+---
+{
+  "$defs": {
+    "AccessType": {
+      "description": "A field's type, as `access.md`'s table of types names it.",
+      "oneOf": [
+        {
+          "description": "Yes/No.",
+          "properties": {
+            "kind": {
+              "const": "yesNo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Byte.",
+          "properties": {
+            "kind": {
+              "const": "byte",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Integer.",
+          "properties": {
+            "kind": {
+              "const": "integer",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Long Integer.",
+          "properties": {
+            "kind": {
+              "const": "longInteger",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "AutoNumber.",
+          "properties": {
+            "kind": {
+              "const": "autoNumber",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Replication ID.",
+          "properties": {
+            "kind": {
+              "const": "replicationId",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Large Number.",
+          "properties": {
+            "kind": {
+              "const": "largeNumber",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Single.",
+          "properties": {
+            "kind": {
+              "const": "single",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Double.",
+          "properties": {
+            "kind": {
+              "const": "double",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Currency.",
+          "properties": {
+            "kind": {
+              "const": "currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Decimal.",
+          "properties": {
+            "kind": {
+              "const": "decimal",
+              "type": "string"
+            },
+            "precision": {
+              "description": "Precision.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scale": {
+              "description": "Scale.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "precision",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Date/Time.",
+          "properties": {
+            "kind": {
+              "const": "dateTime",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Date/Time Extended.",
+          "properties": {
+            "kind": {
+              "const": "dateTimeExtended",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Short Text.",
+          "properties": {
+            "kind": {
+              "const": "shortText",
+              "type": "string"
+            },
+            "size": {
+              "description": "Size.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "size"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Long Text.",
+          "properties": {
+            "kind": {
+              "const": "longText",
+              "type": "string"
+            },
+            "rich": {
+              "description": "Rich text.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Hyperlink.",
+          "properties": {
+            "kind": {
+              "const": "hyperlink",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "OLE Object.",
+          "properties": {
+            "kind": {
+              "const": "oleObject",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Attachment.",
+          "properties": {
+            "kind": {
+              "const": "attachment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Multi-valued.",
+          "properties": {
+            "kind": {
+              "const": "multiValued",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Calculated.",
+          "properties": {
+            "kind": {
+              "const": "calculated",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AccessType",
+              "description": "Result type."
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AggregateFunction": {
+      "description": "Aggregate function.",
+      "oneOf": [
+        {
+          "const": "sum",
+          "description": "Sum.",
+          "type": "string"
+        },
+        {
+          "const": "count",
+          "description": "Count.",
+          "type": "string"
+        }
+      ]
+    },
+    "Anchor": {
+      "description": "Control anchor.",
+      "properties": {
+        "horizontal": {
+          "$ref": "#/$defs/HorizontalAnchor",
+          "description": "Horizontal anchor."
+        },
+        "vertical": {
+          "$ref": "#/$defs/VerticalAnchor",
+          "description": "Vertical anchor."
+        }
+      },
+      "required": [
+        "horizontal",
+        "vertical"
+      ],
+      "type": "object"
+    },
+    "AppAsset": {
+      "description": "A packaged image (`src/assets/<file>`), imported by the dashboards that show it.",
+      "properties": {
+        "base64": {
+          "description": "Content, base64.",
+          "type": "string"
+        },
+        "file": {
+          "description": "File name in the app.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The identifier its URL is imported as (camelCase).",
+          "type": "string"
+        },
+        "source": {
+          "description": "The entry in the workbook package.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "name",
+        "source",
+        "base64"
+      ],
+      "type": "object"
+    },
+    "AppIdentity": {
+      "description": "Who the app is: names used in its package, its Rayfin project and its environment.",
+      "properties": {
+        "connector": {
+          "description": "Name of the semantic model connector in `rayfin.yml` (lowercase letters and digits).",
+          "type": "string"
+        },
+        "envPrefix": {
+          "description": "Prefix of the environment variables that name the model (`<prefix>_MODEL_WORKSPACE_ID`,\n`<prefix>_MODEL_ID`).",
+          "type": "string"
+        },
+        "package": {
+          "description": "npm package and Rayfin project name (lowercase, `-` separated). The frontend package is\n`@<package>/frontend`.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Human-readable title: the workbook's file name without its extension.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "package",
+        "connector",
+        "envPrefix"
+      ],
+      "type": "object"
+    },
+    "BinaryOp": {
+      "description": "Binary operator.",
+      "oneOf": [
+        {
+          "const": "concat",
+          "description": "Concatenate.",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "Add.",
+          "type": "string"
+        },
+        {
+          "const": "subtract",
+          "description": "Subtract.",
+          "type": "string"
+        },
+        {
+          "const": "multiply",
+          "description": "Multiply.",
+          "type": "string"
+        },
+        {
+          "const": "divide",
+          "description": "Divide.",
+          "type": "string"
+        },
+        {
+          "const": "equal",
+          "description": "Equal.",
+          "type": "string"
+        },
+        {
+          "const": "notEqual",
+          "description": "Not equal.",
+          "type": "string"
+        },
+        {
+          "const": "less",
+          "description": "Less than.",
+          "type": "string"
+        },
+        {
+          "const": "lessOrEqual",
+          "description": "Less than or equal.",
+          "type": "string"
+        },
+        {
+          "const": "greater",
+          "description": "Greater than.",
+          "type": "string"
+        },
+        {
+          "const": "greaterOrEqual",
+          "description": "Greater than or equal.",
+          "type": "string"
+        }
+      ]
+    },
+    "Binding": {
+      "description": "Control binding.",
+      "oneOf": [
+        {
+          "description": "Bound field.",
+          "properties": {
+            "kind": {
+              "const": "field",
+              "type": "string"
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Unbound.",
+          "properties": {
+            "kind": {
+              "const": "unbound",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Expression binding.",
+          "properties": {
+            "expr": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FormExpr"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "None: outside the subset, a Value slot (ACC0602)."
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            },
+            "text": {
+              "description": "Expression text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "BorderStyle": {
+      "description": "Border style. The page converts Access's codes.",
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Border colour."
+        },
+        "style": {
+          "description": "Access's style code.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "Access's width code.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "style",
+        "width"
+      ],
+      "type": "object"
+    },
+    "Color": {
+      "description": "Colour.",
+      "oneOf": [
+        {
+          "description": "RGB colour.",
+          "properties": {
+            "hex": {
+              "description": "`#rrggbb`, lower case.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "rgb",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "hex"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "System colour.",
+          "properties": {
+            "index": {
+              "description": "The stored value less `0x80000000`.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "system",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Theme colour, with no stored colour (ACC0607).",
+          "properties": {
+            "index": {
+              "description": "Theme index.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "theme",
+              "type": "string"
+            },
+            "shade": {
+              "description": "Shade as written.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tint": {
+              "description": "Tint as written.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "index"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Control": {
+      "description": "Form control.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Anchor",
+          "description": "Anchor."
+        },
+        "domId": {
+          "description": "DOM id.",
+          "type": "string"
+        },
+        "enabled": {
+          "description": "Enabled.",
+          "type": "boolean"
+        },
+        "index": {
+          "description": "The position in the form's text.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/ControlKind",
+          "description": "Control kind."
+        },
+        "locked": {
+          "description": "Locked.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Control name.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "A label's control, an option's group, or a page's tab.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/TwipsRect",
+          "description": "Rectangle in twips."
+        },
+        "section": {
+          "$ref": "#/$defs/SectionKind",
+          "description": "Section kind."
+        },
+        "source": {
+          "$ref": "#/$defs/NodeId",
+          "description": "`control:<form>/<control>`."
+        },
+        "style": {
+          "$ref": "#/$defs/ControlStyle",
+          "description": "Control style."
+        },
+        "tab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TabStop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: not a tab stop."
+        },
+        "tip": {
+          "description": "Tip.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "visible": {
+          "description": "Visible.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index",
+        "name",
+        "domId",
+        "source",
+        "section",
+        "rect",
+        "anchor",
+        "visible",
+        "enabled",
+        "style",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ControlKind": {
+      "description": "Control kind.",
+      "oneOf": [
+        {
+          "description": "Label.",
+          "properties": {
+            "caption": {
+              "description": "Caption.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "label",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "caption"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Text box.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "column": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DatasheetColumn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Datasheet column."
+            },
+            "display": {
+              "$ref": "#/$defs/Display",
+              "description": "Display."
+            },
+            "kind": {
+              "const": "textBox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding",
+            "display"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Combo box.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "column": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DatasheetColumn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Datasheet column."
+            },
+            "kind": {
+              "const": "comboBox",
+              "type": "string"
+            },
+            "list": {
+              "description": "A [`ListModule`]'s id.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding",
+            "list"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "List box; unproven.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "kind": {
+              "const": "listBox",
+              "type": "string"
+            },
+            "list": {
+              "description": "A [`ListModule`]'s id.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding",
+            "list"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Check box.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "kind": {
+              "const": "checkBox",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Toggle button; unproven.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "caption": {
+              "description": "Caption.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "toggleButton",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Option group.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "default": {
+              "description": "Default value.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "optionGroup",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Option button.",
+          "properties": {
+            "kind": {
+              "const": "optionButton",
+              "type": "string"
+            },
+            "value": {
+              "description": "Value.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Tab.",
+          "properties": {
+            "kind": {
+              "const": "tab",
+              "type": "string"
+            },
+            "pages": {
+              "description": "Pages by index.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Page; unproven on a bound form.",
+          "properties": {
+            "caption": {
+              "description": "Caption.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "page",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "caption"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Subform.",
+          "properties": {
+            "kind": {
+              "const": "subform",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SubformSource",
+              "description": "Subform source."
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Command button.",
+          "properties": {
+            "caption": {
+              "description": "Caption.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": {
+              "description": "Default button.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "commandButton",
+              "type": "string"
+            },
+            "picture": {
+              "description": "An asset's file.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Image.",
+          "properties": {
+            "alignment": {
+              "$ref": "#/$defs/PictureAlignment",
+              "description": "Picture alignment."
+            },
+            "kind": {
+              "const": "image",
+              "type": "string"
+            },
+            "picture": {
+              "description": "An asset's file.",
+              "type": "string"
+            },
+            "sizeMode": {
+              "$ref": "#/$defs/SizeMode",
+              "description": "Size mode."
+            }
+          },
+          "required": [
+            "kind",
+            "picture",
+            "sizeMode",
+            "alignment"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Rectangle.",
+          "properties": {
+            "kind": {
+              "const": "rectangle",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Line; unproven.",
+          "properties": {
+            "kind": {
+              "const": "line",
+              "type": "string"
+            },
+            "slant": {
+              "$ref": "#/$defs/Slant",
+              "description": "Slant."
+            },
+            "width": {
+              "description": "`BorderWidth`'s code.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "slant",
+            "width"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Attachment; gated after slice E.",
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding",
+              "description": "Binding."
+            },
+            "kind": {
+              "const": "attachment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "binding"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Residue.",
+          "properties": {
+            "accessKind": {
+              "description": "Access kind.",
+              "type": "string"
+            },
+            "item": {
+              "description": "A [`ResidueItem`]'s id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "residue",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "accessKind",
+            "item"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ControlStyle": {
+      "description": "Control style.",
+      "properties": {
+        "align": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextAlign"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Text alignment."
+        },
+        "back": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Background colour, if set."
+        },
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BorderStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: no border."
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpecialEffect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Special effect."
+        },
+        "font": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Font"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Font, if set."
+        },
+        "fore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Foreground colour, if set."
+        },
+        "margins": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TwipsMargins"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Margins."
+        },
+        "transparent": {
+          "description": "`BackStyle` Transparent.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DataMode": {
+      "description": "Data mode.",
+      "oneOf": [
+        {
+          "const": "propertySettings",
+          "description": "The argument is absent.",
+          "type": "string"
+        },
+        {
+          "const": "add",
+          "description": "Add.",
+          "type": "string"
+        },
+        {
+          "const": "edit",
+          "description": "Edit.",
+          "type": "string"
+        },
+        {
+          "const": "readOnly",
+          "description": "Read only.",
+          "type": "string"
+        }
+      ]
+    },
+    "DatasheetColumn": {
+      "description": "Datasheet column.",
+      "properties": {
+        "caption": {
+          "description": "`DatasheetCaption`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hidden": {
+          "description": "`ColumnHidden`.",
+          "type": "boolean"
+        },
+        "order": {
+          "description": "`ColumnOrder`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "width": {
+          "description": "`ColumnWidth`, in twips.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Diagnostic": {
+      "description": "A finding about a construct of the input or the output.\n\nThe pipeline never drops a construct silently: anything it cannot handle exactly is reported\nas a diagnostic, with the [`SupportLevel`] it achieved.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DiagnosticCode",
+          "description": "Stable code identifying the kind of finding."
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where in the source document the construct is."
+        },
+        "message": {
+          "description": "Human-readable explanation.",
+          "type": "string"
+        },
+        "node": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The IR node the finding is about."
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity",
+          "description": "How serious the finding is."
+        },
+        "support": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SupportLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How faithfully the construct is migrated, when the finding is about support."
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "type": "object"
+    },
+    "DiagnosticCode": {
+      "description": "Stable diagnostic code: 3-4 uppercase letters naming the reporting area, followed by 4 digits.",
+      "pattern": "^[A-Z]{3,4}[0-9]{4}$",
+      "type": "string"
+    },
+    "Diagnostics": {
+      "description": "A collection of diagnostics, always kept in the canonical order of [`Diagnostic`]'s `Ord`.\n\nBecause the order does not depend on the order in which diagnostics were reported, iteration,\nequality and serialization are deterministic even when diagnostics are collected from\nseveral stages. Serializes as a JSON array; deserializing re-sorts.",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "Display": {
+      "description": "Control display.",
+      "properties": {
+        "datePicker": {
+          "description": "Date picker.",
+          "type": "boolean"
+        },
+        "decimals": {
+          "description": "Decimal places. None: Auto.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "format": {
+          "description": "The control's format, else the field's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hyperlink": {
+          "description": "Hyperlink.",
+          "type": "boolean"
+        },
+        "inputMask": {
+          "description": "Input mask.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "richText": {
+          "description": "Rich text.",
+          "type": "boolean"
+        },
+        "scrollBar": {
+          "description": "Scroll bar.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "datePicker"
+      ],
+      "type": "object"
+    },
+    "DocumentPath": {
+      "description": "The name of one document of a source that has many: the part's path within the source. Relative, with `/` between its components; no component is empty, `.` or `..` (so it neither starts nor ends with `/`), and it holds no `:` and no `\\`. Otherwise an opaque name.",
+      "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+      "type": "string"
+    },
+    "Entity": {
+      "description": "A connector entity a form reads or writes.",
+      "properties": {
+        "fields": {
+          "description": "Fields in column order.",
+          "items": {
+            "$ref": "#/$defs/EntityField"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The connector's name.",
+          "type": "string"
+        },
+        "key": {
+          "description": "Fields in key order, empty for a view.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/EntityKind",
+          "description": "Entity kind."
+        },
+        "rowVersion": {
+          "description": "Row version column.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/NodeId",
+          "description": "`table:<name>`, or `query:<name>` for a view."
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "EntityField": {
+      "description": "Entity field.",
+      "properties": {
+        "accessType": {
+          "$ref": "#/$defs/AccessType",
+          "description": "Access type."
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Literal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A literal default."
+        },
+        "exact": {
+          "description": "Read as an `ExactNumber`.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Field name.",
+          "type": "string"
+        },
+        "required": {
+          "description": "Required.",
+          "type": "boolean"
+        },
+        "serverFilled": {
+          "description": "Filled by the server.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "accessType"
+      ],
+      "type": "object"
+    },
+    "EntityKind": {
+      "description": "A view is read only.",
+      "oneOf": [
+        {
+          "const": "table",
+          "description": "Table.",
+          "type": "string"
+        },
+        {
+          "const": "view",
+          "description": "View.",
+          "type": "string"
+        }
+      ]
+    },
+    "FilterTerm": {
+      "description": "Filter term.",
+      "properties": {
+        "equals": {
+          "$ref": "#/$defs/ValueRef",
+          "description": "The value the field equals."
+        },
+        "field": {
+          "description": "Field.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "equals"
+      ],
+      "type": "object"
+    },
+    "Font": {
+      "description": "Font.",
+      "properties": {
+        "italic": {
+          "description": "Italic.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Font name.",
+          "type": "string"
+        },
+        "size": {
+          "description": "Size in points.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "underline": {
+          "description": "Underline.",
+          "type": "boolean"
+        },
+        "weight": {
+          "description": "Weight, 100–900.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "FormExpr": {
+      "description": "A form expression in the admitted subset.",
+      "oneOf": [
+        {
+          "description": "Literal.",
+          "properties": {
+            "kind": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Literal",
+              "description": "Literal value."
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Field reference.",
+          "properties": {
+            "kind": {
+              "const": "field",
+              "type": "string"
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Control reference.",
+          "properties": {
+            "kind": {
+              "const": "control",
+              "type": "string"
+            },
+            "name": {
+              "description": "Control name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Binary expression.",
+          "properties": {
+            "kind": {
+              "const": "binary",
+              "type": "string"
+            },
+            "left": {
+              "$ref": "#/$defs/FormExpr",
+              "description": "Left operand."
+            },
+            "op": {
+              "$ref": "#/$defs/BinaryOp",
+              "description": "Binary operator."
+            },
+            "right": {
+              "$ref": "#/$defs/FormExpr",
+              "description": "Right operand."
+            }
+          },
+          "required": [
+            "kind",
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Function call.",
+          "properties": {
+            "args": {
+              "description": "Iif: 3 arguments; Nz: 1 or 2.",
+              "items": {
+                "$ref": "#/$defs/FormExpr"
+              },
+              "type": "array"
+            },
+            "function": {
+              "$ref": "#/$defs/FormFunction",
+              "description": "Function."
+            },
+            "kind": {
+              "const": "call",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "function"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Aggregate.",
+          "properties": {
+            "arg": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FormExpr"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "None: `Count(*)`."
+            },
+            "function": {
+              "$ref": "#/$defs/AggregateFunction",
+              "description": "Aggregate function."
+            },
+            "kind": {
+              "const": "aggregate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "function"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FormFunction": {
+      "description": "Form function.",
+      "oneOf": [
+        {
+          "const": "iif",
+          "description": "Iif.",
+          "type": "string"
+        },
+        {
+          "const": "nz",
+          "description": "Nz.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormModule": {
+      "description": "One form: a page of the app.",
+      "properties": {
+        "caption": {
+          "description": "Form caption.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "component": {
+          "description": "Component.",
+          "type": "string"
+        },
+        "controls": {
+          "description": "Controls in the text's order, which stacks.",
+          "items": {
+            "$ref": "#/$defs/Control"
+          },
+          "type": "array"
+        },
+        "domId": {
+          "description": "DOM id.",
+          "type": "string"
+        },
+        "file": {
+          "description": "File.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Form id.",
+          "type": "string"
+        },
+        "navigationButtons": {
+          "description": "Navigation buttons.",
+          "type": "boolean"
+        },
+        "permissions": {
+          "$ref": "#/$defs/Permissions",
+          "description": "Form permissions."
+        },
+        "recordSelectors": {
+          "description": "Record selectors.",
+          "type": "boolean"
+        },
+        "recordSource": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: unbound."
+        },
+        "sections": {
+          "description": "Sections in header, detail, footer order.",
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/NodeId",
+          "description": "`form:<name>`."
+        },
+        "view": {
+          "$ref": "#/$defs/FormView",
+          "description": "Form view."
+        },
+        "width": {
+          "description": "Width in twips.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "window": {
+          "$ref": "#/$defs/WindowKind",
+          "description": "Window kind."
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "component",
+        "file",
+        "domId",
+        "view",
+        "window",
+        "permissions",
+        "recordSelectors",
+        "navigationButtons",
+        "width"
+      ],
+      "type": "object"
+    },
+    "FormView": {
+      "description": "Form view.",
+      "oneOf": [
+        {
+          "description": "Single form.",
+          "properties": {
+            "kind": {
+              "const": "single",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Continuous forms.",
+          "properties": {
+            "kind": {
+              "const": "continuous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Datasheet.",
+          "properties": {
+            "kind": {
+              "const": "datasheet",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Split form.",
+          "properties": {
+            "editable": {
+              "description": "The datasheet is editable.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "split",
+              "type": "string"
+            },
+            "orientation": {
+              "$ref": "#/$defs/SplitOrientation",
+              "description": "Split orientation."
+            },
+            "size": {
+              "description": "Split size.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "splitter": {
+              "description": "Show a splitter.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "orientation"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Handler": {
+      "description": "Slot handler.",
+      "oneOf": [
+        {
+          "description": "Embedded macro.",
+          "properties": {
+            "kind": {
+              "const": "embeddedMacro",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Named macro.",
+          "properties": {
+            "kind": {
+              "const": "namedMacro",
+              "type": "string"
+            },
+            "name": {
+              "description": "Macro name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Event procedure.",
+          "properties": {
+            "kind": {
+              "const": "eventProcedure",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Expression.",
+          "properties": {
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Render.",
+          "properties": {
+            "kind": {
+              "const": "render",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HorizontalAnchor": {
+      "description": "Horizontal anchor.",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "Left.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "Right.",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "description": "Both.",
+          "type": "string"
+        }
+      ]
+    },
+    "KeyMatch": {
+      "description": "Match a record by its key.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/ValueRef",
+          "description": "Where the value comes from."
+        },
+        "key": {
+          "description": "The target's one key field.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "from"
+      ],
+      "type": "object"
+    },
+    "ListModule": {
+      "description": "List module.",
+      "properties": {
+        "boundColumn": {
+          "description": "Bound column, 1-based, or 0 for the row's index.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "columns": {
+          "description": "Column count.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "List id.",
+          "type": "string"
+        },
+        "limitToList": {
+          "description": "Limit to list.",
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/ListSource",
+          "description": "List source."
+        },
+        "widths": {
+          "description": "Widths in twips; a zero width hides a column.",
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "columns",
+        "boundColumn"
+      ],
+      "type": "object"
+    },
+    "ListSource": {
+      "description": "List source.",
+      "oneOf": [
+        {
+          "description": "A connector entity.",
+          "properties": {
+            "entity": {
+              "description": "Entity id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "entity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "entity"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A list of values.",
+          "properties": {
+            "kind": {
+              "const": "values",
+              "type": "string"
+            },
+            "values": {
+              "description": "Values.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Literal": {
+      "description": "A literal as Access holds it; never a float.",
+      "oneOf": [
+        {
+          "description": "Null.",
+          "properties": {
+            "kind": {
+              "const": "null",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Boolean.",
+          "properties": {
+            "kind": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "description": "Boolean value.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Text.",
+          "properties": {
+            "kind": {
+              "const": "text",
+              "type": "string"
+            },
+            "value": {
+              "description": "Text value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A number in `ExactNumber`'s canonical form.",
+          "properties": {
+            "decimal": {
+              "description": "Canonical decimal.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "number",
+              "type": "string"
+            },
+            "scale": {
+              "description": "Fraction length.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "decimal",
+            "scale"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Date/Time.",
+          "properties": {
+            "kind": {
+              "const": "dateTime",
+              "type": "string"
+            },
+            "value": {
+              "description": "`YYYY-MM-DDTHH:MM:SS[.fff]`, no zone.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NavItem": {
+      "description": "Navigation item.",
+      "properties": {
+        "slot": {
+          "description": "Slot read from the closed list.",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Steps, run in order.",
+          "items": {
+            "$ref": "#/$defs/NavStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "slot"
+      ],
+      "type": "object"
+    },
+    "NavStep": {
+      "description": "Navigation step.",
+      "oneOf": [
+        {
+          "description": "Open a form.",
+          "properties": {
+            "at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/KeyMatch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Record to open on."
+            },
+            "dataMode": {
+              "$ref": "#/$defs/DataMode",
+              "description": "Data mode."
+            },
+            "form": {
+              "description": "Form id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "openForm",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/WindowMode",
+              "description": "Window mode."
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "dataMode",
+            "window"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open a report.",
+          "properties": {
+            "kind": {
+              "const": "openReport",
+              "type": "string"
+            },
+            "report": {
+              "description": "Report id.",
+              "type": "string"
+            },
+            "view": {
+              "$ref": "#/$defs/ReportView",
+              "description": "Report view."
+            }
+          },
+          "required": [
+            "kind",
+            "report",
+            "view"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Close a window.",
+          "properties": {
+            "kind": {
+              "const": "close",
+              "type": "string"
+            },
+            "object": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObjectRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "None: the active window."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Go to a record.",
+          "properties": {
+            "kind": {
+              "const": "goToRecord",
+              "type": "string"
+            },
+            "object": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObjectRef"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Object to move in."
+            },
+            "to": {
+              "$ref": "#/$defs/RecordMove",
+              "description": "Record move."
+            }
+          },
+          "required": [
+            "kind",
+            "to"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "NodeId": {
+      "description": "Stable identifier of an IR node, written `kind:segment/segment/...`. In segments, `%` is escaped as `%25` and `/` as `%2F`.",
+      "pattern": "^[a-z][a-z0-9-]*:(?:[^%]|%25|%2F)*$",
+      "type": "string"
+    },
+    "ObjectRef": {
+      "description": "Reference to an object.",
+      "properties": {
+        "name": {
+          "description": "A form's or report's id.",
+          "type": "string"
+        },
+        "objectType": {
+          "$ref": "#/$defs/ObjectType",
+          "description": "Object type."
+        }
+      },
+      "required": [
+        "objectType",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ObjectType": {
+      "description": "Object type.",
+      "oneOf": [
+        {
+          "const": "form",
+          "description": "Form.",
+          "type": "string"
+        },
+        {
+          "const": "report",
+          "description": "Report.",
+          "type": "string"
+        }
+      ]
+    },
+    "OrderTerm": {
+      "description": "Order term.",
+      "properties": {
+        "descending": {
+          "description": "Descending.",
+          "type": "boolean"
+        },
+        "field": {
+          "description": "Field.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "type": "object"
+    },
+    "PageFilter": {
+      "description": "A page filter. Every term holds.",
+      "properties": {
+        "terms": {
+          "description": "Filter terms.",
+          "items": {
+            "$ref": "#/$defs/FilterTerm"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Permissions": {
+      "description": "Form permissions.",
+      "properties": {
+        "additions": {
+          "description": "Allow additions.",
+          "type": "boolean"
+        },
+        "dataEntry": {
+          "description": "Data entry.",
+          "type": "boolean"
+        },
+        "deletions": {
+          "description": "Allow deletions.",
+          "type": "boolean"
+        },
+        "edits": {
+          "description": "Allow edits.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "edits",
+        "additions",
+        "deletions"
+      ],
+      "type": "object"
+    },
+    "PictureAlignment": {
+      "description": "Picture alignment.",
+      "oneOf": [
+        {
+          "const": "topLeft",
+          "description": "Top left.",
+          "type": "string"
+        },
+        {
+          "const": "topRight",
+          "description": "Top right.",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "Center.",
+          "type": "string"
+        },
+        {
+          "const": "bottomLeft",
+          "description": "Bottom left.",
+          "type": "string"
+        },
+        {
+          "const": "bottomRight",
+          "description": "Bottom right.",
+          "type": "string"
+        }
+      ]
+    },
+    "RecordMove": {
+      "description": "Move to a record.",
+      "oneOf": [
+        {
+          "description": "First record.",
+          "properties": {
+            "kind": {
+              "const": "first",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Last record.",
+          "properties": {
+            "kind": {
+              "const": "last",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "New record.",
+          "properties": {
+            "kind": {
+              "const": "new",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Move to a previous record.",
+          "properties": {
+            "by": {
+              "description": "Offset.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "previous",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Move to a next record.",
+          "properties": {
+            "by": {
+              "description": "Offset.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "next",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Go to a specific record.",
+          "properties": {
+            "kind": {
+              "const": "goTo",
+              "type": "string"
+            },
+            "record": {
+              "description": "Record.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RecordSource": {
+      "description": "Record source.",
+      "properties": {
+        "filter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageFilter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The query's form references, as a page filter."
+        },
+        "order": {
+          "description": "The `ORDER BY`, or an `OrderBy` applied on load.",
+          "items": {
+            "$ref": "#/$defs/OrderTerm"
+          },
+          "type": "array"
+        },
+        "read": {
+          "description": "An entity.",
+          "type": "string"
+        },
+        "write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WriteTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None: read only."
+        }
+      },
+      "required": [
+        "read"
+      ],
+      "type": "object"
+    },
+    "RegionalSettings": {
+      "description": "Windows' settings (`HKCU\\Control Panel\\International`), as recorded.",
+      "properties": {
+        "am": {
+          "description": "`s1159`.",
+          "type": "string"
+        },
+        "currencyDecimal": {
+          "description": "`sMonDecimalSep`.",
+          "type": "string"
+        },
+        "currencyDigits": {
+          "description": "`iCurrDigits`.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currencyGrouping": {
+          "description": "`sMonGrouping`.",
+          "type": "string"
+        },
+        "currencyGroupingSymbol": {
+          "description": "`sMonThousandSep`.",
+          "type": "string"
+        },
+        "currencyNegative": {
+          "description": "`iNegCurr`, 0–15.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currencyPositive": {
+          "description": "`iCurrency`, 0–3.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currencySymbol": {
+          "description": "`sCurrency`.",
+          "type": "string"
+        },
+        "dateSeparator": {
+          "description": "`sDate`.",
+          "type": "string"
+        },
+        "days": {
+          "description": "Seven day names, Sunday first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "daysShort": {
+          "description": "Seven short day names, Sunday first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decimal": {
+          "description": "`sDecimal`.",
+          "type": "string"
+        },
+        "digits": {
+          "description": "`iDigits`.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grouping": {
+          "description": "`sGrouping` as written.",
+          "type": "string"
+        },
+        "groupingSymbol": {
+          "description": "`sThousand`.",
+          "type": "string"
+        },
+        "leadingZero": {
+          "description": "`iLZero` is 1.",
+          "type": "boolean"
+        },
+        "localeName": {
+          "description": "`LocaleName`.",
+          "type": "string"
+        },
+        "longDate": {
+          "description": "`sLongDate`.",
+          "type": "string"
+        },
+        "longTime": {
+          "description": "`sTimeFormat`.",
+          "type": "string"
+        },
+        "months": {
+          "description": "Twelve month names, January first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "monthsShort": {
+          "description": "Twelve short month names, January first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "negativeNumber": {
+          "description": "`iNegNumber`, 0–4.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "negativeSign": {
+          "description": "`sNegativeSign`.",
+          "type": "string"
+        },
+        "pm": {
+          "description": "`s2359`.",
+          "type": "string"
+        },
+        "shortDate": {
+          "description": "`sShortDate`.",
+          "type": "string"
+        },
+        "shortTime": {
+          "description": "`sShortTime`.",
+          "type": "string"
+        },
+        "timeSeparator": {
+          "description": "`sTime`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "localeName",
+        "decimal",
+        "groupingSymbol",
+        "grouping",
+        "digits",
+        "leadingZero",
+        "negativeNumber",
+        "negativeSign",
+        "currencySymbol",
+        "currencyPositive",
+        "currencyNegative",
+        "currencyDigits",
+        "currencyDecimal",
+        "currencyGroupingSymbol",
+        "currencyGrouping",
+        "dateSeparator",
+        "shortDate",
+        "longDate",
+        "timeSeparator",
+        "longTime",
+        "shortTime",
+        "am",
+        "pm",
+        "months",
+        "monthsShort",
+        "days",
+        "daysShort"
+      ],
+      "type": "object"
+    },
+    "ReportView": {
+      "description": "Report view.",
+      "oneOf": [
+        {
+          "const": "report",
+          "description": "Report.",
+          "type": "string"
+        },
+        {
+          "const": "printPreview",
+          "description": "Print preview.",
+          "type": "string"
+        }
+      ]
+    },
+    "ResidueItem": {
+      "description": "Residue item.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DiagnosticCode",
+          "description": "Diagnostic code."
+        },
+        "id": {
+          "description": "Item id.",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "Source location."
+        },
+        "slot": {
+          "description": "Slot id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "location"
+      ],
+      "type": "object"
+    },
+    "Section": {
+      "description": "Form section.",
+      "properties": {
+        "alternateBack": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Alternate background colour."
+        },
+        "back": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Background colour."
+        },
+        "canGrow": {
+          "description": "Can grow.",
+          "type": "boolean"
+        },
+        "height": {
+          "description": "Height.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/SectionKind",
+          "description": "Section kind."
+        },
+        "visible": {
+          "description": "Visible.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "height",
+        "visible"
+      ],
+      "type": "object"
+    },
+    "SectionKind": {
+      "description": "The form's sections; page sections only print and are not carried.",
+      "oneOf": [
+        {
+          "const": "header",
+          "description": "Header.",
+          "type": "string"
+        },
+        {
+          "const": "detail",
+          "description": "Detail.",
+          "type": "string"
+        },
+        {
+          "const": "footer",
+          "description": "Footer.",
+          "type": "string"
+        }
+      ]
+    },
+    "Severity": {
+      "description": "How serious a [`Diagnostic`] is.\n\nVariants are ordered from most to least severe, so sorting puts errors first.",
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The output is wrong or could not be produced.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "The output was produced but deserves attention.",
+          "type": "string"
+        },
+        {
+          "const": "info",
+          "description": "Informational; no action needed.",
+          "type": "string"
+        }
+      ]
+    },
+    "SizeMode": {
+      "description": "Image size mode.",
+      "oneOf": [
+        {
+          "const": "clip",
+          "description": "Clip.",
+          "type": "string"
+        },
+        {
+          "const": "stretch",
+          "description": "Stretch.",
+          "type": "string"
+        },
+        {
+          "const": "zoom",
+          "description": "Zoom.",
+          "type": "string"
+        }
+      ]
+    },
+    "Slant": {
+      "description": "`LineSlant` No (`\\`) and Yes (`/`).",
+      "oneOf": [
+        {
+          "const": "down",
+          "description": "Down.",
+          "type": "string"
+        },
+        {
+          "const": "up",
+          "description": "Up.",
+          "type": "string"
+        }
+      ]
+    },
+    "Slot": {
+      "description": "A form slot.",
+      "properties": {
+        "control": {
+          "description": "Control name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event": {
+          "description": "Access's event, or Value or Render.",
+          "type": "string"
+        },
+        "form": {
+          "description": "Form id.",
+          "type": "string"
+        },
+        "handler": {
+          "$ref": "#/$defs/Handler",
+          "description": "Handler."
+        },
+        "id": {
+          "description": "`<form id>.<control name | form>.<event>`.",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/SourceLocation",
+          "description": "Source location."
+        },
+        "navigation": {
+          "description": "Index into `navigation`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "form",
+        "event",
+        "handler",
+        "location"
+      ],
+      "type": "object"
+    },
+    "SourceLocation": {
+      "description": "Where an IR node came from in its source: which document, and where in it.\n\nA source that is one document leaves [`document`](Self::document) unset; the document is\nthen the one the source's reader returns. For a workbook it is the workbook XML as returned\nby `rfm-tableau`, so for a packaged workbook the offsets refer to the `.twb` inside the\narchive, not to the archive itself. A source that is a package or a folder of many parts\nsets `document` on every location.\n\nOffsets, lines and columns refer to the document's text as its reader decodes it: UTF-8,\nwithout a byte-order mark, whatever the encoding of the file.\n\nThe location says where a construct is. What the construct is (an object, or a table and its\nfield) is the [`NodeId`](crate::NodeId) beside it, the diagnostic's\n[`node`](crate::Diagnostic::node), never a part of the location.\n\nLocations order by their fields in the order below, so the diagnostics of a source of many\ndocuments sort by document, then by position in it.",
+      "properties": {
+        "column": {
+          "description": "1-based column of `span.start`, counted in Unicode scalar values.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentPath"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The document, for a source of many: the part's path within the source, relative, with\n`/` separators. Absent for a source that is one document.\n\nIt is an opaque name: nothing parses it. It is never a path on the machine that read the\nsource. [`DocumentPath`] refuses one that is absolute or climbs out of the source, so a\nsource's reader refuses such a part before it reports anything located in it."
+        },
+        "line": {
+          "description": "1-based line of `span.start`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Path of the construct in the document's own structure: the format's names for its\nelements or blocks, with 1-based positions among same-named siblings, for example\n`/workbook/worksheets/worksheet[3]`. Empty for the document as a whole, and where the\ndocument has no such structure.\n\nIt holds the format's vocabulary only. A name that the author of the file gave (an\nobject, a control, a field) belongs in the node's identifier, not here.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/Span",
+          "description": "Byte range of the construct in the document. Empty, at the start, for the document as a\nwhole."
+        }
+      },
+      "required": [
+        "span",
+        "line",
+        "column",
+        "path"
+      ],
+      "type": "object"
+    },
+    "Span": {
+      "description": "A half-open byte range `[start, end)` in a source document.",
+      "properties": {
+        "end": {
+          "description": "Offset one past the last byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Offset of the first byte.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "SpecialEffect": {
+      "description": "Special effect.",
+      "oneOf": [
+        {
+          "const": "flat",
+          "description": "Flat.",
+          "type": "string"
+        },
+        {
+          "const": "raised",
+          "description": "Raised.",
+          "type": "string"
+        },
+        {
+          "const": "sunken",
+          "description": "Sunken.",
+          "type": "string"
+        },
+        {
+          "const": "etched",
+          "description": "Etched.",
+          "type": "string"
+        },
+        {
+          "const": "shadowed",
+          "description": "Shadowed.",
+          "type": "string"
+        },
+        {
+          "const": "chiseled",
+          "description": "Chiseled.",
+          "type": "string"
+        }
+      ]
+    },
+    "SplitOrientation": {
+      "description": "Split orientation.",
+      "oneOf": [
+        {
+          "const": "datasheetOnTop",
+          "description": "Datasheet on top.",
+          "type": "string"
+        },
+        {
+          "const": "datasheetOnBottom",
+          "description": "Datasheet on bottom.",
+          "type": "string"
+        },
+        {
+          "const": "datasheetOnLeft",
+          "description": "Datasheet on left.",
+          "type": "string"
+        },
+        {
+          "const": "datasheetOnRight",
+          "description": "Datasheet on right.",
+          "type": "string"
+        }
+      ]
+    },
+    "SubformPath": {
+      "description": "A subform path, admitted for the state at load only.",
+      "properties": {
+        "control": {
+          "description": "Subform control.",
+          "type": "string"
+        },
+        "host": {
+          "description": "Host form.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "control"
+      ],
+      "type": "object"
+    },
+    "SubformSource": {
+      "description": "Subform source.",
+      "oneOf": [
+        {
+          "description": "Linked subform.",
+          "properties": {
+            "child": {
+              "description": "Child link fields in order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "form": {
+              "description": "A form's id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "linked",
+              "type": "string"
+            },
+            "master": {
+              "description": "Master link fields in order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "form"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Unlinked subform (ACC0605).",
+          "properties": {
+            "form": {
+              "description": "A form's id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "unlinked",
+              "type": "string"
+            },
+            "why": {
+              "$ref": "#/$defs/Unlinked",
+              "description": "Why it is unlinked."
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "why"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Empty subform.",
+          "properties": {
+            "kind": {
+              "const": "empty",
+              "type": "string"
+            },
+            "setBy": {
+              "description": "Slots that set its source at run time.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SupportLevel": {
+      "description": "How faithfully a source construct is migrated.",
+      "oneOf": [
+        {
+          "const": "exact",
+          "description": "Migrated with identical behaviour.",
+          "type": "string"
+        },
+        {
+          "const": "approximate",
+          "description": "Migrated with a documented deviation.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported",
+          "description": "Not migrated; needs a rule, a library component or a manual fix.",
+          "type": "string"
+        }
+      ]
+    },
+    "TabStop": {
+      "description": "Tab stop.",
+      "properties": {
+        "index": {
+          "description": "`TabIndex`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "type": "object"
+    },
+    "TextAlign": {
+      "description": "Text alignment.",
+      "oneOf": [
+        {
+          "const": "general",
+          "description": "General.",
+          "type": "string"
+        },
+        {
+          "const": "left",
+          "description": "Left.",
+          "type": "string"
+        },
+        {
+          "const": "center",
+          "description": "Center.",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "Right.",
+          "type": "string"
+        },
+        {
+          "const": "distribute",
+          "description": "Distribute.",
+          "type": "string"
+        }
+      ]
+    },
+    "TwipsMargins": {
+      "description": "Margins in twips.",
+      "properties": {
+        "bottom": {
+          "description": "Bottom.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "left": {
+          "description": "Left.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "right": {
+          "description": "Right.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "top": {
+          "description": "Top.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ],
+      "type": "object"
+    },
+    "TwipsRect": {
+      "description": "Rectangle in twips.",
+      "properties": {
+        "height": {
+          "description": "Height.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "left": {
+          "description": "Left.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "top": {
+          "description": "Top.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "width": {
+          "description": "Width.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Unlinked": {
+      "description": "Why a subform has no link fields.",
+      "oneOf": [
+        {
+          "description": "Shows all records.",
+          "properties": {
+            "kind": {
+              "const": "showsAll",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Filtered by its query.",
+          "properties": {
+            "filter": {
+              "$ref": "#/$defs/PageFilter",
+              "description": "Query filter."
+            },
+            "kind": {
+              "const": "filteredByQuery",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "filter"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ValueRef": {
+      "description": "A reference to a value on a form.",
+      "oneOf": [
+        {
+          "description": "Field value.",
+          "properties": {
+            "field": {
+              "description": "Field name.",
+              "type": "string"
+            },
+            "form": {
+              "description": "Form id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "field",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "field"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Control value.",
+          "properties": {
+            "control": {
+              "description": "Control name.",
+              "type": "string"
+            },
+            "form": {
+              "description": "Form id.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "control",
+              "type": "string"
+            },
+            "through": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SubformPath"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Path through a subform."
+            }
+          },
+          "required": [
+            "kind",
+            "form",
+            "control"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "VerticalAnchor": {
+      "description": "Vertical anchor.",
+      "oneOf": [
+        {
+          "const": "top",
+          "description": "Top.",
+          "type": "string"
+        },
+        {
+          "const": "bottom",
+          "description": "Bottom.",
+          "type": "string"
+        },
+        {
+          "const": "both",
+          "description": "Both.",
+          "type": "string"
+        }
+      ]
+    },
+    "WindowKind": {
+      "description": "Window kind.",
+      "oneOf": [
+        {
+          "const": "page",
+          "description": "Page.",
+          "type": "string"
+        },
+        {
+          "const": "popUp",
+          "description": "Pop-up.",
+          "type": "string"
+        },
+        {
+          "const": "modal",
+          "description": "Modal.",
+          "type": "string"
+        },
+        {
+          "const": "dialog",
+          "description": "Dialog.",
+          "type": "string"
+        }
+      ]
+    },
+    "WindowMode": {
+      "description": "Window mode.",
+      "oneOf": [
+        {
+          "const": "normal",
+          "description": "Normal.",
+          "type": "string"
+        },
+        {
+          "const": "dialog",
+          "description": "Dialog.",
+          "type": "string"
+        }
+      ]
+    },
+    "WriteTarget": {
+      "description": "Write target.",
+      "properties": {
+        "entity": {
+          "description": "Entity.",
+          "type": "string"
+        },
+        "fields": {
+          "description": "Fields written, in column order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The assembly input of one database's forms.",
+  "properties": {
+    "app": {
+      "$ref": "#/$defs/AppIdentity",
+      "description": "The app's shared identity."
+    },
+    "assets": {
+      "description": "Assets, sorted by file.",
+      "items": {
+        "$ref": "#/$defs/AppAsset"
+      },
+      "type": "array"
+    },
+    "database": {
+      "$ref": "#/$defs/NodeId",
+      "description": "`database:<package file stem>`."
+    },
+    "diagnostics": {
+      "$ref": "#/$defs/Diagnostics",
+      "description": "ACC diagnostics."
+    },
+    "entities": {
+      "description": "Entities, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/Entity"
+      },
+      "type": "array"
+    },
+    "forms": {
+      "description": "Forms, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/FormModule"
+      },
+      "type": "array"
+    },
+    "lists": {
+      "description": "Lists, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/ListModule"
+      },
+      "type": "array"
+    },
+    "navigation": {
+      "description": "Navigation, sorted by slot.",
+      "items": {
+        "$ref": "#/$defs/NavItem"
+      },
+      "type": "array"
+    },
+    "regional": {
+      "$ref": "#/$defs/RegionalSettings",
+      "description": "The oracle machine's settings."
+    },
+    "residue": {
+      "description": "Residue, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/ResidueItem"
+      },
+      "type": "array"
+    },
+    "slots": {
+      "description": "Slots, sorted by id.",
+      "items": {
+        "$ref": "#/$defs/Slot"
+      },
+      "type": "array"
+    },
+    "version": {
+      "description": "[`DATA_APP_INPUT_VERSION`].",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "database",
+    "app",
+    "regional",
+    "diagnostics"
+  ],
+  "title": "DataAppInput",
+  "type": "object"
+}

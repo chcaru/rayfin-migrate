@@ -8,6 +8,22 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-20: Access databases, the forms' assembly input; the kit's exact numbers and Access's formats
+
+**No result changes for someone who reruns a workbook.** These are the foundations for drawing
+an Access database's forms as app pages; nothing reads them yet.
+- **The kit gains three exports:** `ExactNumber`, a decimal that only parses and prints, so it
+  cannot be used in arithmetic by accident; `RegionalSettings`; and `accessFormat`, Access's
+  `Format` property for numbers, dates and Yes/No under the regional settings given (text
+  passes through unformatted), matched against 930 of Access 16.0's own readings. Tableau's
+  format ids are unchanged. An app generated from a workbook ships the new kit, but its pages,
+  queries and app input are byte-identical to before.
+- **The forms diagnostic codes `ACC0601` to `ACC0607`** are declared and described in
+  [docs/sources/access.md](docs/sources/access.md#forms-diagnostics). No command reports them
+  yet.
+- **`rfm_ir::data_app::DataAppInput`**, the forms' assembly input, has its own version and
+  schema snapshot. No command writes it yet.
+
 ## 2026-12-19: grand totals, layer copies, panes at their own grain, header padding, Measure Names controls, selection rules, actions counted by worksheet, map layers, pinned captures
 
 What can move when you rerun a workbook, and why. The checks were run on the tree as merged. A

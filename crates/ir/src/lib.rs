@@ -21,6 +21,7 @@ pub mod app;
 pub mod calc;
 pub mod catalog;
 pub mod coverage;
+pub mod data_app;
 pub mod gates;
 pub mod layout;
 pub mod oracle;

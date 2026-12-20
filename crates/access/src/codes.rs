@@ -1,7 +1,7 @@
 //! Stable Access diagnostic codes.
 //!
 //! `00xx`: package and parts; `01xx`: coverage; `02xx`: tables; `03xx`: queries;
-//! `04xx`: relationships; `05xx`: objects and their metadata.
+//! `04xx`: relationships; `05xx`: objects and their metadata; `06xx`: forms and their assembly.
 
 use rfm_ir::DiagnosticCode;
 
@@ -49,3 +49,17 @@ pub const DUPLICATE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC050
 pub const CONNECTION_ADVISORY: DiagnosticCode = DiagnosticCode::from_static("ACC0506");
 /// An external source check could not decide whether a statement reads an external source.
 pub const EXTERNAL_SOURCE_UNDECIDED: DiagnosticCode = DiagnosticCode::from_static("ACC0507");
+/// A control's kind is refused; it is a residue item with a slot.
+pub const REFUSED_CONTROL: DiagnosticCode = DiagnosticCode::from_static("ACC0601");
+/// An expression is outside the subset, or does arithmetic on exact numbers that is not admitted.
+pub const EXPRESSION_NOT_ADMITTED: DiagnosticCode = DiagnosticCode::from_static("ACC0602");
+/// A macro is off the closed list and goes to the finishing step.
+pub const MACRO_OFF_LIST: DiagnosticCode = DiagnosticCode::from_static("ACC0603");
+/// A form allows writes on a source the rule makes read only; it is drawn read only.
+pub const WRITES_ON_READ_ONLY_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0604");
+/// A subform is not linked by fields.
+pub const SUBFORM_NOT_LINKED: DiagnosticCode = DiagnosticCode::from_static("ACC0605");
+/// A base default was used for a property the text does not write.
+pub const BASE_DEFAULT_USED: DiagnosticCode = DiagnosticCode::from_static("ACC0606");
+/// A colour is linked to the theme with no stored colour.
+pub const THEME_COLOUR_UNRESOLVED: DiagnosticCode = DiagnosticCode::from_static("ACC0607");

@@ -528,7 +528,12 @@ const tableauFormats = new Map<string, Formatter>();
 
 /** The format id of a Tableau number format: `tableau:` and the pattern with every character but letters and digits written `_<hex>.`. */
 export function tableauFormatId(pattern: string): string {
-  return `tableau:${Array.from(pattern, (ch) => (/[A-Za-z0-9]/.test(ch) ? ch : `_${(ch.codePointAt(0) ?? 0).toString(16)}.`)).join('')}`;
+  return `tableau:${formatIdText(pattern)}`;
+}
+
+/** Escape text for a format id. */
+export function formatIdText(text: string): string {
+  return Array.from(text, (ch) => (/[A-Za-z0-9]/.test(ch) ? ch : `_${(ch.codePointAt(0) ?? 0).toString(16)}.`)).join('');
 }
 
 /** A {@link Formatter} for a Tableau number format string; see {@link tableauNumber}. One per pattern. */
@@ -764,7 +769,7 @@ function aliasKey(value: unknown): string {
 }
 
 /** FNV-1a over the UTF-16 code units of `text`, from `seed`, as 8 hex digits. */
-function fnv1a(text: string, seed: number): string {
+export function fnv1a(text: string, seed: number): string {
   let h = seed >>> 0;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(16).padStart(8, '0');

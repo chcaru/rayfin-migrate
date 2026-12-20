@@ -231,6 +231,10 @@
     },
     {
       "bump": "minor",
+      "what": "ExactNumber: added"
+    },
+    {
+      "bump": "minor",
       "what": "FILTER_SIZE: added"
     },
     {
@@ -783,6 +787,10 @@
     },
     {
       "bump": "minor",
+      "what": "RegionalSettings: added"
+    },
+    {
+      "bump": "minor",
       "what": "RenderError: added"
     },
     {
@@ -1028,6 +1036,10 @@
     {
       "bump": "minor",
       "what": "WholeAnswersOptions: added"
+    },
+    {
+      "bump": "minor",
+      "what": "accessFormat: added"
     },
     {
       "bump": "minor",

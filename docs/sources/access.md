@@ -360,7 +360,8 @@ did under the newer shell these measurements were made with.
    tool does not convert, each with its location and what refers to it.
 
 Its diagnostics have a code area of their own, `ACC`, with a band of numbers per subject: the
-file and opening it, coverage, types, queries, keys and relationships, and application objects.
+file and opening it, coverage, types, queries, keys and relationships, application objects, and
+forms and their assembly.
 A code, once published, keeps its meaning. A diagnostic is of the tool's shared kind. It names
 the part of the package it concerns and the object: a kind and the object's own name, a field
 under its table. Such a name is one the database's author chose and can be a person's or an
@@ -907,6 +908,22 @@ leave the whole part unread, with one `ACC0005` at its file.
 In the navigation pane, only the case-insensitive `MSys` prefix and the generated
 `f_<32 hex digits>_` prefix identify system objects. A leading `~` does not suppress `ACC0501`.
 
+### Forms diagnostics
+
+These are the codes reported when the tool builds the second assembly input
+(`rfm_ir::data_app`, [above](#what-the-app-is-generated-from)) from the inventory. As with the
+inventory's codes, a message names objects and never holds a value.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `ACC0601` | warning | A control's kind is refused; it is a residue item, and the page keeps a named place (a slot) for the finishing step to fill |
+| `ACC0602` | warning | An expression is outside the admitted subset (literals, field and control references, `&`, `+`, `-`, `*`, `/`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `IIf`, `Nz`, `Sum` and `Count`), or does arithmetic on exact numbers that is not admitted; its value comes from a slot |
+| `ACC0603` | warning | A macro is off the closed list; it goes to the finishing step |
+| `ACC0604` | warning | A form allows writes on a source the tool reads only (a view, a grouped or `DISTINCT` select, or a select that does not return one table's key); drawn read only |
+| `ACC0605` | info | A subform is not linked by fields; the message gives the reason |
+| `ACC0606` | info | Access's default was used for a property the form's text does not write |
+| `ACC0607` | warning | A colour is linked to the theme with no stored colour |
+
 ### Inventory bounds
 
 The reader checks the package's file length before hashing or opening the ZIP. The default
@@ -1250,8 +1267,9 @@ A pull request says which gates it did not run.
 
 1. Answered by measurement ([above](#where-the-data-goes)): the response is exact and the app's
    reading of it rounds a 64-bit integer above 2^53 and a decimal of more than fifteen
-   significant digits. Still open: the component library reading the response's text, so that a
-   page shows such a value exactly; and what a page does when one value fails a read.
+   significant digits. Decided: the component library reads the response's text and keeps such
+   a value as an exact number. Still open: writing such a value exactly, and what a page does
+   when one value fails a read.
 2. Answered by measurement: a view is read as an entity with no key.
 3. As whom does the app read and write, and who may read and write what? Access has no
    row-level permissions; the target has them. The connector's default is the app's owner for
@@ -1269,7 +1287,8 @@ A pull request says which gates it did not run.
 6. What exactly does the second assembly input hold
    ([above](#what-the-app-is-generated-from))? To be settled on the first page that is proven:
    which controls, which properties of each, how a subform refers to its parent, and how an
-   action is named.
+   action is named. Decided: a separate input, `rfm_ir::data_app::DataAppInput`, with its own
+   version, holding forms first and reports from slice D.
 7. The reference for a form and a report is Access itself
    ([above](#the-oracle)), checked on one synthetic form and one synthetic report. Still open:
    the text a format produces, a control's state where code changes it, a form that runs code

@@ -1,0 +1,66 @@
+{
+  "values": {
+    "currency": ["0", "1234.5", "-1234.5", "0.5", "0.005", "-0.005", "0.015", "-0.001", "1234567.8912", "922337203685477.5807", "-922337203685477.5808", null],
+    "double": [0, 1234.5678, -1234.5678, 0.5, 2.675, 1.005, 2.5, 3.5, -2.5, 123456789012345, 1e15, 0.0001, 0.00001, -0.001, 1e-6, 1e-7, 1e-10, 1e-15, 1e-16, 1.25e-20, 0.000123456789012345, 0.000123456789012, 0.0001234567890123, 0.012345678901234, 0.0123456789012345, null],
+    "long": [0, 42, 1234567, -1234567, null],
+    "dateTime": [[2026, 12, 19, 0, 0, 0], [2026, 1, 5, 13, 2, 3], [2026, 1, 5, 0, 0, 1], [1899, 12, 30, 13, 2, 3], [1899, 12, 30, 0, 0, 0], [100, 1, 1, 0, 0, 0], [9999, 12, 31, 23, 59, 59], [1929, 6, 15, 12, 0, 0], [1930, 6, 15, 12, 0, 0], [1949, 6, 15, 12, 0, 0], [1950, 6, 15, 12, 0, 0], [2029, 6, 15, 12, 0, 0], [2030, 6, 15, 12, 0, 0], [2049, 6, 15, 12, 0, 0], [2050, 6, 15, 12, 0, 0], null],
+    "yesNo": [true, false]
+  },
+  "groups": [
+    {"patterns": ["$#,##0.00;($#,##0.00)"], "places": [null], "types": ["currency"]},
+    {"patterns": ["Short Date", "General Date", "Long Date", "Medium Date", "Long Time", "Medium Time", "Short Time"], "places": [null], "types": ["dateTime"]},
+    {"patterns": ["Standard", "Fixed"], "places": [null, 0], "types": ["currency", "double"]},
+    {"patterns": ["General Number"], "places": [null], "types": ["currency", "double", "long"]},
+    {"patterns": ["General Number"], "places": [0], "types": ["double"]},
+    {"patterns": ["Currency"], "places": [null, 0], "types": ["currency", "double"]},
+    {"patterns": ["Euro"], "places": [null], "types": ["currency"]},
+    {"patterns": ["Percent", "Scientific"], "places": [null], "types": ["double"]},
+    {"patterns": ["Yes/No", "True/False", "On/Off"], "places": [null], "types": ["yesNo", "long"]},
+    {"patterns": [""], "places": [null], "types": ["currency", "double", "dateTime", "yesNo"]},
+    {"patterns": ["0.00;(0.00);\"zero\";\"null\"", "#,##0.##", "0", "0.00%", "0.00E+00", "#.##"], "places": [null], "types": ["double"]},
+    {"patterns": ["#,##0,", "\\#00000"], "places": [null], "types": ["long"]},
+    {"patterns": ["0.0"], "places": [3], "types": ["double"]},
+    {"patterns": ["#.##"], "places": [3], "types": ["double"]},
+    {"patterns": ["0"], "places": [2], "types": ["double"]},
+    {"patterns": ["#,##0.##"], "places": [1], "types": ["double"]},
+    {"patterns": ["0.00E+00"], "places": [1], "types": ["double"]},
+    {"patterns": ["0.00;(0.00);\"zero\";\"null\""], "places": [0], "types": ["double"]},
+
+    {"patterns": [".00"], "places": [null], "types": ["double"], "values": [12.5, 0.5, -12.5]},
+    {"patterns": [".00E+00"], "places": [null], "types": ["double"], "values": [1234, 0.0123]},
+
+    {"patterns": [",0"], "places": [null], "types": ["double"], "values": [5]},
+    {"patterns": ["0.0.0"], "places": [null], "types": ["double"], "values": [1.25]},
+    {"patterns": [";0"], "places": [null], "types": ["double"], "values": [5, -5]},
+    {"patterns": ["0E+#"], "places": [null], "types": ["double"], "values": [5, 12345]},
+
+    {"patterns": ["General Date"], "places": [null], "types": ["double"], "values": [1.5]},
+    {"patterns": ["General Date"], "places": [null], "types": ["currency"], "values": ["1.5"]},
+    {"patterns": ["Short Date"], "places": [null], "types": ["double"], "values": [1.5]},
+    {"patterns": ["Short Date"], "places": [null], "types": ["currency"], "values": ["1.5"]},
+    {"patterns": ["Long Date"], "places": [null], "types": ["currency"], "values": ["45000.25"]},
+
+    {"patterns": ["Percent"], "places": [0, 3], "types": ["double"], "values": [0.12345]},
+    {"patterns": ["Scientific"], "places": [0, 4], "types": ["double"], "values": [12345.678]},
+    {"patterns": ["Euro"], "places": [0], "types": ["double"], "values": [1234.5]},
+    {"patterns": ["Percent"], "places": [null], "types": ["currency"], "values": ["1.2345"]},
+    {"patterns": ["Scientific"], "places": [null], "types": ["currency"], "values": ["1234.5678"]},
+    {"patterns": ["Percent"], "places": [2], "types": ["double"], "values": [-0.00001]},
+    {"patterns": ["Standard"], "places": [null], "types": ["yesNo"], "values": [true, false]},
+    {"patterns": ["Currency", "0.00"], "places": [null], "types": ["yesNo"], "values": [true]},
+
+    {"patterns": ["[Red]0.00"], "places": [null], "types": ["double"], "values": [5, -5]},
+    {"patterns": ["\\A0"], "places": [null], "types": ["double"], "values": [5]},
+    {"patterns": ["0:00"], "places": [null], "types": ["double"], "values": [125]},
+    {"patterns": ["+0;-0"], "places": [null], "types": ["double"], "values": [5, -5]},
+    {"patterns": ["00.0E+00"], "places": [null], "types": ["double"], "values": [12345]},
+    {"patterns": ["0.00e-00"], "places": [null], "types": ["double"], "values": [0.00123, 12345]},
+    {"patterns": ["0.0;"], "places": [null], "types": ["double"], "values": [-5]},
+    {"patterns": ["0;-0;"], "places": [null], "types": ["double"], "values": [0]},
+    {"patterns": ["0;;;\"none\""], "places": [null], "types": ["double"], "values": [null]},
+    {"patterns": ["0", "#,##0"], "places": [null], "types": ["double"], "values": [1e120]},
+
+    {"patterns": ["#E+#"], "places": [null], "types": ["double"], "values": [0, 5]},
+    {"patterns": ["General Date"], "places": [null], "types": ["double"], "values": [0.000008, 0.99999999]}
+  ]
+}
