@@ -6,11 +6,11 @@ mod xml_scan;
 
 use rfm_ir::Severity;
 
-use crate::budget::{Budget, Kept, KeptList, Spent};
 use crate::diagnose::{Reports, report};
 use crate::text::{Block, BlockKind, PropertyClass, TextLocation, Tree};
 use crate::working::{BTreeMap, Vec};
 use crate::{Part, codes, kind, objects};
+use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
 use text_gaps::{GapPath, GapRows};
 
 pub use crate::model::{IgnoredText, InventoryCoverage, TextCoverage, UnhandledText, XmlCoverage};

@@ -1,7 +1,7 @@
 //! Recognises external sources in Access statements without inspecting string literals.
 
-use crate::budget::{Budget, Spent};
 use crate::inventory::ExternalSource;
+use rfm_bounded::budget::{Budget, Spent};
 
 enum Token<'a> {
     Literal,

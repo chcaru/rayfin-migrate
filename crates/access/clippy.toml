@@ -34,4 +34,11 @@ disallowed-methods = [
     { path = "std::str::FromStr::from_str", reason = "R18: construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
     { path = "core::convert::TryInto::try_into", reason = "R18: use charged construction for shared text types" },
     { path = "str::parse", reason = "R18: parse document text as integers at the sealed boundary" },
+    { path = "std::boxed::Box::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::string::String::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::vec::Vec::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "roxmltree::Document::parse", reason = "parse through rfm_bounded::xml::parse: it runs the guard and charges the budget first" },
+    { path = "roxmltree::Document::parse_with_options", reason = "parse through rfm_bounded::xml::parse: it runs the guard and charges the budget first" },
+    { path = "zip::read::ZipArchive::new", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::ZipArchive::with_config", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
 ]

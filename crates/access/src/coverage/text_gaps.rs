@@ -1,7 +1,7 @@
-use crate::budget::{Budget, KeptList, Spent};
 use crate::model::UnhandledText;
 use crate::text::{BlockId, BlockKind, PATH_DEPTH_LIMIT, ROOT, append_label};
 use crate::working::{BTreeMap, String, Vec};
+use rfm_bounded::budget::{Budget, KeptList, Spent};
 
 const ROW_LIMIT: usize = 200;
 

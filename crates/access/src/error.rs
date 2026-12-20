@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use rfm_bounded::archive::ArchiveError;
+
 use crate::working::String;
 
 /// Why a template package could not be read.
@@ -89,16 +91,18 @@ pub enum Error {
     Budget(crate::Spent),
 }
 
-impl From<crate::archive_end::Error> for Error {
-    fn from(error: crate::archive_end::Error) -> Self {
+impl From<ArchiveError> for Error {
+    fn from(error: ArchiveError) -> Self {
         match error {
-            crate::archive_end::Error::Io(error) => Self::Io(error),
-            crate::archive_end::Error::TooManyEntries { count, limit } => {
-                Self::TooManyEntries { count, limit }
-            }
-            crate::archive_end::Error::Layout(message) => {
-                Self::Zip(zip::result::ZipError::InvalidArchive(message.into()))
-            }
+            ArchiveError::Io(error) => Self::Io(error),
+            ArchiveError::Zip(error) => Self::Zip(error),
+            ArchiveError::PackageTooLarge { limit } => Self::PackageTooLarge { limit },
+            ArchiveError::TooManyEntries { count, limit } => Self::TooManyEntries { count, limit },
+            ArchiveError::DuplicateEntryName => Self::DuplicateEntryName,
+            ArchiveError::InconsistentEntryHeaders => Self::InconsistentEntryHeaders,
+            ArchiveError::OverlappingEntryRanges => Self::OverlappingEntryRanges,
+            ArchiveError::LocalEntryGap => Self::LocalEntryGap,
+            ArchiveError::Budget(spent) => spent.into(),
         }
     }
 }

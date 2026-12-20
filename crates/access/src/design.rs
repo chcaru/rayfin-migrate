@@ -1,6 +1,5 @@
 use rfm_ir::{DocumentPath, NodeId, Severity};
 
-use crate::budget::{Budget, Kept, KeptList, Spent};
 use crate::codes;
 use crate::diagnose::{Reports, report};
 use crate::inventory::{
@@ -11,6 +10,7 @@ use crate::names;
 use crate::text::{Block, BlockId, BlockKind, Property, PropertyClass, ROOT, Tree};
 use crate::values::{UndecidedCause, Values};
 use crate::working::{BTreeMap, BTreeSet, Vec};
+use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
 
 pub(crate) fn has_overlong_name(
     budget: &Budget,

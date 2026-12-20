@@ -17,7 +17,9 @@ const TEXT_OVERHEAD: u64 = 32;
 const RECORD_CHARGE: u64 = 64;
 // Control is the largest retained element at 224 bytes on the measured target.
 const MAX_RECORD_BYTES: usize = 256;
-pub(crate) const TEXT_TAG: &str = "$access::Kept";
+/// The serializer tag for charged text.
+#[doc(hidden)]
+pub const TEXT_TAG: &str = "$bounded::Kept";
 
 /// How much of the retention and work limits a read used.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,15 +47,17 @@ pub enum Spent {
     },
 }
 
+/// The retained-byte and work-step limits for a single file read.
 #[must_use]
-pub(crate) struct Budget {
+pub struct Budget {
     limit: BudgetUsed,
     left: Cell<BudgetUsed>,
     spent: Cell<Option<Spent>>,
 }
 
 impl Budget {
-    pub(crate) const fn new(bytes: u64, steps: u64) -> Self {
+    /// Starts a read with the given byte and step limits.
+    pub const fn new(bytes: u64, steps: u64) -> Self {
         let limit = BudgetUsed { bytes, steps };
         Self {
             limit,
@@ -62,7 +66,8 @@ impl Budget {
         }
     }
 
-    pub(crate) fn used(&self) -> BudgetUsed {
+    /// Returns the bytes and steps charged so far.
+    pub fn used(&self) -> BudgetUsed {
         let left = self.left.get();
         BudgetUsed {
             bytes: self.limit.bytes - left.bytes,
@@ -70,30 +75,35 @@ impl Budget {
         }
     }
 
-    pub(crate) fn charge(&self, bytes: u64) -> Result<(), Spent> {
+    /// Charges bytes against the retention limit.
+    pub fn charge(&self, bytes: u64) -> Result<(), Spent> {
         self.take(bytes, 0)
     }
 
-    pub(crate) fn step(&self, steps: u64) -> Result<(), Spent> {
+    /// Charges steps against the work limit.
+    pub fn step(&self, steps: u64) -> Result<(), Spent> {
         self.take(0, steps)
     }
 
-    pub(crate) fn work(&self, len: usize) -> Result<(), Spent> {
+    /// Charges a work step for each started block of 64 bytes.
+    pub fn work(&self, len: usize) -> Result<(), Spent> {
         self.step((len as u64).div_ceil(64))
     }
 
-    pub(crate) fn repeated_work(&self, count: usize, len: usize) -> Result<(), Spent> {
+    fn repeated_work(&self, count: usize, len: usize) -> Result<(), Spent> {
         self.step((count as u64).saturating_mul((len as u64).div_ceil(64)))
     }
 
-    pub(crate) fn ordered_probe(&self, entries: usize, width: usize) -> Result<(), Spent> {
+    /// Charges work for a B-tree probe at the given entry count and key width.
+    pub fn ordered_probe(&self, entries: usize, width: usize) -> Result<(), Spent> {
         // A B-tree branches at least two ways below each internal node. Allow
         // sixteen comparisons at each level (std's nodes hold eleven keys).
         let levels = entries.checked_ilog2().map_or(0, |height| height + 1);
         self.repeated_work(entries.min(16 * levels as usize), width)
     }
 
-    pub(crate) fn visits<I: IntoIterator>(
+    /// Charges a step for each item visited.
+    pub fn visits<I: IntoIterator>(
         &self,
         items: I,
     ) -> impl Iterator<Item = Result<I::Item, Spent>> {
@@ -103,10 +113,8 @@ impl Budget {
         })
     }
 
-    pub(crate) fn sorting(
-        &self,
-        widths: impl ExactSizeIterator<Item = usize>,
-    ) -> Result<(), Spent> {
+    /// Charges work for sorting keys of the given widths.
+    pub fn sorting(&self, widths: impl ExactSizeIterator<Item = usize>) -> Result<(), Spent> {
         let count = widths.len();
         if count < 2 {
             return Ok(());
@@ -124,15 +132,13 @@ impl Budget {
         self.repeated_work(comparisons, widest)
     }
 
-    pub(crate) fn keep(&self, text: &str) -> Result<Kept, Spent> {
+    /// Charges and retains a copy of the text.
+    pub fn keep(&self, text: &str) -> Result<Kept, Spent> {
         self.keep_with(text.len(), || Arc::from(text))
     }
 
-    pub(crate) fn keep_with(
-        &self,
-        len: usize,
-        build: impl FnOnce() -> Arc<str>,
-    ) -> Result<Kept, Spent> {
+    /// Charges the estimated text length before building it, then charges any excess.
+    pub fn keep_with(&self, len: usize, build: impl FnOnce() -> Arc<str>) -> Result<Kept, Spent> {
         self.charge_text(len)?;
         let text = build();
         if text.len() > len {
@@ -142,24 +148,28 @@ impl Budget {
         Ok(Kept(text))
     }
 
-    pub(crate) fn charge_text(&self, len: usize) -> Result<(), Spent> {
+    /// Charges text bytes, fixed storage overhead, and work steps.
+    pub fn charge_text(&self, len: usize) -> Result<(), Spent> {
         self.charge((len as u64).saturating_add(TEXT_OVERHEAD))?;
         self.step(1)?;
         self.work(len)
     }
 
-    pub(crate) fn record<T>(&self) -> Result<(), Spent> {
+    /// Charges one retained record, asserting that its type fits the record size cap.
+    pub fn record<T>(&self) -> Result<(), Spent> {
         const { assert!(size_of::<T>() <= MAX_RECORD_BYTES) };
         self.take(RECORD_CHARGE, 1)
     }
 
-    pub(crate) fn push<T>(&self, list: &mut KeptList<T>, value: T) -> Result<(), Spent> {
+    /// Charges a record before appending it to the list.
+    pub fn push<T>(&self, list: &mut KeptList<T>, value: T) -> Result<(), Spent> {
         self.record::<T>()?;
         list.0.push(value);
         Ok(())
     }
 
-    pub(crate) fn insert<K: Ord, V>(
+    /// Charges a key-value record before inserting or replacing it in the map.
+    pub fn insert<K: Ord, V>(
         &self,
         map: &mut KeptMap<K, V>,
         key: K,
@@ -170,7 +180,8 @@ impl Budget {
         Ok(())
     }
 
-    pub(crate) fn entry<'a, K: Ord, V: Default>(
+    /// Borrows the entry, charging a record before inserting a missing key.
+    pub fn entry<'a, K: Ord, V: Default>(
         &self,
         map: &'a mut BTreeMap<K, V>,
         key: K,
@@ -214,7 +225,8 @@ impl Budget {
 pub struct Kept(Arc<str>);
 
 impl Kept {
-    pub(crate) fn fixed(text: &'static str) -> Self {
+    /// Keeps text written in the source without charging a file budget.
+    pub fn fixed(text: &'static str) -> Self {
         Self(Arc::from(text))
     }
 
@@ -312,7 +324,7 @@ impl<'a, T> IntoIterator for &'a KeptList<T> {
 
 impl<T: Serialize> Serialize for KeptList<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_newtype_struct("$access::KeptList", &self.0)
+        serializer.serialize_newtype_struct("$bounded::KeptList", &self.0)
     }
 }
 
@@ -321,7 +333,8 @@ impl<T: Serialize> Serialize for KeptList<T> {
 pub struct KeptMap<K, V>(BTreeMap<K, V>);
 
 impl<K: Ord, V> KeptMap<K, V> {
-    pub(crate) fn get_mut<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<&mut V>
+    /// Mutably borrows an existing value without inserting a record.
+    pub fn get_mut<Q: Ord + ?Sized>(&mut self, key: &Q) -> Option<&mut V>
     where
         K: Borrow<Q>,
     {
@@ -345,7 +358,7 @@ impl<K, V> Deref for KeptMap<K, V> {
 
 impl<K: Ord + Serialize, V: Serialize> Serialize for KeptMap<K, V> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_newtype_struct("$access::KeptMap", &self.0)
+        serializer.serialize_newtype_struct("$bounded::KeptMap", &self.0)
     }
 }
 

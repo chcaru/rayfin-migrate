@@ -4,8 +4,8 @@ use rfm_ir::coverage::Coverage;
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
-use crate::budget::{Budget, Kept, KeptMap, Spent};
 use crate::model::XmlCoverage;
+use rfm_bounded::budget::{Budget, Kept, KeptMap, Spent};
 
 pub use crate::model::{
     Control, ControlDefault, DataMacro, Design, DesignProperty, Event, EventHandler, EventOwner,

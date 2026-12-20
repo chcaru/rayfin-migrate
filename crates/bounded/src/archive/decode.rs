@@ -2,38 +2,45 @@ use std::io::{Read, Seek};
 
 use zip::ZipArchive;
 
-use crate::Part;
 use crate::working::{String, Vec};
 
+/// Why an archive entry could not be read as text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub(crate) enum PartError {
+pub enum EntryError {
+    /// The entry exceeds its individual size limit.
     #[error("The part exceeds the uncompressed size limit and was not read.")]
     TooLarge,
-    #[error("The template package exceeds the total uncompressed byte budget.")]
+    /// The archive exceeds the total number of uncompressed bytes it may read.
+    #[error("The archive exceeds the total uncompressed byte limit.")]
     TotalLimit,
+    /// The entry could not be decompressed or was not found.
     #[error("The part could not be decompressed.")]
     Unreadable,
+    /// The entry is not valid UTF-8.
     #[error("The part is not valid UTF-8.")]
     Utf8,
+    /// The entry is not valid UTF-16 little-endian text.
     #[error("The part is not valid UTF-16 little-endian text.")]
     Utf16,
 }
 
-pub(crate) fn read_text<R: Read + Seek>(
+pub(super) fn read_text<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
     index: usize,
-    part: &Part,
+    size: u64,
     limit: u64,
     remaining: &mut u64,
-) -> Result<String, PartError> {
-    if part.size > limit {
-        return Err(PartError::TooLarge);
+) -> Result<String, EntryError> {
+    if size > limit {
+        return Err(EntryError::TooLarge);
     }
-    let entry = archive.by_index(index).map_err(|_| PartError::Unreadable)?;
+    let entry = archive
+        .by_index(index)
+        .map_err(|_| EntryError::Unreadable)?;
     decode(read_limited(entry, limit, remaining)?)
 }
 
-fn read_limited(reader: impl Read, limit: u64, remaining: &mut u64) -> Result<Vec<u8>, PartError> {
+fn read_limited(reader: impl Read, limit: u64, remaining: &mut u64) -> Result<Vec<u8>, EntryError> {
     let mut bytes = Vec::new();
     let result = reader
         .take(limit.min(*remaining).saturating_add(1))
@@ -41,17 +48,17 @@ fn read_limited(reader: impl Read, limit: u64, remaining: &mut u64) -> Result<Ve
     // Count the bytes already produced even when the part exceeded its limit or failed to read.
     let Some(left) = remaining.checked_sub(bytes.len() as u64) else {
         *remaining = 0;
-        return Err(PartError::TotalLimit);
+        return Err(EntryError::TotalLimit);
     };
     *remaining = left;
     if bytes.len() as u64 > limit {
-        return Err(PartError::TooLarge);
+        return Err(EntryError::TooLarge);
     }
-    result.map_err(|_| PartError::Unreadable)?;
+    result.map_err(|_| EntryError::Unreadable)?;
     Ok(bytes)
 }
 
-fn decode(mut bytes: Vec<u8>) -> Result<String, PartError> {
+fn decode(mut bytes: Vec<u8>) -> Result<String, EntryError> {
     if let Some(text) = bytes.strip_prefix(b"\xff\xfe") {
         return decode_utf16(text);
     }
@@ -60,21 +67,22 @@ fn decode(mut bytes: Vec<u8>) -> Result<String, PartError> {
     } else if bytes.get(1) == Some(&0) {
         return decode_utf16(&bytes);
     }
-    String::from_utf8(bytes).map_err(|_| PartError::Utf8)
+    String::from_utf8(bytes).map_err(|_| EntryError::Utf8)
 }
 
-fn decode_utf16(bytes: &[u8]) -> Result<String, PartError> {
+fn decode_utf16(bytes: &[u8]) -> Result<String, EntryError> {
     let (units, trailing) = bytes.as_chunks::<2>();
     if !trailing.is_empty() {
-        return Err(PartError::Utf16);
+        return Err(EntryError::Utf16);
     }
     char::decode_utf16(units.iter().copied().map(u16::from_le_bytes))
         .collect::<Result<_, _>>()
-        .map_err(|_| PartError::Utf16)
+        .map_err(|_| EntryError::Utf16)
 }
 
 #[cfg(test)]
 mod tests {
+    use super::EntryError as PartError;
     use super::*;
 
     #[test]

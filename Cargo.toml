@@ -16,6 +16,7 @@ repository = "https://github.com/chcaru/rayfin-migrate"
 # Workspace crates.
 rfm-access = { path = "crates/access" }
 rfm-assemble = { path = "crates/assemble" }
+rfm-bounded = { path = "crates/bounded" }
 rfm-calc = { path = "crates/calc" }
 rfm-fabric = { path = "crates/fabric" }
 rfm-geo = { path = "crates/geo" }

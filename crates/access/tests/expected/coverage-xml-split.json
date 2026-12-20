@@ -1,5 +1,5 @@
 {
-  "note": "XML coverage of each fixture under the rules of section 5 of the slice A brief, in the contract of the shared coverage type: every element is consumed, ignored or unhandled; generic is a part of consumed; attributes are counted on consumed elements only. Counted by a reference that shares no code with the reader. Counts only.",
+  "note": "XML coverage of each fixture under the reader's rules (`crates/access/src/coverage/rules.rs`), in the contract of the shared coverage type: every element is consumed, ignored or unhandled; generic is a part of consumed; attributes are counted on consumed elements only. Counted by a reference that shares no code with the reader. Counts only.",
   "synthetic1": {
     "parts": 36,
     "elements": {

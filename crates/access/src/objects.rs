@@ -1,10 +1,10 @@
 use rfm_ir::{DiagnosticCode, DocumentPath, NodeId, NodeKind, Severity};
 use roxmltree::Node;
 
-use crate::budget::{Budget, Kept, Spent};
 use crate::diagnose::{Reports, report, root_id};
 use crate::working::{BTreeMap, BTreeSet};
 use crate::{Part, PartKind, codes, document_path, kind, xml};
+use rfm_bounded::budget::{Budget, Kept, Spent};
 
 const OBJECTS_DIR: &str = "template/database/objects/";
 const OBJECT_RELS_DIR: &str = "template/database/objects/_rels/";

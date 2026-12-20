@@ -483,8 +483,7 @@ Fabric's public REST API creates and updates a SQL database item from exactly su
 the service builds it and deploys it. Measured ([record](../spikes/access-sql-connector.md)):
 
 - A project file of five lines and one `.sql` file per object created a database in one call,
-  and updated it. The project file must name version 2.1 of the SQL projects SDK; with version
-  1.0.0, which that page shows, the service accepts the request and its build then fails.
+  and updated it, with a project file that names version 2.1 of the SQL projects SDK.
 - A post-deployment script in the project is run by the service. So the rows of a small
   database are loaded through the same call, as text the tool wrote offline.
 - Deploying an app with the connector creates a GraphQL item beside it. In a test on 2026-12-19, decimals and 64-bit integers written to it as literals kept every digit.
@@ -818,8 +817,7 @@ its properties, its navigation pane and its code references. Two of its numbers 
 That is the size of the first target.
 
 A template package has no engine's answers beside it, so the sample is also opened once on a
-machine with Access, to write its oracle file. Measured, on private copies outside the
-repository, in counts only:
+machine with Access, to write its oracle file. Measured on the first sample, in counts only:
 
 - Access made a database from the package in 49 seconds. The engine then stated the same 9
   tables, 87 fields, 233 rows, 5 relationships and 30 queries as the package's inventory. All 9
@@ -985,8 +983,8 @@ using the current parser charge.
 | Two 256-byte URIs | 1,309,491,906 | 4.09–4.59 s | 3.1–3.5 |
 
 At the default 586 million steps, both long-URI cases are refused before parsing; the
-highest measured time per step, for the short URI, gives about 7.85 s at that limit on the
-measuring machine, including non-parser work, and is not a general time bound.
+highest measured time per step, for the short URI, gives about 7.85 s at that limit in that
+calibration, including non-parser work, and is not a general time bound.
 Narrower tags with a long URI took 0.9 s at a comparable total attribute count.
 
 Block-text parsing admits at most 200,000 properties and blocks per part. Continuations and
@@ -1027,9 +1025,9 @@ ZIP directory retention bound if `indexmap` 2.14.2 or `hashbrown` 0.17.2 changes
 | ID | Place | What it multiplies | Bound | Closed by |
 |---|---|---|---|---|
 | R1 | Tree reservation, growth and shrink (`parse.rs`) | Raw markup counts times node and attribute record sizes; resizing adds transient copies | 2 million each of raw `<`, raw `=` and parsed nodes; one part's tree at a time | within threshold |
-| R2 | Expanded-name duplicate check (`parse.rs`, `lib.rs`) | Attribute pairs in each tag times the compared URI and name lengths | Attribute, URI and name limits; pair estimate charged before parsing | R14b |
+| R2 | Expanded-name duplicate check (`parse.rs`, `lib.rs`) | Attribute pairs in each tag times the compared URI and name lengths | Attribute, URI and name limits; pair estimate charged before parsing | the pair estimate charged before parsing |
 | R3 | Namespace inheritance (`parse.rs`, `lib.rs`) | Elements declaring namespaces times inherited bindings copied or checked | 64 explicit namespace markers per part | bounded by the guard |
-| R4 | Namespace prefix lookup (`parse.rs`) | Elements and prefixed attributes times bindings searched and prefix comparisons | Namespace and name limits; the prefix bytes compared are charged before parsing (R24) | R14b, R24 |
+| R4 | Namespace prefix lookup (`parse.rs`) | Elements and prefixed attributes times bindings searched and prefix comparisons | Namespace and name limits; the prefix bytes compared are charged before parsing | the pair and prefix charges before parsing |
 | R5 | Namespace insertion (`lib.rs`) | Namespace insertions times bindings shifted | 64 explicit namespace markers per part | bounded by the guard |
 | R6 | Text joining (`parse.rs`, `after_text`) | Transient copies of text, CDATA and decoded references | Linear in the part's text | linear |
 | R7 | Attribute value normalization (`parse.rs`) | Buffer work per attribute value byte | Linear in the part's input | linear |
@@ -1046,15 +1044,13 @@ ZIP directory retention bound if `indexmap` 2.14.2 or `hashbrown` 0.17.2 changes
 
 | ID | Phase | Closed by |
 |---|---|---|
-| Z1 to Z6 | The library's search and recovery paths for an archive that is not in the plain form | Not reached (R15) |
-| Z9 | The library's handling of gaps between local records | Not reached (R15b): the reader's own pass refuses any gap that could hold a fixed local header |
+| Z1 to Z6 | The library's search and recovery paths for an archive that is not in the plain form | Not reached: the preflight refuses any other layout |
+| Z9 | The library's handling of gaps between local records | Not reached: the reader's own pass refuses any gap that could hold a fixed local header |
 
 | ID | Place | What it multiplies | Bound | Closed by |
 |---|---|---|---|---|
-| Z7 | Central header and extra-field decoding (`zip_archive.rs`, `read/mod.rs`, `extra_field.rs`) | Records and variable fields times retained header metadata | Directory byte, record size and entry count caps and a byte-budget charge before decoding | R15, R23 |
-| Z8 | Local record validation (`zip_archive.rs`, `types.rs`) | Reads, decoding and allocation for each local name and extra field | Disjoint ranges fit before the directory; the reader charges the header work before library validation | R15b |
-
-The full audit is kept outside the repository.
+| Z7 | Central header and extra-field decoding (`zip_archive.rs`, `read/mod.rs`, `extra_field.rs`) | Records and variable fields times retained header metadata | Directory byte, record size and entry count caps and a byte-budget charge before decoding | the preflight and the byte-budget charge |
+| Z8 | Local record validation (`zip_archive.rs`, `types.rs`) | Reads, decoding and allocation for each local name and extra field | Disjoint ranges fit before the directory; the reader charges the header work before library validation | the local-range check |
 
 **Read and found linear:** field reads, name and extra-field decoding, range traversal after sorting, indexed entry positioning and the capped stored/deflate read path.
 

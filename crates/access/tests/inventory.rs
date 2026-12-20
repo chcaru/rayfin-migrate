@@ -353,6 +353,7 @@ fn inventory_serialization_is_stable_across_reads_and_archive_entry_order() {
         )
     );
 
+    #[expect(clippy::disallowed_methods, reason = "reads a test fixture's layout")]
     let mut archive = ZipArchive::new(Cursor::new(builder.build())).unwrap();
     let mut reversed = TwbxBuilder::new();
     for i in (0..archive.len()).rev() {

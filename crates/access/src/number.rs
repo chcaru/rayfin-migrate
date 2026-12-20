@@ -19,13 +19,13 @@ impl Integer for u64 {}
 impl Integer for usize {}
 
 /// Parses a document number without constructing any shared text types.
-#[expect(clippy::disallowed_methods, reason = "R18: sealed integer parsing")]
+#[expect(clippy::disallowed_methods, reason = "sealed integer parsing")]
 pub(crate) fn parse_integer<T: Integer>(value: &str) -> Option<T> {
     value.parse().ok()
 }
 
 /// Converts a source line or column to the shared diagnostic coordinate type.
-#[expect(clippy::disallowed_methods, reason = "R18: saturating u32 coordinates")]
+#[expect(clippy::disallowed_methods, reason = "saturating u32 coordinates")]
 pub(crate) fn saturating_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

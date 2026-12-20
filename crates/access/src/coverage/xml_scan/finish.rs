@@ -1,9 +1,9 @@
 use std::collections::hash_map::Entry;
 
 use super::{PathId, XmlScan};
-use crate::budget::{Budget, Kept, Spent};
 use crate::model::XmlCoverage;
 use crate::working::HashMap;
+use rfm_bounded::budget::{Budget, Kept, Spent};
 
 impl XmlScan {
     #[expect(clippy::disallowed_types, reason = "charged shared XML coverage rows")]

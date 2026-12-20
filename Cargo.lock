@@ -764,12 +764,12 @@ name = "rfm-access"
 version = "0.1.0"
 dependencies = [
  "insta",
+ "rfm-bounded",
  "rfm-ir",
  "rfm-testkit",
  "roxmltree",
  "serde",
  "serde_json",
- "sha2",
  "thiserror 2.0.21",
  "zip",
 ]
@@ -790,6 +790,17 @@ dependencies = [
  "rfm-visual",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rfm-bounded"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "serde",
+ "sha2",
+ "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]

@@ -2,13 +2,11 @@ use std::collections::btree_map::Entry;
 use std::io::{Read, Seek};
 use std::path::Path;
 
+use rfm_bounded::archive::Archive;
 use rfm_ir::{DiagnosticCode, NodeId, NodeKind, Severity};
 use roxmltree::Node;
-use zip::ZipArchive;
 
-use crate::budget::{Budget, Kept, KeptList, Spent};
 use crate::coverage::{InventoryCoverage, TextScan, TextUse, XmlScan};
-use crate::decode::{PartError, read_text};
 use crate::diagnose::{Position, Reports, report, root_id, try_report};
 use crate::inventory::{
     DataMacro, ExternalSource, Inventory, InventoryEntry, InventoryKind, InventoryRead,
@@ -17,11 +15,13 @@ use crate::inventory::{
 use crate::objects::{Metadata, ObjectParts};
 use crate::values::Values;
 use crate::working::{BTreeMap, String, Vec};
-use crate::xml_guard::Refusal;
 use crate::{
     Error, Limits, Part, PartKind, codes, design, kind, names, objects, open_archive, open_source,
     tables, text, xml,
 };
+use rfm_bounded::archive::EntryError as PartError;
+use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
+use rfm_bounded::xml::XmlRefusal as Refusal;
 
 /// Opens a template package and reads its inventory with default [`Limits`].
 ///
@@ -62,7 +62,6 @@ pub fn read_inventory<R: Read + Seek>(
     let mut scan = Scan {
         archive,
         limits: *limits,
-        remaining: limits.content_bytes(),
         budget: &budget,
         objects: ObjectParts::default(),
         known: BTreeMap::new(),
@@ -238,9 +237,8 @@ fn xml_limit_message(refusal: Refusal) -> &'static str {
 }
 
 struct Scan<'a, R> {
-    archive: ZipArchive<R>,
+    archive: Archive<R>,
     limits: Limits,
-    remaining: u64,
     budget: &'a Budget,
     objects: ObjectParts,
     known: KnownObjects,
@@ -366,13 +364,10 @@ impl<R: Read + Seek> Scan<'_, R> {
             }
             _ => {}
         }
-        let text = match read_text(
-            &mut self.archive,
-            index,
-            part,
-            self.limits.part_bytes(part.kind),
-            &mut self.remaining,
-        ) {
+        let text = match self
+            .archive
+            .read_text(index, self.limits.part_bytes(part.kind))
+        {
             Ok(text) => text,
             Err(PartError::TotalLimit) => return Err(Error::TotalContentLimit),
             Err(error) => {
@@ -385,6 +380,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                 return Ok(());
             }
         };
+        let text = text.as_str();
         if part.kind == PartKind::Module {
             if let Some((name, _)) = self.identify(part)? {
                 self.budget.work(text.len())?;
@@ -400,10 +396,10 @@ impl<R: Read + Seek> Scan<'_, R> {
             return Ok(());
         }
         if part.kind.is_block_text() {
-            self.block_text(part, &text)?;
+            self.block_text(part, text)?;
             return Ok(());
         }
-        match xml::parse(&text, self.budget) {
+        match xml::parse(text, self.budget) {
             Ok(doc) => self.xml(part, doc.root_element()),
             Err(xml::ParseError::Budget(spent)) => return Err(spent.into()),
             Err(xml::ParseError::Preflight(Refusal::NameLength)) => self.refuse_name(part),

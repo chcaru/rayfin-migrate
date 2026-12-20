@@ -6,9 +6,9 @@ use rfm_ir::{
 };
 use serde::{Serialize, Serializer};
 
-use crate::budget::{Budget, Kept, KeptMap, Spent, TEXT_TAG};
 use crate::codes;
 use crate::working::{BTreeMap, String, Vec};
+use rfm_bounded::budget::{Budget, Kept, KeptMap, Spent, TEXT_TAG};
 
 pub(crate) type Position = (Span, u32, u32, String);
 

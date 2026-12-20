@@ -2,12 +2,12 @@ use std::fmt;
 
 use rfm_ir::{DiagnosticCode, DocumentPath, NodeId, Severity};
 
-use crate::budget::{Budget, Kept, KeptList, Spent};
 use crate::codes;
 use crate::diagnose::{Position, Reports, report, try_report};
 use crate::inventory::ExternalSource;
 use crate::statement::external_source;
 use crate::text::{BlockId, Tree};
+use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
 
 #[derive(Clone, Copy)]
 #[repr(u8)]

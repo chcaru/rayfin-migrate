@@ -1,7 +1,6 @@
 use rfm_ir::{DocumentPath, NodeId, Severity};
 use roxmltree::Node;
 
-use crate::budget::{Budget, Kept, KeptList, Spent};
 use crate::diagnose::{Reports, child_id, root_id, try_report};
 use crate::inventory::{
     DesignProperty, Field, Index, IndexField, InventoryEntry, Relationship, RelationshipField,
@@ -11,6 +10,7 @@ use crate::names::{decode_name, decoded_too_long, too_long};
 use crate::values::Values;
 use crate::working::{BTreeMap, BTreeSet, Vec};
 use crate::{codes, kind, xml};
+use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
 
 pub(crate) const MAX_SUB_FIELD_DEPTH: u8 = 2;
 

@@ -4,10 +4,10 @@ use std::ops::Range;
 
 use rfm_ir::Span;
 
-use crate::budget::{Budget, Spent};
 use crate::diagnose::Position;
 use crate::number::{parse_integer, saturating_u32};
 use crate::working::{String, Vec};
+use rfm_bounded::budget::{Budget, Spent};
 
 /// An index allocated by `Tree::open`, or `ROOT`; it is never taken from the part's text.
 pub(crate) type BlockId = usize;

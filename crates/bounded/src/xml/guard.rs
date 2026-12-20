@@ -2,77 +2,67 @@
 
 /// Upper bounds on reservation, per-tag work, namespace copying, line indexing and names.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Limits {
+pub struct XmlLimits {
     /// Raw `<` bytes, including text and comments.
-    pub(crate) start_markers: usize,
+    pub start_markers: usize,
     /// Raw `=` bytes, including text and attribute values.
-    pub(crate) equals_signs: usize,
+    pub equals_signs: usize,
     /// Attribute assignments in a single tag.
-    pub(crate) tag_attributes: usize,
+    pub tag_attributes: usize,
     /// Raw occurrences of `xmlns`, including text, comments and attribute values.
-    pub(crate) xmlns_occurrences: usize,
+    pub xmlns_occurrences: usize,
     /// Bytes in a namespace URI as spelled before XML decoding.
-    pub(crate) namespace_uri_bytes: usize,
+    pub namespace_uri_bytes: usize,
     /// Raw line feeds.
-    pub(crate) line_feeds: usize,
+    pub line_feeds: usize,
     /// Unicode scalars in one qualified name, including its prefix and colon.
-    pub(crate) name_scalars: usize,
+    pub name_scalars: usize,
+    /// Nodes the parser may build: bounds the tree's memory.
+    /// The guard does not read it; `parse` passes it to the parser.
+    pub nodes: u32,
 }
 
-// Measured 372,537 raw `<` bytes: use the parser's two-million node cap for the reservation too.
-const MAX_START_MARKERS: usize = 2_000_000;
-// Measured 1,030 raw `=` bytes; allow up to the node cap since text values can contain them.
-const MAX_EQUALS_SIGNS: usize = 2_000_000;
-// Measured 7 assignments in one tag; the parser's duplicate check is quadratic in the width.
-const MAX_TAG_ATTRIBUTES: usize = 256;
-// Measured at most 5 raw occurrences per part on the public sample and the five fixtures.
-// Count them independent of lexical state, to bound namespace copying.
-const MAX_NAMESPACES: usize = 64;
-// The longest in both samples and all six fixtures was 75 bytes, in object properties.
-// Bound the bytes per expanded-name comparison in the parser's duplicate-attribute check.
-const MAX_NAMESPACE_URI_BYTES: usize = 256;
 const MAX_NAMESPACE_WHITESPACE_BYTES: usize = 64;
-// Measured 7,877 line feeds; allow room for large rows parts while bounding line indexing.
-const MAX_LINE_FEEDS: usize = 4_000_000;
 
-/// Default limits, measured with Access template XML.
-pub(crate) const DEFAULT_LIMITS: Limits = Limits {
-    start_markers: MAX_START_MARKERS,
-    equals_signs: MAX_EQUALS_SIGNS,
-    tag_attributes: MAX_TAG_ATTRIBUTES,
-    xmlns_occurrences: MAX_NAMESPACES,
-    namespace_uri_bytes: MAX_NAMESPACE_URI_BYTES,
-    line_feeds: MAX_LINE_FEEDS,
-    // The public sample reaches 29 scalars; the five fixtures reach at most 34.
-    name_scalars: crate::names::MAX_NAME_SCALARS,
+// Access's values, so the moved tests run unchanged.
+#[cfg(test)]
+const DEFAULT_LIMITS: XmlLimits = XmlLimits {
+    start_markers: 2_000_000,
+    equals_signs: 2_000_000,
+    tag_attributes: 256,
+    xmlns_occurrences: 64,
+    namespace_uri_bytes: 256,
+    line_feeds: 4_000_000,
+    name_scalars: 1_024,
+    nodes: 2_000_000,
 };
 
 /// Counts collected in preflight. Tag width and string lengths are maxima.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct Counts {
+pub struct XmlCounts {
     /// Bytes in the decoded UTF-8 part.
-    pub(crate) part_bytes: usize,
+    pub part_bytes: usize,
     /// Raw `<` bytes.
-    pub(crate) start_markers: usize,
+    pub start_markers: usize,
     /// Raw `=` bytes.
-    pub(crate) equals_signs: usize,
+    pub equals_signs: usize,
     /// Maximum attribute assignments in one tag.
-    pub(crate) tag_attributes: usize,
+    pub tag_attributes: usize,
     /// Sum of the unordered attribute pairs over all tags.
-    pub(crate) attribute_pairs: u64,
+    pub attribute_pairs: u64,
     /// Bytes in the longest qualified attribute name, bounding its local name.
-    pub(crate) attribute_name_bytes: usize,
+    pub attribute_name_bytes: usize,
     /// Raw occurrences of `xmlns`.
-    pub(crate) xmlns_occurrences: usize,
+    pub xmlns_occurrences: usize,
     /// Bytes in the longest measured namespace URI.
-    pub(crate) namespace_uri_bytes: usize,
+    pub namespace_uri_bytes: usize,
     /// Raw line feeds.
-    pub(crate) line_feeds: usize,
+    pub line_feeds: usize,
     /// Unicode scalars in the longest qualified name, including its prefix and colon.
-    pub(crate) name_scalars: usize,
+    pub name_scalars: usize,
 }
 
-impl Counts {
+impl XmlCounts {
     /// Estimate parser work before it reserves nodes or compares expanded names.
     ///
     /// Prefix lookups charge declaration visits per marker and
@@ -97,7 +87,7 @@ impl Counts {
 
 /// The first exceeded limit. The refusal carries no input text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Refusal {
+pub enum XmlRefusal {
     /// The parser's node reservation would exceed the limit.
     StartMarkers,
     /// The parser's attribute reservation would exceed the limit.
@@ -129,19 +119,19 @@ fn skip_namespace_bytes(
     bytes: &[u8],
     bound: usize,
     skip: impl Fn(u8) -> bool,
-) -> Result<&[u8], Refusal> {
+) -> Result<&[u8], XmlRefusal> {
     for (index, &byte) in bytes.iter().enumerate() {
         if !skip(byte) {
             return Ok(&bytes[index..]);
         }
         if index == bound {
-            return Err(Refusal::NamespaceUriLength);
+            return Err(XmlRefusal::NamespaceUriLength);
         }
     }
     Ok(&[])
 }
 
-fn namespace_uri_length(bytes: &[u8], limits: &Limits) -> Result<Option<usize>, Refusal> {
+fn namespace_uri_length(bytes: &[u8], limits: &XmlLimits) -> Result<Option<usize>, XmlRefusal> {
     let bytes = if let Some(prefix) = bytes.strip_prefix(b":") {
         skip_namespace_bytes(prefix, limits.name_scalars.saturating_mul(4), |byte| {
             !xml_whitespace(byte) && !matches!(byte, b'=' | b'\'' | b'"' | b'<' | b'>' | b'/')
@@ -165,7 +155,7 @@ fn namespace_uri_length(bytes: &[u8], limits: &Limits) -> Result<Option<usize>, 
         .take(limits.namespace_uri_bytes.saturating_add(1))
         .position(|byte| byte == quote)
         .map(Some)
-        .ok_or(Refusal::NamespaceUriLength)
+        .ok_or(XmlRefusal::NamespaceUriLength)
 }
 
 /// Checks decoded XML with one non-recursive, allocation-free pass.
@@ -180,11 +170,11 @@ fn namespace_uri_length(bytes: &[u8], limits: &Limits) -> Result<Option<usize>, 
 /// # Errors
 ///
 /// Returns the first resource limit exceeded, without retaining any text from the part.
-pub(crate) fn check(text: &str, limits: &Limits) -> Result<Counts, Refusal> {
+pub fn check(text: &str, limits: &XmlLimits) -> Result<XmlCounts, XmlRefusal> {
     let bytes = text.as_bytes();
-    let mut counts = Counts {
+    let mut counts = XmlCounts {
         part_bytes: bytes.len(),
-        ..Counts::default()
+        ..XmlCounts::default()
     };
     let mut state = State::Text;
     let mut name_scalars = 0;
@@ -196,19 +186,19 @@ pub(crate) fn check(text: &str, limits: &Limits) -> Result<Counts, Refusal> {
             b'<' => {
                 counts.start_markers += 1;
                 if counts.start_markers > limits.start_markers {
-                    return Err(Refusal::StartMarkers);
+                    return Err(XmlRefusal::StartMarkers);
                 }
             }
             b'=' => {
                 counts.equals_signs += 1;
                 if counts.equals_signs > limits.equals_signs {
-                    return Err(Refusal::EqualsSigns);
+                    return Err(XmlRefusal::EqualsSigns);
                 }
             }
             b'x' if bytes[at..].starts_with(b"xmlns") => {
                 counts.xmlns_occurrences += 1;
                 if counts.xmlns_occurrences > limits.xmlns_occurrences {
-                    return Err(Refusal::XmlnsOccurrences);
+                    return Err(XmlRefusal::XmlnsOccurrences);
                 }
                 if let Some(length) = namespace_uri_length(&bytes[at + b"xmlns".len()..], limits)? {
                     counts.namespace_uri_bytes = counts.namespace_uri_bytes.max(length);
@@ -217,7 +207,7 @@ pub(crate) fn check(text: &str, limits: &Limits) -> Result<Counts, Refusal> {
             b'\n' => {
                 counts.line_feeds += 1;
                 if counts.line_feeds > limits.line_feeds {
-                    return Err(Refusal::LineFeeds);
+                    return Err(XmlRefusal::LineFeeds);
                 }
             }
             _ => {}
@@ -267,7 +257,7 @@ pub(crate) fn check(text: &str, limits: &Limits) -> Result<Counts, Refusal> {
                         counts.attribute_pairs.saturating_add(attributes as u64);
                     attributes += 1;
                     if attributes > limits.tag_attributes {
-                        return Err(Refusal::TagAttributes);
+                        return Err(XmlRefusal::TagAttributes);
                     }
                     counts.tag_attributes = counts.tag_attributes.max(attributes);
                     counts.attribute_name_bytes = counts.attribute_name_bytes.max(last_name_bytes);
@@ -283,7 +273,7 @@ pub(crate) fn check(text: &str, limits: &Limits) -> Result<Counts, Refusal> {
                     if !(0x80..=0xbf).contains(&byte) {
                         name_scalars += 1;
                         if name_scalars > limits.name_scalars {
-                            return Err(Refusal::NameLength);
+                            return Err(XmlRefusal::NameLength);
                         }
                         counts.name_scalars = counts.name_scalars.max(name_scalars);
                     }
@@ -301,7 +291,10 @@ mod tests {
 
     use std::fmt::Write as _;
 
-    use super::*;
+    use super::{
+        DEFAULT_LIMITS, MAX_NAMESPACE_WHITESPACE_BYTES, XmlCounts as Counts, XmlLimits as Limits,
+        XmlRefusal as Refusal, check,
+    };
 
     const SWITCH_PREFIXES: [&str; 6] = [
         "<!--><?x-->",

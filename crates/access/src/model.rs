@@ -6,8 +6,8 @@ use rfm_ir::coverage::{Counts, Coverage};
 use rfm_ir::{DiagnosticCode, Diagnostics, DocumentPath, SeverityCounts};
 use serde::Serialize;
 
-use crate::budget::{BudgetUsed, Kept, KeptList, KeptMap};
 use crate::{DiagnosticKey, PartKind};
+use rfm_bounded::budget::{BudgetUsed, Kept, KeptList, KeptMap};
 
 /// A template package as read from its file: its parts, by name. No part's content is read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

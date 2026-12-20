@@ -3,13 +3,13 @@ use std::collections::btree_map::Entry;
 use std::ops::Range;
 
 use rfm_ir::Span;
-use roxmltree::{Document, Node, ParsingOptions};
+use roxmltree::{Document, Node};
 
-use crate::budget::{Budget, Spent};
 use crate::diagnose::Position;
 use crate::number::{Integer, parse_integer, saturating_u32};
 use crate::working::{BTreeMap, String, Vec};
-use crate::xml_guard::{self, Refusal};
+use rfm_bounded::budget::{Budget, Spent};
+use rfm_bounded::xml::{self as bounded_xml, XmlLimits, XmlRefusal as Refusal};
 
 pub(crate) const XSD: &str = "http://www.w3.org/2001/XMLSchema";
 pub(crate) const OD: &str = "urn:schemas-microsoft-com:officedata";
@@ -23,6 +23,32 @@ pub(crate) const DATA_MACROS: &str =
 
 // Largest measured XML part: 186,268 elements × about 10; the limit counts all nodes.
 const MAX_XML_NODES: u32 = 2_000_000;
+// Measured 372,537 raw `<` bytes: use the parser's two-million node cap for the reservation too.
+const MAX_START_MARKERS: usize = 2_000_000;
+// Measured 1,030 raw `=` bytes; allow up to the node cap since text values can contain them.
+const MAX_EQUALS_SIGNS: usize = 2_000_000;
+// Measured 7 assignments in one tag; the parser's duplicate check is quadratic in the width.
+const MAX_TAG_ATTRIBUTES: usize = 256;
+// Measured at most 5 raw occurrences per part on the public sample and the five fixtures.
+// Count them independent of lexical state, to bound namespace copying.
+const MAX_NAMESPACES: usize = 64;
+// The longest measured was 75 bytes, in object properties.
+// Bound the bytes per expanded-name comparison in the parser's duplicate-attribute check.
+const MAX_NAMESPACE_URI_BYTES: usize = 256;
+// Measured 7,877 line feeds; allow room for large rows parts while bounding line indexing.
+const MAX_LINE_FEEDS: usize = 4_000_000;
+
+pub(crate) const XML_LIMITS: XmlLimits = XmlLimits {
+    start_markers: MAX_START_MARKERS,
+    equals_signs: MAX_EQUALS_SIGNS,
+    tag_attributes: MAX_TAG_ATTRIBUTES,
+    xmlns_occurrences: MAX_NAMESPACES,
+    namespace_uri_bytes: MAX_NAMESPACE_URI_BYTES,
+    line_feeds: MAX_LINE_FEEDS,
+    // The public sample reaches 29 scalars; the five fixtures reach at most 34.
+    name_scalars: crate::names::MAX_NAME_SCALARS,
+    nodes: MAX_XML_NODES,
+};
 
 #[derive(Debug)]
 pub(crate) enum ParseError {
@@ -41,43 +67,22 @@ fn parse_with_limit<'a>(
     nodes_limit: u32,
     budget: &Budget,
 ) -> Result<Document<'a>, ParseError> {
-    let counts =
-        xml_guard::check(text, &xml_guard::DEFAULT_LIMITS).map_err(ParseError::Preflight)?;
-    budget
-        .step(counts.parser_steps())
-        .map_err(ParseError::Budget)?;
-    // roxmltree reads the decoded UTF-8 string and accepts an encoding declaration unchanged.
-    Document::parse_with_options(text, options(nodes_limit)).map_err(|error| {
-        if matches!(error, roxmltree::Error::NodesLimitReached) {
-            return ParseError::NodeLimit;
+    bounded_xml::parse(
+        text,
+        &XmlLimits {
+            nodes: nodes_limit,
+            ..XML_LIMITS
+        },
+        budget,
+    )
+    .map_err(|error| match error {
+        bounded_xml::XmlError::Preflight(r) => ParseError::Preflight(r),
+        bounded_xml::XmlError::Budget(s) => ParseError::Budget(s),
+        bounded_xml::XmlError::NodeLimit => ParseError::NodeLimit,
+        bounded_xml::XmlError::Malformed { offset, row, col } => {
+            ParseError::Malformed((Span::new(offset, offset), row, col, String::new()))
         }
-        let pos = error.pos();
-        let start = if pos.row <= 1 {
-            0
-        } else {
-            text.match_indices('\n')
-                .nth((pos.row - 2) as usize)
-                .map_or(text.len(), |(offset, _)| offset + 1)
-        };
-        let line = text
-            .get(start..)
-            .and_then(|rest| rest.split('\n').next())
-            .unwrap_or_default();
-        let column = line
-            .char_indices()
-            .nth(pos.col.saturating_sub(1) as usize)
-            .map_or(line.len(), |(offset, _)| offset);
-        let at = (start + column) as u64;
-        ParseError::Malformed((Span::new(at, at), pos.row, pos.col, String::new()))
     })
-}
-
-fn options<'input>(nodes_limit: u32) -> ParsingOptions<'input> {
-    ParsingOptions {
-        allow_dtd: false,
-        nodes_limit,
-        ..ParsingOptions::default()
-    }
 }
 
 pub(crate) fn is(node: Node<'_, '_>, namespace: Option<&str>, local: &str) -> bool {
@@ -461,9 +466,9 @@ mod tests {
     use crate::{Error, Limits, PartKind, read_inventory};
 
     fn assert_guard_covers_tree(source: &str, label: &str) {
-        let document = Document::parse_with_options(source, options(MAX_XML_NODES))
-            .unwrap_or_else(|error| panic!("{label}: failed to parse: {error}"));
-        let counts = xml_guard::check(source, &xml_guard::DEFAULT_LIMITS)
+        let document = bounded_xml::parse(source, &XML_LIMITS, &Budget::new(u64::MAX, u64::MAX))
+            .unwrap_or_else(|error| panic!("{label}: failed to parse: {error:?}"));
+        let counts = bounded_xml::check(source, &XML_LIMITS)
             .unwrap_or_else(|error| panic!("{label}: preflight refused: {error:?}"));
         let name_len = |start| {
             source[start..]
@@ -558,7 +563,6 @@ mod tests {
                 &limits.budget(),
             )
             .unwrap();
-            let mut remaining = limits.content_bytes();
             for (part, index) in package.parts.iter().zip(indices) {
                 if part.kind.is_block_text()
                     || matches!(
@@ -569,15 +573,10 @@ mod tests {
                     continue;
                 }
                 let label = format!("{fixture_name}: {}", part.name);
-                let content = crate::decode::read_text(
-                    &mut archive,
-                    index,
-                    part,
-                    limits.part_bytes(part.kind),
-                    &mut remaining,
-                )
-                .unwrap_or_else(|error| panic!("{label}: {error}"));
-                assert_guard_covers_tree(&content, &label);
+                let content = archive
+                    .read_text(index, limits.part_bytes(part.kind))
+                    .unwrap_or_else(|error| panic!("{label}: {error}"));
+                assert_guard_covers_tree(content.as_str(), &label);
             }
         }
     }
@@ -617,15 +616,13 @@ mod tests {
 
     #[test]
     fn the_xml_guard_covers_tree_namespace_uris_at_the_limit() {
-        let uri = "u".repeat(xml_guard::DEFAULT_LIMITS.namespace_uri_bytes);
+        let uri = "u".repeat(XML_LIMITS.namespace_uri_bytes);
         let part = |suffix| format!("<root xmlns:p='{uri}{suffix}'><p:item/></root>");
         assert_guard_covers_tree(&part(""), "namespace at the limit");
         let budget = Limits::default().budget();
         assert!(matches!(
             parse(&part("a"), &budget),
-            Err(ParseError::Preflight(
-                xml_guard::Refusal::NamespaceUriLength
-            ))
+            Err(ParseError::Preflight(Refusal::NamespaceUriLength))
         ));
     }
 
@@ -675,7 +672,7 @@ mod tests {
         let source = "<root xmlns:p='one' xmlns:q='two'><p:item>ééééé</p:item></root>";
         let budget = Limits::default().budget();
         assert!(parse(source, &budget).is_ok());
-        // The old charge was 20; two declarations over 68 bytes add 3 steps, not 2.
+        // 20 steps before the prefix bytes; two declarations over 68 bytes add 3 steps, not 2.
         assert_eq!(budget.used().steps, 23);
     }
 

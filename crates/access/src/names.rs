@@ -1,5 +1,5 @@
-use crate::budget::{Budget, Spent};
 use crate::working::String;
+use rfm_bounded::budget::{Budget, Spent};
 
 // Access allows 64 characters in object or field names and 255 in control names.
 // Four times the larger, rounded up.

@@ -1,0 +1,21 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-types = [
+    "std::string::String",
+    "std::vec::Vec",
+    "std::collections::BTreeMap",
+    "std::collections::BTreeSet",
+    "std::collections::HashMap",
+    "std::boxed::Box",
+]
+
+disallowed-methods = [
+    { path = "std::convert::TryFrom::try_from", reason = "construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "std::str::FromStr::from_str", reason = "construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "core::convert::TryInto::try_into", reason = "use charged construction for shared text types" },
+    { path = "str::parse", reason = "parse document text as integers at the sealed boundary" },
+    { path = "std::boxed::Box::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::string::String::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::vec::Vec::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+]

@@ -1,11 +1,11 @@
 use roxmltree::{Attribute, Node};
 
-use crate::budget::{Budget, Spent};
 use crate::names::decode_name;
 use crate::objects::{self, DATA_MACROS, METADATA, TABLE_DATA};
 use crate::tables::{MAX_SUB_FIELD_DEPTH, table_element};
 use crate::xml::{self, APPLICATION, DATA_MACROS as MACRO_NS, OD, PACKAGE_REL, TEMPLATE, XSD};
 use crate::{Part, PartKind, document_path};
+use rfm_bounded::budget::{Budget, Spent};
 
 #[derive(Clone, Copy)]
 pub(super) enum Shape {

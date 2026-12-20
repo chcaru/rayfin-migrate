@@ -1,4 +1,4 @@
-//! Fixed-width ZIP32 preflight, independent of the Access reader.
+//! Fixed-width ZIP32 preflight.
 
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -172,6 +172,10 @@ fn le32(bytes: &[u8], start: usize) -> u32 {
     ])
 }
 
+// Access's default, so the moved test runs unchanged.
+#[cfg(test)]
+const DEFAULT_DIRECTORY_BYTES: u64 = 2_621_440;
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
@@ -199,7 +203,7 @@ mod tests {
     fn check(directory: &[u8], footer: &[u8]) -> Result<(), Error> {
         let mut input = Cursor::new([directory, footer].concat());
         let length = input.get_ref().len() as u64;
-        Directory::read(&mut input, length, 1, crate::DEFAULT_DIRECTORY_BYTES)?
+        Directory::read(&mut input, length, 1, DEFAULT_DIRECTORY_BYTES)?
             .walk(&mut input, |_, _| Ok(()))
     }
 

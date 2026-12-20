@@ -94,7 +94,7 @@ gates it stands for:
 | Coverage accounting | The rule: [AGENTS.md](../../AGENTS.md), section 4. The types: `rfm_ir::coverage` ([crates/ir/src/coverage.rs](../../crates/ir/src/coverage.rs)) | The rule applies as it is. The types count the elements and attributes of XML by path, and serve the XML parts of any source as they are. They do not describe a part that is not XML: there only `Counts` (total, consumed, generic, ignored, unhandled) carries over, and a source writes its own report with the same accounting ([stage 2](#2-a-reader-an-inventory-with-coverage-and-an-offline-census)) |
 | JSON Schema of a contract | `rfm_ir::json_schema`, with a snapshot test per contract ([crates/ir/tests](../../crates/ir/tests)) | Ready |
 | The command-line contract | [AGENTS.md](../../AGENTS.md), section 8: JSON on stdout, everything for people on stderr, exit codes | Ready. It binds every command of every source |
-| Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The Access reader's budget and guards ([crates/access/src/budget.rs](../../crates/access/src/budget.rs)) | Not shared yet. A new reader starts from the Access reader's budget and guards, the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget. A shared place for them is planned, not built; the rules of [stage 2](#2-a-reader-an-inventory-with-coverage-and-an-offline-census) are what holds a reader meanwhile |
+| Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The shared bounded reading, `rfm-bounded` ([crates/bounded](../../crates/bounded)): the budget and kept text, the XML guard and parse, the archive preflight and entry reading. The Access reader uses it | Shared for the budget, XML and archives; the Tableau reader does not use it yet. A new reader uses `rfm-bounded`, with the Access reader as the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget |
 | Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. The builders and the `corpus` helpers are for Tableau workbooks |
 | The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. Only the Tableau front end produces the assembly input. What a second report source needs changed first is in the [Power BI proposal](power-bi.md#what-must-generalise-first). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
 | The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | The value gate compares a plain table (`CandidateTable`) with rows read from Tableau's capture (`rfm_ir::oracle`): the comparison and its rules are general, the reference type is not. The code-health gate (G6) judges a generated project in the shape the assembler writes |
@@ -249,18 +249,17 @@ evidence is the measurement of the reader's bounds.
   of attributes of a tag, and copies namespaces into every element that declares one. Guard in
   front of each: a pass over the raw bytes that counts and refuses before the library starts, a
   plain archive layout or none, and the library's work charged before it runs.
-- **Until the shared bounded reading exists, you do not write these guards from nothing.** Start
-  from the Access crate's, as the reference: `crates/access/src/budget.rs` (the budget, the kept
-  text, the charged list and map); `crates/access/clippy.toml` (the lint gate); `open_archive` in
-  `crates/access/src/lib.rs` with `crates/access/src/archive_end.rs` (the end record, the directory
-  walked and charged, then the library, the local headers and their consistency);
-  `crates/access/src/xml_guard.rs` with `parse_with_limit` in `crates/access/src/xml.rs` (the raw
-  pass, the parser's work charged, then the parse); and in `crates/access/tests/budget.rs`, the
-  serialiser that checks every written value was charged, the allow-list of output field types and
-  the audit of the library versions. Your limits are your own, measured on your source's files.
-  Before the first reading, a maintainer pairs with you on the budget: where it is charged, and what
-  each limit was measured on. When the shared bounded reading lands, this item becomes "use it", and
-  the pairing becomes a review of your limits.
+- **You do not write these guards from nothing.** Use the shared bounded reading, `rfm-bounded`
+  (`crates/bounded`): `src/budget.rs` (the budget, the kept text, the charged list and map);
+  `src/xml.rs` with `src/xml/guard.rs` (the raw pass, the parser's work charged, then the parse);
+  `src/archive.rs` with `src/archive/end.rs` (the end record, the directory walked and charged,
+  then the library, the local headers and their consistency). The Access reader is the reference
+  for using it: `crates/access/clippy.toml` (the lint gate), `open_archive` in
+  `crates/access/src/lib.rs`, and in `crates/access/tests/budget.rs` the serialiser that checks
+  every written value was charged and the allow-list of output field types. The audit of the
+  library versions is in `crates/bounded/tests/library.rs`. Your limits are your own, measured on
+  your source's files. Before the first reading, a maintainer pairs with you on the budget: where
+  it is charged, and what each limit was measured on.
 - **A bound's test fails cheaply.** Test the limit at its value and at one over. For the shape
   that made the bound necessary, build it scaled down until a reader without the guard would need
   seconds, not hours or gigabytes; assert the refusal and its code first, a time bound after. Run

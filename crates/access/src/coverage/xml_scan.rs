@@ -9,10 +9,10 @@ use roxmltree::{Attribute, Node};
 
 use super::XmlCoverage;
 use super::rules::{self, Attr, Element, Shape};
-use crate::budget::{Budget, Kept, Spent};
 use crate::diagnose::{Reports, try_report};
 use crate::working::{BTreeMap, HashMap, String, Vec};
 use crate::{Part, PartKind, codes, xml};
+use rfm_bounded::budget::{Budget, Kept, Spent};
 
 #[derive(Default)]
 pub(crate) struct XmlScan {
@@ -480,8 +480,8 @@ mod tests {
 
     use super::*;
 
-    // With the old scanner, every one of the 100,000 siblings builds a path
-    // containing the long parent name before the first sibling is processed.
+    // A scanner that renders each path eagerly builds, for every one of the 100,000 siblings,
+    // a path containing the long parent name before the first sibling is processed.
     #[test]
     fn repeated_elements_and_attributes_render_only_distinct_coverage_paths() {
         let prefix = "字".repeat(crate::names::MAX_NAME_SCALARS - ":Template".len());
