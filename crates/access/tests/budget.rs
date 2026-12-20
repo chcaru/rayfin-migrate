@@ -10,281 +10,23 @@
 )]
 
 use std::collections::BTreeSet;
-use std::fmt;
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use rfm_access::inventory::InventoryRead;
 use rfm_access::{Error, Limits, Spent, open_inventory_with, read_inventory};
+use rfm_testkit::bounded::{assert_charged, visit_sources};
 use rfm_testkit::{access::fixture, samples};
-use serde::ser::{
-    Impossible, SerializeMap, SerializeSeq, SerializeStruct, SerializeStructVariant,
-    SerializeTuple, SerializeTupleStruct,
-};
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 
-#[derive(Debug)]
-struct Uncharged(String);
-
-impl fmt::Display for Uncharged {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for Uncharged {}
-
-impl serde::ser::Error for Uncharged {
-    fn custom<T: fmt::Display>(_: T) -> Self {
-        Self("serializer reported an error".to_owned())
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Mark {
-    None,
-    Text,
-    List,
-    Map,
-}
-
-struct Walk<'a> {
-    path: String,
-    seen: &'a mut BTreeSet<String>,
-    mark: Mark,
-}
-
-impl Walk<'_> {
-    fn child(&mut self, suffix: &str, value: &(impl Serialize + ?Sized)) -> Result<(), Uncharged> {
-        value.serialize(Walk {
-            path: format!("{}{suffix}", self.path),
-            seen: self.seen,
-            mark: Mark::None,
-        })
-    }
-
-    fn check(&self, required: Mark) -> Result<(), Uncharged> {
-        if self.mark == required {
-            Ok(())
-        } else {
-            Err(Uncharged(format!(
-                "missing or misplaced retention tag at {}",
-                self.path
-            )))
-        }
-    }
-
-    fn checked(self, required: Mark) -> Result<Self, Uncharged> {
-        self.check(required)?;
-        self.seen.insert(self.path.clone());
-        Ok(self)
-    }
-
-    fn field(
-        &mut self,
-        key: &'static str,
-        value: &(impl Serialize + ?Sized),
-    ) -> Result<(), Uncharged> {
-        if matches!(
-            (self.path.as_str(), key),
-            ("$", "diagnostics")
-                | (
-                    "$.coverage.xml",
-                    "ignored"
-                        | "genericElements"
-                        | "unhandledElements"
-                        | "ignoredAttributes"
-                        | "unhandledAttributes"
-                )
-        ) {
-            Ok(())
-        } else {
-            self.child(&format!(".{key}"), value)
-        }
-    }
-}
-
-macro_rules! scalars {
-    ($($method:ident($ty:ty)),* $(,)?) => {
-        $(
-            fn $method(self, _: $ty) -> Result<(), Uncharged> {
-                self.checked(Mark::None).map(|_| ())
-            }
-        )*
-    };
-}
-
-impl Serializer for Walk<'_> {
-    type Ok = ();
-    type Error = Uncharged;
-    type SerializeSeq = Self;
-    type SerializeTuple = Self;
-    type SerializeTupleStruct = Self;
-    type SerializeTupleVariant = Impossible<(), Uncharged>;
-    type SerializeMap = Self;
-    type SerializeStruct = Self;
-    type SerializeStructVariant = Self;
-
-    scalars! {
-        serialize_bool(bool), serialize_i8(i8), serialize_i16(i16), serialize_i32(i32),
-        serialize_i64(i64), serialize_i128(i128), serialize_u8(u8), serialize_u16(u16),
-        serialize_u32(u32), serialize_u64(u64), serialize_u128(u128), serialize_f32(f32),
-        serialize_f64(f64)
-    }
-
-    fn serialize_char(self, _: char) -> Result<(), Uncharged> {
-        self.checked(Mark::Text).map(|_| ())
-    }
-    fn serialize_str(self, _: &str) -> Result<(), Uncharged> {
-        self.checked(Mark::Text).map(|_| ())
-    }
-    fn serialize_bytes(self, _: &[u8]) -> Result<(), Uncharged> {
-        self.checked(Mark::Text).map(|_| ())
-    }
-    fn serialize_none(self) -> Result<(), Uncharged> {
-        self.check(Mark::None)
-    }
-    fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), Uncharged> {
-        self.check(Mark::None)?;
-        value.serialize(self)
-    }
-    fn serialize_unit(self) -> Result<(), Uncharged> {
-        self.checked(Mark::None).map(|_| ())
-    }
-    fn serialize_unit_struct(self, _: &'static str) -> Result<(), Uncharged> {
-        self.serialize_unit()
-    }
-    fn serialize_unit_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        _: &'static str,
-    ) -> Result<(), Uncharged> {
-        self.serialize_unit()
-    }
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(
-        mut self,
-        name: &'static str,
-        value: &T,
-    ) -> Result<(), Uncharged> {
-        self.check(Mark::None)?;
-        self.mark = match name {
-            "$bounded::Kept" => Mark::Text,
-            "$bounded::KeptList" => Mark::List,
-            "$bounded::KeptMap" => Mark::Map,
-            _ => Mark::None,
-        };
-        value.serialize(self)
-    }
-    fn serialize_newtype_variant<T: Serialize + ?Sized>(
-        mut self,
-        _: &'static str,
-        _: u32,
-        variant: &'static str,
-        value: &T,
-    ) -> Result<(), Uncharged> {
-        self.check(Mark::None)?;
-        self.child(&format!(".{variant}"), value)
-    }
-    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Uncharged> {
-        let mut walk = self.checked(Mark::List)?;
-        walk.mark = Mark::None;
-        Ok(walk)
-    }
-    fn serialize_tuple(self, len: usize) -> Result<Self, Uncharged> {
-        self.serialize_seq(Some(len))
-    }
-    fn serialize_tuple_struct(self, _: &'static str, len: usize) -> Result<Self, Uncharged> {
-        self.serialize_tuple(len)
-    }
-    fn serialize_tuple_variant(
-        self,
-        _: &'static str,
-        _: u32,
-        _: &'static str,
-        _: usize,
-    ) -> Result<Self::SerializeTupleVariant, Uncharged> {
-        Err(Uncharged(format!(
-            "uncharged tuple variant at {}",
-            self.path
-        )))
-    }
-    fn serialize_map(self, _: Option<usize>) -> Result<Self, Uncharged> {
-        let mut walk = self.checked(Mark::Map)?;
-        walk.mark = Mark::None;
-        Ok(walk)
-    }
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Uncharged> {
-        self.checked(Mark::None)
-    }
-    fn serialize_struct_variant(
-        mut self,
-        _: &'static str,
-        _: u32,
-        variant: &'static str,
-        len: usize,
-    ) -> Result<Self, Uncharged> {
-        use std::fmt::Write as _;
-        write!(self.path, ".{variant}").unwrap();
-        self.serialize_struct(variant, len)
-    }
-}
-
-macro_rules! sequences {
-    ($($trait:ident::$method:ident),* $(,)?) => {
-        $(
-            impl $trait for Walk<'_> {
-                type Ok = ();
-                type Error = Uncharged;
-
-                fn $method<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Uncharged> {
-                    self.child("[]", value)
-                }
-                fn end(self) -> Result<(), Uncharged> { Ok(()) }
-            }
-        )*
-    };
-}
-
-sequences! {
-    SerializeSeq::serialize_element, SerializeTuple::serialize_element,
-    SerializeTupleStruct::serialize_field,
-}
-
-impl SerializeMap for Walk<'_> {
-    type Ok = ();
-    type Error = Uncharged;
-
-    fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Uncharged> {
-        self.child("{key}", key)
-    }
-    fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Uncharged> {
-        self.child("{value}", value)
-    }
-    fn end(self) -> Result<(), Uncharged> {
-        Ok(())
-    }
-}
-
-macro_rules! structs {
-    ($($trait:ident),* $(,)?) => {
-        $(
-            impl $trait for Walk<'_> {
-                type Ok = ();
-                type Error = Uncharged;
-
-                fn serialize_field<T: Serialize + ?Sized>(
-                    &mut self, key: &'static str, value: &T,
-                ) -> Result<(), Uncharged> {
-                    self.field(key, value)
-                }
-                fn end(self) -> Result<(), Uncharged> { Ok(()) }
-            }
-        )*
-    };
-}
-
-structs!(SerializeStruct, SerializeStructVariant);
+const SKIPPED: &[(&str, &str)] = &[
+    ("$", "diagnostics"),
+    ("$.coverage.xml", "ignored"),
+    ("$.coverage.xml", "genericElements"),
+    ("$.coverage.xml", "unhandledElements"),
+    ("$.coverage.xml", "ignoredAttributes"),
+    ("$.coverage.xml", "unhandledAttributes"),
+];
 
 fn check_package(
     label: &str,
@@ -313,22 +55,19 @@ fn check_package(
         panic!("{label}: inventory refused")
     };
     let used = output.inventory.budget_used;
-    let mut seen = BTreeSet::new();
-    Output {
-        package: &output.package,
-        template_format: output.template_format,
-        inventory: &output.inventory,
-        coverage: &output.coverage,
-        diagnostics: &output.diagnostics,
-        diagnostic_counts_by_code: &output.diagnostic_counts_by_code,
-        diagnostic_counts_by_severity: output.diagnostic_counts_by_severity,
-    }
-    .serialize(Walk {
-        path: "$".to_owned(),
-        seen: &mut seen,
-        mark: Mark::None,
-    })
-    .unwrap_or_else(|error| panic!("{label}: {error}"));
+    let seen = assert_charged(
+        label,
+        &Output {
+            package: &output.package,
+            template_format: output.template_format,
+            inventory: &output.inventory,
+            coverage: &output.coverage,
+            diagnostics: &output.diagnostics,
+            diagnostic_counts_by_code: &output.diagnostic_counts_by_code,
+            diagnostic_counts_by_severity: output.diagnostic_counts_by_severity,
+        },
+        SKIPPED,
+    );
     println!(
         "{label}: {} bytes, {} steps, {} paths, {} undecided",
         used.bytes,
@@ -463,35 +202,6 @@ fn a_fixture_charges_the_directory_retention_in_addition_to_the_inventory() {
 }
 
 #[test]
-fn writing_gate_rejects_unmarked_values_at_their_field() {
-    #[derive(Serialize)]
-    struct Unmarked {
-        scalar: &'static str,
-        list: [u8; 2],
-    }
-
-    let mut seen = BTreeSet::new();
-    let mut walk = Walk {
-        path: "$".to_owned(),
-        seen: &mut seen,
-        mark: Mark::None,
-    };
-    let unmarked = Unmarked {
-        scalar: "private test text",
-        list: [0, 1],
-    };
-    for (field, failure) in [
-        ("scalar", walk.field("scalar", &unmarked.scalar)),
-        ("list", walk.field("list", &unmarked.list)),
-    ] {
-        assert_eq!(
-            failure.unwrap_err().to_string(),
-            format!("missing or misplaced retention tag at $.{field}")
-        );
-    }
-}
-
-#[test]
 fn serialized_output_uses_only_allowed_field_types() {
     // An absent field can evade the writing gate, and aliases evade Clippy.
     let allowed: BTreeSet<_> = "\
@@ -591,32 +301,13 @@ fn without_visibility(text: &str) -> &str {
         .unwrap_or(text)
 }
 
-fn visit_access_sources(mut visit: impl FnMut(&Path, &str)) {
-    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut pending = vec![src];
-    while let Some(directory) = pending.pop() {
-        for entry in std::fs::read_dir(directory).unwrap() {
-            let entry = entry.unwrap();
-            let path = entry.path();
-            if entry.file_type().unwrap().is_dir() {
-                pending.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "rs") {
-                visit(&path, &std::fs::read_to_string(&path).unwrap());
-            }
-        }
-    }
-}
-
 #[test]
 fn shared_coverage_rows_are_only_named_at_the_charged_boundary() {
     // Clippy catches type annotations and imports, but not a fully qualified
     // struct literal with an inferred type.
-    let boundary = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("src")
-        .join("coverage")
-        .join("xml_scan")
-        .join("finish.rs");
-    visit_access_sources(|path, source| {
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let boundary = src.join("coverage").join("xml_scan").join("finish.rs");
+    visit_sources(&src, |path, source| {
         if path != boundary {
             for word in source.split(|c: char| !c.is_alphanumeric() && c != '_') {
                 assert!(
@@ -639,9 +330,8 @@ fn shared_coverage_rows_are_only_named_at_the_charged_boundary() {
 #[test]
 fn undecided_observations_only_go_through_the_diagnostic_helper() {
     // Visibility keeps other modules out; this backs it up inside Values.
-    let values = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("src")
-        .join("values.rs");
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let values = src.join("values.rs");
     let count = |source: &str| {
         source
             .split_whitespace()
@@ -649,7 +339,7 @@ fn undecided_observations_only_go_through_the_diagnostic_helper() {
             .matches(".observe(ExternalSource::Undecided")
             .count()
     };
-    visit_access_sources(|path, source| {
+    visit_sources(&src, |path, source| {
         let expected = if path == values {
             let helper: String = source
                 .lines()
@@ -689,7 +379,7 @@ fn undecided_is_only_constructed_at_the_diagnostic_boundary() {
         .map(|needle| compact.matches(needle).count())
         .sum::<usize>()
     };
-    visit_access_sources(|path, source| {
+    visit_sources(&src, |path, source| {
         if excluded.iter().any(|allowed| path == allowed) {
             return;
         }

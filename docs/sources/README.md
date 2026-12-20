@@ -95,7 +95,7 @@ gates it stands for:
 | JSON Schema of a contract | `rfm_ir::json_schema`, with a snapshot test per contract ([crates/ir/tests](../../crates/ir/tests)) | Ready |
 | The command-line contract | [AGENTS.md](../../AGENTS.md), section 8: JSON on stdout, everything for people on stderr, exit codes | Ready. It binds every command of every source |
 | Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The shared bounded reading, `rfm-bounded` ([crates/bounded](../../crates/bounded)): the budget and kept text, the XML guard and parse, the archive preflight and entry reading. The Access reader uses it | Shared for the budget, XML and archives; the Tableau reader does not use it yet. A new reader uses `rfm-bounded`, with the Access reader as the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget |
-| Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. The builders and the `corpus` helpers are for Tableau workbooks |
+| Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. `bounded` (the charged-output walk and the source scan of a budgeted reader) is shared. The builders and the `corpus` helpers are for Tableau workbooks |
 | The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. Only the Tableau front end produces the assembly input. What a second report source needs changed first is in the [Power BI proposal](power-bi.md#what-must-generalise-first). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
 | The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | The value gate compares a plain table (`CandidateTable`) with rows read from Tableau's capture (`rfm_ir::oracle`): the comparison and its rules are general, the reference type is not. The code-health gate (G6) judges a generated project in the shape the assembler writes |
 | The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | They take a Tableau workbook: the steps, the scorecard's identity and the portfolio's counts are in workbooks and worksheets |
@@ -218,7 +218,7 @@ table from its first pull request. The Tableau reader today:
 | [Refuses by name](#refuses-by-name) | Yes: blockers and diagnostics by code, coverage accounting by path, the gates | Its output has no not-read entries in lists of this shape |
 | [Never guesses](#never-guesses) | Yes: the project's core; what it cannot decide blocks with a reason | None |
 | [The inventory's shape](#the-inventorys-shape) | `inspect` prints JSON in its own shape | No `--summary` with a closed set of keys |
-| [Fixtures: the same bytes on every platform](#fixtures-the-same-bytes-on-every-platform) | Synthetic, built by the test kit; CI passes on Linux | One test builds an archive directly ([CI](#ci-is-the-only-check-on-linux)) |
+| [Fixtures: the same bytes on every platform](#fixtures-the-same-bytes-on-every-platform) | Synthetic, built by the test kit; CI passes on Linux | None |
 | [A census of what it cannot read](#a-census-of-what-it-cannot-read) | Yes: `cargo xtask census` over a public set | None |
 | [How a reader is read before it lands](#how-a-reader-is-read-before-it-lands) | Applies to each change to it from now on | None |
 | [CI](#ci-is-the-only-check-on-linux) | The same CI | None |
@@ -237,9 +237,11 @@ evidence is the measurement of the reader's bounds.
 - **Make the compiler hold the rule.** The crate's `clippy.toml` disallows the standard
   containers and the shared constructors (`String`, `Vec`, maps, `Box`, `NodeId::new`, generic
   conversions) outside the few files that charge; CI runs Clippy with warnings denied. An
-  exemption is one named helper or one module, with a reason, never a crate-wide allow. A test
-  scans the sources for what the lint cannot see (a type declared outside the model's files, a
-  value built by struct literal).
+  exemption is one named helper or one module, with a reason, never a crate-wide allow. The crate's
+  `clippy.toml` starts as a copy of [the template](clippy.toml.template) and keeps every line of it:
+  Clippy reads only the nearest `clippy.toml` and has no include, so
+  `every_budgeted_source_holds_the_lint_template` checks it. A test scans the sources for what the
+  lint cannot see (a type declared outside the model's files, a value built by struct literal).
 - **Every limit is a value with its measurement beside it.** State the largest measured file and
   the margin (Access: 80 MiB kept and 586 million steps, at least 20 and 100 times what the
   largest database measured needs). A program that calls the library can raise them.
@@ -255,11 +257,12 @@ evidence is the measurement of the reader's bounds.
   `src/archive.rs` with `src/archive/end.rs` (the end record, the directory walked and charged,
   then the library, the local headers and their consistency). The Access reader is the reference
   for using it: `crates/access/clippy.toml` (the lint gate), `open_archive` in
-  `crates/access/src/lib.rs`, and in `crates/access/tests/budget.rs` the serialiser that checks
-  every written value was charged and the allow-list of output field types. The audit of the
-  library versions is in `crates/bounded/tests/library.rs`. Your limits are your own, measured on
-  your source's files. Before the first reading, a maintainer pairs with you on the budget: where
-  it is charged, and what each limit was measured on.
+  `crates/access/src/lib.rs`, and in `crates/access/tests/budget.rs` the call of
+  `rfm_testkit::bounded::assert_charged` that checks every written value was charged and the
+  allow-list of output field types. The audit of the library versions is in
+  `crates/bounded/tests/library.rs`. Your limits are your own, measured on your source's files.
+  Before the first reading, a maintainer pairs with you on the budget: where it is charged, and
+  what each limit was measured on.
 - **A bound's test fails cheaply.** Test the limit at its value and at one over. For the shape
   that made the bound necessary, build it scaled down until a reader without the guard would need
   seconds, not hours or gigabytes; assert the refusal and its code first, a time bound after. Run
@@ -577,7 +580,9 @@ source to "in progress". When that pull request lands, the maintainer adds its c
   ([AGENTS.md](../../AGENTS.md), section 7).
 - **A fixture built in code holds nothing from the machine.** An archive built in a test states
   every field its writer would otherwise take from the machine: build it with the test kit's
-  builder, which states the host system and a fixed time ([CI](#ci-is-the-only-check-on-linux)).
+  builder, `rfm_testkit::TwbxBuilder`, which states a fixed system and a fixed time; a test that
+  needs what it lacks adds it there, and `archives_are_built_only_by_the_test_kit` fails on any
+  other Rust source that writes an archive ([CI](#ci-is-the-only-check-on-linux)).
   Expected text holds no path but one relative to a stated root, with `/`; no temporary
   directory; no message of the operating system. A list read from a directory is sorted before
   use. A file is named in one case everywhere.
@@ -687,11 +692,9 @@ function: a test builds an archive with the test kit's builder (`rfm_testkit::Tw
 `crates/testkit/src/fixture.rs`), which states the host system and the time of every entry. The test
 `records_the_same_system_on_every_platform` in the same file reads the host-system byte from the
 built archive's central directory, so a change to the builder that lets the machine back in fails on
-every platform, not only on Linux. Three older tests still write their own archives (a link, a data
-descriptor, a chosen time and compression); none of them compares an archive's raw bytes, so none
-depends on the platform. They move to the builder with the shared bounded reading
-([backlog](../backlog.md#the-tool-itself)). A new test uses the builder, and asks for what it lacks
-rather than calling the ZIP library itself.
+every platform, not only on Linux. Links, streamed entries with a data descriptor, and a chosen
+time and compression are options of the builder; a link is recorded as Unix on every platform,
+as the ZIP library records links. A new test uses the builder, and adds to it what it lacks.
 
 ## Ownership
 

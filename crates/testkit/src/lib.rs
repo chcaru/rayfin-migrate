@@ -10,6 +10,7 @@
 //! - [`TwbxBuilder`] and [`Fixture`] build synthetic workbooks in temporary directories, so tests
 //!   never need third-party content checked into the repository.
 //! - [`access`] builds synthetic Access template packages the same way.
+//! - [`bounded`] checks charged output and visits Rust sources for bounded-reader tests.
 //!
 //! Helpers here panic with a descriptive message instead of returning errors, because a panic
 //! is how a test reports failure.
@@ -21,6 +22,7 @@
 )]
 
 pub mod access;
+pub mod bounded;
 pub mod conformance;
 pub mod corpus;
 mod fixture;

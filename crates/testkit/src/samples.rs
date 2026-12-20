@@ -1741,14 +1741,10 @@ licence = "The page states none; fetched by address and never committed."
 
     /// An archive that holds a file and, after it, an entry that is a link to `target`.
     fn an_archive_with_a_link(name: &str, target: &str) -> Vec<u8> {
-        use std::io::Write as _;
-
-        let options = zip::write::SimpleFileOptions::default();
-        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        archive.start_file("ok.txt", options).unwrap();
-        archive.write_all(b"ok").unwrap();
-        archive.add_symlink(name, target, options).unwrap();
-        archive.finish().unwrap().into_inner()
+        TwbxBuilder::new()
+            .file("ok.txt", "ok")
+            .link(name, target)
+            .build()
     }
 
     #[test]

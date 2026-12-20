@@ -18,4 +18,6 @@ disallowed-methods = [
     { path = "std::boxed::Box::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
     { path = "std::string::String::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
     { path = "std::vec::Vec::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::path::PathBuf::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::ffi::OsString::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
 ]

@@ -1,0 +1,52 @@
+# Copy into crates/<source>/clippy.toml and keep every line; docs/sources/README.md, "Bounded by construction".
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-types = [
+    "std::string::String",
+    "std::vec::Vec",
+    "std::collections::BTreeMap",
+    "std::collections::BTreeSet",
+    "std::collections::HashMap",
+    "std::boxed::Box",
+    "rfm_ir::coverage::GenericPath",
+    "rfm_ir::coverage::IgnoredAttribute",
+    "rfm_ir::coverage::IgnoredPath",
+    "rfm_ir::coverage::UnhandledAttribute",
+    "rfm_ir::coverage::UnhandledElement",
+]
+
+disallowed-methods = [
+    "rfm_ir::Diagnostic::new",
+    "rfm_ir::Diagnostic::warning",
+    "rfm_ir::Diagnostic::error",
+    "rfm_ir::Diagnostic::info",
+    "rfm_ir::Diagnostic::with_location",
+    "rfm_ir::Diagnostic::with_node",
+    "rfm_ir::DocumentPath::new",
+    "rfm_ir::NodeId::new",
+    "rfm_ir::NodeId::root",
+    "rfm_ir::NodeId::child",
+    "rfm_ir::NodeId::parse",
+    "rfm_ir::SourceLocation::whole_document",
+    "rfm_ir::SourceLocation::with_document",
+    "rfm_ir::DiagnosticCode::new",
+    { path = "std::convert::TryFrom::try_from", reason = "construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "std::str::FromStr::from_str", reason = "construct rfm_ir::NodeId, DocumentPath, and DiagnosticCode only at charged boundaries" },
+    { path = "core::convert::TryInto::try_into", reason = "use charged construction for shared text types" },
+    { path = "str::parse", reason = "parse document text as integers at the sealed boundary" },
+    { path = "std::boxed::Box::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::string::String::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::vec::Vec::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::path::PathBuf::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "std::ffi::OsString::leak", reason = "Kept::fixed takes a &'static str: leaked file text would be kept uncharged" },
+    { path = "roxmltree::Document::parse", reason = "parse through rfm_bounded::xml::parse: it runs the guard and charges the budget first" },
+    { path = "roxmltree::Document::parse_with_options", reason = "parse through rfm_bounded::xml::parse: it runs the guard and charges the budget first" },
+    { path = "zip::read::ZipArchive::new", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::ZipArchive::with_config", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::stream::read_zipfile_from_stream", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::stream::read_zipfile_from_stream_with_compressed_size", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::stream::read_zipfile_from_stream_with_options", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::stream::ZipStreamReader::new", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+    { path = "zip::read::zip_iterable::ZipIterable::try_new", reason = "open archives through rfm_bounded::archive::open: it runs the preflight and charges the budget first" },
+]

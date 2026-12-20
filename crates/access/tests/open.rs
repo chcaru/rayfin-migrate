@@ -10,15 +10,13 @@
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 use rfm_access::{Error, Limits, Package, PartKind, Spent, read, read_inventory};
 use rfm_testkit::TwbxBuilder;
 use rfm_testkit::access::{TEMPLATE_XML, fixture, template_package};
 use serde_json::{Value, json};
-use zip::ZipWriter;
 use zip::result::ZipError;
-use zip::write::SimpleFileOptions;
 
 fn read_bytes(bytes: Vec<u8>) -> Result<Package, Error> {
     read(Cursor::new(bytes), "synthetic.accdt", &Limits::default())
@@ -427,15 +425,10 @@ fn a_local_header_sized_gap_is_refused_at_either_end_of_the_local_area() {
 
 #[test]
 fn a_24_byte_data_descriptor_fits_after_a_local_entry() {
-    let mut writer = ZipWriter::new_stream(Vec::new());
-    writer
-        .start_file(
-            "template/template.xml",
-            SimpleFileOptions::default().large_file(true),
-        )
-        .unwrap();
-    writer.write_all(TEMPLATE_XML.as_bytes()).unwrap();
-    let zip = writer.finish().unwrap().into_inner();
+    let zip = TwbxBuilder::new()
+        .file("template/template.xml", TEMPLATE_XML)
+        .streamed()
+        .build();
     let descriptor = directory_offset(&zip) - 24;
     assert_eq!(&zip[descriptor..descriptor + 4], b"PK\x07\x08");
     let (result, read) = read_counted(zip, &Limits::default());

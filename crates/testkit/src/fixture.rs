@@ -1,6 +1,6 @@
 //! Synthetic workbook fixtures.
 
-use std::io::{Cursor, Write as _};
+use std::io::{Cursor, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
@@ -30,12 +30,14 @@ pub fn workbook_xml(version: &str, source_build: &str) -> String {
 enum Entry {
     File { name: String, data: Vec<u8> },
     Directory { name: String },
+    Link { name: String, target: String },
 }
 
 /// Builds a packaged workbook (a zip archive) entry by entry, byte-for-byte reproducibly.
 ///
-/// Entries are written in the order they are added, deflated, with a fixed timestamp. Names are
-/// written exactly as given, so tests can build malformed archives too.
+/// Entries are written in the order they are added, with deflate compression and a fixed
+/// timestamp by default. Names are written exactly as given, so tests can build malformed
+/// archives too.
 ///
 /// ```
 /// use rfm_testkit::{SYNTHETIC_SOURCE_BUILD, SYNTHETIC_VERSION, TwbxBuilder, workbook_xml};
@@ -46,9 +48,23 @@ enum Entry {
 ///     .write_temp("book.twbx");
 /// assert!(fixture.path().is_file());
 /// ```
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct TwbxBuilder {
     entries: Vec<Entry>,
+    time: DateTime,
+    method: CompressionMethod,
+    streamed: bool,
+}
+
+impl Default for TwbxBuilder {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            time: DateTime::DEFAULT,
+            method: CompressionMethod::Deflated,
+            streamed: false,
+        }
+    }
 }
 
 impl TwbxBuilder {
@@ -118,24 +134,66 @@ impl TwbxBuilder {
         self
     }
 
+    /// Adds a symlink entry. The ZIP writer records links as Unix on every host.
+    #[must_use]
+    pub fn link(mut self, name: impl Into<String>, target: impl Into<String>) -> Self {
+        self.entries.push(Entry::Link {
+            name: name.into(),
+            target: target.into(),
+        });
+        self
+    }
+
+    /// Sets the modification time of every entry. Defaults to [`DateTime::DEFAULT`].
+    #[must_use]
+    pub fn time(mut self, time: DateTime) -> Self {
+        self.time = time;
+        self
+    }
+
+    /// Sets the compression requested for every entry. Defaults to [`CompressionMethod::Deflated`].
+    /// The ZIP writer stores directories and links without compression.
+    #[must_use]
+    pub fn method(mut self, method: CompressionMethod) -> Self {
+        self.method = method;
+        self
+    }
+
+    /// Writes a streaming archive with a 24-byte ZIP64 data descriptor after each file.
+    #[must_use]
+    pub fn streamed(mut self) -> Self {
+        self.streamed = true;
+        self
+    }
+
     /// The archive bytes.
     ///
     /// # Panics
     ///
-    /// Panics if the zip writer fails, which only happens for names it cannot encode.
+    /// Panics if the ZIP writer fails, e.g. on an unsupported compression method.
     #[must_use]
     pub fn build(&self) -> Vec<u8> {
+        if self.streamed {
+            self.write_entries(ZipWriter::new_stream(Vec::new()))
+                .into_inner()
+        } else {
+            self.write_entries(ZipWriter::new(Cursor::new(Vec::new())))
+                .into_inner()
+        }
+    }
+
+    fn write_entries<W: Write + Seek>(&self, mut zip: ZipWriter<W>) -> W {
         // The writer records the system it runs on in every entry unless it is told one, so the
         // same fixture had other bytes, and another digest, on Windows than elsewhere.
         let options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Deflated)
-            .last_modified_time(DateTime::DEFAULT)
+            .compression_method(self.method)
+            .last_modified_time(self.time)
             .system(zip::System::Dos);
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let file_options = options.large_file(self.streamed);
         for entry in &self.entries {
             match entry {
                 Entry::File { name, data } => {
-                    zip.start_file(name.as_str(), options)
+                    zip.start_file(name.as_str(), file_options)
                         .unwrap_or_else(|e| panic!("cannot add zip entry {name:?}: {e}"));
                     zip.write_all(data).expect("writing to memory cannot fail");
                 }
@@ -143,11 +201,14 @@ impl TwbxBuilder {
                     zip.add_directory(name.as_str(), options)
                         .unwrap_or_else(|e| panic!("cannot add zip directory {name:?}: {e}"));
                 }
+                Entry::Link { name, target } => {
+                    zip.add_symlink(name, target, options)
+                        .unwrap_or_else(|e| panic!("cannot add zip link {name:?}: {e}"));
+                }
             }
         }
         zip.finish()
             .expect("finishing an in-memory zip cannot fail")
-            .into_inner()
     }
 
     /// Writes the archive to a new temporary directory as `file_name`.

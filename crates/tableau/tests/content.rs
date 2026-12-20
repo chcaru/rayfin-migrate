@@ -7,12 +7,11 @@
 )]
 
 use std::fs::File;
-use std::io::{Cursor, Write as _};
+use std::io::Cursor;
 
 use rfm_tableau::{Error, Limits, content_sha256};
 use rfm_testkit::TwbxBuilder;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, DateTime, ZipWriter};
+use zip::{CompressionMethod, DateTime};
 
 const WORKBOOK: &[u8] = b"<workbook version='18.1'/>";
 const ASSET: &[u8] = b"x,y\n1,2\n";
@@ -23,15 +22,11 @@ fn digest(bytes: &[u8]) -> Result<String, Error> {
 
 /// Builds an archive from `(name, content)` entries with the given timestamp and compression.
 fn archive(entries: &[(&str, &[u8])], time: DateTime, method: CompressionMethod) -> Vec<u8> {
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default()
-        .compression_method(method)
-        .last_modified_time(time);
+    let mut builder = TwbxBuilder::new().time(time).method(method);
     for (name, content) in entries {
-        writer.start_file(*name, options).unwrap();
-        writer.write_all(content).unwrap();
+        builder = builder.file(*name, *content);
     }
-    writer.finish().unwrap().into_inner()
+    builder.build()
 }
 
 fn date(year: u16, second: u8) -> DateTime {
