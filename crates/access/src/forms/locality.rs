@@ -26,6 +26,7 @@ const FORM_REFERENCE: &str = "form reference did not become a page filter";
 enum Proof<'a> {
     Local(usize),
     Refused(&'static str),
+    LinkedInput(&'a str),
     Expression {
         query: Option<&'a str>,
         problem: ExpressionProblem<'a>,
@@ -56,6 +57,15 @@ impl Build<'_> {
             &mut Vec::new(),
         )? {
             Proof::Refused(reason) => Err(self.source_refusal(form, using, reason)?),
+            Proof::LinkedInput(name) => {
+                self.budget.charge_text(
+                    name.len()
+                        .saturating_mul(10)
+                        .saturating_add(EXTERNAL.len() + 16),
+                )?;
+                let reason = format!("{EXTERNAL}: linked input {name:?}");
+                Err(self.source_refusal(form, using, &reason)?)
+            }
             Proof::Expression { query, problem } => {
                 Err(self.expression_refusal(form, using, query, problem)?)
             }
@@ -126,6 +136,16 @@ impl Build<'_> {
                 .saturating_mul(10)
                 .saturating_add(130),
         )?;
+        let call_reason = |name: &str, tail: &str| {
+            if problem.clause == ExpressionClause::Sql {
+                format!("calls {name:?} in {}, {tail}", query.escape_debug())
+            } else {
+                format!(
+                    "calls {name:?} in {clause} of {}, {tail}",
+                    query.escape_debug(),
+                )
+            }
+        };
         let reason = match problem.failure {
             ExpressionFailure::Syntax => {
                 format!(
@@ -138,13 +158,15 @@ impl Build<'_> {
                 query.escape_debug(),
             ),
             ExpressionFailure::TextCall(name) if name.eq_ignore_ascii_case("Eval") => {
-                format!("calls {name:?}, whose argument is text the tool does not read")
+                call_reason(name, "whose argument is text the tool does not read")
             }
-            ExpressionFailure::TextCall(name) => {
-                format!("calls {name:?}, whose table and criteria are text the tool does not read")
-            }
-            ExpressionFailure::VbaCall(name) => format!(
-                "calls {name:?}, a function defined in the database's VBA; the app does not run VBA"
+            ExpressionFailure::TextCall(name) => call_reason(
+                name,
+                "whose table and criteria are text the tool does not read",
+            ),
+            ExpressionFailure::VbaCall(name) => call_reason(
+                name,
+                "a function defined in the database's VBA; the app does not run VBA",
             ),
         };
         self.source_refusal(form, using, &reason)
@@ -228,16 +250,6 @@ impl Build<'_> {
                 });
             }
         }
-        // A saved design can prove the inputs even when the recorded SQL also contains a call.
-        if query.design.is_some()
-            && let Some(sql) = &query.sql
-            && let Some(problem) = sql_text_call_problem(budget, sql.as_str())?
-        {
-            return Ok(Proof::Expression {
-                query: Some(name),
-                problem,
-            });
-        }
         budget.record::<&Query>()?;
         active.push(query);
         let inputs = if let Some(design) = &query.design
@@ -245,7 +257,7 @@ impl Build<'_> {
                 || (query.held_as == HeldAs::DesignTree && query.sql_source == SqlSource::Engine))
         {
             self.design_proof(
-                name,
+                query,
                 design,
                 evidence
                     .into_iter()
@@ -294,7 +306,7 @@ impl Build<'_> {
 
     fn design_proof<'q>(
         &'q self,
-        query: &'q str,
+        query: &'q Query,
         design: &'q QueryDesign,
         other_expressions: impl Iterator<Item = &'q FormQueryExpression>,
         mapped_filter: bool,
@@ -308,10 +320,19 @@ impl Build<'_> {
             };
             height = height.max(input_height);
         }
+        let name = query.name.as_str();
+        if let Some(sql) = &query.sql
+            && let Some(problem) = sql_text_call_problem(self.budget, sql.as_str())?
+        {
+            return Ok(Proof::Expression {
+                query: Some(name),
+                problem,
+            });
+        }
         Ok(
             match self.design_expression_problem(design, other_expressions, mapped_filter)? {
                 Some(problem) => Proof::Expression {
-                    query: Some(query),
+                    query: Some(name),
                     problem,
                 },
                 None => Proof::Local(height),
@@ -378,12 +399,12 @@ impl Build<'_> {
 
     fn dependency_proof<'q>(
         &'q self,
-        name: &str,
+        name: &'q str,
         active: &mut Vec<&'q Query>,
     ) -> Result<Proof<'q>, Spent> {
-        if !self.linked_source(name)?
-            && let Some(source) = self.entities.source(name)
-        {
+        if self.linked_source(name)? {
+            Ok(Proof::LinkedInput(unbracket(name.trim())))
+        } else if let Some(source) = self.entities.source(name) {
             self.source_proof(source, None, active)
         } else {
             Ok(Proof::Refused(EXTERNAL))

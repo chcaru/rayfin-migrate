@@ -14,7 +14,7 @@ use std::process::{Command, Output};
 
 use rfm_access::bundle::Oracle;
 use rfm_access::{PartKind, codes};
-use rfm_ir::Severity;
+use rfm_ir::{DiagnosticCode, Severity};
 use rfm_testkit::access::{TEMPLATE_XML, bundle, connection_package, fixture, template_package};
 use rfm_testkit::{Fixture, TwbxBuilder};
 use serde_json::{Value, json};
@@ -120,6 +120,189 @@ fn forms_forwards_inventory_diagnostics_only_for_reached_objects() {
     assert!(
         !diagnostics.contains(unrelated),
         "unreached form warning was forwarded"
+    );
+}
+
+const MODULE_PART: &str = "template/database/objects/moduleHelpers.txt";
+
+fn assert_module_notice_is_repeated(
+    package: TwbxBuilder,
+    document: &str,
+    code: DiagnosticCode,
+    severity: Severity,
+) {
+    let package = package.write_temp("synthetic7.accdt");
+    let full = report(&inventory(package.path(), false));
+    let notice = full["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| {
+            diagnostic["code"] == code.as_str() && diagnostic["location"]["document"] == document
+        })
+        .unwrap();
+    assert_eq!(notice["severity"], json!(severity));
+    let message = notice["message"].as_str().unwrap();
+    if code == codes::OBJECT_WITHOUT_PART {
+        assert_eq!(
+            message,
+            "The navigation pane names this VBA module and the package holds no part for it. \
+             The VBA module's function names were not read; calls to its functions may be admitted."
+        );
+    } else {
+        assert!(message.contains("functions may be admitted"));
+    }
+    assert_forms_repeat_notices(&package, &[notice], &[]);
+}
+
+fn assert_forms_repeat_notices(package: &Fixture, expected: &[&Value], excluded: &[&Value]) {
+    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    for host in ["F4", "F5"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+            .args(["access", "forms"])
+            .arg(package.path())
+            .arg("--sources")
+            .arg(engine.path())
+            .args(["--form", host])
+            .output()
+            .unwrap();
+        let input = report(&output);
+        let diagnostics = input["diagnostics"].as_array().unwrap();
+        for notice in expected {
+            assert_eq!(
+                diagnostics.iter().filter(|d| *d == *notice).count(),
+                1,
+                "{host} must repeat the inventory's {} diagnostic exactly once",
+                notice["code"],
+            );
+        }
+        for notice in excluded {
+            assert!(!diagnostics.contains(notice));
+        }
+    }
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_oversized_module() {
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").file(MODULE_PART, vec![b'A'; 32 * 1024 * 1024 + 1]),
+        MODULE_PART,
+        codes::PART_TOO_LARGE,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_unreadable_module() {
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").file(MODULE_PART, b"\xff\xfeA".to_vec()),
+        MODULE_PART,
+        codes::UNREADABLE_PART,
+        Severity::Error,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_a_module_without_matching_metadata() {
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").file(MODULE_PART, "Function Example()\nEnd Function"),
+        MODULE_PART,
+        codes::OBJECT_METADATA,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_a_module_named_without_a_part() {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").replace_file(
+            PANE,
+            "<root><dataroot><MSysNavPaneObjectIDs><Name>Helpers</Name><Type>32775</Type>\
+             </MSysNavPaneObjectIDs></dataroot></root>",
+        ),
+        PANE,
+        codes::OBJECT_WITHOUT_PART,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_msys_module_without_part() {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").replace_file(
+            PANE,
+            "<root><dataroot><MSysNavPaneObjectIDs><Name>MSysHelper</Name><Type>32775</Type>\
+             </MSysNavPaneObjectIDs></dataroot></root>",
+        ),
+        PANE,
+        codes::OBJECT_WITHOUT_PART,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_only_the_notices_for_navigation_type_without_part() {
+    let package = fixture("synthetic7")
+        .replace_file(
+            "template/database/navpane.xml",
+            "<root><dataroot>\
+               <MSysNavPaneObjectIDs><Name>Ghost/Here</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+               <MSysNavPaneObjectIDs><Name>Ghost%Elsewhere</Name></MSysNavPaneObjectIDs>\
+               <MSysNavPaneObjectIDs><Name>F4</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+             </dataroot></root>",
+        )
+        .write_temp("synthetic7.accdt");
+    let full = report(&inventory(package.path(), false));
+    let find = |node| {
+        full["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["code"] == codes::UNKNOWN_OBJECT_TYPE.as_str() && d["node"] == node)
+            .unwrap()
+    };
+    assert_forms_repeat_notices(
+        &package,
+        &[
+            find("object:Ghost%2FHere"),
+            find("object:Ghost%25Elsewhere"),
+        ],
+        &[find("object:F4")],
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_oversized_refused_navigation_pane() {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").replace_file(PANE, vec![b' '; 32 * 1024 * 1024 + 1]),
+        PANE,
+        codes::PART_TOO_LARGE,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_unreadable_refused_navigation_pane() {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").replace_file(PANE, "<root><dataroot>"),
+        PANE,
+        codes::UNREADABLE_PART,
+        Severity::Error,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_absent_navigation_pane() {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").remove_file(PANE),
+        PANE,
+        codes::NAVIGATION_PANE_MISSING,
+        Severity::Warning,
     );
 }
 
@@ -934,7 +1117,14 @@ fn malformed_table_is_listed_even_after_the_non_error_diagnostic_cap() {
         .write_temp("synthetic.accdt");
     let full = report(&inventory(package.path(), false));
     let listed = full["diagnostics"].as_array().unwrap();
-    assert_eq!(listed.len(), 10_001);
+    assert_eq!(listed.len(), 10_002);
+    assert_eq!(
+        listed
+            .iter()
+            .filter(|item| item["code"] == codes::UNKNOWN_PART.as_str())
+            .count(),
+        10_000
+    );
     let error = listed
         .iter()
         .find(|item| item["severity"] == "error")
@@ -944,6 +1134,7 @@ fn malformed_table_is_listed_even_after_the_non_error_diagnostic_cap() {
     let summary = private_report(&package, true, &[TABLE, "planted-malformed-xml"]);
     assert_eq!(full["diagnosticCounts"], summary["diagnostics"]);
     assert_eq!(summary["diagnostics"]["byCode"]["ACC0001"], 1);
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0509"], 1);
     assert_eq!(summary["diagnostics"]["bySeverity"]["error"], 1);
 }
 

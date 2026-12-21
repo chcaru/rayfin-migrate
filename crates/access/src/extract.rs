@@ -13,6 +13,7 @@ use crate::inventory::{
     LinkedTable, Macro, Module, NamedObject, NotRead, Report, UnknownObjectType,
 };
 use crate::objects::{Metadata, ObjectParts};
+use crate::part::NAVIGATION_PANE_PATH;
 use crate::values::Values;
 use crate::working::{BTreeMap, String, Vec};
 use crate::{
@@ -25,6 +26,10 @@ use rfm_bounded::xml::XmlRefusal as Refusal;
 
 const UNREAD_VBA_MODULE: &str =
     "The VBA module's function names were not read; calls to its functions may be admitted.";
+const UNKNOWN_PANE_MODULE: &str = "The tool could not tell whether this row names a VBA module; if it does, \
+     the module's function names were not read and calls to its functions may be admitted.";
+const UNREAD_PANE_MODULES: &str =
+    "Modules without a part could not be found; calls to their functions may be admitted.";
 
 /// Opens a template package and reads its inventory with default [`Limits`].
 ///
@@ -82,11 +87,31 @@ pub fn read_inventory<R: Read + Seek>(
     };
     // Read names and companions before objects, and objects before their rows and references.
     let mut order = Vec::new();
+    let mut has_navigation_pane = false;
     for (part, index) in package.parts.iter().zip(indices.iter().copied()) {
+        has_navigation_pane |= part.kind == PartKind::NavigationPane;
         budget.step(1)?;
         budget.work(part.name.as_str().len())?;
         budget.record::<(u8, &Part, usize)>()?;
         order.push((read_order(part), part, index));
+    }
+    if !has_navigation_pane && let Some(part) = crate::document_path(&budget, NAVIGATION_PANE_PATH)?
+    {
+        report(
+            &mut scan.diagnostics,
+            &part,
+            codes::NAVIGATION_PANE_MISSING,
+            Severity::Warning,
+            || {
+                (
+                    None,
+                    None,
+                    "The package has no navigation pane part. The tool could not look for modules \
+                 without a part; calls to their functions may be admitted.",
+                )
+            },
+        )?;
+        scan.diagnostics.finish_part(&part)?;
     }
     budget.sorting(order.iter().map(|_| 0))?;
     order.sort_by_key(|&(priority, _, _)| priority);
@@ -161,12 +186,21 @@ fn data_macros<'b, 'a, 'input>(
     )
 }
 
-// Membership means the name is accounted for; the value says whether its body was read.
-type KnownObjects = BTreeMap<PartKind, BTreeMap<Kept, bool>>;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum ObjectBody {
+    PaneOnly,
+    Refused,
+    Read,
+}
+
+type KnownObjects = BTreeMap<PartKind, BTreeMap<Kept, ObjectBody>>;
 
 enum NavigationEntry {
     Missing(PartKind, NodeKind, InventoryKind),
-    Unknown(Option<i64>),
+    Unknown {
+        type_code: Option<i64>,
+        has_matching_part: bool,
+    },
 }
 
 fn navigation_entry(
@@ -178,7 +212,7 @@ fn navigation_entry(
     let system = objects::is_system_object(&name);
     let type_code = xml::number_in_child(budget, row, "Type")?;
     let entry = match type_code.and_then(objects::navigation_kind) {
-        Some(kind) if !system => {
+        Some(kind) if !system || kind == PartKind::Module => {
             let listed = if let Some(names) = known.get(&kind) {
                 budget.ordered_probe(names.len(), name.len())?;
                 names.contains_key(name.as_str())
@@ -194,7 +228,24 @@ fn navigation_entry(
             }
         }
         Some(_) => None,
-        None => Some(NavigationEntry::Unknown(type_code)),
+        None => {
+            let mut has_matching_part = false;
+            for names in budget.visits(known.values()) {
+                let names = names?;
+                budget.ordered_probe(names.len(), name.len())?;
+                if names
+                    .get(name.as_str())
+                    .is_some_and(|body| *body != ObjectBody::PaneOnly)
+                {
+                    has_matching_part = true;
+                    break;
+                }
+            }
+            Some(NavigationEntry::Unknown {
+                type_code,
+                has_matching_part,
+            })
+        }
     };
     Ok((name, system, entry))
 }
@@ -276,15 +327,20 @@ impl<R: Read + Seek> Scan<'_, R> {
         position
     }
 
-    fn remember_body(&mut self, kind: PartKind, name: &Kept, read: bool) -> Result<(), Spent> {
+    fn remember_body(
+        &mut self,
+        kind: PartKind,
+        name: &Kept,
+        body: ObjectBody,
+    ) -> Result<(), Spent> {
         let names = self.budget.entry(&mut self.known, kind)?;
         self.budget.ordered_probe(names.len(), name.len())?;
         if let Some(recorded) = names.get_mut(name) {
-            *recorded |= read;
+            *recorded = (*recorded).max(body);
         } else {
             self.budget.ordered_probe(names.len(), name.len())?;
-            self.budget.record::<(Kept, bool)>()?;
-            names.insert(name.clone(), read);
+            self.budget.record::<(Kept, ObjectBody)>()?;
+            names.insert(name.clone(), body);
         }
         Ok(())
     }
@@ -321,7 +377,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                 self.objects.metadata(self.budget, part)?
             {
                 let name = name.clone();
-                self.remember_body(part.kind, &name, false)?;
+                self.remember_body(part.kind, &name, ObjectBody::Refused)?;
                 Some(name)
             } else {
                 None
@@ -341,13 +397,29 @@ impl<R: Read + Seek> Scan<'_, R> {
         severity: Severity,
         details: impl FnOnce() -> (Option<Position>, Option<NodeId>, M),
     ) -> Result<(), Spent> {
-        report(
-            &mut self.diagnostics,
-            &part.name,
-            code.clone(),
-            severity,
-            details,
-        )?;
+        if part.kind == PartKind::NavigationPane
+            && (code == codes::UNREADABLE_PART || code == codes::PART_TOO_LARGE)
+        {
+            report(
+                &mut self.diagnostics,
+                &part.name,
+                code.clone(),
+                severity,
+                || {
+                    let (position, node, message) = details();
+                    let message = format!("{} {UNREAD_PANE_MODULES}", message.as_ref());
+                    (position, node, message)
+                },
+            )?;
+        } else {
+            report(
+                &mut self.diagnostics,
+                &part.name,
+                code.clone(),
+                severity,
+                details,
+            )?;
+        }
         self.mark_refused(part, code)
     }
 
@@ -738,7 +810,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                     |name| {
                         if let Some(names) = links {
                             budget.ordered_probe(names.len(), name.len())?;
-                            Ok(names.get(name).copied().unwrap_or(false))
+                            Ok(names.get(name) == Some(&ObjectBody::Read))
                         } else {
                             Ok(false)
                         }
@@ -800,7 +872,7 @@ impl<R: Read + Seek> Scan<'_, R> {
         let id = self
             .objects
             .assign_id(kind, &name, &part.name, &mut self.diagnostics)?;
-        self.remember_body(part.kind, &name, true)?;
+        self.remember_body(part.kind, &name, ObjectBody::Read)?;
         Ok(Some((name, id)))
     }
 
@@ -915,14 +987,20 @@ impl<R: Read + Seek> Scan<'_, R> {
                         codes::OBJECT_WITHOUT_PART,
                         Severity::Warning,
                         || {
-                            let message = "The navigation pane names an object without a part. Access does not save hidden objects in the package.";
                             Ok((
                                 Some(positions.element(budget, row)?),
                                 Some(root_id(budget, node_kind, &name)?),
                                 if kind == PartKind::Module {
-                                    format!("{message} {UNREAD_VBA_MODULE}").into()
+                                    format!(
+                                        "The navigation pane names this VBA module and the package holds no part for it. \
+                                         {UNREAD_VBA_MODULE}"
+                                    )
+                                    .into()
                                 } else {
-                                    std::borrow::Cow::Borrowed(message)
+                                    std::borrow::Cow::Borrowed(
+                                        "The navigation pane names this object and the package holds no part for it. \
+                                         A hidden query was observed to be left out of a package this way.",
+                                    )
                                 },
                             ))
                         },
@@ -939,9 +1017,12 @@ impl<R: Read + Seek> Scan<'_, R> {
                         list,
                         NotRead::new(codes::OBJECT_WITHOUT_PART, Some(name.clone()), position),
                     )?;
-                    self.remember_body(kind, &name, false)?;
+                    self.remember_body(kind, &name, ObjectBody::PaneOnly)?;
                 }
-                Some(NavigationEntry::Unknown(type_code)) => {
+                Some(NavigationEntry::Unknown {
+                    type_code,
+                    has_matching_part,
+                }) => {
                     let name = self.budget.keep(&name)?;
                     try_report(
                         &mut self.diagnostics,
@@ -957,13 +1038,21 @@ impl<R: Read + Seek> Scan<'_, R> {
                             Ok((
                                 Some(positions.element(budget, row)?),
                                 Some(root_id(budget, kind::OBJECT, &name)?),
-                                message,
+                                if has_matching_part {
+                                    std::borrow::Cow::Borrowed(message)
+                                } else {
+                                    format!("{message} {UNKNOWN_PANE_MODULE}").into()
+                                },
                             ))
                         },
                     )?;
                     self.budget.push(
                         &mut self.inventory.navigation_pane.type_codes_not_known,
-                        UnknownObjectType { name, type_code },
+                        UnknownObjectType {
+                            name,
+                            type_code,
+                            has_matching_part,
+                        },
                     )?;
                 }
                 None => {}

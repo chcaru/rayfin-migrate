@@ -58,6 +58,15 @@ fn has_diagnostic(
     })
 }
 
+fn diagnostics_except_missing_pane(
+    result: &InventoryRead,
+) -> impl Iterator<Item = &rfm_ir::Diagnostic> {
+    result
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code != codes::NAVIGATION_PANE_MISSING)
+}
+
 #[test]
 fn quoted_property_names_keep_coverage_labels_but_not_diagnostic_names() {
     let result = read(one_text_object(
@@ -389,7 +398,7 @@ fn unhandled_subtrees_and_attributes_are_aggregated_at_the_first_occurrence() {
     assert_eq!(coverage.unhandled_elements[0].occurrences, 2);
     assert_eq!(coverage.unhandled_attributes[0].attribute, "Added");
     assert_eq!(coverage.unhandled_attributes[0].occurrences, 2);
-    assert_eq!(result.diagnostics.len(), 2);
+    assert_eq!(diagnostics_except_missing_pane(&result).count(), 2);
     for (code, path, column) in [
         (
             codes::UNHANDLED_ELEMENT,
@@ -452,16 +461,14 @@ fn coverage_keeps_long_unicode_names_and_the_spelled_prefix() {
 fn a_part_cut_mid_character_is_reported_without_reading_it() {
     const PART: &str = "template/database/databaseProperties.xml";
     let result = read(template().file(PART, b"<Application>\xc3".to_vec()));
-    assert_eq!(result.diagnostics.len(), 1);
+    assert_eq!(diagnostics_except_missing_pane(&result).count(), 1);
     assert!(has_diagnostic(
         &result,
         codes::UNREADABLE_PART,
         Severity::Error,
         None
     ));
-    let location = result
-        .diagnostics
-        .iter()
+    let location = diagnostics_except_missing_pane(&result)
         .next()
         .unwrap()
         .location
@@ -646,19 +653,22 @@ fn unread_vba_modules_report_that_function_calls_may_be_admitted() {
         max_part_bytes: 2_048,
         ..Limits::default()
     };
-    for (package, code, severity) in [
+    for (package, refusal, code, severity) in [
         (
             template().file(PART, vec![b'A'; 2_049]),
+            codes::PART_TOO_LARGE,
             codes::PART_TOO_LARGE,
             Severity::Warning,
         ),
         (
             template().file(PART, b"\xff\xfeA".to_vec()),
             codes::UNREADABLE_PART,
+            codes::UNREADABLE_PART,
             Severity::Error,
         ),
         (
             template().file(PART, "Function Example()\nEnd Function"),
+            codes::OBJECT_METADATA,
             codes::OBJECT_METADATA,
             Severity::Warning,
         ),
@@ -669,6 +679,21 @@ fn unread_vba_modules_report_that_function_calls_may_be_admitted() {
                  </MSysNavPaneObjectIDs></dataroot></root>",
             ),
             codes::OBJECT_WITHOUT_PART,
+            codes::OBJECT_WITHOUT_PART,
+            Severity::Warning,
+        ),
+        (
+            one_text_object(
+                "moduleHelpers.txt",
+                "Module",
+                "Function Example()\nEnd Function",
+            )
+            .replace_file(
+                "template/database/objects/properties/example_Metadata.xml",
+                "<AccessObject",
+            ),
+            codes::UNREADABLE_PART,
+            codes::OBJECT_METADATA,
             Severity::Warning,
         ),
     ] {
@@ -676,13 +701,13 @@ fn unread_vba_modules_report_that_function_calls_may_be_admitted() {
             read_inventory(Cursor::new(package.build()), "synthetic.accdt", &limits).unwrap();
         assert!(matches!(
             &result.inventory.modules[..],
-            [InventoryEntry::NotRead(entry)] if entry.refused_by.code() == &code
+            [InventoryEntry::NotRead(entry)] if entry.refused_by.code() == &refusal
         ));
         let notice = result
             .diagnostics
             .iter()
             .find(|diagnostic| diagnostic.code == code && diagnostic.severity == severity)
-            .unwrap();
+            .unwrap_or_else(|| panic!("missing {code} unread-module notice"));
         assert!(
             notice
                 .message
@@ -725,7 +750,12 @@ fn xml_preflight_refuses_wide_tags_and_excess_namespaces_before_parsing() {
         assert_eq!(result.diagnostics.len(), 1);
         let finding = &result.diagnostics.as_slice()[0];
         assert_eq!(finding.code, codes::PART_TOO_LARGE);
-        assert_eq!(finding.message, message);
+        assert_eq!(
+            finding.message,
+            format!(
+                "{message} Modules without a part could not be found; calls to their functions may be admitted."
+            )
+        );
         assert_eq!(finding.severity, Severity::Warning);
         #[expect(clippy::disallowed_methods, reason = "synthetic expected location")]
         let expected = SourceLocation::whole_document(DocumentPath::new(PART).unwrap());
@@ -754,7 +784,8 @@ fn xml_preflight_refuses_overlong_namespace_uris_only_in_their_part() {
     assert_eq!(finding.code, codes::PART_TOO_LARGE);
     assert_eq!(
         finding.message,
-        "The part exceeds the XML namespace URI length limit and was not read."
+        "The part exceeds the XML namespace URI length limit and was not read. \
+         Modules without a part could not be found; calls to their functions may be admitted."
     );
     assert_eq!(finding.severity, Severity::Warning);
     #[expect(clippy::disallowed_methods, reason = "synthetic expected location")]
@@ -793,8 +824,10 @@ fn xml_qualified_names_at_the_limit_are_read_and_one_more_refuses_the_object() {
         let result = read(template().replace_file(TEMPLATE_PART, source));
         assert_eq!(result.template_format, None);
         assert_eq!(result.coverage.xml.parts, 0);
-        assert_eq!(result.diagnostics.len(), 1);
-        let finding = &result.diagnostics.as_slice()[0];
+        let diagnostics: Vec<_> = diagnostics_except_missing_pane(&result).collect();
+        let [finding] = diagnostics.as_slice() else {
+            panic!("expected exactly one qualified-name refusal");
+        };
         assert_eq!(finding.code, codes::NAME_TOO_LONG);
         #[expect(clippy::disallowed_methods, reason = "synthetic expected location")]
         let expected = SourceLocation::whole_document(DocumentPath::new(TEMPLATE_PART).unwrap());
@@ -878,7 +911,7 @@ fn oversized_parts_are_not_read_and_unreferenced_resources_are_not_decompressed(
         },
     )
     .unwrap();
-    assert_eq!(result.diagnostics.len(), 1);
+    assert_eq!(diagnostics_except_missing_pane(&result).count(), 1);
     assert!(has_diagnostic(
         &result,
         codes::PART_TOO_LARGE,
@@ -940,7 +973,10 @@ fn another_template_format_is_reported_without_refusing_the_package() {
 #[test]
 fn an_unrecognised_part_is_reported_without_reading_it() {
     let result = read(template().file("unrecognised.xml", vec![0xff_u8]));
-    assert_eq!(result.diagnostics.len(), 1);
+    let diagnostics: Vec<_> = diagnostics_except_missing_pane(&result).collect();
+    let [finding] = diagnostics.as_slice() else {
+        panic!("expected exactly one unrecognised part warning");
+    };
     assert!(has_diagnostic(
         &result,
         codes::UNKNOWN_PART,
@@ -950,7 +986,7 @@ fn an_unrecognised_part_is_reported_without_reading_it() {
     #[expect(clippy::disallowed_methods, reason = "synthetic expected location")]
     let document = Some(DocumentPath::new("unrecognised.xml").unwrap());
     assert_eq!(
-        result.diagnostics.as_slice()[0].location.as_ref().unwrap(),
+        finding.location.as_ref().unwrap(),
         &SourceLocation {
             document,
             span: Span::new(0, 0),
@@ -2439,7 +2475,7 @@ fn an_embedded_macro_keeps_a_single_if_and_named_arguments_from_split_axl() {
     let EventHandler::EmbeddedMacro { actions, steps } = embedded_handler(&result) else {
         panic!("expected the embedded macro");
     };
-    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert!(diagnostics_except_missing_pane(&result).next().is_none());
     assert_eq!(actions.as_slice(), ["OpenForm"]);
     assert_eq!(steps.len(), 1);
     let step = &steps[0];
@@ -2480,8 +2516,10 @@ fn alternate_and_nested_branches_refuse_the_whole_macro_at_the_first_branch() {
         };
         assert_eq!(actions.as_slice(), ["OpenForm"]);
         assert!(steps.is_empty());
-        assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
-        let diagnostic = result.diagnostics.iter().next().unwrap();
+        let diagnostics: Vec<_> = diagnostics_except_missing_pane(&result).collect();
+        let [diagnostic] = diagnostics.as_slice() else {
+            panic!("expected exactly one refusal, got {diagnostics:?}");
+        };
         assert_eq!(diagnostic.code, codes::UNHANDLED_TEXT);
         assert!(diagnostic.message.contains("alternate or nested branch"));
         let location = diagnostic.location.as_ref().unwrap();
@@ -2500,8 +2538,10 @@ fn malformed_axl_reports_a_gap_without_replacing_legacy_actions() {
     };
     assert_eq!(actions.as_slice(), ["OpenForm"]);
     assert!(steps.is_empty());
-    assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
-    let diagnostic = result.diagnostics.iter().next().unwrap();
+    let diagnostics: Vec<_> = diagnostics_except_missing_pane(&result).collect();
+    let [diagnostic] = diagnostics.as_slice() else {
+        panic!("expected exactly one coverage gap, got {diagnostics:?}");
+    };
     assert_eq!(diagnostic.code, codes::UNHANDLED_TEXT);
     assert!(diagnostic.message.contains("XML could not be read"));
 }
@@ -2599,12 +2639,21 @@ fn a_tilde_prefixed_navigation_name_without_a_part_is_reported() {
            <MSysNavPaneObjectIDs><Name>~sq_Synthetic</Name><Type>5</Type></MSysNavPaneObjectIDs>\
          </dataroot></root>",
     ));
-    assert!(has_diagnostic(
-        &result,
-        codes::OBJECT_WITHOUT_PART,
-        Severity::Warning,
-        Some("query:~sq_Synthetic")
-    ));
+    let notice = result
+        .diagnostics
+        .iter()
+        .find(|diagnostic| {
+            diagnostic.code == codes::OBJECT_WITHOUT_PART
+                && diagnostic.node.as_ref().map(rfm_ir::NodeId::as_str)
+                    == Some("query:~sq_Synthetic")
+        })
+        .unwrap();
+    assert_eq!(notice.severity, Severity::Warning);
+    assert_eq!(
+        notice.message,
+        "The navigation pane names this object and the package holds no part for it. \
+         A hidden query was observed to be left out of a package this way."
+    );
     let navigation = &result.inventory.navigation_pane;
     assert_eq!(navigation.system_objects, 0);
     let [missing] = navigation.named_with_no_part.as_slice() else {
@@ -2612,6 +2661,43 @@ fn a_tilde_prefixed_navigation_name_without_a_part_is_reported() {
     };
     assert_eq!(missing.name, "~sq_Synthetic");
     assert_eq!(missing.kind, rfm_access::PartKind::Query);
+}
+
+#[test]
+fn msys_module_without_part_keeps_its_notice_and_system_count() {
+    let result = read(template().file(
+        "template/database/navpane.xml",
+        "<root><dataroot>\
+           <MSysNavPaneObjectIDs><Name>mSySHelper</Name><Type>32775</Type></MSysNavPaneObjectIDs>\
+           <MSysNavPaneObjectIDs><Name>MSysQuery</Name><Type>5</Type></MSysNavPaneObjectIDs>\
+         </dataroot></root>",
+    ));
+    let navigation = &result.inventory.navigation_pane;
+    assert_eq!(navigation.system_objects, 2);
+    let [missing] = navigation.named_with_no_part.as_slice() else {
+        panic!("only the module should be named without a part");
+    };
+    assert_eq!(missing.name, "mSySHelper");
+    assert_eq!(missing.kind, rfm_access::PartKind::Module);
+    let [InventoryEntry::NotRead(module)] = result.inventory.modules.as_slice() else {
+        panic!("expected an unread module");
+    };
+    assert_eq!(module.refused_by.code(), &codes::OBJECT_WITHOUT_PART);
+    assert!(result.inventory.queries.is_empty());
+    let notice = result
+        .diagnostics
+        .iter()
+        .find(|d| {
+            d.code == codes::OBJECT_WITHOUT_PART
+                && d.node.as_ref().map(rfm_ir::NodeId::as_str) == Some("module:mSySHelper")
+        })
+        .unwrap();
+    assert_eq!(notice.severity, Severity::Warning);
+    assert_eq!(
+        notice.message,
+        "The navigation pane names this VBA module and the package holds no part for it. \
+         The VBA module's function names were not read; calls to its functions may be admitted."
+    );
 }
 
 #[test]
@@ -2673,6 +2759,87 @@ fn a_repeated_navigation_name_without_a_part_is_only_counted_once() {
 }
 
 #[test]
+fn oversized_refused_navigation_pane_warns_about_unlisted_modules() {
+    let package = template().file("template/database/navpane.xml", vec![b' '; 4097]);
+    let result = read_inventory(
+        Cursor::new(package.build()),
+        "synthetic.accdt",
+        &Limits {
+            max_part_bytes: 4096,
+            ..Limits::default()
+        },
+    )
+    .unwrap();
+    assert_refused_navigation_pane(&result, codes::PART_TOO_LARGE, Severity::Warning);
+}
+
+#[test]
+fn unreadable_refused_navigation_pane_warns_about_unlisted_modules() {
+    for text in [b"<root><dataroot>".as_slice(), b"\xff\xfeA"] {
+        let result = read(template().file("template/database/navpane.xml", text));
+        assert_refused_navigation_pane(&result, codes::UNREADABLE_PART, Severity::Error);
+    }
+}
+
+fn assert_refused_navigation_pane(
+    result: &InventoryRead,
+    code: DiagnosticCode,
+    severity: Severity,
+) {
+    let finding = result
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == code)
+        .unwrap();
+    assert_eq!(finding.severity, severity);
+    assert_eq!(
+        finding
+            .location
+            .as_ref()
+            .and_then(|location| location.document.as_ref())
+            .map(DocumentPath::as_str),
+        Some("template/database/navpane.xml")
+    );
+    assert!(finding.message.ends_with(
+        "Modules without a part could not be found; calls to their functions may be admitted."
+    ));
+}
+
+#[test]
+fn absent_navigation_pane_warns_once_about_unlisted_modules() {
+    const PANE: &str = "template/database/navpane.xml";
+    let code = codes::NAVIGATION_PANE_MISSING;
+    let result = read(template());
+    let notices: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == code)
+        .collect();
+    let [notice] = notices.as_slice() else {
+        panic!(
+            "expected exactly one missing-pane notice, got {}",
+            notices.len()
+        );
+    };
+    assert_eq!(notice.severity, Severity::Warning);
+    assert_eq!(
+        notice
+            .location
+            .as_ref()
+            .and_then(|location| location.document.as_ref())
+            .map(DocumentPath::as_str),
+        Some(PANE)
+    );
+    assert!(
+        notice
+            .message
+            .contains("could not look for modules without a part")
+    );
+    let empty = read(template().file(PANE, "<root><dataroot/></root>"));
+    assert!(!empty.diagnostics.iter().any(|d| d.code == code));
+}
+
+#[test]
 fn a_navigation_row_with_an_unknown_type_is_kept_with_its_type_code() {
     const PART: &str = "template/database/navpane.xml";
     let prefix = "<root>\r\n  <dataroot>\r\n    ";
@@ -2700,6 +2867,46 @@ fn a_navigation_row_with_an_unknown_type_is_kept_with_its_type_code() {
             path: "/root/dataroot/MSysNavPaneObjectIDs".into(),
         }
     );
+}
+
+#[test]
+fn navigation_type_without_part_warns_about_unread_functions() {
+    let result = read(
+        fixture("synthetic1")
+            .replace_file(
+                "template/database/navpane.xml",
+                "<root><dataroot>\
+                   <MSysNavPaneObjectIDs><Name>Ghost</Name><Type>5</Type></MSysNavPaneObjectIDs>\
+                   <MSysNavPaneObjectIDs><Name>Ghost</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+                   <MSysNavPaneObjectIDs><Name>Absent</Name></MSysNavPaneObjectIDs>\
+                   <MSysNavPaneObjectIDs><Name>Helpers</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+                 </dataroot></root>",
+            )
+            .replace_file(
+                "template/database/objects/moduleHelpers.txt",
+                b"\xff\xfeA".to_vec(),
+            ),
+    );
+    let unknown = "The navigation pane states an unknown object type code.";
+    let absent = "The navigation pane's object type code is absent or not a number.";
+    let notice = "The tool could not tell whether this row names a VBA module; if it does, \
+                  the module's function names were not read and calls to its functions may be admitted.";
+    for (node, expected) in [
+        ("object:Ghost", format!("{unknown} {notice}")),
+        ("object:Absent", format!("{absent} {notice}")),
+        ("object:Helpers", unknown.to_owned()),
+    ] {
+        let warning = result
+            .diagnostics
+            .iter()
+            .find(|diagnostic| {
+                diagnostic.code == codes::UNKNOWN_OBJECT_TYPE
+                    && diagnostic.node.as_ref().map(rfm_ir::NodeId::as_str) == Some(node)
+            })
+            .unwrap();
+        assert_eq!(warning.severity, Severity::Warning);
+        assert_eq!(warning.message, expected, "{node}");
+    }
 }
 
 #[test]

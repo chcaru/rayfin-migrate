@@ -500,7 +500,7 @@ pub struct NavigationPane {
     pub objects_named: usize,
     /// Number of rows that name system objects.
     pub system_objects: usize,
-    /// Named, non-system objects of a known kind not found in the inventory.
+    /// Named modules and non-system objects of a known kind without a part.
     pub named_with_no_part: KeptList<NamedObject>,
     /// Named objects with a type code this reader does not know.
     pub type_codes_not_known: KeptList<UnknownObjectType>,
@@ -525,6 +525,9 @@ pub struct UnknownObjectType {
     /// The unrecognized Access type code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub type_code: Option<i64>,
+    /// A named object part was found, even if its body was refused.
+    #[serde(skip)]
+    pub has_matching_part: bool,
 }
 
 /// A saved query. Full JSON includes the decoded SQL with connection text removed.

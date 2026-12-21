@@ -9,7 +9,7 @@
 use std::{fs, io::Cursor, path::Path};
 
 use rfm_access::forms::{AssemblyError, Sources, ViewSource, assemble, assemble_with_limits};
-use rfm_access::inventory::{ExternalSource, Inventory, InventoryEntry};
+use rfm_access::inventory::{ExternalSource, Inventory, InventoryEntry, SqlSource};
 use rfm_access::{KeptList, Limits, Spent, codes, read_inventory};
 use rfm_bounded::budget::Budget;
 use rfm_ir::data_app::{
@@ -657,8 +657,20 @@ fn find_part_inline_sql(sql: &str) -> String {
 const DOMAIN_CALL_REASON: &str = "whose table and criteria are text the tool does not read";
 const EVAL_CALL_REASON: &str = "whose argument is text the tool does not read";
 
-fn text_call_refusal(inventory: &Inventory, form: &str, site: &str, name: &str, reason: &str) {
-    source_refusal(inventory, form, site, &format!("calls {name:?}, {reason}"));
+fn text_call_refusal(
+    inventory: &Inventory,
+    form: &str,
+    site: &str,
+    name: &str,
+    context: &str,
+    reason: &str,
+) {
+    source_refusal(
+        inventory,
+        form,
+        site,
+        &format!("calls {name:?} in {context}, {reason}"),
+    );
 }
 
 #[test]
@@ -672,8 +684,39 @@ fn form_source_text_calls_refuse_lookup_and_eval_in_a_saved_design() {
         ("Eval", r#"Eval("Forms!F1!FindPart")"#, EVAL_CALL_REASON),
     ] {
         let inventory = lots_criterion(&format!("Lots.LotID > {expression}"));
-        text_call_refusal(&inventory, "F3", "qLots", name, reason);
+        text_call_refusal(
+            &inventory,
+            "F3",
+            "qLots",
+            name,
+            "criterion of qLots",
+            reason,
+        );
     }
+}
+
+#[test]
+fn form_source_text_calls_name_the_child_query_and_clause() {
+    let package = with_saved_query(
+        fixture("synthetic7"),
+        "qDomainChild",
+        format!(
+            "Where =\"DCount('*', 'Lots') > 0\"\n{}",
+            select_design(&["Lots"])
+        ),
+    );
+    let inventory = inventory(package.replace_file(
+        "template/database/objects/queryqLots.txt",
+        select_design(&["qDomainChild"]),
+    ));
+    text_call_refusal(
+        &inventory,
+        "F3",
+        "qLots",
+        "DCount",
+        "criterion of qDomainChild",
+        DOMAIN_CALL_REASON,
+    );
 }
 
 #[test]
@@ -688,7 +731,14 @@ fn form_source_text_calls_refuse_eval_and_lookup_in_saved_sql() {
     ] {
         let sql = format!("SELECT LotID FROM Lots WHERE LotID > {expression};");
         let inventory = lots_query(format!("SQL =\"{}\"\n", sql.replace('"', "\\\"")));
-        text_call_refusal(&inventory, "F3", "qLots", name, reason);
+        text_call_refusal(
+            &inventory,
+            "F3",
+            "qLots",
+            name,
+            "criterion of qLots",
+            reason,
+        );
     }
 }
 
@@ -708,7 +758,14 @@ fn form_source_text_calls_refuse_lookup_and_eval_in_inline_sql() {
         let inventory = inventory(
             fixture("synthetic7").replace_file("template/database/objects/formF1.txt", form),
         );
-        text_call_refusal(&inventory, "F1", "FindPart", name, reason);
+        text_call_refusal(
+            &inventory,
+            "F1",
+            "FindPart",
+            name,
+            "criterion of inline row source",
+            reason,
+        );
     }
 }
 
@@ -724,7 +781,14 @@ fn form_source_text_calls_refuse_a_domain_that_names_a_linked_input() {
             .as_read()
             .is_some_and(|table| table.name.as_str() == "LinkedLots")
     }));
-    text_call_refusal(&inventory, "F3", "qLots", "DCount", DOMAIN_CALL_REASON);
+    text_call_refusal(
+        &inventory,
+        "F3",
+        "qLots",
+        "DCount",
+        "criterion of qLots",
+        DOMAIN_CALL_REASON,
+    );
 }
 
 #[test]
@@ -734,7 +798,14 @@ fn form_source_text_calls_refuse_lower_case() {
         ("eval", r#"eval("Forms!F1!FindPart") > 0"#, EVAL_CALL_REASON),
     ] {
         let inventory = lots_criterion(expression);
-        text_call_refusal(&inventory, "F3", "qLots", name, reason);
+        text_call_refusal(
+            &inventory,
+            "F3",
+            "qLots",
+            name,
+            "criterion of qLots",
+            reason,
+        );
     }
 }
 
@@ -748,7 +819,40 @@ fn form_source_text_calls_do_not_refuse_plain_text_with_a_form_reference() {
 fn form_source_text_calls_refuse_eval_in_sql_even_with_a_saved_design() {
     let inventory =
         lots_with_engine_sql(r#"SELECT LotID FROM Lots WHERE LotID = Eval("Forms!F1!FindPart");"#);
-    text_call_refusal(&inventory, "F3", "qLots", "Eval", EVAL_CALL_REASON);
+    text_call_refusal(&inventory, "F3", "qLots", "Eval", "qLots", EVAL_CALL_REASON);
+}
+
+#[test]
+fn form_source_refuses_linked_input_before_a_call_with_or_without_engine_sql() {
+    let package = with_linked_input(fixture("synthetic7"), "LinkedLots").replace_file(
+        "template/database/objects/queryqLots.txt",
+        format!(
+            "Where =\"DLookUp('LotID', 'Lots') > 0\"\n{}",
+            select_design(&["LinkedLots"])
+        ),
+    );
+    let design = inventory(package);
+    let merged = with_lots_engine_sql(
+        design.clone(),
+        "SELECT LotID FROM LinkedLots WHERE DLookUp('LotID', 'Lots') > 0;",
+    );
+    let refusal = |inventory: &Inventory| {
+        let Err(AssemblyError::Unsupported(message)) = assemble(inventory, &sources(), &["F3"])
+        else {
+            panic!("expected ACC0608 for a linked input");
+        };
+        message
+    };
+    let reason = refusal(&design);
+    assert_eq!(
+        reason,
+        refusal(&merged),
+        "a linked input must be refused before a text call",
+    );
+    assert!(
+        reason.starts_with("ACC0608") && reason.contains("linked input \"LinkedLots\""),
+        "{reason}"
+    );
 }
 
 fn runtime_filter_query(reference: &str) -> Inventory {
@@ -1262,7 +1366,7 @@ fn form_source_vba_refuses_a_declared_function_in_a_criterion_case_insensitively
         &inventory,
         "F3",
         "qLots",
-        "calls \"getlot\", a function defined in the database's VBA; the app does not run VBA",
+        "calls \"getlot\" in criterion of qLots, a function defined in the database's VBA; the app does not run VBA",
     );
 }
 
@@ -1276,7 +1380,7 @@ fn form_source_vba_refuses_a_declared_property_get_in_a_field() {
         &inventory,
         "F3",
         "qLots",
-        "calls \"CurrentLot\", a function defined in the database's VBA; the app does not run VBA",
+        "calls \"CurrentLot\" in field of qLots, a function defined in the database's VBA; the app does not run VBA",
     );
 }
 
@@ -1294,7 +1398,7 @@ fn form_source_vba_refuses_declare_functions() {
             &inventory,
             "F3",
             "qLots",
-            "calls \"ImportedLot\", a function defined in the database's VBA; the app does not run VBA",
+            "calls \"ImportedLot\" in field of qLots, a function defined in the database's VBA; the app does not run VBA",
         );
     }
 }
@@ -1315,7 +1419,7 @@ fn form_source_vba_refuses_a_declared_function_in_inline_sql() {
         &inventory,
         "F1",
         "FindPart",
-        "calls \"ChoosePart\", a function defined in the database's VBA; the app does not run VBA",
+        "calls \"ChoosePart\" in criterion of inline row source, a function defined in the database's VBA; the app does not run VBA",
     );
 }
 
@@ -1350,7 +1454,7 @@ fn form_source_vba_refuses_a_pure_function_declared_in_a_module_too() {
         &inventory,
         "F3",
         "qLots",
-        "calls \"PureLot\", a function defined in the database's VBA; the app does not run VBA",
+        "calls \"PureLot\" in field of qLots, a function defined in the database's VBA; the app does not run VBA",
     );
 }
 
@@ -1360,7 +1464,10 @@ ON [Lots].[StageID] = [Stages].[StageID] \
 WHERE ((([Lots].[LotID])=[Forms]![F1]![FindPart])) ORDER BY [Lots].[LotID];";
 
 fn lots_with_engine_sql(sql: &str) -> Inventory {
-    let mut inventory = lots_criterion("[Lots].[LotID] = Forms!F1!FindPart");
+    with_lots_engine_sql(lots_criterion("[Lots].[LotID] = Forms!F1!FindPart"), sql)
+}
+
+fn with_lots_engine_sql(mut inventory: Inventory, sql: &str) -> Inventory {
     let index = inventory
         .queries
         .iter()
@@ -1375,6 +1482,7 @@ fn lots_with_engine_sql(sql: &str) -> Inventory {
     };
     assert!(query.design.is_some() && query.sql.is_none());
     query.sql = Some(Budget::new(u64::MAX, u64::MAX).keep(sql).unwrap());
+    query.sql_source = SqlSource::Engine;
     inventory
 }
 
@@ -1389,6 +1497,21 @@ fn form_source_admits_engine_sql_repeating_the_mapped_filter() {
         .and_then(|form| form.record_source.as_ref())
         .and_then(|record| record.filter.as_ref());
     assert_eq!(filter, Some(&runtime_page_filter("Forms!F1!FindPart")));
+}
+
+#[test]
+fn form_source_refuses_unclosed_literals_in_recorded_sql() {
+    for sql in [
+        r#"SELECT LotID FROM Lots WHERE LotID = "DLookUp('LotID', 'Lots')"#,
+        "SELECT LotID FROM Lots WHERE DLookUp('LotID', 'Lots') > 0 AND LotID = 'unfinished",
+    ] {
+        source_refusal(
+            &lots_with_engine_sql(sql),
+            "F3",
+            "qLots",
+            "unsupported expression syntax in SQL of qLots",
+        );
+    }
 }
 
 #[test]

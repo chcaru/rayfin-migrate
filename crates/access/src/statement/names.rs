@@ -208,21 +208,29 @@ pub(crate) fn sql_text_call_problem<'a>(
     mut sql: &'a str,
 ) -> Result<Option<ExpressionProblem<'a>>, Spent> {
     budget.work(sql.len())?;
+    let mut call = None;
     loop {
         budget.step(1)?;
         let (token, tail) = match expression_token(budget, sql) {
             Ok(Some(pair)) => pair,
-            Ok(None) | Err(TokenError::Unclosed) => return Ok(None),
+            Ok(None) => return Ok(call),
+            Err(TokenError::Unclosed) => {
+                return Ok(Some(ExpressionProblem {
+                    clause: ExpressionClause::Sql,
+                    failure: ExpressionFailure::Syntax,
+                }));
+            }
             Err(TokenError::Budget(spent)) => return Err(spent),
         };
-        if let Token::Word(name) | Token::Bracketed(name) = token
+        if call.is_none()
+            && let Token::Word(name) | Token::Bracketed(name) = token
             && reads_text_arguments(name)
             && tail.trim_start().starts_with('(')
         {
-            return Ok(Some(ExpressionProblem {
+            call = Some(ExpressionProblem {
                 clause: ExpressionClause::Sql,
                 failure: ExpressionFailure::TextCall(name),
-            }));
+            });
         }
         sql = tail;
     }

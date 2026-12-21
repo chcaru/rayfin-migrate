@@ -151,7 +151,8 @@ What the package keeps:
 What it leaves out or changes, each of which the front end reports by name:
 
 1. A linked table is recorded as a link only: no schema and no rows.
-2. A hidden object is not written at all. Only the navigation pane's part still names it.
+2. The database's hidden query was not written at all; only the navigation pane's part still names it.
+   No hidden object of another kind was measured.
 3. A field of one of the three newer types (Large Number, Decimal, Date/Time Extended) is
    present but carries no type.
 4. An index's setting to ignore nulls is not stated.
@@ -917,6 +918,7 @@ if none.
 | `ACC0506` | warning | A retained value may hold a connection or a credential. The message gives a fixed label or property ordinal, not input text. |
 | `ACC0507` | warning | Whether a statement reads an external source was not decided. |
 | `ACC0508` | warning | A shared picture name or relationship could not be resolved. |
+| `ACC0509` | warning | The navigation pane part is absent, so the reader could not look for modules without parts. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |
@@ -929,8 +931,9 @@ if none.
 | `ACC0816` | info | The exporter predates the reader's known version. |
 
 The first finding of each of `ACC0001`, `ACC0002`, `ACC0005`, `ACC0101`, and `ACC0503`
-in each part is listed outside the caps, regardless of severity. The other findings, including
-repeats of these codes in the same part, use the usual caps: up to 100 individual findings
+in each part is listed outside the caps, regardless of severity. The absent-pane warning
+`ACC0509` also does not count toward the cap. The other findings, including repeats
+of these codes in the same part, use the usual caps: up to 100 individual findings
 per part and code and one aggregate for the rest. The package lists up to 10,000 capped
 records, plus `ACC0004` if any findings could not be represented. `diagnosticCounts` in
 the complete output and `diagnostics` in the summary include unlisted findings in their
@@ -1083,7 +1086,9 @@ Literals, the operators `And`, `Or`, `Not`, `Is`, `Like`, `Between` and `In`, sy
 operators, call names (including `Name$(`) and wildcards do not require field resolution;
 function arguments do. Other word operators, such as `Mod`, are read as names.
 For SQL text the reader proves names only in a flat `SELECT` with named local inputs;
-a nested `SELECT` or a `UNION` in SQL text refuses as unsupported expression syntax.
+a nested `SELECT` or a `UNION` in SQL text refuses as unsupported expression syntax,
+or earlier for declared parameters (`PARAMETERS`), a form reference, or an input
+that is not local.
 
 Domain functions and `Eval` refuse by name with `ACC0608` in saved queries and inline
 record or row source SQL. The domain functions read a table and criteria given as text; `Eval`
@@ -1093,6 +1098,8 @@ or treat ordinary string literals as runtime references.
 The reader refuses calls in saved queries and inline record or row source SQL to a
 `Function` (including `Declare Function`) or `Property Get` declared in the database's
 saved VBA modules, with `ACC0608`.
+For each refused call, `ACC0608` names the saved query or inline row source and,
+when known, the clause.
 Names match without regard to case, and even pure VBA functions are refused.
 A call to any other name, built-in or not, is not refused by this rule. In a saved
 query the call is dropped from the app's input. A saved query's rows are those Access
@@ -1105,8 +1112,15 @@ and only mapped form references become page filters in
 [`forms/navigation.rs:504–528`](../../crates/access/src/forms/navigation.rs#L504-L528).
 An inline row source keeps the whole `SELECT` text, including any call not refused.
 If a module is not read, `rayfin-migrate access inventory` reports that its function
-names are missing from the VBA check and that calls to them may be admitted;
-`access forms` does not repeat that notice.
+names are missing from the VBA check and that calls to them may be admitted.
+That includes a module named in the navigation pane without a corresponding part,
+even when its name starts with `MSys`. An unknown or absent pane type on a row with
+no matching part warns that the reader could not tell whether the row names a module.
+If the pane part is absent (`ACC0509`), unreadable, or oversized, the reader reports
+that it could not look for modules without parts. A pane part refused for an overlong
+name (`ACC0005`), or whose rows are not under `root`/`dataroot`, is reported without
+that notice. `access forms` repeats each of these notices the inventory lists in the
+app input regardless of which form it builds.
 
 Identical saved-query dependencies share one successful locality proof per forms
 build. A reused proof still counts its full query depth toward the 32-query limit.

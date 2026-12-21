@@ -163,6 +163,7 @@ impl<'a> Reports<'a> {
             codes::NAME_TOO_LONG,
             codes::UNKNOWN_PART,
             codes::OBJECT_METADATA,
+            codes::NAVIGATION_PANE_MISSING,
         ]
         .contains(&code);
         let count = self.budget.entry(&mut self.part_counts, code)?;

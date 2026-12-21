@@ -8,6 +8,28 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Access forms report unread VBA modules and where a call was refused
+
+**No Tableau result changes.** Rerunning `access inventory` or `access forms` on an Access
+file can change its diagnostics and app input:
+
+- **Unread modules:** `access forms` repeats in the app input each unread-module notice that
+  `access inventory` lists, for any form it builds. Both report when the navigation pane is
+  absent (new warning `ACC0509`), unreadable or too large to check for modules without parts.
+  A pane part refused for an overlong name (`ACC0005`), or whose rows are not under
+  `root`/`dataroot`, is reported without that notice. Past 100 notices of one code in a part,
+  `access inventory` counts the rest in one aggregate, which `access forms` does not repeat.
+- **Refusals:** the `ACC0608` reason names the saved query or inline row source of the call,
+  and the clause when it is known. A query with a linked input and a call is refused for the
+  linked input. Engine SQL with an unclosed literal is refused as syntax the reader does not
+  read; before, it passed the call check unexamined.
+- **Messages:** the warning for an object the navigation pane names without a part no longer
+  says Access does not save hidden objects. For a module it says only that the pane names it
+  and the package holds no part for it; for other kinds it adds that a hidden query was
+  observed to be left out this way.
+
+See [what the forms reader keeps](docs/sources/access.md#forms-what-is-read).
+
 ## 2026-12-21: Access exports remove startup properties and refuse AutoExec
 
 The exporter removes startup properties from the copy Access opens, records their

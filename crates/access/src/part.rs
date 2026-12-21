@@ -12,6 +12,7 @@ pub use crate::model::Part;
 
 /// The folder that holds one part per object.
 const OBJECTS: &str = "template/database/objects/";
+pub(crate) const NAVIGATION_PANE_PATH: &str = "template/database/navpane.xml";
 
 /// What a part of a template package holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -79,7 +80,7 @@ fn classify(name: &str) -> PartKind {
     match name {
         "template/template.xml" => PartKind::Template,
         "template/database/relationships.xml" => PartKind::Relationships,
-        "template/database/navpane.xml" => PartKind::NavigationPane,
+        NAVIGATION_PANE_PATH => PartKind::NavigationPane,
         "template/database/databaseProperties.xml" => PartKind::DatabaseProperties,
         "template/database/vbaReferences.xml" => PartKind::CodeReferences,
         "[Content_Types].xml" => PartKind::Packaging,

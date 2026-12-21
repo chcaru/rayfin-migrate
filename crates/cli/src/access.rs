@@ -10,7 +10,7 @@ use anyhow::Context as _;
 use rfm_access::bundle::{self, Finding, InexactInDouble, Inspection, Oracle};
 use rfm_access::coverage::{InventoryCoverage, TextCoverage, XmlCoverage};
 use rfm_access::inventory::{Inventory, InventoryCounts, InventoryEntry, InventoryRead};
-use rfm_access::{DiagnosticKey, KeptMap, PartKind, SourceInfo};
+use rfm_access::{DiagnosticKey, KeptMap, PartKind, SourceInfo, codes};
 use rfm_ir::coverage::Counts;
 use rfm_ir::{Diagnostics, Severity};
 use serde::Serialize;
@@ -341,6 +341,50 @@ fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package:
         Some(diagnostic.location.as_ref()?.document.as_ref()?.as_str())
     }
 
+    let unmatched_types: BTreeSet<_> = package
+        .inventory
+        .navigation_pane
+        .type_codes_not_known
+        .iter()
+        .filter(|object| !object.has_matching_part)
+        .map(|object| object.name.as_str())
+        .collect();
+    let unread_module_notice = |diagnostic: &rfm_ir::Diagnostic| {
+        if diagnostic.code == codes::NAVIGATION_PANE_MISSING {
+            return true;
+        }
+        if diagnostic.code == codes::OBJECT_WITHOUT_PART {
+            return diagnostic
+                .node
+                .as_ref()
+                .is_some_and(|node| node.kind() == "module");
+        }
+        if diagnostic.code == codes::UNKNOWN_OBJECT_TYPE {
+            return diagnostic.node.as_ref().is_some_and(|node| {
+                node.kind() == "object"
+                    && node
+                        .segments()
+                        .next()
+                        .is_some_and(|name| unmatched_types.contains(name.as_ref()))
+            });
+        }
+        [
+            codes::UNREADABLE_PART,
+            codes::PART_TOO_LARGE,
+            codes::OBJECT_METADATA,
+        ]
+        .contains(&diagnostic.code)
+            && part(diagnostic).is_some_and(|document| {
+                let parts = &package.package.parts;
+                parts
+                    .binary_search_by(|part| part.name.as_str().cmp(document))
+                    .is_ok_and(|index| match parts[index].kind {
+                        PartKind::Module => true,
+                        PartKind::NavigationPane => diagnostic.code != codes::OBJECT_METADATA,
+                        _ => false,
+                    })
+            })
+    };
     let forms: BTreeSet<_> = input
         .forms
         .iter()
@@ -385,9 +429,14 @@ fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package:
     input.diagnostics.extend(
         reports
             .iter()
-            .filter(|diagnostic| match &diagnostic.node {
-                Some(node) => reached(node),
-                None => part(diagnostic).is_some_and(|document| documents.contains(document)),
+            .filter(|diagnostic| {
+                unread_module_notice(diagnostic)
+                    || match &diagnostic.node {
+                        Some(node) => reached(node),
+                        None => {
+                            part(diagnostic).is_some_and(|document| documents.contains(document))
+                        }
+                    }
             })
             .cloned(),
     );

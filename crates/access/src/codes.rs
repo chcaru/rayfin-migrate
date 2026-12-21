@@ -52,6 +52,8 @@ pub const CONNECTION_ADVISORY: DiagnosticCode = DiagnosticCode::from_static("ACC
 pub const EXTERNAL_SOURCE_UNDECIDED: DiagnosticCode = DiagnosticCode::from_static("ACC0507");
 /// A shared picture name or relationship could not be resolved.
 pub const SHARED_PICTURE: DiagnosticCode = DiagnosticCode::from_static("ACC0508");
+/// The package has no navigation pane part to check for modules without parts.
+pub const NAVIGATION_PANE_MISSING: DiagnosticCode = DiagnosticCode::from_static("ACC0509");
 /// A control's kind is refused; it is a residue item with a slot.
 pub const REFUSED_CONTROL: DiagnosticCode = DiagnosticCode::from_static("ACC0601");
 /// An expression is outside the subset, or does arithmetic on exact numbers that is not admitted.
