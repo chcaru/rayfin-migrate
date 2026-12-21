@@ -8,6 +8,27 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Tableau refusal wording and documented limits
+
+**Wording only.** A `REGEXP_` function on a data source that Tableau does not read from a
+Hyper file is refused as before, and its message now says that Tableau documents ICU's
+regular expressions for its extracts. Four passages of the 2026-12-20 entry on relationship
+keys below are corrected in place: the join weight's refusal (the same three cases, no
+longer stated as a widening), the collation names read before (`E` was skipped and any
+language was read), a grand total's empty cell (Tableau's view draws it too), and the known
+limit on a real dimension's format (its decimals depend on the values, and a mark's label
+shows it too). No worksheet plans differently:
+the census of 300 public workbooks is unchanged.
+
+**Known limits in this merge.**
+
+- **A collation name the planner does not read is not checked for accents** ([#26](https://github.com/chcaru/rayfin-migrate/issues/26)).
+  A text column whose ICU collation name has strength `S1`, which ignores accents, and an
+  option the planner does not read, such as `A`, can plan a worksheet with no check of
+  accents. Before the entry of 2026-12-20 below (collation names read as ICU defines them),
+  the planner skipped `A`, read the name at `S1` and checked it. No workbook in the census
+  carries such a name.
+
 ## 2026-12-20: relationship keys and lookups, condition filters, schema-enabled binding, and safer reruns
 
 What can move when you rerun a workbook, and why. The census compares the same 300 public
@@ -68,14 +89,16 @@ decide these worksheets nor how the counts are made changed after.
   (`multipleTables:keyCollation`; a worksheet that can be planned from more than one root can
   carry another root's construct, with the collation in its message). The
   [blockers reference](docs/user/blockers.md#multipleTables:keyCollation) lists the
-  conditions. A join weight is refused as `multipleTables:joinUnmatched` also when other-side
-  rows miss the bridge or bridge rows miss the root, not only when root rows miss it.
+  conditions. A join weight is refused as `multipleTables:joinUnmatched` when root or
+  other-side rows miss the bridge, or bridge rows miss the root.
 - **Collation names are read as ICU defines them**
   ([#26](https://github.com/chcaru/rayfin-migrate/issues/26)). Of a text column's ICU
   collation name, the planner accepts a language (`ROOT`, or two or three letters), a region
-  (`R`), a variant (`V`), a strength (`S`) and a case level (`E`). It used to read `K`, which
-  ICU's short form uses for a keyword, as the case level. A name with `K` or any other option
-  is now one the planner does not read.
+  (`R`), a variant (`V`), a strength (`S`) and a case level (`E`). It used to skip `E`, so a
+  name at `S1` or `S2` with the case level on was read as ignoring case, and to read `K`,
+  which ICU's short form uses for a keyword, as the case level. A name with `K` or any other
+  option, or a language that is not `ROOT` or two or three letters, is now one the planner does
+  not read. A relationship key on such a name is refused as `multipleTables:keyCollation`.
 - **Lookups across relationships.** A row calculation can read an adjacent unique table
   without multiplying the root's rows; it returns null when a required match is missing.
   Root FIXED values can aggregate these guarded inputs, and adjacent FIXED values can be
@@ -127,8 +150,8 @@ decide these worksheets nor how the counts are made changed after.
 - **Totals in scrolling tables.** The kit draws column totals only for row-member combinations
   in view. A total taken across a row-shelf field still appears only in the last window.
   On live data, the totals check can still fail, as before this merge, for a row whose values
-  are all empty: the app draws an empty total for that row, and the reference read from
-  Tableau's capture has no total for it.
+  are all empty: the app draws an empty total for that row, as Tableau's view does, but the
+  reference read from Tableau's capture lists no empty cell, so it has no total for that row.
 - **Aliased header order is documented.** In data-source order, raw text from the older Excel
   connector follows the aliases; calculated fields and newer connectors keep the members' order.
 
@@ -150,8 +173,10 @@ decide these worksheets nor how the counts are made changed after.
   hand-off can name the join without saying that those conditions were not checked.
 - **A real dimension's whole values show decimals in a tooltip.** A real number field used as
   a discrete dimension with no number format, such as a year stored as a real, shows its whole
-  values in a tooltip with decimals and digit grouping, as "2,020.00" for 2020, where Tableau
-  shows "2020". This predates this merge; worksheets this merge plans can show it.
+  values in a tooltip in a measure's automatic format: digit grouping, and decimals set by its
+  values in the view, as "2,020.00" for 2020 among the years 2000 to 2020, where Tableau was
+  observed to show "2020". A mark's label uses the same format. This predates this merge;
+  worksheets this merge plans can show it.
 
 ## 2026-12-20: Access databases, read-only forms
 

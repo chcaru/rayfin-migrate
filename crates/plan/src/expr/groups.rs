@@ -6,9 +6,10 @@
 //! otherwise the group's `default` when it has one (Tableau's "Include Other"), else the row's
 //! own value. `%null%` lists the null member. Members are compared exactly in the derive step.
 //! The case-variant rule (`planner/collation.rs`) applies to the derived column like to any
-//! other, but it tests only whether the column's own values differ in case, not whether a
-//! value differs from a member only in case: under a declared `_S2`, on an extract, Tableau
-//! was observed to put such a value in the member's group, and this plan does not (#28).
+//! other, but it tests only whether the grouped field's values differ in case, not whether a
+//! value differs from a member only in case: under a declared English `_S2` without a case
+//! level, on an extract, Tableau was observed to put such a value in the member's group, and
+//! this plan does not (#28).
 //!
 //! - A null value no group lists goes to "Other" when the group has it: Tableau lists Null as a
 //!   member of the field like any other (assumed; see `docs/spikes/data-model.md`).

@@ -336,8 +336,8 @@ impl<'a> Lowering<'a> {
                 "the mapping assumes Hyper's results, which were not observed on any data source"
             }
             LiveEvidence::IcuDocumented => {
-                "the mapping assumes ICU's regular expressions, as Tableau documents; \
-                 Tableau's results were not observed on any data source"
+                "the mapping assumes ICU's regular expressions, as Tableau documents for its \
+                 extracts; Tableau's results were not observed on any data source"
             }
         };
         self.block(

@@ -1191,9 +1191,9 @@ fn least_greatest(
 }
 
 /// The string functions: each takes text and integers in a fixed order; some arguments must
-/// be literals. The `REGEXP_` functions assume ICU's regular expressions, as Tableau documents,
-/// and are planned only on a data source Tableau reads from a Hyper file (`REGEXP_MATCH(live)`
-/// and its siblings).
+/// be literals. The `REGEXP_` functions assume ICU's regular expressions, as Tableau documents
+/// for its extracts, and are planned only on a data source Tableau reads from a Hyper file
+/// (`REGEXP_MATCH(live)` and its siblings).
 #[allow(clippy::too_many_lines, reason = "one signature per function")]
 fn text_function(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     use ScalarType::{Boolean as B, Integer as I, String as S};

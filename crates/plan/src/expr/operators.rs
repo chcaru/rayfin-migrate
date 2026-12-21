@@ -343,7 +343,8 @@ impl<'a> Lowering<'a> {
                 };
                 // The plan compares text exactly (case-sensitive). How Tableau compares text
                 // with `=` under a collation that ignores case was not observed; under a declared
-                // `_S2`, on an extract, its group membership was observed to ignore case (#28).
+                // English `_S2` without a case level, on an extract, its group membership was
+                // observed to ignore case (#28).
                 // Text order follows the column's collation.
                 if lt == ScalarType::String
                     && rt == ScalarType::String

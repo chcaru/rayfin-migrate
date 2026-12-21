@@ -1272,7 +1272,8 @@ pub const MAPPINGS: &[Mapping] = &[
         dax: None,
         semantics: "The first capturing group of the first match; null when nothing matches \
             (Spark's regexp_extract gives empty text, hence the CASE). The pattern is a literal \
-            with a capturing group. Tableau documents ICU; Spark uses Java regular expressions. \
+            with a capturing group. Tableau documents ICU for its extracts; Spark uses Java \
+            regular expressions. \
             The Spark forms prefix every pattern with (?U) (p above is '(?U)' + pattern), which \
             makes Java's \\w, \\d, \\b, the POSIX classes and (?i) Unicode-aware as ICU's are \
             (without it they are ASCII-only: an accented letter would not be a word character, \
@@ -1285,8 +1286,8 @@ pub const MAPPINGS: &[Mapping] = &[
             agree. DAX has no regular expressions. On a data source Tableau does not read from \
             a Hyper file it blocks as REGEXP_EXTRACT(live): on a live connection the database's \
             own regular-expression dialect decides the result, and the mapping assumes ICU's \
-            regular expressions, as Tableau documents; Tableau's results were not observed \
-            on any data source. Not verified against Tableau.",
+            regular expressions, as Tableau documents for its extracts; Tableau's results \
+            were not observed on any data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_EXTRACT_NTH",
@@ -1302,8 +1303,8 @@ pub const MAPPINGS: &[Mapping] = &[
             No DAX form (a derived column only). On a data source Tableau does not read from a \
             Hyper file it blocks as REGEXP_EXTRACT_NTH(live): on a live connection the \
             database's own regular-expression dialect decides the result, and the mapping \
-            assumes ICU's regular expressions, as Tableau documents; Tableau's results were \
-            not observed on any data source. Not verified against Tableau.",
+            assumes ICU's regular expressions, as Tableau documents for its extracts; \
+            Tableau's results were not observed on any data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_MATCH",
@@ -1315,8 +1316,8 @@ pub const MAPPINGS: &[Mapping] = &[
             DAX form. On a data source Tableau does not read from a Hyper file it blocks as \
             REGEXP_MATCH(live): on a live connection the database's own regular-expression \
             dialect decides the result, and the mapping assumes ICU's regular expressions, as \
-            Tableau documents; Tableau's results were not observed on any data source. Not \
-            verified against Tableau.",
+            Tableau documents for its extracts; Tableau's results were not observed on any \
+            data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_REPLACE",
@@ -1327,8 +1328,9 @@ pub const MAPPINGS: &[Mapping] = &[
             for REGEXP_EXTRACT. Null when any is null. No DAX form. On a data source Tableau \
             does not read from a Hyper file it blocks as REGEXP_REPLACE(live): on a live \
             connection the database's own regular-expression dialect decides the result, and \
-            the mapping assumes ICU's regular expressions, as Tableau documents; Tableau's \
-            results were not observed on any data source. Not verified against Tableau.",
+            the mapping assumes ICU's regular expressions, as Tableau documents for its \
+            extracts; Tableau's results were not observed on any data source. Not verified \
+            against Tableau.",
     },
     Mapping {
         key: "REPLACE",

@@ -9,9 +9,9 @@
 //! real whole by its form is planned offline. A date column is planned in a workbook of the
 //! locale en_US and refused in another, and refused on a data source Tableau reads through a
 //! live connection rather than a Hyper file, as a real is; a constant date, a date Tableau
-//! computes and a date-time are refused. The other mappings that follow Hyper's results
-//! (`DATEPARSE`, `INT` and `FLOAT` of text, `DATENAME`, `PERCENTILE` and the `REGEXP_`
-//! functions) are refused on such a data source too.
+//! computes and a date-time are refused. The other mappings that follow or assume Hyper's
+//! results, or assume ICU's regular expressions (`DATEPARSE`, `INT` and `FLOAT` of text,
+//! `DATENAME`, `PERCENTILE` and the `REGEXP_` functions) are refused on such a data source too.
 
 use std::collections::BTreeSet;
 use std::io::Cursor;
@@ -31,8 +31,8 @@ const HYPER_OBSERVED: &str =
     "the mapping follows Hyper's results, which were not observed on such a data source";
 const HYPER_ASSUMED: &str =
     "the mapping assumes Hyper's results, which were not observed on any data source";
-const ICU_DOCUMENTED: &str = "the mapping assumes ICU's regular expressions, as Tableau documents; \
-     Tableau's results were not observed on any data source";
+const ICU_DOCUMENTED: &str = "the mapping assumes ICU's regular expressions, as Tableau documents \
+     for its extracts; Tableau's results were not observed on any data source";
 
 /// The worksheets: a name and the formula of its one calculation, grouped, or shown as text
 /// where it aggregates.
@@ -546,8 +546,8 @@ fn a_bound_real_of_text_without_an_extract_is_refused() {
     );
 }
 
-/// The `REGEXP_` forms assume ICU's regular expressions, as Tableau documents; on a live
-/// connection the database's own dialect decides the result.
+/// The `REGEXP_` forms assume ICU's regular expressions, as Tableau documents for its extracts;
+/// on a live connection the database's own dialect decides the result.
 #[test]
 fn a_bound_regexp_match_without_an_extract_is_refused() {
     assert_refused_off_hyper("Area Match", "function:REGEXP_MATCH(live)", ICU_DOCUMENTED);
