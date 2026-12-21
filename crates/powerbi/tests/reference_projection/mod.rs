@@ -11,10 +11,25 @@ use rfm_powerbi::{
 use serde_json::{Map, Value, json, to_value};
 
 mod findings;
+mod model;
 
 use findings::{Finding, findings};
 
-const FORMAT: &str = "pbi-reference-expected/1";
+pub(super) const FORMAT: &str = "pbi-reference-expected/3";
+pub(super) const MODEL_KINDS: &[&str] = &[
+    "model",
+    "table",
+    "column",
+    "modelMeasure",
+    "hierarchy",
+    "partition",
+    "relationship",
+    "role",
+    "culture",
+    "perspective",
+    "namedExpression",
+    "dataSource",
+];
 
 pub(super) fn project(fixture: &str, out: &Inventory) -> Value {
     let findings = findings(out);
@@ -31,8 +46,10 @@ pub(super) fn project(fixture: &str, out: &Inventory) -> Value {
         "fixture": fixture,
         "objects": objects,
         "diagnostics": diagnostics,
+        "modelParts": model::parts(out),
         "summary": {
             "counts": out.counts,
+            "modelCounts": model::counts(&objects),
             "diagnostics": {"byCode":out.diagnostic_counts},
             "parts": {"ignored":out.coverage.parts.ignored},
             "jsonUnits": {
@@ -41,6 +58,7 @@ pub(super) fn project(fixture: &str, out: &Inventory) -> Value {
                 "ignored":out.coverage.json.ignored,
                 "unhandled":out.coverage.json.unhandled
             },
+            "tmdlUnits": out.coverage.tmdl,
             "ignoredByRule": out.coverage.ignored_by_rule
         }
     })
@@ -150,8 +168,12 @@ impl Objects<'_> {
             Some(&report_id),
             None,
             None,
-            json!({"mode":mode,"path":path,"external":external}),
+            // A catalog records a scan attempt even when one of its required parts refuses.
+            json!({"mode":mode,"path":path,"external":external,"scanned":out.model.is_some()}),
         );
+        if let Some(model) = &out.model {
+            self.model(model);
+        }
         self.filters(&out.report.filters, &report_id, report_part);
         for r in out.report.resources.iter() {
             let id = vec![json!("resource"), json!(r.package), json!(r.name)];
@@ -422,6 +444,9 @@ fn visual_data(v: &Visual) -> Value {
         return data;
     }
     if let Some(q) = &v.query {
+        let binding = q.binding.as_ref().unwrap();
+        // A decoded query always has a binding result, distinct from visual read status.
+        data["queryBinding"] = json!({"ready":binding.ready,"refusedBy":binding.refused_by});
         let bindings: Map<_, _> = q
             .roles
             .iter()

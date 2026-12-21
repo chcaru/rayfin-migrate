@@ -253,6 +253,7 @@ mod tests {
             visual_type: None,
             query: None,
             filters: List::default(),
+            filter_blocker: None,
             content: None,
             sync: None,
             action: None,

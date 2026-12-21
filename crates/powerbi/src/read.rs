@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use rfm_ir::NodeKind;
+use rfm_ir::{DiagnosticCode, NodeKind};
 
 use crate::budget::{At, Budget, Index};
 use crate::decode::{Decoder, Parsed, Scan, Use, location, scan};
@@ -14,7 +14,7 @@ use crate::json::Json;
 use crate::order::{self, Named, Names};
 use crate::project::{DirectoryParts, Document, Reader, Selected, schema_revisions};
 use crate::report_json::{self, PageOrder};
-use crate::{Entry, Error, Limits, List, ModelBinding, Project, Text, visual};
+use crate::{Bound, Entry, Error, Limit, Limits, List, Project, Text, model, visual};
 
 #[cfg(test)]
 #[path = "read/budget_tests.rs"]
@@ -39,7 +39,7 @@ const BOOKMARKS: &[&str] = schema_revisions!("bookmarksMetadata", "1.0.0");
 const BOOKMARK: &[&str] = schema_revisions!("bookmark", "2.1.0", "1.4.0");
 const EXTENSION: &[&str] = schema_revisions!("reportExtension", "1.0.0");
 
-/// Reads the report inventory without reading the paired model.
+/// Reads the report inventory and the supported parts of its local TMDL model.
 ///
 /// # Errors
 ///
@@ -106,24 +106,6 @@ impl Inspection<'_> {
         let (report_data, report_status) = self.scan(&definition, report_json::report)?;
         let mut report_data = report_data.unwrap_or_default();
         let mut counts = InventoryCounts::default();
-        match &model {
-            ModelBinding::Local { path, present } => {
-                self.scan.coverage.unscanned += 1;
-                self.scan.exclude(
-                    &self.reader.budget,
-                    path,
-                    None,
-                    Some(if *present {
-                        Reason::ModelUnscanned
-                    } else {
-                        Reason::Reference
-                    }),
-                )?;
-            }
-            ModelBinding::External { .. } => {
-                counts.external += 1;
-            }
-        }
         let dir = self.reader.child(&report, "definition")?;
         self.siblings(
             &report,
@@ -168,11 +150,11 @@ impl Inspection<'_> {
         self.sort_bookmarks(&mut bookmarks, &bookmark_order, &bookmark_names, &order_doc)?;
 
         let extension = self.reader.child(&dir, "reportExtensions.json")?;
-        let mut extensions = self
-            .optional(&extension, EXTENSION, |d, node| {
+        let (extensions, extension_refusal) =
+            self.optional_with_refusal(&extension, EXTENSION, |d, node| {
                 d.data(|d| report_json::extensions(d, node))
-            })?
-            .unwrap_or_default();
+            })?;
+        let mut extensions = extensions.unwrap_or_default();
         self.reader.budget.sort(
             &mut extensions,
             |m| m.entity.len() + m.name.len(),
@@ -180,6 +162,7 @@ impl Inspection<'_> {
         )?;
         counts.measures = extensions.len() as u64;
         self.assets(&report, &mut report_data, &mut entries)?;
+        let catalog = model::inspect(&mut self.reader, &mut self.scan, &model, &mut counts)?;
         self.reader.rejected_paths(|path| {
             self.scan.coverage.unscanned += 1;
             self.scan
@@ -226,18 +209,45 @@ impl Inspection<'_> {
         } else {
             opening_page.name
         };
+        let binder = model::Binder::new(
+            b,
+            &model,
+            catalog.as_ref(),
+            &extensions,
+            extension_refusal.as_ref(),
+        )?;
+        let report_filters = binder.filters(
+            &mut self.scan,
+            &report_status.position,
+            &mut report_data.filters,
+            report_data
+                .filter_blocker
+                .clone()
+                .or_else(|| report_status.refused_by.clone()),
+        )?;
         count_refused_filters(b, &report_data.filters, &mut counts)?;
         let mut pages = List::default();
         for page in b.visits(entries) {
-            let page = page?.page;
+            let mut page = page?.page;
+            let page_filters = binder.filters(
+                &mut self.scan,
+                &page.status.position,
+                &mut page.filters,
+                page.filter_blocker.clone(),
+            )?;
             count_refused_filters(b, &page.filters, &mut counts)?;
             if page.status.read {
                 counts.pages += 1;
             } else {
                 counts.not_read += 1;
             }
-            for v in b.visits(page.visuals.iter()) {
+            for v in b.visits(page.visuals.iter_mut()) {
                 let v = v?;
+                binder.visual(
+                    &mut self.scan,
+                    report_filters.as_ref().or(page_filters.as_ref()),
+                    v,
+                )?;
                 count_refused_filters(b, &v.filters, &mut counts)?;
                 if matches!(v.content, Some(Content::Undecided(_))) {
                     counts.undecided += 1;
@@ -279,6 +289,7 @@ impl Inspection<'_> {
             },
             report: report_data,
             report_status,
+            model: catalog,
             pages,
             opening_page,
             bookmarks,
@@ -325,27 +336,27 @@ impl Inspection<'_> {
         schema: &[&str],
         decode: impl FnOnce(&mut Decoder<'_>, &Json) -> Parsed<T>,
     ) -> Result<Option<T>, Error> {
-        match self.reader.meta(path) {
-            Ok(None) => return Ok(None),
-            Ok(Some(_)) => {}
-            Err(e) => {
-                let status = self.scan.unopened(&self.reader, path, e)?;
-                self.remember_refusal(status)?;
-                return Ok(None);
-            }
-        }
-        match self.reader.read_pinned(path.clone(), schema, None) {
-            Ok(document) => {
-                let (value, status) = self.scan(&document, decode)?;
-                self.remember_refusal(status)?;
-                Ok(value)
-            }
-            Err(e) => {
-                let status = self.scan.unopened(&self.reader, path, e)?;
-                self.remember_refusal(status)?;
-                Ok(None)
-            }
-        }
+        self.optional_with_refusal(path, schema, decode)
+            .map(|(value, _)| value)
+    }
+
+    fn optional_with_refusal<T>(
+        &mut self,
+        path: &Text,
+        schema: &[&str],
+        decode: impl FnOnce(&mut Decoder<'_>, &Json) -> Parsed<T>,
+    ) -> Result<(Option<T>, Option<DiagnosticCode>), Error> {
+        let (value, status) = match self.reader.meta(path) {
+            Ok(None) => return Ok((None, None)),
+            Ok(Some(_)) => match self.reader.read_pinned(path.clone(), schema, None) {
+                Ok(document) => self.scan(&document, decode)?,
+                Err(e) => (None, self.scan.unopened(&self.reader, path, e)?),
+            },
+            Err(e) => (None, self.scan.unopened(&self.reader, path, e)?),
+        };
+        let refusal = status.refused_by.clone();
+        self.remember_refusal(status)?;
+        Ok((value, refusal))
     }
 
     fn remember_refusal(&mut self, status: Disposition) -> Result<(), Error> {
@@ -763,20 +774,9 @@ impl Inspection<'_> {
                         if r.payload.is_some() {
                             continue;
                         }
-                        match self.raster(&dir, r, &mut used) {
-                            Ok(Some(raster)) => {
-                                r.payload = Some(raster);
-                                continue;
-                            }
-                            Ok(None) => {}
-                            Err(e) if e.reason() == Reason::UnsafePath => {
-                                self.scan.refuse_entry(
-                                    &self.reader.budget,
-                                    &mut r.status,
-                                    Reason::UnsafePath,
-                                )?;
-                            }
-                            Err(e) => return Err(e),
+                        if let Some(raster) = self.raster(&dir, r, &mut used)? {
+                            r.payload = Some(raster);
+                            continue;
                         }
                     }
                     if let Some(code) = r.status.refused_by.clone() {
@@ -823,16 +823,14 @@ impl Inspection<'_> {
                     .refuse_entry(b, &mut theme.status, Reason::Reference)?;
                 continue;
             }
-            let path = match self.resource_path(&dir, r) {
+            let path = match self.resource_path(&dir, r)? {
                 Ok(path) => path,
-                Err(e) if e.reason() == Reason::UnsafePath => {
-                    self.scan
-                        .refuse_entry(b, &mut r.status, Reason::UnsafePath)?;
-                    theme.status.refuse(Reason::UnsafePath.code());
+                Err(code) => {
+                    theme.status.refuse(code);
                     continue;
                 }
-                Err(e) => return Err(e),
             };
+            let b = &self.reader.budget;
             if used.get(b, &path)?.is_some() {
                 self.scan
                     .refuse_entry(b, &mut theme.status, Reason::Duplicate)?;
@@ -859,15 +857,30 @@ impl Inspection<'_> {
         self.unused_assets(dir, &used)
     }
 
-    fn resource_path(&self, dir: &str, resource: &Resource) -> Result<Text, Error> {
+    fn resource_path(
+        &mut self,
+        dir: &str,
+        resource: &mut Resource,
+    ) -> Result<Result<Text, DiagnosticCode>, Error> {
         let b = &self.reader.budget;
-        let path = resource.path.as_deref().ok_or(Reason::UnsafePath)?;
-        b.work(resource.package.len().saturating_add(path.len()))?;
-        if resource.package.contains('/') || path.split('/').any(|p| matches!(p, "." | "..")) {
-            return Err(Reason::UnsafePath.into());
+        let resolve = || -> Result<Text, Error> {
+            let path = resource.path.as_deref().ok_or(Reason::UnsafePath)?;
+            b.work(resource.package.len().saturating_add(path.len()))?;
+            if resource.package.contains('/') || path.split('/').any(|p| matches!(p, "." | "..")) {
+                return Err(Reason::UnsafePath.into());
+            }
+            let base = self.reader.child(dir, &resource.package)?;
+            self.reader.child(&base, path)
+        };
+        match resolve() {
+            Ok(path) => Ok(Ok(path)),
+            Err(error) if error.reason() == Reason::UnsafePath || path_bound(error.reason()) => {
+                let reason = error.reason();
+                self.scan.refuse_entry(b, &mut resource.status, reason)?;
+                Ok(Err(reason.code()))
+            }
+            Err(error) => Err(error),
         }
-        let base = self.reader.child(dir, &resource.package)?;
-        self.reader.child(&base, path)
     }
 
     fn raster(
@@ -876,7 +889,9 @@ impl Inspection<'_> {
         resource: &mut Resource,
         used: &mut Index<()>,
     ) -> Result<Option<Raster>, Error> {
-        let path = self.resource_path(dir, resource)?;
+        let Ok(path) = self.resource_path(dir, resource)? else {
+            return Ok(None);
+        };
         if used.get(&self.reader.budget, &path)?.is_some() {
             self.scan
                 .refuse_entry(&self.reader.budget, &mut resource.status, Reason::Duplicate)?;
@@ -922,7 +937,15 @@ impl Inspection<'_> {
             let entries = self.reader.names(&dir, DirectoryParts::FixedNames)?;
             for (name, ()) in entries.iter() {
                 self.reader.budget.step(1)?;
-                let path = self.reader.child(&dir, name)?;
+                let path = match self.reader.child(&dir, name) {
+                    Ok(path) => path,
+                    Err(error) if path_bound(error.reason()) => {
+                        let part = self.scan.unopened(&self.reader, &dir, error)?;
+                        self.remember_refusal(part)?;
+                        continue;
+                    }
+                    Err(error) => return Err(error),
+                };
                 if used.get(&self.reader.budget, &path)?.is_some() {
                     continue;
                 }
@@ -945,6 +968,16 @@ impl Inspection<'_> {
         }
         Ok(())
     }
+}
+
+fn path_bound(reason: Reason) -> bool {
+    matches!(
+        reason,
+        Reason::Limit(Limit {
+            bound: Bound::PathBytes | Bound::PathDepth,
+            ..
+        })
+    )
 }
 
 fn count_refused_filters(
@@ -991,6 +1024,7 @@ fn empty_page(b: &Budget, path: &str) -> Result<Page, Error> {
         kind: None,
         listed: false,
         filters: List::default(),
+        filter_blocker: None,
         binding: None,
         interactions: List::default(),
         formatting: List::default(),
@@ -1011,6 +1045,7 @@ fn empty_visual(b: &Budget, path: &str) -> Result<Visual, Error> {
         visual_type: None,
         query: None,
         filters: List::default(),
+        filter_blocker: None,
         content: None,
         sync: None,
         action: None,

@@ -46,7 +46,7 @@ pub enum Entry<'a> {
     Report(&'a str),
 }
 
-/// The report's model pointer. The file reader never reads a model definition.
+/// The model pointer carried by the report wrapper.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[non_exhaustive]
@@ -418,6 +418,10 @@ impl<'a> Reader<'a> {
         Ok(Document { path, json })
     }
 
+    pub(crate) const fn limits(&self) -> Limits {
+        self.limits
+    }
+
     fn pin(&self, json: &Json, schema: &[&str], payload: Option<&str>) -> Result<(), Failure> {
         let listed = |key, accepted: &[&str], path| {
             let check = || {
@@ -528,12 +532,19 @@ impl<'a> Reader<'a> {
         Ok(self.root.join(relative))
     }
 
-    /// Checks the exact name of each selected component without opening its siblings.
+    pub(crate) fn meta(&mut self, relative: &str) -> Result<Option<Metadata>, Error> {
+        let Some(host) = self.selected_host(relative)? else {
+            return Ok(None);
+        };
+        self.checked_meta(relative, &host)
+    }
+
+    /// Checks exact component names and parent types without opening siblings.
     #[allow(
         clippy::disallowed_types,
         reason = "one charged path buffer, grown below by bounded components"
     )]
-    pub(crate) fn meta(&mut self, relative: &str) -> Result<Option<Metadata>, Error> {
+    fn selected_host(&mut self, relative: &str) -> Result<Option<std::path::PathBuf>, Error> {
         let mut host = self.host("")?;
         let mut dir = "";
         let mut names = relative
@@ -553,25 +564,27 @@ impl<'a> Reader<'a> {
             }
             self.budget.reserve(name.len() as u64 * 4 + 8)?;
             host.push(name);
-            let meta = match fs::symlink_metadata(&host) {
-                Ok(meta) => meta,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-                Err(_) => {
-                    return Err(self.part_error(relative, Reason::Unavailable, At::START, ""));
-                }
-            };
-            if linked(&meta) || !(meta.is_dir() || meta.is_file()) {
-                return Err(self.part_error(relative, Reason::UnsafePath, At::START, ""));
-            }
             if names.peek().is_none() {
-                return Ok(Some(meta));
+                return Ok(Some(host));
             }
-            if !meta.is_dir() {
+            if !self
+                .checked_meta(relative, &host)?
+                .is_some_and(|meta| meta.is_dir())
+            {
                 return Ok(None);
             }
             dir = part;
         }
         Ok(None)
+    }
+
+    fn checked_meta(&self, relative: &str, host: &Path) -> Result<Option<Metadata>, Error> {
+        match fs::symlink_metadata(host) {
+            Ok(meta) if !linked(&meta) && (meta.is_file() || meta.is_dir()) => Ok(Some(meta)),
+            Ok(_) => Err(self.part_error(relative, Reason::UnsafePath, At::START, "")),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(self.part_error(relative, Reason::Unavailable, At::START, "")),
+        }
     }
 
     pub(crate) fn names(
@@ -651,7 +664,6 @@ impl<'a> Reader<'a> {
                 )?;
                 continue;
             };
-            self.check_path_bytes(name.len())?;
             let key = self.budget.folded_name(name)?;
             let exact = self.budget.text(name)?;
             if let Some(previous) = folded.get(&self.budget, &key)?.cloned() {
@@ -735,17 +747,27 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn read_bytes(&mut self, path: &str) -> Result<Buffer, Error> {
-        let present = self.meta(path)?.is_some_and(|meta| meta.is_file());
+        let host = self.selected_host(path)?;
         let fail = |reason| self.part_error(path, reason, At::START, "");
-        if !present {
-            return Err(fail(Reason::Unavailable));
-        }
+        let host = host.ok_or_else(|| fail(Reason::Unavailable))?;
+        #[cfg(unix)]
+        let inspected = self
+            .checked_meta(path, &host)?
+            .filter(Metadata::is_file)
+            .ok_or_else(|| fail(Reason::Unavailable))?;
         self.bump(&self.parts, Bound::Parts, self.limits.max_parts)
             .map_err(|limit| fail(limit.into()))?;
-        let mut file = File::open(self.host(path)?).map_err(|_| fail(Reason::Unavailable))?;
-        if !file
-            .metadata()
-            .is_ok_and(|meta| meta.is_file() && !linked(&meta))
+        let mut file = open_selected_file(&host).map_err(fail)?;
+        let opened = file.metadata().map_err(|_| fail(Reason::UnsafePath))?;
+        if linked(&opened) || !opened.is_file() {
+            return Err(fail(Reason::UnsafePath));
+        }
+        self.budget.step(1)?;
+        #[cfg(unix)]
+        if !opened_matches(&inspected, &opened)
+            || !self
+                .checked_meta(path, &host)?
+                .is_some_and(|current| opened_matches(&current, &opened))
         {
             return Err(fail(Reason::UnsafePath));
         }
@@ -789,6 +811,49 @@ impl<'a> Reader<'a> {
         }
         Ok(ContentKey(key.finalize().into()))
     }
+}
+
+#[cfg(unix)]
+fn open_selected_file(host: &Path) -> Result<File, Reason> {
+    File::open(host).map_err(|_| Reason::Unavailable)
+}
+
+#[cfg(unix)]
+fn opened_matches(checked: &Metadata, opened: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+
+    checked.is_file()
+        && opened.is_file()
+        && checked.ino() != 0
+        && (checked.dev(), checked.ino()) == (opened.dev(), opened.ino())
+}
+
+#[cfg(windows)]
+fn open_selected_file(host: &Path) -> Result<File, Reason> {
+    use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
+
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    let inspected = File::options()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(host)
+        .map_err(|_| Reason::Unavailable)?;
+    let metadata = inspected.metadata().map_err(|_| Reason::UnsafePath)?;
+    if linked(&metadata) || !metadata.is_file() {
+        return Err(Reason::UnsafePath);
+    }
+    if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+        return Ok(inspected);
+    }
+    // Let the filesystem filter supply the file contents. This reopen assumes
+    // the input does not change during the read.
+    File::open(host).map_err(|_| Reason::Unavailable)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_selected_file(_host: &Path) -> Result<File, Reason> {
+    Err(Reason::UnsafePath)
 }
 
 fn parent(path: &str) -> &str {
@@ -835,6 +900,23 @@ fn selected_container(ty: fs::FileType) -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
+    #[test]
+    fn checked_handle_must_belong_to_the_selected_file() {
+        use rfm_testkit::powerbi::{REPORT, Tree, VERSION};
+
+        let tree = Tree::project();
+        let checked = fs::symlink_metadata(tree.root().join(REPORT)).unwrap();
+        let selected = File::open(tree.root().join(REPORT)).unwrap();
+        let other = File::open(tree.root().join(VERSION)).unwrap();
+
+        assert!(opened_matches(&checked, &selected.metadata().unwrap()));
+        assert!(
+            !opened_matches(&checked, &other.metadata().unwrap()),
+            "a different regular file must not match the checked path"
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn reads_a_regular_file_with_reparse_metadata() {
@@ -859,6 +941,17 @@ mod tests {
         let name = fixture.file_name().unwrap().to_str().unwrap();
         let mut reader = Reader::new(root, Limits::default()).unwrap();
         assert_eq!(&*reader.read_bytes(name).unwrap(), b"{}\n");
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn reads_a_regular_file_with_reparse_metadata() {
+        use std::io::Write as _;
+
+        let _ = writeln!(
+            io::stderr().lock(),
+            "SKIPPED reparse file test: requires Windows."
+        );
     }
 
     #[test]

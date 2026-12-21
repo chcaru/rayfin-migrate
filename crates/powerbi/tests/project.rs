@@ -181,7 +181,7 @@ fn link_is_not_opened() {
 
 #[cfg(windows)]
 #[test]
-fn link_is_not_opened() {
+fn windows_link_is_not_opened() {
     use std::{
         io::{self, Write as _},
         os::windows::fs::symlink_file,
@@ -201,7 +201,7 @@ fn link_is_not_opened() {
         {
             let _ = writeln!(
                 io::stderr().lock(),
-                "SKIPPED link_is_not_opened: no permission to create a Windows symlink."
+                "SKIPPED windows_link_is_not_opened: no permission to create a Windows symlink."
             );
             return;
         }
@@ -211,6 +211,44 @@ fn link_is_not_opened() {
         open(tree.root(), Entry::Project).unwrap_err().code(),
         codes::UNSAFE_PATH
     );
+}
+
+#[cfg(not(windows))]
+#[test]
+fn windows_link_is_not_opened() {
+    use std::io::{self, Write as _};
+
+    let _ = writeln!(
+        io::stderr().lock(),
+        "SKIPPED windows_link_is_not_opened: requires Windows."
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_directory_junction_is_not_opened() {
+    let tree = Tree::project();
+    let junction = tree.root().join("Example.Report");
+    fs::rename(&junction, tree.root().join("ReportFixture")).unwrap();
+    let output = std::process::Command::new("cmd.exe")
+        .current_dir(tree.root())
+        .args([
+            "/d",
+            "/c",
+            "mklink",
+            "/J",
+            "Example.Report",
+            "ReportFixture",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "could not create the test junction"
+    );
+    let outcome = open(tree.root(), Entry::Project);
+    fs::remove_dir(&junction).unwrap();
+    assert_eq!(outcome.unwrap_err().code(), codes::UNSAFE_PATH);
 }
 
 #[test]

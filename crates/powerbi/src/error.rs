@@ -22,6 +22,8 @@ pub(crate) enum Reason {
     Invalid,
     #[error("The input part is not valid JSON.")]
     Json,
+    #[error("The model part is not valid TMDL.")]
+    Tmdl,
     #[error("The reader does not recognize this element.")]
     Unhandled,
     #[error("The visual type is not recognized.")]
@@ -36,8 +38,8 @@ pub(crate) enum Reason {
     External,
     #[error("The visual group hierarchy contains a cycle.")]
     Cycle,
-    #[error("The local semantic model was not scanned by the report reader.")]
-    ModelUnscanned,
+    #[error("A table reference cannot be checked because table files were refused.")]
+    ModelDependency,
     #[error("The reader could not reconcile its coverage counts.")]
     CoverageInvariant,
 }
@@ -59,6 +61,7 @@ impl Reason {
             Self::UnsafePath => codes::UNSAFE_PATH,
             Self::Invalid => codes::INVALID_VALUE,
             Self::Json => codes::MALFORMED_JSON,
+            Self::Tmdl => codes::MALFORMED_TMDL,
             Self::Unhandled => codes::UNHANDLED_ELEMENT,
             Self::UnknownVisual => codes::UNKNOWN_VISUAL,
             Self::Unsupported => codes::UNSUPPORTED_CONSTRUCT,
@@ -66,18 +69,16 @@ impl Reason {
             Self::Reference => codes::DANGLING_REFERENCE,
             Self::External => codes::EXTERNAL_MODEL,
             Self::Cycle => codes::CYCLIC_GROUP,
-            Self::ModelUnscanned => codes::MODEL_UNSCANNED,
+            Self::ModelDependency => codes::MODEL_DEPENDENCY,
             Self::CoverageInvariant => codes::INTERNAL_ERROR,
         }
     }
 
     pub(crate) const fn severity(self) -> Severity {
         match self {
-            Self::Unhandled
-            | Self::UnknownVisual
-            | Self::Unsupported
-            | Self::External
-            | Self::ModelUnscanned => Severity::Warning,
+            Self::Unhandled | Self::UnknownVisual | Self::Unsupported | Self::External => {
+                Severity::Warning
+            }
             _ => Severity::Error,
         }
     }
@@ -103,16 +104,17 @@ impl Reason {
             Self::Duplicate => 9,
             Self::Invalid => 10,
             Self::Json => 11,
-            Self::Reference => 12,
-            Self::External => 13,
-            Self::Cycle => 14,
-            Self::ModelUnscanned => 15,
-            Self::CoverageInvariant => 16,
+            Self::Tmdl => 12,
+            Self::Reference => 13,
+            Self::External => 14,
+            Self::Cycle => 15,
+            Self::ModelDependency => 16,
+            Self::CoverageInvariant => 17,
         }
     }
 }
 
-pub(crate) const REASONS: [Reason; 17] = [
+pub(crate) const REASONS: [Reason; 18] = [
     Reason::Unavailable,
     Reason::Version,
     Reason::Limit(Limit {
@@ -128,10 +130,11 @@ pub(crate) const REASONS: [Reason; 17] = [
     Reason::Duplicate,
     Reason::Invalid,
     Reason::Json,
+    Reason::Tmdl,
     Reason::Reference,
     Reason::External,
     Reason::Cycle,
-    Reason::ModelUnscanned,
+    Reason::ModelDependency,
     Reason::CoverageInvariant,
 ];
 

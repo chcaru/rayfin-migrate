@@ -1,0 +1,407 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0302",
+      "part": "Example.SemanticModel/definition/tables/Sales.tmdl",
+      "pointer": "",
+      "severity": "error"
+    }
+  ],
+  "fixture": "bad_tmdl",
+  "format": "pbi-reference-expected/3",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "home"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": "en-US",
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Example Sales"
+      },
+      "defaultMode": "import",
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Example.SemanticModel",
+      "name": "Model",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [
+        "PBI0302"
+      ],
+      "id": [
+        "table",
+        null
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/Sales.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": false,
+      "refusedBy": "PBI0302"
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "Independent"
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/Independent.tmdl",
+      "order": 1,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Page 1",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "home"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/first/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Sales",
+              "kind": "measure",
+              "name": "Total"
+            },
+            "queryRef": "total-ref"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "home",
+        "visual",
+        "card"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "home"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0302"
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 3
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/Independent.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 1
+    },
+    {
+      "disposition": "refused",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/Sales.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": null
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 1,
+        "read": 1,
+        "total": 2
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0302": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 46,
+      "ignored": 0,
+      "total": 46,
+      "unhandled": 0
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 10,
+      "refused": 1,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 6,
+      "generic": 0,
+      "ignored": 0,
+      "total": 6,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

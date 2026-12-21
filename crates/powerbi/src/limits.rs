@@ -1,29 +1,37 @@
 use serde::Serialize;
 
-// Measured on 2026-12-20 across the 38 projects of the six samples in
+// Measured on 2026-12-21 across the six samples in
 // corpus/power-bi/manifest.toml.
 // 1,046,004 bytes, 32.1x for embedded literals and registered resources.
 const PART_BYTES: u64 = 33_554_432;
-// 2,253,334 bytes, 29.8x for reports with more pages and resources.
+// 2,598,096 bytes, 25.8x for reports with more pages and resources.
 const TOTAL_BYTES: u64 = 67_108_864;
-// 25,303,467 charged bytes, 21.2x for working and retained allocations.
-const KEPT_BYTES: u64 = 536_870_912;
-// 4,815,355 steps, 27.9x for more traversal, parsing and lookups.
+// 28,483,692 charged bytes, 37.7x for working and retained allocations.
+const KEPT_BYTES: u64 = 1_073_741_824;
+// 5,942,082 steps, 22.6x for more traversal, parsing and lookups.
 const STEPS: u64 = 134_217_728;
-// 547 directory entries, 30.0x for more visual folders and parts.
+// 607 directory entries, 27.0x for more visual folders and parts.
 const ENTRIES: u64 = 16_384;
-// 300 parts, 27.3x for more pages and visuals.
+// 286 parts, 28.6x for more pages and visuals.
 const PARTS: u64 = 8_192;
-// 160 path bytes, 25.6x to allow for longer author-chosen names.
+// 129 path bytes, 31.8x to allow for longer author-chosen names.
 const PATH_BYTES: u64 = 4_096;
 // 7 components in the report layout, 2.3x to leave room for nested resources.
 const PATH_DEPTH: u64 = 16;
 // 28,222 tokens, 37.2x for larger expressions and formatting objects.
 const JSON_TOKENS: u64 = 1_048_576;
-// 930 retained details, 35.2x for projects with more findings.
+// 1,412 findings, 23.2x for projects with more findings.
 const DIAGNOSTIC_DETAILS: u64 = 32_768;
-// 28 levels, 4.6x for nested expressions; checked on a 1 MiB stack.
+// 29 levels, 4.4x for nested expressions; checked on a 1 MiB stack.
 pub(crate) const JSON_DEPTH: u64 = 128;
+// 460 syntax units per file, 35.6x for larger declarations.
+const TMDL_TOKENS: u64 = 16_384;
+// 6 levels, 21.3x for deeper model definitions.
+const TMDL_DEPTH: u64 = 128;
+// 31,304 physical lines, 33.5x for larger TMDL parts.
+const TMDL_LINES: u64 = 1_048_576;
+// 817,952 source bytes, 20.5x for larger expression bodies.
+const TMDL_EXPRESSION_BYTES: u64 = 16_777_216;
 
 /// Configurable bounds for this reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +56,15 @@ pub struct Limits {
     pub max_json_tokens: u64,
     /// Nesting of JSON values, at most 128.
     pub max_json_depth: u64,
+    /// Declarations, properties, references, description blocks and attached expressions
+    /// per TMDL file.
+    pub max_tmdl_tokens: u64,
+    /// Nesting of TMDL syntax rows, including the root.
+    pub max_tmdl_depth: u64,
+    /// Physical lines in one TMDL file, including blank and expression lines.
+    pub max_tmdl_lines: u64,
+    /// Source bytes in one TMDL expression body, before de-indenting or normalizing newlines.
+    pub max_tmdl_expression_bytes: u64,
     /// Maximum ordinary diagnostic details. First refusals are kept within the budget.
     pub max_diagnostic_details: u64,
 }
@@ -65,6 +82,10 @@ impl Default for Limits {
             max_path_depth: PATH_DEPTH,
             max_json_tokens: JSON_TOKENS,
             max_json_depth: JSON_DEPTH,
+            max_tmdl_tokens: TMDL_TOKENS,
+            max_tmdl_depth: TMDL_DEPTH,
+            max_tmdl_lines: TMDL_LINES,
+            max_tmdl_expression_bytes: TMDL_EXPRESSION_BYTES,
             max_diagnostic_details: DIAGNOSTIC_DETAILS,
         }
     }
@@ -95,6 +116,14 @@ pub enum Bound {
     JsonTokens,
     /// JSON nesting depth.
     JsonDepth,
+    /// TMDL declarations, properties, references, description blocks and attached expressions.
+    TmdlTokens,
+    /// TMDL nesting depth.
+    TmdlDepth,
+    /// Physical lines in a TMDL file.
+    TmdlLines,
+    /// Source bytes in a TMDL expression body.
+    TmdlExpressionBytes,
 }
 
 /// The exhausted limit and its configured value.

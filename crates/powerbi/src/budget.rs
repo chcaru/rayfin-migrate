@@ -122,7 +122,14 @@ impl Budget {
     }
 
     pub(crate) fn quoted_literal(&self, value: &str) -> Result<Option<Text>, Limit> {
-        let Some(inner) = value.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) else {
+        self.doubled_quote(value, '\'')
+    }
+
+    pub(crate) fn doubled_quote(&self, value: &str, quote: char) -> Result<Option<Text>, Limit> {
+        let Some(inner) = value
+            .strip_prefix(quote)
+            .and_then(|s| s.strip_suffix(quote))
+        else {
             return Ok(None);
         };
         self.work(inner.len())?;
@@ -130,12 +137,48 @@ impl Budget {
         let mut out = String::with_capacity(inner.len());
         let mut chars = inner.chars();
         while let Some(c) = chars.next() {
-            if c == '\'' && chars.next() != Some('\'') {
+            if c == quote && chars.next() != Some(quote) {
                 return Ok(None);
             }
             out.push(c);
         }
         self.text(&out).map(Some)
+    }
+
+    pub(crate) fn expression_block(
+        &self,
+        raw: &str,
+        margin: &str,
+        fenced: bool,
+    ) -> Result<Text, Limit> {
+        self.work(raw.len().saturating_mul(3))?;
+        self.reserve(raw.len() as u64 + 32)?;
+        let mut out = String::with_capacity(raw.len());
+        for (i, line) in self.visits(raw.split_terminator('\n')).enumerate() {
+            let line = line?;
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            let line = line.strip_prefix(margin).unwrap_or(line);
+            if i != 0 {
+                out.push('\n');
+            }
+            if fenced || !line.trim_ascii().is_empty() {
+                out.push_str(line);
+            }
+        }
+        self.text(if fenced { &out } else { out.trim_ascii_end() })
+    }
+
+    pub(crate) fn unsigned_integer(&self, raw: &str) -> Result<Option<u64>, Limit> {
+        self.work(raw.len())?;
+        Ok(raw.parse().ok())
+    }
+
+    pub(crate) fn copy_location(&self, position: &SourceLocation) -> Result<SourceLocation, Limit> {
+        let width =
+            position.document.as_ref().map_or(0, |p| p.as_str().len()) + position.path.len();
+        self.reserve(width as u64 + 128)?;
+        self.work(width)?;
+        Ok(position.clone())
     }
 
     pub(crate) fn numeric_literal(&self, value: &str) -> Result<Option<NumericLiteral>, Limit> {
@@ -247,12 +290,32 @@ impl Budget {
         diagnostics: &mut Diagnostics,
         reason: Reason,
         location: &SourceLocation,
+        files: &[Text],
     ) -> Result<(), Limit> {
+        const PREFIX: &str = " Unread files:";
+        let mut detail = 0;
+        if !files.is_empty() {
+            detail = PREFIX.len();
+            for file in self.visits(files) {
+                detail = detail.saturating_add(file?.len()).saturating_add(3);
+            }
+        }
         let width =
             location.document.as_ref().map_or(0, |p| p.as_str().len()) + location.path.len();
-        self.reserve(width as u64 + 768)?;
+        let width = width.saturating_add(detail);
+        self.reserve((width as u64).saturating_add(768))?;
         self.step((diagnostics.len() as u64).saturating_add(1 + (width as u64).div_ceil(64) * 32))?;
-        let mut diagnostic = Diagnostic::new(reason.code(), reason.severity(), reason.to_string())
+        let mut message = reason.to_string();
+        if !files.is_empty() {
+            message.reserve_exact(detail);
+            message.push_str(PREFIX);
+            for file in files {
+                message.push_str(" \"");
+                message.push_str(file);
+                message.push('"');
+            }
+        }
+        let mut diagnostic = Diagnostic::new(reason.code(), reason.severity(), message)
             .with_location(location.clone());
         diagnostic.support = reason.support();
         diagnostics.push(diagnostic);
@@ -323,6 +386,10 @@ impl<T> Default for List<T> {
 }
 
 impl<T> List<T> {
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub(crate) fn pop(&mut self) -> Option<T> {
         self.0.pop()
     }
@@ -366,6 +433,11 @@ impl<V> Index<V> {
     pub(crate) fn get(&self, budget: &Budget, key: &str) -> Result<Option<&V>, Limit> {
         self.probe(budget, key)?;
         Ok(self.0.get(key))
+    }
+
+    pub(crate) fn get_mut(&mut self, budget: &Budget, key: &str) -> Result<Option<&mut V>, Limit> {
+        self.probe(budget, key)?;
+        Ok(self.0.get_mut(key))
     }
 
     pub(crate) fn insert(
@@ -544,13 +616,23 @@ mod tests {
         let location = budget
             .location(&document, At::START, "/settings/locale")
             .unwrap();
+        let files: [Text; 5] = std::array::from_fn(|index| {
+            budget
+                .text(&format!(
+                    "definition/tables/{}{index}.tmdl",
+                    "a".repeat(180)
+                ))
+                .unwrap()
+        });
         let before = budget.spent().0;
         let mut findings = Diagnostics::new();
-        let reason = Reason::Invalid;
-        budget.finding(&mut findings, reason, &location).unwrap();
+        let reason = Reason::ModelDependency;
+        budget
+            .finding(&mut findings, reason, &location, &files)
+            .unwrap();
         let charged = budget.spent().0 - before;
         let message = &findings.as_slice()[0].message;
-        assert!(!message.is_empty());
+        assert!(message.contains(files[0].as_str()));
         assert!(charged >= (document.as_str().len() + location.path.len() + message.len()) as u64);
 
         let max = charged - 1;
@@ -560,7 +642,7 @@ mod tests {
         });
         let mut refused = Diagnostics::new();
         assert_eq!(
-            limited.finding(&mut refused, reason, &location),
+            limited.finding(&mut refused, reason, &location, &files),
             Err(Limit {
                 bound: Bound::KeptBytes,
                 max

@@ -18,7 +18,7 @@ The tool's purpose is general: a report or a data application goes in, and a ful
 | Source | Where it stands |
 |---|---|
 | Tableau workbooks | Supported. The first source, and the only one that works. Its measured state, with definitions, date and commit, is in the [README's Status](../README.md#status); its limits are in [user/limits.md](user/limits.md); where its parts live is in [sources/tableau.md](sources/tableau.md). Everything from [v1 scope](#v1-scope) to the end of this document is about this source |
-| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports offline; no model reader or migration yet ([Power BI source](sources/power-bi.md)). |
+| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL semantic models offline; no migration yet ([Power BI source](sources/power-bi.md)). |
 | Access databases | In progress. The first data application. One command reads the names of the parts of a database saved as a template; nothing is migrated yet. The plan, slice by slice, with what was measured for it, is [sources/access.md](sources/access.md) |
 
 ### What supporting a source means

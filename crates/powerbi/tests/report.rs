@@ -50,9 +50,8 @@ fn has_json_null(value: &Value) -> bool {
 }
 
 #[test]
-fn base_card_has_a_model_field_descriptor_but_no_model_catalog() {
+fn base_card_retains_a_field_descriptor_when_the_model_is_incomplete() {
     let tree = seed();
-    tree.bytes("Example.SemanticModel/definition/model.tmdl", b"not TMDL");
     let out = inspect(&tree);
     let page = &out.pages[0];
     let visual = &page.visuals[0];
@@ -63,11 +62,12 @@ fn base_card_has_a_model_field_descriptor_but_no_model_catalog() {
     assert_eq!(projection.field.kind, FieldKind::Measure);
     assert_eq!(projection.field.name.as_str(), "Total");
     assert_eq!(projection.query_ref.as_str(), "total-ref");
-    assert_eq!(out.diagnostics.len(), 1);
-    assert_eq!(out.diagnostics.as_slice()[0].code, codes::MODEL_UNSCANNED);
-    assert_eq!(out.coverage.unscanned, 1);
+    assert!(!out.model.as_ref().unwrap().status.read);
+    assert_eq!(out.diagnostics.len(), 3);
+    assert_eq!(out.diagnostics.as_slice()[0].code, codes::PART_UNAVAILABLE);
+    assert_eq!(out.coverage.unscanned, 3);
     assert!(!out.coverage.complete);
-    assert_eq!(out.counts.not_read, 0);
+    assert_eq!(out.counts.not_read, 1);
     counts_add_up(out.coverage.parts);
     counts_add_up(out.coverage.json);
     assert!(!has_json_null(&serde_json::to_value(&out).unwrap()));
@@ -80,7 +80,7 @@ fn base_card_has_a_model_field_descriptor_but_no_model_catalog() {
     }), @r#"
     {
       "diagnosticCounts": {
-        "PBI0404": 1
+        "PBI0001": 3
       },
       "field": {
         "entity": "Sales",
@@ -118,6 +118,111 @@ fn page_order_and_landing_are_separate() {
         names(&inspect(&tree)),
         ["hidden", "summary", "details", "home"]
     );
+}
+
+#[test]
+fn decoded_query_options_preserve_explicit_flags_and_projection_metadata() {
+    let tree = seed();
+    for (default_sort, drill_disabled, show_all) in [
+        (Some(true), Some(false), None),
+        (Some(false), None, Some(true)),
+        (None, Some(true), Some(false)),
+    ] {
+        let mut doc = card();
+        let query = &mut doc["visual"]["query"];
+        query["sortDefinition"] = json!({});
+        if let Some(value) = default_sort {
+            query["sortDefinition"]["isDefaultSort"] = json!(value);
+        }
+        if let Some(value) = drill_disabled {
+            query["isDrillDisabled"] = json!(value);
+        }
+        let role = &mut query["queryState"]["Values"];
+        if let Some(value) = show_all {
+            role["showAll"] = json!(value);
+        }
+        let projection = &mut role["projections"][0];
+        projection["nativeQueryRef"] = json!("Source label");
+        projection["format"] = json!("0.00");
+        put_visual(&tree, "first", "card-folder", &doc);
+
+        let out = inspect(&tree);
+        let query = out.pages[0].visuals[0].query.as_ref().unwrap();
+        assert_eq!(query.default_sort, default_sort);
+        assert_eq!(query.drill_disabled, drill_disabled);
+        assert_eq!(query.roles[0].show_all, show_all);
+        let projection = &query.roles[0].projections[0];
+        assert_eq!(projection.native_query_ref.as_deref(), Some("Source label"));
+        assert_eq!(projection.format.as_deref(), Some("0.00"));
+    }
+}
+
+#[test]
+fn decoded_report_registrations_preserve_visual_names_and_package_disabled_flags() {
+    let tree = seed();
+    tree.json(
+        REPORT,
+        &json!({
+            "$schema": schema("report", "3.3.0"),
+            "themeCollection": {},
+            "publicCustomVisuals": ["PublicExample"],
+            "organizationCustomVisuals": [{"name": "OrganizationExample"}],
+            "resourcePackages": [
+                {"name": "PackagedExample", "type": "CustomVisual", "items": []},
+                {"name": "Enabled", "type": "RegisteredResources", "disabled": false,
+                 "items": [{"name": "Enabled item", "type": "Image", "path": "enabled.png"}]},
+                {"name": "Disabled", "type": "RegisteredResources", "disabled": true,
+                 "items": [{"name": "Disabled item", "type": "Image", "path": "disabled.png"}]},
+                {"name": "Unspecified", "type": "RegisteredResources",
+                 "items": [{"name": "Unspecified item", "type": "Image", "path": "unspecified.png"}]}
+            ]
+        }),
+    );
+    let out = inspect(&tree);
+    assert!(out.report_status.read);
+    assert_eq!(
+        strings(&out.report.custom_visuals),
+        ["PublicExample", "OrganizationExample", "PackagedExample"]
+    );
+    assert_eq!(out.report.resources[0].disabled, Some(false));
+    assert_eq!(out.report.resources[1].disabled, Some(true));
+    assert_eq!(out.report.resources[2].disabled, None);
+}
+
+#[test]
+fn decoded_visibility_distinguishes_explicit_visible_hidden_and_absent() {
+    for visibility in [None, Some("AlwaysVisible"), Some("HiddenInViewMode")] {
+        let tree = seed();
+        let mut doc = page("home", "Page 1");
+        if let Some(value) = visibility {
+            doc["visibility"] = json!(value);
+        }
+        put_page(&tree, "first", &doc);
+        assert_eq!(inspect(&tree).pages[0].visibility.as_deref(), visibility);
+    }
+}
+
+#[test]
+fn decoded_bookmark_state_keeps_its_version_and_non_active_sections() {
+    let tree = navigation_bookmarks();
+    tree.json(
+        &format!("{BOOKMARKS}/page.bookmark.json"),
+        &json!({
+            "$schema": schema("bookmark", "2.1.0"),
+            "name": "bookmark",
+            "displayName": "Saved page",
+            "explorationState": {
+                "version": "1.3",
+                "activeSection": "home",
+                "sections": {"home": {"visualContainers": {}}, "tooltip": {"visualContainers": {}}}
+            }
+        }),
+    );
+    let out = inspect(&tree);
+    let bookmark = &out.bookmarks[0];
+    assert!(bookmark.status.read);
+    assert_eq!(bookmark.state_version.as_deref(), Some("1.3"));
+    assert_eq!(strings(&bookmark.sections), ["home", "tooltip"]);
 }
 
 #[test]
@@ -177,7 +282,7 @@ fn published_predecessors_keep_the_same_objects_and_diagnostics() {
 fn unlisted_revisions_are_refused_at_the_schema_member() {
     let tree = seed();
     let path = format!("{PAGES}/first/visuals/card-folder/visual.json");
-    for version in ["2.14.0", "2.15.0"] {
+    for version in ["2.99.0", "2.15.0"] {
         let mut visual = card();
         visual["$schema"] = json!(schema("visualContainer", version));
         put_visual(&tree, "first", "card-folder", &visual);
@@ -568,7 +673,7 @@ fn filter_scopes_slots_typed_literals_and_unsupported_conditions_are_distinct() 
     let visual = &report.pages[0].visuals[0];
     assert!(!visual.status.read);
     assert_eq!(visual.status.refused_by, Some(codes::UNSUPPORTED_CONSTRUCT));
-    assert_eq!(report.counts.not_read, 2);
+    assert_eq!(report.counts.not_read, 3);
     assert!(visual.query.is_some() && visual.rectangle.is_some());
     assert!(visual.filters[0].predicate.is_none());
     let finding = report
@@ -736,6 +841,65 @@ fn literal_visuals_and_local_theme_reference_the_registered_payloads_only() {
 }
 
 #[test]
+fn overbound_resource_paths_refuse_only_the_item_and_its_reference() {
+    for (stem, bound, limits) in [
+        (
+            "d/".repeat(16) + "asset",
+            Bound::PathDepth,
+            Limits::default(),
+        ),
+        (
+            "a".repeat(125),
+            Bound::PathBytes,
+            Limits {
+                max_path_bytes: 120,
+                ..Limits::default()
+            },
+        ),
+    ] {
+        for (index, file, extension) in [(0, "pixel.png", "png"), (1, "Palette.json", "json")] {
+            let tree = literal_visuals();
+            let relative = format!("{stem}.{extension}");
+            let payload = fs::read(tree.root().join(STATIC).join(file)).unwrap();
+            tree.bytes(&format!("{STATIC}/{relative}"), &payload);
+            let mut doc: Value =
+                serde_json::from_slice(&fs::read(tree.root().join(REPORT)).unwrap()).unwrap();
+            doc["resourcePackages"][0]["items"][index]["path"] = json!(relative);
+            tree.json(REPORT, &doc);
+
+            let opened = open_inventory_with(tree.root(), Entry::Project, limits);
+            assert!(
+                opened.is_ok(),
+                "an overbound resource must not end the report read: {bound:?}"
+            );
+            let out = opened.unwrap();
+            assert!(out.report_status.read);
+            assert!(out.report.resources[1 - index].status.read);
+            assert_eq!(
+                out.report.resources[index].status.refused_by,
+                Some(codes::READ_LIMIT)
+            );
+            let visual = &out.pages[0].visuals[2];
+            let theme = &out.report.themes[1];
+            let (refused, independent) = if index == 0 {
+                (&visual.status, &theme.status)
+            } else {
+                (&theme.status, &visual.status)
+            };
+            assert_eq!(refused.refused_by, Some(codes::READ_LIMIT));
+            assert!(independent.read);
+            assert!(out.limit_refusals.iter().any(|entry| {
+                entry.limit.bound == bound
+                    && entry
+                        .position
+                        .as_ref()
+                        .is_some_and(|position| position.path == "/resourcePackages/items")
+            }));
+        }
+    }
+}
+
+#[test]
 fn a_theme_reference_uses_the_registered_json_path_even_for_an_image_item() {
     let tree = literal_visuals();
     let mut doc: Value =
@@ -778,7 +942,17 @@ fn a_theme_reference_uses_the_registered_json_path_even_for_an_image_item() {
     let location = out
         .diagnostics
         .iter()
-        .find(|d| d.code == codes::PART_UNAVAILABLE)
+        .find(|d| {
+            d.code == codes::PART_UNAVAILABLE
+                && d.location
+                    .as_ref()
+                    .unwrap()
+                    .document
+                    .as_ref()
+                    .unwrap()
+                    .as_str()
+                    == path
+        })
         .unwrap()
         .location
         .as_ref()
@@ -789,7 +963,7 @@ fn a_theme_reference_uses_the_registered_json_path_even_for_an_image_item() {
             .iter()
             .any(|d| d.code == codes::DANGLING_REFERENCE)
     );
-    assert_eq!(out.counts.not_read, 2);
+    assert_eq!(out.counts.not_read, 3);
 }
 
 #[test]
@@ -815,7 +989,7 @@ fn theme_and_image_references_inherit_refused_registration_codes() {
     ] {
         assert_eq!(refusal.refused_by, Some(codes::INVALID_VALUE));
     }
-    assert_eq!(out.counts.not_read, 4);
+    assert_eq!(out.counts.not_read, 5);
     let findings: Vec<_> = out
         .diagnostics
         .iter()
@@ -938,7 +1112,7 @@ fn a_reused_theme_path_refuses_only_the_second_reference() {
         assert!(first.status.read && first.palette.is_some());
         assert!(!second.status.read && second.palette.is_none());
         assert_eq!(second.status.refused_by, Some(codes::DUPLICATE_IDENTITY));
-        assert_eq!(out.counts.not_read, 1);
+        assert_eq!(out.counts.not_read, 2);
         assert!(out.diagnostics.iter().any(|d| {
             d.code == codes::DUPLICATE_IDENTITY
                 && d.location.as_ref().unwrap().path == "/themeCollection/customTheme/name"
@@ -1137,7 +1311,7 @@ fn navigation_bookmarks_and_explicit_page_bindings_resolve_locally() {
     );
     assert_eq!(actions[1].target.as_ref().unwrap().as_str(), "tooltip");
     assert!(actions.iter().all(|a| a.enabled == Some(false)));
-    assert_eq!(out.diagnostics.len(), 1);
+    assert_eq!(out.diagnostics.len(), 3);
 }
 
 #[test]
@@ -1359,7 +1533,7 @@ fn host_settings_and_refused_resources_do_not_refuse_the_report() {
     assert!(out.report_status.read);
     assert_eq!(out.report_status.refused_by, None);
     assert_eq!(out.report.default_drill_filter_other_visuals, Some(true));
-    assert_eq!(out.counts.not_read, 4);
+    assert_eq!(out.counts.not_read, 5);
     assert_eq!(out.report.resources.len(), 6);
     for (item, code) in out.report.resources[..4].iter().zip([
         codes::UNSUPPORTED_CONSTRUCT,
@@ -1447,7 +1621,7 @@ fn report_settings_retain_explicit_values_and_diagnose_unknown_members() {
     tree.json(REPORT, &doc);
     let out = inspect(&tree);
     assert!(out.report_status.read);
-    assert_eq!(out.counts.not_read, 0);
+    assert_eq!(out.counts.not_read, 1);
     let read = serde_json::to_value(&out.report).unwrap();
     for (key, value) in settings.as_object().unwrap() {
         assert_eq!(&read[key], value);
@@ -1489,7 +1663,7 @@ fn invalid_report_settings_refuse_only_their_own_values() {
         assert!(out.report.filters[0].predicate.is_some());
         assert!(out.report.resources[0].payload.is_some());
         assert!(out.report.themes[1].palette.is_some());
-        assert_eq!(out.counts.not_read, 0);
+        assert_eq!(out.counts.not_read, 1);
         let findings: Vec<_> = out
             .diagnostics
             .iter()
@@ -1644,8 +1818,8 @@ fn leaf_refusals_are_partial_and_keep_discovered_objects_and_counts() {
         .unwrap();
     assert!(future_key.status.read);
     assert_eq!(out.counts.visuals, 2);
-    assert_eq!(out.counts.not_read, 5);
-    assert_eq!(out.coverage.unscanned, 4);
+    assert_eq!(out.counts.not_read, 6);
+    assert_eq!(out.coverage.unscanned, 6);
     for code in [
         codes::PART_UNAVAILABLE,
         codes::MALFORMED_JSON,
@@ -1816,7 +1990,7 @@ fn per_part_limit_and_capped_details_cannot_hide_the_primary_refusal() {
             .any(|d| d.code == codes::UNHANDLED_ELEMENT)
     );
     assert!(out.diagnostics.iter().any(|d| d.code == codes::READ_LIMIT));
-    assert_eq!(out.counts.not_read, 2);
+    assert_eq!(out.counts.not_read, 3);
 }
 
 #[test]

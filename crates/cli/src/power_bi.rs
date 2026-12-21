@@ -51,6 +51,8 @@ struct Summary<'a> {
 struct CoverageTotals<'a> {
     parts: &'a Counts,
     json: &'a Counts,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tmdl: Option<&'a Counts>,
     unscanned: u64,
     ignored_by_rule: &'a IgnoreCounts,
     suppressed_diagnostics: u64,
@@ -67,6 +69,7 @@ impl<'a> From<&'a Inventory> for Summary<'a> {
         let Coverage {
             parts,
             json,
+            tmdl,
             unscanned,
             complete: _,
             ignored_by_rule,
@@ -77,6 +80,7 @@ impl<'a> From<&'a Inventory> for Summary<'a> {
             coverage: CoverageTotals {
                 parts,
                 json,
+                tmdl: (tmdl.total != 0).then_some(tmdl),
                 unscanned: *unscanned,
                 ignored_by_rule,
                 suppressed_diagnostics: *suppressed_diagnostics,

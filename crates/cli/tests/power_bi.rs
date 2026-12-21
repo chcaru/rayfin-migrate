@@ -11,7 +11,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use rfm_testkit::powerbi::{
-    ENTRY, FIXTURES, PAGES, REPORT, WRAPPER, cli_page as project,
+    ENTRY, FIXTURES, MODEL_SALES, PAGES, REPORT, WRAPPER, base_card_model, cli_page as project,
     cli_refused_visual as project_with_refusal,
     cli_sentinels::{
         ANNOTATION_NAME, ANNOTATION_VALUE, EXPRESSION, LITERAL, OPTION, PAGE_FOLDER, PAGE_LABEL,
@@ -75,6 +75,7 @@ fn full_output_has_a_deterministic_inventory_shape_for_each_input_form() {
                 "source",
                 "report",
                 "reportStatus",
+                "model",
                 "pages",
                 "openingPage",
                 "bookmarks",
@@ -116,21 +117,40 @@ fn summary_prints_the_exact_counts_and_codes() {
         json!({
             "counts": {
                 "pages": 1, "visuals": 0, "groups": 0, "bookmarks": 0,
-                "measures": 0, "notRead": 0, "external": 0, "undecided": 0
+                "measures": 0, "notRead": 1, "external": 0, "undecided": 0
             },
             "coverage": {
-                "parts": {"total": 6, "consumed": 5, "generic": 0, "ignored": 0, "unhandled": 1},
+                "parts": {"total": 8, "consumed": 5, "generic": 0, "ignored": 0, "unhandled": 3},
                 "json": {"total": 30, "consumed": 26, "generic": 0, "ignored": 4, "unhandled": 0},
-                "unscanned": 1,
+                "unscanned": 3,
                 "ignoredByRule": {
                     "authoringMetadata": 4, "mobileLayout": 0, "editorState": 0,
                     "unusedPayload": 0, "editorOrPanePresentation": 0
                 },
                 "suppressedDiagnostics": 0
             },
-            "diagnostics": {"byCode": {"PBI0404": 1}}
+            "diagnostics": {"byCode": {"PBI0001": 3}}
         })
     );
+}
+
+#[test]
+fn summary_includes_model_counts_without_tmdl_names_paths_or_expressions() {
+    let tree = base_card_model();
+    let full = report(&inventory(tree.root(), false, None));
+    let summary = report(&inventory(tree.root(), true, None));
+    assert_eq!(
+        summary["coverage"]["tmdl"],
+        json!({"total":11, "consumed":11, "generic":1, "ignored":0, "unhandled":0})
+    );
+    for key in ["modelTables", "modelColumns", "modelMeasures"] {
+        assert_eq!(summary["counts"][key], 1);
+    }
+    let full = full.to_string();
+    let summary = summary.to_string();
+    for value in ["Example Sales", MODEL_SALES, "SUM(Sales[Quantity])"] {
+        assert!(full.contains(value) && !summary.contains(value));
+    }
 }
 
 #[test]
@@ -151,7 +171,7 @@ fn refused_visual_keeps_its_code_and_position_only_in_the_full_inventory() {
     let output = inventory(tree.root(), true, None);
     let summary = report(&output);
     assert_eq!(summary["counts"]["visuals"], 0);
-    assert_eq!(summary["counts"]["notRead"], 1);
+    assert_eq!(summary["counts"]["notRead"], 2);
     assert_eq!(summary["counts"]["undecided"], 0);
     assert_eq!(summary["diagnostics"]["byCode"]["PBI0102"], 1);
     assert_absent(&output, &[REFUSED_NAME, REFUSED_FOLDER, REFUSED_KIND]);

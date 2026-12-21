@@ -1,8 +1,8 @@
 # Adding a source
 
 **Status: one source works.** Tableau workbooks are the only source the tool migrates.
-Power BI report reading is in progress: an offline command inventories enhanced PBIR reports.
-Access databases are in progress: a first
+Power BI report reading is in progress: an offline command inventories enhanced PBIR reports
+and their local TMDL models. Access databases are in progress: a first
 command reads a database saved as a template, and nothing is migrated yet. This page says what
 adding a source takes, in the order the work goes. Several shared parts of the tool were
 built for the first source and are not yet general; [What is not general

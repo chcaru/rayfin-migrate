@@ -54,12 +54,30 @@ impl Scan {
         }
     }
 
+    pub(crate) fn tmdl(&mut self, how: Use, count: u64) {
+        tally(&mut self.coverage.tmdl, how, count);
+        if let Use::Ignore(rule) = how {
+            self.coverage.ignored_by_rule.add(rule, count);
+        }
+    }
+
     pub(crate) fn issue(
         &mut self,
         b: &Budget,
         reason: Reason,
         pos: &SourceLocation,
         force: bool,
+    ) -> Result<(), Limit> {
+        self.issue_with_files(b, reason, pos, force, &[])
+    }
+
+    pub(crate) fn issue_with_files(
+        &mut self,
+        b: &Budget,
+        reason: Reason,
+        pos: &SourceLocation,
+        force: bool,
+        files: &[Text],
     ) -> Result<(), Limit> {
         self.counts.0[reason.index()] += 1;
         if let Reason::Limit(limit) = reason {
@@ -74,7 +92,7 @@ impl Scan {
             )?;
         }
         if b.keeps_diagnostic_detail(self.diagnostics.len(), force) {
-            b.finding(&mut self.diagnostics, reason, pos)?;
+            b.finding(&mut self.diagnostics, reason, pos, files)?;
         } else {
             self.coverage.suppressed_diagnostics += 1;
         }
@@ -173,6 +191,20 @@ impl Scan {
                 refused_by: reason.map(Reason::code),
             },
         )?;
+        Ok(())
+    }
+
+    pub(crate) fn list_refusal(&mut self, b: &Budget, status: &Disposition) -> Result<(), Error> {
+        if !status.read {
+            b.list_push(
+                &mut self.excluded,
+                ExcludedPart {
+                    position: b.copy_location(&status.position)?,
+                    ignored_by: None,
+                    refused_by: status.refused_by.clone(),
+                },
+            )?;
+        }
         Ok(())
     }
 }

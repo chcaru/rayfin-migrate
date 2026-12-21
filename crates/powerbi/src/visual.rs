@@ -60,7 +60,7 @@ pub(crate) fn decode(
         tab_order,
         angle,
     });
-    out.filters = query::filters(d, root)?;
+    (out.filters, out.filter_blocker) = query::filters(d, root)?;
 
     match (d.get(root, "visual")?, d.get(root, "visualGroup")?) {
         (Some(node), None) => leaf(d, node, out, custom),

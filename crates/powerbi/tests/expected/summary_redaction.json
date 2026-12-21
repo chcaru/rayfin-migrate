@@ -14,7 +14,7 @@
     }
   ],
   "fixture": "summary_redaction",
-  "format": "pbi-reference-expected/1",
+  "format": "pbi-reference-expected/3",
   "objects": [
     {
       "codes": [
@@ -229,6 +229,21 @@
         "read": 0,
         "total": 0
       },
+      "column": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "filter": {
         "notRead": 0,
         "read": 0,
@@ -239,20 +254,55 @@
         "read": 0,
         "total": 0
       },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "measure": {
         "notRead": 0,
         "read": 1,
         "total": 1
+      },
+      "model": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
       },
       "modelBinding": {
         "notRead": 0,
         "read": 1,
         "total": 1
       },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "page": {
         "notRead": 0,
         "read": 1,
         "total": 1
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
       },
       "report": {
         "notRead": 0,
@@ -260,6 +310,16 @@
         "total": 1
       },
       "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
         "notRead": 0,
         "read": 0,
         "total": 0
@@ -287,6 +347,13 @@
       "ignored": 0,
       "read": 7,
       "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 0,
+      "generic": 0,
+      "ignored": 0,
+      "total": 0,
       "unhandled": 0
     },
     "undecided": 1

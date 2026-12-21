@@ -4,9 +4,16 @@ use rfm_ir::{DiagnosticCode, Diagnostics, NodeId, SourceLocation, coverage::Coun
 use serde::{Serialize, Serializer, ser::SerializeMap};
 
 use crate::error::REASONS;
-use crate::{Limit, List, Project, Text};
+use crate::{Limit, List, Project, Text, budget::At};
 
-/// Report inspection output. Field expressions are not validated against the model.
+mod model;
+pub use model::{
+    ModelCatalog, ModelColumn, ModelColumnRef, ModelContext, ModelContextKind, ModelDatabase,
+    ModelDefinition, ModelHierarchy, ModelLevel, ModelMeasure, ModelPartition, ModelRelationship,
+    ModelTable, ModelTableRef,
+};
+
+/// Report inspection and model field binding output.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Inventory {
@@ -16,6 +23,9 @@ pub struct Inventory {
     pub report: Report,
     /// Read status of the report definition.
     pub report_status: Disposition,
+    /// The catalog of the selected local model, when its definition is inspected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<ModelCatalog>,
     /// Pages, in their declared and fallback order.
     pub pages: List<Page>,
     /// Opening page, when there is an unambiguous choice.
@@ -41,14 +51,17 @@ pub struct Inventory {
     pub limit_refusals: List<LimitRefusal>,
 }
 
-/// Coverage of the report directory and parsed JSON values.
+/// Coverage of discovered parts and parsed source constructs.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Coverage {
-    /// Discovered input parts, including a deferred model directory.
+    /// Discovered input parts and missing required parts.
     pub parts: Counts,
     /// Parsed JSON values (root, named members and array items).
     pub json: Counts,
+    /// Parsed TMDL declarations, properties and references.
+    #[serde(skip_serializing_if = "empty_counts")]
+    pub tmdl: Counts,
     /// Parts that could not be scanned for their elements.
     pub unscanned: u64,
     /// No unscanned parts were encountered.
@@ -57,6 +70,10 @@ pub struct Coverage {
     pub ignored_by_rule: IgnoreCounts,
     /// Findings counted but omitted from the detailed list.
     pub suppressed_diagnostics: u64,
+}
+
+fn empty_counts(counts: &Counts) -> bool {
+    counts.total == 0
 }
 
 /// Named and documented reasons to set input aside.
@@ -73,6 +90,8 @@ pub enum Ignore {
     UnusedPayload,
     /// Pane presentation is not a saved query constraint.
     EditorOrPanePresentation,
+    /// The original semantic model keeps its sources and policies.
+    ModelRemainsInPlace,
 }
 
 /// Number of covered items under each ignore rule.
@@ -89,6 +108,9 @@ pub struct IgnoreCounts {
     pub unused_payload: u64,
     /// Editor and filter pane presentation.
     pub editor_or_pane_presentation: u64,
+    /// Source, policy and authoring bodies kept by the original semantic model.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_remains_in_place: u64,
 }
 
 impl IgnoreCounts {
@@ -99,6 +121,7 @@ impl IgnoreCounts {
             Ignore::EditorState => &mut self.editor_state,
             Ignore::UnusedPayload => &mut self.unused_payload,
             Ignore::EditorOrPanePresentation => &mut self.editor_or_pane_presentation,
+            Ignore::ModelRemainsInPlace => &mut self.model_remains_in_place,
         } += count;
     }
 }
@@ -131,12 +154,44 @@ pub struct InventoryCounts {
     pub bookmarks: u64,
     /// Report-local measures read.
     pub measures: u64,
+    /// Model tables read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_tables: u64,
+    /// Model columns read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_columns: u64,
+    /// Model measures read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_measures: u64,
+    /// Model hierarchies read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_hierarchies: u64,
+    /// Model hierarchy levels read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_levels: u64,
+    /// Model relationships read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_relationships: u64,
+    /// Partition headers read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_partitions: u64,
+    /// Model context headers read.
+    #[serde(skip_serializing_if = "zero")]
+    pub model_context: u64,
     /// Objects not read.
     pub not_read: u64,
     /// External model bindings.
     pub external: u64,
     /// Decoded values outside the supported vocabulary, not diagnostic occurrences.
     pub undecided: u64,
+}
+
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde's predicate takes a reference"
+)]
+fn zero(value: &u64) -> bool {
+    *value == 0
 }
 
 /// Diagnostic frequencies by stable code.
@@ -191,6 +246,8 @@ impl Disposition {
 pub struct Report {
     /// Saved filters at report scope.
     pub filters: List<Filter>,
+    #[serde(skip)]
+    pub(crate) filter_blocker: Option<DiagnosticCode>,
     /// Base and override themes.
     pub themes: List<Theme>,
     /// Resource item registrations.
@@ -290,6 +347,8 @@ pub struct Page {
     pub listed: bool,
     /// Saved filters at page scope.
     pub filters: List<Filter>,
+    #[serde(skip)]
+    pub(crate) filter_blocker: Option<DiagnosticCode>,
     /// Explicit page binding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binding: Option<PageBinding>,
@@ -385,6 +444,8 @@ pub struct Visual {
     pub query: Option<Query>,
     /// Saved filters at visual scope.
     pub filters: List<Filter>,
+    #[serde(skip)]
+    pub(crate) filter_blocker: Option<DiagnosticCode>,
     /// Literal non-query content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<Content>,
@@ -438,6 +499,20 @@ pub struct Query {
     /// Whether drilling is explicitly disabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drill_disabled: Option<bool>,
+    /// Whether its model references and applicable saved filters are bound.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub binding: Option<QueryBinding>,
+}
+
+/// Readiness to use the declared fields and constraints, not to execute a query.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryBinding {
+    /// Every required field and applicable filter is bound.
+    pub ready: bool,
+    /// The first unavailable prerequisite, or the code for a missing reference.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused_by: Option<DiagnosticCode>,
 }
 
 /// One query role.
@@ -478,8 +553,8 @@ pub struct Projection {
     pub hidden: Option<bool>,
 }
 
-/// A simple model field reference. This reader does not resolve it against TMDL.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// A simple field reference and its resolved identity, when available.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Field {
     /// Column, measure or hierarchy.
@@ -494,6 +569,56 @@ pub struct Field {
     /// Explicit semantic query aggregate function identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aggregate: Option<u64>,
+    /// Declaration selected by table, symbol kind, and authored name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub binding: Option<BoundField>,
+    #[serde(skip)]
+    pub(crate) at: At,
+}
+
+impl PartialEq for Field {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            &self.kind,
+            &self.entity,
+            &self.name,
+            &self.level,
+            self.aggregate,
+        ) == (
+            &other.kind,
+            &other.entity,
+            &other.name,
+            &other.level,
+            other.aggregate,
+        )
+    }
+}
+
+impl Eq for Field {}
+
+/// Canonical identity of a resolved field.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoundField {
+    /// The catalog that declares the field.
+    pub scope: FieldScope,
+    /// Declared table or extension entity spelling.
+    pub entity: Text,
+    /// Declared column, measure, or hierarchy spelling.
+    pub name: Text,
+    /// Declared hierarchy level spelling, if selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<Text>,
+}
+
+/// The namespace of a resolved field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FieldScope {
+    /// A local semantic model declaration.
+    Model,
+    /// A report-extension measure, not a semantic model measure.
+    Report,
 }
 
 /// Category of model field.

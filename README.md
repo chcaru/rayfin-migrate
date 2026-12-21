@@ -54,7 +54,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
-| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports offline; no model reader or migration yet. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
+| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL semantic models offline; no migration yet. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
 | Access databases | In progress: `rayfin-migrate access inventory` counts the parts of a database saved as a template (`.accdt`); nothing is migrated yet. The plan, with what was measured for it: [docs/sources/access.md](docs/sources/access.md) |
 
 The states are proposed, planned, in progress and supported

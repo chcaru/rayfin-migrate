@@ -43,6 +43,8 @@ fn field_in(
                 name: d.text(body, property)?,
                 level: None,
                 aggregate: None,
+                binding: None,
+                at: node.at,
             });
         }
     }
@@ -59,6 +61,8 @@ fn field_in(
             name: d.text(hierarchy, "Hierarchy")?,
             level: Some(d.text(body, "Level")?),
             aggregate: None,
+            binding: None,
+            at: node.at,
         });
     }
     if let Some(body) = d.get(node, "Aggregation")?
@@ -77,6 +81,7 @@ fn field_in(
             return Err(body.fail(Reason::Unsupported).at_path(FIELD));
         }
         inner.aggregate = Some(function);
+        inner.at = node.at;
         return Ok(inner);
     }
     Err(node.fail(Reason::Unsupported).at_path(FIELD))
@@ -200,16 +205,21 @@ pub(crate) fn query(d: &mut Decoder<'_>, node: &Json) -> Parsed<Query> {
         sort,
         default_sort,
         drill_disabled: d.opt_bool(node, "isDrillDisabled")?,
+        binding: None,
     })
 }
 
-pub(crate) fn filters(d: &mut Decoder<'_>, scope: &Json) -> Parsed<List<Filter>> {
+pub(crate) fn filters(
+    d: &mut Decoder<'_>,
+    scope: &Json,
+) -> Parsed<(List<Filter>, Option<rfm_ir::DiagnosticCode>)> {
     const PATH: &str = "/filterConfig";
     let Some(config) = d.get(scope, "filterConfig")? else {
-        return Ok(List::default());
+        return Ok((List::default(), None));
     };
-    let (filters, _) = d.data(|d| d.retaining_child(config, PATH, |d| filter_config(d, config)))?;
-    Ok(filters.unwrap_or_default())
+    let (filters, blocked) =
+        d.data(|d| d.retaining_child(config, PATH, |d| filter_config(d, config)))?;
+    Ok((filters.unwrap_or_default(), blocked.map(Reason::code)))
 }
 
 fn filter_config(d: &mut Decoder<'_>, config: &Json) -> Parsed<List<Filter>> {

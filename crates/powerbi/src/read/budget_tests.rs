@@ -10,7 +10,7 @@
 
 use std::{fmt, fs, path::Path};
 
-use rfm_testkit::powerbi::FIXTURES;
+use rfm_testkit::powerbi::{FIXTURES, MODEL_FIXTURES};
 use serde::ser::{Impossible, SerializeMap, SerializeSeq, SerializeStruct, SerializeTuple};
 use serde::{Serialize, Serializer};
 
@@ -237,7 +237,19 @@ impl Serializer for Walk {
         // Serde writes flattened structs as maps; diagnostic counts are an inline array.
         if matches!(
             self.path.as_str(),
-            "$.report.themes[]"
+            "$.model"
+                | "$.model.database"
+                | "$.model.definition"
+                | "$.model.definition.tableOrder[]"
+                | "$.model.tables[]"
+                | "$.model.tables[].columns[]"
+                | "$.model.tables[].measures[]"
+                | "$.model.tables[].hierarchies[]"
+                | "$.model.tables[].hierarchies[].levels[]"
+                | "$.model.tables[].partitions[]"
+                | "$.model.relationships[]"
+                | "$.model.context[]"
+                | "$.report.themes[]"
                 | "$.report.resources[]"
                 | "$.pages[]"
                 | "$.pages[].visuals[]"
@@ -347,7 +359,7 @@ fn read(root: &Path, limits: Limits) -> Result<(Inventory, (u64, u64)), Error> {
 
 #[test]
 fn every_written_value_was_charged_and_the_budget_is_exact() {
-    for &(id, build) in FIXTURES {
+    for &(id, build) in FIXTURES.iter().chain(MODEL_FIXTURES) {
         let fixture = build();
         let root = fixture.root();
         let (out, (kept, steps)) = read(root, Limits::default()).unwrap();
@@ -413,11 +425,15 @@ fn output_fields_use_only_audited_types() {
         ContentKey ModelBinding Project Limit InventoryCounts DiagnosticCounts Coverage IgnoreCounts \
         Ignore ExcludedPart Disposition Report Page LimitRefusal Theme Resource Formatting \
         Filter PageBinding Interaction Visual BindingParameter Field Rectangle Query Content SyncGroup \
+        QueryBinding BoundField FieldScope \
         Action Role Sort Projection FieldKind Inclusion Scalar UndecidedValue AssetRef ActionKind \
         Raster RasterMediaType Bookmark BookmarkOptions BookmarkOrder Measure \
-        FieldParameterReportSettings SlowDataSourceSettings";
+        FieldParameterReportSettings SlowDataSourceSettings ModelCatalog ModelDatabase \
+        ModelDefinition ModelTableRef ModelTable ModelColumn ModelMeasure ModelHierarchy ModelLevel \
+        ModelColumnRef ModelRelationship ModelPartition ModelContext ModelContextKind";
     for (source, only) in [
         (include_str!("../inventory.rs"), &[][..]),
+        (include_str!("../inventory/model.rs"), &[][..]),
         (
             include_str!("../project.rs"),
             &["ModelBinding", "Project", "ContentKey"][..],
@@ -443,6 +459,17 @@ fn output_fields_use_only_audited_types() {
                 }
             } else if line == "}" {
                 owner = "";
+            } else if matches!(
+                (owner, line),
+                (
+                    "Page" | "Report" | "Visual",
+                    "pub(crate) filter_blocker: Option<DiagnosticCode>,"
+                ) | ("Field", "pub(crate) at: At,")
+            ) {
+                assert_eq!(
+                    source.lines().nth(index - 1).unwrap().trim(),
+                    "#[serde(skip)]"
+                );
             } else if !owner.is_empty()
                 && !line.is_empty()
                 && !line.starts_with("//")

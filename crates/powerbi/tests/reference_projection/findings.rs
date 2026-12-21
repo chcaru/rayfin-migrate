@@ -1,4 +1,4 @@
-use rfm_ir::{DiagnosticCode, Severity};
+use rfm_ir::{DiagnosticCode, Severity, SourceLocation};
 use rfm_powerbi::inventory::Inventory;
 use serde_json::{Value, json};
 
@@ -7,6 +7,7 @@ use super::part;
 pub(super) struct Finding<'a> {
     pub(super) part: &'a str,
     pub(super) pointer: &'a str,
+    pub(super) position: &'a SourceLocation,
     code: &'a DiagnosticCode,
     severity: Severity,
 }
@@ -49,6 +50,7 @@ pub(super) fn findings(out: &Inventory) -> Vec<Finding<'_>> {
             Finding {
                 part: part(location),
                 pointer: &location.path,
+                position: location,
                 code: &d.code,
                 severity: d.severity,
             }

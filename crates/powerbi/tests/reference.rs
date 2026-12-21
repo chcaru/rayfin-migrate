@@ -12,9 +12,9 @@ mod reference_projection;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use reference_projection::project;
+use reference_projection::{FORMAT, MODEL_KINDS, project};
 use rfm_powerbi::{Entry, codes, open_inventory};
-use rfm_testkit::powerbi::{FIXTURES, leaf_refusals};
+use rfm_testkit::powerbi::{FIXTURES, MODEL_FIXTURES, leaf_refusals};
 use serde_json::{Number, Value, json};
 
 type Key<'a> = (&'a str, usize);
@@ -143,6 +143,10 @@ fn compare_objects(differences: &mut Vec<String>, label: &str, expected: &Value,
 
 fn expected_inventory(bytes: &[u8]) -> Value {
     let mut expected: Value = serde_json::from_slice(bytes).unwrap();
+    assert_eq!(expected["format"], FORMAT, "independent inventory format");
+    let mut model_directory = None;
+    let mut read_levels = 0;
+    let mut refused_levels = 0;
     for object in expected["objects"].as_array_mut().unwrap() {
         match object["kind"].as_str().unwrap() {
             "report" => {
@@ -151,8 +155,21 @@ fn expected_inventory(bytes: &[u8]) -> Value {
                 pages.remove("landing");
             }
             "modelBinding" | "bookmarkGroup" | "measure" => {
-                for key in ["location", "read", "refusedBy", "codes", "scanned"] {
+                for key in ["location", "read", "refusedBy", "codes"] {
                     object.as_object_mut().unwrap().remove(key);
+                }
+            }
+            "model" => {
+                model_directory = Some(object["location"].as_str().unwrap().to_owned());
+            }
+            "hierarchy" => {
+                // A reference level without a resolved column was not read.
+                for level in object["levels"].as_array().unwrap() {
+                    if level["column"].is_string() {
+                        read_levels += 1;
+                    } else {
+                        refused_levels += 1;
+                    }
                 }
             }
             "resource" => {
@@ -165,8 +182,29 @@ fn expected_inventory(bytes: &[u8]) -> Value {
             _ => {}
         }
     }
+    let mut model_parts = BTreeMap::<String, Value>::new();
+    let in_model = |path: &str| {
+        model_directory.as_deref().is_some_and(|model| {
+            path.strip_prefix(model)
+                .is_some_and(|suffix| suffix.starts_with('/'))
+        })
+    };
     let diagnostics = expected["diagnostics"].as_array_mut().unwrap();
     for d in &mut *diagnostics {
+        let part = d["part"].as_str().unwrap();
+        if part.ends_with(".tmdl") {
+            // TMDL uses declaration paths, not JSON instance indices. Preserve
+            // the independent pointer, including keywords such as `cultureInfo`
+            // and any declaration names.
+            if in_model(part) && d["code"] == "PBI0001" {
+                // The reference represents a missing file only as a finding.
+                model_parts.insert(
+                    part.to_owned(),
+                    json!({"disposition":"unavailable","rule":null}),
+                );
+            }
+            continue;
+        }
         let pointer = d["pointer"].as_str().unwrap();
         // The reference records instance pointers. The reader uses schema paths: it
         // identifies unknown members by their containing object and arrays by their role.
@@ -198,16 +236,27 @@ fn expected_inventory(bytes: &[u8]) -> Value {
     });
     let ignored = ignored_by_rule.as_object_mut().unwrap();
     for part in parts.as_array().unwrap() {
-        parsed_roots += u64::from(!part["units"].is_null());
+        let path = part["path"].as_str().unwrap();
+        let tmdl = path.ends_with(".tmdl");
+        // The Power BI reader counts a JSON root; TMDL has no root value unit.
+        parsed_roots += u64::from(!tmdl && !part["units"].is_null());
+        if in_model(path) && (tmdl || part["rule"] == "editorState") {
+            model_parts.insert(
+                path.to_owned(),
+                json!({"disposition":part["disposition"],"rule":part["rule"]}),
+            );
+        }
         if let Some(rule) = part["rule"].as_str() {
-            let count = ignored.get_mut(rule).unwrap();
+            let count = ignored.entry(rule).or_insert(json!(0));
             *count = json!(count.as_u64().unwrap() + 1);
         }
         for member in part["ignored"].as_array().unwrap() {
-            let count = ignored.get_mut(member["rule"].as_str().unwrap()).unwrap();
+            let rule = member["rule"].as_str().unwrap();
+            let count = ignored.entry(rule).or_insert(json!(0));
             *count = json!(count.as_u64().unwrap() + member["units"].as_u64().unwrap());
         }
     }
+    expected["modelParts"] = json!(model_parts);
     let summary = &mut expected["summary"];
     summary["parts"] = json!({"ignored":summary["parts"]["ignored"]});
     summary["ignoredByRule"] = ignored_by_rule;
@@ -217,23 +266,54 @@ fn expected_inventory(bytes: &[u8]) -> Value {
     }
     let summary = summary.as_object_mut().unwrap();
     let kinds = summary.remove("counts").unwrap();
-    let not_read: u64 = kinds
+    let model_counts: serde_json::Map<_, _> = MODEL_KINDS
+        .iter()
+        .map(|&kind| (kind.to_owned(), kinds[kind].clone()))
+        .collect();
+    summary.insert("modelCounts".to_owned(), json!(model_counts));
+    let not_read = kinds
         .as_object()
         .unwrap()
         .values()
         .map(|kind| kind["notRead"].as_u64().unwrap())
-        .sum();
+        .sum::<u64>()
+        + refused_levels;
     let external = summary.remove("external").unwrap();
     let undecided = summary.remove("undecided").unwrap();
-    summary.insert(
-        "counts".to_owned(),
-        json!({
-            "pages":kinds["page"]["read"], "visuals":kinds["visual"]["read"],
-            "groups":kinds["group"]["read"], "bookmarks":kinds["bookmark"]["read"],
-            "measures":kinds["measure"]["total"], "notRead":not_read,
-            "external":external, "undecided":undecided
-        }),
-    );
+    let mut counts = json!({
+        "pages":kinds["page"]["read"], "visuals":kinds["visual"]["read"],
+        "groups":kinds["group"]["read"], "bookmarks":kinds["bookmark"]["read"],
+        "measures":kinds["measure"]["total"], "notRead":not_read,
+        "external":external, "undecided":undecided
+    });
+    let read = |kind: &str| kinds[kind]["read"].as_u64().unwrap();
+    let read_context: u64 = [
+        "role",
+        "culture",
+        "perspective",
+        "namedExpression",
+        "dataSource",
+    ]
+    .into_iter()
+    .map(read)
+    .sum();
+    // InventoryCounts omits zero model counters and combines the five context
+    // kinds. The reference represents resolved hierarchy levels inside their owners.
+    for (key, value) in [
+        ("modelTables", read("table")),
+        ("modelColumns", read("column")),
+        ("modelMeasures", read("modelMeasure")),
+        ("modelHierarchies", read("hierarchy")),
+        ("modelLevels", read_levels),
+        ("modelRelationships", read("relationship")),
+        ("modelPartitions", read("partition")),
+        ("modelContext", read_context),
+    ] {
+        if value != 0 {
+            counts[key] = json!(value);
+        }
+    }
+    summary.insert("counts".to_owned(), counts);
     expected
 }
 
@@ -279,15 +359,29 @@ fn every_fixture_matches_the_independent_inventory() {
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
         .collect();
-    let named: BTreeSet<_> = FIXTURES
-        .iter()
+    let builders = FIXTURES.iter().chain(MODEL_FIXTURES);
+    let named: BTreeSet<_> = builders
+        .clone()
         .map(|(id, _)| expectations.join(format!("{id}.json")))
         .collect();
-    assert_eq!(json_files, named, "one expectation per fixture builder");
-
     let mut differences = Vec::new();
-    for &(id, build) in FIXTURES {
+    for path in named.difference(&json_files) {
+        let id = path.file_stem().unwrap().to_str().unwrap();
+        differences.push(format!(
+            "{id}/expected: expected fixture inventory; actual <missing>"
+        ));
+    }
+    for path in json_files.difference(&named) {
+        let id = path.file_stem().unwrap().to_str().unwrap();
+        differences.push(format!(
+            "{id}/expected: expected <missing>; actual fixture inventory"
+        ));
+    }
+    for &(id, build) in builders {
         let path = expectations.join(format!("{id}.json"));
+        if !json_files.contains(&path) {
+            continue;
+        }
         let expected = expected_inventory(&std::fs::read(path).unwrap());
         let result = {
             let fixture = build();

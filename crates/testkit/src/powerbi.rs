@@ -19,6 +19,18 @@ pub const PAGES: &str = "Example.Report/definition/pages";
 pub const BOOKMARKS: &str = "Example.Report/definition/bookmarks";
 /// The registered resource directory in a synthetic tree.
 pub const STATIC: &str = "Example.Report/StaticResources/RegisteredResources";
+/// The model wrapper in a synthetic tree.
+pub const MODEL_WRAPPER: &str = "Example.SemanticModel/definition.pbism";
+/// The database definition in a synthetic tree.
+pub const MODEL_DATABASE: &str = "Example.SemanticModel/definition/database.tmdl";
+/// The model definition in a synthetic tree.
+pub const MODEL_DEFINITION: &str = "Example.SemanticModel/definition/model.tmdl";
+/// The sales table definition in a synthetic tree.
+pub const MODEL_SALES: &str = "Example.SemanticModel/definition/tables/Sales.tmdl";
+/// The model graph fixture's relationship definitions.
+pub const MODEL_RELATIONSHIPS: &str = "Example.SemanticModel/definition/relationships.tmdl";
+/// The second table in the model graph fixture.
+pub const MODEL_DATES: &str = "Example.SemanticModel/definition/tables/Z Dates.tmdl";
 /// Invented connection text with a line break and Unicode for the redaction tests.
 pub const INVENTED_MULTILINE_CONNECTION: &str = "invented\nα🔸";
 /// Invented connection text for the inventory redaction test.
@@ -286,6 +298,184 @@ pub fn put_ordered_pages(tree: &Tree, reverse: bool) {
 
 /// Builds a complete synthetic report project.
 pub type FixtureBuilder = fn() -> Tree;
+
+/// Model fixtures, separate from the report reference fixtures.
+pub const MODEL_FIXTURES: &[(&str, FixtureBuilder)] = &[
+    ("base_card_model", base_card_model),
+    ("model_measures", model_measures),
+    ("bad_tmdl", bad_tmdl),
+    ("model_graph", model_graph),
+    ("model_context", model_context),
+    ("model_calculated", model_calculated),
+];
+
+/// A card backed by one table, column and model measure.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn base_card_model() -> Tree {
+    let tree = base_card();
+    tree.json(
+        MODEL_WRAPPER,
+        &json!({
+            "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/semanticModel/definitionProperties/1.0.0/schema.json",
+            "version": "4.0"
+        }),
+    );
+    tree.bytes(
+        MODEL_DATABASE,
+        b"database 'Example Sales'\n\tcompatibilityLevel: 1600\n",
+    );
+    tree.bytes(
+        MODEL_DEFINITION,
+        b"MoDeL Model\n\tculture: en-US\n\tdefaultMode: ImPoRt\n",
+    );
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: INT64\n\t\tsummarizeBy: None\n\tmeasure Total = SUM(Sales[Quantity])\n",
+    );
+    tree
+}
+
+/// Ordered table references and two model measures, one fenced and quoted.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn model_measures() -> Tree {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_DEFINITION,
+        b"model Model\nref table 'Calendar''s Dates'\nREF TABLE sales\n",
+    );
+    tree.bytes(
+        "Example.SemanticModel/definition/tables/Z Dates.tmdl",
+        b"table 'Calendar''s Dates'\n",
+    );
+    tree.bytes(
+        "Example.SemanticModel/definition/tables/A Regions.tmdl",
+        b"table Regions\n",
+    );
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tmeasure Total = SUM(Sales[Quantity])\n\tmeasure 'A''s Total' = ```\n\t\t\tVAR N = 1 + 2  \n\t\tRETURN N\n\n\t\t```\n\t\tformatString: \" 0\"\" units \"\n\t\tisHidden\n\t\tdataType: Decimal\n\tcolumn Quantity\n\t\tdataType: int64\n\t\tdataCategory: Quantity\n\t\tsortByColumn: 'Sort''s Rank'\n\t\tisHidden: false\n\t\tformatString: #,##0\n\tcolumn 'Sort''s Rank'\n\t\tdataType: int64\n\t\tisHidden\n",
+    );
+    tree
+}
+
+/// A malformed table beside an independent, readable table.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn bad_tmdl() -> Tree {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tmeasure Total = ```\n\t\t1\n",
+    );
+    tree.bytes(
+        "Example.SemanticModel/definition/tables/Independent.tmdl",
+        b"table Independent\n",
+    );
+    tree
+}
+
+/// Two tables, a hierarchy, and a relationship with qualified column names.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn model_graph() -> Tree {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_DEFINITION,
+        b"model Model\nref table 'Date.Dim'\nref table Sales\n",
+    );
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn 'Date Key'\n\t\tisHidden\n\tcolumn Quantity\n\t\tsortByColumn: 'Date Key'\n\tmeasure Total = SUM(Sales[Quantity])\n",
+    );
+    tree.bytes(
+        MODEL_DATES,
+        b"table 'Date.Dim'\n\tcolumn Key\n\t\tdataType: int64\n\tcolumn Year\n\t\tdataType: int64\n\thierarchy 'Calendar''s View'\n\t\tlevel Year\n\t\t\tcolumn: Year\n\t\tlevel Day\n\t\t\tcolumn: 'date.dim'.key\n",
+    );
+    tree.bytes(
+        MODEL_RELATIONSHIPS,
+        b"relationship SalesDate\n\tfromColumn: Sales.'Date Key'\n\ttoColumn: 'Date.Dim'.Key\n\tfromCardinality: many\n\ttoCardinality: one\n\tisActive: false\n\tcrossFilteringBehavior: BOTHdirections\n",
+    );
+    tree
+}
+
+/// Model context headers and inert source, policy, and authoring bodies.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn model_context() -> Tree {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tmeasure Total = SUM(Sales[Quantity])\n\tpartition LocalRows = m\n\t\tmode: Default\n\t\tsource = \"ExamplePartitionBody\"\n",
+    );
+    for (part, body) in [
+        (
+            "roles/Reader.tmdl",
+            "role Reader\n\tmodelPermission: read\n\tmember 'ExampleRoleMember'\n\ttablePermission Sales = \"ExampleRolePredicate\"\n\ttablePermission Other\n\t\tcolumnPermission Internal = none\n",
+        ),
+        (
+            "cultures/en-US.tmdl",
+            "cultureInfo en-US\n\tlinguisticMetadata = ```\n\t\t{\"example\":\"ExampleCultureBody\"}\n\t\t```\n",
+        ),
+        (
+            "perspectives/Overview.tmdl",
+            "perspective Overview\n\tperspectiveTable ExamplePerspectiveTable\n\t\tperspectiveColumn Quantity\n",
+        ),
+        (
+            "expressions.tmdl",
+            "expression Query = \"ExampleExpressionBody\"\n",
+        ),
+        (
+            "dataSources.tmdl",
+            "dataSource Local = provider\n\tconnectionString: \"ExampleDataSourceBody\"\n",
+        ),
+    ] {
+        tree.bytes(
+            &format!("Example.SemanticModel/definition/{part}"),
+            body.as_bytes(),
+        );
+    }
+    tree
+}
+
+/// A hierarchy and relationship that use calculated columns.
+///
+/// # Panics
+///
+/// Panics if a fixture part cannot be written.
+#[must_use]
+pub fn model_calculated() -> Tree {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity = 1\n\t\tdataType: int64\n\t\tsummarizeBy: None\n\tcolumn 'Date Key' = ```\n\t\tYEAR ( TODAY () )\n\t\t```\n\t\tdataType: int64\n\tmeasure Total = SUM(Sales[Quantity])\n\thierarchy Lines\n\t\tisHidden\n\t\tlevel Quantity\n\t\t\tcolumn: Quantity\n",
+    );
+    tree.bytes(
+        MODEL_DATES,
+        b"table 'Date.Dim'\n\tcolumn Key\n\t\tdataType: int64\n",
+    );
+    tree.bytes(
+        MODEL_RELATIONSHIPS,
+        b"relationship SalesDate\n\tfromColumn: Sales.'Date Key'\n\ttoColumn: 'Date.Dim'.Key\n",
+    );
+    tree
+}
 
 macro_rules! named_fixtures {
     ($($(#[$doc:meta])* fn $name:ident() $body:block)+) => {

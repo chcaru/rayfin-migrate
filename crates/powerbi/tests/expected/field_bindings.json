@@ -1,14 +1,26 @@
 {
   "diagnostics": [
     {
-      "code": "PBI0404",
-      "part": "Example.SemanticModel",
+      "code": "PBI0001",
+      "part": "Example.SemanticModel/definition.pbism",
       "pointer": "",
-      "severity": "warning"
+      "severity": "error"
+    },
+    {
+      "code": "PBI0001",
+      "part": "Example.SemanticModel/definition/database.tmdl",
+      "pointer": "",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0001",
+      "part": "Example.SemanticModel/definition/model.tmdl",
+      "pointer": "",
+      "severity": "error"
     }
   ],
   "fixture": "field_bindings",
-  "format": "pbi-reference-expected/1",
+  "format": "pbi-reference-expected/3",
   "objects": [
     {
       "codes": [],
@@ -33,9 +45,7 @@
       }
     },
     {
-      "codes": [
-        "PBI0404"
-      ],
+      "codes": [],
       "external": false,
       "id": [
         "modelBinding"
@@ -50,7 +60,27 @@
       "path": "Example.SemanticModel",
       "read": true,
       "refusedBy": null,
-      "scanned": false
+      "scanned": true
+    },
+    {
+      "codes": [
+        "PBI0001"
+      ],
+      "culture": null,
+      "database": null,
+      "defaultMode": null,
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Example.SemanticModel",
+      "name": null,
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": false,
+      "refusedBy": "PBI0001"
     },
     {
       "binding": null,
@@ -106,6 +136,10 @@
         "page",
         "home"
       ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0001"
+      },
       "read": true,
       "rect": {
         "height": 180,
@@ -146,6 +180,10 @@
         "page",
         "home"
       ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0001"
+      },
       "read": true,
       "rect": {
         "height": 180,
@@ -186,6 +224,10 @@
         "page",
         "home"
       ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0001"
+      },
       "read": true,
       "rect": {
         "height": 180,
@@ -262,6 +304,10 @@
         "page",
         "home"
       ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0001"
+      },
       "read": true,
       "rect": {
         "height": 180,
@@ -312,6 +358,10 @@
         "page",
         "home"
       ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0001"
+      },
       "read": true,
       "rect": {
         "height": 180,
@@ -418,6 +468,21 @@
         "read": 0,
         "total": 0
       },
+      "column": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "filter": {
         "notRead": 0,
         "read": 0,
@@ -428,20 +493,55 @@
         "read": 0,
         "total": 0
       },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "measure": {
         "notRead": 0,
         "read": 0,
         "total": 0
+      },
+      "model": {
+        "notRead": 1,
+        "read": 0,
+        "total": 1
       },
       "modelBinding": {
         "notRead": 0,
         "read": 1,
         "total": 1
       },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
       "page": {
         "notRead": 0,
         "read": 1,
         "total": 1
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
       },
       "report": {
         "notRead": 0,
@@ -449,6 +549,16 @@
         "total": 1
       },
       "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
         "notRead": 0,
         "read": 0,
         "total": 0
@@ -461,7 +571,7 @@
     },
     "diagnostics": {
       "byCode": {
-        "PBI0404": 1
+        "PBI0001": 3
       }
     },
     "external": 0,
@@ -475,6 +585,13 @@
       "ignored": 0,
       "read": 10,
       "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 0,
+      "generic": 0,
+      "ignored": 0,
+      "total": 0,
       "unhandled": 0
     },
     "undecided": 0

@@ -8,6 +8,22 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Power BI semantic models (TMDL)
+
+**No Tableau result changes.** This work only affects the Power BI inventory.
+
+- **Local models:** `rayfin-migrate power-bi inventory` reads the TMDL model linked by the report.
+  The inventory includes tables, columns, measures, hierarchy visibility and levels,
+  relationships, partition modes and model context headers, including cultures. Measure and
+  calculated-column DAX stay as text. External models stay unavailable.
+- **Field bindings:** Decoded visual fields, sorts and saved filters are checked against declared
+  model and report-local fields. A field that cannot bind blocks its dependent query without
+  discarding report layout. The reader does not run queries or generate an app.
+- **Evidence:** `--summary` includes counts of model objects without names or expressions.
+  The full inventory locates refusals, such as malformed TMDL and unresolved model references.
+
+See [what the model reader keeps](docs/sources/power-bi.md#semantic-models-tmdl).
+
 ## 2026-12-21: Tableau refusal wording and documented limits
 
 **Wording only.** A `REGEXP_` function on a data source that Tableau does not read from a

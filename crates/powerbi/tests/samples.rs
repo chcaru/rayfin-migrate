@@ -4,11 +4,20 @@
     clippy::expect_used,
     reason = "a corpus setup error fails the test with no sample paths or content"
 )]
+#![allow(
+    clippy::disallowed_types,
+    reason = "the test aggregates model counts outside the reader budget"
+)]
 
-use std::{fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
-use rfm_ir::{DiagnosticCode, coverage::Counts};
-use rfm_powerbi::{Entry, codes, open_inventory};
+use rfm_ir::{DiagnosticCode, SourceLocation, coverage::Counts};
+use rfm_powerbi::inventory::{Disposition, Inventory, ModelContextKind};
+use rfm_powerbi::{Entry, ModelBinding, codes, open_inventory};
 use rfm_testkit::samples;
 
 const REFUSALS: &[DiagnosticCode] = &[
@@ -37,6 +46,23 @@ const EXPECTED: &[(&str, SampleCounts)] = &[
     ("ripbi", (9, 9, (19, 15), 362, (0, 19), 0, 0)),
 ];
 
+// Models (read, not read, external) and read objects (tables, columns, measures,
+// relationships, partitions, roles, cultures).
+type ModelCounts = ((usize, usize, u64), [u64; 7]);
+type RefusalPins = &'static [(&'static str, usize)];
+const EXPECTED_MODELS: &[(&str, ModelCounts, RefusalPins)] = &[
+    ("agentic-mcp", ((2, 0, 1), [11, 43, 5, 7, 11, 0, 2]), &[]),
+    ("deneb", ((15, 0, 0), [62, 621, 151, 33, 62, 0, 9]), &[]),
+    ("fabric-cli-gha", ((1, 0, 0), [6, 38, 5, 3, 6, 0, 1]), &[]),
+    ("oeai", ((1, 0, 0), [17, 280, 16, 19, 17, 0, 1]), &[]),
+    ("pbinextstep", ((1, 0, 0), [11, 97, 29, 5, 9, 2, 2]), &[]),
+    (
+        "ripbi",
+        ((9, 0, 0), [93, 650, 170, 74, 93, 2, 9]),
+        &[("PBI0103", 1)],
+    ),
+];
+
 #[derive(Default)]
 struct Totals {
     opened: usize,
@@ -48,6 +74,96 @@ struct Totals {
     bookmarks_not_read: u64,
     refused: usize,
     by_version: usize,
+    models: Models,
+}
+
+#[derive(Default)]
+struct Models {
+    read: usize,
+    not_read: usize,
+    external: u64,
+    objects: [u64; 7],
+    refused_by: BTreeMap<DiagnosticCode, usize>,
+}
+
+type Refusals<'a> = BTreeSet<(&'a SourceLocation, &'a DiagnosticCode)>;
+
+fn note_refusal<'a>(refusals: &mut Refusals<'a>, status: &'a Disposition) {
+    if let Some(code) = &status.refused_by {
+        refusals.insert((&status.position, code));
+    }
+}
+
+fn inspect_model(inventory: &Inventory, totals: &mut Models) {
+    let ModelBinding::Local { path, .. } = &inventory.source.model else {
+        totals.external += inventory.counts.external;
+        return;
+    };
+    // Count each refused model part or declaration once at its source position.
+    let mut refusals = Refusals::new();
+    for part in &inventory.excluded_parts[..] {
+        if let Some(code) = &part.refused_by
+            && part.position.document.as_ref().is_some_and(|doc| {
+                doc.as_str()
+                    .strip_prefix(path.as_str())
+                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('/'))
+            })
+        {
+            refusals.insert((&part.position, code));
+        }
+    }
+    if let Some(model) = &inventory.model {
+        totals.read += usize::from(model.status.read);
+        totals.not_read += usize::from(!model.status.read);
+        if let Some(definition) = &model.definition {
+            for entry in &definition.table_order[..] {
+                note_refusal(&mut refusals, &entry.status);
+            }
+        }
+        for table in &model.tables[..] {
+            note_refusal(&mut refusals, &table.status);
+            for column in &table.columns[..] {
+                note_refusal(&mut refusals, &column.status);
+            }
+            for measure in &table.measures[..] {
+                note_refusal(&mut refusals, &measure.status);
+            }
+            for hierarchy in &table.hierarchies[..] {
+                note_refusal(&mut refusals, &hierarchy.status);
+                for level in &hierarchy.levels[..] {
+                    note_refusal(&mut refusals, &level.status);
+                }
+            }
+            for partition in &table.partitions[..] {
+                note_refusal(&mut refusals, &partition.status);
+            }
+        }
+        for relationship in &model.relationships[..] {
+            note_refusal(&mut refusals, &relationship.status);
+        }
+        for context in &model.context[..] {
+            note_refusal(&mut refusals, &context.status);
+            totals.objects[5] +=
+                u64::from(context.status.read && context.kind == ModelContextKind::Role);
+            totals.objects[6] +=
+                u64::from(context.status.read && context.kind == ModelContextKind::Culture);
+        }
+    } else {
+        totals.not_read += 1;
+    }
+    let counts = &inventory.counts;
+    for (total, count) in totals.objects.iter_mut().zip([
+        counts.model_tables,
+        counts.model_columns,
+        counts.model_measures,
+        counts.model_relationships,
+        counts.model_partitions,
+    ]) {
+        *total += count;
+    }
+    for (_, code) in refusals {
+        *totals.refused_by.entry(code.clone()).or_default() += 1;
+    }
 }
 
 fn check_counts(kind: &str, counts: Counts) {
@@ -59,6 +175,32 @@ fn check_counts(kind: &str, counts: Counts) {
         typed + counts.generic + counts.ignored + counts.unhandled,
         "{kind}: {counts:?}"
     );
+}
+
+fn check_model_counts(id: &str, totals: &Models) {
+    let (expected_counts, expected_refusals) = EXPECTED_MODELS
+        .iter()
+        .find_map(|&(name, counts, refusals)| (id == name).then_some((counts, refusals)))
+        .expect("a sample has no pinned model counts");
+    let counts = (
+        (totals.read, totals.not_read, totals.external),
+        totals.objects,
+    );
+    let refusals = totals
+        .refused_by
+        .iter()
+        .map(|(code, count)| (code.as_str(), *count))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        counts, expected_counts,
+        "{id}: models (read, not read, external); read tables, columns, measures, relationships, partitions, roles and cultures"
+    );
+    assert_eq!(
+        refusals.as_slice(),
+        expected_refusals,
+        "{id}: model refusals by code"
+    );
+    eprintln!("Power BI sample models {id}: {counts:?}; refusals {refusals:?}");
 }
 
 fn inspect_projects(dir: &Path, totals: &mut Totals) {
@@ -80,6 +222,8 @@ fn inspect_projects(dir: &Path, totals: &mut Totals) {
                 Ok(inventory) => {
                     check_counts("parts", inventory.coverage.parts);
                     check_counts("JSON", inventory.coverage.json);
+                    check_counts("TMDL", inventory.coverage.tmdl);
+                    inspect_model(&inventory, &mut totals.models);
                     totals.opened += 1;
                     totals.reports_read += usize::from(inventory.report_status.read);
                     totals.pages_read += inventory.counts.pages;
@@ -114,6 +258,7 @@ fn every_public_project_opens_or_has_a_named_refusal() {
             .expect("a sample has no pinned inventory counts");
         let mut sample = Totals::default();
         inspect_projects(dir, &mut sample);
+        check_model_counts(id, &sample.models);
         assert_eq!(
             (
                 sample.opened,

@@ -1,5 +1,5 @@
-//! Offline reader for Power BI projects. Open a selected local report and its model
-//! pointer; no service, executable, or schema lookup is needed.
+//! Offline reader for Power BI projects. Inspect a selected report and its local
+//! TMDL model without a service, executable, or schema lookup.
 
 #![deny(clippy::disallowed_types, clippy::disallowed_methods)]
 
@@ -8,11 +8,13 @@ mod decode;
 mod error;
 mod json;
 mod limits;
+mod model;
 mod order;
 mod project;
 mod query;
 mod read;
 mod report_json;
+mod tmdl;
 mod visual;
 
 pub mod codes;

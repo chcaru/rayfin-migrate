@@ -1,7 +1,7 @@
 # Power BI reports as a source
 
-**Status: in progress.** The offline reader inventories enhanced PBIR report definitions.
-The semantic model reader and migration are not built.
+**Status: in progress.** The offline reader inventories enhanced PBIR report definitions and
+local TMDL semantic models. It does not generate apps.
 See the [current reader](#current-offline-reader); the rest of this page describes the proposal.
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
@@ -39,15 +39,16 @@ Recoverable refusals keep their codes and positions in the full inventory and do
 The full inventory is as sensitive as the report, and its JSON shape can change while the source is in progress.
 Use `--summary` for shareable object counts (`counts`), coverage totals (`coverage`) and counts by diagnostic code (`diagnostics.byCode`).
 The summary counts unread objects, external model bindings and undecided values without including names, paths or report text.
-`counts.notRead` counts refused objects, including refused filters. A read model pointer does not
-add to it: an external model is counted in `counts.external` and an unscanned local model in coverage.
+`counts.notRead` counts refused inventory objects, including refused filters and model objects.
+`counts.external` counts model bindings without a local definition. Excluded model parts are also
+recorded in coverage.
 `counts.undecided` counts values marked undecided, not diagnostic occurrences.
 
 [`rfm-powerbi`](../../crates/powerbi) takes a local project root and either its only `.pbip`
 shortcut, an explicit shortcut, or an explicit `definition.pbir`. It opens only the selected
-report and identifies its local `byPath` model folder without scanning it. A `byConnection`
+report and inspects the local TMDL model named by its `byPath` binding. A `byConnection`
 pointer leaves the model unavailable; its connection string is not decoded, retained, or
-included in the content key. No model fields are resolved and no queries or actions are run.
+included in the content key. No queries or actions are run.
 
 The reader accepts only the revisions below from the
 [public Power BI schema catalog](https://github.com/microsoft/json-schemas/tree/9466033818aa238128c918ea1082d5421a2d92d8/fabric/item/report/definition).
@@ -59,6 +60,7 @@ does not contain.
 |---|---|
 | `.pbip` | `pbipProperties` 1.0.0; payload `1.0` |
 | `definition.pbir` | `definitionProperties` 2.0.0; payload `4.0` |
+| `definition.pbism` | [semantic model `definitionProperties` 1.0.0]; payload `4.x` or `5.x` in `major.minor` form |
 | `definition/version.json` | `versionMetadata` 1.0.0; payload `2.0.0` |
 | Report | `report` 3.3.0, 3.0.0 |
 | Page index | `pagesMetadata` 1.1.0, 1.0.0 |
@@ -123,6 +125,9 @@ field binding, or model binding. Elsewhere its subtree is unhandled without refu
 [available built-in visuals]: https://learn.microsoft.com/en-us/javascript/api/overview/powerbi/create-add-visual#available-out-of-the-box-visual-types
 [PBIR folder and metadata]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-report
 [semantic model folder]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-dataset
+[semantic model `definitionProperties` 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/semanticModel/definitionProperties/1.0.0/schema.json
+[Fabric semantic model definition]: https://learn.microsoft.com/en-us/rest/api/fabric/articles/item-management/definitions/semantic-model-definition
+[TMDL syntax and folder structure]: https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview
 
 ### What the inventory retains
 
@@ -212,12 +217,67 @@ These settings are the `ExplorationSettings`,
 | `useScaledTooltips` | Non-blocking: host tooltip scaling with canvas zoom |
 | `useStylableVisualContainerHeader` | Non-blocking: host visual toolbar style |
 
-A refused resource item stays listed with its code and position. It does not refuse
-the report or other resources. A visual that depends on an unusable raster still
-refuses its own reference.
+A refused resource item stays listed with its code and position. This includes a resource
+path over the path bounds. It does not refuse the report or other resources. A visual
+that depends on an unusable raster still refuses its own reference.
 
-Bounds on file reads, JSON depth and tokens, paths, retention and work are configurable in `rfm_powerbi::Limits`.
-Directory traversal assumes the input is not changed during the read and rejects symbolic links and junctions in selected paths.
+### Semantic models (TMDL)
+
+The local model needs `definition.pbism`, `definition/database.tmdl` and
+`definition/model.tmdl`. A missing required file gets `PBI0001` at its path.
+The [semantic model folder] documents TMDL support from payload version 4.0, and the
+[Fabric semantic model definition] gives a version 5.0 example. The reader keeps the JSON
+schema pinned separately and requires the TMDL layout. TMSL (`model.bim`) is not read.
+The reader uses the published [TMDL syntax and folder structure]; it does not connect to a
+model or load its data.
+
+| Model part | What the inventory retains |
+|---|---|
+| Database and model | Declared names, compatibility level, culture, default storage mode and authored `ref table` order. |
+| Tables and columns | Declared identities and visibility; column type, data category, default aggregation, sort column and static format string. A hidden column can still bind. Calculated-column DAX is retained as opaque text. |
+| Measures | Declared identity, type, visibility and static format string. DAX is retained as opaque text, separately from report-local measures. |
+| Hierarchies and relationships | Hierarchy identity, visibility and ordered levels with their column references; relationship identity, endpoints, cardinalities, active flag and cross-filter direction. Column references are checked in their declared scope. |
+| Partitions and model context | Partition identity and mode; role, culture (`cultureInfo`), perspective, named expression and data source headers. Role table filter declarations are counted, not evaluated. |
+
+Omitted values stay absent. Partition sources, expression and data source bodies, role members
+and rule bodies, culture translations and perspective membership are ignored as
+`modelRemainsInPlace`. The reader does not recreate sources or security policies or establish
+effective permissions. Descriptions, display folders and lineage tags count as
+`authoringMetadata`; the model cache, diagram layout and editor scripts count as `editorState`.
+
+TMDL coverage counts parsed declarations, properties and references separately from parts and
+JSON values. Unknown declarations or properties get `PBI0101`; known unsupported constructs
+get `PBI0103`. Unsupported definition files are listed as unscanned. Malformed TMDL gets
+`PBI0302` at its line and column and refuses the part without supplying a partial declaration.
+An unresolved `ref table` gets `PBI0401` if all table identities could be read, or `PBI0405`
+naming the refused table files if any identity could not be read. Neither case guesses an
+identity from a file name. Both refuse the model part and block dependent report queries.
+
+The reader checks visual projections, sorts and saved filter fields against declared model and
+report-local field identities. Binding status belongs to the decoded query, not the visual,
+but a visual filter refused during decoding still refuses the visual.
+The first blocker wins: the report's filter-list refusal, then its report refusal, then its
+filters in saved order; the page's filter-list refusal and filters; the visual's filter-list
+refusal and filters; the model's availability; projections in ordinal role order and saved
+order within a role; then sort fields in saved order. An external binding, a refused catalog
+or a missing catalog can block the query at the model step. An individual filter blocks only
+if it is refused or its saved condition cannot bind; an empty filter slot can report a bad
+reference without blocking the query. A missing or ambiguous field target gets `PBI0401`.
+A field that depends on a refused model, table, column, measure, hierarchy or level takes
+that refusal code without a new diagnostic. This also applies to an unknown table name
+when a refused table's identity is unavailable. A bound field is not evidence that a
+query executes or returns the same results as Power BI.
+
+### Paths and determinism
+
+Bounds on file reads, syntax, paths, retention and work are configurable in `rfm_powerbi::Limits`.
+The reader rejects symbolic links and junctions in selected paths. On Unix it compares the
+opened handle's device and inode with the checked path's metadata before and after the open.
+On Windows it checks the final component through a handle opened without following reparse
+points. It refuses links and reads ordinary files from that same handle. It reopens non-link
+reparse files normally so the filesystem filter supplies the contents. That reopen and
+directory traversal on both platforms assume the input is not changed during the read.
+On other platforms the reader refuses to open files rather than assume a handle check.
 Part names and the `.pbip` suffix must match exactly.
 Sibling names whose lowercase spellings match, including both forms of Greek sigma, are
 both excluded. The selection is refused only if it would use an excluded entry.
@@ -225,12 +285,15 @@ This check folds case only. It does not apply Unicode normalization.
 An unselected entry with a nonportable or undecodable name is excluded at a diagnostic path marked with `?` and percent escapes.
 A nonportable name that would select a part refuses its listing.
 Diagnostic spans count bytes from the start of the file, including any UTF-8 byte order mark, which does not occupy a column.
-The content key hashes the sorted project-relative paths and bytes of read report parts; it
-excludes the shortcut, deferred model and skipped payloads.
+The content key hashes the sorted project-relative paths and recorded bytes of report and
+local model parts. It excludes the shortcut and skipped payloads. An external model contributes
+a marker, not connection details.
 
 Saved page order comes first; remaining pages sort by display name and internal name.
 Visuals precede their children, and siblings sort by `z` and internal name, independently
-of tab order. Report-local measures sort by entity and name. Inventory JSON, including
+of tab order. Report-local measures sort by entity and name. Tables follow authored references,
+then unlisted tables in ordinal name order; columns and measures sort by name within a table.
+Hierarchy levels keep their declaration order. Inventory JSON, including
 diagnostics and the content key, is independent of the host root and directory enumeration
 order for the same portable relative paths and file bytes.
 
@@ -249,39 +312,47 @@ order for the same portable relative paths and file bytes.
 | `PBI0104` | Error | Duplicate identity in a scope |
 | `PBI0201` | Error | Required field missing, wrong shape, duplicate JSON member, or a read number outside its supported range |
 | `PBI0301` | Error | Malformed JSON or invalid text encoding |
+| `PBI0302` | Error | Malformed TMDL or invalid TMDL text encoding |
 | `PBI0401` | Error | No unique local target for a reference |
 | `PBI0402` | Warning | No local model binding |
 | `PBI0403` | Error | Visual group cycle |
-| `PBI0404` | Warning | Local semantic model was not scanned |
+| `PBI0404` | Warning | Reserved for a present local model left unscanned; not emitted by this reader |
+| `PBI0405` | Error | Table reference cannot be checked because one or more table files were refused before their identities were read |
 
 ### Reader limits
 
-Bounds were measured on 2026-12-20 across the 38 projects of the six samples in
-[`corpus/power-bi/manifest.toml`](../../corpus/power-bi/manifest.toml).
-The reader's allocation, work and diagnostic maxima include all shortcut reads, including
-attempts that stopped at a refusal.
+Bounds were measured on 2026-12-21 on report definitions and their local models, across 38
+shortcuts in the six [`corpus samples`](../../corpus/power-bi/manifest.toml), including attempts
+that stopped at a refusal. The reader parsed 320 TMDL parts without a syntax refusal, including
+parts containing calculated columns and culture declarations.
 The observed maxima are measurements of those inputs, not format limits.
 The usual margin is at least 20 times the measured maximum, rounded up to a power of two.
 
 | Bound | Default | Measured maximum | Margin and reason |
 |---|---:|---:|---|
 | Part bytes | 33,554,432 | 1,046,004 | 32.1x for larger embedded literals and registered resources |
-| Total bytes | 67,108,864 | 2,253,334 | 29.8x for more pages and resources |
-| Charged bytes kept | 536,870,912 | 25,303,467 | 21.2x for working and retained allocations, including file buffers |
-| Work steps | 134,217,728 | 4,815,355 | 27.9x for added traversal, parsing and lookups |
-| Directory entries | 16,384 | 547 | 30.0x for more visual folders and parts |
-| Opened parts | 8,192 | 300 | 27.3x for more pages and visuals |
-| Relative path bytes | 4,096 | 160 | 25.6x for longer author-chosen names |
+| Total bytes | 67,108,864 | 2,598,096 | 25.8x for more pages and resources |
+| Charged bytes kept | 1,073,741,824 | 28,483,692 | 37.7x for working and retained allocations, including file buffers |
+| Work steps | 134,217,728 | 5,942,082 | 22.6x for added traversal, parsing and lookups |
+| Directory entries | 16,384 | 607 | 27.0x for more visual folders and parts |
+| Opened parts | 8,192 | 286 | 28.6x for more pages and visuals |
+| Relative path bytes | 4,096 | 129 | 31.8x for longer author-chosen names |
 | Path components | 16 | 7 | 2.3x over the report layout to allow nested resource folders |
-| JSON depth | 128 | 28 | 4.6x for nested expressions; the recursion guard is tested on a 1 MiB stack |
+| JSON depth | 128 | 29 | 4.4x for nested expressions; the recursion guard is tested on a 1 MiB stack |
 | JSON tokens per part | 1,048,576 | 28,222 | 37.2x for larger expressions and formatting objects |
-| Ordinary diagnostic details | 32,768 | 930 | 35.2x for more findings; summary counts and first refusals remain after the cap |
+| TMDL part bytes | 33,554,432 (shared part limit) | 818,014 | 41.0x for larger model definition files |
+| TMDL lines per part | 1,048,576 | 31,304 | 33.5x, including blank lines and lines inside expressions |
+| TMDL depth | 128 | 6 | 21.3x, counting the root syntax row |
+| TMDL tokens per part | 16,384 | 460 | 35.6x for declarations, properties, references, description blocks and attached expressions |
+| TMDL expression bytes | 16,777,216 | 817,952 | 20.5x for larger bodies, before de-indenting or normalizing newlines |
+| Ordinary diagnostic details | 32,768 | 1,412 | 23.2x for more findings; summary counts and first refusals remain after the cap |
 
 The allocation charge covers decoded values and diagnostics as well as file buffers; it is
 separate from the limit on bytes read from files. Library callers can change the limits, but
 cannot raise the JSON depth past the recursion guard.
+Any shared budget may stop a read before a per-part limit is reached.
 The writing test checks that inventory text and lists pass through charged types and that the
-fixtures give identical output at the exact byte and step budgets. One less in either budget
+fixtures give identical output at the exact retained byte and step budgets. One less in either budget
 refuses the read. The field-type allow-list covers values the fixtures do not serialize.
 The dependency-version audit pins `serde_json` and its scalar support libraries in `Cargo.lock`.
 The reader passes only individually charged string and number tokens to that parser.
@@ -312,14 +383,21 @@ The archives total 192 MiB in download size, and the files kept after unpacking
 total 215 MiB.
 
 The test opens every `.pbip` shortcut in the fetched samples. It checks the coverage totals
-for report parts and JSON values, or checks that the reader returns a documented refusal code.
-It also compares the numbers of opened and read reports, read pages and visuals, and refused
-projects per sample.
+for parts, JSON values and TMDL syntax, or checks that the reader returns a documented refusal
+code. It pins the report, page, visual and bookmark counts, plus the counts of model catalogs,
+tables, columns, measures, relationships, partitions, roles and cultures read per sample.
+Model parts and declarations refused are counted by code and source position, not by diagnostic
+occurrence.
 Missing samples are skipped locally; CI sets `RFM_REQUIRE_CORPUS=1` to require them.
 
-With these pins, on 2026-12-20 the reader opened 30 reports out of 38 shortcuts and
+With these pins, on 2026-12-21 the reader opened 30 reports out of 38 shortcuts and
 marked all 30 reports, 78 of 96 pages and 543 visuals read. Eight projects were refused, seven for
 revisions. A read report can still contain recoverable refusals.
+
+On 2026-12-21, the reader opened and read all 29 local model catalogs without a TMDL syntax
+refusal. One report had an external model. The test counts 200 tables, 1,729 columns,
+376 measures, 141 relationships, 198 partitions, four roles and 24 cultures in the opened
+catalogs.
 
 ## Goal
 
@@ -363,10 +441,9 @@ engine's Arrow answers. That is part of the output, not a Power BI source.
 
 - **The report as files.** The PBIR folder: the report, its pages and, per page, its visuals, each
   visual in a file of its own with its type, position, size, field wells, filters and formatting.
-  Microsoft documents the format publicly and publishes JSON schemas for its files; which schema
-  versions to accept is to be established. The front end reads these files into a typed source IR
-  for Power BI, in Power BI's own terms, as `rfm_ir::workbook` holds a Tableau workbook in
-  Tableau's terms.
+  The [offline reader](#current-offline-reader) lists the accepted schema revisions and reads
+  into a typed inventory in Power BI's own terms, as `rfm_ir::workbook` holds a Tableau
+  workbook in Tableau's terms.
 - **The model as TMDL.** Tables, columns, measures with their DAX and format strings,
   relationships, hierarchies. The front end needs the names and types the visuals refer to, the
   format strings, and enough of the model to write each visual's query. It does not need to

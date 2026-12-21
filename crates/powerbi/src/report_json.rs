@@ -90,8 +90,10 @@ pub(crate) fn report(d: &mut Decoder<'_>, node: &Json) -> Parsed<Report> {
         &[],
         &["dataSourceVariables"],
     )?;
+    let (filters, filter_blocker) = query::filters(d, node)?;
     let mut report = Report {
-        filters: query::filters(d, node)?,
+        filters,
+        filter_blocker,
         ..Report::default()
     };
     if let Some(objects) = d.get(node, "objects")? {
@@ -510,7 +512,7 @@ pub(crate) fn page(d: &mut Decoder<'_>, node: &Json, page: &mut Page) -> Parsed<
     }
     page.kind = d.choice(node, "type", &["Drillthrough", "Tooltip"])?;
     page.visibility = d.choice(node, "visibility", &["AlwaysVisible", "HiddenInViewMode"])?;
-    page.filters = query::filters(d, node)?;
+    (page.filters, page.filter_blocker) = query::filters(d, node)?;
     page.binding = d
         .get(node, "pageBinding")?
         .map(|value| d.data(|d| binding(d, value)))
