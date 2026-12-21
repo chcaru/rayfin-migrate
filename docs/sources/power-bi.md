@@ -297,12 +297,26 @@ A bound field is not evidence that a query executes or returns the same results 
 
 Bounds on file reads, syntax, paths, retention and work are configurable in `rfm_powerbi::Limits`.
 A path bound hit while locating local model parts refuses the model with `PBI0003`, not the report.
-The reader rejects symbolic links and junctions in selected paths. On Unix it compares the
-opened handle's device and inode with the checked path's metadata before and after the open.
-On Windows it checks the final component through a handle opened without following reparse
-points. It refuses links and reads ordinary files from that same handle. It reopens non-link
-reparse files normally so the filesystem filter supplies the contents. That reopen and
-directory traversal on both platforms assume the input is not changed during the read.
+On Unix and Windows the reader checks each selected path without following links before opening
+it. On Unix it compares the opened handle's device and inode with the checked path's metadata
+before and after the open. On Windows it checks the final component through a handle opened
+without following reparse points. It refuses links and reads ordinary files from that same
+handle. It reopens non-link reparse files normally so a filesystem filter can supply the contents.
+A failed reopen is refused as unavailable (`PBI0001`), like any failed open.
+
+The choice after the first open is tested on every platform. A Windows test holds a selected
+file open without sharing and checks that a failed open is refused with `PBI0001`. Both opens
+map failures through the same function, so the test covers that mapping, not the reopen itself.
+Reading a real non-link reparse file through the reopen is untested: no test creates one. CI
+does not run the Windows tests. For pull request 32, a public sample kept in a OneDrive folder
+was read on Windows with its files available locally and then online only, and each summary
+output was identical to the summary of a local copy; which open path the reader took was not
+observed. A test process did not see the reparse attribute on a file in that folder. Both were
+measured on 2026-12-21, before the reader checked selected paths before opening them on
+Windows, and were not repeated with that check.
+
+That reopen and directory traversal on both platforms assume the input is not changed during
+the read.
 On other platforms the reader refuses to open files rather than assume a handle check.
 Part names and the `.pbip` suffix must match exactly.
 Sibling names whose lowercase spellings match, including both forms of Greek sigma, are

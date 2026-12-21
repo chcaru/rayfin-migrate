@@ -181,6 +181,56 @@ fn link_is_not_opened() {
 
 #[cfg(windows)]
 #[test]
+fn windows_failed_part_open_is_unavailable() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+
+    use rfm_powerbi::open_inventory;
+    use rfm_testkit::powerbi::{PAGES, card, page, put_page, put_visual, visual};
+
+    let tree = Tree::project();
+    put_page(&tree, "home", &page("home", "Home"));
+    put_visual(&tree, "home", "held", &card());
+    put_visual(
+        &tree,
+        "home",
+        "sibling",
+        &visual("sibling", json!({"visualType": "card"})),
+    );
+    let selected = format!("{PAGES}/home/visuals/held/visual.json");
+    let host = tree.root().join(&selected);
+    let mut options = fs::File::options();
+    options.read(true).share_mode(0);
+    let held = options.open(&host).unwrap();
+    assert!(fs::symlink_metadata(&host).unwrap().is_file());
+    let inventory = open_inventory(tree.root(), Entry::Project).unwrap();
+    drop(held);
+
+    assert!(inventory.report_status.read);
+    let page = &inventory.pages[0];
+    assert!(page.status.read);
+    assert_eq!(page.visuals.len(), 2);
+    assert!(page.visuals.iter().any(|visual| {
+        !visual.status.read && visual.status.refused_by == Some(codes::PART_UNAVAILABLE)
+    }));
+    assert!(page.visuals.iter().any(|visual| {
+        visual.status.read
+            && visual
+                .name
+                .as_ref()
+                .is_some_and(|name| name.as_str() == "sibling")
+    }));
+    assert!(inventory.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == codes::PART_UNAVAILABLE
+            && diagnostic
+                .location
+                .as_ref()
+                .and_then(|location| location.document.as_ref())
+                .is_some_and(|document| document.as_str() == selected)
+    }));
+}
+
+#[cfg(windows)]
+#[test]
 fn windows_link_is_not_opened() {
     use std::{
         io::{self, Write as _},
@@ -188,6 +238,7 @@ fn windows_link_is_not_opened() {
     };
 
     const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
+    const REQUIRE_FIXTURES: &str = "RFM_PBI_REQUIRE_WINDOWS_FIXTURES";
     let tree = Tree::project();
     let link = tree.root().join(REPORT);
     let target = link.with_file_name("target.json");
@@ -199,9 +250,14 @@ fn windows_link_is_not_opened() {
             if error.kind() == io::ErrorKind::PermissionDenied
                 || error.raw_os_error() == Some(ERROR_PRIVILEGE_NOT_HELD) =>
         {
+            if matches!(std::env::var(REQUIRE_FIXTURES).as_deref(), Ok("1")) {
+                panic!(
+                    "windows_link_is_not_opened: no permission to create a Windows symlink ({REQUIRE_FIXTURES}=1): {error}"
+                );
+            }
             let _ = writeln!(
                 io::stderr().lock(),
-                "SKIPPED windows_link_is_not_opened: no permission to create a Windows symlink."
+                "SKIPPED windows_link_is_not_opened: no permission to create a Windows symlink. Set {REQUIRE_FIXTURES}=1 to fail instead."
             );
             return;
         }
@@ -211,6 +267,35 @@ fn windows_link_is_not_opened() {
         open(tree.root(), Entry::Project).unwrap_err().code(),
         codes::UNSAFE_PATH
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_junction_at_a_file_position_is_unsafe() {
+    let tree = Tree::project();
+    tree.remove(REPORT);
+    fs::create_dir(tree.root().join("Target")).unwrap();
+    let report = REPORT.replace('/', "\\");
+    let output = std::process::Command::new("cmd.exe")
+        .current_dir(tree.root())
+        .args(["/d", "/c", "mklink", "/J", &report, "Target"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "could not create the test junction\nstdout: {}\nstderr: {}",
+        output.stdout.escape_ascii(),
+        output.stderr.escape_ascii()
+    );
+    let outcome = open(tree.root(), Entry::Project);
+    fs::remove_dir(tree.root().join(REPORT)).unwrap();
+    let error = outcome.unwrap_err();
+    assert_eq!(
+        error.code(),
+        codes::UNSAFE_PATH,
+        "a directory junction at a report part must be refused as an unsafe path"
+    );
+    assert_eq!(error.location.unwrap().document.unwrap().as_str(), REPORT);
 }
 
 #[cfg(windows)]
@@ -233,11 +318,18 @@ fn windows_directory_junction_is_not_opened() {
         .unwrap();
     assert!(
         output.status.success(),
-        "could not create the test junction"
+        "could not create the test junction\nstdout: {}\nstderr: {}",
+        output.stdout.escape_ascii(),
+        output.stderr.escape_ascii()
     );
     let outcome = open(tree.root(), Entry::Project);
     fs::remove_dir(&junction).unwrap();
-    assert_eq!(outcome.unwrap_err().code(), codes::UNSAFE_PATH);
+    let error = outcome.unwrap_err();
+    assert_eq!(error.code(), codes::UNSAFE_PATH);
+    assert_eq!(
+        error.location.unwrap().document.unwrap().as_str(),
+        "Example.Report/report.json"
+    );
 }
 
 #[test]

@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Power BI selected paths on Windows
+
+The Power BI inventory checks selected paths before opening them on Windows. A directory
+junction in place of a selected file is now refused as an unsafe path (`PBI0006`) on every
+route. Before, a part opened without an earlier check, such as `report.json`, reported an
+unavailable part (`PBI0001`); parts checked first already got `PBI0006`. Ordinary files and
+non-link reparse files are handled as before.
+
 ## 2026-12-21: Power BI model inventory and field-binding fixes
 
 **No Tableau result changes.** This work only affects the Power BI inventory.

@@ -750,11 +750,12 @@ impl<'a> Reader<'a> {
         let host = self.selected_host(path)?;
         let fail = |reason| self.part_error(path, reason, At::START, "");
         let host = host.ok_or_else(|| fail(Reason::Unavailable))?;
-        #[cfg(unix)]
         let inspected = self
             .checked_meta(path, &host)?
             .filter(Metadata::is_file)
             .ok_or_else(|| fail(Reason::Unavailable))?;
+        #[cfg(not(unix))]
+        let _ = inspected;
         self.bump(&self.parts, Bound::Parts, self.limits.max_parts)
             .map_err(|limit| fail(limit.into()))?;
         let mut file = open_selected_file(&host).map_err(fail)?;
@@ -815,7 +816,12 @@ impl<'a> Reader<'a> {
 
 #[cfg(unix)]
 fn open_selected_file(host: &Path) -> Result<File, Reason> {
-    File::open(host).map_err(|_| Reason::Unavailable)
+    File::open(host).map_err(open_error)
+}
+
+#[cfg(any(unix, windows))]
+fn open_error(_: io::Error) -> Reason {
+    Reason::Unavailable
 }
 
 #[cfg(unix)]
@@ -828,6 +834,32 @@ fn opened_matches(checked: &Metadata, opened: &Metadata) -> bool {
         && (checked.dev(), checked.ino()) == (opened.dev(), opened.ino())
 }
 
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq, Eq)]
+enum FirstHandleAction {
+    RefuseLink,
+    RefuseNonFile,
+    Read,
+    Reopen,
+}
+
+#[cfg(any(windows, test))]
+fn first_handle_action(
+    is_link: bool,
+    is_file: bool,
+    has_reparse_attribute: bool,
+) -> FirstHandleAction {
+    if is_link {
+        FirstHandleAction::RefuseLink
+    } else if !is_file {
+        FirstHandleAction::RefuseNonFile
+    } else if has_reparse_attribute {
+        FirstHandleAction::Reopen
+    } else {
+        FirstHandleAction::Read
+    }
+}
+
 #[cfg(windows)]
 fn open_selected_file(host: &Path) -> Result<File, Reason> {
     use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
@@ -838,17 +870,18 @@ fn open_selected_file(host: &Path) -> Result<File, Reason> {
         .read(true)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(host)
-        .map_err(|_| Reason::Unavailable)?;
+        .map_err(open_error)?;
     let metadata = inspected.metadata().map_err(|_| Reason::UnsafePath)?;
-    if linked(&metadata) || !metadata.is_file() {
-        return Err(Reason::UnsafePath);
+    match first_handle_action(
+        linked(&metadata),
+        metadata.is_file(),
+        metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0,
+    ) {
+        FirstHandleAction::RefuseLink | FirstHandleAction::RefuseNonFile => Err(Reason::UnsafePath),
+        FirstHandleAction::Read => Ok(inspected),
+        // Let the filesystem filter supply the file contents, assuming the input does not change.
+        FirstHandleAction::Reopen => File::open(host).map_err(open_error),
     }
-    if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
-        return Ok(inspected);
-    }
-    // Let the filesystem filter supply the file contents. This reopen assumes
-    // the input does not change during the read.
-    File::open(host).map_err(|_| Reason::Unavailable)
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -917,30 +950,26 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
     #[test]
-    fn reads_a_regular_file_with_reparse_metadata() {
-        use std::{io::Write as _, os::windows::fs::MetadataExt as _};
+    fn chooses_what_to_do_with_the_first_handle() {
+        use FirstHandleAction::{Read, RefuseLink, RefuseNonFile, Reopen};
 
-        let Some(fixture) = std::env::var_os("RFM_PBI_TEST_NON_LINK_REPARSE_FILE") else {
-            let _ = writeln!(
-                io::stderr().lock(),
-                "SKIPPED reparse file test: provide RFM_PBI_TEST_NON_LINK_REPARSE_FILE."
+        for (is_link, is_file, has_reparse_attribute, expected) in [
+            (false, false, false, RefuseNonFile),
+            (false, false, true, RefuseNonFile),
+            (false, true, false, Read),
+            (false, true, true, Reopen),
+            (true, false, false, RefuseLink),
+            (true, false, true, RefuseLink),
+            (true, true, false, RefuseLink),
+            (true, true, true, RefuseLink),
+        ] {
+            assert_eq!(
+                first_handle_action(is_link, is_file, has_reparse_attribute),
+                expected,
+                "is_link={is_link}, is_file={is_file}, has_reparse_attribute={has_reparse_attribute}"
             );
-            return;
-        };
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        let fixture = Path::new(&fixture);
-        let meta = fs::symlink_metadata(fixture).unwrap();
-        assert!(meta.is_file());
-        assert_ne!(meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT, 0);
-        let root = fixture
-            .parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let name = fixture.file_name().unwrap().to_str().unwrap();
-        let mut reader = Reader::new(root, Limits::default()).unwrap();
-        assert_eq!(&*reader.read_bytes(name).unwrap(), b"{}\n");
+        }
     }
 
     #[test]

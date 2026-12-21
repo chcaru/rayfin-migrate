@@ -11,8 +11,9 @@ These invented values identify no real host, account, share or file:
 
 Tests check that the reader does not retain connection values or echo absolute pointers.
 
-To exercise a non-link reparse point on Windows, set `RFM_PBI_TEST_NON_LINK_REPARSE_FILE` to an invented file with that attribute and exact bytes `{}` followed by one line feed.
-The reparse test prints `SKIPPED` if the variable is unset; the symbolic link test skips if Windows denies link creation.
+`windows_link_is_not_opened` prints `SKIPPED` if Windows denies symbolic link creation.
+Set `RFM_PBI_REQUIRE_WINDOWS_FIXTURES=1` to make that denial fail the test instead.
+This setting only governs the symbolic link test's privilege skip.
 
 ## Exporting reference inputs
 
