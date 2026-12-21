@@ -228,6 +228,7 @@ fn expected_inventory(bytes: &[u8]) -> Value {
             .find(|order| order.is_ne())
             .unwrap_or(std::cmp::Ordering::Equal)
     });
+    // The test-only reader ledger compares per-part units in read::reference_units.
     let parts = expected.as_object_mut().unwrap().remove("parts").unwrap();
     let mut parsed_roots = 0;
     let mut ignored_by_rule = json!({

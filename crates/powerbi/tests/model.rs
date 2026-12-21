@@ -96,6 +96,68 @@ fn base_card_reads_the_bound_model_from_both_report_entries() {
 }
 
 #[test]
+fn overbound_model_paths_refuse_only_the_model() {
+    for (dir, bound, limits) in [
+        (
+            "d/".repeat(13) + "Example.SemanticModel",
+            Bound::PathDepth,
+            Limits::default(),
+        ),
+        (
+            "a".repeat(76) + "/M.SemanticModel",
+            Bound::PathBytes,
+            Limits {
+                max_path_bytes: 108,
+                ..Limits::default()
+            },
+        ),
+    ] {
+        let tree = base_card_model();
+        let target = tree.root().join(&dir);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::rename(tree.root().join("Example.SemanticModel"), target).unwrap();
+        tree.json(
+            WRAPPER,
+            &wrapper(json!({"byPath":{"path":format!("../{dir}")}})),
+        );
+
+        let out = open_inventory_with(tree.root(), Entry::Project, limits).unwrap_or_else(|e| {
+            panic!("an overbound model must not end the report read: {bound:?}: {e}")
+        });
+        assert!(out.report_status.read);
+        assert_eq!((out.counts.pages, out.counts.visuals), (1, 1));
+        assert!(matches!(
+            &out.source.model, ModelBinding::Local { path, present: true }
+                if path.as_str() == dir.as_str()
+        ));
+        let model = out.model.unwrap();
+        assert!(!model.status.read);
+        assert_eq!(model.status.refused_by, Some(codes::READ_LIMIT));
+        assert!(model.tables.is_empty());
+        assert_eq!(
+            out.pages[0].visuals[0]
+                .query
+                .as_ref()
+                .unwrap()
+                .binding
+                .as_ref()
+                .unwrap()
+                .refused_by,
+            Some(codes::READ_LIMIT)
+        );
+        assert!(out.limit_refusals.iter().any(|entry| {
+            entry.limit.bound == bound
+                && entry.position.as_ref().is_some_and(|position| {
+                    position
+                        .document
+                        .as_ref()
+                        .is_some_and(|doc| doc.as_str() == dir.as_str())
+                })
+        }));
+    }
+}
+
+#[test]
 fn hierarchy_visibility_preserves_true_false_and_absent() {
     let tree = base_card_model();
     tree.bytes(
@@ -460,6 +522,96 @@ fn unmapped_nameless_declarations_count_their_subtrees_without_refusing_the_tabl
     assert_eq!(out.counts.model_measures, 1);
 }
 
+fn check_nameless_field(source: &[u8]) {
+    let tree = base_card_model();
+    tree.bytes(MODEL_SALES, source);
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    let codes: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(
+        codes,
+        [&codes::INVALID_VALUE],
+        "a declaration without a name is malformed"
+    );
+    let table = &out.model.as_ref().unwrap().tables[0];
+    assert!(table.status.read);
+    assert!(table.columns.is_empty());
+    assert_eq!(table.measures.len(), 1);
+}
+
+#[test]
+fn a_nameless_column_is_invalid() {
+    check_nameless_field(b"table Sales\n\tcolumn\n\t\tdataType: int64\n\tmeasure Total = 1\n");
+}
+
+#[test]
+fn a_nameless_measure_is_invalid() {
+    check_nameless_field(b"table Sales\n\tmeasure = 0\n\tmeasure Total = 1\n");
+}
+
+#[test]
+fn a_nameless_table_is_invalid() {
+    let tree = base_card_model();
+    tree.bytes(MODEL_SALES, b"table\n");
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    let table = &out.model.as_ref().unwrap().tables[0];
+    assert_eq!(table.status.refused_by, Some(codes::INVALID_VALUE));
+    assert!(!out.diagnostics.is_empty());
+    assert!(
+        out.diagnostics
+            .iter()
+            .all(|d| d.code == codes::INVALID_VALUE),
+        "the nameless table must not be reported as unsupported"
+    );
+}
+
+#[test]
+fn nameless_references_are_invalid() {
+    for reference in ["ref column", "ref measure", "ref table"] {
+        let tree = base_card_model();
+        tree.bytes(
+            MODEL_SALES,
+            format!("table Sales\n\t{reference}\n").as_bytes(),
+        );
+        let out = open_inventory(tree.root(), Entry::Project).unwrap();
+        let table = &out.model.as_ref().unwrap().tables[0];
+        assert_eq!(
+            table.status.refused_by,
+            Some(codes::INVALID_VALUE),
+            "{reference} needs an object name"
+        );
+    }
+}
+
+#[test]
+fn named_field_references_remain_unsupported() {
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tref column Quantity\n\tref measure Other\n\tmeasure Total = 1\n",
+    );
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    let codes: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(codes, [&codes::UNSUPPORTED_CONSTRUCT; 2]);
+    assert!(out.model.as_ref().unwrap().tables[0].status.read);
+}
+
+#[test]
+fn a_space_indented_expression_cannot_establish_its_own_indent_width() {
+    let tree = base_card_model();
+    tree.bytes(
+        "Example.SemanticModel/definition/expressions.tmdl",
+        b"expression X =\n    let n = 1 in n\n    lineageTag: synthetic\n",
+    );
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    let finding = out
+        .diagnostics
+        .iter()
+        .find(|d| d.code == codes::MALFORMED_TMDL)
+        .expect("an expression body must not silently swallow its properties");
+    let at = finding.location.as_ref().unwrap();
+    assert_eq!((at.line, at.column), (2, 5));
+}
+
 #[test]
 fn deferred_model_files_are_unscanned_and_editor_files_are_ignored() {
     let tree = base_card_model();
@@ -693,6 +845,45 @@ fn refusing_a_model_root_does_not_refuse_the_report_or_scan_its_tables() {
 }
 
 #[test]
+fn refused_model_root_lists_child_parts_without_extra_findings() {
+    let tree = model_context();
+    tree.bytes(MODEL_DATABASE, b"database\n\tcompatibilityLevel: 1199\n");
+    tree.bytes(MODEL_RELATIONSHIPS, b"relationship 'Unfinished\n");
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    assert!(out.report_status.read);
+    let model = out.model.unwrap();
+    assert_eq!(model.status.refused_by, Some(codes::UNSUPPORTED_VERSION));
+    assert!(model.tables.is_empty() && model.relationships.is_empty() && model.context.is_empty());
+    for path in [
+        MODEL_SALES,
+        MODEL_RELATIONSHIPS,
+        "Example.SemanticModel/definition/roles/Reader.tmdl",
+        "Example.SemanticModel/definition/cultures/en-US.tmdl",
+        "Example.SemanticModel/definition/perspectives/Overview.tmdl",
+        "Example.SemanticModel/definition/expressions.tmdl",
+        "Example.SemanticModel/definition/dataSources.tmdl",
+    ] {
+        let part = out
+            .excluded_parts
+            .iter()
+            .find(|part| {
+                part.position
+                    .document
+                    .as_ref()
+                    .is_some_and(|doc| doc.as_str() == path)
+            })
+            .unwrap_or_else(|| panic!("{path} was not listed as excluded"));
+        assert_eq!(
+            part.refused_by,
+            Some(codes::UNSUPPORTED_VERSION),
+            "{path} must inherit the model's refusal"
+        );
+    }
+    let codes: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(codes, [&codes::UNSUPPORTED_VERSION]);
+}
+
+#[test]
 fn a_local_model_names_each_missing_required_file() {
     const REQUIRED: [&str; 3] = [MODEL_WRAPPER, MODEL_DATABASE, MODEL_DEFINITION];
     for missing in [
@@ -885,6 +1076,7 @@ fn ambiguous_table_names_do_not_win_a_table_order_reference() {
     let out = open_inventory(tree.root(), Entry::Project).unwrap();
     let model = out.model.unwrap();
     assert_eq!(out.counts.model_tables, 0);
+    assert_eq!(model.tables.len(), 2);
     assert!(
         model
             .tables

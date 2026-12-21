@@ -239,6 +239,17 @@ model or load its data.
 | Hierarchies and relationships | Hierarchy identity, visibility and ordered levels with their column references; relationship identity, endpoints, cardinalities, active flag and cross-filter direction. Column references are checked in their declared scope. |
 | Partitions and model context | Partition identity and mode; role, culture (`cultureInfo`), perspective, named expression and data source headers. Role table filter declarations are counted, not evaluated. |
 
+A hierarchy level can name a column with a table qualifier, such as `'date.dim'.key`.
+The reader retains both names and resolves the column only in the containing table; a
+qualifier must match that table after case folding. The TMDL documentation describes
+[dot-qualified object references](https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview#named-object-references)
+but does not settle whether a hierarchy level accepts a qualifier.
+
+A fenced measure expression retains the line break just before the closing fence as `\n`.
+The TMDL documentation describes [fenced expressions](https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview#expressions)
+as verbatim, but does not explicitly say whether the returned expression includes this
+final line break. Neither of these reader behaviors has been verified against TOM.
+
 Omitted values stay absent. Partition sources, expression and data source bodies, role members
 and rule bodies, culture translations and perspective membership are ignored as
 `modelRemainsInPlace`. The reader does not recreate sources or security policies or establish
@@ -249,9 +260,20 @@ TMDL coverage counts parsed declarations, properties and references separately f
 JSON values. Unknown declarations or properties get `PBI0101`; known unsupported constructs
 get `PBI0103`. Unsupported definition files are listed as unscanned. Malformed TMDL gets
 `PBI0302` at its line and column and refuses the part without supplying a partial declaration.
+Unfenced multiline expressions use the indentation established by structural lines or,
+before any such indentation, the
+[TMDL default of tabs](https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview#indentation),
+so a part whose first indented line is a space-indented unfenced body is refused with `PBI0302`.
+A `column`, `measure` or `table` declaration without a name gets `PBI0201`; a `ref` of one
+of these types without a name also refuses its part.
+Named `ref column` and `ref measure` [object references](https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview#object-references)
+get `PBI0103` because the reader has no mapping for them.
 An unresolved `ref table` gets `PBI0401` if all table identities could be read, or `PBI0405`
 naming the refused table files if any identity could not be read. Neither case guesses an
 identity from a file name. Both refuse the model part and block dependent report queries.
+Supported definition files skipped because the model root was refused carry its refusal code
+without a separate diagnostic.
+A hierarchy with no levels is refused with `PBI0201`.
 
 The reader checks visual projections, sorts and saved filter fields against declared model and
 report-local field identities. Binding status belongs to the decoded query, not the visual,
@@ -265,12 +287,16 @@ if it is refused or its saved condition cannot bind; an empty filter slot can re
 reference without blocking the query. A missing or ambiguous field target gets `PBI0401`.
 A field that depends on a refused model, table, column, measure, hierarchy or level takes
 that refusal code without a new diagnostic. This also applies to an unknown table name
-when a refused table's identity is unavailable. A bound field is not evidence that a
-query executes or returns the same results as Power BI.
+when a refused table's identity is unavailable.
+A measure field takes the refusal code of a refused `reportExtensions.json` if that file
+decoded a measure with a matching name for the same table, whatever the local model declares,
+and also if the local model does not declare the measure, whether or not that file decoded it.
+A bound field is not evidence that a query executes or returns the same results as Power BI.
 
 ### Paths and determinism
 
 Bounds on file reads, syntax, paths, retention and work are configurable in `rfm_powerbi::Limits`.
+A path bound hit while locating local model parts refuses the model with `PBI0003`, not the report.
 The reader rejects symbolic links and junctions in selected paths. On Unix it compares the
 opened handle's device and inode with the checked path's metadata before and after the open.
 On Windows it checks the final component through a handle opened without following reparse
@@ -290,6 +316,13 @@ local model parts. It excludes the shortcut and skipped payloads. An external mo
 a marker, not connection details.
 
 Saved page order comes first; remaining pages sort by display name and internal name.
+The reader records the opening page from `pages.json`: `landingPageName` if set, otherwise
+`activePageName`, the precedence the
+[PBIR `pagesMetadata` schema](https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json)
+gives. If neither is set, it records the first page in the order above, which is the page
+the schema names when `activePageName` is omitted. The schema does not mention hidden
+pages, and the reader does not skip them. A name that matches no page gets `PBI0401`,
+and when that name governs, no opening page is recorded.
 Visuals precede their children, and siblings sort by `z` and internal name, independently
 of tab order. Report-local measures sort by entity and name. Tables follow authored references,
 then unlisted tables in ordinal name order; columns and measures sort by name within a table.

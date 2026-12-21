@@ -213,17 +213,6 @@ fn windows_link_is_not_opened() {
     );
 }
 
-#[cfg(not(windows))]
-#[test]
-fn windows_link_is_not_opened() {
-    use std::io::{self, Write as _};
-
-    let _ = writeln!(
-        io::stderr().lock(),
-        "SKIPPED windows_link_is_not_opened: requires Windows."
-    );
-}
-
 #[cfg(windows)]
 #[test]
 fn windows_directory_junction_is_not_opened() {

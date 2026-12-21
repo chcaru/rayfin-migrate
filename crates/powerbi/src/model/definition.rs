@@ -546,7 +546,7 @@ impl Decoder<'_> {
     }
 
     fn unmapped(&mut self, node: Block<'_>, path: &'static str) -> Result<(), Error> {
-        let key = match node.row.kind {
+        let (key, nameless) = match node.row.kind {
             Kind::Description => return self.note(node, Use::Ignore(Ignore::AuthoringMetadata)),
             Kind::Property { key, .. }
                 if node.children.is_empty()
@@ -561,9 +561,16 @@ impl Decoder<'_> {
             {
                 return self.note(node, Use::Ignore(Ignore::AuthoringMetadata));
             }
-            Kind::Property { key, .. } | Kind::Declaration { key, .. } => key,
+            Kind::Property { key, value } => (key, !matches!(value, Value::Scalar(_))),
+            Kind::Declaration { key, name, .. } => (key, name.is_none()),
         };
-        let reason = if [
+        let reason = if tmdl::field_or_table(key) {
+            if nameless {
+                Reason::Invalid
+            } else {
+                Reason::Unsupported
+            }
+        } else if [
             "hierarchy",
             "role",
             "cultureInfo",
@@ -583,9 +590,6 @@ impl Decoder<'_> {
             "formatStringDefinition",
             "sourceColumn",
             "annotation",
-            "table",
-            "column",
-            "measure",
         ]
         .iter()
         .any(|word| key.eq_ignore_ascii_case(word))

@@ -7,7 +7,7 @@
     reason = "fixture construction and assertions do not read untrusted input"
 )]
 
-use rfm_powerbi::inventory::{FieldScope, Visual};
+use rfm_powerbi::inventory::{FieldScope, Inventory, Visual};
 use rfm_powerbi::{Entry, codes, open_inventory};
 use rfm_testkit::powerbi::{
     MODEL_SALES, REPORT, base_card, base_card_model, card, column, external_model, model_graph,
@@ -209,6 +209,91 @@ fn missing_measure_inherits_the_report_extension_refusal() {
     );
     let diagnostics: Vec<_> = refused.diagnostics.iter().map(|d| &d.code).collect();
     assert_eq!(diagnostics, [&codes::MALFORMED_JSON]);
+}
+
+fn with_refused_extension(decoded: &str, named: &str) -> Inventory {
+    let tree = base_card_model();
+    tree.bytes(MODEL_SALES, b"table Sales\n\tmeasure M = 1\n");
+    tree.json(
+        "Example.Report/definition/reportExtensions.json",
+        &json!({"$schema":schema("reportExtension", "1.0.0"), "name":"Local",
+            "entities":[{"name":"Sales", "measures":[{"name":decoded, "dataType":"Double",
+                "expression":"2", "dataCategory":"Uncategorized"}]}]}),
+    );
+    let mut doc = card();
+    let projection = &mut doc["visual"]["query"]["queryState"]["Values"]["projections"][0];
+    projection["field"]["Measure"]["Property"] = json!(named);
+    put_visual(&tree, "first", "card-folder", &doc);
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    assert_eq!(out.extensions.len(), 1);
+    assert_eq!(out.extensions[0].name.as_str(), decoded);
+    out
+}
+
+#[test]
+fn a_measure_declared_by_a_refused_extension_inherits_its_refusal() {
+    let out = with_refused_extension("m", "M");
+    let visual = &out.pages[0].visuals[0];
+    assert!(
+        !binding(visual).ready,
+        "a field naming a measure in a refused extension must not bind ready"
+    );
+    assert_eq!(
+        binding(visual).refused_by,
+        Some(codes::UNSUPPORTED_CONSTRUCT)
+    );
+    assert!(
+        visual.query.as_ref().unwrap().roles[0].projections[0]
+            .field
+            .binding
+            .is_none()
+    );
+    let diagnostics: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(diagnostics, [&codes::UNSUPPORTED_CONSTRUCT]);
+}
+
+#[test]
+fn refused_extension_with_decoded_measures_binds_none_of_them() {
+    let out = with_refused_extension("Local M", "Local M");
+    let visual = &out.pages[0].visuals[0];
+    assert_eq!(
+        binding(visual).refused_by,
+        Some(codes::UNSUPPORTED_CONSTRUCT)
+    );
+    assert!(
+        visual.query.as_ref().unwrap().roles[0].projections[0]
+            .field
+            .binding
+            .is_none()
+    );
+    let diagnostics: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(diagnostics, [&codes::UNSUPPORTED_CONSTRUCT]);
+}
+
+#[test]
+fn a_field_naming_a_hierarchy_without_levels_inherits_its_refusal() {
+    let tree = base_card_model();
+    tree.bytes(MODEL_SALES, b"table Sales\n\thierarchy Years\n");
+    let mut doc = card();
+    let projection = &mut doc["visual"]["query"]["queryState"]["Values"]["projections"][0];
+    projection["field"] = json!({"Hierarchy":{
+        "Expression":{"SourceRef":{"Entity":"Sales"}}, "Hierarchy":"Years"
+    }});
+    put_visual(&tree, "first", "card-folder", &doc);
+
+    let out = open_inventory(tree.root(), Entry::Project).unwrap();
+    let visual = &out.pages[0].visuals[0];
+    assert_eq!(
+        binding(visual).refused_by,
+        Some(codes::INVALID_VALUE),
+        "the hierarchy was declared but is malformed"
+    );
+    let model = out.model.unwrap();
+    let hierarchy = &model.tables[0].hierarchies[0];
+    assert!(!hierarchy.status.read);
+    assert_eq!(hierarchy.status.refused_by, Some(codes::INVALID_VALUE));
+    let diagnostics: Vec<_> = out.diagnostics.iter().map(|d| &d.code).collect();
+    assert_eq!(diagnostics, [&codes::INVALID_VALUE]);
 }
 
 #[test]

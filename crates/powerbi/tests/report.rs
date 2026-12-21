@@ -942,17 +942,7 @@ fn a_theme_reference_uses_the_registered_json_path_even_for_an_image_item() {
     let location = out
         .diagnostics
         .iter()
-        .find(|d| {
-            d.code == codes::PART_UNAVAILABLE
-                && d.location
-                    .as_ref()
-                    .unwrap()
-                    .document
-                    .as_ref()
-                    .unwrap()
-                    .as_str()
-                    == path
-        })
+        .find(|d| d.code == codes::PART_UNAVAILABLE)
         .unwrap()
         .location
         .as_ref()

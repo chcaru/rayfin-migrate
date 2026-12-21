@@ -8,6 +8,28 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Power BI model inventory and field-binding fixes
+
+**No Tableau result changes.** This work only affects the Power BI inventory.
+
+- **Field binding:** A measure field takes the refusal code of a refused report extension
+  that decoded a measure with a matching name for the same table, even when the local model
+  declares the measure; it previously got `PBI0401`. If the local model does not declare the
+  measure, the field still takes the extension's refusal code. A hierarchy without levels is
+  refused with `PBI0201`, which its dependent fields inherit.
+- **Model refusals:** A path bound can refuse a local model without refusing its report.
+  Parts skipped because the model root was refused inherit its code without repeating
+  its diagnostic.
+- **TMDL:** Nameless column, measure and table declarations and references get `PBI0201`.
+  Unfenced expression bodies no longer determine structural indentation: until an indented
+  structural line sets it, the reader assumes tabs, so a part whose first indented line is a
+  space-indented unfenced body is refused with `PBI0302`, as is a malformed body that
+  previously absorbed the following properties.
+- **Evidence:** Public sample query and model counts are pinned per sample. Independent
+  fixture expectations also check JSON and TMDL unit counts for individual parts.
+
+See [what the model reader keeps](docs/sources/power-bi.md#semantic-models-tmdl).
+
 ## 2026-12-21: accent checks for unread collation names
 
 **An unread collation name with an `S1` token now gets the accent check**

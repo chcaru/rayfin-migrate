@@ -20,6 +20,10 @@ use crate::{Bound, Entry, Error, Limit, Limits, List, Project, Text, model, visu
 #[path = "read/budget_tests.rs"]
 mod budget_tests;
 
+#[cfg(test)]
+#[path = "read/reference_units.rs"]
+mod reference_units;
+
 const PAGES: &[&str] = schema_revisions!("pagesMetadata", "1.1.0", "1.0.0");
 const PAGE: &[&str] = schema_revisions!("page", "2.1.0", "1.4.0", "2.0.0");
 const VISUAL: &[&str] = schema_revisions!(
@@ -280,7 +284,13 @@ impl Inspection<'_> {
             counts: diagnostic_counts,
             limits: limit_refusals,
             excluded: excluded_parts,
+            #[cfg(test)]
+            part_units,
         } = std::mem::take(&mut self.scan);
+        #[cfg(test)]
+        {
+            self.scan.part_units = part_units;
+        }
         Ok(Inventory {
             source: Project {
                 report,
@@ -970,7 +980,7 @@ impl Inspection<'_> {
     }
 }
 
-fn path_bound(reason: Reason) -> bool {
+pub(crate) fn path_bound(reason: Reason) -> bool {
     matches!(
         reason,
         Reason::Limit(Limit {

@@ -80,8 +80,14 @@ impl<'a> Binder<'a> {
         let Some(names) = self.measure_names.get(self.b, &key)? else {
             return Ok(resolved);
         };
-        let (model, found) = (resolved, keys::find(self.b, names, &field.name)?);
-        Ok(match (model, found) {
+        let found = keys::find(self.b, names, &field.name)?;
+        if let Some(code) = self.extension_refusal {
+            return Ok(match found {
+                Err(Unresolved::Missing) => resolved,
+                _ => Err(Unresolved::Refused(code.clone())),
+            });
+        }
+        Ok(match (resolved, found) {
             (Err(Unresolved::Missing), Ok(i)) => {
                 let measure = self.measures.get(i).ok_or(Reason::CoverageInvariant)?;
                 Ok(BoundField {
@@ -154,8 +160,6 @@ impl<'a> Binder<'a> {
                     .map(|level| resolved(&hierarchy.name, Some(level.name.clone())))
                 } else if let Some(code) = &levels.blocked {
                     Err(Unresolved::Refused(code.clone()))
-                } else if hierarchy.levels.is_empty() {
-                    Err(Unresolved::Missing)
                 } else {
                     Ok(resolved(&hierarchy.name, None))
                 }

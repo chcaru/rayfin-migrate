@@ -186,13 +186,11 @@ enum Indent {
 }
 
 impl Indent {
-    fn infer(prefix: &str, levels: usize) -> Option<Self> {
+    fn infer(prefix: &str) -> Self {
         if prefix.starts_with('\t') {
-            Some(Self::Tabs)
-        } else if prefix.len() >= levels && prefix.len().is_multiple_of(levels) {
-            Some(Self::Spaces(prefix.len() / levels))
+            Self::Tabs
         } else {
-            None
+            Self::Spaces(prefix.len())
         }
     }
 
@@ -284,10 +282,7 @@ impl<'a> Parser<'a, '_> {
         if line.indent.is_empty() {
             return Ok(1);
         }
-        let style = self
-            .indent
-            .or_else(|| Indent::infer(line.indent, 1))
-            .ok_or_else(|| failure(line.at(), Reason::Tmdl))?;
+        let style = self.indent.unwrap_or_else(|| Indent::infer(line.indent));
         self.indent = Some(style);
         style
             .size(line.indent)
@@ -400,6 +395,9 @@ impl<'a> Parser<'a, '_> {
         } else {
             (key, tail)
         };
+        if reference && tail.is_empty() && field_or_table(key) {
+            return Err(failure(*at, Reason::Invalid));
+        }
         let (name, tail) = name_token(tail).ok_or_else(|| failure(*at, Reason::Tmdl))?;
         let expression = if tail.is_empty() {
             None
@@ -466,17 +464,13 @@ impl<'a> Parser<'a, '_> {
         let first = self
             .skip_blank_lines()?
             .ok_or_else(|| failure(*at, Reason::Tmdl))?;
-        let style = self
-            .indent
-            .or_else(|| Indent::infer(first.indent, levels))
-            .ok_or_else(|| failure(first.at(), Reason::Tmdl))?;
+        let style = self.indent.unwrap_or(Indent::Tabs);
         // An indented default is one level deeper than an expression property.
         let levels =
             levels + usize::from(allow_default && style.margin(first.indent, levels + 1).is_some());
         let margin = style
             .margin(first.indent, levels)
             .ok_or_else(|| failure(first.at(), Reason::Tmdl))?;
-        self.indent = Some(style);
         while let Some(line) = self.peek() {
             if !line.head.is_empty() && !line.indent.starts_with(margin) {
                 break;
@@ -495,6 +489,12 @@ impl<'a> Parser<'a, '_> {
             levels,
         ))
     }
+}
+
+pub(crate) fn field_or_table(key: &str) -> bool {
+    ["column", "measure", "table"]
+        .iter()
+        .any(|kind| key.eq_ignore_ascii_case(kind))
 }
 
 fn keyword(input: &str) -> Option<(&str, &str)> {

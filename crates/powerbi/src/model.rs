@@ -13,6 +13,7 @@ use crate::inventory::{
 use crate::json::{Failure, Json};
 use crate::order::{self, Named, Names};
 use crate::project::{Directory, DirectoryParts, Reader};
+use crate::read::path_bound;
 use crate::{Error, List, ModelBinding, Text};
 
 mod binding;
@@ -39,8 +40,9 @@ pub(crate) fn inspect(
         local.exclude(path, Reason::Reference)?;
         return Ok(None);
     }
-    let Some(model) = local.read(path)? else {
-        return Ok(None);
+    let model = match local.read(path) {
+        Err(error) if path_bound(error.reason()) => empty_model(local.unopened(path, error)?),
+        model => model?,
     };
     counts.not_read += u64::from(!model.status.read);
     let b = &local.reader.budget;
@@ -80,6 +82,17 @@ pub(crate) fn inspect(
     Ok(Some(model))
 }
 
+fn empty_model(status: Disposition) -> ModelCatalog {
+    ModelCatalog {
+        status,
+        database: None,
+        definition: None,
+        tables: List::default(),
+        relationships: List::default(),
+        context: List::default(),
+    }
+}
+
 fn count_status(
     counts: &mut InventoryCounts,
     status: &Disposition,
@@ -98,22 +111,15 @@ struct Local<'a, 'root> {
 }
 
 impl Local<'_, '_> {
-    fn read(&mut self, path: &Text) -> Result<Option<ModelCatalog>, Error> {
+    fn read(&mut self, path: &Text) -> Result<ModelCatalog, Error> {
         let metadata = self.reader.child(path, "definition.pbism")?;
         let directory = self.reader.child(path, "definition")?;
         let tmsl = self.reader.child(path, "model.bim")?;
-        let mut out = ModelCatalog {
-            status: Disposition {
-                read: true,
-                refused_by: None,
-                position: location(&self.reader.budget, path)?,
-            },
-            database: None,
-            definition: None,
-            tables: List::default(),
-            relationships: List::default(),
-            context: List::default(),
-        };
+        let mut out = empty_model(Disposition {
+            read: true,
+            refused_by: None,
+            position: location(&self.reader.budget, path)?,
+        });
         let have_definition = self.probe(&directory, &mut out.status)?;
         let have_tmsl = self.probe(&tmsl, &mut out.status)?.is_some();
         self.model_siblings(path)?;
@@ -123,17 +129,17 @@ impl Local<'_, '_> {
                 self.exclude(&directory, Reason::Layout)?;
             }
             out.status.refuse(Reason::Layout.code());
-            return Ok(Some(out));
+            return Ok(out);
         }
         if !out.status.read {
-            return Ok(Some(out));
+            return Ok(out);
         }
         let header = self.header(metadata)?;
         inherit(&mut out.status, &header);
         if have_definition.is_some_and(|meta| !meta.is_dir()) {
             self.exclude(&directory, Reason::Layout)?;
             out.status.refuse(Reason::Layout.code());
-            return Ok(Some(out));
+            return Ok(out);
         }
 
         let db_path = self.reader.child(&directory, "database.tmdl")?;
@@ -161,16 +167,16 @@ impl Local<'_, '_> {
             });
         }
         if !header.read {
-            return Ok(Some(out));
+            return Ok(out);
         }
         let tables = self.reader.child(&directory, "tables")?;
-        out.tables = self.tables(&tables, out.status.read)?;
+        out.tables = self.tables(&tables, &out.status)?;
         if let Some(model) = out.definition.as_mut().filter(|_| out.status.read) {
             self.order_tables(&mut out.tables, model)?;
             inherit(&mut out.status, &model.status);
         }
         self.definition_siblings(&directory, &mut out)?;
-        Ok(Some(out))
+        Ok(out)
     }
 
     fn probe(&mut self, path: &Text, owner: &mut Disposition) -> Result<Option<Metadata>, Error> {
@@ -243,12 +249,17 @@ impl Local<'_, '_> {
             refused_by: None,
             position: b.location(&doc, At::START, "")?,
         };
+        #[cfg(test)]
+        let prior_units = self.scan.coverage.tmdl.total;
         let mut decoder = definition::Decoder {
             b,
             scan: self.scan,
             doc: &doc,
         };
         let data = read(&mut decoder, &rows, &mut status)?;
+        #[cfg(test)]
+        self.scan
+            .record_part_units(path, self.scan.coverage.tmdl.total - prior_units);
         self.scan.part(if status.read {
             Use::Read
         } else {
@@ -351,26 +362,33 @@ impl Local<'_, '_> {
                             self.part(&child, |d, rows, _| definition::context(d, rows, kind))?;
                         self.append_context(&mut entries, items)?;
                     } else {
-                        self.deferred(&child, part)?;
+                        self.deferred(&child, part, &model.status)?;
                     }
                 }
                 unique(&self.reader.budget, self.scan, &mut entries, false)?;
                 self.append_context(&mut model.context, entries)?;
-            } else if name.as_str() == "relationships.tmdl" && model.status.read {
+            } else if name.as_str() == "relationships.tmdl" {
+                if !model.status.read {
+                    self.deferred(&path, name, &model.status)?;
+                    continue;
+                }
                 let (mut relationships, _) = self.part(&path, definition::relationships)?;
                 order_named(&self.reader.budget, self.scan, &mut relationships)?;
                 self.check_relationships(model, &mut relationships)?;
                 model.relationships = relationships;
-            } else if let Some(kind) = context_file(name).filter(|_| model.status.read) {
+            } else if let Some(kind) = context_file(name) {
+                if !model.status.read {
+                    self.deferred(&path, name, &model.status)?;
+                    continue;
+                }
                 let (mut entries, _) =
                     self.part(&path, |d, rows, _| definition::context(d, rows, kind))?;
                 unique(&self.reader.budget, self.scan, &mut entries, false)?;
                 self.append_context(&mut model.context, entries)?;
             } else if matches!(
                 name.as_str(),
-                "relationships.tmdl" | "functions.tmdl" | "hierarchies.tmdl" | "hierarchies"
-            ) || context_file(name).is_some()
-            {
+                "functions.tmdl" | "hierarchies.tmdl" | "hierarchies"
+            ) {
                 self.exclude(&path, Reason::Unsupported)?;
             } else {
                 self.editor_or_unknown(&path, name)?;
@@ -447,15 +465,16 @@ impl Local<'_, '_> {
         }
     }
 
-    fn deferred(&mut self, path: &Text, name: &str) -> Result<(), Error> {
+    fn deferred(&mut self, path: &Text, name: &str, owner: &Disposition) -> Result<(), Error> {
         if tmdl_suffix(name) {
-            self.exclude(path, Reason::Unsupported)
+            self.scan
+                .exclude_inheriting(&self.reader.budget, path, owner)
         } else {
             self.editor_or_unknown(path, name)
         }
     }
 
-    fn tables(&mut self, folder: &Text, ready: bool) -> Result<List<ModelTable>, Error> {
+    fn tables(&mut self, folder: &Text, owner: &Disposition) -> Result<List<ModelTable>, Error> {
         let mut tables = List::default();
         let Some(parts) = self.parts(folder)? else {
             return Ok(tables);
@@ -463,8 +482,8 @@ impl Local<'_, '_> {
         for (part, ()) in parts.iter() {
             self.reader.budget.step(1)?;
             let path = self.reader.child(folder, part)?;
-            if !ready || !tmdl_suffix(part) {
-                self.deferred(&path, part)?;
+            if !owner.read || !tmdl_suffix(part) {
+                self.deferred(&path, part, owner)?;
                 continue;
             }
             let (table, status) = self.part(&path, definition::table)?;

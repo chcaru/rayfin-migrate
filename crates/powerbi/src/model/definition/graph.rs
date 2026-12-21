@@ -46,6 +46,9 @@ pub(super) fn hierarchy(
             _ => d.unmapped(block, PATH)?,
         }
     }
+    if out.levels.is_empty() && out.status.read {
+        d.refuse(Reason::Invalid, &mut out.status, root.row.at, PATH)?;
+    }
     Ok(out)
 }
 

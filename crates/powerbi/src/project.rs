@@ -943,17 +943,6 @@ mod tests {
         assert_eq!(&*reader.read_bytes(name).unwrap(), b"{}\n");
     }
 
-    #[cfg(not(windows))]
-    #[test]
-    fn reads_a_regular_file_with_reparse_metadata() {
-        use std::io::Write as _;
-
-        let _ = writeln!(
-            io::stderr().lock(),
-            "SKIPPED reparse file test: requires Windows."
-        );
-    }
-
     #[test]
     fn refuses_reserved_device_names_with_or_without_an_extension() {
         for stem in [

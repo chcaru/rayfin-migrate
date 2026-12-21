@@ -47,20 +47,51 @@ const EXPECTED: &[(&str, SampleCounts)] = &[
 ];
 
 // Models (read, not read, external) and read objects (tables, columns, measures,
-// relationships, partitions, roles, cultures).
-type ModelCounts = ((usize, usize, u64), [u64; 7]);
+// relationships, partitions, roles, cultures, hierarchies, levels, perspectives,
+// named expressions), then distinct TMDL parts represented in the model catalog.
+type ModelCounts = ((usize, usize, u64), [u64; 12]);
 type RefusalPins = &'static [(&'static str, usize)];
 const EXPECTED_MODELS: &[(&str, ModelCounts, RefusalPins)] = &[
-    ("agentic-mcp", ((2, 0, 1), [11, 43, 5, 7, 11, 0, 2]), &[]),
-    ("deneb", ((15, 0, 0), [62, 621, 151, 33, 62, 0, 9]), &[]),
-    ("fabric-cli-gha", ((1, 0, 0), [6, 38, 5, 3, 6, 0, 1]), &[]),
-    ("oeai", ((1, 0, 0), [17, 280, 16, 19, 17, 0, 1]), &[]),
-    ("pbinextstep", ((1, 0, 0), [11, 97, 29, 5, 9, 2, 2]), &[]),
+    (
+        "agentic-mcp",
+        ((2, 0, 1), [11, 43, 5, 7, 11, 0, 2, 0, 0, 0, 2, 20]),
+        &[],
+    ),
+    (
+        "deneb",
+        ((15, 0, 0), [62, 621, 151, 33, 62, 0, 9, 0, 0, 0, 10, 114]),
+        &[],
+    ),
+    (
+        "fabric-cli-gha",
+        ((1, 0, 0), [6, 38, 5, 3, 6, 0, 1, 0, 0, 0, 2, 11]),
+        &[],
+    ),
+    (
+        "oeai",
+        ((1, 0, 0), [17, 280, 16, 19, 17, 0, 1, 0, 0, 0, 14, 22]),
+        &[],
+    ),
+    (
+        "pbinextstep",
+        ((1, 0, 0), [11, 97, 29, 5, 9, 2, 2, 2, 6, 1, 11, 20]),
+        &[],
+    ),
     (
         "ripbi",
-        ((9, 0, 0), [93, 650, 170, 74, 93, 2, 9]),
+        ((9, 0, 0), [93, 650, 170, 74, 93, 2, 9, 21, 79, 0, 2, 133]),
         &[("PBI0103", 1)],
     ),
+];
+
+type QueryPins = (usize, usize, RefusalPins);
+const EXPECTED_QUERIES: &[(&str, QueryPins)] = &[
+    ("agentic-mcp", (6, 5, &[("PBI0103", 1)])),
+    ("deneb", (27, 27, &[])),
+    ("fabric-cli-gha", (6, 5, &[("PBI0103", 1)])),
+    ("oeai", (55, 36, &[("PBI0103", 19)])),
+    ("pbinextstep", (26, 25, &[("PBI0401", 1)])),
+    ("ripbi", (45, 23, &[("PBI0103", 22)])),
 ];
 
 #[derive(Default)]
@@ -75,6 +106,7 @@ struct Totals {
     refused: usize,
     by_version: usize,
     models: Models,
+    bindings: Bindings,
 }
 
 #[derive(Default)]
@@ -82,8 +114,15 @@ struct Models {
     read: usize,
     not_read: usize,
     external: u64,
-    objects: [u64; 7],
+    objects: [u64; 12],
     refused_by: BTreeMap<DiagnosticCode, usize>,
+}
+
+#[derive(Default)]
+struct Bindings {
+    queries: usize,
+    ready: usize,
+    blocked_by: BTreeMap<DiagnosticCode, usize>,
 }
 
 type Refusals<'a> = BTreeSet<(&'a SourceLocation, &'a DiagnosticCode)>;
@@ -147,7 +186,23 @@ fn inspect_model(inventory: &Inventory, totals: &mut Models) {
                 u64::from(context.status.read && context.kind == ModelContextKind::Role);
             totals.objects[6] +=
                 u64::from(context.status.read && context.kind == ModelContextKind::Culture);
+            totals.objects[9] +=
+                u64::from(context.status.read && context.kind == ModelContextKind::Perspective);
+            totals.objects[10] +=
+                u64::from(context.status.read && context.kind == ModelContextKind::Expression);
         }
+        let parts = model
+            .database
+            .iter()
+            .map(|db| &db.status)
+            .chain(model.definition.iter().map(|model| &model.status))
+            .chain(model.tables.iter().map(|table| &table.status))
+            .chain(model.relationships.iter().map(|relation| &relation.status))
+            .chain(model.context.iter().map(|entry| &entry.status))
+            .filter_map(|status| status.position.document.as_ref())
+            .filter(|doc| doc.as_str().ends_with(".tmdl"))
+            .collect::<BTreeSet<_>>();
+        totals.objects[11] += parts.len() as u64;
     } else {
         totals.not_read += 1;
     }
@@ -161,8 +216,27 @@ fn inspect_model(inventory: &Inventory, totals: &mut Models) {
     ]) {
         *total += count;
     }
+    totals.objects[7] += counts.model_hierarchies;
+    totals.objects[8] += counts.model_levels;
     for (_, code) in refusals {
         *totals.refused_by.entry(code.clone()).or_default() += 1;
+    }
+}
+
+fn inspect_bindings(inventory: &Inventory, totals: &mut Bindings) {
+    for query in inventory
+        .pages
+        .iter()
+        .flat_map(|page| page.visuals.iter())
+        .filter_map(|visual| visual.query.as_ref())
+    {
+        totals.queries += 1;
+        let binding = query.binding.as_ref().expect("query has no binding status");
+        match (&binding.refused_by, binding.ready) {
+            (None, true) => totals.ready += 1,
+            (Some(code), false) => *totals.blocked_by.entry(code.clone()).or_default() += 1,
+            _ => panic!("a query must be ready or blocked by a named code"),
+        }
     }
 }
 
@@ -193,7 +267,7 @@ fn check_model_counts(id: &str, totals: &Models) {
         .collect::<Vec<_>>();
     assert_eq!(
         counts, expected_counts,
-        "{id}: models (read, not read, external); read tables, columns, measures, relationships, partitions, roles and cultures"
+        "{id}: models (read, not read, external); read tables, columns, measures, relationships, partitions, roles, cultures, hierarchies, levels, perspectives, expressions and TMDL parts"
     );
     assert_eq!(
         refusals.as_slice(),
@@ -201,6 +275,17 @@ fn check_model_counts(id: &str, totals: &Models) {
         "{id}: model refusals by code"
     );
     eprintln!("Power BI sample models {id}: {counts:?}; refusals {refusals:?}");
+}
+
+fn check_query_counts(id: &str, totals: &Bindings, expected: QueryPins) {
+    let codes = totals
+        .blocked_by
+        .iter()
+        .map(|(code, count)| (code.as_str(), *count))
+        .collect::<Vec<_>>();
+    let counts = (totals.queries, totals.ready, codes.as_slice());
+    assert_eq!(counts, expected, "{id}: queries, ready, blocked by code");
+    eprintln!("Power BI sample queries {id}: {counts:?}");
 }
 
 fn inspect_projects(dir: &Path, totals: &mut Totals) {
@@ -224,6 +309,7 @@ fn inspect_projects(dir: &Path, totals: &mut Totals) {
                     check_counts("JSON", inventory.coverage.json);
                     check_counts("TMDL", inventory.coverage.tmdl);
                     inspect_model(&inventory, &mut totals.models);
+                    inspect_bindings(&inventory, &mut totals.bindings);
                     totals.opened += 1;
                     totals.reports_read += usize::from(inventory.report_status.read);
                     totals.pages_read += inventory.counts.pages;
@@ -259,6 +345,11 @@ fn every_public_project_opens_or_has_a_named_refusal() {
         let mut sample = Totals::default();
         inspect_projects(dir, &mut sample);
         check_model_counts(id, &sample.models);
+        let expected_queries = EXPECTED_QUERIES
+            .iter()
+            .find_map(|&(name, counts)| (id == name).then_some(counts))
+            .expect("a sample has no pinned query counts");
+        check_query_counts(id, &sample.bindings, expected_queries);
         assert_eq!(
             (
                 sample.opened,
@@ -281,7 +372,25 @@ fn every_public_project_opens_or_has_a_named_refusal() {
         totals.bookmarks_not_read += sample.bookmarks_not_read;
         totals.refused += sample.refused;
         totals.by_version += sample.by_version;
+        for (total, count) in totals.models.objects.iter_mut().zip(sample.models.objects) {
+            *total += count;
+        }
+        totals.bindings.queries += sample.bindings.queries;
+        totals.bindings.ready += sample.bindings.ready;
+        for (code, count) in sample.bindings.blocked_by {
+            *totals.bindings.blocked_by.entry(code).or_default() += count;
+        }
     }
+    check_query_counts(
+        "total",
+        &totals.bindings,
+        (165, 121, &[("PBI0103", 43), ("PBI0401", 1)]),
+    );
+    assert_eq!(
+        totals.models.objects[7..],
+        [23, 85, 1, 41, 320],
+        "total hierarchies, levels, perspectives, expressions and TMDL parts"
+    );
     eprintln!(
         "Power BI samples: {} projects; {} opened; {} reports read; {} of {} pages read; {} visuals read; {} of {} bookmarks read; {} refused ({} by revision)",
         totals.opened + totals.refused,

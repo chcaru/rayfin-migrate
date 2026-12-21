@@ -37,9 +37,26 @@ pub(crate) struct Scan {
     pub(crate) counts: DiagnosticCounts,
     pub(crate) limits: List<LimitRefusal>,
     pub(crate) excluded: List<ExcludedPart>,
+    #[cfg(test)]
+    #[allow(
+        clippy::disallowed_types,
+        reason = "per-part unit counts are recorded only for tests"
+    )]
+    pub(crate) part_units: Option<std::collections::BTreeMap<String, u64>>,
 }
 
 impl Scan {
+    #[cfg(test)]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "per-part unit counts are recorded only for tests"
+    )]
+    pub(crate) fn record_part_units(&mut self, path: &str, units: u64) {
+        if let Some(parts) = &mut self.part_units {
+            *parts.entry(path.to_owned()).or_default() += units;
+        }
+    }
+
     pub(crate) fn part(&mut self, how: Use) {
         tally(&mut self.coverage.parts, how, 1);
         if let Use::Ignore(rule) = how {
@@ -207,6 +224,27 @@ impl Scan {
         }
         Ok(())
     }
+
+    pub(crate) fn exclude_inheriting(
+        &mut self,
+        b: &Budget,
+        path: &str,
+        owner: &Disposition,
+    ) -> Result<(), Error> {
+        let code = owner.refused_by.clone().ok_or(Reason::CoverageInvariant)?;
+        let position = location(b, path)?;
+        self.part(Use::Unhandled);
+        self.coverage.unscanned += 1;
+        b.list_push(
+            &mut self.excluded,
+            ExcludedPart {
+                position,
+                ignored_by: None,
+                refused_by: Some(code),
+            },
+        )?;
+        Ok(())
+    }
 }
 
 pub(crate) fn location(b: &Budget, path: &str) -> Result<SourceLocation, Error> {
@@ -249,6 +287,12 @@ pub(crate) fn scan<T>(
     let refused_by = d.blocked.map(Reason::code);
     let read = refused_by.is_none();
     d.s.part(if read { Use::Read } else { Use::Unhandled });
+    #[cfg(test)]
+    {
+        // The independent expectations count JSON values below the root.
+        let units = d.s.coverage.json.total - prior.total - 1;
+        d.s.record_part_units(&part.path, units);
+    }
     Ok((
         value,
         Disposition {
