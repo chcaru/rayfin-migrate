@@ -3,7 +3,7 @@
     clippy::expect_used,
     reason = "test helpers may panic"
 )]
-//! Fusion of a dashboard's worksheets into fewer queries, on one synthetic workbook.
+//! Fusion of a dashboard's worksheets into fewer queries, on synthetic workbooks.
 //!
 //! `fixtures/view_fusion.twb` has one dashboard: two worksheets at one grouping with sums (one
 //! grain, F2), a count at the same grouping (its own grain, F2), a sum at another grouping, the
@@ -14,78 +14,98 @@
 //! second dashboard has two worksheets under one shared control and a FIXED value computed after
 //! a context filter (F3 over a filter input).
 //!
+//! `fixtures/view_fusion_guards.twb` has two sums and two reads of the same FIXED text extreme
+//! at one grouping (F6).
+//!
 //! Each rule is asserted by name, each deliberate violation by what it changes, and the fused
 //! queries are snapshot-tested.
 
+use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::sync::OnceLock;
 
 use rfm_ir::NodeId;
 use rfm_ir::plan::{
-    DataPlan, FusedMember, FusedQuery, FusedStatus, FusedVariant, LodRealization, ResultSource,
+    DataPlan, FusedMember, FusedQuery, FusedStatus, FusedVariant, GuardKind, LodRealization,
+    ResultSource, RuntimeGuard, WorksheetPlan,
 };
 use rfm_ir::semantic::SemanticModel;
-use rfm_plan::{Deviation, NameMap, PlanOptions, Planning, plan, unfuse};
+use rfm_ir::workbook::Workbook;
+use rfm_plan::{Deviation, NameMap, PlanOptions, dax, plan, unfuse};
 use rfm_tableau::{Limits, extract, read};
 
-const FUSION: &str = include_str!("fixtures/view_fusion.twb");
+#[derive(Clone, Copy)]
+struct Fixture {
+    name: &'static str,
+    xml: &'static str,
+}
+
+const FUSION: Fixture = Fixture {
+    name: "Fusion.twb",
+    xml: include_str!("fixtures/view_fusion.twb"),
+};
+const FUSION_GUARDS: Fixture = Fixture {
+    name: "Fusion Guards.twb",
+    xml: include_str!("fixtures/view_fusion_guards.twb"),
+};
+
+impl Fixture {
+    fn workbook(self) -> Workbook {
+        let xml = self.xml.replace("\r\n", "\n");
+        let raw = read(Cursor::new(xml.as_bytes()), self.name, &Limits::default()).unwrap();
+        extract(&raw).unwrap().workbook
+    }
+
+    fn plan(self, deviation: Option<Deviation>) -> DataPlan {
+        let workbook = self.workbook();
+        let model = rfm_resolve::resolve(&workbook).model;
+        plan(
+            &model,
+            &NameMap::synthetic(&workbook),
+            &PlanOptions {
+                deviation,
+                ..PlanOptions::default()
+            },
+        )
+        .plan
+    }
+}
 
 fn model() -> &'static SemanticModel {
     static MODEL: OnceLock<SemanticModel> = OnceLock::new();
-    MODEL.get_or_init(|| {
-        let xml = FUSION.replace("\r\n", "\n");
-        let raw = read(
-            Cursor::new(xml.as_bytes()),
-            "Fusion.twb",
-            &Limits::default(),
-        )
-        .unwrap();
-        let workbook = extract(&raw).unwrap().workbook;
-        rfm_resolve::resolve(&workbook).model
-    })
-}
-
-fn plan_fixture(deviation: Option<Deviation>) -> Planning {
-    let xml = FUSION.replace("\r\n", "\n");
-    let raw = read(
-        Cursor::new(xml.as_bytes()),
-        "Fusion.twb",
-        &Limits::default(),
-    )
-    .unwrap();
-    let workbook = extract(&raw).unwrap().workbook;
-    let names = NameMap::synthetic(&workbook);
-    plan(
-        model(),
-        &names,
-        &PlanOptions {
-            deviation,
-            ..PlanOptions::default()
-        },
-    )
+    MODEL.get_or_init(|| rfm_resolve::resolve(&FUSION.workbook()).model)
 }
 
 fn fusion() -> &'static DataPlan {
-    static PLANNING: OnceLock<Planning> = OnceLock::new();
-    &PLANNING.get_or_init(|| plan_fixture(None)).plan
+    static PLAN: OnceLock<DataPlan> = OnceLock::new();
+    PLAN.get_or_init(|| FUSION.plan(None))
 }
 
-fn id(name: &str) -> NodeId {
-    fusion()
-        .worksheets
+fn fusion_guards() -> &'static DataPlan {
+    static PLAN: OnceLock<DataPlan> = OnceLock::new();
+    PLAN.get_or_init(|| FUSION_GUARDS.plan(None))
+}
+
+fn worksheet<'p>(plan: &'p DataPlan, name: &str) -> &'p WorksheetPlan {
+    plan.worksheets
         .iter()
         .find(|w| w.name == name)
         .unwrap_or_else(|| panic!("no worksheet {name}"))
-        .worksheet
-        .clone()
+}
+
+fn id(name: &str) -> NodeId {
+    worksheet(fusion(), name).worksheet.clone()
 }
 
 /// The fused query `name` is a member of, and its membership.
 fn member<'p>(plan: &'p DataPlan, name: &str) -> Option<(&'p FusedQuery, &'p FusedMember)> {
-    let ws = id(name);
-    plan.fused
-        .iter()
-        .find_map(|f| f.members.iter().find(|m| m.worksheet == ws).map(|m| (f, m)))
+    let ws = &worksheet(plan, name).worksheet;
+    plan.fused.iter().find_map(|f| {
+        f.members
+            .iter()
+            .find(|m| &m.worksheet == ws)
+            .map(|m| (f, m))
+    })
 }
 
 fn fused_column<'p>(m: &'p FusedMember, column: &str) -> &'p str {
@@ -231,26 +251,103 @@ fn unfuse_takes_one_worksheet_out_and_leaves_the_query() {
 
 #[test]
 fn deviation_fusion_ignores_filters_fuses_the_filtered_worksheet() {
-    let plan = plan_fixture(Some(Deviation::FusionIgnoresFilters)).plan;
+    let plan = FUSION.plan(Some(Deviation::FusionIgnoresFilters));
     assert!(member(&plan, "North Amount By Area").is_some());
 }
 
 #[test]
 fn deviation_fusion_grain_ignored_gives_members_every_row() {
-    let plan = plan_fixture(Some(Deviation::FusionGrainIgnored)).plan;
+    let plan = FUSION.plan(Some(Deviation::FusionGrainIgnored));
     let (q, _) = member(&plan, "Amount By Area").unwrap();
     assert!(!q.query.grains.is_empty());
     assert!(q.members.iter().all(|m| m.grain.is_none()));
 }
 
+fn guard_set(guards: &[RuntimeGuard]) -> BTreeSet<(GuardKind, &str)> {
+    guards
+        .iter()
+        .map(|g| (g.kind, g.subject.as_str()))
+        .collect()
+}
+
 #[test]
-fn snapshots() {
+fn f6_a_guard_stops_only_the_members_that_carry_it() {
+    let plan = fusion_guards();
+    let (a, _) = member(plan, "Plain A").unwrap();
+    let (b, _) = member(plan, "Plain B").unwrap();
+    assert_eq!(a.name, b.name);
+    let guards = dax::runtime_guards(&a.query);
+    assert!(
+        guards.is_empty(),
+        "{} carries {guards:?}:\n{}",
+        a.name,
+        dax::query(&a.query).unwrap()
+    );
+    for name in ["Extreme", "Extreme 2"] {
+        let ws = &worksheet(plan, name).worksheet;
+        assert!(!a.members.iter().any(|m| &m.worksheet == ws));
+    }
+}
+
+#[test]
+fn f6_members_with_one_guard_still_fuse() {
+    let plan = fusion_guards();
+    let (a, _) = member(plan, "Extreme").unwrap();
+    let (b, _) = member(plan, "Extreme 2").unwrap();
+    assert_eq!(a.name, b.name);
+    let guards = dax::runtime_guards(&a.query);
+    assert_eq!(guards.len(), 1);
+    assert_eq!(guards[0].kind, GuardKind::TextExtremeUndecided);
+    for name in ["Extreme", "Extreme 2"] {
+        assert_eq!(guard_set(&guards), guard_set(&worksheet(plan, name).guards));
+    }
+    insta::assert_snapshot!("f6_fused_dax", fused_queries(plan));
+}
+
+#[test]
+fn f6_fused_guards_match_each_member() {
+    for fixture in [FUSION, FUSION_GUARDS] {
+        for deviation in [
+            None,
+            Some(Deviation::FusionIgnoresFilters),
+            Some(Deviation::FusionGrainIgnored),
+        ] {
+            let plan = fixture.plan(deviation);
+            for fused in &plan.fused {
+                let guards = dax::runtime_guards(&fused.query);
+                let guards = guard_set(&guards);
+                for member in &fused.members {
+                    let sheet = plan
+                        .worksheets
+                        .iter()
+                        .find(|w| w.worksheet == member.worksheet)
+                        .unwrap();
+                    assert_eq!(
+                        guard_set(&sheet.guards),
+                        guards,
+                        "{} {deviation:?}: {} / {}",
+                        fixture.name,
+                        fused.name,
+                        sheet.name
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn fused_queries(plan: &DataPlan) -> String {
     let mut queries = String::new();
-    for f in &fusion().fused {
+    for f in &plan.fused {
         queries.push_str(&format!("-- {}\n", f.name));
-        queries.push_str(&rfm_plan::dax::query(&f.query).unwrap());
+        queries.push_str(&dax::query(&f.query).unwrap());
         queries.push('\n');
     }
+    queries
+}
+
+#[test]
+fn snapshots() {
     insta::assert_json_snapshot!("view_fusion_fused", &fusion().fused);
-    insta::assert_snapshot!("view_fusion_dax", queries);
+    insta::assert_snapshot!("view_fusion_dax", fused_queries(fusion()));
 }

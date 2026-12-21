@@ -823,6 +823,7 @@ pub(super) fn restore(model: &SemanticModel, names: &NameMap, plan: &DataPlan) -
                 .collect();
             design.row_filters.clone_from(&table.row_filters);
             design.semi_joins.clone_from(&table.semi_joins);
+            design.lookups.clone_from(&table.lookups);
             design.relationships = physical
                 .relationships
                 .iter()

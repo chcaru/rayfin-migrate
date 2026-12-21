@@ -38,12 +38,14 @@
               <local-name>[Zone]</local-name>
               <parent-name>[Sales_0A1B]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Product</remote-name>
               <local-name>[Product]</local-name>
               <parent-name>[Sales_0A1B]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Amount</remote-name>
@@ -56,12 +58,14 @@
               <local-name>[Zone (Staff)]</local-name>
               <parent-name>[Staff_2C3D]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Region</remote-name>
               <local-name>[Region]</local-name>
               <parent-name>[Staff_2C3D]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Manager</remote-name>
@@ -74,6 +78,7 @@
               <local-name>[Region (Regions)]</local-name>
               <parent-name>[Regions_4E5F]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Region Name</remote-name>
@@ -86,6 +91,7 @@
               <local-name>[Product (Products)]</local-name>
               <parent-name>[Products_6A7B]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Category</remote-name>

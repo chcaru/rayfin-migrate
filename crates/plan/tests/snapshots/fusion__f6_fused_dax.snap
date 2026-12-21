@@ -1,0 +1,50 @@
+---
+source: crates/plan/tests/fusion.rs
+expression: fused_queries(plan)
+---
+-- fused-1
+DEFINE
+    MEASURE 'Pulsars'[MIN(First Glyph)] =
+        MIN('Pulsars'[First Glyph])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Pulsars'[Pulsar Ring],
+            "@rows", COUNTROWS('Pulsars'),
+            "@m1", [MIN(First Glyph)]
+        )
+    VAR __decided1 =
+        ISEMPTY(FILTER(ALL('Pulsars'[First Glyph (undecided)]), 'Pulsars'[First Glyph (undecided)]))
+    VAR __guarded =
+        FILTER(
+            __result,
+            IF(__decided1, TRUE(), ERROR("a FIXED MIN or MAX of text has a partition of more than one value, and which of them Tableau's collation puts first is not established"))
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __guarded,
+        "Pulsar Ring", 'Pulsars'[Pulsar Ring],
+        "MIN(First Glyph)", [@m1]
+    )
+ORDER BY [Pulsar Ring]
+
+-- fused-2
+DEFINE
+    MEASURE 'Pulsars'[SUM(Pulse Count)] =
+        SUM('Pulsars'[Pulse Count])
+    MEASURE 'Pulsars'[SUM(Burst Count)] =
+        SUM('Pulsars'[Burst Count])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'Pulsars'[Pulsar Ring],
+            "@rows", COUNTROWS('Pulsars'),
+            "@m1", [SUM(Pulse Count)],
+            "@m2", [SUM(Burst Count)]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Pulsar Ring", 'Pulsars'[Pulsar Ring],
+        "SUM(Pulse Count)", [@m1],
+        "SUM(Burst Count)", [@m2]
+    )
+ORDER BY [Pulsar Ring]

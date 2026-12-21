@@ -5,8 +5,8 @@
 //! copy's names, types and counts, with the rules that need statistics switched on, exactly as
 //! the data path plans, without reaching Fabric. It refuses a copy this build would not plan on
 //! ([`StagedCopy::tables_for`]): one of other extracts or another staging program, or statistics
-//! of another staging run or not computed by this build's statistics program (or by an earlier
-//! one that computes the same on a copy with no bound table, `freshness::SAME_ON_STAGED`).
+//! of another staging run or not last written by a successful run of this build's statistics
+//! program, counts of relationship keys included.
 //!
 //! [`artifact::STAGED_COPY`]: crate::artifact::STAGED_COPY
 
@@ -96,8 +96,9 @@ impl StagedCopy {
     ///
     /// Why the copy is refused: its staging did not succeed; it is of other extracts or of
     /// another staging program than this build's (the staging key differs); it has no
-    /// statistics, or they are of another staging run, or this build's statistics program has
-    /// not run on it.
+    /// statistics, or they are of another staging run, or this build's statistics program did
+    /// not make their last run or failed in it, or they hold counts of a relationship's keys
+    /// that another program left.
     pub fn tables_for(&self, workbook: &Path) -> Result<Vec<StagedTable>, String> {
         let key = staging_key(workbook).map_err(|e| e.to_string())?;
         self.tables_with_key(&key)
@@ -143,17 +144,51 @@ impl StagedCopy {
             ));
         }
         let program = freshness::statistics_key();
-        if !freshness::computed_by(statistics, staging, &program) {
-            let last = statistics
-                .runs
-                .iter()
-                .rev()
-                .find(|r| r.status == "succeeded")
-                .map_or_else(|| "no program".to_owned(), |r| short(&r.program));
+        if !statistics.ran(&program) {
+            let this_builds = short(&program);
+            let last = match statistics.runs.last() {
+                None => format!(
+                    "a statistics program that did not record itself, not by this build's \
+                     ({this_builds})"
+                ),
+                Some(r) if r.program == program => {
+                    format!(
+                        "a {} run of this build's statistics program ({this_builds})",
+                        r.status
+                    )
+                }
+                Some(r) => {
+                    let run = if r.status == "succeeded" {
+                        String::new()
+                    } else {
+                        format!("a {} run of ", r.status)
+                    };
+                    format!(
+                        "{run}statistics program {}, not by this build's ({this_builds})",
+                        short(&r.program)
+                    )
+                }
+            };
             return Err(format!(
-                "its statistics were computed by statistics program {last}, not by this build's \
-                 ({}): a statistic this build's rules read may be missing or counted otherwise; \
-                 run the data path on Fabric with this build to compute them",
+                "its statistics were last written by {last}: a statistic this build's rules read \
+                 may be missing or counted otherwise; run the data path on Fabric with this \
+                 build to compute them"
+            ));
+        }
+        if let Some(stale) = statistics
+            .relationships
+            .iter()
+            .find(|r| r.program.as_deref() != Some(program.as_str()))
+        {
+            let counted_by = stale.program.as_deref().map_or_else(
+                || "a statistics program that did not record itself".to_owned(),
+                |p| format!("statistics program {}", short(p)),
+            );
+            return Err(format!(
+                "its statistics hold the key counts of relationship {}, counted by {counted_by}, \
+                 not by this build's ({}): run the data path on Fabric with this build to count \
+                 them again",
+                short(&stale.id),
                 short(&program)
             ));
         }
@@ -167,8 +202,8 @@ fn short(key: &str) -> String {
     key.chars().take(12).collect()
 }
 
-/// This build's statistics program, as its key: what a staged copy's statistics must have been
-/// computed by for [`StagedCopy::tables_for`] to accept them.
+/// This build's statistics program, as its key: what must have made the last run on a staged
+/// copy's statistics, and succeeded, for [`StagedCopy::tables_for`] to accept them.
 #[must_use]
 pub fn statistics_program() -> String {
     freshness::statistics_key()
@@ -298,57 +333,161 @@ mod tests {
         );
     }
 
-    /// Undoes, in this build's `stats.py`, exactly the lines source binding added (`version` and
-    /// `counted`, both read from a bound table only) and finds the earlier program's key: so the
-    /// two programs compute the same statistics of a copy with no bound table.
-    #[test]
-    fn the_statistics_program_before_binding_differs_only_on_bound_tables() {
-        use rfm_fabric::notebook::{STATS_INLINE_PY, STATS_PY};
+    const OLDER: &str = "0123456789abcdef";
 
-        let undo = [
-            (
-                "    staging result's order. A bound table (a bind result's) is counted at the Delta version the\n    bind program read (\"version\") and only in the columns it counted (\"counted\"), those the\n    workbook reads.\"\"\"\n",
-                "    staging result's order.\"\"\"\n",
-            ),
-            ("        counted = table.get(\"counted\")\n", ""),
-            (
-                "                if c.get(\"deltaType\") == kind and c.get(\"deltaName\")\n                and (counted is None or c[\"deltaName\"] in counted)]\n",
-                "                if c.get(\"deltaType\") == kind and c.get(\"deltaName\")]\n",
-            ),
-            (
-                "        entry = {\"deltaTable\": table[\"deltaTable\"], \"columns\": named(table, \"string\"),\n                 \"timestamps\": named(table, \"timestamp\")}\n        if table.get(\"version\") is not None:\n            entry[\"version\"] = table[\"version\"]\n        tables.append(entry)\n",
-                "        tables.append({\"deltaTable\": table[\"deltaTable\"], \"columns\": named(table, \"string\"),\n                       \"timestamps\": named(table, \"timestamp\")})\n",
-            ),
-            (
-                "    reader = spark.read.format(\"delta\")\n    if table.get(\"version\") is not None:\n        reader = reader.option(\"versionAsOf\", table[\"version\"])\n    df = reader.load(onelake(config, \"Tables/\" + table[\"deltaTable\"]))\n",
-                "    df = spark.read.format(\"delta\").load(onelake(config, \"Tables/\" + table[\"deltaTable\"]))\n",
-            ),
-        ];
-        let mut before = STATS_PY.to_owned();
-        for (now, then) in undo {
-            assert_eq!(before.matches(now).count(), 1, "{now}");
-            before = before.replace(now, then);
+    /// A current copy on which an older statistics program ran before this build's, holding the
+    /// key counts of relationship `r` as `counted_by` recorded them (`None`: no program).
+    fn holding(counted_by: Option<&str>) -> StagedCopy {
+        let program = freshness::statistics_key();
+        let mut staged = copy(&program, "r1");
+        let statistics = staged.statistics.as_mut().unwrap();
+        let older = json!({"runId": "w", "program": OLDER, "status": "succeeded"});
+        statistics
+            .runs
+            .insert(0, serde_json::from_value(older).unwrap());
+        let ends = json!({"distinct": 3, "nullKeys": 0, "unmatched": 0});
+        let mut entry = json!({"id": "r", "first": ends, "second": ends});
+        if let Some(counted_by) = counted_by {
+            entry["program"] = json!(counted_by);
         }
-        assert_eq!(
-            freshness::statistics_key_of(&[&before, STATS_INLINE_PY]),
-            freshness::SAME_ON_STAGED[0]
+        statistics.relationships = serde_json::from_value(json!([entry])).unwrap();
+        staged
+    }
+
+    #[test]
+    fn key_counts_another_statistics_program_left_make_the_statistics_step_run() {
+        let program = freshness::statistics_key();
+        let needed = ["r".to_owned()];
+        let decide = |staged: &StagedCopy| {
+            freshness::statistics(
+                false,
+                staged.statistics.as_ref(),
+                &staged.staging,
+                &program,
+                &needed,
+            )
+        };
+        for counted_by in [Some(OLDER), None] {
+            let decision = decide(&holding(counted_by));
+            let freshness::Decision::Run(reason) = &decision else {
+                panic!("the key counts of another program are taken as current: {decision:?}");
+            };
+            assert!(
+                reason.contains("relationship r were counted by another statistics program"),
+                "{reason}"
+            );
+        }
+        let current = decide(&holding(Some(program.as_str())));
+        assert!(
+            matches!(current, freshness::Decision::Skip(_)),
+            "{current:?}"
         );
     }
 
     #[test]
-    fn an_earlier_program_that_is_the_same_on_staged_tables_is_accepted_only_without_bound_ones() {
-        let earlier = freshness::SAME_ON_STAGED[0];
-        assert!(copy(earlier, "r1").tables_with_key("k1").is_ok());
-        let mut bound = copy(earlier, "r1");
-        bound.staging.tables[0].version = Some(3);
+    fn a_copy_holding_key_counts_of_another_statistics_program_is_refused_by_name() {
+        let program = freshness::statistics_key();
+        let this_builds = format!("not by this build's ({})", super::short(&program));
+        let refused = holding(Some(OLDER)).tables_with_key("k1").unwrap_err();
         assert!(
-            bound
-                .tables_with_key("k1")
-                .unwrap_err()
-                .contains("not by this build's")
+            refused.contains(
+                "its statistics hold the key counts of relationship r, counted by statistics \
+                 program 0123456789ab,"
+            ),
+            "{refused}"
         );
-        let mut counted = copy(earlier, "r1");
-        counted.staging.tables[0].counted = Some(vec!["name".to_owned()]);
-        assert!(counted.tables_with_key("k1").is_err());
+        assert!(refused.contains(&this_builds), "{refused}");
+        let refused = holding(None).tables_with_key("k1").unwrap_err();
+        assert!(
+            refused.contains(
+                "its statistics hold the key counts of relationship r, counted by a statistics \
+                 program that did not record itself,"
+            ),
+            "{refused}"
+        );
+        assert!(refused.contains(&this_builds), "{refused}");
+        assert!(
+            holding(Some(program.as_str()))
+                .tables_with_key("k1")
+                .is_ok()
+        );
+    }
+
+    /// A current copy whose statistics list the runs `runs` (program, status), oldest first.
+    fn with_runs(runs: &[(&str, &str)]) -> StagedCopy {
+        let program = freshness::statistics_key();
+        let mut staged = copy(&program, "r1");
+        let runs: Vec<_> = runs
+            .iter()
+            .map(|(program, status)| json!({"program": program, "status": status}))
+            .collect();
+        staged.statistics.as_mut().unwrap().runs = serde_json::from_value(json!(runs)).unwrap();
+        staged
+    }
+
+    #[test]
+    fn a_later_run_of_another_statistics_program_makes_the_statistics_step_run() {
+        let program = freshness::statistics_key();
+        let this = program.as_str();
+        let decide = |staged: &StagedCopy| {
+            freshness::statistics(
+                false,
+                staged.statistics.as_ref(),
+                &staged.staging,
+                &program,
+                &[],
+            )
+        };
+        for later in [(OLDER, "succeeded"), (OLDER, "failed")] {
+            let decision = decide(&with_runs(&[(this, "succeeded"), later]));
+            let freshness::Decision::Run(reason) = &decision else {
+                panic!(
+                    "statistics another program wrote to last are taken as current: {decision:?}"
+                );
+            };
+            assert!(
+                reason.contains(
+                    "statistics program 0123456789ab ran on this staged copy after this version's"
+                ),
+                "{reason}"
+            );
+        }
+        let current = decide(&with_runs(&[(OLDER, "succeeded"), (this, "succeeded")]));
+        assert!(
+            matches!(current, freshness::Decision::Skip(_)),
+            "{current:?}"
+        );
+    }
+
+    #[test]
+    fn a_copy_another_statistics_program_wrote_to_last_is_refused_by_name() {
+        let program = freshness::statistics_key();
+        let this = program.as_str();
+        let this_builds = format!("not by this build's ({})", super::short(&program));
+        let refused = with_runs(&[(this, "succeeded"), (OLDER, "succeeded")])
+            .tables_with_key("k1")
+            .unwrap_err();
+        assert!(
+            refused
+                .contains("its statistics were last written by statistics program 0123456789ab,"),
+            "{refused}"
+        );
+        assert!(refused.contains(&this_builds), "{refused}");
+        let refused = with_runs(&[(this, "succeeded"), (OLDER, "failed")])
+            .tables_with_key("k1")
+            .unwrap_err();
+        assert!(
+            refused.contains(
+                "its statistics were last written by a failed run of statistics program \
+                 0123456789ab,"
+            ),
+            "{refused}"
+        );
+        assert!(refused.contains(&this_builds), "{refused}");
+        assert!(
+            with_runs(&[(OLDER, "succeeded"), (this, "succeeded")])
+                .tables_with_key("k1")
+                .is_ok()
+        );
     }
 }

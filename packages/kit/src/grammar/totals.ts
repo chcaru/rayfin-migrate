@@ -37,21 +37,36 @@ export function isTotalRow(row: Row): boolean {
  *
  * Under a scrolling table's window, a total taken across a field of `rowsShelf` is drawn only in the
  * window that holds the last row, as Tableau draws it below all the others; any other total's rows are
- * kept where `drawn` holds their members of `rowsShelf`, so that a window draws the totals of its own rows.
+ * kept where one row of `drawn` holds all their members of `rowsShelf` together, so that a window draws the
+ * totals of its own rows and of no row out of view.
  */
 export function totalRows(totals: readonly ChartTotal[], drawn: readonly Row[], window: RowWindow | null, rowsShelf: readonly string[]): Row[] {
   const out: Row[] = [];
-  const present = window ? new Map(rowsShelf.map((name) => [name, new Set(drawn.map((r) => memberKey(r[name])))])) : null;
+  const inView = new Map<string, Set<string>>();
   for (const total of totals) {
     const across = total.across.map((f) => (isFieldUse(f) ? f.field : f).name);
     const label = total.label || GRAND_TOTAL;
     if (window && across.some((name) => rowsShelf.includes(name)) && window.first + window.shown < window.total) continue;
     for (const row of total.rows) {
-      if (present && rowsShelf.some((name) => !across.includes(name) && name in row && !present.get(name)?.has(memberKey(row[name])))) continue;
+      const kept = rowsShelf.filter((name) => !across.includes(name) && name in row);
+      if (window && kept.length > 0) {
+        const id = kept.join('\u0000');
+        let keys = inView.get(id);
+        if (!keys) {
+          keys = new Set(drawn.map((r) => rowKey(r, kept)));
+          inView.set(id, keys);
+        }
+        if (!keys.has(rowKey(row, kept))) continue;
+      }
       const drawnRow: Record<string, unknown> = { ...row, [TOTAL_FIELD]: label };
       for (const name of across) drawnRow[name] = TOTAL_MEMBER;
       out.push(drawnRow);
     }
   }
   return out;
+}
+
+/** The members `row` holds in `fields`, as one key. */
+function rowKey(row: Row, fields: readonly string[]): string {
+  return fields.map((name) => memberKey(row[name])).join('\u0000');
 }

@@ -110,7 +110,7 @@ pub fn case_variants(args: &CaseVariantsArgs) -> anyhow::Result<()> {
             if current {
                 "current"
             } else if statistics.is_some() {
-                "from an older program"
+                "not current"
             } else {
                 "missing"
             },

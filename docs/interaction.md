@@ -370,8 +370,10 @@ State lives in `state/`:
   `filterTargetUnplanned` (no worksheet it filters is planned with its filter),
   `filterSourceUnplanned` (the drawn source has no planned query) or `filterTargetNotDrawn` (no
   worksheet it filters is drawn from a planned query). A parameter action uses `parameterUnread`
-  when nothing the app draws reads the parameter, and `parameterDuplicate` when another action
-  sets the parameter the same way from the same marks and is the one kept. A source the app draws as a placeholder has no marks to
+  when nothing the app draws reads the parameter. One that sets the parameter the same way from
+  the same marks as another is not left out: the other is wired for it on that source, lists it
+  in `standsFor`, and an info diagnostic names the pair (`parameterDuplicate`), since a selection
+  applies the two once. A source the app draws as a placeholder has no marks to
   select: each action naming it is listed there as `sourceNotDrawn` (with the source's blockers),
   as a whole when it has no drawn source left. None is a refusal: the
   selection still applies the source's actions on select, as the click does in Tableau. An

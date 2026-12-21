@@ -66,7 +66,7 @@ pub fn content_ids(
     let versions: Vec<String> = versions.iter().map(|(t, v)| format!("{t}\t{v}")).collect();
     parts.extend(versions.iter().map(String::as_bytes));
     let tables = format!("t_{}", &freshness::digest(&parts)[..KEY_DIGITS]);
-    let files = model_definition(workbook, &designs, PLACEHOLDER, source)?;
+    let files = model_definition(workbook, &designs, PLACEHOLDER, source, None)?;
     let model = format!("{tables}_{}", &freshness::tmdl_key(&files)[..KEY_DIGITS]);
     Ok(ContentIds { tables, model })
 }
@@ -124,6 +124,7 @@ mod tests {
                 columns,
                 row_filters: Vec::new(),
                 semi_joins: Vec::new(),
+                lookups: Vec::new(),
             }],
             relationships: Vec::new(),
         }]

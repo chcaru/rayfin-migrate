@@ -47,10 +47,10 @@ use rfm_fabric::g0::StagingResult;
 use rfm_fabric::livy::{SessionPolicy, SparkSession};
 use rfm_fabric::marker::{Orphan, OrphanOutcome, settle_orphans};
 use rfm_fabric::model::{self, DEFAULT_CULTURE, SEMANTIC_MODEL};
-use rfm_fabric::notebook::{DeriveTableSpec, SeedTable};
+use rfm_fabric::notebook::{DeriveTableSpec, KeyExpressions, RelationshipKeys, SeedTable};
 use rfm_fabric::stage::{self, DeriveOptions, DeriveResult, StageOptions};
 use rfm_fabric::statistics::{self as statistics, Statistics, StatisticsOptions};
-use rfm_fabric::{FabricClient, OneLakeClient, PowerBiClient, Redactor};
+use rfm_fabric::{FabricClient, OneLakeClient, PowerBiClient, Redactor, TableLayout};
 use rfm_ir::NodeId;
 use rfm_ir::gates::{
     CaptureFailures, G1Class, G1Report, GateOutcome, NotEvaluable, NotEvaluableReason,
@@ -73,7 +73,10 @@ use serde::{Deserialize, Serialize};
 use crate::domains::{self, DomainScore};
 use crate::freshness::{self, Decision, MARKER_VERSION, ModelAction, ModelMarker};
 use crate::fusion::{self, FusedMemberScore, FusedScore};
-use crate::offline::{BlockerLine, Loaded, load, plan_report, staged_tables, with_statistics};
+use crate::offline::{
+    BlockerLine, Loaded, counted_relationships, load, plan_report, staged_tables, with_key_counts,
+    with_statistics,
+};
 use crate::output::{MigrateError, Migrated, ScenarioData, artifact};
 use crate::readiness::{self, RefreshFailure};
 use crate::reuse::{self, QUERY_RECORD_VERSION, QueryRecord};
@@ -675,6 +678,7 @@ pub(crate) fn derive_tables(
                 )
                 .reading(table.reads)
                 .keeping(table.kept_sql)
+                .checking_lookup_rows(table.lookup_rows_sql)
                 .counting_unheld(table.unheld_sql)
                 .counting_geocoded(table.geocode_sql),
             );
@@ -714,6 +718,7 @@ pub(crate) fn model_definition(
     designs: &[PhysicalDesign],
     name: &str,
     source: DirectLakeSource,
+    schema: Option<&str>,
 ) -> Result<Vec<rfm_model::DefinitionFile>, PipelineError> {
     let plan = DataPlan {
         workbook: workbook.clone(),
@@ -727,7 +732,13 @@ pub(crate) fn model_definition(
         highlights: Vec::new(),
         highlighters: Vec::new(),
     };
-    let spec = spec::spec_from_plan(&plan, name, DEFAULT_CULTURE, source)?;
+    let mut spec = spec::spec_from_plan(&plan, name, DEFAULT_CULTURE, source)?;
+    // In a lakehouse with schemas the derive step wrote the model tables in the default one.
+    if let Some(schema) = schema {
+        for table in &mut spec.tables {
+            table.schema_name = Some(schema.to_owned());
+        }
+    }
     Ok(rfm_model::write_tmdl(&spec)?)
 }
 
@@ -1564,6 +1575,11 @@ struct Staged {
     /// The statistics run this run's staging session was asked to make after staging, when it
     /// staged (see [`StageOptions::statistics_program`]).
     inline_statistics: Option<String>,
+    /// Where the lakehouse keeps its tables: told for a bound run, whose lakehouse is not
+    /// ours; [`TableLayout::Flat`] for a staged copy, whose lakehouse staging made.
+    layout: TableLayout,
+    /// Where each bound table is, in a bound run.
+    located: Vec<crate::binding::Located>,
 }
 
 /// One scenario's plan.
@@ -2102,8 +2118,11 @@ pub fn stage_only(
     };
     let staged = std::fs::create_dir_all(&options.out)
         .map_err(PipelineError::io("create", &options.out))
-        .and_then(|()| run.stage_step())
-        .and_then(|staged| run.statistics_step(staged))
+        .and_then(|()| {
+            let loaded = load(&options.workbook)?;
+            let staged = run.stage_step()?;
+            run.statistics_step(staged, &loaded)
+        })
         .and_then(|staged| run.write_staged_copy(&staged));
     run.end_spark();
     match staged {
@@ -2194,12 +2213,18 @@ pub fn statistics_only(
                     reason: format!("there is no lakehouse `{}`", options.lakehouse_name),
                 })?;
             let result = run.read_staging(&lakehouse_id)?;
-            let staged = run.statistics_step(Staged {
-                lakehouse_id,
-                result,
-                statistics: None,
-                inline_statistics: None,
-            })?;
+            let loaded = load(&options.workbook)?;
+            let staged = run.statistics_step(
+                Staged {
+                    lakehouse_id,
+                    result,
+                    statistics: None,
+                    inline_statistics: None,
+                    layout: TableLayout::Flat,
+                    located: Vec::new(),
+                },
+                &loaded,
+            )?;
             run.write_staged_copy(&staged)
         });
     run.end_spark();
@@ -2276,6 +2301,8 @@ pub fn staged_copy_only(
                 result,
                 statistics,
                 inline_statistics: None,
+                layout: TableLayout::Flat,
+                located: Vec::new(),
             };
             run.write_staged_copy(&staged)?;
             Ok(StagedCopy::new(staged.result, staged.statistics))
@@ -2373,6 +2400,8 @@ pub fn plan_on_staged_copy(
         result: copy.staging.clone(),
         statistics: copy.statistics.clone(),
         inline_statistics: None,
+        layout: TableLayout::Flat,
+        located: Vec::new(),
     };
     let (planned, merged) = run.plan(&loaded, &capture, &staged, &scenarios)?;
     write_json(&options.out.join("design.json"), &merged)?;
@@ -2447,7 +2476,7 @@ impl Run<'_> {
         let opened = self.open_parameters(&mut loaded, &capture);
         let scenarios = self.scenarios_of(&capture)?;
         let staged = self.stage_step()?;
-        let staged = self.statistics_step(staged)?;
+        let staged = self.statistics_step(staged, &loaded)?;
         self.write_staged_copy(&staged)?;
 
         let started = Instant::now();
@@ -2467,7 +2496,13 @@ impl Run<'_> {
 
         let derive_run = self.derive_step(&merged, &staged)?;
         self.end_spark();
-        let item_id = self.model_step(&loaded, &merged, &staged.lakehouse_id, &derive_run)?;
+        let item_id = self.model_step(
+            &loaded,
+            &merged,
+            &staged.lakehouse_id,
+            staged.layout.model_schema(),
+            &derive_run,
+        )?;
 
         let transport = ExecuteQueriesTransport::new(
             self.clients.powerbi.clone(),
@@ -2592,6 +2627,7 @@ impl Run<'_> {
                 (self.options.experiments.relationships, "relationships"),
                 (self.options.experiments.maps, "maps"),
                 (self.options.experiments.sort_measures, "sortMeasures"),
+                (self.options.experiments.conditions, "conditions"),
             ]
             .into_iter()
             .filter(|(on, _)| *on)
@@ -2967,6 +3003,22 @@ impl Run<'_> {
         self.logged_tables(lakehouse_id, &names)
     }
 
+    /// Whether the lakehouse has schemas, from its properties.
+    ///
+    /// # Errors
+    ///
+    /// [`PipelineError::InvalidOption`] when that cannot be told: a table's path would be a
+    /// guess.
+    fn table_layout(&self, lakehouse_id: &str) -> Result<TableLayout, PipelineError> {
+        let lakehouse = self
+            .clients
+            .fabric
+            .get_lakehouse(&self.options.workspace_id, lakehouse_id)
+            .map_err(|e| self.redactor.error(e))
+            .map_err(PipelineError::fabric("read the lakehouse's properties"))?;
+        TableLayout::of(&lakehouse).map_err(PipelineError::InvalidOption)
+    }
+
     fn read_lakehouse_json<T: serde::de::DeserializeOwned>(
         &self,
         lakehouse_id: &str,
@@ -3091,6 +3143,8 @@ impl Run<'_> {
                 result,
                 statistics: None,
                 inline_statistics: None,
+                layout: TableLayout::Flat,
+                located: Vec::new(),
             });
         }
         let reason = match decision {
@@ -3162,6 +3216,8 @@ impl Run<'_> {
             result,
             statistics: None,
             inline_statistics: report.statistics_run,
+            layout: TableLayout::Flat,
+            located: Vec::new(),
         })
     }
 
@@ -3194,14 +3250,22 @@ impl Run<'_> {
             self.read_record(&lakehouse_id, &path, "a derive result")?;
         self.check_owner(derived.as_ref())?;
         self.check_copy_kind(&lakehouse_id)?;
-        let versions = rfm_fabric::bind::table_versions(
-            &self.clients.onelake,
-            &lakehouse_id,
-            &binding.delta_tables(),
-        )
-        .map_err(|e| PipelineError::Staging(self.redactor.text(&e.to_string())))?;
+        let layout = self.table_layout(&lakehouse_id)?;
+        let located = binding.locate(&layout)?;
+        let paths: Vec<String> = located.iter().map(|l| l.path.clone()).collect();
+        let versions =
+            rfm_fabric::bind::table_versions(&self.clients.onelake, &lakehouse_id, &paths)
+                .map_err(|e| PipelineError::Staging(self.redactor.text(&e.to_string())))?;
+        // Listed by path, known from here on by the name the run reads each table as.
+        let versions: Vec<rfm_fabric::bind::TableVersion> = located
+            .iter()
+            .zip(versions)
+            .map(|(l, v)| {
+                rfm_fabric::bind::TableVersion::new(l.name.clone(), v.version, v.last_modified)
+            })
+            .collect();
         // Every program of the run reads each table at the version listed here.
-        let tables = binding.bind_tables(&loaded.workbook, &versions);
+        let tables = binding.bind_tables(&loaded.workbook, &located, &versions);
         let key = binding.input_key(&tables, &versions);
         let path = self.result_path();
         let current: Option<StagingResult> =
@@ -3295,6 +3359,8 @@ impl Run<'_> {
             result: resolved,
             statistics: None,
             inline_statistics: None,
+            layout,
+            located,
         })
     }
     /// The staging result of tables another tool wrote, read as it is (see
@@ -3339,6 +3405,8 @@ impl Run<'_> {
             result,
             statistics: None,
             inline_statistics: None,
+            layout: TableLayout::Flat,
+            located: Vec::new(),
         })
     }
 
@@ -3365,9 +3433,24 @@ impl Run<'_> {
     ///
     /// When this run staged, the staging session computed them already: the step reads what it
     /// wrote and skips, and falls back to the separate notebook only when that run failed.
-    fn statistics_step(&mut self, mut staged: Staged) -> Result<Staged, PipelineError> {
+    ///
+    /// The keys of the workbook's relationships are counted as well
+    /// ([`crate::offline::counted_relationships`]); the staging session does not count them, so
+    /// a workbook with relationships runs the separate notebook once after it is staged.
+    fn statistics_step(
+        &mut self,
+        mut staged: Staged,
+        loaded: &Loaded,
+    ) -> Result<Staged, PipelineError> {
         let started = Instant::now();
         let program = freshness::statistics_key();
+        let tables = staged_tables(&staged.result);
+        let relationships = counted_relationships(
+            &loaded.resolution.model,
+            &self.names_on(loaded, &tables),
+            &tables,
+        );
+        let needed: Vec<String> = relationships.iter().map(|(id, _)| id.clone()).collect();
         let path = statistics::statistics_path_of(&self.options.staging_id, staged.result.bound);
         let current: Option<Statistics> =
             self.read_record(&staged.lakehouse_id, &path, "a statistics document")?;
@@ -3389,6 +3472,7 @@ impl Run<'_> {
             current.as_ref(),
             &staged.result,
             &program,
+            &needed,
         );
         let reason = match decision {
             Decision::Skip(reason) => {
@@ -3446,6 +3530,13 @@ impl Run<'_> {
             program,
         )?;
         options.keep_failed_notebook = self.options.keep_failed_notebooks;
+        options.relationships = relationships
+            .into_iter()
+            .map(|(id, keys)| {
+                let end = |e: rfm_plan::KeyValues| KeyExpressions::new(e.delta_table, e.parts);
+                RelationshipKeys::new(id, end(keys.first), end(keys.second))
+            })
+            .collect();
         let turn = self.spark_turn("statistics", Some(&staged.lakehouse_id))?;
         options.spark_session.clone_from(&turn.session);
         let progress = &mut *self.progress;
@@ -3537,6 +3628,20 @@ impl Run<'_> {
         };
         clock_holds(model, names, plan, &base, &self.options.experiments, &clock)
     }
+    /// The names the workbook is planned on: its data sources bound to `tables` (the bound ones
+    /// to the tables the binding gives them), on a staged copy whose statistics the run's
+    /// statistics command computes.
+    fn names_on(&self, loaded: &Loaded, tables: &[rfm_plan::StagedTable]) -> NameMap {
+        let bound = self
+            .options
+            .binding
+            .as_ref()
+            .map(crate::binding::Binding::data_source_names)
+            .unwrap_or_default();
+        NameMap::from_tables(&loaded.workbook, tables, &bound)
+            .on_staged_copy(&self.options.statistics_command)
+    }
+
     /// Plans every scenario and writes each one's plan and diagnostics; returns the plans and the
     /// physical design the run derives and deploys: the union of the scenarios' designs (and the
     /// saved state's, with templates), with the finishing columns of every scenario added once.
@@ -3551,14 +3656,10 @@ impl Run<'_> {
         if let Some(statistics) = &staged.statistics {
             with_statistics(&mut tables, statistics);
         }
-        let bound = self
-            .options
-            .binding
-            .as_ref()
-            .map(crate::binding::Binding::data_source_names)
-            .unwrap_or_default();
-        let names = NameMap::from_tables(&loaded.workbook, &tables, &bound)
-            .on_staged_copy(&self.options.statistics_command);
+        let mut names = self.names_on(loaded, &tables);
+        if let Some(statistics) = &staged.statistics {
+            with_key_counts(&mut names, &loaded.resolution.model, &tables, statistics);
+        }
         // The finishing columns are added once, to the run's design, after every scenario is
         // planned (`rfm_plan::add_finishing_jointly`).
         let options = PlanOptions {
@@ -3734,8 +3835,10 @@ impl Run<'_> {
             &self.options.model_id,
             self.options.binding.is_some(),
         );
-        if let Some(binding) = &self.options.binding {
-            binding.refuse_overwrite(
+        if self.options.binding.is_some() {
+            crate::binding::Binding::refuse_overwrite(
+                &staged.located,
+                &staged.layout,
                 merged
                     .iter()
                     .flat_map(|d| &d.tables)
@@ -4070,10 +4173,9 @@ impl Run<'_> {
             self.read_record(&staged.lakehouse_id, &path, "a derive result")?;
         self.check_owner(current.as_ref())?;
         let logged = match &current {
-            Some(_) => {
-                let names: Vec<&str> = tables.iter().map(|t| t.delta_table.as_str()).collect();
-                self.logged_tables(&staged.lakehouse_id, &names)?
-            }
+            Some(_) => freshness::logged_model_tables(&staged.layout, &tables, |paths| {
+                self.logged_tables(&staged.lakehouse_id, paths)
+            })?,
             None => Vec::new(),
         };
         let reason =
@@ -4106,6 +4208,15 @@ impl Run<'_> {
             .iter()
             .filter_map(|t| Some((t.delta_table.clone()?, t.version?)))
             .collect();
+        // A bound table in a lakehouse with schemas is read from its path; the model tables
+        // are written in the default schema.
+        options.sources = staged
+            .result
+            .tables
+            .iter()
+            .filter_map(|t| Some((t.delta_table.clone()?, t.path.clone()?)))
+            .collect();
+        options.table_schema = staged.layout.model_schema().map(str::to_owned);
         options.keep_failed_notebook = self.options.keep_failed_notebooks;
         if let Some(timeout) = self.options.derive_timeout {
             options.job_timeout = timeout;
@@ -4177,6 +4288,7 @@ impl Run<'_> {
         loaded: &Loaded,
         designs: &[PhysicalDesign],
         lakehouse_id: &str,
+        schema: Option<&str>,
         derive_run: &str,
     ) -> Result<String, PipelineError> {
         let started = Instant::now();
@@ -4185,7 +4297,13 @@ impl Run<'_> {
             workspace_id: options.workspace_id.clone(),
             lakehouse_id: lakehouse_id.to_owned(),
         };
-        let files = model_definition(&loaded.workbook.id, designs, &options.model_name, source)?;
+        let files = model_definition(
+            &loaded.workbook.id,
+            designs,
+            &options.model_name,
+            source,
+            schema,
+        )?;
         let dir = options.out.join("model");
         for file in &files {
             write_text(&dir.join(&file.path), &self.redactor.text(&file.content))?;

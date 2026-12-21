@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{NodeId, NodeKind};
 
-use super::{ResolvedField, Stage};
+use super::{Calc, ResolvedField, Stage};
 
 /// The node kind of a filter that a scenario step sets: the dashboard state after the step,
 /// not a filter saved in the workbook.
@@ -57,6 +57,12 @@ pub struct FilterInfo {
     /// absent for every other filter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_form: Option<GroupForm>,
+    /// The condition of a condition filter ([`FilterKind::Condition`]) parsed, its references
+    /// to fields of the filter's data source and to parameters resolved, and classified, as a
+    /// calculated field's formula is; absent for every other filter and when the filter's data
+    /// source is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Box<Calc>>,
 }
 
 /// How a `<group>` is defined, as written: what a set or group on the Filters shelf with no
@@ -190,6 +196,12 @@ pub enum FilterKind {
     Condition {
         /// The condition, as written.
         expression: String,
+
+        /// The root function of the selection the condition is tested on, as written:
+        /// `level-members` when it is every member of the level; absent when the selection has
+        /// no child or several.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tested: Option<String>,
     },
     /// The rows whose values of `fields` form one of `tuples` (with `exclude`, none of them):
     /// what a filter action keeps on a target when marks of its source are selected (from an

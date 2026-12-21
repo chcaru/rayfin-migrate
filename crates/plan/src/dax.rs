@@ -1957,8 +1957,9 @@ const SORT_NULL_REFUSAL: &str = "a table calculation is sorted by a measure with
                                  order of those marks is not established";
 
 /// The error `STR` of a real raises when the real does not hold a whole number below 10^15,
-/// which only a state the plan does not serve can give it (`STR (whole real)`). Spark's form
-/// raises the same text; it holds no quote.
+/// which only a state the plan does not serve, or a column whose values have changed since its
+/// statistics were counted, can give it (`STR (whole real)`). Spark's form raises the same text;
+/// it holds no quote.
 pub(crate) const WHOLE_STR_REFUSAL: &str = "STR of a real that is not a whole number";
 
 const TEXT_NULL_REFUSAL: &str = "a table calculation runs along text with a null member, and \
@@ -5397,6 +5398,18 @@ impl<'a> Emitter<'a> {
                         string(WHOLE_STR_REFUSAL)
                     )
                 })
+            }
+            (ScalarFunction::Str, [_])
+                if args
+                    .first()
+                    .is_some_and(|x| x.value_type == ScalarType::Date) =>
+            {
+                self.guarded(args, &a, |v| {
+                    format!("FORMAT({}, \"yyyy-MM-dd\", \"en-US\")", v[0])
+                })
+            }
+            (ScalarFunction::StrPlaces { .. }, _) => {
+                return Err(self.unsupported("STR (real of few places)"));
             }
             (ScalarFunction::Str, [_]) => {
                 self.guarded(args, &a, |v| format!("FORMAT({}, \"0\")", v[0]))

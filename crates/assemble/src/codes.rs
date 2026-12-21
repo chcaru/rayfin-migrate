@@ -133,8 +133,9 @@ pub const NO_DOMAIN_QUERY: DiagnosticCode = DiagnosticCode::from_static("ASM0405
 /// `highlightAction`; a drawn source missing from the record is `highlightSourceUnplanned`.
 /// A filter action the data plan cannot serve is `filterTargetUnplanned`,
 /// `filterSourceUnplanned` or `filterTargetNotDrawn`; a parameter action nothing drawn reads is
-/// `parameterUnread`, and one kept once beside another that sets the parameter the same way is
-/// `parameterDuplicate`.
+/// `parameterUnread`. A parameter action kept once beside another that sets the parameter the
+/// same way is not an omission: the kept one lists it (`standsFor`) and an info diagnostic names
+/// the pair (`parameterDuplicate`).
 /// A refusal is named by reason, including `activationHover`, `highlightAllFields`,
 /// `highlightField` and `highlightTarget`. Each action naming a source drawn as a placeholder is
 /// left out there as `sourceNotDrawn`, as a whole when it has no drawn source left.

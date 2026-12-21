@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 14;
+pub const APP_INPUT_VERSION: u32 = 15;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -572,7 +572,8 @@ pub struct SheetModule {
     pub query: String,
     /// The worksheet's visual plan.
     pub plan: WorksheetPlan,
-    /// The plan in the chart grammar; absent when a construct blocks it.
+    /// The plan in the chart grammar; absent when a construct other than a layout blocks it (a
+    /// sheet refused for where its marks go keeps it for the legends that show its scales).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chart: Option<ChartSpec>,
     /// Constructs the component library cannot express yet; the sheet is drawn as a placeholder
@@ -695,8 +696,9 @@ pub enum Construct {
     /// action the data plan cannot serve is left out as `filterTargetUnplanned` (no worksheet it
     /// filters is planned with its filter), `filterSourceUnplanned` (the source has no planned
     /// query) or `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query);
-    /// a parameter action as `parameterUnread` (nothing drawn reads the parameter) or
-    /// `parameterDuplicate` (another action sets the parameter the same way from the same marks).
+    /// a parameter action as `parameterUnread` (nothing drawn reads the parameter). A parameter
+    /// action that sets the parameter the same way from the same marks as another is not an
+    /// omission: the other is wired for it ([`AppParameterSource::stands_for`]).
     /// On a source drawn as a placeholder, every action naming it is left out as `sourceNotDrawn`.
     Actions,
 }
@@ -1991,6 +1993,11 @@ pub struct AppParameterSource {
     pub sheet: NodeId,
     /// The action's source field, as a key of the sheet's query fields.
     pub field: String,
+    /// The other parameter actions this one is kept for on the sheet (`parameterDuplicate`):
+    /// each sets the same parameter the same way from the same marks, so a selection applies
+    /// them once, through this one. Sorted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stands_for: Vec<NodeId>,
 }
 
 /// How a parameter action combines the selected marks' values.

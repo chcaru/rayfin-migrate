@@ -4600,8 +4600,42 @@ expression: "json_schema::<Workbook>()"
             "string",
             "null"
           ]
+        },
+        "settings": {
+          "description": "Settings outside the default relationship and end point shape, in document order.",
+          "items": {
+            "$ref": "#/$defs/RelationshipSetting"
+          },
+          "type": "array"
         }
       },
+      "type": "object"
+    },
+    "RelationshipSetting": {
+      "description": "A relationship or end point attribute, or an extra child element.",
+      "properties": {
+        "attribute": {
+          "description": "The attribute's qualified name, if this is an attribute setting.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "element": {
+          "description": "The element the attribute is on, or the extra child's name.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The attribute's value as written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "element"
+      ],
       "type": "object"
     },
     "RelativeDate": {

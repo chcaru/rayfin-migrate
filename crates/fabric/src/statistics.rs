@@ -6,6 +6,9 @@
 //! the staging key, and so does not force a restage of every staged copy: the program is rerun
 //! alone (one aggregate pass over the staged tables, no copy) and adds to the document. The
 //! document belongs to one staging run; after a restage it is for another run and is replaced.
+//! Each run, a failed one included, writes what it computed over the document's values, so they
+//! are read as one program's only when that program made the last run and it succeeded
+//! ([`Statistics::ran`]).
 //!
 //! The program runs in the staging session when the copy is staged (`notebook/stats_inline.py`)
 //! and otherwise in a notebook of its own ([`compute`]). On both paths it selects the tables to
@@ -20,6 +23,15 @@
 //! | `trailingSpaceCount` | each text column | R2.6 (`multipleTables`: a relationship key) |
 //! | `nonAsciiCount` | each text column | `collation:accentInsensitive` |
 //! | `offGridCount` | each time-stamp column | `timeOffGrid` |
+//! | `offScaleCounts` | each double column | `function:STR(real)` |
+//! | `distinct`, `nullKeys`, `unmatched` | each end of each relationship the run asked for ([`StatisticsOptions::relationships`]) | R2.11 (`multipleTables`: a key of several parts or of a calculation) |
+//!
+//! The relationships are counted by the separate notebook only: the staging session does not
+//! know them, so a copy of a workbook with relationships runs the separate notebook once after
+//! it is staged. Each relationship's entry records the program that counted it
+//! ([`RelationshipStatistics::program`]), and a program drops the entries of another when it
+//! writes the document: counts of keys are read as current only when this build's program
+//! counted them.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -31,7 +43,7 @@ use crate::error::Error;
 use crate::fabric::FabricClient;
 use crate::g0::{NotebookError, StagingResult};
 use crate::livy::SparkSession;
-use crate::notebook::{self, StatisticsPlan};
+use crate::notebook::{self, RelationshipKeys, StatisticsPlan};
 use crate::onelake::OneLakeClient;
 use crate::stage::{
     JobReport, Redactor, StageError, StageOptions, check_names, job_report, retire_notebook,
@@ -78,6 +90,55 @@ pub struct Statistics {
     /// Per staged table, sorted by name.
     #[serde(default)]
     pub tables: Vec<TableStatistics>,
+    /// Per relationship counted, sorted by id.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relationships: Vec<RelationshipStatistics>,
+}
+
+/// The statistics of the keys of one relationship ([`RelationshipKeys`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RelationshipStatistics {
+    /// The relationship's id ([`RelationshipKeys::id`]).
+    pub id: String,
+    /// Of its first end.
+    pub first: KeyStatistics,
+    /// Of its second end.
+    pub second: KeyStatistics,
+    /// Seconds the last count of it took.
+    #[serde(default)]
+    pub seconds: Option<f64>,
+    /// The key of the statistics program that counted it ([`StatisticsRun::program`]); absent
+    /// in a document of a program that did not record it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+}
+
+/// The statistics of one end of a relationship: its key is equal to a key of the other end when
+/// every part is equal, and never when a part is NULL.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct KeyStatistics {
+    /// Distinct keys with no NULL part.
+    pub distinct: u64,
+    /// Rows whose key has a NULL part.
+    pub null_keys: u64,
+    /// Rows whose key has no NULL part and equals no key of the other end.
+    pub unmatched: u64,
+}
+
+impl KeyStatistics {
+    /// The statistics `distinct`, `null_keys` and `unmatched`.
+    #[must_use]
+    pub fn new(distinct: u64, null_keys: u64, unmatched: u64) -> Self {
+        Self {
+            distinct,
+            null_keys,
+            unmatched,
+        }
+    }
 }
 
 /// One run of the statistics program.
@@ -145,6 +206,11 @@ pub struct ColumnStatistics {
     /// multiple of 10,000 (`timeOffGrid`).
     #[serde(default)]
     pub off_grid_count: Option<u64>,
+    /// For a double column, per number of decimal places k from 0 to 4, the non-NULL values
+    /// that are not a decimal of at most k places with at most 15 − k digits before the
+    /// point (NaN and infinities never are): `STR` of a real (`function:STR(real)`).
+    #[serde(default)]
+    pub off_scale_counts: Option<Vec<u64>>,
 }
 
 impl Statistics {
@@ -156,14 +222,21 @@ impl Statistics {
             && self.staging_input_key == staging.input_key
     }
 
-    /// Whether the program with this key has run on the document and succeeded (its last run).
+    /// Whether the document's values are this program's: the program with this key made the
+    /// document's last run, and it succeeded. Each run, a failed one included, writes what it
+    /// computed over the values already there, so after a later run of another program, or a
+    /// failed one, some values may not be this program's.
     #[must_use]
     pub fn ran(&self, program: &str) -> bool {
         self.runs
-            .iter()
-            .rev()
-            .find(|r| r.program == program)
-            .is_some_and(|r| r.status == "succeeded")
+            .last()
+            .is_some_and(|r| r.program == program && r.status == "succeeded")
+    }
+
+    /// The statistics of a relationship's keys, by its id.
+    #[must_use]
+    pub fn relationship(&self, id: &str) -> Option<&RelationshipStatistics> {
+        self.relationships.iter().find(|r| r.id == id)
     }
 
     /// The statistics of a column.
@@ -197,6 +270,8 @@ pub struct StatisticsOptions {
     pub keep_failed_notebook: bool,
     /// Run the program in this Spark session (see [`StageOptions::spark_session`]).
     pub spark_session: Option<Arc<SparkSession>>,
+    /// The relationships whose keys to count, besides the tables.
+    pub relationships: Vec<RelationshipKeys>,
 }
 
 impl StatisticsOptions {
@@ -219,6 +294,7 @@ impl StatisticsOptions {
             job_timeout: Duration::from_secs(30 * 60),
             keep_failed_notebook: false,
             spark_session: None,
+            relationships: Vec::new(),
         })
     }
 }
@@ -250,7 +326,8 @@ pub struct StatisticsReport {
     /// Seconds per phase, measured by the client: `notebook`, `wait`, `capacityWait`,
     /// `readBack`, `total`; and `program` as the notebook measured it.
     pub timings: BTreeMap<String, f64>,
-    /// Whether the job succeeded and the document records this run as succeeded.
+    /// Whether the job succeeded, the document records this run as succeeded, and it still reads
+    /// as this program's ([`Statistics::ran`]).
     pub passed: bool,
     /// Run-level problems.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -263,8 +340,9 @@ pub struct StatisticsReport {
 /// Runs the statistics program on the staged copy `staging` describes, with a generated
 /// notebook (`<prefix>stats_<staging id>`), and reads back the document. The program reads the
 /// staging result in the lakehouse and selects the tables itself (as it does in the staging
-/// session); the run fails when that result is of another staging run than `staging`. It reads
-/// the staged tables and writes only [`statistics_path`].
+/// session); the run fails when that result is of another staging run than `staging`, and when
+/// another run wrote the document after this one, so that it no longer reads as this
+/// program's. It reads the staged tables and writes only [`statistics_path`].
 ///
 /// A failed run still yields a report (`passed` false); errors are for what prevents the run
 /// from starting.
@@ -316,6 +394,7 @@ pub fn compute(
         workspace_id: options.workspace_id.clone(),
         lakehouse_id: lakehouse.id.clone(),
         result_path: statistics_path_of(&staging_id, staging.bound),
+        relationships: options.relationships.clone(),
     };
     let mut problems = Vec::new();
     let mut redactor = Redactor::default();
@@ -446,6 +525,29 @@ pub fn compute(
                                     .map_or("no reason given", |e| e.message.as_str())
                             ));
                         }
+                        // Another run can write the document between this run's write and this
+                        // read, laying its values over this run's (see `Statistics::ran`).
+                        if r.status == "succeeded"
+                            && document.is_for(staging)
+                            && !document.ran(&plan.program)
+                            && let Some(last) = document.runs.last()
+                        {
+                            let by = if last.program == plan.program {
+                                format!("a {} run of this statistics program", last.status)
+                            } else {
+                                let program: String = last.program.chars().take(12).collect();
+                                if last.status == "succeeded" {
+                                    format!("statistics program {program}")
+                                } else {
+                                    format!("a {} run of statistics program {program}", last.status)
+                                }
+                            };
+                            problems.push(format!(
+                                "{by} wrote {} after this run: its statistics no longer read as \
+                                 this program's",
+                                plan.result_path
+                            ));
+                        }
                     }
                 }
                 statistics = Some(document);
@@ -527,6 +629,7 @@ mod tests {
             trailing_space_count: Some(1),
             non_ascii_count: Some(1),
             off_grid_count: Some(1),
+            off_scale_counts: Some(vec![1]),
         })
         .unwrap();
         let mut read: BTreeSet<String> = column
@@ -538,6 +641,24 @@ mod tests {
             .collect();
         read.insert("rowCount".to_owned());
         assert_eq!(listed, read);
+        let ends: BTreeSet<String> = program
+            .lines()
+            .find_map(|l| l.strip_prefix("RELATIONSHIP_STATISTICS = ["))
+            .and_then(|l| l.strip_suffix(']'))
+            .unwrap()
+            .split(',')
+            .map(|s| s.trim().trim_matches('"').to_owned())
+            .collect();
+        let end = serde_json::to_value(KeyStatistics::new(1, 1, 1)).unwrap();
+        let end: BTreeSet<String> = end.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(ends, end);
+        assert!(module.contains("| `distinct`, `nullKeys`, `unmatched` |"));
+        for statistic in &ends {
+            assert!(
+                program.contains(&format!("\"{statistic}\":")),
+                "stats.py writes no `{statistic}`"
+            );
+        }
         for statistic in &listed {
             assert!(
                 program.contains(&format!("\"{statistic}\":")),
@@ -585,7 +706,28 @@ mod tests {
     }
 
     #[test]
-    fn a_document_belongs_to_one_staging_run_and_records_each_programs_last_run() {
+    fn a_document_reads_the_relationships_by_id_and_a_document_without_them() {
+        let document: Statistics = serde_json::from_value(serde_json::json!({
+            "schemaVersion": 1, "stagingId": "s1", "stagingRunId": "r1", "stagingInputKey": "k",
+            "runs": [], "tables": [],
+            "relationships": [{"id": "r", "seconds": 1.5,
+                "first": {"distinct": 40, "nullKeys": 2, "unmatched": 3},
+                "second": {"distinct": 50, "nullKeys": 0, "unmatched": 13}}]
+        }))
+        .unwrap();
+        let relationship = document.relationship("r").unwrap();
+        assert_eq!(relationship.first, KeyStatistics::new(40, 2, 3));
+        assert_eq!(relationship.second, KeyStatistics::new(50, 0, 13));
+        assert!(document.relationship("other").is_none());
+        assert!(document_without_relationships().relationships.is_empty());
+    }
+
+    fn document_without_relationships() -> Statistics {
+        document("r1", serde_json::json!([]))
+    }
+
+    #[test]
+    fn a_document_belongs_to_one_staging_run_and_to_the_program_of_its_last_run() {
         let runs = serde_json::json!([
             {"program": "p1", "status": "succeeded"},
             {"program": "p2", "status": "succeeded"},
@@ -594,9 +736,14 @@ mod tests {
         let doc = document("r1", runs);
         assert!(doc.is_for(&staging("r1")));
         assert!(!doc.is_for(&staging("r2")));
-        assert!(doc.ran("p1"));
+        assert!(!doc.ran("p1"), "a later run wrote over its values");
         assert!(!doc.ran("p2"), "its last run failed");
         assert!(!doc.ran("p3"));
+        let later = serde_json::json!([
+            {"program": "p2", "status": "failed"},
+            {"program": "p1", "status": "succeeded"}
+        ]);
+        assert!(document("r1", later).ran("p1"));
         let column = doc.column("s1_t", "a").unwrap();
         assert_eq!(
             (column.distinct_count, column.case_folded_distinct_count),

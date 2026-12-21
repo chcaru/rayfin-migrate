@@ -16,11 +16,18 @@ FROM `regions_4e5f`
 -- sales_0a1b_model
 SELECT
     CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST(CASE WHEN `__rfm_lookup_3_matched` THEN (`amount` * char_length(`__rfm_lookup_3_value_manager`)) END AS DOUBLE) AS `amount_per_manager_letter`,
     CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `product` AS `__rfm_v`, dense_rank() OVER (ORDER BY `product`) AS `__rfm_n` FROM `products_6a7b` WHERE `product` IS NOT NULL GROUP BY `product`) AS k WHERE k.`__rfm_v` = `product`) AS BIGINT) AS `products_key`,
     CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `zone` AS `__rfm_v`, dense_rank() OVER (ORDER BY `zone`) AS `__rfm_n` FROM `staff_2c3d` WHERE `zone` IS NOT NULL GROUP BY `zone`) AS k WHERE k.`__rfm_v` = `zone`) AS BIGINT) AS `staff_key`,
     CAST(`product` AS STRING) AS `product`,
     CAST(`zone` AS STRING) AS `zone`
-FROM `sales_0a1b`
+FROM (
+    SELECT m.*,
+        `__rfm_lookup_3`.`__rfm_lookup_3_value_manager`,
+        (`__rfm_lookup_3`.`__rfm_lookup_3_key_0` IS NOT NULL) AS `__rfm_lookup_3_matched`
+    FROM `sales_0a1b` AS m
+    LEFT JOIN (SELECT `zone` AS `__rfm_lookup_3_key_0`, `manager` AS `__rfm_lookup_3_value_manager` FROM `staff_2c3d`) AS `__rfm_lookup_3` ON `zone` = `__rfm_lookup_3`.`__rfm_lookup_3_key_0`
+) AS `__rfm_lookups`
 -- staff_2c3d_model
 SELECT
     CAST(`manager` AS STRING) AS `manager`,
@@ -74,5 +81,28 @@ EVALUATE
         __result,
         "Category", 'Products'[Category],
         "SUM(Amount)", [@m1]
+    )
+ORDER BY [Category]
+
+-- Mixed Calc
+DEFINE
+    MEASURE 'Sales'[SUM(Amount Per Manager Letter)] =
+        SUM('Sales'[Amount Per Manager Letter])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Products'[Category],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount Per Manager Letter)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Category", 'Products'[Category],
+        "SUM(Amount Per Manager Letter)", [@m1]
     )
 ORDER BY [Category]

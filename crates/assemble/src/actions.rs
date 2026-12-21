@@ -25,10 +25,11 @@
 //! `filterTargetUnplanned` (absent from the plan's record: no worksheet it filters is planned
 //! with its filter), `filterSourceUnplanned` (a drawn source with no planned query) or
 //! `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query); a parameter
-//! action as `parameterUnread` (nothing the app draws reads the parameter) or
-//! `parameterDuplicate` (another action sets the parameter the same way from the same marks, and
-//! is the one kept). If no target is wired, one omission on the source joins the reasons
-//! for leaving out its targets. On a source the app draws as a placeholder nothing can be
+//! action as `parameterUnread` (nothing the app draws reads the parameter). A parameter action
+//! that sets the parameter the same way from the same marks as another is not left out: the
+//! other is wired for it on that source and lists it (`standsFor`), and an info diagnostic names
+//! the pair (`parameterDuplicate`). If no target is wired, one omission on the source joins the
+//! reasons for leaving out its targets. On a source the app draws as a placeholder nothing can be
 //! selected: each action naming it carries an omission there (`sourceNotDrawn`, [`undrawn_sources`]),
 //! as a whole when it has no drawn source left.
 //! None is a refusal of the selection: the kit applies every action of a
@@ -301,7 +302,8 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
             &mut left_out,
         );
     }
-    refuse_conflicts(cx, &sources, &mut parameters, &mut left_out);
+    let mut duplicates = Vec::new();
+    refuse_conflicts(cx, &sources, &mut parameters, &mut duplicates);
     drafts.extend(parameters);
     drafts.sort_by(|a, b| a.id().cmp(b.id()));
 
@@ -311,6 +313,9 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
         omissions: Vec::new(),
         diagnostics: Diagnostics::new(),
     };
+    for note in duplicates {
+        built.diagnostics.push(note);
+    }
     unwired_actions(cx, &sources, &mut built);
     for note in left_out {
         action_omission(&mut built, note.source, note.detail());
@@ -1372,6 +1377,7 @@ fn parameter_action<'s>(
                 served.push(AppParameterSource {
                     sheet: source.sheet.id.clone(),
                     field: field.key.clone(),
+                    stands_for: Vec::new(),
                 });
             }
             None => refused
@@ -1399,13 +1405,14 @@ fn parameter_action<'s>(
 }
 
 /// Refuses, on a source, the parameter actions that set one parameter differently: which one
-/// Tableau applies last is not established. Actions that set it the same way are kept once, and
-/// each other one is left out on that source by name (`parameterDuplicate`).
-fn refuse_conflicts<'s>(
+/// Tableau applies last is not established. Actions that set it the same way are kept once: the
+/// first by id is wired on that source and lists the others (`standsFor`), each named by an info
+/// diagnostic (`parameterDuplicate`), since a selection applies them once in Tableau too.
+fn refuse_conflicts(
     cx: &Context<'_>,
-    sources: &'s BTreeMap<&NodeId, Source<'s>>,
+    sources: &BTreeMap<&NodeId, Source<'_>>,
     drafts: &mut Vec<Draft>,
-    left_out: &mut Vec<LeftOut<'s>>,
+    notes: &mut Vec<Diagnostic>,
 ) {
     type Setter = (String, ParameterCombine, AppParameterClearing);
     let mut setters: BTreeMap<(NodeId, String), Vec<(usize, Setter)>> = BTreeMap::new();
@@ -1426,12 +1433,8 @@ fn refuse_conflicts<'s>(
             }
         }
     }
-    let caption_of_draft = |i: usize| match drafts.get(i) {
-        Some(Draft::Parameter { caption, .. }) => caption.clone(),
-        _ => String::new(),
-    };
     let mut drop: Vec<(usize, NodeId)> = Vec::new();
-    let mut duplicates: Vec<(usize, NodeId, String, String)> = Vec::new();
+    let mut duplicates: Vec<(usize, usize, NodeId, String)> = Vec::new();
     let mut refusals = Vec::new();
     for ((sheet, parameter), list) in setters {
         if list.len() < 2 {
@@ -1448,10 +1451,9 @@ fn refuse_conflicts<'s>(
             .to_owned();
         let first = &list[0];
         if list.iter().all(|(_, s)| *s == first.1) {
-            let kept = caption_of_draft(first.0);
             for (i, _) in list.iter().skip(1) {
                 drop.push((*i, sheet.clone()));
-                duplicates.push((*i, sheet.clone(), kept.clone(), caption.clone()));
+                duplicates.push((*i, first.0, sheet.clone(), caption.clone()));
             }
             continue;
         }
@@ -1476,28 +1478,37 @@ fn refuse_conflicts<'s>(
             sources.retain(|s| s.sheet != sheet);
         }
     }
-    for (i, sheet, kept, parameter) in duplicates {
-        let (
-            Some(Draft::Parameter {
-                caption,
-                sources: left,
-                ..
-            }),
-            Some(source),
-        ) = (drafts.get(i), sources.get(&sheet))
+    for (i, kept, sheet, parameter) in duplicates {
+        let (Some(Draft::Parameter { id, caption, .. }), Some(source)) =
+            (drafts.get(i), sources.get(&sheet))
         else {
             continue;
         };
-        left_out.push(LeftOut {
-            source,
-            caption: caption.clone(),
-            construct: "parameterDuplicate",
-            reason: format!(
-                "the action `{kept}` sets {parameter} the same way from the same marks, and a \
-                 selection applies the two once"
-            ),
-            whole: left.is_empty(),
-        });
+        let (id, caption) = (id.clone(), caption.clone());
+        let Some(Draft::Parameter {
+            caption: kept_caption,
+            sources: kept_sources,
+            ..
+        }) = drafts.get_mut(kept)
+        else {
+            continue;
+        };
+        if let Some(served) = kept_sources.iter_mut().find(|s| s.sheet == sheet) {
+            served.stands_for.push(id);
+            served.stands_for.sort();
+        }
+        notes.push(
+            Diagnostic::info(
+                codes::ACTION_REFUSED,
+                format!(
+                    "worksheet `{}`: the action `{caption}` is wired through the action \
+                     `{kept_caption}` (parameterDuplicate): the two set {parameter} the same way \
+                     from the same marks, and a selection applies them once",
+                    source.sheet.name
+                ),
+            )
+            .with_node(source.sheet.id.clone()),
+        );
     }
     drafts.retain(|d| !matches!(d, Draft::Parameter { sources, .. } if sources.is_empty()));
     drafts.extend(refusals);

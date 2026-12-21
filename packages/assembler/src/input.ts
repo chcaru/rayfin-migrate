@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 14), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 15), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 14;
+export const APP_INPUT_VERSION = 15;
 
 export interface AppInput {
   readonly version: number;
@@ -714,7 +714,12 @@ export type AppAction =
       readonly id: string;
       readonly caption: string;
       readonly export: string;
-      readonly sources: readonly { readonly sheet: string; readonly field: string }[];
+      readonly sources: readonly {
+        readonly sheet: string;
+        readonly field: string;
+        /** The other parameter actions this one is wired for on the sheet (`parameterDuplicate`). */
+        readonly standsFor?: readonly string[];
+      }[];
       readonly parameter: string;
       readonly combine: 'attr' | 'sum' | 'min' | 'max' | 'count';
       readonly clearing: { readonly kind: 'keep' } | { readonly kind: 'assign'; readonly value: Literal };

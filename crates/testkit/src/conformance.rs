@@ -1674,13 +1674,14 @@ fn calc_column(x: &mut Xml, f: &Format, calc: &Calc) {
 }
 
 /// One column's metadata record: remote name, local name, the relation it belongs to, ordinal
-/// and type.
+/// type, and optional text collation.
 fn metadata_record(
     x: &mut Xml,
     f: &Format,
     (remote, local, parent): (&str, &str, &str),
     ordinal: usize,
     datatype: &str,
+    text_collation: Option<&str>,
 ) {
     x.open("metadata-record class='column'");
     x.text("remote-name", remote);
@@ -1694,12 +1695,15 @@ fn metadata_record(
     x.text("local-type", datatype);
     x.text("aggregation", default_aggregation(datatype));
     x.text("contains-null", "true");
+    if let Some(collation) = text_collation.filter(|_| datatype == "string") {
+        x.empty(&format!("collation flag='0' name='{}'", escape(collation)));
+    }
     x.close("metadata-record");
 }
 
 fn metadata_records(x: &mut Xml, f: &Format, parent: &str) {
     for (ordinal, (name, datatype)) in COLUMNS.iter().enumerate() {
-        metadata_record(x, f, (name, name, parent), ordinal, datatype);
+        metadata_record(x, f, (name, name, parent), ordinal, datatype, None);
     }
 }
 

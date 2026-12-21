@@ -179,6 +179,30 @@ impl<'a> Sheet<'a> {
                     .map(|f| f.filter.clone())
                     .collect();
                 reapply.sort();
+                // A filter on several columns that stays partly in place makes the query keep
+                // the view's other filters only on the values that occur with the cell's
+                // member of the removed column: no form that undoes that is approved yet. A
+                // filter that keeps every row applies nothing, so it takes no part.
+                let applies = |f: &QueryFilter| f.predicate != FilterPredicate::All;
+                let partly_kept = |f: &QueryFilter| {
+                    let columns = crate::dax::filtered_model_columns(f, &computed);
+                    columns.len() > 1 && !columns.iter().all(|c| remove.contains(c))
+                };
+                if !dropped
+                    && let Some(tuple) = filters
+                        .iter()
+                        .find(|f| applies(f) && reapply.contains(&f.filter) && partly_kept(f))
+                    && filters
+                        .iter()
+                        .any(|f| applies(f) && !reapply.contains(&f.filter))
+                {
+                    self.block(
+                        b::TABLE_CALC_TOTAL_TUPLE.raise(),
+                        Some(&tuple.filter),
+                        "a total that removes one column of a filter on several columns, in a \
+                         view with other filters",
+                    );
+                }
                 let body = rename_lods(t.body.clone(), &names);
                 let body = self.columnize(
                     body,

@@ -6,12 +6,13 @@
 //! |---|---|---|
 //! | stage | `inputKey` in `Files/rfm/staging/<staging id>/g0.json` | the key of the extracts, the staging program and its options is the same, G0 passes on the document, and the lakehouse lists every staged table |
 //! | derive | `inputKey` in `Files/rfm/models/<model id>/derive.json` | the key of the derive program, the staged copy (its run id) and every table's SQL is the same, the run completed, and the lakehouse lists every model table |
-//! | statistics | the program key and the staging run in `Files/rfm/staging/<staging id>/stats.json` | the document is for the current staging run and this program's last run on it succeeded (or, on a copy with no bound table, an earlier program's that computes the same there, [`SAME_ON_STAGED`]) |
+//! | statistics | the program key and the staging run in `Files/rfm/staging/<staging id>/stats.json` | the document is for the current staging run, and its last run is this program's and succeeded |
 //! | model | `Files/rfm/models/<model id>/model.json` | the model exists with the recorded item id and TMDL key; it is refreshed (not redeployed) when only the derive run changed |
 //!
 //! The decisions are pure functions of what was read, so that they can be tested without a
 //! service.
 
+use rfm_fabric::TableLayout;
 use rfm_fabric::g0::{self, Outcome, StagingResult};
 use rfm_fabric::notebook::{DERIVE_PY, DeriveTableSpec, STATISTICS_PROGRAM};
 use rfm_fabric::stage::{self, DeriveResult};
@@ -172,6 +173,31 @@ pub(crate) fn other_owner(result: Option<&DeriveResult>, staging_id: &str) -> Op
         .filter(|owner| owner != staging_id)
 }
 
+/// The model tables of `tables` whose Delta log OneLake holds. Derive writes a model table at
+/// its path in `layout` (`Tables/<table>`, or `Tables/<default schema>/<table>` in a lakehouse
+/// with schemas); `logged` names, of the paths under `Tables/` it is given, those whose Delta
+/// log OneLake holds ([`stage::logged_tables`]).
+pub(crate) fn logged_model_tables<E>(
+    layout: &TableLayout,
+    tables: &[DeriveTableSpec],
+    logged: impl FnOnce(&[&str]) -> Result<Vec<String>, E>,
+) -> Result<Vec<String>, E> {
+    let paths: Vec<(String, &str)> = tables
+        .iter()
+        .filter_map(|t| {
+            let name = t.delta_table.as_str();
+            Some((layout.table_path(None, name)?, name))
+        })
+        .collect();
+    let asked: Vec<&str> = paths.iter().map(|(path, _)| path.as_str()).collect();
+    let held = logged(&asked)?;
+    Ok(paths
+        .iter()
+        .filter(|(path, _)| held.contains(path))
+        .map(|(_, name)| (*name).to_owned())
+        .collect())
+}
+
 /// Whether the model tables of a model id are current. `logged` names the model tables whose
 /// Delta log OneLake holds.
 pub(crate) fn derive(
@@ -261,13 +287,16 @@ pub(crate) fn model(
     ))
 }
 
-/// Whether the statistics of a staged copy are current: computed by this program on the staging
-/// run that wrote the copy.
+/// Whether the statistics of a staged copy are current: computed on the staging run that wrote
+/// the copy by this program, which made the document's last run ([`Statistics::ran`]), and
+/// counting the keys of every relationship in `relationships` (ids,
+/// [`crate::offline::counted_relationships`]), with no counts of keys another program left.
 pub(crate) fn statistics(
     force: bool,
     document: Option<&Statistics>,
     staging: &StagingResult,
     program: &str,
+    relationships: &[String],
 ) -> Decision {
     if force {
         return Decision::Run("--force".to_owned());
@@ -281,41 +310,47 @@ pub(crate) fn statistics(
         );
     }
     let run = staging.run_id.as_deref().unwrap_or("?");
+    let uncounted = relationships
+        .iter()
+        .filter(|id| document.relationship(id).is_none())
+        .count();
+    if document.ran(program) && uncounted > 0 {
+        return Decision::Run(format!(
+            "the statistics do not count the keys of {uncounted} of the workbook's {} \
+             relationships",
+            relationships.len()
+        ));
+    }
     if document.ran(program) {
+        if let Some(stale) = document
+            .relationships
+            .iter()
+            .find(|r| r.program.as_deref() != Some(program))
+        {
+            let id: String = stale.id.chars().take(12).collect();
+            return Decision::Run(format!(
+                "the key counts of relationship {id} were counted by another statistics program"
+            ));
+        }
         return Decision::Skip(format!(
             "the lakehouse holds this program's statistics of staging run {run}"
         ));
     }
-    if computed_by(document, staging, program) {
-        return Decision::Skip(format!(
-            "the lakehouse holds statistics of staging run {run} by an earlier program that \
-             computes the same on a copy with no bound table"
-        ));
+    let succeeded = document
+        .runs
+        .iter()
+        .any(|r| r.program == program && r.status == "succeeded");
+    match document.runs.last() {
+        Some(last) if last.program != program && succeeded => {
+            let later: String = last.program.chars().take(12).collect();
+            Decision::Run(format!(
+                "statistics program {later} ran on this staged copy after this version's"
+            ))
+        }
+        _ => Decision::Run(
+            "this version's statistics program has not run on this staged copy".to_owned(),
+        ),
     }
-    Decision::Run("this version's statistics program has not run on this staged copy".to_owned())
-}
-
-/// Earlier statistics programs, by key, that compute on a staged copy exactly what this build's
-/// does: they differ from it only in what they do with a bound table (one read at a fixed Delta
-/// version, `version`, or counted in some columns only, `counted`), and a staged copy has none.
-/// [`computed_by`] accepts their statistics of a copy with no bound table, on Fabric
-/// ([`statistics`]) and on this machine (`StagedCopy::tables_for`) alike.
-///
-/// `4290d90aadc2`: `stats.py` before source binding taught it `version` and
-/// `counted`; the test `the_statistics_program_before_binding_differs_only_on_bound_tables`
-/// rebuilds it from this build's by undoing exactly those lines.
-pub(crate) const SAME_ON_STAGED: [&str; 1] =
-    ["4290d90aadc287cf0a6c5d02dcec7d217253e4185b1d660e6ee954d3a68fbb65"];
-
-/// Whether `document` holds what `program` computes on the copy `staging`: `program` ran on it,
-/// or the copy has no bound table and an earlier program of [`SAME_ON_STAGED`] ran on it.
-pub(crate) fn computed_by(document: &Statistics, staging: &StagingResult, program: &str) -> bool {
-    let staged_only = !staging.bound
-        && staging
-            .tables
-            .iter()
-            .all(|t| t.version.is_none() && t.counted.is_none());
-    document.ran(program) || (staged_only && SAME_ON_STAGED.iter().any(|p| document.ran(p)))
 }
 
 /// The key of the statistics program: a newer program has another and adds to the document. It
@@ -356,6 +391,9 @@ pub(crate) fn derive_key(
             table.geocode_sql.as_deref().unwrap_or_default().as_bytes(),
             reads.as_bytes(),
         ]);
+        if let Some(sql) = &table.lookup_rows_sql {
+            parts.push(sql.as_bytes());
+        }
     }
     digest(&parts)
 }
@@ -571,6 +609,54 @@ mod tests {
     }
 
     #[test]
+    fn model_tables_are_found_where_derive_writes_them_in_either_layout() {
+        let tables = [table()];
+        let current = derive_result(Some("k"), 2);
+        // OneLake, holding a committed Delta log under `Tables/<path>/_delta_log` for each path
+        // of `held`: of the paths it is asked for, it names those.
+        let onelake = |held: &'static [&'static str]| {
+            move |paths: &[&str]| -> Result<Vec<String>, ()> {
+                Ok(paths
+                    .iter()
+                    .filter(|p| held.contains(*p))
+                    .map(|p| (*p).to_owned())
+                    .collect())
+            }
+        };
+        let schemas = TableLayout::Schemas {
+            default_schema: "dbo".to_owned(),
+        };
+        let held = onelake(&["dbo/m1__s1_x_extract_model"]);
+        let logged = logged_model_tables(&schemas, &tables, held).unwrap();
+        assert_eq!(logged, ["m1__s1_x_extract_model"]);
+        assert!(skips(&derive(false, Some(&current), "k", &tables, &logged)));
+        // A table of that name outside the default schema is not the model table.
+        let held = onelake(&["m1__s1_x_extract_model"]);
+        let logged = logged_model_tables(&schemas, &tables, held).unwrap();
+        assert!(!skips(&derive(
+            false,
+            Some(&current),
+            "k",
+            &tables,
+            &logged
+        )));
+
+        let held = onelake(&["m1__s1_x_extract_model"]);
+        let logged = logged_model_tables(&TableLayout::Flat, &tables, held).unwrap();
+        assert_eq!(logged, ["m1__s1_x_extract_model"]);
+        assert!(skips(&derive(false, Some(&current), "k", &tables, &logged)));
+        let held = onelake(&["dbo/m1__s1_x_extract_model"]);
+        let logged = logged_model_tables(&TableLayout::Flat, &tables, held).unwrap();
+        assert!(!skips(&derive(
+            false,
+            Some(&current),
+            "k",
+            &tables,
+            &logged
+        )));
+    }
+
+    #[test]
     fn models_are_refreshed_when_only_their_tables_changed() {
         let marker = ModelMarker {
             schema_version: MARKER_VERSION,
@@ -653,54 +739,61 @@ mod tests {
         };
         let key = statistics_key();
         let current = document("r1", &key, "succeeded");
-        assert!(skips(&statistics(false, Some(&current), &staged, &key)));
-        assert!(!skips(&statistics(true, Some(&current), &staged, &key)));
-        assert!(!skips(&statistics(false, None, &staged, &key)));
-        let restaged = document("r0", &key, "succeeded");
-        assert!(!skips(&statistics(false, Some(&restaged), &staged, &key)));
-        let older = document("r1", "an older program", "succeeded");
-        assert!(!skips(&statistics(false, Some(&older), &staged, &key)));
-        let failed = document("r1", &key, "failed");
-        assert!(!skips(&statistics(false, Some(&failed), &staged, &key)));
-    }
-
-    /// The statistics a shared staged copy holds from the program before source binding are
-    /// current for it on Fabric, as on this machine; not for a bound copy, and no other
-    /// program's are.
-    #[test]
-    fn an_earlier_program_that_is_the_same_on_staged_tables_is_current_only_without_bound_ones() {
-        let document = |program: &str| -> Statistics {
-            serde_json::from_value(serde_json::json!({
-                "schemaVersion": 1, "stagingId": "s1", "stagingRunId": "r1",
-                "stagingInputKey": "k",
-                "runs": [{"program": program, "status": "succeeded"}], "tables": []
-            }))
-            .unwrap()
-        };
-        let key = statistics_key();
-        let earlier = document(SAME_ON_STAGED[0]);
-        let staged = staging_result(Some("k"));
-        let decision = statistics(false, Some(&earlier), &staged, &key);
-        assert!(skips(&decision), "{decision:?}");
-        assert!(computed_by(&earlier, &staged, &key));
-
-        let mut versioned = staging_result(Some("k"));
-        versioned.tables[0].version = Some(3);
-        assert!(!skips(&statistics(false, Some(&earlier), &versioned, &key)));
-        let mut counted = staging_result(Some("k"));
-        counted.tables[0].counted = Some(vec!["a".to_owned()]);
-        assert!(!skips(&statistics(false, Some(&earlier), &counted, &key)));
-        let mut bound = staging_result(Some("k"));
-        bound.bound = true;
-        assert!(!skips(&statistics(false, Some(&earlier), &bound, &key)));
-
-        let other = document("a program of another build");
-        assert!(!skips(&statistics(false, Some(&other), &staged, &key)));
         assert!(skips(&statistics(
             false,
-            Some(&document(&key)),
-            &bound,
-            &key
+            Some(&current),
+            &staged,
+            &key,
+            &[]
+        )));
+        assert!(!skips(&statistics(
+            true,
+            Some(&current),
+            &staged,
+            &key,
+            &[]
+        )));
+        assert!(!skips(&statistics(false, None, &staged, &key, &[])));
+        let restaged = document("r0", &key, "succeeded");
+        assert!(!skips(&statistics(
+            false,
+            Some(&restaged),
+            &staged,
+            &key,
+            &[]
+        )));
+        let older = document("r1", "an older program", "succeeded");
+        assert!(!skips(&statistics(false, Some(&older), &staged, &key, &[])));
+        let failed = document("r1", &key, "failed");
+        assert!(!skips(&statistics(
+            false,
+            Some(&failed),
+            &staged,
+            &key,
+            &[]
+        )));
+
+        // The keys of a relationship the workbook relates on are counted once per staging run.
+        let needed = ["a".to_owned()];
+        assert!(!skips(&statistics(
+            false,
+            Some(&current),
+            &staged,
+            &key,
+            &needed
+        )));
+        let mut counted = current.clone();
+        counted.relationships = serde_json::from_value(serde_json::json!([{"id": "a",
+            "program": key,
+            "first": {"distinct": 1, "nullKeys": 0, "unmatched": 0},
+            "second": {"distinct": 1, "nullKeys": 0, "unmatched": 0}}]))
+        .unwrap();
+        assert!(skips(&statistics(
+            false,
+            Some(&counted),
+            &staged,
+            &key,
+            &needed
         )));
     }
 

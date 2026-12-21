@@ -36,13 +36,94 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use rfm_ir::NodeId;
-use rfm_ir::plan::{ColumnDefinition, ExprNode, Literal, ScalarType, TypedExpr};
+use rfm_ir::plan::{
+    ColumnDefinition, ExprNode, Literal, LodRealization, QueryPlan, ScalarType, TypedExpr,
+};
 use rfm_ir::semantic::{DatePart, Field, FieldKind, Grouping, SemanticModel};
 
+use super::design::Design;
 use super::grain::part_name;
 use super::lod::holds_lod;
 use super::measures::constant_aggregate;
 use crate::expr::{Lowering, date_node, field_label};
+
+/// Names defined by the planned queries sharing a design, reserved before late derived
+/// columns take a name.
+#[derive(Debug, Clone, Default)]
+pub(super) struct ReservedNames(BTreeSet<String>);
+
+impl<'a> FromIterator<&'a QueryPlan> for ReservedNames {
+    fn from_iter<T: IntoIterator<Item = &'a QueryPlan>>(queries: T) -> Self {
+        Self(
+            queries
+                .into_iter()
+                .flat_map(|query| {
+                    query.measures.iter().map(|m| m.name.as_str()).chain(
+                        query
+                            .lods
+                            .iter()
+                            .filter(|lod| matches!(lod.realization, LodRealization::Query { .. }))
+                            .map(|lod| lod.name.as_str()),
+                    )
+                })
+                .map(str::to_ascii_lowercase)
+                .collect(),
+        )
+    }
+}
+
+impl ReservedNames {
+    pub(super) fn contains(&self, name: &str) -> bool {
+        self.0.contains(&name.to_ascii_lowercase())
+    }
+
+    pub(super) fn include_columns(&mut self, design: &Design) {
+        self.0
+            .extend(design.columns.iter().map(|c| c.name.to_ascii_lowercase()));
+    }
+}
+
+/// A workbook's preliminary pass gives its lookups throwaway names. In the real pass they
+/// take names only after every worksheet's measures, query LODs and ordinary columns are known.
+#[derive(Clone, Default)]
+pub(super) enum LookupNames {
+    #[default]
+    None,
+    Collect,
+    Reserved(Rc<BTreeMap<(String, String), ReservedNames>>),
+}
+
+thread_local! {
+    static LOOKUP_NAMES: RefCell<LookupNames> = const { RefCell::new(LookupNames::None) };
+}
+
+impl LookupNames {
+    pub(super) fn reserved(names: BTreeMap<(String, String), ReservedNames>) -> Self {
+        Self::Reserved(Rc::new(names))
+    }
+
+    pub(super) fn current() -> Self {
+        LOOKUP_NAMES.with(|n| n.borrow().clone())
+    }
+
+    pub(super) fn for_design(&self, design: &Design) -> ReservedNames {
+        match self {
+            Self::Reserved(names) => names.get(&design.key()).cloned().unwrap_or_default(),
+            Self::Collect | Self::None => ReservedNames::default(),
+        }
+    }
+
+    pub(super) fn enter<R>(self, f: impl FnOnce() -> R) -> R {
+        struct Restore(LookupNames);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                LOOKUP_NAMES.with(|n| n.replace(std::mem::take(&mut self.0)));
+            }
+        }
+        let _restore = Restore(LOOKUP_NAMES.with(|n| n.replace(self)));
+        f()
+    }
+}
 
 /// The names decided for one data source, in the lowering settings and parameters' state last
 /// primed, sharing what is decided with every design cloned from this one and every design

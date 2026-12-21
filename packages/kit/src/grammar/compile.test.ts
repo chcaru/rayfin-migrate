@@ -2685,6 +2685,25 @@ describe('grand totals', () => {
     const column: ChartTotal = { rows: [{ region: 'North', units: 7 }, { region: 'South', units: 5 }], across: [f.fruit] };
     expect(totalRows([column], sales.slice(0, 2), notLast, ['region']).map((r) => r['region'])).toEqual(['North']);
   });
+
+  it('keeps a column total out of a window whose rows hold each of its members but not the two together', () => {
+    // Rows in view: North/Apples and South/Pears; South/Apples is out of view, though both its members are in it.
+    const drawn = [
+      { region: 'North', fruit: 'Apples', units: 3 },
+      { region: 'South', fruit: 'Pears', units: 2 },
+    ];
+    const window: RowWindow = { by: 'rows', first: 0, shown: 2, total: 3 };
+    const byPair = [
+      { region: 'North', fruit: 'Apples', units: 7 },
+      { region: 'South', fruit: 'Pears', units: 5 },
+      { region: 'South', fruit: 'Apples', units: 9 },
+    ];
+    const column: ChartTotal = { rows: byPair, across: [f.month] };
+    expect(totalRows([column], drawn, window, ['region', 'fruit']).map((r) => [r['region'], r['fruit']])).toEqual([
+      ['North', 'Apples'],
+      ['South', 'Pears'],
+    ]);
+  });
 });
 
 describe('marks to label', () => {

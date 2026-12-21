@@ -16,6 +16,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
+use rfm_ir::app::ZoneRender;
 use rfm_ir::reach::{self, Reach};
 use rfm_ir::workbook::Workbook;
 use serde::{Deserialize, Serialize};
@@ -434,26 +435,11 @@ fn row(id: &str, runs: &Path, fleets: &[PathBuf], captures: usize) -> anyhow::Re
                 .or_else(|| d["title"].as_str())
                 .unwrap_or("?");
             for z in d["zones"].as_array().into_iter().flatten() {
-                let c = &z["content"];
-                let kind = text(c, "kind");
-                let title = text(c, "title");
-                let (construct, label) = if kind == "placeholder" {
-                    (text(c, "construct").to_owned(), text(c, "label").to_owned())
-                } else if kind == "filterControl" && c["input"].is_null() {
-                    (
-                        "filterControl".to_owned(),
-                        format!("Filter: {title} (drawn, not wired)"),
-                    )
-                } else if kind == "filterControl"
-                    && ["list", "dropdown", "slider"].contains(&text(c, "mode"))
-                    && ["all", "members"].contains(&text(&c["shown"], "kind"))
-                    && c["domain"].is_null()
-                {
-                    (
-                        "filterControlDomain".to_owned(),
-                        format!("Filter: {title} (wired, lists only the members its states name)"),
-                    )
-                } else {
+                let Some((construct, label)) =
+                    unfinished_zone(&z["content"]).with_context(|| {
+                        format!("{id}: zone {} of dashboard {dashboard}", text(z, "zone"))
+                    })?
+                else {
                     continue;
                 };
                 let keys = fine_zone(&construct, &label, diagnostics, &plan, text(z, "zone"));
@@ -633,6 +619,18 @@ fn parenthesized_code(s: &str) -> Option<&str> {
         }
     }
     None
+}
+
+/// The construct and label of a dashboard zone the app has not finished, by the rule the
+/// assembler's scorecard counts placeholders with ([`ZoneRender::unfinished`]), read from the
+/// zone's content in the app input. Reading the content as the app input's own type keeps the
+/// two counts one rule: a copy of the rule here missed the Measure Names control, which lists
+/// its measures without a domain query.
+fn unfinished_zone(content: &Value) -> anyhow::Result<Option<(String, String)>> {
+    let zone = ZoneRender::deserialize(content).context("the zone's content is not a zone")?;
+    Ok(zone
+        .unfinished()
+        .map(|(construct, label)| (construct.as_str().to_owned(), label)))
 }
 
 /// The finest causes of one unfinished zone. An unwired filter control says why (ASM0408,
@@ -1342,6 +1340,58 @@ mod tests {
             "actions:selectionField:absent"
         );
         assert_eq!(fine_omission("legend", "2 legends"), "legend: N legends");
+    }
+
+    #[test]
+    fn a_zone_is_unfinished_by_the_scorecard_s_rule_and_a_measure_names_control_is_not() {
+        let control = |measures: Option<Value>| {
+            let mut c = serde_json::json!({
+                "kind": "filterControl",
+                "input": "measureNames",
+                "title": "Measures",
+                "mode": "list",
+                "multiple": true,
+                "shown": { "kind": "members", "members": ["[ds].[sum:a:qk]"] },
+                "search": false,
+            });
+            if let Some(m) = measures {
+                c["measures"] = m;
+            }
+            c
+        };
+        let measures = serde_json::json!([
+            { "id": "[ds].[sum:a:qk]", "label": "a" },
+            { "id": "[ds].[sum:b:qk]", "label": "b" },
+        ]);
+        assert_eq!(unfinished_zone(&control(Some(measures))).unwrap(), None);
+        assert_eq!(
+            unfinished_zone(&control(None)).unwrap(),
+            Some((
+                "filterControlDomain".to_owned(),
+                "Filter: Measures (wired, lists only the members its states name)".to_owned()
+            ))
+        );
+        let mut unwired = control(None);
+        unwired.as_object_mut().unwrap().remove("input");
+        assert_eq!(
+            unfinished_zone(&unwired).unwrap(),
+            Some((
+                "filterControl".to_owned(),
+                "Filter: Measures (drawn, not wired)".to_owned()
+            ))
+        );
+        let placeholder = serde_json::json!({
+            "kind": "placeholder", "construct": "legend", "label": "Legend"
+        });
+        assert_eq!(
+            unfinished_zone(&placeholder).unwrap(),
+            Some(("legend".to_owned(), "Legend".to_owned()))
+        );
+        assert_eq!(
+            unfinished_zone(&serde_json::json!({ "kind": "frame" })).unwrap(),
+            None
+        );
+        assert!(unfinished_zone(&serde_json::json!({ "kind": "nothing" })).is_err());
     }
 
     #[test]

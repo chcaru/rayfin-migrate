@@ -1114,21 +1114,31 @@ fn excluded_marks_keep_every_combination_but_theirs() {
     assert_eq!(constructs, ["nullMember"]);
 }
 
+/// `view_table_calcs.twb` with an exclusion of the mark `(North, Web)` over `[Area]` and
+/// `[Channel]` on "Share Within Area", followed by `more` filters.
+fn share_within_area_excluding_a_mark(more: &str) -> String {
+    let xml = include_str!("fixtures/view_table_calcs.twb").replace("\r\n", "\n");
+    let group = "<group hidden='true' name='[Exclusions (Area,Channel)]' name-style='unqualified' user:auto-column='exclude'>\n        <groupfilter function='crossjoin'>\n          <groupfilter function='level-members' level='[none:Area:nk]' />\n          <groupfilter function='level-members' level='[none:Channel:nk]' />\n        </groupfilter>\n      </group>\n      <extract count='-1'";
+    let xml = xml.replacen("<extract count='-1'", group, 1);
+    let filter = format!(
+        "<filter class='categorical' column='[federated.shop].[Exclusions (Area,Channel)]'>\n<groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' user:ui-marker='enumerate'>\n<groupfilter function='crossjoin'>\n<groupfilter function='level-members' level='[none:Area:nk]' />\n<groupfilter function='level-members' level='[none:Channel:nk]' />\n</groupfilter>\n<groupfilter function='reorder-dimensionality'>\n<groupfilter function='union'>\n<groupfilter function='crossjoin'><groupfilter function='member' level='[none:Channel:nk]' member='&quot;Web&quot;' /><groupfilter function='member' level='[none:Area:nk]' member='&quot;North&quot;' /></groupfilter>\n</groupfilter>\n</groupfilter>\n</groupfilter>\n</filter>\n{more}          <aggregation value='true' />"
+    );
+    let start = xml.find("<worksheet name='Share Within Area'>").unwrap();
+    let end = start + xml[start..].find("</worksheet>").unwrap();
+    let body = xml[start..end].replacen("<aggregation value='true' />", &filter, 1);
+    format!("{}{}{}", &xml[..start], body, &xml[end..])
+}
+
 #[test]
 fn a_total_that_removes_one_column_of_excluded_marks_keeps_the_whole_exclusion() {
     // Rule 9 beside a total: dimension filters apply before table calculations, so a total
     // that removes `[Channel]` sees the exclusion of `(Area, Channel)` marks whole. The
     // exclusion is reapplied in the total, not left to what removing one column leaves of it,
     // and intersected with the cell's `[Area]`, which the total keeps, not put in its place.
-    let xml = include_str!("fixtures/view_table_calcs.twb").replace("\r\n", "\n");
-    let group = "<group hidden='true' name='[Exclusions (Area,Channel)]' name-style='unqualified' user:auto-column='exclude'>\n        <groupfilter function='crossjoin'>\n          <groupfilter function='level-members' level='[none:Area:nk]' />\n          <groupfilter function='level-members' level='[none:Channel:nk]' />\n        </groupfilter>\n      </group>\n      <extract count='-1'";
-    let xml = xml.replacen("<extract count='-1'", group, 1);
-    let filter = "<filter class='categorical' column='[federated.shop].[Exclusions (Area,Channel)]'>\n<groupfilter function='except' user:ui-domain='database' user:ui-enumeration='exclusive' user:ui-marker='enumerate'>\n<groupfilter function='crossjoin'>\n<groupfilter function='level-members' level='[none:Area:nk]' />\n<groupfilter function='level-members' level='[none:Channel:nk]' />\n</groupfilter>\n<groupfilter function='reorder-dimensionality'>\n<groupfilter function='union'>\n<groupfilter function='crossjoin'><groupfilter function='member' level='[none:Channel:nk]' member='&quot;Web&quot;' /><groupfilter function='member' level='[none:Area:nk]' member='&quot;North&quot;' /></groupfilter>\n</groupfilter>\n</groupfilter>\n</groupfilter>\n</filter>\n          <aggregation value='true' />";
-    let start = xml.find("<worksheet name='Share Within Area'>").unwrap();
-    let end = start + xml[start..].find("</worksheet>").unwrap();
-    let body = xml[start..end].replacen("<aggregation value='true' />", filter, 1);
-    let xml = format!("{}{}{}", &xml[..start], body, &xml[end..]);
-    let plan = plan_xml(&xml, &PlanOptions::default());
+    let plan = plan_xml(
+        &share_within_area_excluding_a_mark(""),
+        &PlanOptions::default(),
+    );
 
     let q = query(&plan, "Share Within Area");
     let [f] = &q.filters[..] else {
@@ -1152,6 +1162,23 @@ fn a_total_that_removes_one_column_of_excluded_marks_keeps_the_whole_exclusion()
         reapplied.contains("NOT(('Shop'[Area], 'Shop'[Channel]) IN {(\"North\", \"Web\")})"),
         "{text}"
     );
+}
+
+#[test]
+fn a_total_that_removes_one_column_of_excluded_marks_beside_another_filter_blocks() {
+    // The query applies the view's filters together, so it keeps another filter's column only
+    // on the values that occur with the cell's member of the removed column; a total that
+    // removes one column of the exclusion then misses the rows of the others. It blocks by
+    // name until a form that lifts that is approved.
+    let area = "<filter class='categorical' column='[federated.shop].[none:Area:nk]'>\n<groupfilter function='union' user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate'>\n<groupfilter function='member' level='[none:Area:nk]' member='&quot;North&quot;' />\n<groupfilter function='member' level='[none:Area:nk]' member='&quot;South&quot;' />\n</groupfilter>\n</filter>\n";
+    let plan = plan_xml(
+        &share_within_area_excluding_a_mark(area),
+        &PlanOptions::default(),
+    );
+    let w = sheet(&plan, "Share Within Area");
+    assert!(w.query.is_none());
+    let constructs: Vec<&str> = w.blockers.iter().map(|b| b.construct.as_str()).collect();
+    assert_eq!(constructs, ["tableCalcTotalTuple"]);
 }
 
 /// `view_table_calcs.twb` with the set `[Channel Out]` (every channel but `Phone`) and, in the

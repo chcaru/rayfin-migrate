@@ -543,7 +543,7 @@ fn a_collation_that_ignores_accents_over_plain_ascii_is_its_case_rule() {
         assert_eq!(blockers(&variants, sheet), vec!["caseVariants"], "{sheet}");
     }
     // With the case level on, case is kept apart, and the model would merge the copy's variants.
-    let level = sheets("LES_RES_S1_KO", Some(310), Some(309), Some(0), None);
+    let level = sheets("LES_RES_S1_EO", Some(310), Some(309), Some(0), None);
     assert_eq!(blockers(&level, "By Area"), vec!["caseVariants"]);
     // Values outside printable ASCII block, counted.
     let accented = sheets("LES_RES_S1", Some(309), Some(309), Some(3), None);

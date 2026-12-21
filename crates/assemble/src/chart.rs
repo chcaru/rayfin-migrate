@@ -343,7 +343,7 @@ pub struct Names<'a> {
 /// The lowered sheet.
 #[derive(Debug, Default)]
 pub struct Lowered {
-    /// The chart, when nothing blocks it.
+    /// The chart, when nothing but a layout blocks it.
     pub chart: Option<ChartSpec>,
     /// What blocks it.
     pub blockers: Vec<Blocker>,
@@ -377,10 +377,19 @@ pub fn lower(sheet: &Sheet<'_>, names: &mut Names<'_>) -> Lowered {
     };
     let chart = lowering.chart();
     let mut out = lowering.out;
-    if out.blockers.is_empty() {
+    // A sheet refused only for where its marks go keeps its chart and scales: they are right,
+    // and the legends beside it show them.
+    let placed_only = out
+        .blockers
+        .iter()
+        .all(|b| b.construct == Construct::Layout);
+    if placed_only {
         out.chart = Some(chart);
-    } else {
-        out.scales.clear();
+    }
+    if !out.blockers.is_empty() {
+        if !placed_only {
+            out.scales.clear();
+        }
         let constructs: Vec<String> = out
             .blockers
             .iter()

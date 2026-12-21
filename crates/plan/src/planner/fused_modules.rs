@@ -12,7 +12,7 @@
 //!   planner makes for them there ([`super::plan_under`]); a member its module leaves
 //!   unserved shows that, whatever the group does;
 //! - when at least two members are served and all of them share one query by the rules of the
-//!   saved state ([`super::fusion::group`]: F1 to F5, on the members' plans in that state),
+//!   saved state ([`super::fusion::group`]: F1 to F6, on the members' plans in that state),
 //!   the state is *fused*: that query serves the members served;
 //! - otherwise it is *unfused*: every member issues its own module's query.
 //!

@@ -50,8 +50,8 @@ mod testing;
 pub use auth::{AccessToken, Audience, AzureCliTokenProvider, EnvTokenProvider, TokenProvider};
 pub use error::{ApiError, Error, JobSettlement, JobWaitFailure, ServiceError, ServiceErrorDetail};
 pub use fabric::{
-    FabricClient, Item, ItemDefinition, JobInstance, LakehouseTable, PollPolicy, RecoverableItem,
-    Removal,
+    FabricClient, Item, ItemDefinition, JobInstance, Lakehouse, LakehouseProperties,
+    LakehouseTable, PollPolicy, RecoverableItem, Removal, TableLayout,
 };
 pub use http::{HttpClient, RetryPolicy, RetryWait};
 pub use onelake::OneLakeClient;

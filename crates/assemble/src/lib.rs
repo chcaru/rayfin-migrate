@@ -752,8 +752,13 @@ impl<'a> Builder<'a> {
         self.scales.extend(lowered.scales);
         self.mark_fields
             .insert(plan.id.clone(), lowered.mark_fields);
+        // A sheet refused for its layout keeps its chart for its legends but is drawn as a
+        // placeholder, which shows no title.
+        let drawn = lowered.blockers.is_empty();
         let mut chart = lowered.chart.map(|mut chart| {
-            chart.title = self.chart_title(shown.zone, plan, &fields);
+            if drawn {
+                chart.title = self.chart_title(shown.zone, plan, &fields);
+            }
             chart
         });
 

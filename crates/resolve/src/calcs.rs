@@ -410,7 +410,8 @@ pub(crate) fn analyze(
             } else {
                 node_levels.clear();
             }
-            let calc = build_calc(catalog, id, draft, &info, node_levels, &graph);
+            let formula = catalog.formulas.get(id).cloned().unwrap_or_default();
+            let calc = build_calc(catalog, formula, draft, &info, node_levels, deps);
             if let Some(field) = catalog.fields.get_mut(id) {
                 field.calc = Some(calc);
             }
@@ -435,13 +436,97 @@ fn stage(level: CalcLevel, kinds: &BTreeSet<LodKind>) -> Stage {
     }
 }
 
+/// The condition `formula` of a condition filter on `datasource` (the filter `id`), parsed,
+/// resolved and classified as a calculated field's formula is, over the classification of
+/// every field (`infos`). Nothing is reported: a condition that does not resolve has the
+/// status that says so, and blocks where it is planned.
+pub(crate) fn condition_calc(
+    catalog: &mut Catalog,
+    infos: &BTreeMap<NodeId, Info>,
+    id: &NodeId,
+    datasource: &str,
+    formula: &str,
+) -> Calc {
+    let mut scratch = Diagnostics::default();
+    let draft = draft(catalog, id, datasource, formula, &mut scratch);
+    let direct: Vec<NodeId> = draft
+        .references
+        .iter()
+        .filter_map(|reference| reference.target.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut info = Info {
+        clock: draft.clock,
+        user: draft.user,
+        lod_kinds: draft.own_lod.clone(),
+        ok: !draft.failed,
+        ..Info::default()
+    };
+    for dep in &direct {
+        info.closure.insert(dep.clone());
+        if let Some(dep) = infos.get(dep) {
+            info.closure.extend(dep.closure.iter().cloned());
+            info.clock |= dep.clock;
+            info.user |= dep.user;
+            info.lod_kinds.extend(dep.lod_kinds.iter().copied());
+            info.ok &= dep.ok;
+        }
+    }
+    let mut node_levels = Vec::new();
+    if let Some(expr) = &draft.expr {
+        let mut walker = Walker {
+            references: draft
+                .references
+                .iter()
+                .map(|r| ((r.span.start, r.span.end), r.target.clone()))
+                .collect(),
+            infos,
+            node_levels: Vec::new(),
+            errors: Vec::new(),
+            resolved: info.ok,
+        };
+        let (level, depth) = walker.walk(expr);
+        info.lod_depth = depth;
+        if info.ok {
+            if level.is_none() || !walker.errors.is_empty() {
+                info.ok = false;
+                info.invalid = true;
+            } else {
+                info.level = level;
+            }
+        }
+        node_levels = walker.node_levels;
+    }
+    if info.ok {
+        info.calc_level = info.level.map(|level| match level {
+            ExprLevel::Constant | ExprLevel::Row => CalcLevel::RowLevel,
+            ExprLevel::Aggregate if info.lod_kinds.is_empty() => CalcLevel::Aggregate,
+            ExprLevel::Aggregate => CalcLevel::AggregateWithLod,
+            ExprLevel::TableCalc => CalcLevel::TableCalc,
+        });
+        info.stage = info.calc_level.map(|level| stage(level, &info.lod_kinds));
+    } else {
+        node_levels.clear();
+    }
+    build_calc(
+        catalog,
+        formula.to_owned(),
+        &draft,
+        &info,
+        node_levels,
+        &direct,
+    )
+}
+
+/// The [`Calc`] of `formula`, from its draft and classification; `direct` is what it refers to.
 fn build_calc(
     catalog: &Catalog,
-    id: &NodeId,
+    formula: String,
     draft: &Draft,
     info: &Info,
     mut node_levels: Vec<NodeLevel>,
-    graph: &BTreeMap<NodeId, Vec<NodeId>>,
+    direct: &[NodeId],
 ) -> Calc {
     let split = |ids: &mut dyn Iterator<Item = &NodeId>| {
         let mut set = DependencySet::default();
@@ -454,7 +539,7 @@ fn build_calc(
         }
         set
     };
-    let direct = split(&mut graph.get(id).into_iter().flatten());
+    let direct = split(&mut direct.iter());
     let transitive = split(&mut info.closure.iter());
     node_levels.sort_by(|a, b| {
         a.span
@@ -464,7 +549,7 @@ fn build_calc(
     });
     let own = !draft.own_lod.is_empty();
     Calc {
-        formula: catalog.formulas.get(id).cloned().unwrap_or_default(),
+        formula,
         expr: draft.expr.clone(),
         status: if info.ok {
             CalcStatus::Resolved

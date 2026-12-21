@@ -526,6 +526,9 @@ pub struct ModelTable {
     /// by the tables related to it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub semi_joins: Vec<SemiJoin>,
+    /// Many-to-one lookups made before this table's row filters and windows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lookups: Vec<Lookup>,
 }
 
 /// A semi join of a model table: the staged row is written only when `table` holds a row whose
@@ -539,6 +542,110 @@ pub struct SemiJoin {
     pub table: String,
     /// The staged column of `table` compared with `column`.
     pub key: String,
+}
+
+/// One side of a many-to-one calculation placed on the many side's model table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Lookup {
+    /// The staged Delta table looked up.
+    pub table: String,
+    /// The lookup's reserved SQL name in the many side's row, stable across worksheets.
+    pub name: String,
+    /// The equalities making up the join key, in order.
+    pub keys: Vec<LookupKey>,
+    /// The one side's staged columns the calculation reads, sorted.
+    pub columns: Vec<String>,
+    /// One-side FIXED values computed over its staged rows before lookup or model-date holding.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fixed: BTreeMap<String, TypedExpr>,
+    /// Optional per-key values and match count from a second many side of this lookup's table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grouped: Option<GroupedLookup>,
+    /// The deliberate violation that cyclically shifts the one side's keys.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shift_keys: bool,
+}
+
+impl Lookup {
+    /// The staged-row alias of a value read by this lookup.
+    #[must_use]
+    pub fn value_name(&self, column: &str) -> String {
+        format!("{}_value_{column}", self.name)
+    }
+
+    /// The staged-row alias of a FIXED value computed by the lookup.
+    #[must_use]
+    pub fn fixed_name(&self, column: &str) -> String {
+        format!("{}_fixed_{column}", self.name)
+    }
+
+    /// The staged-row alias of the flag saying whether this lookup matched.
+    #[must_use]
+    pub fn match_name(&self) -> String {
+        format!("{}_matched", self.name)
+    }
+
+    /// The staged-row alias of a value computed over the grouped many side.
+    #[must_use]
+    pub fn grouped_value_name(&self, column: &str) -> String {
+        format!("{}_{column}", self.name)
+    }
+
+    /// Unions the read columns of the same lookup, or returns false for different lookups.
+    pub fn merge_columns(&mut self, other: &Self) -> bool {
+        if self.name != other.name
+            || self.table != other.table
+            || self.keys != other.keys
+            || self.grouped != other.grouped
+            || self.shift_keys != other.shift_keys
+            || other
+                .fixed
+                .iter()
+                .any(|(name, expr)| self.fixed.get(name).is_some_and(|prior| prior != expr))
+        {
+            return false;
+        }
+        self.columns.extend(other.columns.iter().cloned());
+        self.columns.sort();
+        self.columns.dedup();
+        self.fixed.extend(other.fixed.clone());
+        true
+    }
+}
+
+/// One equality of a lookup: a value from the many row and a staged column of the one side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LookupKey {
+    /// The many side's staged column or a row-level expression over its staged columns.
+    pub column: TypedExpr,
+    /// The one side's staged key column.
+    pub key: String,
+}
+
+/// One result per key of the opposite many side of a staged lookup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupedLookup {
+    /// The opposite many side's staged Delta table.
+    pub table: String,
+    /// Its raw key equalities to the lookup's one side.
+    pub keys: Vec<GroupedLookupKey>,
+    /// Values computed over all staged rows of each key, before model-date holding.
+    pub values: BTreeMap<String, TypedExpr>,
+    /// The staged-row alias of the number of opposite-side rows per key.
+    pub count: String,
+}
+
+/// One equality from the lookup's one side to the grouped many side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupedLookupKey {
+    /// The raw staged column of the lookup's one side.
+    pub bridge: String,
+    /// The opposite many side's key expression, over its own staged columns.
+    pub value: TypedExpr,
 }
 
 /// A data source filter, applied when the model table is written.
@@ -609,6 +716,22 @@ pub enum ColumnDefinition {
         table: String,
         /// The staged column of `table` numbered.
         key: String,
+    },
+    /// An integer key standing for a relationship's key of several parts, or of a calculation
+    /// (rule R2.11 of `docs/spikes/data-model.md`): the position of the row's values of
+    /// `parts` among the distinct combinations of the non-null values of `keys` in the staged
+    /// table `table`, ordered by `keys` in turn, ascending, from 1; null when a part's value
+    /// is null or the combination is not among them. Both ends of a relationship number the
+    /// same staged combinations, so rows whose parts are equal, part by part, get equal
+    /// numbers.
+    ComputedKey {
+        /// The values compared, one per part of the relationship's condition, over the model
+        /// table's own staged columns ([`ExprNode::Source`]).
+        parts: Vec<TypedExpr>,
+        /// The staged Delta table whose combinations are numbered (the one side's).
+        table: String,
+        /// The staged columns of `table` numbered, one per part, in the same order.
+        keys: Vec<String>,
     },
     /// The position of a text value in the order Tableau gives it: the dense rank of the row's
     /// `column` among the distinct non-null values of that column in the staged table `table`,
@@ -1116,6 +1239,13 @@ pub enum ScalarFunction {
     /// The value as text (`STR`). With a second argument, a literal 0 or 1, the first is a
     /// rounded real, written with exactly that many decimal places.
     Str,
+    /// A real whose every value has at most `places` decimal places (1 to 4) and at most
+    /// 15 − `places` digits before the point, as text (`STR`): its shortest decimal, without
+    /// trailing zeros, without an exponent, `0` for zero.
+    StrPlaces {
+        /// The decimal places the values have at most.
+        places: u8,
+    },
     /// The value as an integer, truncated toward zero (`INT`).
     ToInteger,
     /// The value as a real number (`FLOAT`).
@@ -1304,8 +1434,9 @@ pub struct WorksheetPlan {
     /// the state it is planned in ([`WorksheetPlan::nothing`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub query: Option<QueryPlan>,
-    /// Everything that blocks the worksheet, sorted by code then node. Empty exactly when the
-    /// query plan or [`WorksheetPlan::nothing`] is present.
+    /// Everything that blocks the worksheet, sorted by code then node, then each blocker its
+    /// hand-off adds ([`WorksheetPlan::finishing`]). Empty exactly when the query plan or
+    /// [`WorksheetPlan::nothing`] is present.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blockers: Vec<Blocker>,
     /// Why the worksheet shows nothing in the state it is planned in: no mark, no header and no
@@ -1494,21 +1625,36 @@ pub struct FinishingParameter {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FinishingJoin {
-    /// The first end's key.
+    /// The first end's key (of the condition's first equality).
     pub first: FinishingKey,
-    /// The second end's key.
+    /// The second end's key (of the condition's first equality).
     pub second: FinishingKey,
+    /// The condition's further equalities, in its order, when its keys have several parts:
+    /// rows are related where every equality holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub further: Vec<FinishingEquality>,
     /// Whether the model holds the relationship.
     pub in_model: bool,
 }
 
-/// One end of a [`FinishingJoin`].
+/// One further equality of a [`FinishingJoin`]'s condition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FinishingEquality {
+    /// The first end's part.
+    pub first: FinishingKey,
+    /// The second end's part.
+    pub second: FinishingKey,
+}
+
+/// One end of a [`FinishingJoin`], or one part of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FinishingKey {
-    /// The key's field.
-    pub field: NodeId,
-    /// Its caption.
+    /// The key's field; absent when the part is a calculation of its table's fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<NodeId>,
+    /// Its caption, or the calculation as written in the relationship.
     pub caption: String,
     /// The model column holding it; absent when the model has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]

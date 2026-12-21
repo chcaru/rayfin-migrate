@@ -297,6 +297,23 @@ pub struct Relationship {
     /// Object id of the second table (`second-end-point@object-id`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second: Option<String>,
+    /// Settings outside the default relationship and end point shape, in document order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<RelationshipSetting>,
+}
+
+/// A relationship or end point attribute, or an extra child element.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RelationshipSetting {
+    /// The element the attribute is on, or the extra child's name.
+    pub element: String,
+    /// The attribute's qualified name, if this is an attribute setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribute: Option<String>,
+    /// The attribute's value as written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
 }
 
 /// An extract (`<extract>`).

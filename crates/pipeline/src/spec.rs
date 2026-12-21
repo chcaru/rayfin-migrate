@@ -73,6 +73,7 @@ pub fn spec_from_plan(
                             || matches!(
                                 c.definition,
                                 ColumnDefinition::Key { .. }
+                                    | ColumnDefinition::ComputedKey { .. }
                                     | ColumnDefinition::Rank { .. }
                                     | ColumnDefinition::Microseconds { .. }
                             ),

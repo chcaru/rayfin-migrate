@@ -40,20 +40,19 @@ That order is the order in which coverage is worth raising for you.
 For every workbook, the census records each cause that keeps it from being wholly migrated. A
 workbook in the census is held back by several causes at once, so the share of wholly migrated
 workbooks stays low while the share of planned worksheets climbs, and rises slowly at first. At the
-merge of 2026-12-19 the census reads 27 of 300 workbooks wholly migrated.
+merge of 2026-12-20, 27 of the 300 census workbooks are wholly migrated.
 
 The census tool can order the causes by how many workbooks solving each would free
-(`cargo xtask census closure`, after `census report`). That order has not been computed on the
-census of this merge: the command stops on a fault in how it counts Measure Names controls. Any
-such order is **an upper bound, not a forecast, and no dates follow from it**:
+(`cargo xtask census closure`, after `census report`). That order is **an upper bound, not a
+forecast, and no dates follow from it**:
 
 - It counts planning and a complete app, not passing every gate.
 - A worksheet that plans for the first time then meets the gates for the first time; so far
   about 4% have been wrong on first contact.
 - It is measured on the public sample, not on your portfolio.
 
-The tail is long: of the 83 causes the census report of this merge lists, 11 each hold back
-exactly one workbook, and 12 more hold back two or three. At this merge, as at the merge of
+The tail is long: of the 84 causes the census report of this merge lists, 11 each hold back
+exactly one workbook, and 13 more hold back two or three. At this merge, as at the merge of
 2026-12-15, 25 workbooks have a data source the tool cannot stage (`unstagedSource`), and 7 use a
 forecast. Of the 25, 22 hold an extract in the older `.tde` format, which the workbook's owner can
 upgrade by refreshing the extract in a current version of Tableau; no work on the converter alone

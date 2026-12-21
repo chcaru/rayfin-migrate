@@ -32,14 +32,13 @@ use rfm_ir::semantic::{
 
 use super::params::ColumnUse;
 use super::worksheet::Sheet;
-use crate::expr::{eval_const, field_label, is_clock, parameters_in};
+use crate::expr::{Mark, eval_const, field_label, is_clock, parameters_in};
 use crate::literal::{civil_from_days, date, days_from_civil, format_real};
 
 impl Sheet<'_> {
     /// The query filters of a parameter-dependent filter in one of this module's forms;
     /// `None`, with nothing recorded, for any other filter.
     pub(super) fn parameter_filter(&mut self, filter: &FilterInfo) -> Option<Vec<QueryFilter>> {
-        let node = Some(&filter.id);
         if filter.drivers.parameters.is_empty() && !reads_clock(self.model, filter) {
             return None;
         }
@@ -82,104 +81,144 @@ impl Sheet<'_> {
             return None;
         }
         let label = field_label(field);
-        let origin = super::filters::origin(model, filter);
+        let conjuncts = Conjuncts {
+            label: &label,
+            tested_label: None,
+            represents: &[&instance.id, &field.id],
+            stage: Stage::DimensionFilter,
+            mark,
+            literals: false,
+        };
         if let Some(constant) = eval_const(&row) {
-            // Constant in this state; another value can make it a filter on rows, so the
-            // parameter changes the plan's shape.
-            let read = self.lowering.read_since(mark);
-            self.lowering.record_truth(&row);
-            self.lowering
-                .params
-                .changes(read, rfm_ir::plan::ParameterEffectKind::Shape);
-            let predicate = match constant {
-                Literal::Boolean { value: true } => {
-                    // Keeps every row: kept as `All` only when a viewer can change the filter
-                    // itself, as for any other filter.
-                    if origin.is_workbook() && !super::filters::controlled(model, filter) {
-                        return Some(Vec::new());
-                    }
-                    FilterPredicate::All
-                }
-                _ => FilterPredicate::Empty,
-            };
-            let part = self.lowering.state_label(mark, &label, &[&row]);
-            let column = self.column(&row, &part, &[&instance.id, &field.id]);
-            return Some(vec![QueryFilter {
-                filter: filter.id.clone(),
-                stage: Stage::DimensionFilter,
-                column,
-                predicate,
-                interactive: filter.drivers.control,
-                origin,
-                parameter: None,
-                computed: None,
-                input: None,
-                order: None,
-            }]);
+            return self.constant_filter(filter, &row, &constant, &conjuncts);
         }
+        Some(self.conjunct_filters(filter, row, &conjuncts))
+    }
+
+    /// The query filter of `row`, a boolean that is `constant` in this state, kept where it is
+    /// true: every row (no filter, or `All` when a viewer can change the filter itself, as in
+    /// `filters.rs`) or none (`Empty`), over the constant column of `row` labelled `how.label`.
+    /// A parameter read since `how.mark` changes the plan's shape: another value can make it a
+    /// filter on rows.
+    pub(super) fn constant_filter(
+        &mut self,
+        filter: &FilterInfo,
+        row: &TypedExpr,
+        constant: &Literal,
+        how: &Conjuncts<'_, '_>,
+    ) -> Option<Vec<QueryFilter>> {
+        let (label, represents, stage, mark) = (how.label, how.represents, how.stage, how.mark);
+        let model = self.model;
+        let origin = super::filters::origin(model, filter);
+        let read = self.lowering.read_since(mark);
+        self.lowering.record_truth(row);
+        self.lowering
+            .params
+            .changes(read, rfm_ir::plan::ParameterEffectKind::Shape);
+        let predicate = match constant {
+            Literal::Boolean { value: true } => {
+                if origin.is_workbook() && !super::filters::controlled(model, filter) {
+                    return Some(Vec::new());
+                }
+                FilterPredicate::All
+            }
+            _ => FilterPredicate::Empty,
+        };
+        let part = self.lowering.state_label(mark, label, &[row]);
+        let column = self.column(row, &part, represents);
+        Some(vec![QueryFilter {
+            filter: filter.id.clone(),
+            stage,
+            column,
+            predicate,
+            interactive: filter.drivers.control,
+            origin,
+            parameter: None,
+            computed: None,
+            input: None,
+            order: None,
+        }])
+    }
+
+    /// The query filters of `row`, a boolean kept where it is true that is not constant in this
+    /// state: each conjunct is a filter of its own, and a conjunct `row expression = constant`
+    /// (or a comparison of a number or a date with one) is a member or range filter on a
+    /// column free of parameters, so that a parameter with many values never needs a column
+    /// per value. Any other conjunct is a boolean column kept at `true`.
+    pub(super) fn conjunct_filters(
+        &mut self,
+        filter: &FilterInfo,
+        row: TypedExpr,
+        how: &Conjuncts<'_, '_>,
+    ) -> Vec<QueryFilter> {
+        let node = Some(&filter.id);
+        let origin = super::filters::origin(self.model, filter);
         let mut conjuncts = Vec::new();
         split_and(row, &mut conjuncts);
         let count = conjuncts.len();
         let mut out = Vec::new();
         for (i, conjunct) in conjuncts.into_iter().enumerate() {
             let mut part = if count == 1 {
-                label.clone()
+                how.label.to_owned()
             } else {
-                format!("{label} (condition {})", i + 1)
+                format!("{} (condition {})", how.label, i + 1)
             };
-            let (expr, predicate, parameter, computed) =
-                match member_test(&conjunct).or_else(|| range_test(&conjunct)) {
-                    Some(test) => {
-                        if test.parameter.is_none() && test.computed.is_none() {
-                            // The value is computed from a parameter's value (or converted to
-                            // the column's type, or moved by a step), so another value can
-                            // change it, or the form.
-                            let read = parameters_in(&conjunct);
-                            self.lowering.record_opaque(read.clone());
-                            self.lowering
-                                .params
-                                .changes(read, rfm_ir::plan::ParameterEffectKind::Shape);
-                        }
-                        (test.row, test.predicate, test.parameter, test.computed)
+            let test = member_test(&conjunct, how.literals)
+                .or_else(|| range_test(&conjunct, how.literals));
+            let (expr, predicate, parameter, computed) = match test {
+                Some(test) => {
+                    if test.parameter.is_none() && test.computed.is_none() {
+                        // The value is computed from a parameter's value (or converted to
+                        // the column's type, or moved by a step), so another value can
+                        // change it, or the form.
+                        let read = parameters_in(&conjunct);
+                        self.lowering.record_opaque(read.clone());
+                        self.lowering
+                            .params
+                            .changes(read, rfm_ir::plan::ParameterEffectKind::Shape);
                     }
-                    None => {
-                        let represents = [&instance.id, &field.id];
-                        if let Some(column) = self.computed_filter(&conjunct, &part, &represents) {
-                            out.push(QueryFilter {
-                                filter: filter.id.clone(),
-                                stage: Stage::DimensionFilter,
-                                column,
-                                predicate: FilterPredicate::members(vec![Literal::Boolean {
-                                    value: true,
-                                }]),
-                                interactive: filter.drivers.control,
-                                origin: origin.clone(),
-                                parameter: None,
-                                computed: None,
-                                input: None,
-                                order: None,
-                            });
-                            continue;
-                        }
-                        if !self.per_value(&conjunct, node, ColumnUse::Dimension) {
-                            return Some(out);
-                        }
-                        (
-                            conjunct,
-                            FilterPredicate::members(vec![Literal::Boolean { value: true }]),
-                            None,
-                            None,
-                        )
+                    if let Some(label) = how.tested_label {
+                        label.clone_into(&mut part);
                     }
-                };
+                    (test.row, test.predicate, test.parameter, test.computed)
+                }
+                None => {
+                    if let Some(column) = self.computed_filter(&conjunct, &part, how.represents) {
+                        out.push(QueryFilter {
+                            filter: filter.id.clone(),
+                            stage: how.stage,
+                            column,
+                            predicate: FilterPredicate::members(vec![Literal::Boolean {
+                                value: true,
+                            }]),
+                            interactive: filter.drivers.control,
+                            origin: origin.clone(),
+                            parameter: None,
+                            computed: None,
+                            input: None,
+                            order: None,
+                        });
+                        continue;
+                    }
+                    if !self.per_value(&conjunct, node, ColumnUse::Dimension) {
+                        return out;
+                    }
+                    (
+                        conjunct,
+                        FilterPredicate::members(vec![Literal::Boolean { value: true }]),
+                        None,
+                        None,
+                    )
+                }
+            };
             if matches!(&predicate, FilterPredicate::In { values, ranges } if values == &[Literal::Boolean { value: true }] && ranges.is_empty())
             {
-                part = self.lowering.state_label(mark, &part, &[&expr]);
+                part = self.lowering.state_label(how.mark, &part, &[&expr]);
             }
-            let column = self.column(&expr, &part, &[&instance.id, &field.id]);
+            let column = self.column(&expr, &part, how.represents);
             out.push(QueryFilter {
                 filter: filter.id.clone(),
-                stage: Stage::DimensionFilter,
+                stage: how.stage,
                 column,
                 predicate,
                 interactive: filter.drivers.control,
@@ -190,8 +229,26 @@ impl Sheet<'_> {
                 order: None,
             });
         }
-        Some(out)
+        out
     }
+}
+
+/// How [`Sheet::conjunct_filters`] plans a condition's conjuncts.
+pub(super) struct Conjuncts<'l, 'r> {
+    /// The label of a boolean column a conjunct is kept on.
+    pub(super) label: &'l str,
+    /// The label of the column a member or range test reads; the conjunct's own label when
+    /// absent.
+    pub(super) tested_label: Option<&'l str>,
+    /// What the columns represent.
+    pub(super) represents: &'r [&'r NodeId],
+    /// The stage of the query filters.
+    pub(super) stage: Stage,
+    /// Where lowering the condition started, for the parameters it read.
+    pub(super) mark: Mark,
+    /// Whether a comparison with a literal is a member or range test too, not only one with a
+    /// value read from a parameter or the clock.
+    pub(super) literals: bool,
 }
 
 /// The conjuncts of `e`, left to right. A conjunct `c = TRUE` (or `TRUE = c`) is `c`'s own
@@ -249,8 +306,8 @@ struct Test {
 /// `c` is exactly its value, of the column's type, or the expression of the clock `c` is.
 /// `<>` only when `row` cannot be null: `NULL <> c` is not true, but a null is none of the
 /// values.
-fn member_test(e: &TypedExpr) -> Option<Test> {
-    let (row, op, constant) = row_and_constant(e)?;
+fn member_test(e: &TypedExpr, literals: bool) -> Option<Test> {
+    let (row, op, constant) = row_and_constant(e, literals)?;
     if !matches!(op, BinaryOperator::Eq | BinaryOperator::Ne) {
         return None;
     }
@@ -282,8 +339,8 @@ fn member_test(e: &TypedExpr) -> Option<Test> {
 /// fails the range's bound. Text and booleans are left alone (collation; no order). With the
 /// parameter or the expression of the clock, as [`member_test`]; a strict bound computed from
 /// the clock is that expression moved by the step.
-fn range_test(e: &TypedExpr) -> Option<Test> {
-    let (row, op, constant) = row_and_constant(e)?;
+fn range_test(e: &TypedExpr, literals: bool) -> Option<Test> {
+    let (row, op, constant) = row_and_constant(e, literals)?;
     let value = match (eval_const(constant)?, row.value_type) {
         // Tableau compares a date with a date-time at the date's midnight.
         (Literal::Date { value }, ScalarType::DateTime) => Literal::DateTime {
@@ -381,12 +438,18 @@ fn stepped(e: TypedExpr, step: i64) -> Option<TypedExpr> {
 }
 
 /// A comparison of a parameter-free row expression with a constant that reads a parameter or
-/// the clock, as (row, the operator read with the row on the left, the constant).
-fn row_and_constant(e: &TypedExpr) -> Option<(&TypedExpr, BinaryOperator, &TypedExpr)> {
+/// the clock, as (row, the operator read with the row on the left, the constant). With
+/// `literals`, the constant may also be a literal (or any expression of literals); the row is
+/// then the side that is not constant.
+fn row_and_constant(
+    e: &TypedExpr,
+    literals: bool,
+) -> Option<(&TypedExpr, BinaryOperator, &TypedExpr)> {
     let ExprNode::Binary { op, left, right } = &e.node else {
         return None;
     };
-    let (row, op, constant) = if parameters_in(left).is_empty() {
+    let constant_left = literals && eval_const(left).is_some();
+    let (row, op, constant) = if parameters_in(left).is_empty() && !constant_left {
         (left, *op, right)
     } else {
         let flipped = match op {
@@ -398,7 +461,15 @@ fn row_and_constant(e: &TypedExpr) -> Option<(&TypedExpr, BinaryOperator, &Typed
         };
         (right, flipped, left)
     };
-    if !parameters_in(row).is_empty() || parameters_in(constant).is_empty() {
+    if !parameters_in(row).is_empty() {
+        return None;
+    }
+    let constant_ok = if literals {
+        eval_const(row).is_none() && eval_const(constant).is_some()
+    } else {
+        !parameters_in(constant).is_empty()
+    };
+    if !constant_ok {
         return None;
     }
     if !matches!(

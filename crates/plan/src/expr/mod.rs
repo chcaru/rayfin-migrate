@@ -55,8 +55,9 @@ pub(crate) use lod::{exact_lod, to_window};
 pub(crate) use params::{
     Fold, MAX_COLUMN_VALUES, Mark, ParameterUses, QueryTimeTest, clock_id, compare, eval_const,
     extreme_over_one_column, field_default_message, input_family, is_clock, is_constant,
-    opening_field, parameter_domain, parameters_in, parse_value, query_time_aggregate,
-    query_time_parts, refused_default, scalar_type, unread,
+    literal_zero, opening_field, parameter_domain, parameters_in, parse_value,
+    query_time_aggregate, query_time_parts, query_time_sum_zero, refused_default, scalar_type,
+    unread,
 };
 pub(crate) use table_calcs::{TableCalcRequest, order_dependent, position_dependent, request_cell};
 pub(crate) use types::{DateSettings, aggregate_node, date_node, typed};
@@ -112,6 +113,12 @@ enum Mode {
     Aggregate,
     /// A table calculation: aggregates, and table-calculation functions over them.
     TableCalc,
+}
+
+enum LiveEvidence {
+    HyperObserved,
+    HyperAssumed,
+    IcuDocumented,
 }
 
 #[derive(Clone, Copy)]
@@ -312,6 +319,34 @@ impl<'a> Lowering<'a> {
         None
     }
 
+    /// Refuses `what` on a data source Tableau does not read from a Hyper file
+    /// ([`SourceBinding::reads_hyper_file`]), as the member `member` of `function`.
+    fn off_hyper(
+        &mut self,
+        member: &str,
+        node: Option<&NodeId>,
+        what: &str,
+        evidence: LiveEvidence,
+    ) -> Option<Lowered> {
+        let evidence = match evidence {
+            LiveEvidence::HyperObserved => {
+                "the mapping follows Hyper's results, which were not observed on such a data source"
+            }
+            LiveEvidence::HyperAssumed => {
+                "the mapping assumes Hyper's results, which were not observed on any data source"
+            }
+            LiveEvidence::IcuDocumented => {
+                "the mapping assumes ICU's regular expressions, as Tableau documents; \
+                 Tableau's results were not observed on any data source"
+            }
+        };
+        self.block(
+            b::FUNCTION.member(member),
+            node,
+            format!("{what} on a data source Tableau does not read from a Hyper file: {evidence}"),
+        )
+    }
+
     /// The date settings of a date part of `field` on a shelf: the data source's, with the
     /// field's own fiscal year start when it sets one.
     pub(crate) fn dates_of(&self, field: &Field) -> DateSettings {
@@ -327,6 +362,21 @@ impl<'a> Lowering<'a> {
     pub(crate) fn field_row(&mut self, field: &'a Field) -> Option<TypedExpr> {
         let lowered = self.field(
             field,
+            Mode::Row {
+                under_aggregate: false,
+            },
+        )?;
+        self.settle(lowered, Some(&field.id))
+    }
+
+    /// The row-level value of `calc`, a formula that is not a field of the model (a condition
+    /// filter's condition), read in the scope of `field`: what it refers to is resolved by
+    /// `calc`'s own references, and a blocker is raised at `field`.
+    pub(crate) fn calc_row(&mut self, field: &'a Field, calc: &'a Calc) -> Option<TypedExpr> {
+        let expr = calc.expr.as_ref()?;
+        let lowered = self.expr(
+            expr,
+            Scope { field, calc },
             Mode::Row {
                 under_aggregate: false,
             },

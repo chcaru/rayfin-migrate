@@ -41,17 +41,26 @@ impl Construct {
     #[must_use]
     pub fn matches(&self, construct: &str) -> bool {
         if self.family {
-            construct
-                .split_once(':')
-                .is_some_and(|(family, _)| family == self.name)
+            (self.keeps_bare_name() && construct == self.name)
+                || construct
+                    .split_once(':')
+                    .is_some_and(|(family, _)| family == self.name)
         } else {
             construct == self.name
         }
     }
 
-    /// A blocker for this (non-family) construct, with its usual code.
+    fn keeps_bare_name(&self) -> bool {
+        self.name == MULTIPLE_TABLES.name
+    }
+
+    /// A blocker using the construct's bare name, with its usual code.
     pub(crate) fn raise(&self) -> Raise {
-        debug_assert!(!self.family, "{} is a family", self.name);
+        debug_assert!(
+            !self.family || self.keeps_bare_name(),
+            "{} is a family",
+            self.name
+        );
         Raise {
             construct: self.name.to_owned(),
             code: self.usual_code(),
@@ -280,9 +289,21 @@ registry! {
         "a computed dimension (rule P7) over columns with more distinct combinations than the \
          form is measured within the query memory limit at",
         "planner/bounds.rs (check_computed_combinations)", [ByHand];
-    /// `conditionFilter`.
-    CONDITION_FILTER = "conditionFilter", [CONDITION_FILTER], "a condition filter",
-        "planner/filters.rs", [Wait, ByHand];
+    /// `conditionFilter:<form>`: a condition filter outside rule 11 of `planner/filters.rs`:
+    /// `action` (set by an action), `members` (tested on a selection other than every member),
+    /// `unresolved` (the condition does not resolve, or its data source is not known),
+    /// `aggregate` (the condition reads an aggregate, a level-of-detail value or a table
+    /// calculation: it is computed per member over the rows), `field` (it reads a field other
+    /// than the filtered one), `derivation` (the filtered field is a date part, a bin or
+    /// another derivation), `type` (the condition is not a boolean), `dataSourceParameter` (a
+    /// data source filter whose condition reads a parameter, which the staged table would
+    /// hold as its value in one state), `parameter` and `text` (a condition that reads a
+    /// parameter, or text: no capture has judged the form; planned under
+    /// `Experiments::conditions`), `form` (a condition filter that reaches the member
+    /// rules of `filters.rs`, which should not happen).
+    CONDITION_FILTER = "conditionFilter", family = true, [CONDITION_FILTER],
+        "a condition filter in a form the planner has no rule for",
+        "planner/conditions.rs", [Wait, ByHand];
     /// `constantAggregate`.
     CONSTANT_AGGREGATE = "constantAggregate", [MULTIPLE_TABLES],
         "an aggregation that depends on the number of rows (SUM, COUNT, COUNTD, a deviation or \
@@ -528,11 +549,9 @@ registry! {
         "the worksheet uses several data sources (blending)", "planner/worksheet.rs",
         [Wait, ByHand];
     /// `multipleTables`.
-    MULTIPLE_TABLES = "multipleTables", [MULTIPLE_TABLES],
-        "the worksheet reads several related logical tables outside rule R2 (a tree of \
-         one-equality relationships rooted at the table every measure reads, unique keys on \
-         every one side, behind an experiment), or its data source joins several physical \
-         tables into one logical table",
+    MULTIPLE_TABLES = "multipleTables", family = true, [MULTIPLE_TABLES],
+        "the worksheet reads related logical tables outside the supported relationship, \
+         lookup and join-grain rules, or its data source joins several physical tables into one logical table",
         "planner/worksheet.rs (plan_logical_table), planner/relationships.rs and \
          planner/design.rs", [Wait, ByHand];
     /// `nameCollision`.
@@ -718,6 +737,12 @@ registry! {
          members that are not text or two members sharing an alias, or panes at several grains. \
          A manual sort orders by list position instead",
         "planner/table_calcs.rs", [Wait, ByHand];
+    /// `tableCalcTotalTuple`.
+    TABLE_CALC_TOTAL_TUPLE = "tableCalcTotalTuple", [QUICK_TABLE_CALC],
+        "a total (TOTAL, percent of total) that removes one column of a filter on several \
+         columns in a view with other filters: the query keeps those filters only on the values \
+         that occur with the cell's removed member, so the total misses rows",
+        "planner/result.rs", [Wait];
     /// `textExtremeUndecided`. Found by a run, not by the planner: the query of a planned
     /// worksheet refused at query time because a FIXED MIN or MAX of text holds more than one
     /// text in some partition of the staged data (guard `TextExtremeUndecided`).
@@ -943,6 +968,17 @@ mod tests {
     }
 
     #[test]
+    fn multiple_tables_matches_the_bare_construct_and_its_members() {
+        assert_eq!(lookup("multipleTables"), Some(&MULTIPLE_TABLES));
+        assert_eq!(lookup("multipleTables:manyToMany"), Some(&MULTIPLE_TABLES));
+        assert_eq!(MULTIPLE_TABLES.raise().name(), "multipleTables");
+        assert_eq!(
+            MULTIPLE_TABLES.member("manyToMany").name(),
+            "multipleTables:manyToMany"
+        );
+    }
+
+    #[test]
     fn the_user_page_and_the_registry_agree_row_by_row() {
         let rows = page_rows();
         assert!(rows.len() > REGISTRY.len(), "the page was not read");
@@ -977,6 +1013,10 @@ mod tests {
         let shared = blockers.remove("parameterControl");
         assert_eq!(shared.as_ref(), omitted.get("parameterControl"));
         for (family, union) in members {
+            if lookup(&family).is_some_and(Construct::keeps_bare_name) {
+                blockers.entry(family).or_default().extend(union);
+                continue;
+            }
             let seen = blockers.insert(family.clone(), union);
             assert!(seen.is_none(), "{family} has a row and member rows");
         }

@@ -2303,6 +2303,17 @@ expression: "json_schema::<SemanticModel>()"
     "FilterInfo": {
       "description": "A filter: on an extract, a data source or a worksheet.",
       "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calc"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The condition of a condition filter ([`FilterKind::Condition`]) parsed, its references\nto fields of the filter's data source and to parameters resolved, and classified, as a\ncalculated field's formula is; absent for every other filter and when the filter's data\nsource is not known."
+        },
         "context": {
           "description": "Marked as a context filter.",
           "type": "boolean"
@@ -2615,6 +2626,13 @@ expression: "json_schema::<SemanticModel>()"
             "kind": {
               "const": "condition",
               "type": "string"
+            },
+            "tested": {
+              "description": "The root function of the selection the condition is tested on, as written:\n`level-members` when it is every member of the level; absent when the selection has\nno child or several.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [

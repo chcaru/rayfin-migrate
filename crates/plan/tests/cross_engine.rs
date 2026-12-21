@@ -190,8 +190,9 @@ fn an_exclude_inside_an_aggregated_expression_follows_rule_lx() {
 
 /// STR of a real plans only when ROUND gives it 0 or 1 decimal places or it is whole by
 /// construction: whether Tableau keeps trailing zeros past the first, and how it writes a
-/// fractional real, are not observed. A real column, or a product with a fractional literal,
-/// is not whole by construction.
+/// fractional real, are not observed. A real column without the staged copy's statistics, or a
+/// product with a fractional literal, is not whole by construction (`tests/str_text.rs` plans a
+/// column by its statistics).
 #[test]
 fn str_of_a_real_blocks_unless_rounded_to_0_or_1_digits_or_whole() {
     let cases = [
@@ -214,7 +215,7 @@ fn str_of_a_real_blocks_unless_rounded_to_0_or_1_digits_or_whole() {
         })
         .collect();
     let rounded = "function:STR(a real rounded to 0 or 1 digits)";
-    let str = vec!["function:STR"];
+    let str = vec!["function:STR(real)"];
     assert_eq!(
         found,
         [str.clone(), str.clone(), str, vec![rounded], vec![rounded]]
@@ -266,7 +267,7 @@ fn str_of_a_real_whole_by_a_parameter_serves_the_saved_state_alone() {
     for w in &planned("2.5").plan.worksheets {
         let constructs: Vec<&str> = w.blockers.iter().map(|b| b.construct.as_str()).collect();
         assert!(
-            constructs.contains(&"function:STR"),
+            constructs.contains(&"function:STR(real)"),
             "{}: {constructs:?}",
             w.name
         );

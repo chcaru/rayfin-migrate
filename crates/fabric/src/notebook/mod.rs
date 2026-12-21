@@ -152,6 +152,14 @@ pub struct DerivePlan {
     /// named is read at its latest snapshot (a staged copy, which only staging writes).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub versions: BTreeMap<String, u64>,
+    /// The path under `Tables/` of each source table not at `Tables/<its name>` (a bound table
+    /// in a lakehouse with schemas, `<schema>/<table>`), by the name the derive SQL reads it as.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sources: BTreeMap<String, String>,
+    /// The schema the model tables are written in (`Tables/<schema>/<deltaTable>`), in a
+    /// lakehouse with schemas; absent otherwise (`Tables/<deltaTable>`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table_schema: Option<String>,
 }
 
 /// A seed table of the derive step: a tab-separated file in the lakehouse, read as a view.
@@ -218,6 +226,53 @@ pub struct StatisticsPlan {
     pub lakehouse_id: String,
     /// The lakehouse-relative path of the statistics document.
     pub result_path: String,
+    /// The relationships whose keys to count, each end over a table the program counts. Empty
+    /// in the staging notebook's plan.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub relationships: Vec<RelationshipKeys>,
+}
+
+/// A relationship whose keys the statistics program counts
+/// ([`crate::statistics::RelationshipStatistics`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RelationshipKeys {
+    /// Names the relationship in the statistics document: a hash of both ends, chosen by the
+    /// caller, so that a change to either end's table or expressions is another relationship.
+    pub id: String,
+    /// The first end.
+    pub first: KeyExpressions,
+    /// The second end. Part `i` of one end is compared with part `i` of the other.
+    pub second: KeyExpressions,
+}
+
+impl RelationshipKeys {
+    /// The relationship `id` between the ends `first` and `second`.
+    #[must_use]
+    pub fn new(id: String, first: KeyExpressions, second: KeyExpressions) -> Self {
+        Self { id, first, second }
+    }
+}
+
+/// One end of a relationship whose keys the statistics program counts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct KeyExpressions {
+    /// The staged (or bound) Delta table, as the staging result names it.
+    pub delta_table: String,
+    /// One Spark SQL expression per part of the key, over the table's columns, as the derive
+    /// step computes the part. Never empty.
+    pub parts: Vec<String>,
+}
+
+impl KeyExpressions {
+    /// The key `parts` of the table `delta_table`.
+    #[must_use]
+    pub fn new(delta_table: String, parts: Vec<String>) -> Self {
+        Self { delta_table, parts }
+    }
 }
 
 /// The Notebook item definition of the statistics program.
@@ -281,8 +336,14 @@ pub struct BindTable {
     pub schema: String,
     /// The table of the relation it stands for.
     pub table: String,
-    /// The Delta table in the lakehouse, `Tables/<deltaTable>`.
+    /// The name the run reads the table as: the bind result's `deltaTable`, the statistics
+    /// document's, and the derive program's view. The table is `Tables/<deltaTable>` unless
+    /// [`BindTable::path`] says otherwise.
     pub delta_table: String,
+    /// The table's path under `Tables/` when it is not `delta_table` (`<schema>/<table>` in a
+    /// lakehouse with schemas).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     /// The Delta version to read (`versionAsOf`): the latest commit when the run listed the
     /// table's log ([`crate::bind::table_versions`]). The bind result records it, and the
     /// statistics and derive programs read the table at it, so that one run reads one version
@@ -305,9 +366,17 @@ impl BindTable {
             schema,
             table,
             delta_table,
+            path: None,
             version: None,
             columns: None,
         }
+    }
+
+    /// The table at `path` under `Tables/`.
+    #[must_use]
+    pub fn at_path(mut self, path: String) -> Self {
+        self.path = Some(path);
+        self
     }
 
     /// The table read at Delta version `version`.
@@ -373,6 +442,9 @@ pub struct DeriveTableSpec {
     /// When the statement keeps only some rows, a statement counting them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kept_sql: Option<String>,
+    /// Counts rows after the many-to-one lookups, before any row filters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lookup_rows_sql: Option<String>,
     /// When the statement writes dates the model cannot hold as null, a statement counting
     /// them per column: one row, a count per date or date-time column.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -395,6 +467,7 @@ impl DeriveTableSpec {
             sql,
             reads: Vec::new(),
             kept_sql: None,
+            lookup_rows_sql: None,
             unheld_sql: None,
             geocode_sql: None,
         }
@@ -425,6 +498,13 @@ impl DeriveTableSpec {
     #[must_use]
     pub fn keeping(mut self, kept_sql: Option<String>) -> Self {
         self.kept_sql = kept_sql;
+        self
+    }
+
+    /// The table, whose pre-filter lookup must preserve its source row count.
+    #[must_use]
+    pub fn checking_lookup_rows(mut self, lookup_rows_sql: Option<String>) -> Self {
+        self.lookup_rows_sql = lookup_rows_sql;
         self
     }
 }
@@ -543,6 +623,7 @@ pub fn notebook_ipynb(plan: &StagingPlan) -> Result<String, Error> {
         workspace_id: plan.workspace_id.clone(),
         lakehouse_id: plan.lakehouse_id.clone(),
         result_path: statistics.result_path.clone(),
+        relationships: Vec::new(),
     })
     .map_err(|e| Error::InvalidArgument(format!("cannot serialize the statistics plan: {e}")))?;
     let first = format!("{}RFM_NO_MAIN = True\n", config_cell(&label, &config));
@@ -745,6 +826,7 @@ mod tests {
                 workspace_id: "ws".to_owned(),
                 lakehouse_id: "lh".to_owned(),
                 result_path: "Files/rfm/staging/lod/stats.json".to_owned(),
+                relationships: Vec::new(),
             })
             .unwrap()
         );
@@ -817,6 +899,46 @@ mod tests {
     }
 
     #[test]
+    fn staging_overwrites_only_a_table_it_wrote_and_marks_each_one_it_writes() {
+        // The rule: nothing there, a table this staging id's previous result names, or a table
+        // whose rfm.stagingId is this staging id. Anything else is refused.
+        assert!(STAGE_PY.contains(
+            "    if owner is None:\n        return True\n    \
+             return name in previous_tables or owner == staging_id\n"
+        ));
+        let body = STAGE_PY
+            .split("def stage_table(")
+            .nth(1)
+            .and_then(|rest| rest.split("\ndef ").next())
+            .unwrap();
+        let at = |text: &str| {
+            body.find(text)
+                .unwrap_or_else(|| panic!("stage_table lacks {text}"))
+        };
+        // Decided before anything is exported or written, and a refused name is not recorded as
+        // the run's table, so no later run reads it from the result document as its own.
+        let guard =
+            at("if not may_overwrite(delta_name, config[\"stagingId\"], previous_tables, owner):");
+        assert!(at("owner = table_owner(spark_session, path)") < guard);
+        assert!(guard < at("record[\"refusedTable\"] = delta_name"));
+        assert!(at("raise RuntimeError(") < at("record[\"deltaTable\"] = delta_name"));
+        assert!(at("record[\"deltaTable\"] = delta_name") < at("COPY (SELECT"));
+        // Every table written carries the staging id that wrote it.
+        let write = at(".save(path)");
+        let mark = at("SET TBLPROPERTIES (%s = %s)");
+        assert!(guard < write && write < mark);
+        assert!(body[mark..].starts_with(
+            "SET TBLPROPERTIES (%s = %s)\" % (\n                path, sql_text(OWNER_PROPERTY), \
+             sql_text(config[\"stagingId\"])))"
+        ));
+        assert!(STAGE_PY.contains("OWNER_PROPERTY = \"rfm.stagingId\""));
+        // The names a previous run owns are the deltaTable entries of its result only.
+        assert!(STAGE_PY.contains(
+            "return [t[\"deltaTable\"] for t in previous.get(\"tables\", []) if t.get(\"deltaTable\")]"
+        ));
+    }
+
+    #[test]
     fn the_derive_definition_carries_the_sql_and_the_program() {
         let plan = DerivePlan {
             staging_id: "lod".to_owned(),
@@ -834,6 +956,8 @@ mod tests {
             input_key: Some("k2".to_owned()),
             seeds: Vec::new(),
             versions: BTreeMap::new(),
+            sources: BTreeMap::new(),
+            table_schema: None,
         };
         let definition = derive_definition(&plan).unwrap();
         let ipynb = base64_decode(&definition.parts[0].payload).unwrap();
@@ -875,6 +999,49 @@ mod tests {
         assert!(!DERIVE_PY.contains('\r'));
         assert!(!config.contains("seeds"));
         assert!(!config.contains("versions"));
+        assert!(!config.contains("sources"));
+        assert!(!config.contains("tableSchema"));
+    }
+
+    #[test]
+    fn a_plan_in_a_lakehouse_with_schemas_names_the_source_paths_and_the_model_schema() {
+        let plan = DerivePlan {
+            staging_id: "b".to_owned(),
+            model_id: "b".to_owned(),
+            run_id: "r1".to_owned(),
+            workspace_id: "ws".to_owned(),
+            lakehouse_id: "lh".to_owned(),
+            result_path: "Files/rfm/models/b/derive.json".to_owned(),
+            tables: Vec::new(),
+            input_key: None,
+            seeds: Vec::new(),
+            versions: BTreeMap::new(),
+            sources: BTreeMap::from([("sales__orders".to_owned(), "sales/orders".to_owned())]),
+            table_schema: Some("dbo".to_owned()),
+        };
+        let config = serde_json::to_value(&plan).unwrap();
+        assert_eq!(config["sources"]["sales__orders"], "sales/orders");
+        assert_eq!(config["tableSchema"], "dbo");
+        // The program registers each source under its name, read from its path, and writes the
+        // model tables under the schema.
+        assert!(DERIVE_PY.contains("paths = config.get(\"sources\", {})"));
+        assert!(DERIVE_PY.contains("\"/Tables/\" + paths.get(source, source)"));
+        assert!(DERIVE_PY.contains("frame.createOrReplaceTempView(source)"));
+        assert!(DERIVE_PY.contains("schema = config.get(\"tableSchema\")"));
+        assert!(DERIVE_PY.contains(
+            "\"/Tables/\" + (schema + \"/\" if schema else \"\") + table[\"deltaTable\"]"
+        ));
+        let bound = BindTable::new(
+            "bound:ds".to_owned(),
+            "Extract".to_owned(),
+            "Orders".to_owned(),
+            "sales__orders".to_owned(),
+        );
+        assert!(serde_json::to_value(&bound).unwrap().get("path").is_none());
+        let bound = serde_json::to_value(bound.at_path("sales/orders".to_owned())).unwrap();
+        assert_eq!(bound["path"], "sales/orders");
+        assert!(BIND_PY.contains("\"Tables/\" + entry.get(\"path\", entry[\"deltaTable\"])"));
+        assert!(STATS_PY.contains("\"Tables/\" + table.get(\"path\", table[\"deltaTable\"])"));
     }
 
     #[test]
@@ -898,6 +1065,8 @@ mod tests {
                 .requiring(vec!["level".to_owned()]),
             ],
             versions: BTreeMap::new(),
+            sources: BTreeMap::new(),
+            table_schema: None,
         };
         let program = |plan: &DerivePlan| -> String {
             let definition = derive_definition(plan).unwrap();

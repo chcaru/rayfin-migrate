@@ -1,0 +1,144 @@
+---
+source: crates/plan/tests/conditions.rs
+expression: out
+---
+-- At least
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('cond'[Y]), NOT ISBLANK('cond'[Y]) && 'cond'[Y] >= 2005)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- Above a real
+DEFINE
+    VAR __filter1 =
+        TREATAS({TRUE()}, 'cond'[R (condition)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- Equals a parameter
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('cond'[S]), (NOT((ISBLANK('cond'[S]))) && EXACT('cond'[S], "ab")))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- Prefix equals a parameter
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('cond'[S (condition) (input 1)]), (NOT((ISBLANK('cond'[S (condition) (input 1)]))) && EXACT('cond'[S (condition) (input 1)], "ab")))
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- Nulls
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('cond'[C]), NOT ISBLANK('cond'[C]) && 'cond'[C] >= 1)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- In context
+DEFINE
+    VAR __filter1 =
+        FILTER(ALL('cond'[Y]), NOT ISBLANK('cond'[Y]) && 'cond'[Y] >= 2005)
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'cond'[Id],
+            __filter1,
+            "@rows", COUNTROWS('cond')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'cond'[Id]
+    )
+ORDER BY [Id]
+
+-- Source rows
+DEFINE
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            'rows'[Id],
+            "@rows", COUNTROWS('rows')
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Id", 'rows'[Id]
+    )
+ORDER BY [Id]
+
+-- cond_extract_model
+SELECT
+    CAST(`id` AS BIGINT) AS `id`,
+    CAST(`s` AS STRING) AS `s`,
+    CAST(`y` AS BIGINT) AS `y`,
+    CAST(CASE WHEN (`y` > 2000L) THEN (`y` - 2000L) END AS BIGINT) AS `c`,
+    CAST(FALSE AS BOOLEAN) AS `false_constant`,
+    CAST((`r` > CAST(1.5 AS DOUBLE)) AS BOOLEAN) AS `r_condition`,
+    CAST((`s` = 'ab') AS BOOLEAN) AS `s_condition`,
+    CAST(left(`s`, 2L) AS STRING) AS `s_condition_input_1`,
+    CASE WHEN CAST(`d` AS DATE) BETWEEN DATE'1899-12-30' AND DATE'9999-12-31' THEN CAST(`d` AS DATE) END AS `d`,
+    CAST(`r` AS DOUBLE) AS `r`
+FROM `cond_extract`
+-- rows_extract_model
+SELECT
+    CAST(`id` AS BIGINT) AS `id`,
+    CAST(`y` AS BIGINT) AS `y`
+FROM `rows_extract`
+WHERE (CAST(`y` AS BIGINT) IS NOT NULL AND CAST(`y` AS BIGINT) >= 2005L)
+-- prows_extract_model
+SELECT
+    CAST(`id` AS BIGINT) AS `id`,
+    CAST(`y` AS BIGINT) AS `y`
+FROM `prows_extract`

@@ -95,6 +95,7 @@
               <local-name>[Zone]</local-name>
               <parent-name>[Sales_0A1B]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Product</remote-name>
@@ -119,6 +120,7 @@
               <local-name>[Zone (Staff)]</local-name>
               <parent-name>[Staff_2C3D]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Manager</remote-name>

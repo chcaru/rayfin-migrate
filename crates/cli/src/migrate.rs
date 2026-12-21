@@ -108,6 +108,10 @@ struct DataArgs {
     /// (`docs/spikes/maps.md`). Not proven against Tableau. Needs the gazetteer staged.
     #[arg(long)]
     experimental_maps: bool,
+    /// Plan a condition filter that reads a parameter or text (rule 11, `conditionFilter:parameter`,
+    /// `conditionFilter:text`). Not proven against Tableau.
+    #[arg(long)]
+    experimental_conditions: bool,
     /// Block every worksheet sorted by a measure it does not show that the result would not
     /// return (lostField:sortMeasure), instead of returning it where Tableau lists it and
     /// leaving it out where Tableau does not (rule S1, on by default).
@@ -200,6 +204,10 @@ struct PlanArgs {
     /// (`docs/spikes/maps.md`). Not proven against Tableau.
     #[arg(long)]
     experimental_maps: bool,
+    /// Plan a condition filter that reads a parameter or text (rule 11, `conditionFilter:parameter`,
+    /// `conditionFilter:text`). Not proven against Tableau.
+    #[arg(long)]
+    experimental_conditions: bool,
     /// Block every worksheet sorted by a measure it does not show that the result would not
     /// return (lostField:sortMeasure), instead of returning it where Tableau lists it and
     /// leaving it out where Tableau does not (rule S1, on by default).
@@ -336,6 +344,7 @@ fn run_data(args: &DataArgs) -> anyhow::Result<()> {
     options.finishing = args.finishing_columns;
     options.experiments.relationships = !args.no_relationships;
     options.experiments.maps = args.experimental_maps;
+    options.experiments.conditions = args.experimental_conditions;
     options.experiments.sort_measures = !args.no_sort_measures;
     options.templates = args.templates;
     options.force = args.force;
@@ -437,6 +446,7 @@ fn run_plan(args: &PlanArgs) -> anyhow::Result<()> {
             relationships: !args.no_relationships,
             maps: args.experimental_maps,
             sort_measures: !args.no_sort_measures,
+            conditions: args.experimental_conditions,
         };
         let options = PlanOptions {
             clock: args.as_of,

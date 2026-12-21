@@ -16,6 +16,7 @@
 # staged table of the same name. For a table that geocodes places, the document lists per geocoded
 # column how many distinct members the gazetteer resolved, found ambiguous or did not know.
 # Any SQL or write error fails the run: the error is recorded and the cell raises.
+# A many-to-one lookup that changes the staged row count fails before filters or windows.
 
 import datetime
 import json
@@ -67,6 +68,8 @@ def derive(config, result):
     # A bound table is read at the Delta version its bind result recorded, the version the
     # planner's statistics are of, however its owner writes it meanwhile.
     versions = config.get("versions", {})
+    # A bound table in a lakehouse with schemas is read from its own path, under its view name.
+    paths = config.get("sources", {})
     sources = {}
     for table in config["tables"]:
         for source in [table["sourceTable"]] + table.get("reads", []):
@@ -74,7 +77,7 @@ def derive(config, result):
                 reader = spark_session.read.format("delta")
                 if source in versions:
                     reader = reader.option("versionAsOf", versions[source])
-                frame = reader.load(root + "/Tables/" + source)
+                frame = reader.load(root + "/Tables/" + paths.get(source, source))
                 frame.createOrReplaceTempView(source)
                 sources[source] = frame.count()
 
@@ -85,6 +88,11 @@ def derive(config, result):
         result["tables"].append(record)
         started = time.perf_counter()
         try:
+            if table.get("lookupRowsSql"):
+                lookup_rows = spark_session.sql(table["lookupRowsSql"]).collect()[0][0]
+                if lookup_rows != record["sourceRows"]:
+                    raise RuntimeError("lookupChangedRowCount: %s has %s rows before and %s after its lookups"
+                                       % (table["table"], record["sourceRows"], lookup_rows))
             if table.get("keptSql"):
                 record["keptRows"] = spark_session.sql(table["keptSql"]).collect()[0][0]
             if table.get("unheldSql"):
@@ -96,7 +104,8 @@ def derive(config, result):
                     column, _, count = name.rpartition(":")
                     geocoded.setdefault(column, {})[count] = n
                 record["geocoded"] = dict(sorted(geocoded.items()))
-            path = root + "/Tables/" + table["deltaTable"]
+            schema = config.get("tableSchema")
+            path = root + "/Tables/" + (schema + "/" if schema else "") + table["deltaTable"]
             writer = spark_session.sql(table["sql"]).write.format("delta").mode("overwrite")
             writer = writer.option("overwriteSchema", "true")
             for option in VORDER_WRITER:

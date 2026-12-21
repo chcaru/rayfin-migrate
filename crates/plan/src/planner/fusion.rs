@@ -17,6 +17,7 @@
 //! - F4: worksheets that F1 excludes share one query when their query text and inputs are equal.
 //! - F5: a member whose measures need the guard on groups with rows is not fused with one whose
 //!   measures the guard would change.
+//! - F6: merged members have equal runtime guard sets: an error stops their whole statement.
 //!
 //! Every member keeps its own query: G1 gates it, and a developer can take a worksheet out of
 //! its group ([`unfuse`]) without changing what the others receive.
@@ -26,8 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use rfm_ir::NodeId;
 use rfm_ir::plan::{
     ColumnRef, DataPlan, ExistenceRule, ExprNode, FilterOrigin, FilterPredicate, FusedColumn,
-    FusedMember, FusedQuery, GrainSet, LodRealization, LodValue, Measure, QueryFilter, QueryPlan,
-    ResultColumn, ResultSource, ScalarType, TypedExpr, WorksheetPlan,
+    FusedMember, FusedQuery, GrainSet, GuardKind, LodRealization, LodValue, Measure, QueryFilter,
+    QueryPlan, ResultColumn, ResultSource, ScalarType, TypedExpr, WorksheetPlan,
 };
 use rfm_ir::semantic::{AggregateFunction, SemanticModel};
 
@@ -38,7 +39,7 @@ use super::table_calcs::map_expr;
 use crate::expr::typed;
 
 /// The fused queries of a plan's dashboards, by dashboard id; within a dashboard, the merged
-/// queries (rules F1 to F3, F5) before the shared copies (F4), each by first member. Named
+/// queries (rules F1 to F3, F5 and F6) before the shared copies (F4), each by first member. Named
 /// `fused-1`, `fused-2`, … in that order.
 pub(super) fn fuse(
     model: &SemanticModel,
@@ -128,9 +129,10 @@ pub(super) fn fuse(
 }
 
 /// The one fused query of exactly `plans` (worksheets of `dashboard`, in plan order), by the
-/// rules of [`fuse`]: merged when every one has a key that fuses with the first's and the
-/// guards agree (F1 to F3, F5), shared when every one is a copy of the first (F4). `None` when
-/// they cannot all share one query. The query is that of [`fuse`] for the same worksheets.
+/// rules of [`fuse`]: merged when every one has a key that fuses with the first's (F1 to F3, F6)
+/// and the empty-group guards agree (F5), shared when every one is a copy of the first (F4).
+/// Returns `None` when they cannot all share one query. The query is that of [`fuse`] for the
+/// same worksheets.
 pub(super) fn group(
     model: &SemanticModel,
     dashboard: &NodeId,
@@ -189,7 +191,7 @@ pub fn unfuse(model: &SemanticModel, plan: &mut DataPlan, worksheet: &NodeId) {
 
 /// What members of one fused query must share: the rows they group (table, filters, sets,
 /// existence rule) and the inputs that change them (parameters, and the
-/// filters a viewer or an action changes).
+/// filters a viewer or an action changes), and the runtime guards that can refuse the statement.
 #[derive(Debug, PartialEq, Eq)]
 struct Key {
     datasource: Option<String>,
@@ -199,6 +201,7 @@ struct Key {
     parameters: Vec<NodeId>,
     filters: Vec<Filter>,
     guard: Guard,
+    guards: BTreeSet<(GuardKind, String)>,
 }
 
 /// What a worksheet's measures need of the guard that keeps only groups with rows, which the
@@ -288,6 +291,10 @@ impl Key {
                 .collect(),
             filters: filters_of(model, q),
             guard: Guard::of(q),
+            guards: crate::dax::runtime_guards(q)
+                .into_iter()
+                .map(|guard| (guard.kind, guard.subject))
+                .collect(),
         })
     }
 
@@ -300,6 +307,7 @@ impl Key {
             && self.existence == other.existence
             && self.sets == other.sets
             && self.parameters == other.parameters
+            && self.guards == other.guards
             && filters
     }
 }

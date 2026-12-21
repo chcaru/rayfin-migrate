@@ -2352,6 +2352,38 @@ fn window_disagreements(sheet: &G4aWorksheet) -> Vec<(String, String, String)> {
 const FIRST_TWO: [&str; 2] = ["Central", "East"];
 
 #[test]
+fn g4a_orders_a_numeric_row_header_by_value_not_by_tableaus_row_order() {
+    // Tableau's rows run newest first within each outer member, and the first outer member
+    // holds only the last inner one.
+    let rows: Vec<BTreeMap<String, Value>> = [(1, 4), (2, 4), (2, 3), (2, 2), (2, 1)]
+        .iter()
+        .map(|(outer, inner)| {
+            BTreeMap::from([
+                ("outer".to_owned(), json!(outer)),
+                ("inner".to_owned(), json!(inner)),
+            ])
+        })
+        .collect();
+    let values =
+        |order: [i64; 4]| -> Vec<String> { order.iter().map(|n| canonical(&json!(n))).collect() };
+    assert_eq!(numeric_members(&rows, "inner", None), values([1, 2, 3, 4]));
+    let descending = rfm_ir::visual::Ordering::DataSource {
+        direction: rfm_ir::visual::Direction::Descending,
+    };
+    assert_eq!(
+        numeric_members(&rows, "inner", Some(&descending)),
+        values([4, 3, 2, 1])
+    );
+
+    let mut text = rows.clone();
+    text[0].insert("inner".to_owned(), json!("four"));
+    assert!(numeric_members(&text, "inner", None).is_empty());
+    let mut empty = rows;
+    empty[0].insert("inner".to_owned(), Value::Null);
+    assert_eq!(numeric_members(&empty, "inner", None), values([1, 2, 3, 4]));
+}
+
+#[test]
 fn g4a_compares_the_rows_a_scrolling_table_shows_in_view() {
     let window = json!({ "by": "headers", "first": 0, "shown": 2, "total": 4 });
     let sheet = windowed(window.clone(), &FIRST_TWO, |_| {});

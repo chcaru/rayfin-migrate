@@ -100,6 +100,8 @@ pub struct DataSource {
     pub tables: &'static [&'static Table],
     /// The relationship's key fields (local names), when there are two tables.
     pub relationship: Option<(&'static str, &'static str)>,
+    /// The collation declared in text columns' workbook metadata.
+    pub text_collation: Option<&'static str>,
     /// A data source filter: the field (local name) and the member it excludes.
     pub exclude: Option<(&'static str, &'static str)>,
     /// The calculated fields.
@@ -313,6 +315,7 @@ const RELATED: DataSource = DataSource {
     extract: "Data/Extracts/relationships.hyper",
     tables: &[&FACT, &DIM],
     relationship: Some(("Key", "Key (Dim)")),
+    text_collation: Some("LEN_RUS"),
     exclude: None,
     calcs: &[],
 };
@@ -362,10 +365,10 @@ const fn related(
     }
 }
 
-/// A worksheet that reads both tables, which rule R2 refuses without statistics: a measure of
-/// the dimension table, or a data source filter on it. The others plan across the relationship
-/// offline, and the staged copy's statistics refuse them live: the dimension key `D` is
-/// duplicated (R2.4) and `A ` ends in a space (R2.6).
+/// A worksheet that reads both tables but still blocks offline: a measure of the dimension
+/// table, or a data source filter on it. The others plan across the relationship offline,
+/// where missing key counts are assumed to pass. The staged statistics refuse them live:
+/// the dimension key `D` is duplicated and `A ` ends in a space.
 const fn across(sheet: Worksheet) -> Worksheet {
     Worksheet {
         blocks: &["multipleTables"],
@@ -503,6 +506,7 @@ const LAYERS_SOURCE: DataSource = DataSource {
     extract: "Data/Extracts/layers.hyper",
     tables: &[&LAYER_TABLE],
     relationship: None,
+    text_collation: None,
     exclude: None,
     calcs: &[],
 };
@@ -717,6 +721,7 @@ const FILTER_SOURCE: DataSource = DataSource {
     extract: "Data/Extracts/filters.hyper",
     tables: &[&FILTER_TABLE],
     relationship: None,
+    text_collation: None,
     exclude: None,
     calcs: &[],
 };
@@ -967,6 +972,7 @@ const SENTINEL_SOURCE: DataSource = DataSource {
     extract: "Data/Extracts/sentinels.hyper",
     tables: &[&SENTINEL_TABLE],
     relationship: None,
+    text_collation: None,
     exclude: None,
     calcs: &[],
 };
@@ -1158,7 +1164,14 @@ fn metadata(x: &mut Xml, f: &Format, ds: &DataSource, extract: bool) {
             live_parent(f, ds, index)
         };
         for (ordinal, (local, _, col)) in columns.iter().filter(|c| c.1 == index).enumerate() {
-            metadata_record(x, f, (col.name, local, &parent), ordinal, col.datatype);
+            metadata_record(
+                x,
+                f,
+                (col.name, local, &parent),
+                ordinal,
+                col.datatype,
+                ds.text_collation,
+            );
         }
     }
 }

@@ -716,6 +716,7 @@ pub(crate) fn model(
                 ColumnDefinition::Copy { .. } => "copied",
                 ColumnDefinition::Derived { .. } => "derived",
                 ColumnDefinition::Key { .. } => "key",
+                ColumnDefinition::ComputedKey { .. } => "key",
                 ColumnDefinition::Rank { .. } => "rank",
                 ColumnDefinition::Geocode { .. } => "geocode",
                 ColumnDefinition::Microseconds { .. } => "microseconds",

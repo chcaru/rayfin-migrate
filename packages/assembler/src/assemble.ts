@@ -7,7 +7,7 @@ import { format } from 'prettier';
 import { dashboardModule, legendOpacity } from './dashboard.js';
 import { GEOGRAPHY_LICENCE, isUsCensusOutline, libraryFonts, libraryGeography, namedFamilies, THEME, themeFonts, US_CENSUS_LICENCE, type FontReader } from './fonts.js';
 import { filledAreas, regionIndex, regionsModule, REGIONS_MODULE } from './geo.js';
-import type { AppInput, AppSelection, Diagnostic, Fixture, QueryModule } from './input.js';
+import type { AppInput, AppSelection, ChartSpec, Diagnostic, Fixture, QueryModule } from './input.js';
 import { MEASURE_NAMES_HOOK, measureNamesBinding, measureNamesLegend, type MeasureNamesBinding } from './measureNames.js';
 import { actionsModule, clockModule, clockZone, filterInputs, filtersModule, parameterInputs, parametersModule } from './module.js';
 import { appFiles, derivedFiles, FRONTEND, PRETTIER } from './project.js';
@@ -76,6 +76,14 @@ function folder(scenario: string): string {
   return scenario.replace(/[^A-Za-z0-9_.-]/gu, (ch) => `~${(ch.codePointAt(0) ?? 0).toString(16)}~`);
 }
 
+/** Whether a legend zone shows the sheet's colour scale, or the field it sizes or shapes its marks by. */
+function showsLegend(input: AppInput, sheet: string): boolean {
+  const scales = new Set((input.scales ?? []).filter((s) => s.sheet === sheet).map((s) => s.name));
+  return input.dashboards.some((d) =>
+    d.zones.some(({ content }) => (content.kind === 'legend' && scales.has(content.scale)) || (content.kind === 'fieldLegend' && content.sheet === sheet)),
+  );
+}
+
 /**
  * Where a fixture is: `fixtures/<query>.json` for the dashboard as it opens, and
  * `fixtures/scenarios/<scenario>/<query>.json` for a query that reads inputs, answered in another
@@ -142,8 +150,26 @@ export async function assemble(
     const placed = (flag: 'untitled' | 'standard'): boolean => input.dashboards.some((d) => d.zones.some((z) => z.content.kind === 'sheet' && z.content.sheet === sheet.id && z.content[flag] === true));
     add(src(sheet.file, 'tsx'), 'emitted', sheetModule(sheet, query, rendering, scales, input.inputs, placed('untitled'), placed('standard'), selectionOf(sheet.id), highlighted.has(sheet.id), binding), [sheet.id]);
     if (query.remainder !== undefined) add(src(`queries/${query.name}.remainder`, 'md'), 'emitted', query.remainder, [sheet.id]);
+    const emitQuery = (): void => {
+      emitted.set(query.name, { query, sheet: sheet.id });
+      add(src(`queries/${query.name}`, 'ts'), 'emitted', queryModule(query, sheet.name, input.inputs ?? [], input.locale), [sheet.id]);
+      if (!isUnwritten(query)) add(src(`queries/${query.name}`, 'dax'), 'emitted', queryText(query), [sheet.id]);
+      for (const fixture of (input.fixtures ?? []).filter((f) => f.query === query.name)) {
+        add(fixturePath(fixture), 'data', fixtureJson(fixture), [sheet.id]);
+      }
+    };
+    const emitScales = (chart: ChartSpec): void => {
+      for (const scale of scales.filter((s) => s.sheet === sheet.id && s.file !== sheet.file)) {
+        add(src(scale.file, 'ts'), 'emitted', scaleModule(scale, query, sheet.name, chart.measureValues), [sheet.id]);
+      }
+    };
     if (rendering.layer === 'placeholder') {
       reports.push({ sheet: sheet.id, name: sheet.name, component: sheet.component, layer: 'placeholder', blockers: rendering.blockers.map(reason) });
+      // A sheet refused for its layout keeps its chart, and a legend of its still reads its query.
+      if (sheet.chart !== undefined && showsLegend(input, sheet.id)) {
+        emitQuery();
+        emitScales(sheet.chart);
+      }
       continue;
     }
     reports.push(
@@ -151,12 +177,7 @@ export async function assemble(
         ? { sheet: sheet.id, name: sheet.name, component: sheet.component, layer: 'composite', ...compositeReport(rendering) }
         : { sheet: sheet.id, name: sheet.name, component: sheet.component, layer: 'grammar' },
     );
-    emitted.set(query.name, { query, sheet: sheet.id });
-    add(src(`queries/${query.name}`, 'ts'), 'emitted', queryModule(query, sheet.name, input.inputs ?? [], input.locale), [sheet.id]);
-    if (!isUnwritten(query)) add(src(`queries/${query.name}`, 'dax'), 'emitted', queryText(query), [sheet.id]);
-    for (const fixture of (input.fixtures ?? []).filter((f) => f.query === query.name)) {
-      add(fixturePath(fixture), 'data', fixtureJson(fixture), [sheet.id]);
-    }
+    emitQuery();
     for (const total of drawsTotals(rendering) ? (sheet.totals ?? []) : []) {
       const t = total.query;
       emitted.set(t.name, { query: t, sheet: sheet.id });
@@ -164,9 +185,7 @@ export async function assemble(
       add(src(`queries/${t.name}`, 'dax'), 'emitted', queryText(t), [sheet.id]);
       for (const fixture of (input.fixtures ?? []).filter((f) => f.query === t.name)) add(fixturePath(fixture), 'data', fixtureJson(fixture), [sheet.id]);
     }
-    for (const scale of scales.filter((s) => s.sheet === sheet.id && s.file !== sheet.file)) {
-      add(src(scale.file, 'ts'), 'emitted', scaleModule(scale, query, sheet.name, rendering.chart.measureValues), [sheet.id]);
-    }
+    emitScales(rendering.chart);
   }
 
   const sheetNames = new Map(input.sheets.map((s) => [s.id, s.name]));

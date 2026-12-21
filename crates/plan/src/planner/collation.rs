@@ -57,6 +57,18 @@ use super::worksheet::Sheet;
 use crate::blockers as b;
 use crate::names::{BoundColumn, CaseRule, case_rule, ignores_accents};
 
+pub(super) fn column_case_rule(column: &BoundColumn) -> Option<CaseRule> {
+    match column.collation.as_deref() {
+        None => Some(CaseRule::Distinguishes),
+        Some(name) => case_rule(name),
+    }
+}
+
+pub(super) fn column_ignores_accents(column: &BoundColumn) -> bool {
+    // A primary collation over printable ASCII applies only its case rule.
+    column.collation.as_deref().is_some_and(ignores_accents) && column.non_ascii_count != Some(0)
+}
+
 impl Sheet<'_> {
     /// Blocks the worksheet when a model column of its design reads a text column with values
     /// that differ only in case where an engine would compare them unlike Tableau, or where
@@ -70,15 +82,6 @@ impl Sheet<'_> {
                 f.relation == design.relation && f.delta_name == delta && f.delta_type == "string"
             })
         };
-        let rule = |f: &BoundColumn| match f.collation.as_deref() {
-            None => Some(CaseRule::Distinguishes),
-            Some(name) => case_rule(name),
-        };
-        // A primary collation over values that are all printable ASCII compares them as a
-        // secondary one does: no two differ only in accents, and case is the case rule's.
-        let accents = |f: &BoundColumn| {
-            f.collation.as_deref().is_some_and(ignores_accents) && f.non_ascii_count != Some(0)
-        };
         // The text columns the rule reads, each with what would differ if it had variants.
         let mut concerns: Vec<(&BoundColumn, String)> = Vec::new();
         // The same for values that differ only in accents, which a primary collation merges.
@@ -87,7 +90,7 @@ impl Sheet<'_> {
             match &column.definition {
                 ColumnDefinition::Copy { column: delta } => {
                     if let Some(f) = text(delta)
-                        && accents(f)
+                        && column_ignores_accents(f)
                     {
                         accent.push((
                             f,
@@ -99,7 +102,7 @@ impl Sheet<'_> {
                             ),
                         ));
                     } else if let Some(f) = text(delta)
-                        && rule(f) != Some(CaseRule::Ignores)
+                        && column_case_rule(f) != Some(CaseRule::Ignores)
                     {
                         concerns.push((
                             f,
@@ -139,7 +142,7 @@ impl Sheet<'_> {
                         }
                     });
                     for f in read {
-                        if accents(f) {
+                        if column_ignores_accents(f) {
                             accent.push((
                                 f,
                                 format!(
@@ -151,8 +154,8 @@ impl Sheet<'_> {
                                     column.name
                                 ),
                             ));
-                        } else if rule(f) != Some(CaseRule::Distinguishes) {
-                            let treats = if rule(f).is_some() {
+                        } else if column_case_rule(f) != Some(CaseRule::Distinguishes) {
+                            let treats = if column_case_rule(f).is_some() {
                                 "treats"
                             } else {
                                 "may treat"
@@ -181,9 +184,11 @@ impl Sheet<'_> {
                         }
                     }
                 }
-                // A rank is a number; values its collation counts as one share it. Microseconds
+                // A rank is a number; values its collation counts as one share it. A key's text
+                // parts are checked by rule R2 itself (`planner/relationships.rs`). Microseconds
                 // are numbers.
                 ColumnDefinition::Key { .. }
+                | ColumnDefinition::ComputedKey { .. }
                 | ColumnDefinition::Rank { .. }
                 | ColumnDefinition::Microseconds { .. } => {}
                 // The lookup lower-cases the member, and the area id it yields has no case

@@ -1,0 +1,140 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook: Plans and Events both relate to Members, on different member keys. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Join Grain' inline='true' name='federated.join-grain' version='18.1'>
+      <connection class='federated'>
+        <relation type='collection'>
+          <relation connection='db.one' name='Plans' table='[dbo].[Plans]' type='table' />
+          <relation connection='db.one' name='Members' table='[dbo].[Members]' type='table' />
+          <relation connection='db.one' name='Events' table='[dbo].[Events]' type='table' />
+        </relation>
+      </connection>
+      <column datatype='integer' name='[Plan Key]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column datatype='integer' name='[Members Plan Key]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Members Event Key]' role='dimension' type='ordinal' />
+      <column datatype='integer' name='[Event Key]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='integer' name='[Score]' role='measure' type='quantitative' />
+      <column datatype='real' name='[Join Value]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Amount] * IFNULL({FIXED [Event Key] : MAX([Score])}, 1)' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/join-grain.hyper' schema='Extract' tablename='Extract'>
+          <relation type='collection'>
+            <relation name='Plans_0A1B' table='[Extract].[Plans_0A1B]' type='table' />
+            <relation name='Members_2C3D' table='[Extract].[Members_2C3D]' type='table' />
+            <relation name='Events_4E5F' table='[Extract].[Events_4E5F]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Plan Key</remote-name>
+              <local-name>[Plan Key]</local-name>
+              <parent-name>[Plans_0A1B]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Amount</remote-name>
+              <local-name>[Amount]</local-name>
+              <parent-name>[Plans_0A1B]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Members Plan Key</remote-name>
+              <local-name>[Members Plan Key]</local-name>
+              <parent-name>[Members_2C3D]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Members Event Key</remote-name>
+              <local-name>[Members Event Key]</local-name>
+              <parent-name>[Members_2C3D]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Event Key</remote-name>
+              <local-name>[Event Key]</local-name>
+              <parent-name>[Events_4E5F]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Score</remote-name>
+              <local-name>[Score]</local-name>
+              <parent-name>[Events_4E5F]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Plans' id='Plans_0A1B'>
+            <properties context=''>
+              <relation connection='db.one' name='Plans' table='[dbo].[Plans]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Plans_0A1B' table='[Extract].[Plans_0A1B]' type='table' />
+            </properties>
+          </object>
+          <object caption='Members' id='Members_2C3D'>
+            <properties context=''>
+              <relation connection='db.one' name='Members' table='[dbo].[Members]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Members_2C3D' table='[Extract].[Members_2C3D]' type='table' />
+            </properties>
+          </object>
+          <object caption='Events' id='Events_4E5F'>
+            <properties context=''>
+              <relation connection='db.one' name='Events' table='[dbo].[Events]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Events_4E5F' table='[Extract].[Events_4E5F]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Plan Key]' />
+              <expression op='[Members Plan Key]' />
+            </expression>
+            <first-end-point object-id='Plans_0A1B' />
+            <second-end-point object-id='Members_2C3D' />
+          </relationship>
+          <relationship>
+            <expression op='='>
+              <expression op='[Members Event Key]' />
+              <expression op='[Event Key]' />
+            </expression>
+            <first-end-point object-id='Members_2C3D' />
+            <second-end-point object-id='Events_4E5F' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Weighted Value'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Join Grain' name='federated.join-grain' />
+          </datasources>
+          <datasource-dependencies datasource='federated.join-grain'>
+            <column datatype='integer' name='[Plan Key]' role='dimension' type='ordinal' />
+            <column aggregation='Sum' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Plan Key]' derivation='None' name='[none:Plan Key:ok]' pivot='key' type='ordinal' />
+            <column-instance column='[Join Value]' derivation='Sum' name='[sum:Join Value:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes><pane><view><breakdown value='auto' /></view><mark class='Bar' /></pane></panes>
+        <rows>[federated.join-grain].[none:Plan Key:ok]</rows>
+        <cols>[federated.join-grain].[sum:Join Value:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <windows><window class='worksheet' name='Weighted Value' /></windows>
+</workbook>

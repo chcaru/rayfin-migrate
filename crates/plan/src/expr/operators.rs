@@ -341,8 +341,10 @@ impl<'a> Lowering<'a> {
                     BinaryOp::Ge => BinaryOperator::Ge,
                     _ => BinaryOperator::Eq,
                 };
-                // Text equality is exact (case-sensitive), as in Tableau's extracts; text order
-                // follows the column's collation.
+                // The plan compares text exactly (case-sensitive). How Tableau compares text
+                // with `=` under a collation that ignores case was not observed; under a declared
+                // `_S2`, on an extract, its group membership was observed to ignore case (#28).
+                // Text order follows the column's collation.
                 if lt == ScalarType::String
                     && rt == ScalarType::String
                     && !matches!(plan_op, BinaryOperator::Eq | BinaryOperator::Ne)

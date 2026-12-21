@@ -844,6 +844,7 @@ fn action_filters(model: &SemanticModel) -> Vec<(NodeId, FilterInfo, Vec<NodeId>
                     group: None,
                     saved: None,
                     group_form: None,
+                    condition: None,
                 },
                 fields.iter().map(|f| f.id.clone()).collect(),
             ));

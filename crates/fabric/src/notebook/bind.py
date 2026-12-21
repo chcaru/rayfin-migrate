@@ -75,11 +75,13 @@ def bind_table(spark_session, onelake, entry):
         "timings": {},
         "columns": [],
     }
+    if entry.get("path"):
+        record["path"] = entry["path"]
     version = entry.get("version")
     if version is not None:
         record["version"] = version
     try:
-        path = onelake("Tables/" + entry["deltaTable"])
+        path = onelake("Tables/" + entry.get("path", entry["deltaTable"]))
         reader = spark_session.read.format("delta")
         if version is not None:
             reader = reader.option("versionAsOf", version)

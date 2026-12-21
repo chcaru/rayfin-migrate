@@ -372,6 +372,10 @@ pub struct Experiments {
     /// for where it does not. Off, every such measure the result would not return blocks
     /// (`lostField:sortMeasure`), as before the rule.
     pub sort_measures: bool,
+    /// The forms of rule 11 of `planner/filters.rs` (a condition filter) that no capture has
+    /// judged: a condition that reads a parameter, and one that reads text. Off, they block as
+    /// `conditionFilter:parameter` and `conditionFilter:text`.
+    pub conditions: bool,
 }
 
 impl Default for Experiments {
@@ -380,6 +384,7 @@ impl Default for Experiments {
             relationships: true,
             maps: false,
             sort_measures: true,
+            conditions: false,
         }
     }
 }
@@ -415,6 +420,11 @@ pub enum Deviation {
     RangeBoundsExclusive,
     /// A range keeps null values.
     RangeKeepsNull,
+    /// Condition filters are not applied.
+    ConditionFilterIgnored,
+    /// A condition filter keeps the members for which the condition is null: its ranges keep
+    /// null, and a staged condition column kept at true keeps every value but false.
+    ConditionKeepsNull,
     /// A `%null%` member is left out of a member filter's list.
     NullMemberIgnored,
     /// Measure filters are not applied.
@@ -436,6 +446,14 @@ pub enum Deviation {
     /// table related to it, as an inner join of the tables would, instead of reading its table
     /// alone.
     RelationshipAsInnerJoin,
+    /// A lookup joins the next one-side key to each row's values, wrapping the last key.
+    LookupIgnoresKey,
+    /// A lookup calculation is not nulled when its one-side row is unmatched.
+    LookupOnUnmatched,
+    /// An aggregate of a join calculation counts each root row once, without the join weight.
+    JoinCalcAsLookup,
+    /// A native measure filtered by a join calculation loses its unjoined root rows.
+    JoinFilterDropsUnjoined,
     /// The conditions on a parameter inside a measure's aggregate (`docs/spikes/parameters.md`,
     /// P6) are not applied: the aggregate runs over every row its other conditions keep.
     ParameterConditionDropped,
@@ -654,6 +672,10 @@ pub enum Deviation {
     /// (`parameter:fieldDefault`) opens on its saved value instead: the plan has no opening
     /// query, and the run plans under the saved value rather than the one Tableau opened on.
     OpenOnSavedValue,
+    /// A relationship's part computed by a calculation (rule R2.11) compares the first field
+    /// the calculation reads, uncomputed, with the other end's part: a date calculation relates
+    /// on the date-time itself.
+    ComputedKeyRawField,
     /// The value that orders a header's members by a field
     /// ([`QueryPlan::order_values`](rfm_ir::plan::QueryPlan)) is the field's aggregate over the
     /// whole view, not over each member's rows: every member has the same value.
@@ -699,6 +721,8 @@ impl Deviation {
         Self::ContextFilterIgnored,
         Self::RangeBoundsExclusive,
         Self::RangeKeepsNull,
+        Self::ConditionFilterIgnored,
+        Self::ConditionKeepsNull,
         Self::NullMemberIgnored,
         Self::MeasureFilterIgnored,
         Self::ActionClearingInverted,
@@ -708,6 +732,10 @@ impl Deviation {
         Self::ParameterFilterDropped,
         Self::SetMembershipInverted,
         Self::RelationshipAsInnerJoin,
+        Self::LookupIgnoresKey,
+        Self::LookupOnUnmatched,
+        Self::JoinCalcAsLookup,
+        Self::JoinFilterDropsUnjoined,
         Self::ParameterConditionDropped,
         Self::ParameterShownOtherValue,
         Self::TableCalcUnpartitioned,
@@ -779,6 +807,7 @@ impl Deviation {
         Self::AliasOrderIgnored,
         Self::TotalKeepsDimensionFiltersOnly,
         Self::OpenOnSavedValue,
+        Self::ComputedKeyRawField,
         Self::OrderValueUnpartitioned,
         Self::ValuesLayerDrawsOnlyMembers,
         Self::GeocodeCoordinatesSwapped,
@@ -804,6 +833,8 @@ impl Deviation {
             Self::ContextFilterIgnored => "context-filter-ignored",
             Self::RangeBoundsExclusive => "range-bounds-exclusive",
             Self::RangeKeepsNull => "range-keeps-null",
+            Self::ConditionFilterIgnored => "condition-filter-ignored",
+            Self::ConditionKeepsNull => "condition-keeps-null",
             Self::NullMemberIgnored => "null-member-ignored",
             Self::MeasureFilterIgnored => "measure-filter-ignored",
             Self::ActionClearingInverted => "action-clearing-inverted",
@@ -813,6 +844,10 @@ impl Deviation {
             Self::ParameterFilterDropped => "parameter-filter-dropped",
             Self::SetMembershipInverted => "set-membership-inverted",
             Self::RelationshipAsInnerJoin => "relationship-as-inner-join",
+            Self::LookupIgnoresKey => "lookup-ignores-key",
+            Self::LookupOnUnmatched => "lookup-on-unmatched",
+            Self::JoinCalcAsLookup => "join-calc-as-lookup",
+            Self::JoinFilterDropsUnjoined => "join-filter-drops-unjoined",
             Self::ParameterConditionDropped => "parameter-condition-dropped",
             Self::ParameterShownOtherValue => "parameter-shown-other-value",
             Self::TableCalcUnpartitioned => "table-calc-unpartitioned",
@@ -884,6 +919,7 @@ impl Deviation {
             Self::AliasOrderIgnored => "alias-order-ignored",
             Self::TotalKeepsDimensionFiltersOnly => "total-keeps-dimension-filters-only",
             Self::OpenOnSavedValue => "open-on-saved-value",
+            Self::ComputedKeyRawField => "computed-key-raw-field",
             Self::OrderValueUnpartitioned => "order-value-unpartitioned",
             Self::ValuesLayerDrawsOnlyMembers => "values-layer-draws-only-members",
             Self::GeocodeCoordinatesSwapped => "geocode-coordinates-swapped",

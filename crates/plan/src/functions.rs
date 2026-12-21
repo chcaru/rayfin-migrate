@@ -260,8 +260,10 @@ pub const MAPPINGS: &[Mapping] = &[
             Numbers only. Not over a level-of-detail value, and in DAX not of a condition on \
             parameters (it would need the column form inside CALCULATE, not yet written). \
             Tableau's interpolation is assumed to be Hyper's PERCENTILE_CONT (linear), which \
-            is what the documentation's MEDIAN implies but does not state. Not verified \
-            against Tableau.",
+            is what the documentation's MEDIAN implies but does not state. On a data source \
+            Tableau does not read from a Hyper file it blocks as PERCENTILE(live): the mapping \
+            assumes Hyper's results, which were not observed on any data source. Not \
+            verified against Tableau.",
     },
     Mapping {
         key: "AGG STDEV",
@@ -520,8 +522,10 @@ pub const MAPPINGS: &[Mapping] = &[
         spark: Some("element_at(array('January', ..., 'December'), month(d))"),
         dax: Some("SWITCH(MONTH(d), 1, \"January\", ...), guarded"),
         semantics: "The English month name; Tableau uses the workbook's locale, so a \
-            non-English workbook differs (assumed English). Null in, null out. Not verified \
-            against Tableau.",
+            non-English workbook differs (assumed English). On a data source Tableau does not \
+            read from a Hyper file it blocks as DATENAME(live): the mapping assumes Hyper's \
+            results, which were not observed on any data source. Null in, null out. Not \
+            verified against Tableau.",
     },
     Mapping {
         key: "DATENAME (weekday)",
@@ -529,7 +533,9 @@ pub const MAPPINGS: &[Mapping] = &[
         spark: Some("element_at(array('Sunday', ..., 'Saturday'), dayofweek(d))"),
         dax: Some("SWITCH(WEEKDAY(d, 1), 1, \"Sunday\", ...), guarded"),
         semantics: "The English day name, independent of the start of week; locale as for the \
-            month name. Null in, null out. Not verified against Tableau.",
+            month name. On a data source Tableau does not read from a Hyper file it blocks as \
+            DATENAME(live): the mapping assumes Hyper's results, which were not observed on \
+            any data source. Null in, null out. Not verified against Tableau.",
     },
     Mapping {
         key: "DATEPARSE",
@@ -562,7 +568,10 @@ pub const MAPPINGS: &[Mapping] = &[
             pattern)), as do a two-digit year, a day name, a fraction of a second, a time zone, \
             am/pm without an hour, any other letter or width, a pattern that is not a literal, \
             and names in a workbook locale other than English (United States or United Kingdom) \
-            (function:DATEPARSE(locale)). Neither engine's own parser is used: Spark's patterns \
+            (function:DATEPARSE(locale)), and any pattern on a data source Tableau does not read \
+            from a Hyper file (function:DATEPARSE(live)): the mapping follows Hyper's results, \
+            which were not observed on such a data source. \
+            Neither engine's own parser is used: Spark's patterns \
             are not Tableau's and DAX has none. Spark's (?i) and DAX's folding are ASCII only, \
             as Hyper's is. Deviation: Hyper reads years 0, negative and above 9999; Spark's \
             dates begin in year 1 and DAX's in 1900, so such a year is null (blank), as for \
@@ -810,8 +819,10 @@ pub const MAPPINGS: &[Mapping] = &[
             spaces around the numeral are ignored, and anything that is not a plain decimal \
             numeral (an exponent, a thousands separator, a tab, an empty string, NaN, \
             Infinity, text) is null; Spark's own cast would read several of those. Null in, \
-            null out. Real. Spark only: text is a row-level value, a derived column. Not \
-            verified against Tableau.",
+            null out. Real. Spark only: text is a row-level value, a derived column. On a data \
+            source Tableau does not read from a Hyper file it blocks as FLOAT(text, live): the \
+            mapping assumes Hyper's results, which were not observed on any data source. \
+            Not verified against Tableau.",
     },
     Mapping {
         key: "FLOOR",
@@ -877,8 +888,11 @@ pub const MAPPINGS: &[Mapping] = &[
             anything that is not a plain decimal numeral (an exponent, a thousands separator, \
             a tab, an empty string, other text) is null, as is a value outside the 64-bit \
             range (assumed). Spark only: text is a row-level value, a derived column. Negative \
-            numerals and live connections are not observed: toward zero is assumed, as for \
-            INT of a real. Verified against Tableau (positive numerals in a public workbook's \
+            numerals are not observed: toward zero is assumed, as for INT of a real. On a data \
+            source Tableau does not read from a Hyper file it blocks as INT(text, live): the \
+            mapping follows Hyper's results, which were not observed on such a data source. \
+            Verified against Tableau (positive numerals in a \
+            public workbook's \
             extract: 14 sums of INT over a text column of 7,043 numerals, 6,911 with cents, \
             each equal to the sum of the truncated values and none to the rounded; the 137 \
             exact halves and the 3,466 fractions above a half all went down).",
@@ -1258,8 +1272,8 @@ pub const MAPPINGS: &[Mapping] = &[
         dax: None,
         semantics: "The first capturing group of the first match; null when nothing matches \
             (Spark's regexp_extract gives empty text, hence the CASE). The pattern is a literal \
-            with a capturing group. Tableau uses ICU and Spark Java regular expressions; the \
-            Spark forms prefix every pattern with (?U) (p above is '(?U)' + pattern), which \
+            with a capturing group. Tableau documents ICU; Spark uses Java regular expressions. \
+            The Spark forms prefix every pattern with (?U) (p above is '(?U)' + pattern), which \
             makes Java's \\w, \\d, \\b, the POSIX classes and (?i) Unicode-aware as ICU's are \
             (without it they are ASCII-only: an accented letter would not be a word character, \
             a fullwidth digit not a digit, and (?i) would not fold É to é). Remaining \
@@ -1268,7 +1282,11 @@ pub const MAPPINGS: &[Mapping] = &[
             difference [[a-z]--[aeiou]] is not Java syntax (both have &&); a bare script name \
             \\p{Greek} is ICU syntax, Java wants \\p{IsGreek} (general categories \\p{L} and \
             \\p{Lu} agree). Named groups, possessive and atomic forms, \\Q...\\E and \\x{...} \
-            agree. DAX has no regular expressions. Not verified against Tableau.",
+            agree. DAX has no regular expressions. On a data source Tableau does not read from \
+            a Hyper file it blocks as REGEXP_EXTRACT(live): on a live connection the database's \
+            own regular-expression dialect decides the result, and the mapping assumes ICU's \
+            regular expressions, as Tableau documents; Tableau's results were not observed \
+            on any data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_EXTRACT_NTH",
@@ -1281,7 +1299,11 @@ pub const MAPPINGS: &[Mapping] = &[
             match is empty text in Spark (assumed the same in Tableau). An n of 0 blocks: \
             Tableau's documentation says it returns \"the entire string\", which may be the \
             match or s. A non-literal pattern or n blocks (function:REGEXP_EXTRACT_NTH(...)). \
-            No DAX form (a derived column only). Not verified against Tableau.",
+            No DAX form (a derived column only). On a data source Tableau does not read from a \
+            Hyper file it blocks as REGEXP_EXTRACT_NTH(live): on a live connection the \
+            database's own regular-expression dialect decides the result, and the mapping \
+            assumes ICU's regular expressions, as Tableau documents; Tableau's results were \
+            not observed on any data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_MATCH",
@@ -1290,7 +1312,11 @@ pub const MAPPINGS: &[Mapping] = &[
         dax: None,
         semantics: "Whether the pattern matches anywhere in s; case-sensitive unless the \
             pattern says (?i). Pattern syntax as for REGEXP_EXTRACT. Null when s is null. No \
-            DAX form. Not verified against Tableau.",
+            DAX form. On a data source Tableau does not read from a Hyper file it blocks as \
+            REGEXP_MATCH(live): on a live connection the database's own regular-expression \
+            dialect decides the result, and the mapping assumes ICU's regular expressions, as \
+            Tableau documents; Tableau's results were not observed on any data source. Not \
+            verified against Tableau.",
     },
     Mapping {
         key: "REGEXP_REPLACE",
@@ -1298,8 +1324,11 @@ pub const MAPPINGS: &[Mapping] = &[
         spark: Some("regexp_replace(s, p, r)"),
         dax: None,
         semantics: "Every match replaced; $1 names a group in both syntaxes. Pattern syntax as \
-            for REGEXP_EXTRACT. Null when any is null. No DAX form. Not verified against \
-            Tableau.",
+            for REGEXP_EXTRACT. Null when any is null. No DAX form. On a data source Tableau \
+            does not read from a Hyper file it blocks as REGEXP_REPLACE(live): on a live \
+            connection the database's own regular-expression dialect decides the result, and \
+            the mapping assumes ICU's regular expressions, as Tableau documents; Tableau's \
+            results were not observed on any data source. Not verified against Tableau.",
     },
     Mapping {
         key: "REPLACE",
@@ -1398,9 +1427,71 @@ pub const MAPPINGS: &[Mapping] = &[
         dax: Some("FORMAT(n, \"0\"), guarded"),
         semantics: "Decimal digits with a leading minus, no separators (FORMAT's \"0\" has no \
             locale-dependent part); text is kept. Reals are mapped only when rounded (STR \
-            (rounded real)) or whole by construction (STR (whole real)); dates are not: \
-            Tableau's formatting of them is not stated. Null in, null out. Verified against \
-            Tableau (drill, Spark form).",
+            (rounded real)), whole by construction (STR (whole real)) or of few decimal places \
+            by the staged copy's statistics (STR (real of few places)); a date only as STR \
+            (date); a date-time is not mapped: no capture shows Tableau's text for one. Null \
+            in, null out. Verified against Tableau (drill, Spark form).",
+    },
+    Mapping {
+        key: "STR (date)",
+        tableau: "STR(d) of a date column, in a workbook of the locale en_US",
+        spark: Some("CAST(d AS STRING)"),
+        dax: Some("FORMAT(d, \"yyyy-MM-dd\", \"en-US\"), guarded"),
+        semantics: "The date as yyyy-MM-dd, the year in four digits, the month and the day in \
+            two: \"2021-06-01\". Tableau's extract engine writes the same for years below \
+            1000 (\"0999-03-04\"), as do Spark and the model's FORMAT with the en-US culture \
+            (both verified on Fabric, with \"9999-12-31\"; a blank is guarded, FORMAT giving \
+            the empty text). The \
+            planner maps it only for a date column, which the extract engine writes, and in a \
+            workbook whose locale is en_US or not stated. A constant date (TODAY(), a date \
+            literal) blocks as STR(constant date): Tableau computes it before the query and \
+            writes it in a format of its own, \"12/16/2026\" for TODAY() in one public \
+            workbook whose locale is not stated, whose rule (the workbook's, the site's or \
+            the viewer's locale) is not established. Any other date (DATE(), MAKEDATE, \
+            DATETRUNC, DATEADD, date arithmetic) may be typed a date-time by Tableau, whose \
+            text differs, and blocks as STR(computed date); another locale blocks as STR(date, \
+            locale), its text being unobserved. A date column of a data source Tableau does not \
+            read from a Hyper file (no enabled Hyper extract and no connection to a Hyper file) \
+            blocks as STR(date, live): the mapping follows Hyper's results, which were not \
+            observed on such a data source. \
+            Null in, null out. Verified against Tableau \
+            (one public workbook: a comparison of STR of a date column with two literals \
+            keeps exactly the months it does under this text, 7 and 1 of 96).",
+    },
+    Mapping {
+        key: "STR (real of few places)",
+        tableau: "STR(n) of a real column whose values have at most 1 to 4 decimal places",
+        spark: Some(
+            "CASE WHEN n IS NULL THEN NULL WHEN NOT isnan(n) AND abs(n) < 1e(15 - places) AND \
+             try_cast(try_cast(n AS DECIMAL(38, places)) AS DOUBLE) = n THEN \
+             regexp_replace(CAST(try_cast(n AS DECIMAL(38, places)) AS STRING), '[.]?0+$', '') \
+             ELSE raise_error(...) END",
+        ),
+        dax: None,
+        semantics: "Tableau writes a real as its shortest decimal that reads back as the same \
+            double, without an exponent from 0.0001 up to 10^15 and with none of Java's \
+            trailing \".0\": 26 is \"26\", 26.5 is \"26.5\", 0.1 + 0.2 is \
+            \"0.30000000000000004\". Spark's text for a double is Java's, which differs, so a \
+            real column is mapped only where the staged copy's statistics (offScaleCounts) \
+            show that every value is a decimal of at most places digits after the point and \
+            at most 15 - places before it: such a decimal has at most 15 significant \
+            digits, so it is the shortest decimal of its double (two decimals of 15 digits \
+            never share one), and the form writes it at that scale with the trailing zeros \
+            and a bare point removed. A column with no such places (0 means whole) blocks as \
+            STR(real); without statistics, statistics:missing on a live run and STR \
+            offline. The form refuses by name a value off the scale, which the statistics \
+            exclude. Negative values are not observed (both give \"-26.5\"), nor negative \
+            zero (Tableau's extract engine and the form both give \"0\"). The form and the \
+            counts were checked on Fabric (Spark 4.1) against the shortest decimal of 31 \
+            doubles, among them 0.1 + 0.2, 2.675, 10^15 - 1, NaN, infinities and the smallest \
+            and largest doubles. No DAX form: the \
+            value is a column's. On a data source Tableau does not read from a Hyper file it \
+            blocks as STR(real, live): the mapping follows Hyper's results, which were not \
+            observed on such a data source. Null in, null out. \
+            Verified against Tableau (one public \
+            workbook: the last character of STR of a real column of whole and half values, \
+            mapped to six labels, gives the capture's counts of each label, 52, 48, 46, 43, \
+            37 and 11, where Java's text or two places give others).",
     },
     Mapping {
         key: "STR (rounded real)",
@@ -1415,7 +1506,10 @@ pub const MAPPINGS: &[Mapping] = &[
             of 2 or more block: no capture tells exactly that many places (\"1.50\") from the \
             shortest form (\"1.5\"); nor does a bare STR of a real. Negative values are not \
             observed (both engines give \"-2.3\"), nor negative zero (both give \"0.0\"). The \
-            rounding is ROUND's. Null in, null out. Verified against Tableau (six public \
+            rounding is ROUND's. On a data source Tableau does not read from a Hyper file it \
+            blocks as STR(real, live): the mapping follows Hyper's results, which were not \
+            observed on such a data source. Null in, null out. \
+            Verified against Tableau (six public \
             workbooks: 319 values at 1 digit beside the measure they format, 23 at 0 digits, \
             and 14 more strings).",
     },
@@ -1433,13 +1527,18 @@ pub const MAPPINGS: &[Mapping] = &[
         semantics: "Decimal digits with no point: STR(INT(62 / 5.0) * 5.0) is \"60\", not \
             \"60.0\". The real is whole by its form in the state planned: an integer, a whole \
             literal or real parameter value, ROUND to 0 digits or fewer, FLOAT of an integer, \
-            and sums, differences, products and negations of these. A real parameter it reads \
+            and sums, differences, products and negations of these, and IF and CASE whose every \
+            result is one of these or null. A real parameter it reads \
             makes the module serve the saved state alone, since another value may be \
-            fractional; a real column, whatever its values, still blocks: no statistic says \
-            it holds only whole numbers. Both forms refuse a fractional value, or one of \
+            fractional. A real column is whole where the staged copy's statistics show it \
+            (offScaleCounts, as for STR (real of few places)); otherwise it blocks. Both forms \
+            refuse a fractional value, or one of \
             10^15 or more, by name rather than write it; neither can occur in a state served. \
             Negative values and negative zero are not observed (both engines give \"-5\" and \
-            \"0\"). Null in, null out. Verified against Tableau (one public workbook: the \
+            \"0\"). On a data source Tableau does not read from a Hyper file it blocks as \
+            STR(real, live): the mapping follows Hyper's results, which were not observed on \
+            such a data source. Null in, null out. Verified \
+            against Tableau (one public workbook: the \
             labels of three worksheets binning by a real parameter of 5.0 and 2.0, as \
             \"60-64\" and \"4-5\").",
     },
@@ -2070,7 +2169,15 @@ fn call_key(function: ScalarFunction, args: &[TypedExpr]) -> &'static str {
         {
             "STR (whole real)"
         }
+        ScalarFunction::Str
+            if args
+                .first()
+                .is_some_and(|a| a.value_type == ScalarType::Date) =>
+        {
+            "STR (date)"
+        }
         ScalarFunction::Str => "STR",
+        ScalarFunction::StrPlaces { .. } => "STR (real of few places)",
         ScalarFunction::ToInteger => match args.first().map(|a| a.value_type) {
             Some(ScalarType::String) => "INT (text)",
             _ => "INT",
@@ -2682,7 +2789,7 @@ fn new_samples(value: &dyn Fn(rfm_ir::plan::ScalarType) -> TypedExpr) -> Vec<Typ
     }
     out.push(call(T::Real, F::Pi, Vec::new()));
     out.push(call(T::Real, F::ToReal, vec![value(T::Integer)]));
-    let text_calls: [(ScalarFunction, &[T], T); 26] = [
+    let text_calls: [(ScalarFunction, &[T], T); 28] = [
         (F::Len, &[T::String], T::Integer),
         (F::Left, &[T::String, T::Integer], T::String),
         (F::Right, &[T::String, T::Integer], T::String),
@@ -2713,6 +2820,8 @@ fn new_samples(value: &dyn Fn(rfm_ir::plan::ScalarType) -> TypedExpr) -> Vec<Typ
         ),
         (F::Str, &[T::Integer], T::String),
         (F::Str, &[T::Real], T::String),
+        (F::Str, &[T::Date], T::String),
+        (F::StrPlaces { places: 2 }, &[T::Real], T::String),
     ];
     for (f, params, result) in text_calls {
         out.push(call(result, f, params.iter().map(|t| value(*t)).collect()));

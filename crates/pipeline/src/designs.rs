@@ -104,6 +104,19 @@ fn merge_table(into: &mut ModelTable, from: &ModelTable) -> Result<(), String> {
             into.name
         ));
     }
+    for lookup in &from.lookups {
+        if let Some(existing) = into.lookups.iter_mut().find(|l| l.name == lookup.name) {
+            if !existing.merge_columns(lookup) {
+                return Err(format!(
+                    "the lookup `{}` of `{}` is defined differently in two scenarios",
+                    lookup.name, into.name
+                ));
+            }
+        } else {
+            into.lookups.push(lookup.clone());
+        }
+    }
+    into.lookups.sort_by(|a, b| a.name.cmp(&b.name));
     let mut added = false;
     for column in &from.columns {
         let same_name = into
@@ -160,6 +173,7 @@ fn rank(column: &ModelColumn) -> u8 {
         column.definition,
         ColumnDefinition::Derived { .. }
             | ColumnDefinition::Key { .. }
+            | ColumnDefinition::ComputedKey { .. }
             | ColumnDefinition::Rank { .. }
             | ColumnDefinition::Microseconds { .. }
             | ColumnDefinition::Geocode { .. }
@@ -214,6 +228,7 @@ mod tests {
                 columns,
                 row_filters: Vec::new(),
                 semi_joins: Vec::new(),
+                lookups: Vec::new(),
             }],
             relationships: Vec::new(),
         }

@@ -3880,8 +3880,8 @@ fn to_u64(n: usize) -> u64 {
 /// The row headers of a table in the sheet's order: for each row, the index of its combination
 /// of the `fields` (outer to inner), and the number of combinations. Each field's members are in
 /// the order the assembly input gives its header (a manual order, the weekdays from the data
-/// source's first day), Measure Names in its members' order, else in the order of Tableau's rows
-/// as the query returns them.
+/// source's first day), Measure Names in its members' order, a numeric field in data source
+/// order by value, else in the order of Tableau's rows as the query returns them.
 ///
 /// # Errors
 ///
@@ -3935,7 +3935,7 @@ fn header_order(
                         .collect()
                 })
                 .unwrap_or_default(),
-            None => Vec::new(),
+            None => numeric_members(rows, name, order.map(|o| &o.order)),
         };
         let mut rank = BTreeMap::new();
         let others = rows
@@ -3968,6 +3968,40 @@ fn header_order(
         tuples.iter().map(|t| index[t]).collect(),
         combinations.len(),
     ))
+}
+
+/// A numeric row header's members in data source order (ascending by value, or its reverse),
+/// which Tableau's rows do not follow: they come in Tableau's own order, and a first outer
+/// member that holds only some of the inner members would rank those first. Empty when the
+/// field is ordered otherwise or holds a member that is not a number; members with no value
+/// then follow in the order of Tableau's rows.
+fn numeric_members(
+    rows: &[BTreeMap<String, Value>],
+    name: &str,
+    order: Option<&rfm_ir::visual::Ordering>,
+) -> Vec<String> {
+    use rfm_ir::visual::Ordering;
+    let descending = match order {
+        None => false,
+        Some(Ordering::DataSource { direction }) => !direction.is_ascending(),
+        Some(_) => return Vec::new(),
+    };
+    let mut members = Vec::new();
+    for row in rows {
+        match row.get(name).unwrap_or(&Value::Null) {
+            Value::Null => {}
+            value => match value.as_f64() {
+                Some(n) => members.push((n, canonical(value))),
+                None => return Vec::new(),
+            },
+        }
+    }
+    members.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if descending {
+        members.reverse();
+    }
+    members.dedup_by(|a, b| a.1 == b.1);
+    members.into_iter().map(|(_, m)| m).collect()
 }
 
 /// How many rows of a table the zone that shows `sheet` holds: its height inside the frame, less

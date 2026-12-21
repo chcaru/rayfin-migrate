@@ -42,9 +42,10 @@ pub mod work;
 
 pub use names::{NameMap, StagedColumn, StagedTable};
 pub use planner::{
-    Clock, Deviation, Driver, Experiments, FinishingColumns, FusedUnder, GroupingLimits,
-    NoFilterInput, PlanOptions, Planning, UNSERVED_ACTION_INPUT, Zone, add_finishing_jointly,
-    fused_under, is_unserved_action_input, measure_names_driver, no_filter_input, parameter_input,
-    plan, plan_under, plan_with, plan_without_modules, sharing_names, total_under, unfuse,
-    unserved_action_input, with_action_filters,
+    Clock, Deviation, Driver, Experiments, FinishingColumns, FusedUnder, GroupingLimits, KeyValues,
+    NoFilterInput, PlanOptions, Planning, RelationshipKeyValues, UNSERVED_ACTION_INPUT, Zone,
+    add_finishing_jointly, fused_under, is_unserved_action_input, measure_names_driver,
+    no_filter_input, parameter_input, plan, plan_under, plan_with, plan_without_modules,
+    relationship_key_values, sharing_names, total_under, unfuse, unserved_action_input,
+    with_action_filters,
 };

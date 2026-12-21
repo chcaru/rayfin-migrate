@@ -8,6 +8,151 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-20: relationship keys and lookups, condition filters, schema-enabled binding, and safer reruns
+
+What can move when you rerun a workbook, and why. The census compares the same 300 public
+workbooks before and after this merge. It is an offline measure of coverage, not a test of
+the answers on live data.
+
+**Regenerate old assembly input.** The app input format moves from version 14 to 15. This
+assembler accepts only version 15: regenerate an older `app-input.json` from the workbook
+before assembling it again. The version check applies to assembly input, not to a built app.
+
+**The first data rerun does more work.** The staging, binding, statistics and derive programs
+changed, so their old freshness keys no longer match. A run that copies workbook extracts stages
+them again. A bound run describes the existing Delta tables again instead of staging extracts;
+it does not copy those tables. The new statistics program recomputes statistics when allowed,
+and when another version of the tool wrote them last; a plan from a staged copy whose
+statistics were last written by another statistics program, or by a run of this version's
+program that did not succeed, is refused, naming that program,
+and a run that reaches derive rebuilds its model tables instead of reusing the old derive result.
+An up-to-date result can still be reused on later runs.
+
+**Staging refuses to overwrite a lakehouse table it cannot recognize as a copy for the same
+staging id.** If it reports such a collision, run with a different `--staging-id` to leave the
+existing table untouched.
+
+**Bindings can read lakehouses with schemas.** Use `schema.table` to name the input schema,
+or `table` to read from the lakehouse's default schema. Derived tables go in the default
+schema. This support is for [bound runs](docs/user/binding.md#lakehouses-with-schemas), not
+for staging extracts.
+
+**More worksheets plan: 3,789 of 6,190 (3,725 before).** There are 64 gains in nine workbooks
+and no losses. For 37 worksheets in eight workbooks the former sole blocker was
+`multipleTables`; for 27 in one workbook it was `conditionFilter`. Workbooks with every
+worksheet planned stay at 41, wholly migrated workbooks at 27, and complete apps at 53.
+`cargo xtask census closure` now completes on this census: it uses the scorecard's rule
+to count unfinished zones, so a wired Measure Names control no longer counts as unfinished.
+
+**Offline, a condition that needs the staged copy's counts is assumed to hold, and a run
+checks it.** Two rules refuse offline instead:
+[`collation:accentInsensitive`](docs/user/blockers.md#collation) and
+[`function:STR(real)`](docs/user/blockers.md#function). The census plans without a staged
+copy, so a worksheet it counts as planned can be refused on a run. Planned again with this
+merge's planner on the staged copies of 134 of the 135 public workbooks rerun against
+Tableau, 70 worksheets whose relationship has a text key that only the counts can clear were
+planned offline: 53 plan with the copies' counts, 11 are refused because the counts do not
+show that matching the key exactly gives the workbook's match, and 6 were already refused by
+another count rule (a relationship key that is not unique). These figures come from this
+merge's planner before its statistics program last changed, since this merge refuses
+statistics an earlier program wrote until a run computes them again; neither the rules that
+decide these worksheets nor how the counts are made changed after.
+
+- **Relationships on several equalities or a calculated key.** The planner builds a single
+  integer model key from the parts. The calculation must be on the many side and produce a
+  non-text part; the key on the one side must be unique. Statistics count each complete
+  relationship key at both ends, rather than counting its parts separately.
+  The derive step matches keys exactly, so a text key plans only where that gives the
+  workbook's match: both ends `binary`, or a listed ICU language whose staged counts show the
+  collation changes no match. Other text keys are refused for their collation
+  (`multipleTables:keyCollation`; a worksheet that can be planned from more than one root can
+  carry another root's construct, with the collation in its message). The
+  [blockers reference](docs/user/blockers.md#multipleTables:keyCollation) lists the
+  conditions. A join weight is refused as `multipleTables:joinUnmatched` also when other-side
+  rows miss the bridge or bridge rows miss the root, not only when root rows miss it.
+- **Collation names are read as ICU defines them**
+  ([#26](https://github.com/chcaru/rayfin-migrate/issues/26)). Of a text column's ICU
+  collation name, the planner accepts a language (`ROOT`, or two or three letters), a region
+  (`R`), a variant (`V`), a strength (`S`) and a case level (`E`). It used to read `K`, which
+  ICU's short form uses for a keyword, as the case level. A name with `K` or any other option
+  is now one the planner does not read.
+- **Lookups across relationships.** A row calculation can read an adjacent unique table
+  without multiplying the root's rows; it returns null when a required match is missing.
+  Root FIXED values can aggregate these guarded inputs, and adjacent FIXED values can be
+  computed before the lookup. Across two many sides of a unique bridge, supported aggregates
+  use grouped values and match counts to account for the join's row copies. Nested FIXED
+  aggregates over lookup values that would use the wrong grain are refused by name.
+- **Condition filters as row filters.** A condition tested on all members that depends only on
+  its own field can be applied to each row. Conditions that read another field or an aggregate
+  remain blocked; text and parameter conditions are experimental. A table calculation total can
+  be refused as `tableCalcTotalTuple` when it removes only part of a multi-column filter and
+  another active filter stays in place.
+- **`STR` on more column types.** A real column can plan when statistics show its values fit
+  within four decimal places and the supported digit range. A date column can plan in an `en_US`
+  workbook or one that does not specify a locale. Other forms give more specific reasons for refusal.
+- **Some functions are refused on a data source Tableau does not read from a Hyper file**
+  (no enabled Hyper extract and no connection to a Hyper file), by name (the `function:`
+  members ending in `live)`). `STR` of a date or a real, `INT` of text and `DATEPARSE` follow
+  Hyper's results, observed on data sources read from a Hyper file. `FLOAT` of text, the month
+  or weekday name of `DATENAME` and `PERCENTILE` assume Hyper's results, and the four
+  `REGEXP_` functions assume ICU's regular expressions, which Tableau documents for its
+  extracts; none of these seven was observed on any data source. A staged source is copied
+  from its Hyper file, and one without a Hyper file is refused as `unstagedSource` before any
+  calculation is planned, so these checks change bound runs only.
+- **A hand-off states no join it cannot state whole.** A blocked worksheet's hand-off leaves
+  out a relationship whose ends have different numbers of key parts, or none, or a key field
+  the data source lacks, and names it after the worksheet's own blockers
+  (`multipleTables:keyPartCounts`, `multipleTables:keyFieldUnknown`). It used to state part
+  of the join, or nothing.
+- **The JSON the tool writes changes shape.** In the `DataPlan` schema, a model table can
+  carry `lookups` (new definitions `Lookup`, `LookupKey`, `GroupedLookup` and
+  `GroupedLookupKey`), a column can be defined as `computedKey`, a scalar function can be
+  `strPlaces`, a hand-off join can carry `further` equalities (`FinishingEquality`), and a
+  condition filter can carry `tested`. One change is not additive: a hand-off key's `field`
+  (`FinishingKey`) is now optional, absent when the key part is a calculation of its table's
+  fields. A worksheet's `blockers` stay sorted except those its hand-off adds, which come
+  last. The `SemanticModel` schema gains a filter's `condition` and `tested`, and the
+  `Workbook` schema a relationship's `settings` (`RelationshipSetting`). One description line
+  of the `G4bReport` schema changes. The `AppInput` schema changes with version 15 (above).
+- **Stable names for derived columns.** The planner reserves names already assigned by planned
+  worksheets before it assigns names to late derived columns.
+- **Repeated parameter actions.** Two actions that set the same parameter the same way from the
+  same marks are wired once. The wired action stands for its twin rather than leaving it out.
+- **Fused queries require matching runtime guards.** A worksheet cannot inherit a different
+  runtime check just because it shares a query with another worksheet.
+- **Legends survive a layout refusal.** A sheet refused only for its layout keeps the scales
+  its dashboard legends need, even though the sheet is still a placeholder.
+- **Numeric row headers in G4a.** For data-source order, the rows-in-view check orders numeric
+  members by value in the requested direction, not by which members occur first.
+- **Totals in scrolling tables.** The kit draws column totals only for row-member combinations
+  in view. A total taken across a row-shelf field still appears only in the last window.
+  On live data, the totals check can still fail, as before this merge, for a row whose values
+  are all empty: the app draws an empty total for that row, and the reference read from
+  Tableau's capture has no total for it.
+- **Aliased header order is documented.** In data-source order, raw text from the older Excel
+  connector follows the aliases; calculated fields and newer connectors keep the members' order.
+
+**Known limits in this merge.**
+- **Text is compared exactly** ([#28](https://github.com/chcaru/rayfin-migrate/issues/28)).
+  The plan compares text exactly in a calculation's `=` and `<>`, in the string functions
+  that search text, and in a group's or a set's members. Under a declared English `_S2`
+  collation without a case level, on an extract, Tableau was observed to put a row in a group
+  whose member differs from the row's value only in case; the app lists such a row under its
+  own spelling instead, or under the group's "Other" when it has one. How Tableau compares
+  text in the other cases was not observed. The value gate fails a worksheet whose saved
+  state shows such a row; a difference that only a selection, a control change or a
+  parameter change shows can reach an app unseen when no captured scenario makes that
+  change.
+- **A worksheet blocked for another reason is not checked against the key conditions for
+  planning across relationships.** Rule R2 checks them, the key's collation among them, only
+  for a worksheet with no other blocker. Such a worksheet's message can say it "is planned
+  across model relationships (rule R2) once its other blockers are supported", and its
+  hand-off can name the join without saying that those conditions were not checked.
+- **A real dimension's whole values show decimals in a tooltip.** A real number field used as
+  a discrete dimension with no number format, such as a year stored as a real, shows its whole
+  values in a tooltip with decimals and digit grouping, as "2,020.00" for 2020, where Tableau
+  shows "2020". This predates this merge; worksheets this merge plans can show it.
+
 ## 2026-12-20: Access databases, read-only forms
 
 **No result changes for someone who reruns a workbook.** An app generated from a workbook

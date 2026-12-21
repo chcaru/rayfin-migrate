@@ -814,6 +814,13 @@ expression: "json_schema::<AppInput>()"
         "sheet": {
           "$ref": "#/$defs/NodeId",
           "description": "The sheet."
+        },
+        "standsFor": {
+          "description": "The other parameter actions this one is kept for on the sheet (`parameterDuplicate`):\neach sets the same parameter the same way from the same marks, so a selection applies\nthem once, through this one. Sorted.",
+          "items": {
+            "$ref": "#/$defs/NodeId"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -2419,7 +2426,7 @@ expression: "json_schema::<AppInput>()"
         },
         {
           "const": "actions",
-          "description": "A filter action whose selection the sheet does not follow: selecting marks of its\nsource leaves the sheet unserved (`rfm_ir::plan::DataPlan::unserved_actions`); or, on a\nsource sheet, an action the app does not answer, so a selection there is refused\n([`AppAction::Refused`]); or, on a source sheet, an action the app does not wire,\nnamed by why: on hover (`activationHover`), from the tooltip menu (`activationMenu`,\nwhich the workbook writes with no activation type; a click does not fire it, in\nTableau or in the app) or one not known (`activationUnknown`), or a URL, navigation or set\naction (`urlAction`, `navigationAction`, `setAction`) or one of a kind not known\n(`actionTypeUnknown`). An on-select highlight on named fields dims the other marks on its\ndrawn targets; with no usable plan record it is left out as `highlightAction`. A drawn\nsource missing from the record has no planned query and is left out as\n`highlightSourceUnplanned`, unless the plan refuses the whole action. The plan or\ndrawn charts can leave it out as\n`activationHover`, `highlightAllFields`, `highlightField` or `highlightTarget`. A filter\naction the data plan cannot serve is left out as `filterTargetUnplanned` (no worksheet it\nfilters is planned with its filter), `filterSourceUnplanned` (the source has no planned\nquery) or `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query);\na parameter action as `parameterUnread` (nothing drawn reads the parameter) or\n`parameterDuplicate` (another action sets the parameter the same way from the same marks).\nOn a source drawn as a placeholder, every action naming it is left out as `sourceNotDrawn`.",
+          "description": "A filter action whose selection the sheet does not follow: selecting marks of its\nsource leaves the sheet unserved (`rfm_ir::plan::DataPlan::unserved_actions`); or, on a\nsource sheet, an action the app does not answer, so a selection there is refused\n([`AppAction::Refused`]); or, on a source sheet, an action the app does not wire,\nnamed by why: on hover (`activationHover`), from the tooltip menu (`activationMenu`,\nwhich the workbook writes with no activation type; a click does not fire it, in\nTableau or in the app) or one not known (`activationUnknown`), or a URL, navigation or set\naction (`urlAction`, `navigationAction`, `setAction`) or one of a kind not known\n(`actionTypeUnknown`). An on-select highlight on named fields dims the other marks on its\ndrawn targets; with no usable plan record it is left out as `highlightAction`. A drawn\nsource missing from the record has no planned query and is left out as\n`highlightSourceUnplanned`, unless the plan refuses the whole action. The plan or\ndrawn charts can leave it out as\n`activationHover`, `highlightAllFields`, `highlightField` or `highlightTarget`. A filter\naction the data plan cannot serve is left out as `filterTargetUnplanned` (no worksheet it\nfilters is planned with its filter), `filterSourceUnplanned` (the source has no planned\nquery) or `filterTargetNotDrawn` (no worksheet it filters is drawn from a planned query);\na parameter action as `parameterUnread` (nothing drawn reads the parameter). A parameter\naction that sets the parameter the same way from the same marks as another is not an\nomission: the other is wired for it ([`AppParameterSource::stands_for`]).\nOn a source drawn as a placeholder, every action naming it is left out as `sourceNotDrawn`.",
           "type": "string"
         }
       ]
@@ -9558,6 +9565,27 @@ expression: "json_schema::<AppInput>()"
           "type": "object"
         },
         {
+          "description": "A real whose every value has at most `places` decimal places (1 to 4) and at most\n15 − `places` digits before the point, as text (`STR`): its shortest decimal, without\ntrailing zeros, without an exponent, `0` for zero.",
+          "properties": {
+            "name": {
+              "const": "strPlaces",
+              "type": "string"
+            },
+            "places": {
+              "description": "The decimal places the values have at most.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "places"
+          ],
+          "type": "object"
+        },
+        {
           "description": "The value as an integer, truncated toward zero (`INT`).",
           "properties": {
             "name": {
@@ -9999,7 +10027,7 @@ expression: "json_schema::<AppInput>()"
               "type": "null"
             }
           ],
-          "description": "The plan in the chart grammar; absent when a construct blocks it."
+          "description": "The plan in the chart grammar; absent when a construct other than a layout blocks it (a\nsheet refused for where its marks go keeps it for the legends that show its scales)."
         },
         "component": {
           "description": "React component name (PascalCase).",

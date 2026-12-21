@@ -176,6 +176,22 @@ impl<'a, 'input> Cx<'a, 'input> {
         out
     }
 
+    /// Reads the attributes other than the named unqualified one, in document order.
+    pub(crate) fn ordered_attrs(
+        &mut self,
+        node: Node<'a, 'input>,
+        except: Option<&str>,
+    ) -> Vec<(String, String)> {
+        node.attributes()
+            .enumerate()
+            .filter(|(_, a)| a.namespace().is_some() || Some(a.name()) != except)
+            .map(|(i, a)| {
+                self.attributes.insert((node.id().get_usize(), i));
+                (qualified_name(&a), a.value().to_owned())
+            })
+            .collect()
+    }
+
     /// Reads the listed attributes that are present, by name.
     pub(crate) fn attrs_named(
         &mut self,

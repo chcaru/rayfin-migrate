@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use rfm_ir::plan::{ColumnRef, Finishing, WorksheetPlan};
+use rfm_ir::plan::{Finishing, FinishingKey, WorksheetPlan};
 use serde::Serialize;
 
 use crate::dax::column_ref;
@@ -168,17 +168,21 @@ fn joins(out: &mut String, finishing: &Finishing) {
     }
     out.push_str("\n## Relationships\n\n");
     for j in &finishing.joins {
-        let end = |caption: &str, column: Option<&ColumnRef>| {
-            column.map_or_else(
-                || format!("{} (not in the model)", one_line(caption)),
-                |c| format!("`{}`", code(&column_ref(c))),
-            )
+        let end = |key: &FinishingKey| match (&key.field, &key.column) {
+            (_, Some(c)) => format!("`{}`", code(&column_ref(c))),
+            (Some(_), None) => format!("{} (not in the model)", one_line(&key.caption)),
+            (None, None) => format!(
+                "`{}` (a calculation of its table's columns)",
+                code(&one_line(&key.caption))
+            ),
         };
+        let mut condition = format!("{} = {}", end(&j.first), end(&j.second));
+        for e in &j.further {
+            let _ = write!(condition, " and {} = {}", end(&e.first), end(&e.second));
+        }
         let _ = writeln!(
             out,
-            "- {} = {}{}",
-            end(&j.first.caption, j.first.column.as_ref()),
-            end(&j.second.caption, j.second.column.as_ref()),
+            "- {condition}{}",
             if j.in_model {
                 ""
             } else {
@@ -305,6 +309,7 @@ fn fence(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rfm_ir::plan::ColumnRef;
 
     #[test]
     fn fences_outlast_the_formula() {
@@ -353,6 +358,45 @@ mod tests {
         );
         finishing.complete = true;
         assert!(status(&finishing).starts_with("**Data: complete.**"));
+    }
+
+    #[test]
+    fn a_composite_relationship_lists_every_equality() {
+        use rfm_ir::plan::{FinishingEquality, FinishingJoin};
+        use rfm_ir::{NodeId, NodeKind};
+        let key = |caption: &str, column: Option<(&str, &str)>, field: bool| FinishingKey {
+            field: field.then(|| NodeId::root(NodeKind::new("field"), caption)),
+            caption: caption.to_owned(),
+            column: column.map(|(table, column)| ColumnRef {
+                table: table.to_owned(),
+                column: column.to_owned(),
+            }),
+        };
+        let finishing = Finishing {
+            complete: true,
+            reads: Vec::new(),
+            derived: Vec::new(),
+            parameters: Vec::new(),
+            joins: vec![FinishingJoin {
+                first: key("Zone", Some(("Sales", "Zone")), true),
+                second: key("Zone", Some(("Targets", "Zone")), true),
+                further: vec![FinishingEquality {
+                    first: key("YEAR([Sold On])", None, false),
+                    second: key("Year", None, true),
+                }],
+                in_model: false,
+            }],
+            filters: Vec::new(),
+            shelves: Vec::new(),
+        };
+        let mut out = String::new();
+        joins(&mut out, &finishing);
+        assert_eq!(
+            out,
+            "\n## Relationships\n\n- `'Sales'[Zone]` = `'Targets'[Zone]` and `YEAR([Sold On])` \
+             (a calculation of its table's columns) = Year (not in the model): not a \
+             relationship of the model\n"
+        );
     }
 
     #[test]

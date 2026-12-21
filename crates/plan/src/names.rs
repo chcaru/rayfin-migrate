@@ -13,6 +13,8 @@ use rfm_ir::workbook::datasource::{Connection, Relation};
 use rfm_ir::workbook::{DataSource, Workbook};
 use serde::{Deserialize, Serialize};
 
+pub(crate) const LOOKUP_ALIAS_PREFIX: &str = "__rfm_lookup_";
+
 /// One staged table, as the staging result describes it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +72,11 @@ pub struct StagedColumn {
     /// multiple of 10,000, as the statistics program counted them; absent when not counted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_grid_count: Option<u64>,
+    /// For a double, per number of decimal places k from 0 to 4, its non-null values that are
+    /// not a decimal of at most k places with at most 15 - k digits before the point, as the
+    /// statistics program counted them; absent when not counted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_scale_counts: Option<Vec<u64>>,
 }
 
 /// The staged columns of every data source of a workbook.
@@ -91,8 +98,10 @@ pub struct SourceBinding {
     /// Why the binding is incomplete, when it is; sorted. Empty when every table and column of
     /// the extract was found.
     pub problems: Vec<String>,
-    /// The relationships between the logical tables whose condition is one equality of two
-    /// bound fields, in document order. Others are left out: nothing is planned across them.
+    /// The relationships between the logical tables whose condition is one equality, or an
+    /// `AND` of equalities, each between a bound field or a calculation of fields of one table
+    /// and the same of the other, in document order. Others (constants, inequalities) are left
+    /// out: nothing is planned across them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relationships: Vec<BoundRelationship>,
     /// The relation of the root logical table: the one logical table that is the second end
@@ -111,10 +120,17 @@ pub struct SourceBinding {
     /// (see [`unstaged_cause`]); absent for a binding not built from a workbook.
     #[serde(skip)]
     pub unstaged_cause: Option<&'static str>,
+    /// Whether Tableau reads the data source's rows from a Hyper file: through an enabled Hyper
+    /// extract, or a connection to a Hyper file (see [`hyper_connection`]). Always so for a
+    /// staged data source; a bound one may be read through a live connection instead, where the
+    /// connected database computes what Tableau asks of it. False for a binding not built from a
+    /// workbook.
+    #[serde(skip)]
+    pub reads_hyper_file: bool,
 }
 
 /// A relationship between two logical tables: rows of the two tables are related when their
-/// keys are equal.
+/// keys are equal, part by part.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoundRelationship {
@@ -122,9 +138,12 @@ pub struct BoundRelationship {
     pub first: RelationshipKey,
     /// The second end point's key.
     pub second: RelationshipKey,
+    /// The settings written on this relationship and its two end points.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<rfm_ir::workbook::datasource::RelationshipSetting>,
 }
 
-/// One end of a relationship: a staged table and the column it relates on.
+/// One end of a relationship: a staged table and the values it relates on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationshipKey {
@@ -132,10 +151,100 @@ pub struct RelationshipKey {
     pub relation: String,
     /// The staged Delta table.
     pub delta_table: String,
-    /// The field ([Region]).
-    pub field: String,
-    /// The staged column's Delta name.
-    pub delta_name: String,
+    /// One part per equality of the condition, in the condition's order: part `i` of one end
+    /// is compared with part `i` of the other. Never empty.
+    pub parts: Vec<KeyPart>,
+    /// What the staged copy's statistics count of this end's key, all parts together, when
+    /// they count the relationship ([`NameMap::set_key_counts`]). Absent when planning without
+    /// a Lakehouse, and when the statistics do not count it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counts: Option<KeyCounts>,
+}
+
+/// What the staged copy's statistics count of one end of a relationship, the key taken as all
+/// its parts together and compared as the derive step compares it: equal when every part is
+/// equal, never on a null part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyCounts {
+    /// The distinct keys with no null part.
+    pub distinct: u64,
+    /// The rows whose key has a null part.
+    pub null_keys: u64,
+    /// The rows whose key has no null part and equals no key of the other end.
+    pub unmatched: u64,
+}
+
+/// One side of one equality of a relationship's condition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+pub enum KeyPart {
+    /// A bound field of the end's table.
+    Field {
+        /// The field (`[Region]`).
+        field: String,
+        /// The staged column's Delta name.
+        delta_name: String,
+    },
+    /// A calculation that reads bound fields of the end's table only, as written in the
+    /// relationship (`DATE([Order Date])`).
+    Formula {
+        /// The formula.
+        formula: String,
+    },
+}
+
+impl KeyPart {
+    /// The fields the part reads (`[Region]`), sorted: the field, or the fields of the
+    /// calculation.
+    #[must_use]
+    pub fn fields(&self) -> Vec<String> {
+        match self {
+            Self::Field { field, .. } => vec![field.clone()],
+            Self::Formula { formula } => {
+                use rfm_ir::calc::Expr;
+                let parsed = rfm_calc::parse(formula);
+                let mut fields = BTreeSet::new();
+                if let Some(expr) = &parsed.expr {
+                    rfm_calc::visit::fold(expr, &mut |e: &Expr, _: Vec<()>| {
+                        if let Expr::Field(f) = e {
+                            fields.insert(format!("[{}]", f.name.replace(']', "]]")));
+                        }
+                    });
+                }
+                fields.into_iter().collect()
+            }
+        }
+    }
+}
+
+impl RelationshipKey {
+    /// The field and its staged column, when the key is one field (rule R2's own case).
+    #[must_use]
+    pub fn single(&self) -> Option<(&str, &str)> {
+        match self.parts.as_slice() {
+            [KeyPart::Field { field, delta_name }] => Some((field, delta_name)),
+            _ => None,
+        }
+    }
+
+    /// The key as written, its parts joined by `, `.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let parts: Vec<&str> = self
+            .parts
+            .iter()
+            .map(|p| match p {
+                KeyPart::Field { field, .. } => field.as_str(),
+                KeyPart::Formula { formula } => formula.as_str(),
+            })
+            .collect();
+        parts.join(", ")
+    }
 }
 
 /// One staged table of a data source.
@@ -365,6 +474,12 @@ pub struct BoundColumn {
     /// statistics program counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_grid_count: Option<u64>,
+    /// For a double, per number of decimal places k from 0 to 4, its non-null values that are
+    /// not a decimal of at most k places with at most 15 - k digits before the point (what
+    /// `STR` of it writes is known where one count is 0), when the statistics program counted
+    /// them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_scale_counts: Option<Vec<u64>>,
     /// The collation the workbook declares for the column (`<collation name='…'/>` in its
     /// metadata record), such as `LEN_RUS_S2`; absent when it declares none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -414,9 +529,9 @@ pub enum CaseRule {
 }
 
 /// How the workbook collation `name` compares case, from its ICU short form: `L<language>`,
-/// `R<region>`, `S<strength>` (`1`–`4`, `I` identical; default tertiary), `K<case level>`
-/// (`O` on); for example `LEN_RUS_S2` ignores case and `LROOT` does not. `None` for a name
-/// that is not in that form.
+/// `R<region>`, `V<variant>`, `S<strength>` (`1`–`4`, `I` identical; default tertiary),
+/// `E<case level>` (`O` on); for example `LEN_RUS_S2` ignores case and `LROOT` does not.
+/// Binary comparisons distinguish case. Other unsupported names return `None`.
 #[must_use]
 pub fn case_rule(name: &str) -> Option<CaseRule> {
     if name
@@ -445,10 +560,14 @@ pub fn ignores_accents(name: &str) -> bool {
 
 /// The ICU strength (`1`–`4`, `I`) and whether the case level is on, of a collation `name` in
 /// the ICU short form [`case_rule`] reads; `None` for any other name, `binary` included.
+/// See the [ICU short-string option table](https://github.com/unicode-org/icu/blob/3c0552eff408975ece08742a11899ff8970d12f1/icu4c/source/i18n/ucol_sit.cpp#L294-L314).
 fn icu_strength(name: &str) -> Option<(char, bool)> {
     let mut tokens = name.split('_');
-    let first = tokens.next()?;
-    if !first.starts_with('L') || first.len() < 2 {
+    let language = tokens.next()?.strip_prefix('L')?;
+    if language != "ROOT"
+        && (!(2..=3).contains(&language.len())
+            || !language.bytes().all(|b| b.is_ascii_alphabetic()))
+    {
         return None;
     }
     let mut strength = '3';
@@ -459,9 +578,11 @@ fn icu_strength(name: &str) -> Option<(char, bool)> {
             return None;
         };
         match key {
-            'R' | 'V' | 'Z' | 'A' | 'C' | 'E' | 'F' | 'H' | 'N' | 'B' | 'T' | 'X' => {}
+            'R' | 'V' => {}
             'S' if chars.next().is_none() && "1234I".contains(value) => strength = value,
-            'K' if chars.next().is_none() => case_level = value == 'O',
+            'E' if chars.next().is_none() && matches!(value, 'O' | 'X' | 'D') => {
+                case_level = value == 'O';
+            }
             _ => return None,
         }
     }
@@ -558,6 +679,31 @@ impl NameMap {
         self
     }
 
+    /// Records the counts of the keys of the relationship numbered `index` (in the order of
+    /// [`SourceBinding::relationships`]) of `datasource`: `first` of its first end, `second`
+    /// of its second.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, panics when there is no such relationship.
+    pub fn set_key_counts(
+        &mut self,
+        datasource: &str,
+        index: usize,
+        first: KeyCounts,
+        second: KeyCounts,
+    ) {
+        let relationship = self
+            .sources
+            .get_mut(datasource)
+            .and_then(|b| b.relationships.get_mut(index));
+        debug_assert!(relationship.is_some(), "unknown relationship index {index}");
+        if let Some(relationship) = relationship {
+            relationship.first.counts = Some(first);
+            relationship.second.counts = Some(second);
+        }
+    }
+
     /// Binds every data source with a Hyper extract to synthetic staged tables named the way
     /// staging would name them (slugs) and typed from the metadata records. For planning
     /// without a Lakehouse.
@@ -604,6 +750,7 @@ impl NameMap {
                     trailing_space_count: None,
                     non_ascii_count: None,
                     off_grid_count: None,
+                    off_scale_counts: None,
                 });
             }
         }
@@ -637,6 +784,7 @@ impl NameMap {
             }
             let mut binding = SourceBinding {
                 unstaged_cause: Some(unstaged_cause(datasource)),
+                reads_hyper_file: hyper_connection(datasource).is_some(),
                 ..SourceBinding::default()
             };
             let is_bound = bound.contains(&datasource.name);
@@ -714,6 +862,7 @@ impl NameMap {
                                 trailing_space_count: column.trailing_space_count,
                                 non_ascii_count: column.non_ascii_count,
                                 off_grid_count: column.off_grid_count,
+                                off_scale_counts: column.off_scale_counts.clone(),
                                 collation: record.collation.clone(),
                                 time_of_day: record.remote_type.as_deref() == Some("134"),
                             },
@@ -975,18 +1124,17 @@ fn relationships(
             }
         }
     }
-    let key = |field: &str, relation: &str| -> Option<RelationshipKey> {
-        let column = binding.fields.get(field)?;
+    let end = |relation: &str, parts: Vec<KeyPart>| -> Option<RelationshipKey> {
         let table = binding.tables.iter().find(|t| t.relation == relation)?;
-        (column.relation == relation).then(|| RelationshipKey {
+        Some(RelationshipKey {
             relation: relation.to_owned(),
             delta_table: table.delta_table.clone(),
-            field: field.to_owned(),
-            delta_name: column.delta_name.clone(),
+            parts,
+            counts: None,
         })
     };
     let mut out = Vec::new();
-    for relationship in &graph.relationships {
+    'relationships: for relationship in &graph.relationships {
         let (Some(first), Some(second), Some(expression)) = (
             relationship.first.as_deref().and_then(|o| objects.get(o)),
             relationship.second.as_deref().and_then(|o| objects.get(o)),
@@ -994,17 +1142,43 @@ fn relationships(
         ) else {
             continue;
         };
-        let [a, b] = expression.operands.as_slice() else {
-            continue;
+        let equalities: Vec<&_> = if expression.op == "AND" {
+            expression.operands.iter().collect()
+        } else {
+            vec![expression]
         };
-        if expression.op != "=" || !a.operands.is_empty() || !b.operands.is_empty() {
+        let (mut firsts, mut seconds) = (Vec::new(), Vec::new());
+        for equality in equalities {
+            let [a, b] = equality.operands.as_slice() else {
+                continue 'relationships;
+            };
+            if equality.op != "=" || !a.operands.is_empty() || !b.operands.is_empty() {
+                continue 'relationships;
+            }
+            let (Some((ra, pa)), Some((rb, pb))) =
+                (key_part(&a.op, binding), key_part(&b.op, binding))
+            else {
+                continue 'relationships;
+            };
+            if ra == *first && rb == *second {
+                firsts.push(pa);
+                seconds.push(pb);
+            } else if rb == *first && ra == *second {
+                firsts.push(pb);
+                seconds.push(pa);
+            } else {
+                continue 'relationships;
+            }
+        }
+        if firsts.is_empty() {
             continue;
         }
-        let ends = key(&a.op, first)
-            .zip(key(&b.op, second))
-            .or_else(|| key(&b.op, first).zip(key(&a.op, second)));
-        if let Some((first, second)) = ends {
-            out.push(BoundRelationship { first, second });
+        if let (Some(first), Some(second)) = (end(first, firsts), end(second, seconds)) {
+            out.push(BoundRelationship {
+                first,
+                second,
+                settings: relationship.settings.clone(),
+            });
         }
     }
     out
@@ -1038,6 +1212,49 @@ fn root(
         .iter()
         .any(|t| t.relation == **root && t.logical_table.is_some())
         .then(|| (*root).clone())
+}
+
+/// One side of an equality of a relationship's condition, written as `text`, and the relation
+/// of the table it reads: a bound field, or a calculation whose every reference is a bound
+/// field of one table. `None` for anything else (a constant, a field that is not bound, a
+/// calculation over two tables or that does not parse).
+fn key_part(text: &str, binding: &SourceBinding) -> Option<(String, KeyPart)> {
+    use rfm_ir::calc::Expr;
+    let bracketed = |name: &str| format!("[{}]", name.replace(']', "]]"));
+    let parsed = rfm_calc::parse(text);
+    let expr = parsed.expr.as_ref().filter(|_| !parsed.has_errors())?;
+    if let Expr::Field(f) = expr {
+        let field = bracketed(&f.name);
+        let column = binding.fields.get(&field)?;
+        return Some((
+            column.relation.clone(),
+            KeyPart::Field {
+                field,
+                delta_name: column.delta_name.clone(),
+            },
+        ));
+    }
+    let mut relations = BTreeSet::new();
+    let mut other = false;
+    rfm_calc::visit::fold(expr, &mut |e: &Expr, _: Vec<()>| match e {
+        Expr::Field(f) => match binding.fields.get(&bracketed(&f.name)) {
+            Some(column) => {
+                relations.insert(column.relation.clone());
+            }
+            None => other = true,
+        },
+        Expr::Qualified(_) | Expr::Parameter(_) | Expr::Lod(_) | Expr::Invalid(_) => other = true,
+        _ => {}
+    });
+    let relation = relations
+        .pop_first()
+        .filter(|_| relations.is_empty() && !other)?;
+    Some((
+        relation,
+        KeyPart::Formula {
+            formula: text.to_owned(),
+        },
+    ))
 }
 
 /// Per relation that is a logical table: its caption and its object id.
@@ -1207,8 +1424,9 @@ mod tests {
             ("LFR_RCA_S2", None),
             ("LES_RES_S2", None),
             ("LSV_RSE", None),
-            // A case level, a quaternary strength, a script: not a named Spark collation.
+            // A keyword, a case level, a quaternary strength or a script has no match here.
             ("LEN_RUS_S2_KO", None),
+            ("LEN_RUS_S2_EO", None),
             ("LEN_RUS_S4", None),
             ("LZH_HANS_RCN", None),
             ("binary_S2", None),
@@ -1240,16 +1458,24 @@ mod tests {
         assert_eq!(case_rule("LEN_RUS"), Some(CaseRule::Distinguishes));
         assert_eq!(case_rule("LROOT"), Some(CaseRule::Distinguishes));
         assert_eq!(case_rule("LEN_RUS_S3"), Some(CaseRule::Distinguishes));
-        assert_eq!(case_rule("LEN_KO_S2"), Some(CaseRule::Distinguishes));
+        assert_eq!(case_rule("LEN_KO_S2"), None);
+        assert_eq!(case_rule("LEN_EO_S2"), Some(CaseRule::Distinguishes));
         assert_eq!(case_rule("binary"), Some(CaseRule::Distinguishes));
         assert_eq!(case_rule("Latin1_General_CI_AS"), None);
         assert_eq!(case_rule(""), None);
     }
 
     #[test]
+    fn collation_rejects_database_names_and_unsupported_options() {
+        let changed = ["Lithuanian_CI_AS", "Latvian_CI_AI", "LEN_RUS_S2_AS"];
+        assert_eq!(changed.map(case_rule), [None; 3], "{changed:?}");
+        assert_eq!(case_rule("LEN_RUS_S2"), Some(CaseRule::Ignores));
+    }
+
+    #[test]
     fn collation_accent_rule() {
         assert!(ignores_accents("LES_RES_S1"));
-        assert!(ignores_accents("LEN_S1_KO"));
+        assert!(ignores_accents("LEN_S1_EO"));
         for name in [
             "LEN_RUS_S2",
             "LEN_RUS",

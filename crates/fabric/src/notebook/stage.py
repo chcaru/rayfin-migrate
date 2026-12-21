@@ -99,6 +99,41 @@ def table_base_name(staging_id, extract_slug, several_extracts, schema, table):
     return shorten("_".join(p for p in parts if p))
 
 
+# ---------------------------------------------------------------------------------------------
+# Ownership. Staging overwrites the Delta table it names, so it first decides that a table already
+# at that name is a copy this staging id wrote: either the previous result document of this
+# staging id names it, or the table's property rfm.stagingId (written by every copy from now on)
+# is this staging id. A table that is neither is refused, never overwritten: the lakehouse may hold
+# tables that are not ours.
+# ---------------------------------------------------------------------------------------------
+
+OWNER_PROPERTY = "rfm.stagingId"
+
+
+def may_overwrite(name, staging_id, previous_tables, owner):
+    """Whether staging may write the table `name`. `owner` is None when no table is there, else
+    the value of its rfm.stagingId property ("" when it has none or cannot be read)."""
+    if owner is None:
+        return True
+    return name in previous_tables or owner == staging_id
+
+
+def table_owner(spark_session, path):
+    """None when nothing is at `path`; else the table's rfm.stagingId, "" when it has none or is
+    not a Delta table that can be described."""
+    if not fs().exists(path):
+        return None
+    try:
+        detail = spark_session.sql("DESCRIBE DETAIL delta.`%s`" % path).collect()[0]
+        return (detail["properties"] or {}).get(OWNER_PROPERTY, "")
+    except Exception:
+        return ""
+
+
+def sql_text(value):
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def column_base_name(name):
     s = slug(name) or "col"
     if s[0].isdigit():
@@ -592,7 +627,8 @@ def stage(config, result):
                     result["tables"].append(record)
                     try:
                         stage_table(spark_session, connection, quote, TableName(schema_name, table_name),
-                                    record, extract, several, used_tables, keys_by_table, onelake, parquet_dir, work, config)
+                                    record, extract, several, used_tables, keys_by_table, onelake, parquet_dir, work, config,
+                                    previous_tables)
                         record["status"] = "succeeded"
                     except Exception as error:
                         record["status"] = "failed"
@@ -622,7 +658,7 @@ def stage(config, result):
 
 
 def stage_table(spark_session, connection, quote, table_name, record, extract, several, used_tables,
-                keys_by_table, onelake, parquet_dir, work, config):
+                keys_by_table, onelake, parquet_dir, work, config, previous_tables):
     from pyspark.sql import functions as F
 
     t = record["timings"]
@@ -630,6 +666,17 @@ def stage_table(spark_session, connection, quote, table_name, record, extract, s
     table_sql = str(table_name)
     delta_name = make_unique(table_base_name(config["stagingId"], extract["slug"], several,
                                              record["schema"], record["table"]), used_tables)
+    path = onelake("Tables/" + delta_name)
+    owner = table_owner(spark_session, path)
+    if not may_overwrite(delta_name, config["stagingId"], previous_tables, owner):
+        # Not recorded as deltaTable: a later run would read the name from this result document
+        # and take the table for its own.
+        record["refusedTable"] = delta_name
+        raise RuntimeError(
+            "Tables/%s exists and is not a copy of staging id %s: no result document of this staging "
+            "id names it and its %s property is %s; staging does not overwrite it. Remove or rename "
+            "that table, or choose another staging id" % (
+                delta_name, config["stagingId"], OWNER_PROPERTY, repr(owner) if owner else "absent"))
     record["deltaTable"] = delta_name
     used_columns = set()
     copied = []
@@ -664,7 +711,6 @@ def stage_table(spark_session, connection, quote, table_name, record, extract, s
         fs().cp("file:" + local_parquet, remote_parquet)
     os.remove(local_parquet)
 
-    path = onelake("Tables/" + delta_name)
     # Spark's vectorized parquet reader intermittently fails (ArrayIndexOutOfBoundsException) on
     # the INT64 timestamp pages of parquet files written by Hyper; the page layout differs from one
     # export to the next. pyarrow and the row-based reader read the same files correctly, so the
@@ -677,6 +723,8 @@ def stage_table(spark_session, connection, quote, table_name, record, extract, s
             frame = spark_session.read.parquet(remote_parquet)
             frame = frame.select(*[F.col("`%s`" % c["alias"]).cast(c["deltaType"]).alias(c["deltaName"]) for c in copied])
             (frame.write.format("delta").mode("overwrite").option("overwriteSchema", "true").save(path))
+            spark_session.sql("ALTER TABLE delta.`%s` SET TBLPROPERTIES (%s = %s)" % (
+                path, sql_text(OWNER_PROPERTY), sql_text(config["stagingId"])))
     finally:
         if vectorized is None:
             spark_session.conf.unset("spark.sql.parquet.enableVectorizedReader")

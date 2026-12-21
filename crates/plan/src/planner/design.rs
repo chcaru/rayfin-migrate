@@ -8,11 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::NodeId;
 use rfm_ir::plan::{
-    ColumnDefinition, ColumnRef, ExprNode, ModelColumn, ModelTable, PhysicalDesign, Relationship,
-    RowFilter, ScalarType, SemiJoin, TypedExpr,
+    ColumnDefinition, ColumnRef, ExprNode, Lookup, ModelColumn, ModelTable, PhysicalDesign,
+    Relationship, RowFilter, ScalarType, SemiJoin, TypedExpr,
 };
 use rfm_ir::semantic::SemanticModel;
 
+use super::naming::{LookupNames, ReservedNames};
 use crate::expr::field_label;
 use crate::names::{BoundRelationship, SourceBinding, slug, table_label};
 
@@ -34,10 +35,14 @@ pub(super) struct Design {
     pub(super) row_filters: Vec<RowFilter>,
     /// The semi joins the derive step applies (only under a deviation), sorted.
     pub(super) semi_joins: Vec<SemiJoin>,
+    /// Lookups read by this table's derived columns, sorted by lookup name.
+    pub(super) lookups: Vec<Lookup>,
     /// The relationships whose many side is this table (rule R1), sorted.
     pub(super) relationships: Vec<Relationship>,
     /// The names decided from the model for derived columns (`naming.rs`).
     pub(super) naming: super::naming::Naming,
+    /// Names already defined by the planned worksheets sharing this design.
+    pub(super) reserved_derived_names: ReservedNames,
 }
 
 impl Design {
@@ -77,6 +82,7 @@ impl Design {
         }
         Some(Self {
             naming: super::naming::Naming::default(),
+            reserved_derived_names: ReservedNames::default(),
             datasource: datasource.to_owned(),
             relation: bound.relation.clone(),
             table,
@@ -87,6 +93,7 @@ impl Design {
             staged_names,
             row_filters: Vec::new(),
             semi_joins: Vec::new(),
+            lookups: Vec::new(),
             relationships: Vec::new(),
         })
     }
@@ -137,6 +144,24 @@ impl Design {
             column: column.to_owned(),
             table: table.to_owned(),
             key: key.to_owned(),
+        };
+        self.add(definition, ScalarType::Integer, label, &[])
+    }
+
+    /// The integer key column standing for the values `parts` of a relationship's key of
+    /// several parts or of a calculation (rule R2.11): the number of their combination among
+    /// the distinct combinations of `keys` in the staged table `table`.
+    pub(super) fn computed_key_column(
+        &mut self,
+        parts: Vec<TypedExpr>,
+        table: &str,
+        keys: Vec<String>,
+        label: &str,
+    ) -> ColumnRef {
+        let definition = ColumnDefinition::ComputedKey {
+            parts,
+            table: table.to_owned(),
+            keys,
         };
         self.add(definition, ScalarType::Integer, label, &[])
     }
@@ -211,6 +236,40 @@ impl Design {
         self.insert(definition, value_type, name, true, represents)
     }
 
+    pub(super) fn adopt_lookup(&mut self, column: ModelColumn, name: &str) -> ColumnRef {
+        let represents: Vec<_> = column.represents.iter().collect();
+        self.adopt_late(column.definition, column.value_type, name, &represents)
+    }
+
+    pub(super) fn late_column(&mut self, expr: &TypedExpr, name: &str) -> ColumnRef {
+        self.adopt_late(
+            ColumnDefinition::Derived { expr: expr.clone() },
+            expr.value_type,
+            name,
+            &[],
+        )
+    }
+
+    fn adopt_late(
+        &mut self,
+        definition: ColumnDefinition,
+        value_type: ScalarType,
+        name: &str,
+        represents: &[&NodeId],
+    ) -> ColumnRef {
+        let lookup_names = LookupNames::current();
+        let label = if matches!(lookup_names, LookupNames::Collect) {
+            "__rfm_lookup_draft"
+        } else {
+            name
+        };
+        let reservations = lookup_names.for_design(self);
+        let previous = std::mem::replace(&mut self.reserved_derived_names, reservations);
+        let adopted = self.adopt(definition, value_type, label, represents);
+        self.reserved_derived_names = previous;
+        adopted
+    }
+
     fn insert(
         &mut self,
         definition: ColumnDefinition,
@@ -249,6 +308,7 @@ impl Design {
             ),
             ColumnDefinition::Derived { .. }
             | ColumnDefinition::Key { .. }
+            | ColumnDefinition::ComputedKey { .. }
             | ColumnDefinition::Rank { .. }
             | ColumnDefinition::Microseconds { .. }
             | ColumnDefinition::Geocode { .. } => {
@@ -274,7 +334,15 @@ impl Design {
             }
         };
         let label = clean_name(&label, "Column");
-        let name = unique(&label, |n| self.name_taken(n), " ");
+        let name = unique(
+            &label,
+            |n| {
+                self.name_taken(n)
+                    || (matches!(&definition, ColumnDefinition::Derived { .. })
+                        && self.reserved_derived_names.contains(n))
+            },
+            " ",
+        );
         let mut represents: Vec<NodeId> = represents.iter().map(|id| (*id).clone()).collect();
         represents.sort();
         represents.dedup();
@@ -303,17 +371,21 @@ impl Design {
     }
 
     /// Keeps only the rows that match a row of each table related to this one (the deviation
-    /// [`Deviation::RelationshipAsInnerJoin`](super::options::Deviation)).
+    /// [`Deviation::RelationshipAsInnerJoin`](super::options::Deviation)), across the
+    /// relationships on one field.
     pub(super) fn join_related(&mut self, relationships: &[BoundRelationship]) {
         for r in relationships {
             for (own, other) in [(&r.first, &r.second), (&r.second, &r.first)] {
                 if own.relation != self.relation {
                     continue;
                 }
+                let (Some((_, column)), Some((_, key))) = (own.single(), other.single()) else {
+                    continue;
+                };
                 let join = SemiJoin {
-                    column: own.delta_name.clone(),
+                    column: column.to_owned(),
                     table: other.delta_table.clone(),
-                    key: other.delta_name.clone(),
+                    key: key.to_owned(),
                 };
                 if !self.semi_joins.contains(&join) {
                     self.semi_joins.push(join);
@@ -331,6 +403,7 @@ impl Design {
                     c.definition,
                     ColumnDefinition::Derived { .. }
                         | ColumnDefinition::Key { .. }
+                        | ColumnDefinition::ComputedKey { .. }
                         | ColumnDefinition::Rank { .. }
                         | ColumnDefinition::Microseconds { .. }
                         | ColumnDefinition::Geocode { .. }
@@ -347,6 +420,7 @@ impl Design {
                 columns,
                 row_filters: self.row_filters,
                 semi_joins: self.semi_joins,
+                lookups: self.lookups,
             }],
             relationships: self.relationships,
         }
@@ -384,6 +458,124 @@ pub(super) fn unbracket(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::planner::result::name_collision;
+    use rfm_ir::plan::{BinaryOperator, LodValue, Measure, QueryPlan};
+
+    fn design() -> Design {
+        Design {
+            datasource: "Synthetic".to_owned(),
+            relation: "Fact".to_owned(),
+            table: "Fact".to_owned(),
+            source_table: "fact".to_owned(),
+            delta_table: "fact_model".to_owned(),
+            columns: Vec::new(),
+            labels: BTreeMap::new(),
+            staged_names: BTreeSet::new(),
+            row_filters: Vec::new(),
+            semi_joins: Vec::new(),
+            lookups: Vec::new(),
+            relationships: Vec::new(),
+            naming: Default::default(),
+            reserved_derived_names: Default::default(),
+        }
+    }
+
+    fn query(measure: &str, lod: Option<&str>) -> QueryPlan {
+        let mut query: QueryPlan = serde_json::from_value(serde_json::json!({
+            "table": "Fact",
+            "rowExistence": {"rule": "rows", "column": "@rows"},
+            "result": []
+        }))
+        .unwrap();
+        let body = TypedExpr {
+            value_type: ScalarType::Integer,
+            nullable: false,
+            node: ExprNode::Literal {
+                value: rfm_ir::plan::Literal::Integer { value: 1 },
+            },
+        };
+        query.measures.push(Measure {
+            name: measure.to_owned(),
+            instance: NodeId::root(rfm_ir::semantic::INSTANCE, "synthetic"),
+            expr: body.clone(),
+        });
+        if let Some(name) = lod {
+            query.lods.push(LodValue {
+                name: name.to_owned(),
+                calc: NodeId::root(rfm_ir::NodeKind::new("calc"), "synthetic"),
+                kind: rfm_ir::calc::LodKind::Fixed,
+                dimensions: Vec::new(),
+                iterate: Vec::new(),
+                realization: rfm_ir::plan::LodRealization::Query {
+                    body,
+                    remove: Vec::new(),
+                    remove_where_filtered: Vec::new(),
+                    reapply: Vec::new(),
+                },
+            });
+        }
+        query
+    }
+
+    fn cross_table_calc() -> ColumnDefinition {
+        let source = |column: &str| {
+            Box::new(TypedExpr {
+                value_type: ScalarType::Integer,
+                nullable: false,
+                node: ExprNode::Source {
+                    column: column.to_owned(),
+                },
+            })
+        };
+        ColumnDefinition::Derived {
+            expr: TypedExpr {
+                value_type: ScalarType::Integer,
+                nullable: false,
+                node: ExprNode::Binary {
+                    op: BinaryOperator::Add,
+                    left: source("local_value"),
+                    right: source("__rfm_t1__remote_value"),
+                },
+            },
+        }
+    }
+
+    #[test]
+    fn free_name_when_measure_takes_caption() {
+        let planned = query("cOmBiNeD", None);
+        let mut design = design();
+        design.reserved_derived_names = [&planned].into_iter().collect();
+        let column = design.adopt(cross_table_calc(), ScalarType::Integer, "Combined", &[]);
+
+        assert_eq!(column.column, "Combined (2)");
+        assert_eq!(name_collision(&planned, &design), None);
+    }
+
+    #[test]
+    fn free_name_stable_across_worksheets() {
+        let first = query("Units", Some("Combined"));
+        let second = query("Combined (3)", None);
+        for worksheets in [[&first, &second], [&second, &first]] {
+            let mut design = design();
+            design.adopt(
+                ColumnDefinition::Copy {
+                    column: "existing".to_owned(),
+                },
+                ScalarType::Integer,
+                "Combined (2)",
+                &[],
+            );
+            design.reserved_derived_names = worksheets.into_iter().collect();
+            let column = design.adopt(cross_table_calc(), ScalarType::Integer, "Combined", &[]);
+
+            assert_eq!(column.column, "Combined (4)");
+            assert!(
+                worksheets
+                    .iter()
+                    .all(|q| name_collision(q, &design).is_none())
+            );
+        }
+    }
 
     #[test]
     fn unique_names() {

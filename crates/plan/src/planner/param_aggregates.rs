@@ -58,15 +58,72 @@
 
 use rfm_ir::NodeId;
 use rfm_ir::plan::{
-    BinaryOperator, Branch, ColumnRef, ExprNode, Literal, ScalarFunction, ScalarType, TypedExpr,
-    UnaryOperator,
+    BinaryOperator, Branch, ColumnRef, ExprNode, Literal, LodRealization, QueryPlan,
+    ScalarFunction, ScalarType, TypedExpr, UnaryOperator,
 };
 use rfm_ir::semantic::AggregateFunction;
 
 use super::options::Deviation;
 use super::param_filters::split_and;
+use super::relationships::visit_mut;
 use super::worksheet::Sheet;
-use crate::expr::{MAX_COLUMN_VALUES, aggregate_node, is_constant, parameters_in, typed};
+use crate::expr::{
+    MAX_COLUMN_VALUES, aggregate_node, is_constant, literal_zero, parameters_in,
+    query_time_sum_zero, typed,
+};
+
+pub(super) fn split_sum_default(arg: &TypedExpr) -> Option<(TypedExpr, TypedExpr)> {
+    let zero = query_time_sum_zero(arg)?.clone();
+    let mut arg = arg.clone();
+    if let ExprNode::If { otherwise, .. } = &mut arg.node {
+        *otherwise = None;
+    }
+    Some((arg, zero))
+}
+
+pub(super) fn sum_default(sum: TypedExpr, zero: TypedExpr) -> TypedExpr {
+    typed(
+        sum.value_type,
+        false,
+        ExprNode::Call {
+            function: ScalarFunction::IfNull,
+            args: vec![sum, zero],
+        },
+    )
+}
+
+/// Finish the P6 SUMs that did not become weighted aggregates.
+pub(super) fn lower_measure_defaults(query: &mut QueryPlan) {
+    let mut lower = |expr: &mut TypedExpr| {
+        if let ExprNode::Aggregate {
+            function: AggregateFunction::Sum,
+            arg,
+            ..
+        } = &expr.node
+            && let Some((arg, zero)) = split_sum_default(arg)
+        {
+            *expr = sum_default(aggregate_node(AggregateFunction::Sum, arg), zero);
+        }
+        Ok::<(), std::convert::Infallible>(())
+    };
+    for expr in
+        query
+            .measures
+            .iter_mut()
+            .map(|m| &mut m.expr)
+            .chain(
+                query
+                    .lods
+                    .iter_mut()
+                    .filter_map(|l| match &mut l.realization {
+                        LodRealization::Query { body, .. } => Some(body),
+                        _ => None,
+                    }),
+            )
+    {
+        let Ok(()) = visit_mut(expr, &mut lower);
+    }
+}
 
 /// A conjunct of the argument's condition that reads a parameter.
 enum Test {
@@ -499,16 +556,7 @@ impl Sheet<'_> {
         let [branch] = branches.as_slice() else {
             return None;
         };
-        let is_zero = match &zero.node {
-            ExprNode::Literal {
-                value: Literal::Integer { value },
-            } => *value == 0,
-            ExprNode::Literal {
-                value: Literal::Real { value },
-            } => value.parse::<f64>().is_ok_and(|v| v == 0.0),
-            _ => false,
-        };
-        if !is_zero || branch.then.nullable || !parameters_in(&branch.then).is_empty() {
+        if !literal_zero(zero) || branch.then.nullable || !parameters_in(&branch.then).is_empty() {
             return None;
         }
         let conditioned = normalized(&typed(
@@ -519,16 +567,16 @@ impl Sheet<'_> {
                 otherwise: None,
             },
         ));
-        let q = self.query_time_argument(&conditioned, label, represents)?;
-        let sum = aggregate_node(function, q);
-        Some(typed(
-            sum.value_type,
-            false,
-            ExprNode::Call {
-                function: ScalarFunction::IfNull,
-                args: vec![sum, (**zero).clone()],
-            },
-        ))
+        let mut q = self.query_time_argument(&conditioned, label, represents)?;
+        // Keep the ELSE on the argument until the join grain is known; an authored
+        // IFNULL outside SUM is a different expression.
+        if self.defer_measure_defaults
+            && let ExprNode::If { otherwise, .. } = &mut q.node
+        {
+            *otherwise = Some(zero.clone());
+            return Some(aggregate_node(function, q));
+        }
+        Some(sum_default(aggregate_node(function, q), (**zero).clone()))
     }
 
     /// The model column computing `e`: `e` itself where it already is one. A measure P6 has

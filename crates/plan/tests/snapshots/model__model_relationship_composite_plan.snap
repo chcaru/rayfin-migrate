@@ -1,0 +1,267 @@
+---
+source: crates/plan/tests/model.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.composite",
+      "tables": [
+        {
+          "name": "Sales",
+          "sourceTable": "sales_1a2b",
+          "deltaTable": "sales_1a2b_model",
+          "columns": [
+            {
+              "name": "Amount",
+              "deltaName": "amount",
+              "valueType": "real",
+              "definition": {
+                "kind": "copy",
+                "column": "amount"
+              },
+              "represents": [
+                "fld:federated.composite/Amount"
+              ]
+            },
+            {
+              "name": "Targets Key",
+              "deltaName": "targets_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "computedKey",
+                "parts": [
+                  {
+                    "valueType": "string",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "zone"
+                    }
+                  },
+                  {
+                    "valueType": "date",
+                    "nullable": true,
+                    "node": {
+                      "kind": "call",
+                      "function": {
+                        "name": "dateTrunc",
+                        "part": "year"
+                      },
+                      "args": [
+                        {
+                          "valueType": "date",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "day"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "table": "targets_3c4d",
+                "keys": [
+                  "zone",
+                  "year"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Targets",
+          "sourceTable": "targets_3c4d",
+          "deltaTable": "targets_3c4d_model",
+          "columns": [
+            {
+              "name": "Label",
+              "deltaName": "label",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "label"
+              },
+              "represents": [
+                "fld:federated.composite/Label",
+                "inst:By Label/federated.composite/none:Label:nk"
+              ]
+            },
+            {
+              "name": "Targets Key",
+              "deltaName": "targets_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "computedKey",
+                "parts": [
+                  {
+                    "valueType": "string",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "zone"
+                    }
+                  },
+                  {
+                    "valueType": "date",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "year"
+                    }
+                  }
+                ],
+                "table": "targets_3c4d",
+                "keys": [
+                  "zone",
+                  "year"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": {
+            "table": "Sales",
+            "column": "Targets Key"
+          },
+          "to": {
+            "table": "Targets",
+            "column": "Targets Key"
+          }
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:By Label",
+      "name": "By Label",
+      "datasource": "federated.composite",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Targets",
+            "column": "Label"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:By Label/federated.composite/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Label",
+            "instance": "inst:By Label/federated.composite/none:Label:nk",
+            "oracleField": "[federated.composite].[none:Label:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Targets",
+                "column": "Label"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:By Label/federated.composite/sum:Amount:qk",
+            "oracleField": "[federated.composite].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Targets'[Label],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Label\", 'Targets'[Label],\n        \"SUM(Amount)\", [@m1]\n    )\nORDER BY [Label]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Label",
+                "instance": "inst:By Label/federated.composite/none:Label:nk",
+                "oracleField": "[federated.composite].[none:Label:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Targets",
+                    "column": "Label"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:By Label/federated.composite/sum:Amount:qk",
+                "oracleField": "[federated.composite].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "requests": [
+    {
+      "dashboard": "db:Board",
+      "requests": [
+        {
+          "name": "request-1",
+          "issuers": [
+            {
+              "kind": "worksheet",
+              "worksheet": "ws:By Label"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

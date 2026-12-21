@@ -124,6 +124,31 @@ describe('the golden example', { timeout: 30_000 }, () => {
     expect(kept({}, members)).toEqual(['Sales', 'Profit']);
   });
 
+  it('draws the legends of a sheet refused for its layout from the query the sheet would read', async () => {
+    const sheet = input.sheets.find((s) => s.name === 'Segment Shapes');
+    if (sheet?.chart === undefined) throw new Error('the example has no drawn Segment Shapes');
+    const query = input.queries.find((q) => q.name === sheet.query);
+    if (query === undefined) throw new Error(`no query ${sheet.query}`);
+    const refused = (dashboards = input.dashboards): Promise<Awaited<ReturnType<typeof assemble>>> => assemble({
+      ...input,
+      dashboards,
+      sheets: input.sheets.map((s) => s.id !== sheet.id ? s : { ...s, blockers: [{ construct: 'layout', detail: 'no layout for this chart: packed bubbles, marks sized by `Profit`' }] }),
+    }, defaultTemplate());
+    const path = (file: string): string => `packages/frontend/src/${file}`;
+
+    const app = await refused();
+    expect(String(app.files.get(path('sheets/SegmentShapes.tsx')))).toContain('<Unsupported');
+    const tab = String(app.files.get(path('tabs/SegmentShapesTab.tsx'))).replace(/\s+/g, ' ');
+    expect(tab).toMatch(/<SheetLegend id="legend-4-2" query=\{\w+\} scale=\{profitColors\}/);
+    expect(tab).toMatch(/<SheetSizeLegend id="legend-5" query=\{\w+\} field=\{\w+\.fields\.profit\.continuous\}/);
+    expect(app.files.has(path(`queries/${query.name}.ts`))).toBe(true);
+    expect(app.files.has(path('sheets/profit-colors.ts'))).toBe(true);
+
+    const unshown = await refused(input.dashboards.map((d) => ({ ...d, zones: d.zones.filter((z) => !(z.content.kind === 'fieldLegend' || (z.content.kind === 'legend' && z.content.scale === 'profitColors'))) })));
+    expect(unshown.files.has(path(`queries/${query.name}.ts`))).toBe(false);
+    expect(unshown.files.has(path('sheets/profit-colors.ts'))).toBe(false);
+  });
+
   it('carries the template shell unchanged', async () => {
     const app = await assemble(input, defaultTemplate());
     const skeleton = directoryTemplate(join(repo, 'examples', 'skeleton-app'));

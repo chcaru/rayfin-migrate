@@ -1303,6 +1303,7 @@ fn set_filter(
         group: None,
         saved: None,
         group_form: None,
+        condition: None,
     });
     model.filters.sort_by(|a, b| a.id.cmp(&b.id));
     if let Some(ws) = model.worksheets.get_mut(ws_index) {
@@ -1639,6 +1640,7 @@ fn select_marks(
                 group: None,
                 saved: None,
                 group_form: None,
+                condition: None,
             });
             model.filters.sort_by(|x, y| x.id.cmp(&y.id));
             if let Some(ws) = model.worksheets.get_mut(ws_index) {

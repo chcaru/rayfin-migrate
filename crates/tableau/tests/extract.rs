@@ -58,6 +58,29 @@ fn workbook_json(extraction: &Extraction) -> Value {
     serde_json::to_value(&extraction.workbook).unwrap()
 }
 
+#[test]
+fn relationship_settings_kept_verbatim() {
+    let xml = kitchen_sink()
+        .replacen("<relationship>", "<relationship other-setting='1'>", 1)
+        .replacen(
+            "<second-end-point object-id='People_2' />",
+            "<second-end-point unique-key='true' object-id='People_2' made-up='1' />",
+            1,
+        )
+        .replacen("</relationship>", "<extra-setting /></relationship>", 1);
+    let workbook = workbook_json(&run(&xml));
+    let relationship = at(&workbook, "/datasources/1/objectGraph/relationships/0");
+    assert_eq!(
+        relationship["settings"],
+        json!([
+            {"element": "relationship", "attribute": "other-setting", "value": "1"},
+            {"element": "second-end-point", "attribute": "unique-key", "value": "true"},
+            {"element": "second-end-point", "attribute": "made-up", "value": "1"},
+            {"element": "extra-setting"}
+        ])
+    );
+}
+
 /// The value at a JSON pointer, with a useful message when it is missing.
 fn at<'a>(value: &'a Value, pointer: &str) -> &'a Value {
     value

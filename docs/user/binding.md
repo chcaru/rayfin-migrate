@@ -31,10 +31,31 @@ A binding is a JSON file you write and pass to `migrate data --binding <file>`:
 - `dataSource` is the data source's `name` attribute in the workbook (not its caption).
 - `source` is the table the data source's connection reads, as the workbook's relation writes it:
   `[table]` or `[schema].[table]`.
-- `deltaTable` is the lakehouse table that holds that table's rows.
+- `deltaTable` is the lakehouse table that holds that table's rows: `table`, or `schema.table` in
+  a lakehouse with schemas (see below). Each part is letters, digits and `_`, not starting with a
+  digit.
 - `columns` maps a column the connection reads (its remote name in the workbook's metadata
   records) to the lakehouse column that holds it. A column left out is read from the lakehouse
   column of exactly its name.
+
+## Lakehouses with schemas
+
+A lakehouse created with schemas enabled keeps each table at `Tables/<schema>/<table>`. The tool
+reads the lakehouse's properties before it binds, and:
+
+- in a lakehouse **with schemas**, `schema.table` is that table, and a name without a schema is
+  in the lakehouse's default schema (`orders` is `dbo.orders` where the default schema is `dbo`).
+  Two entries that are one table of the lakehouse (`orders` and `dbo.orders` there) are refused;
+- in a lakehouse **without schemas**, a name with a schema is refused: there is no such table;
+- when the service does not return the lakehouse's properties, so that whether it has schemas
+  cannot be told, the run is refused rather than guess where a table is.
+
+Inside a run, a table named with a schema is read under the name `<schema>__<table>` (in the
+bind and statistics results, and in the name of its model table), so two entries that would be
+read under one name (`a.b__c` and `a__b.c`) are refused. The model tables are written in the
+default schema, and the semantic model names that schema for each of its tables. Only a bound run
+supports a lakehouse with schemas: staging a copy writes its tables at `Tables/<table>`, and a
+staged run does not check the lakehouse's kind.
 
 ## What the tool checks, and what it does not
 
@@ -69,7 +90,8 @@ Tableau's (G1) catches that, on the rows the capture was taken on.
 
 The model tables of a bound run are always named `<model id>__<table>_model`, so that none is
 named like a table of yours, and the run refuses a design whose model table would be one of the
-tables the binding reads. The derive job reads the bound tables and never writes them.
+tables the binding reads (in a lakehouse with schemas, one in the default schema). The derive job
+reads the bound tables and never writes them.
 
 The model tables are written once per run of the derive step. A table that changes after the
 migration changes the app only when the migration is run again; keeping the app current inside

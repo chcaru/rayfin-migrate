@@ -171,6 +171,94 @@ pub struct LakehouseTable {
     pub format: Option<String>,
 }
 
+/// A lakehouse with its properties, as the Lakehouse API returns it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct Lakehouse {
+    /// The item id.
+    pub id: String,
+    /// The display name.
+    pub display_name: String,
+    /// Its properties; absent when the service did not return them.
+    #[serde(default)]
+    pub properties: Option<LakehouseProperties>,
+}
+
+/// The properties of a lakehouse that decide where its tables are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct LakehouseProperties {
+    /// The schema an unqualified table name reads from; returned only for a lakehouse created
+    /// with schemas enabled.
+    #[serde(default)]
+    pub default_schema: Option<String>,
+}
+
+/// Where a lakehouse keeps its Delta tables.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum TableLayout {
+    /// A lakehouse without schemas: each table is `Tables/<table>`.
+    Flat,
+    /// A lakehouse with schemas: each table is `Tables/<schema>/<table>`, and an unqualified
+    /// name is in `default_schema`.
+    Schemas {
+        /// The lakehouse's default schema.
+        default_schema: String,
+    },
+}
+
+impl TableLayout {
+    /// The layout of a lakehouse, from its properties: with schemas when they name a default
+    /// schema, without otherwise.
+    ///
+    /// # Errors
+    ///
+    /// A description when the properties are absent: the layout cannot be told, and a table
+    /// path would be a guess.
+    pub fn of(lakehouse: &Lakehouse) -> Result<Self, String> {
+        let Some(properties) = &lakehouse.properties else {
+            return Err(format!(
+                "the service returned no properties of lakehouse `{}`, so whether it has schemas \
+                 cannot be told",
+                lakehouse.display_name
+            ));
+        };
+        Ok(match properties.default_schema.as_deref().map(str::trim) {
+            Some(schema) if !schema.is_empty() => Self::Schemas {
+                default_schema: schema.to_owned(),
+            },
+            _ => Self::Flat,
+        })
+    }
+
+    /// The schema the tool writes its model tables in: the default schema of a lakehouse with
+    /// schemas, none otherwise.
+    #[must_use]
+    pub fn model_schema(&self) -> Option<&str> {
+        match self {
+            Self::Flat => None,
+            Self::Schemas { default_schema } => Some(default_schema),
+        }
+    }
+
+    /// The path under `Tables/` of `table` in `schema` (the default schema when none):
+    /// `<table>` or `<schema>/<table>`. `None` when a schema is named in a lakehouse without
+    /// schemas.
+    #[must_use]
+    pub fn table_path(&self, schema: Option<&str>, table: &str) -> Option<String> {
+        match (self, schema) {
+            (Self::Flat, None) => Some(table.to_owned()),
+            (Self::Flat, Some(_)) => None,
+            (Self::Schemas { default_schema }, schema) => {
+                Some(format!("{}/{table}", schema.unwrap_or(default_schema)))
+            }
+        }
+    }
+}
+
 /// An item definition: a format and base64 parts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -499,6 +587,24 @@ impl FabricClient {
             .list_items(workspace_id, Some(item_type))?
             .into_iter()
             .find(|i| i.item_type == item_type && i.display_name == display_name))
+    }
+
+    /// Returns a lakehouse with its properties.
+    ///
+    /// # Errors
+    ///
+    /// Any [`Error`].
+    pub fn get_lakehouse(
+        &self,
+        workspace_id: &str,
+        lakehouse_id: &str,
+    ) -> Result<Lakehouse, Error> {
+        let url = self.workspace_url(
+            workspace_id,
+            &format!("lakehouses/{}", encode_path(lakehouse_id)),
+        );
+        self.send(&Request::new(Method::Get, url, Audience::Fabric))?
+            .json("GET /v1/workspaces/{id}/lakehouses/{id}")
     }
 
     /// Creates a lakehouse without schemas (the tables API does not support schema-enabled
@@ -1394,6 +1500,32 @@ mod tests {
             requests[1].target,
             "/v1/workspaces/w%20s/items?type=Lakehouse&continuationToken=t%2B1"
         );
+    }
+
+    #[test]
+    fn a_lakehouse_has_schemas_when_its_properties_name_a_default_schema() {
+        let server = FakeServer::start(vec![
+            Reply::status(200).json(
+                r#"{"id":"l","displayName":"lh","type":"Lakehouse","properties":{"oneLakeTablesPath":"x","defaultSchema":"dbo"}}"#,
+            ),
+            Reply::status(200).json(
+                r#"{"id":"l","displayName":"lh","type":"Lakehouse","properties":{"oneLakeTablesPath":"x"}}"#,
+            ),
+            Reply::status(200).json(r#"{"id":"l","displayName":"lh","type":"Lakehouse"}"#),
+        ]);
+        let clock = Arc::new(FakeClock::new());
+        let fabric = client(&server, &clock);
+        let schemas = TableLayout::of(&fabric.get_lakehouse("w", "l").unwrap()).unwrap();
+        assert_eq!(schemas.model_schema(), Some("dbo"));
+        assert_eq!(schemas.table_path(None, "t").as_deref(), Some("dbo/t"));
+        assert_eq!(schemas.table_path(Some("s"), "t").as_deref(), Some("s/t"));
+        let flat = TableLayout::of(&fabric.get_lakehouse("w", "l").unwrap()).unwrap();
+        assert_eq!(flat, TableLayout::Flat);
+        assert_eq!(flat.table_path(None, "t").as_deref(), Some("t"));
+        assert_eq!(flat.table_path(Some("s"), "t"), None);
+        let unknown = TableLayout::of(&fabric.get_lakehouse("w", "l").unwrap()).unwrap_err();
+        assert!(unknown.contains("cannot be told"), "{unknown}");
+        assert_eq!(server.requests()[0].target, "/v1/workspaces/w/lakehouses/l");
     }
 
     #[test]

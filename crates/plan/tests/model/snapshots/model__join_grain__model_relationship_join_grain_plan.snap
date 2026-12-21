@@ -1,0 +1,661 @@
+---
+source: crates/plan/tests/model/join_grain.rs
+expression: good
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.join-grain",
+      "tables": [
+        {
+          "name": "Plans",
+          "sourceTable": "plans_0a1b",
+          "deltaTable": "plans_0a1b_model",
+          "columns": [
+            {
+              "name": "Plan Key",
+              "deltaName": "plan_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "copy",
+                "column": "plan_key"
+              },
+              "represents": [
+                "fld:federated.join-grain/Plan Key",
+                "inst:Weighted Value/federated.join-grain/none:Plan Key:ok"
+              ]
+            },
+            {
+              "name": "Join Value",
+              "deltaName": "join_value",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "binary",
+                            "op": "gt",
+                            "left": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "call",
+                                "function": {
+                                  "name": "ifNull"
+                                },
+                                "args": [
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                                    }
+                                  },
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": false,
+                                    "node": {
+                                      "kind": "literal",
+                                      "value": {
+                                        "kind": "integer",
+                                        "value": 0
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "literal",
+                                "value": {
+                                  "kind": "integer",
+                                  "value": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "mul",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "amount"
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "call",
+                                "function": {
+                                  "name": "ifNull"
+                                },
+                                "args": [
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0___rfm_fixed_cfd62f380bd84fce34dbf8bd60f05c54d9d856e27f2fe8dcb351bcb9a10b20ab"
+                                    }
+                                  },
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": false,
+                                    "node": {
+                                      "kind": "literal",
+                                      "value": {
+                                        "kind": "integer",
+                                        "value": 1
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.join-grain/Join Value"
+              ]
+            },
+            {
+              "name": "Join weight",
+              "deltaName": "join_weight",
+              "valueType": "integer",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "integer",
+                  "nullable": false,
+                  "node": {
+                    "kind": "call",
+                    "function": {
+                      "name": "ifNull"
+                    },
+                    "args": [
+                      {
+                        "valueType": "integer",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                        }
+                      },
+                      {
+                        "valueType": "integer",
+                        "nullable": false,
+                        "node": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "integer",
+                            "value": 0
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "name": "Joined rows",
+              "deltaName": "joined_rows",
+              "valueType": "boolean",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "boolean",
+                  "nullable": false,
+                  "node": {
+                    "kind": "binary",
+                    "op": "gt",
+                    "left": {
+                      "valueType": "integer",
+                      "nullable": false,
+                      "node": {
+                        "kind": "call",
+                        "function": {
+                          "name": "ifNull"
+                        },
+                        "args": [
+                          {
+                            "valueType": "integer",
+                            "nullable": true,
+                            "node": {
+                              "kind": "source",
+                              "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                            }
+                          },
+                          {
+                            "valueType": "integer",
+                            "nullable": false,
+                            "node": {
+                              "kind": "literal",
+                              "value": {
+                                "kind": "integer",
+                                "value": 0
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "right": {
+                      "valueType": "integer",
+                      "nullable": false,
+                      "node": {
+                        "kind": "literal",
+                        "value": {
+                          "kind": "integer",
+                          "value": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Weighted value",
+              "deltaName": "weighted_value",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "binary",
+                            "op": "gt",
+                            "left": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "call",
+                                "function": {
+                                  "name": "ifNull"
+                                },
+                                "args": [
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                                    }
+                                  },
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": false,
+                                    "node": {
+                                      "kind": "literal",
+                                      "value": {
+                                        "kind": "integer",
+                                        "value": 0
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "literal",
+                                "value": {
+                                  "kind": "integer",
+                                  "value": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "mul",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "if",
+                                "branches": [
+                                  {
+                                    "when": {
+                                      "valueType": "boolean",
+                                      "nullable": false,
+                                      "node": {
+                                        "kind": "binary",
+                                        "op": "gt",
+                                        "left": {
+                                          "valueType": "integer",
+                                          "nullable": false,
+                                          "node": {
+                                            "kind": "call",
+                                            "function": {
+                                              "name": "ifNull"
+                                            },
+                                            "args": [
+                                              {
+                                                "valueType": "integer",
+                                                "nullable": true,
+                                                "node": {
+                                                  "kind": "source",
+                                                  "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                                                }
+                                              },
+                                              {
+                                                "valueType": "integer",
+                                                "nullable": false,
+                                                "node": {
+                                                  "kind": "literal",
+                                                  "value": {
+                                                    "kind": "integer",
+                                                    "value": 0
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "right": {
+                                          "valueType": "integer",
+                                          "nullable": false,
+                                          "node": {
+                                            "kind": "literal",
+                                            "value": {
+                                              "kind": "integer",
+                                              "value": 0
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "valueType": "real",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "binary",
+                                        "op": "mul",
+                                        "left": {
+                                          "valueType": "real",
+                                          "nullable": true,
+                                          "node": {
+                                            "kind": "source",
+                                            "column": "amount"
+                                          }
+                                        },
+                                        "right": {
+                                          "valueType": "integer",
+                                          "nullable": false,
+                                          "node": {
+                                            "kind": "call",
+                                            "function": {
+                                              "name": "ifNull"
+                                            },
+                                            "args": [
+                                              {
+                                                "valueType": "integer",
+                                                "nullable": true,
+                                                "node": {
+                                                  "kind": "source",
+                                                  "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0___rfm_fixed_cfd62f380bd84fce34dbf8bd60f05c54d9d856e27f2fe8dcb351bcb9a10b20ab"
+                                                }
+                                              },
+                                              {
+                                                "valueType": "integer",
+                                                "nullable": false,
+                                                "node": {
+                                                  "kind": "literal",
+                                                  "value": {
+                                                    "kind": "integer",
+                                                    "value": 1
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": false,
+                              "node": {
+                                "kind": "call",
+                                "function": {
+                                  "name": "ifNull"
+                                },
+                                "args": [
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+                                    }
+                                  },
+                                  {
+                                    "valueType": "integer",
+                                    "nullable": false,
+                                    "node": {
+                                      "kind": "literal",
+                                      "value": {
+                                        "kind": "integer",
+                                        "value": 0
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "lookups": [
+            {
+              "table": "members_2c3d",
+              "name": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0",
+              "keys": [
+                {
+                  "column": {
+                    "valueType": "integer",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "plan_key"
+                    }
+                  },
+                  "key": "members_plan_key"
+                }
+              ],
+              "columns": [],
+              "grouped": {
+                "table": "events_4e5f",
+                "keys": [
+                  {
+                    "bridge": "members_event_key",
+                    "value": {
+                      "valueType": "integer",
+                      "nullable": true,
+                      "node": {
+                        "kind": "source",
+                        "column": "event_key"
+                      }
+                    }
+                  }
+                ],
+                "values": {
+                  "__rfm_fixed_cfd62f380bd84fce34dbf8bd60f05c54d9d856e27f2fe8dcb351bcb9a10b20ab": {
+                    "valueType": "integer",
+                    "nullable": true,
+                    "node": {
+                      "kind": "window",
+                      "function": "max",
+                      "arg": {
+                        "valueType": "integer",
+                        "nullable": true,
+                        "node": {
+                          "kind": "source",
+                          "column": "score"
+                        }
+                      },
+                      "partitionBy": [
+                        {
+                          "valueType": "integer",
+                          "nullable": true,
+                          "node": {
+                            "kind": "source",
+                            "column": "event_key"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                "count": "__rfm_join_040f99edfb084e1948a75390c1fee7fd8f9585df8cd1e34fa3743229546160b0_count"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:Weighted Value",
+      "name": "Weighted Value",
+      "datasource": "federated.join-grain",
+      "query": {
+        "table": "Plans",
+        "groupBy": [
+          {
+            "table": "Plans",
+            "column": "Plan Key"
+          }
+        ],
+        "filters": [
+          {
+            "filter": "jfilter:Weighted Value/joined",
+            "stage": "dimensionFilter",
+            "column": {
+              "table": "Plans",
+              "column": "Joined rows"
+            },
+            "predicate": {
+              "kind": "in",
+              "values": [
+                {
+                  "kind": "boolean",
+                  "value": true
+                }
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Join Value)",
+            "instance": "inst:Weighted Value/federated.join-grain/sum:Join Value:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Plans",
+                      "column": "Weighted value"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Plan Key",
+            "instance": "inst:Weighted Value/federated.join-grain/none:Plan Key:ok",
+            "oracleField": "[federated.join-grain].[none:Plan Key:ok]",
+            "valueType": "integer",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Plans",
+                "column": "Plan Key"
+              }
+            }
+          },
+          {
+            "name": "SUM(Join Value)",
+            "instance": "inst:Weighted Value/federated.join-grain/sum:Join Value:qk",
+            "oracleField": "[federated.join-grain].[sum:Join Value:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Join Value)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Plans'[SUM(Join Value)] =\n        SUM('Plans'[Weighted value])\n    VAR __filter1 =\n        TREATAS({TRUE()}, 'Plans'[Joined rows])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            'Plans'[Plan Key],\n            __filter1,\n            \"@rows\", COUNTROWS('Plans'),\n            \"@m1\", [SUM(Join Value)]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Plan Key\", 'Plans'[Plan Key],\n        \"SUM(Join Value)\", [@m1]\n    )\nORDER BY [Plan Key]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Plan Key",
+                "instance": "inst:Weighted Value/federated.join-grain/none:Plan Key:ok",
+                "oracleField": "[federated.join-grain].[none:Plan Key:ok]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Plans",
+                    "column": "Plan Key"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Join Value)",
+                "instance": "inst:Weighted Value/federated.join-grain/sum:Join Value:qk",
+                "oracleField": "[federated.join-grain].[sum:Join Value:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Join Value)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

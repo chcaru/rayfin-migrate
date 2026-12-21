@@ -139,6 +139,10 @@ pub struct TableResult {
     /// The Delta table name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delta_table: Option<String>,
+    /// The table's path under `Tables/` when it is not `delta_table`: a bound table in a
+    /// lakehouse with schemas ([`crate::notebook::BindTable::path`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     /// Every column of the extract table, copied or not.
     #[serde(default)]
     pub columns: Vec<ColumnInfo>,
@@ -723,6 +727,7 @@ mod tests {
             table: "Extract".to_owned(),
             status: "succeeded".to_owned(),
             delta_table: Some("lod_extract".to_owned()),
+            path: None,
             columns: vec![ColumnInfo {
                 name: "Sales".to_owned(),
                 hyper_type: "DOUBLE".to_owned(),

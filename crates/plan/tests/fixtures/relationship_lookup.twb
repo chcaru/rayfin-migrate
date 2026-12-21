@@ -1,0 +1,127 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<!-- Synthetic workbook: an aggregate of a sales calculation that reads a related product. -->
+<workbook original-version='18.1' source-build='0.0.0 (synthetic)' source-platform='win' version='18.1'>
+  <datasources>
+    <datasource caption='Lookup' inline='true' name='federated.lookup' version='18.1'>
+      <connection class='federated'>
+        <relation type='collection'>
+          <relation connection='db.one' name='Sales' table='[dbo].[Sales]' type='table' />
+          <relation connection='db.one' name='Products' table='[dbo].[Products]' type='table' />
+        </relation>
+      </connection>
+      <column datatype='integer' name='[Product ID]' role='dimension' type='ordinal' />
+      <column aggregation='Sum' datatype='integer' name='[Units]' role='measure' type='quantitative' />
+      <column datatype='integer' name='[Product ID (Catalogue)]' role='dimension' type='ordinal' />
+      <column datatype='real' name='[Unit Cost]' role='measure' type='quantitative' />
+      <column datatype='string' name='[Label]' role='dimension' type='nominal' />
+      <column caption='SUM(Units)' datatype='real' name='[Calc_Cost]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='IF [Units] &gt; 0 THEN [Units] * [Unit Cost] ELSE 0 END' />
+      </column>
+      <extract count='-1' enabled='true' units='records'>
+        <connection class='hyper' dbname='Data/Extracts/lookup.hyper' schema='Extract' tablename='Extract'>
+          <relation type='collection'>
+            <relation name='Sales_0A1B' table='[Extract].[Sales_0A1B]' type='table' />
+            <relation name='Supply_2C3D' table='[Extract].[Supply_2C3D]' type='table' />
+          </relation>
+          <metadata-records>
+            <metadata-record class='column'>
+              <remote-name>Product ID</remote-name>
+              <local-name>[Product ID]</local-name>
+              <parent-name>[Sales_0A1B]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Units</remote-name>
+              <local-name>[Units]</local-name>
+              <parent-name>[Sales_0A1B]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Product ID</remote-name>
+              <local-name>[Product ID (Catalogue)]</local-name>
+              <parent-name>[Supply_2C3D]</parent-name>
+              <local-type>integer</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Unit Cost</remote-name>
+              <local-name>[Unit Cost]</local-name>
+              <parent-name>[Supply_2C3D]</parent-name>
+              <local-type>real</local-type>
+            </metadata-record>
+            <metadata-record class='column'>
+              <remote-name>Label</remote-name>
+              <local-name>[Label]</local-name>
+              <parent-name>[Supply_2C3D]</parent-name>
+              <local-type>string</local-type>
+            </metadata-record>
+          </metadata-records>
+        </connection>
+      </extract>
+      <object-graph>
+        <objects>
+          <object caption='Sales' id='Sales_0A1B'>
+            <properties context=''>
+              <relation connection='db.one' name='Sales' table='[dbo].[Sales]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Sales_0A1B' table='[Extract].[Sales_0A1B]' type='table' />
+            </properties>
+          </object>
+          <object caption='Products' id='Supply_2C3D'>
+            <properties context=''>
+              <relation connection='db.one' name='Products' table='[dbo].[Products]' type='table' />
+            </properties>
+            <properties context='extract'>
+              <relation name='Supply_2C3D' table='[Extract].[Supply_2C3D]' type='table' />
+            </properties>
+          </object>
+        </objects>
+        <relationships>
+          <relationship>
+            <expression op='='>
+              <expression op='[Product ID]' />
+              <expression op='[Product ID (Catalogue)]' />
+            </expression>
+            <first-end-point object-id='Sales_0A1B' />
+            <second-end-point object-id='Supply_2C3D' />
+          </relationship>
+        </relationships>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='A Lookup'>
+      <table>
+        <view>
+          <datasources><datasource caption='Lookup' name='federated.lookup' /></datasources>
+          <datasource-dependencies datasource='federated.lookup'>
+            <column-instance column='[Calc_Cost]' derivation='Avg' name='[avg:Calc_Cost:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><view><breakdown value='auto' /></view><mark class='Bar' /></pane></panes>
+        <rows />
+        <cols>[federated.lookup].[avg:Calc_Cost:qk]</cols>
+      </table>
+    </worksheet>
+    <worksheet name='Z Native'>
+      <table>
+        <view>
+          <datasources><datasource caption='Lookup' name='federated.lookup' /></datasources>
+          <datasource-dependencies datasource='federated.lookup'>
+            <column-instance column='[Label]' derivation='None' name='[none:Label:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Units]' derivation='Sum' name='[sum:Units:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <panes><pane><view><breakdown value='auto' /></view><mark class='Bar' /></pane></panes>
+        <rows>[federated.lookup].[none:Label:nk]</rows>
+        <cols>[federated.lookup].[sum:Units:qk]</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+  <windows>
+    <window class='worksheet' name='A Lookup' />
+    <window class='worksheet' name='Z Native' />
+  </windows>
+</workbook>

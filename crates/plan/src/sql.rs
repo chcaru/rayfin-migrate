@@ -4,6 +4,8 @@
 //! planner has already refused any expression with a key that has no Spark form, so an
 //! unmapped node here is reported as an error rather than emitted.
 
+mod grouped_lookup;
+
 use std::fmt::Write as _;
 
 use rfm_ir::plan::{
@@ -22,7 +24,7 @@ pub struct DeriveTable {
     pub table: String,
     /// The staged Delta table read.
     pub source_table: String,
-    /// Other staged Delta tables read (by semi joins), sorted.
+    /// Other staged Delta tables read (for relationships, lookups or seeds), sorted.
     pub reads: Vec<String>,
     /// The Delta table written.
     pub delta_table: String,
@@ -31,6 +33,9 @@ pub struct DeriveTable {
     /// When the statement keeps only some rows (row filters, semi joins), a statement counting
     /// the rows it keeps, so the derive step can check that it wrote exactly those.
     pub kept_sql: Option<String>,
+    /// Counts the joined rows before any filters or windows. A lookup must keep the staged
+    /// source's row count.
+    pub lookup_rows_sql: Option<String>,
     /// When the table has date or date-time columns, a statement counting, per column (named by
     /// its Delta name), the values outside [`MODEL_DATES`] that the statement writes as null.
     pub unheld_sql: Option<String>,
@@ -158,18 +163,19 @@ pub fn derive_sql_with(
         } else {
             format!("\nWHERE {}", conditions.join("\n    AND "))
         };
+        let lookup = lookup_source(table, per_row)?;
+        let source = lookup.as_ref().map_or_else(
+            || format!("FROM {}", ident(&table.source_table)),
+            |lookup| lookup.source.clone(),
+        );
         let from = if nested.values.is_empty() {
-            format!("FROM {}{filter}", ident(&table.source_table))
+            format!("{source}{filter}")
         } else {
-            nested_layer(table, &nested, &filter)?
+            nested_layer(&source, &nested, &filter)?
         };
         sql.push_str(&from);
-        let kept_sql = (!conditions.is_empty()).then(|| {
-            format!(
-                "SELECT COUNT(*) AS `rows`\nFROM {}{filter}",
-                ident(&table.source_table)
-            )
-        });
+        let kept_sql = (!conditions.is_empty())
+            .then(|| format!("SELECT COUNT(*) AS `rows`\n{source}{filter}"));
         let unheld_sql = (!dates.is_empty()).then(|| unheld(&dates, &from));
         let geocode_sql = geocoded(table, &nested, &from)?;
         out.push(DeriveTable {
@@ -178,8 +184,17 @@ pub fn derive_sql_with(
             reads: {
                 let mut reads: Vec<String> =
                     table.semi_joins.iter().map(|j| j.table.clone()).collect();
+                for lookup in &table.lookups {
+                    reads.push(lookup.table.clone());
+                    if let Some(grouped) = &lookup.grouped {
+                        reads.push(grouped.table.clone());
+                    }
+                }
                 reads.extend(table.columns.iter().filter_map(|c| match &c.definition {
-                    ColumnDefinition::Key { table: other, .. } if *other != table.source_table => {
+                    ColumnDefinition::Key { table: other, .. }
+                    | ColumnDefinition::ComputedKey { table: other, .. }
+                        if *other != table.source_table =>
+                    {
                         Some(other.clone())
                     }
                     ColumnDefinition::Geocode { table: other, .. } => Some(other.clone()),
@@ -192,11 +207,102 @@ pub fn derive_sql_with(
             delta_table: table.delta_table.clone(),
             sql,
             kept_sql,
+            lookup_rows_sql: lookup.map(|l| l.count),
             unheld_sql,
             geocode_sql,
         });
     }
     Ok(out)
+}
+
+struct LookupSource {
+    source: String,
+    count: String,
+}
+
+/// Exposes just the lookup values and a match flag under reserved names, so the main SELECT,
+/// its filters and its windows still read the staged row without ambiguous column names.
+fn lookup_source(table: &ModelTable, per_row: bool) -> Result<Option<LookupSource>, SqlError> {
+    if table.lookups.is_empty() {
+        return Ok(None);
+    }
+    let mut projected = String::from("m.*");
+    let mut joined = format!("FROM {} AS m", ident(&table.source_table));
+    for lookup in &table.lookups {
+        if lookup.keys.is_empty() {
+            return Err(SqlError::Misplaced {
+                column: lookup.name.clone(),
+                node: "a lookup with no key",
+            });
+        }
+        let alias = ident(&lookup.name);
+        let order = lookup
+            .keys
+            .iter()
+            .map(|pair| ident(&pair.key))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut select = Vec::new();
+        let mut pairs = Vec::new();
+        for (i, pair) in lookup.keys.iter().enumerate() {
+            let key = ident(&pair.key);
+            let name = ident(&format!("{}_key_{i}", lookup.name));
+            let value = if lookup.shift_keys {
+                let first = if lookup.keys.len() == 1 {
+                    format!("MIN({key}) OVER ()")
+                } else {
+                    format!("FIRST_VALUE({key}) OVER (ORDER BY {order})")
+                };
+                format!("COALESCE(LEAD({key}) OVER (ORDER BY {order}), {first})")
+            } else {
+                key
+            };
+            select.push(format!("{value} AS {name}"));
+            pairs.push(format!("{} = {alias}.{name}", row_sql(&pair.column)?));
+        }
+        for column in &lookup.columns {
+            let name = ident(&lookup.value_name(column));
+            select.push(format!("{} AS {name}", ident(column)));
+            let _ = write!(projected, ",\n        {alias}.{name}");
+        }
+        let nested = nested_values(lookup.fixed.values(), per_row);
+        for (column, expr) in &lookup.fixed {
+            let name = ident(&lookup.fixed_name(column));
+            let value = Emitter {
+                column,
+                nested: &nested,
+                in_window: false,
+            }
+            .expr(expr)?;
+            select.push(format!("{value} AS {name}"));
+            let _ = write!(projected, ",\n        {alias}.{name}");
+        }
+        let first = ident(&format!("{}_key_0", lookup.name));
+        let matched = ident(&lookup.match_name());
+        let _ = write!(
+            projected,
+            ",\n        ({alias}.{first} IS NOT NULL) AS {matched}"
+        );
+        let source = grouped_lookup::grouped_source(lookup, &mut select, &mut projected, per_row)?;
+        let source = if nested.values.is_empty() {
+            source
+        } else {
+            nested_layer(&source, &nested, "")?
+        };
+        let _ = write!(
+            joined,
+            "\nLEFT JOIN (SELECT {} {source}) AS {alias} ON {}",
+            select.join(", "),
+            pairs.join(" AND ")
+        );
+    }
+    Ok(Some(LookupSource {
+        source: format!(
+            "FROM (\n    SELECT {projected}\n    {}\n) AS `__rfm_lookups`",
+            joined.replace('\n', "\n    ")
+        ),
+        count: format!("SELECT COUNT(*) AS `rows`\n{joined}"),
+    }))
 }
 
 /// The statement counting the members of each geocoded column of `table` ([`DeriveTable::
@@ -447,11 +553,22 @@ impl NestedWindows {
 
 /// The nested windows of a table's derived columns, in column order.
 fn nested_windows(table: &ModelTable, per_row: bool) -> NestedWindows {
+    let values = table
+        .columns
+        .iter()
+        .filter_map(|column| match &column.definition {
+            ColumnDefinition::Derived { expr } => Some(expr),
+            _ => None,
+        });
+    nested_values(values, per_row)
+}
+
+fn nested_values<'a>(
+    values: impl IntoIterator<Item = &'a TypedExpr>,
+    per_row: bool,
+) -> NestedWindows {
     let mut out: Vec<Nested> = Vec::new();
-    for column in &table.columns {
-        let ColumnDefinition::Derived { expr } = &column.definition else {
-            continue;
-        };
+    for expr in values {
         let mut add = |inner: &TypedExpr, combined: Option<Vec<TypedExpr>>| {
             if !out
                 .iter()
@@ -517,10 +634,10 @@ pub(crate) enum NestingRefusal {
     ThreeLevels,
     NoDimension,
     Parameter,
+    Lookup,
 }
 
-/// The largest FIXED partition of an eligible L6/L6w argument. A later rule must exclude
-/// windows reading relationship lookup aliases until their grain is established.
+/// The largest FIXED partition of an eligible L6/L6w argument.
 pub(crate) fn per_combination(
     function: AggregateFunction,
     arg: &TypedExpr,
@@ -581,7 +698,23 @@ fn combination_partition(
             largest = partition;
         }
     }
+    if value.windows.iter().any(|(arg, _)| reads_lookup_alias(arg)) {
+        return if row_count_sensitive(function) {
+            Err(NestingRefusal::Lookup)
+        } else {
+            Ok(None)
+        };
+    }
     Ok(Some(largest.to_vec()))
+}
+
+fn reads_lookup_alias(expr: &TypedExpr) -> bool {
+    let mut found = false;
+    crate::functions::visit(expr, &mut |e| {
+        found |= matches!(&e.node, ExprNode::Source { column }
+            if column.starts_with(crate::names::LOOKUP_ALIAS_PREFIX));
+    });
+    found
 }
 
 #[derive(Default)]
@@ -625,11 +758,7 @@ impl<'a> FixedValue<'a> {
 
 /// `FROM` the layer computing the nested windows' inner values and ranks over the staged
 /// rows that `filter` keeps.
-fn nested_layer(
-    table: &ModelTable,
-    nested: &NestedWindows,
-    filter: &str,
-) -> Result<String, SqlError> {
+fn nested_layer(source: &str, nested: &NestedWindows, filter: &str) -> Result<String, SqlError> {
     let mut sql = String::from("FROM (\n    SELECT\n        *");
     for n in &nested.values {
         let e = Emitter {
@@ -658,8 +787,8 @@ fn nested_layer(
     }
     let _ = write!(
         sql,
-        "\n    FROM {}{}\n) AS `__rfm_layer`",
-        ident(&table.source_table),
+        "\n    {}{}\n) AS `__rfm_layer`",
+        source.replace('\n', "\n    "),
         filter.replace('\n', "\n    ")
     );
     Ok(sql)
@@ -689,6 +818,40 @@ fn column_value(column: &ModelColumn, nested: &NestedWindows) -> Result<String, 
             table = ident(table),
             column = ident(column),
         ),
+        // Each value is compared with its part of a numbered combination; the parts are the
+        // outer row's, so the subquery's own columns are aliased away from every staged name.
+        ColumnDefinition::ComputedKey { parts, table, keys } => {
+            if parts.is_empty() || parts.len() != keys.len() {
+                return Err(SqlError::Misplaced {
+                    column: column.name.clone(),
+                    node: "a computed key whose parts and keys do not pair",
+                });
+            }
+            let e = Emitter {
+                column: &column.name,
+                nested,
+                in_window: false,
+            };
+            let keys: Vec<String> = keys.iter().map(|k| ident(k)).collect();
+            let mut values = Vec::new();
+            let mut matches = Vec::new();
+            for (i, (part, key)) in parts.iter().zip(&keys).enumerate() {
+                let alias = ident(&format!("__rfm_v{}", i + 1));
+                values.push(format!("{key} AS {alias}"));
+                matches.push(format!("k.{alias} = {}", e.expr(part)?));
+            }
+            let not_null: Vec<String> = keys.iter().map(|k| format!("{k} IS NOT NULL")).collect();
+            format!(
+                "(SELECT MAX(k.`__rfm_n`) FROM (SELECT {}, dense_rank() OVER (ORDER BY {}) AS \
+                 `__rfm_n` FROM {} WHERE {} GROUP BY {}) AS k WHERE {})",
+                values.join(", "),
+                keys.join(", "),
+                ident(table),
+                not_null.join(" AND "),
+                keys.join(", "),
+                matches.join(" AND "),
+            )
+        }
         // Values grouped and compared under the collation, so values it counts as one share a
         // rank (the model merges case variants into one member). A member with an alias is
         // ranked by its alias text, matched under the same collation.
@@ -930,6 +1093,21 @@ pub const fn spark_type(t: ScalarType) -> &'static str {
     }
 }
 
+/// A row-level value as a Spark SQL expression over its table's staged columns, as the derive
+/// step computes it (the part of a [`ColumnDefinition::ComputedKey`], for one).
+///
+/// # Errors
+///
+/// When the value is not a row-level value of staged columns and literals.
+pub fn row_sql(value: &TypedExpr) -> Result<String, SqlError> {
+    Emitter {
+        column: "a row-level value",
+        nested: &NestedWindows::EMPTY,
+        in_window: false,
+    }
+    .expr(value)
+}
+
 struct Emitter<'a> {
     column: &'a str,
     nested: &'a NestedWindows,
@@ -1048,6 +1226,13 @@ impl Emitter<'_> {
                         ident(&n.value)
                     )
                 } else {
+                    if row_count_sensitive(*function)
+                        && nesting_refusal(*function, arg) == Some(NestingRefusal::Lookup)
+                    {
+                        return Err(
+                            self.misplaced("a row-count-sensitive nested window reading a lookup")
+                        );
+                    }
                     Emitter {
                         column: self.column,
                         nested: self.nested,
@@ -1313,6 +1498,25 @@ impl Emitter<'_> {
                     crate::dax::WHOLE_STR_REFUSAL
                 )
             }
+            // A real of at most `places` decimal places (`STR (real of few places)`): its
+            // decimal at that scale, which is its shortest, less the trailing zeros and a bare
+            // point (the scale is at least 1, so a point is always there to stop at); refused
+            // loudly should a value be off the scale the statistics showed.
+            (ScalarFunction::StrPlaces { places }, [x]) => {
+                let Some(bound) = 15_u8
+                    .checked_sub(places)
+                    .filter(|_| (1..=4).contains(&places))
+                else {
+                    return Err(self.misplaced("STR of a real of other than 1 to 4 places"));
+                };
+                format!(
+                    "CASE WHEN {x} IS NULL THEN NULL WHEN NOT isnan({x}) AND abs({x}) < 1e{bound} \
+                     AND try_cast(try_cast({x} AS DECIMAL(38, {places})) AS DOUBLE) = {x} THEN \
+                     regexp_replace(CAST(try_cast({x} AS DECIMAL(38, {places})) AS STRING), \
+                     '[.]?0+$', '') ELSE raise_error('{}') END",
+                    PLACES_STR_REFUSAL
+                )
+            }
             (ScalarFunction::Str, [x]) => format!("CAST({x} AS STRING)"),
             // A real rounded to `digits` places: a decimal of that scale keeps its trailing
             // zeros and has no exponent.
@@ -1476,6 +1680,12 @@ fn unicode(pattern: &str) -> String {
 }
 /// The largest argument of `EXP` with a finite double result.
 pub(crate) const EXP_LIMIT: &str = "709.782712893384";
+
+/// The error `STR` of a real of few decimal places raises for a value off the scale the staged
+/// copy's statistics showed, which only values changed since they were counted can give it
+/// (`STR (real of few places)`). It holds no quote.
+pub(crate) const PLACES_STR_REFUSAL: &str =
+    "STR of a real with more decimal places than its statistics counted";
 
 /// The month names `DATENAME` returns (English).
 pub(crate) const MONTHS: [&str; 12] = [
@@ -1732,6 +1942,7 @@ mod tests {
                 columns,
                 row_filters: Vec::new(),
                 semi_joins: Vec::new(),
+                lookups: Vec::new(),
             }],
             relationships: Vec::new(),
         };

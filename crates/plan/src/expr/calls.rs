@@ -33,7 +33,7 @@ use rfm_ir::semantic::{AggregateFunction, DatePart};
 use super::types::{
     DateSettings, aggregate_node, call_node, coerce, date_node, literal, retype, type_name, typed,
 };
-use super::{Lowered, Lowering, Mark, Mode, Scope};
+use super::{LiveEvidence, Lowered, Lowering, Mark, Mode, Scope};
 use crate::blockers as b;
 use crate::codes;
 
@@ -567,7 +567,13 @@ pub(super) const RULES: &[Rule] = &[
         name: "STR",
         arities: &[1],
         part_first: false,
-        mappings: &["STR", "STR (rounded real)"],
+        mappings: &[
+            "STR",
+            "STR (date)",
+            "STR (real of few places)",
+            "STR (rounded real)",
+            "STR (whole real)",
+        ],
         lower: to_string,
     },
     Rule {
@@ -1185,7 +1191,9 @@ fn least_greatest(
 }
 
 /// The string functions: each takes text and integers in a fixed order; some arguments must
-/// be literals.
+/// be literals. The `REGEXP_` functions assume ICU's regular expressions, as Tableau documents,
+/// and are planned only on a data source Tableau reads from a Hyper file (`REGEXP_MATCH(live)`
+/// and its siblings).
 #[allow(clippy::too_many_lines, reason = "one signature per function")]
 fn text_function(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     use ScalarType::{Boolean as B, Integer as I, String as S};
@@ -1284,6 +1292,21 @@ fn text_function(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) 
         ScalarFunction::Ascii | ScalarFunction::Char => nullable = true,
         _ => {}
     }
+    let regexp = matches!(
+        function,
+        ScalarFunction::RegexpMatch
+            | ScalarFunction::RegexpExtract
+            | ScalarFunction::RegexpExtractNth
+            | ScalarFunction::RegexpReplace
+    );
+    if regexp && !l.binding.reads_hyper_file {
+        return l.off_hyper(
+            &format!("{}(live)", site.name),
+            site.node,
+            site.name,
+            LiveEvidence::IcuDocumented,
+        );
+    }
     lowered(result, nullable, function, args)
 }
 
@@ -1291,8 +1314,12 @@ fn text_function(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) 
 const MAX_OCCURRENCE: i64 = 1000;
 
 /// `STR(x)`: integers, text, a real rounded by `ROUND` to 0 or 1 digits, which is planned as
-/// `Str(x, digits)`, and a real whole by construction (`STR (whole real)`). Tableau's formatting
-/// of other reals and of dates is not stated.
+/// `Str(x, digits)`, a real whole by construction or by the staged copy's statistics
+/// (`STR (whole real)`), a real column of at most four decimal places by its statistics
+/// (`StrPlaces`), and a date column in a workbook of the locale en_US (`STR (date)`). Tableau's
+/// text for other reals, for a constant or computed date and for a date-time is not established.
+/// A real or a date is planned only on a data source Tableau reads from a Hyper file, whose text
+/// these mappings follow; elsewhere it blocks (`STR(real, live)`, `STR(date, live)`).
 fn to_string(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     let [a] = take::<1>(args)?;
     let a = arg(a, ScalarType::String);
@@ -1303,6 +1330,12 @@ fn to_string(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> O
             lowered(ScalarType::String, nullable, ScalarFunction::Str, vec![a])
         }
         ScalarType::Real if is_round_call(&a) => match rounded_digits(&a) {
+            Some(0 | 1) if !l.binding.reads_hyper_file => l.off_hyper(
+                "STR(real, live)",
+                site.node,
+                "STR of a real",
+                LiveEvidence::HyperObserved,
+            ),
             Some(digits @ (0 | 1)) => {
                 let nullable = a.nullable;
                 let digits = typed(
@@ -1324,16 +1357,205 @@ fn to_string(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> O
         },
         ScalarType::Real => {
             let mut relied = BTreeSet::new();
-            if !whole_valued(&a, &mut relied) {
-                return mismatch(l, site, &[a]);
+            if whole_valued(&a, &mut relied) {
+                if !l.binding.reads_hyper_file {
+                    return l.off_hyper(
+                        "STR(real, live)",
+                        site.node,
+                        "STR of a real",
+                        LiveEvidence::HyperObserved,
+                    );
+                }
+                // Another value of a real parameter may be fractional, which this plan does
+                // not serve: the module serves the saved state alone and names the others.
+                l.record_opaque(relied);
+                let nullable = a.nullable;
+                return lowered(ScalarType::String, nullable, ScalarFunction::Str, vec![a]);
             }
-            // Another value of a real parameter may be fractional, which this plan does not
-            // serve: the module serves the saved state alone and names the others.
-            l.record_opaque(relied);
+            let ExprNode::Source { column } = &a.node else {
+                return l.block(
+                    b::FUNCTION.member("STR(real)"),
+                    site.node,
+                    "STR of a real that is neither a column, rounded to 0 or 1 digits, nor whole \
+                     by its form: Tableau writes the shortest decimal of the double, which \
+                     neither engine writes for every double",
+                );
+            };
+            match column_places(l, column) {
+                Places::Known(_) if !l.binding.reads_hyper_file => l.off_hyper(
+                    "STR(real, live)",
+                    site.node,
+                    "STR of a real",
+                    LiveEvidence::HyperObserved,
+                ),
+                Places::Known(0) => {
+                    let nullable = a.nullable;
+                    lowered(ScalarType::String, nullable, ScalarFunction::Str, vec![a])
+                }
+                Places::Known(places) => {
+                    let nullable = a.nullable;
+                    lowered(
+                        ScalarType::String,
+                        nullable,
+                        ScalarFunction::StrPlaces { places },
+                        vec![a],
+                    )
+                }
+                Places::Many(count) => l.block(
+                    b::FUNCTION.member("STR(real)"),
+                    site.node,
+                    format!(
+                        "STR of the real column {column}, which holds {count} values with more \
+                         than {MAX_STR_PLACES} decimal places or too many digits: Tableau writes \
+                         the shortest decimal of the double, which neither engine writes for \
+                         every double"
+                    ),
+                ),
+                Places::Unknown(Some(command)) => l.block(
+                    b::STATISTICS.member("missing"),
+                    site.node,
+                    format!(
+                        "how many decimal places the real column {column} holds, which STR \
+                         writes, is not known: the staged copy's statistics do not count them \
+                         (run `{command}`)"
+                    ),
+                ),
+                Places::NotDouble(delta_type) => l.block(
+                    b::FUNCTION.member("STR(real)"),
+                    site.node,
+                    format!(
+                        "STR of the real column {column}, staged as {delta_type}: its decimal \
+                         places are counted for doubles alone"
+                    ),
+                ),
+                Places::Unknown(None) => l.block(
+                    b::FUNCTION.member("STR(real)"),
+                    site.node,
+                    format!(
+                        "STR of the real column {column}: without the staged copy's statistics \
+                         nothing says how many decimal places its values have"
+                    ),
+                ),
+            }
+        }
+        ScalarType::Date => {
+            match date_kind(&a) {
+                DateKind::Column => {}
+                DateKind::Constant => {
+                    return l.block(
+                        b::FUNCTION.member("STR(constant date)"),
+                        site.node,
+                        "STR of a constant date (TODAY() or a literal): Tableau computes it \
+                         before the query and writes it in a format that is not its extract \
+                         engine's (\"12/16/2026\" in one capture) and whose rule is not \
+                         established",
+                    );
+                }
+                DateKind::Computed => {
+                    return l.block(
+                        b::FUNCTION.member("STR(computed date)"),
+                        site.node,
+                        "STR of a date Tableau computes: Tableau may type it a date-time, \
+                         whose text is not observed",
+                    );
+                }
+            }
+            if !l.binding.reads_hyper_file {
+                return l.off_hyper(
+                    "STR(date, live)",
+                    site.node,
+                    "STR of a date",
+                    LiveEvidence::HyperObserved,
+                );
+            }
+            if crate::dateparse::locale(l.model.locale.as_deref()) != Some(DateLocale::EnUs) {
+                return l.block(
+                    b::FUNCTION.member("STR(date, locale)"),
+                    site.node,
+                    format!(
+                        "STR writes a date in this workbook's locale ({}), whose text was not \
+                         observed",
+                        l.model.locale.as_deref().unwrap_or_default()
+                    ),
+                );
+            }
             let nullable = a.nullable;
             lowered(ScalarType::String, nullable, ScalarFunction::Str, vec![a])
         }
+        ScalarType::DateTime => l.block(
+            b::FUNCTION.member("STR(datetime)"),
+            site.node,
+            "STR of a date-time: Tableau's text for one is not observed",
+        ),
         _ => mismatch(l, site, &[a]),
+    }
+}
+
+/// The most decimal places the statistics count for a real column (`offScaleCounts`).
+pub(crate) const MAX_STR_PLACES: u8 = 4;
+
+/// What the staged copy's statistics say of a real column's decimal places.
+enum Places {
+    /// Every value has at most this many places, and at most 15 minus them digits before
+    /// the point.
+    Known(u8),
+    /// This many values have more than [`MAX_STR_PLACES`] places or too many digits.
+    Many(u64),
+    /// Not counted; the command that counts them, on a live run.
+    Unknown(Option<String>),
+    /// Staged as this type, not a double: the statistics count doubles alone, and a 32-bit
+    /// float or a decimal has its own text in Spark.
+    NotDouble(String),
+}
+
+/// The fewest decimal places that hold every value of the staged column `column` (its delta
+/// name), by each staged copy of it the binding names.
+fn column_places(l: &Lowering<'_>, column: &str) -> Places {
+    let mut fields = l
+        .binding
+        .fields
+        .values()
+        .filter(|f| f.delta_name == column)
+        .peekable();
+    if fields.peek().is_none() {
+        return Places::Unknown(None);
+    }
+    let mut most = 0;
+    for f in fields {
+        if !f.delta_type.trim().eq_ignore_ascii_case("double") {
+            return Places::NotDouble(f.delta_type.clone());
+        }
+        let Some(counts) = &f.off_scale_counts else {
+            return Places::Unknown(l.binding.statistics_command.clone());
+        };
+        match counts.iter().position(|c| *c == 0) {
+            Some(places) => most = most.max(places),
+            None => return Places::Many(counts.last().copied().unwrap_or_default()),
+        }
+    }
+    Places::Known(u8::try_from(most).unwrap_or(u8::MAX))
+}
+
+/// What a date `STR` writes is: its text is observed only for a date column, which Tableau's
+/// extract engine writes as yyyy-MM-dd.
+enum DateKind {
+    /// A staged date column.
+    Column,
+    /// `TODAY()` or a date literal, which Tableau computes before the query and formats
+    /// itself.
+    Constant,
+    /// Any other date, which Tableau may type a date-time.
+    Computed,
+}
+
+fn date_kind(e: &TypedExpr) -> DateKind {
+    match &e.node {
+        ExprNode::Source { .. } => DateKind::Column,
+        ExprNode::Literal { .. } => DateKind::Constant,
+        ExprNode::Parameter { parameter, .. } if parameter == &super::params::clock_id("TODAY") => {
+            DateKind::Constant
+        }
+        _ => DateKind::Computed,
     }
 }
 
@@ -1343,7 +1565,7 @@ fn to_string(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> O
 /// value in this state it relies on, since another state may give it a fractional value.
 fn whole_valued(e: &TypedExpr, relied: &mut BTreeSet<NodeId>) -> bool {
     let whole = |value: &Literal| match value {
-        Literal::Integer { .. } => true,
+        Literal::Integer { .. } | Literal::Null => true,
         Literal::Real { value } => value
             .parse::<f64>()
             .is_ok_and(|v| v.is_finite() && v.fract() == 0.0),
@@ -1366,6 +1588,17 @@ fn whole_valued(e: &TypedExpr, relied: &mut BTreeSet<NodeId>) -> bool {
                 op: rfm_ir::plan::UnaryOperator::Neg,
                 operand,
             } => whole_valued(operand, relied),
+            // Every result whole or null: a condition only chooses among them.
+            ExprNode::If {
+                branches,
+                otherwise,
+            } => {
+                let mut whole = branches.iter().all(|b| whole_valued(&b.then, relied));
+                if let Some(otherwise) = otherwise {
+                    whole = whole && whole_valued(otherwise, relied);
+                }
+                whole
+            }
             ExprNode::Call {
                 function: ScalarFunction::ToReal,
                 args,
@@ -1403,7 +1636,8 @@ pub(super) fn rounded_digits(e: &TypedExpr) -> Option<i64> {
 
 /// `DATEPARSE(pattern, s)`: a literal pattern read as Hyper reads it ([`crate::dateparse`]);
 /// every other pattern blocks by the name of what it holds, and a pattern with names or `am`
-/// and `pm` by `locale` when the workbook's locale is not one whose names were measured.
+/// and `pm` by `locale` when the workbook's locale is not one whose names were measured. It is
+/// planned only on a data source Tableau reads from a Hyper file (`DATEPARSE(live)`).
 fn date_parse(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     let args: Vec<TypedExpr> = args
         .into_iter()
@@ -1441,6 +1675,14 @@ fn date_parse(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> 
     } else {
         DateLocale::EnUs
     };
+    if !l.binding.reads_hyper_file {
+        return l.off_hyper(
+            "DATEPARSE(live)",
+            site.node,
+            "DATEPARSE",
+            LiveEvidence::HyperObserved,
+        );
+    }
     lowered(
         ScalarType::DateTime,
         true,
@@ -1501,7 +1743,8 @@ fn from_boolean(b: TypedExpr, t: ScalarType, one: Literal, zero: Literal) -> Low
     ))
 }
 
-/// `INT(x)`: a real truncated toward zero, a boolean as 1 or 0.
+/// `INT(x)`: a real truncated toward zero, a boolean as 1 or 0, and text read as a numeral as
+/// Hyper reads it, only on a data source Tableau reads from a Hyper file (`INT(text, live)`).
 fn to_integer(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     let [a] = take::<1>(args)?;
     let a = arg(a, ScalarType::Integer);
@@ -1522,6 +1765,12 @@ fn to_integer(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> 
             Literal::Integer { value: 1 },
             Literal::Integer { value: 0 },
         )),
+        ScalarType::String if !l.binding.reads_hyper_file => l.off_hyper(
+            "INT(text, live)",
+            site.node,
+            "INT of text",
+            LiveEvidence::HyperObserved,
+        ),
         // Text that is not a numeral is null, so the result can be null whatever `a` is.
         ScalarType::String => lowered(
             ScalarType::Integer,
@@ -1533,7 +1782,9 @@ fn to_integer(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> 
     }
 }
 
-/// `FLOAT(x)`: an integer as a real, a boolean as 1.0 or 0.0, text read as a numeral.
+/// `FLOAT(x)`: an integer as a real, a boolean as 1.0 or 0.0, and text read as a numeral as
+/// `INT` of text reads it, only on a data source Tableau reads from a Hyper file
+/// (`FLOAT(text, live)`).
 fn to_real(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     let [a] = take::<1>(args)?;
     let a = arg(a, ScalarType::Real);
@@ -1553,6 +1804,12 @@ fn to_real(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Opt
                 value: "0".to_owned(),
             },
         )),
+        ScalarType::String if !l.binding.reads_hyper_file => l.off_hyper(
+            "FLOAT(text, live)",
+            site.node,
+            "FLOAT of text",
+            LiveEvidence::HyperAssumed,
+        ),
         // Text that is not a numeral is null, so the result can be null whatever `a` is.
         ScalarType::String => lowered(ScalarType::Real, true, ScalarFunction::ToReal, vec![a]),
         _ => mismatch(l, site, &[a]),
@@ -1934,7 +2191,8 @@ fn day_of_year(l: &mut Lowering<'_>, site: &CallSite<'_>, a: Lowered) -> Option<
 /// `DATENAME(part, d[, start of week])`: the month and weekday names (English), and the year,
 /// day and week numbers as text. The week counts from Sunday only: whether `DATENAME('week')`
 /// follows another start of week (as `DATEPART('week')` does) or counts from Sunday (as
-/// `WEEK()` does) is not observed, so another start blocks.
+/// `WEEK()` does) is not observed, so another start blocks. A name is planned only on a data
+/// source Tableau reads from a Hyper file (`DATENAME(live)`).
 fn date_name(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> Option<Lowered> {
     let (part, text) = part_name(l, site)?;
     let settings = call_settings(l, site, 2, &[1])?;
@@ -1943,6 +2201,14 @@ fn date_name(l: &mut Lowering<'_>, site: &CallSite<'_>, args: Vec<Lowered>) -> O
         let a = arg(a, ScalarType::Date);
         if !a.value_type.is_temporal() {
             return mismatch(l, site, &[a]);
+        }
+        if !l.binding.reads_hyper_file {
+            return l.off_hyper(
+                "DATENAME(live)",
+                site.node,
+                "DATENAME of a month or weekday",
+                LiveEvidence::HyperAssumed,
+            );
         }
         let nullable = a.nullable;
         lowered(ScalarType::String, nullable, function, vec![a])

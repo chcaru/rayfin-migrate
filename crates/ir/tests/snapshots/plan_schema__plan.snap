@@ -479,6 +479,40 @@ expression: "json_schema::<DataPlan>()"
           "type": "object"
         },
         {
+          "description": "An integer key standing for a relationship's key of several parts, or of a calculation\n(rule R2.11 of `docs/spikes/data-model.md`): the position of the row's values of\n`parts` among the distinct combinations of the non-null values of `keys` in the staged\ntable `table`, ordered by `keys` in turn, ascending, from 1; null when a part's value\nis null or the combination is not among them. Both ends of a relationship number the\nsame staged combinations, so rows whose parts are equal, part by part, get equal\nnumbers.",
+          "properties": {
+            "keys": {
+              "description": "The staged columns of `table` numbered, one per part, in the same order.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "computedKey",
+              "type": "string"
+            },
+            "parts": {
+              "description": "The values compared, one per part of the relationship's condition, over the model\ntable's own staged columns ([`ExprNode::Source`]).",
+              "items": {
+                "$ref": "#/$defs/TypedExpr"
+              },
+              "type": "array"
+            },
+            "table": {
+              "description": "The staged Delta table whose combinations are numbered (the one side's).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "parts",
+            "table",
+            "keys"
+          ],
+          "type": "object"
+        },
+        {
           "description": "The position of a text value in the order Tableau gives it: the dense rank of the row's\n`column` among the distinct non-null values of that column in the staged table `table`,\nordered by `collation`, from 1. Values equal under the collation are one value and share\na rank; a null value has a null rank. Ordering by the rank orders the text as Tableau\ndoes where the model's own text order differs (`docs/spikes/view-shape.md`, \"The rank\ncolumn\").",
           "properties": {
             "aliases": {
@@ -1743,6 +1777,13 @@ expression: "json_schema::<DataPlan>()"
             "kind": {
               "const": "condition",
               "type": "string"
+            },
+            "tested": {
+              "description": "The root function of the selection the condition is tested on, as written:\n`level-members` when it is every member of the level; absent when the selection has\nno child or several.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -2384,6 +2425,24 @@ expression: "json_schema::<DataPlan>()"
       ],
       "type": "object"
     },
+    "FinishingEquality": {
+      "description": "One further equality of a [`FinishingJoin`]'s condition.",
+      "properties": {
+        "first": {
+          "$ref": "#/$defs/FinishingKey",
+          "description": "The first end's part."
+        },
+        "second": {
+          "$ref": "#/$defs/FinishingKey",
+          "description": "The second end's part."
+        }
+      },
+      "required": [
+        "first",
+        "second"
+      ],
+      "type": "object"
+    },
     "FinishingFilter": {
       "description": "A filter that applies to a blocked worksheet.",
       "properties": {
@@ -2450,7 +2509,14 @@ expression: "json_schema::<DataPlan>()"
       "properties": {
         "first": {
           "$ref": "#/$defs/FinishingKey",
-          "description": "The first end's key."
+          "description": "The first end's key (of the condition's first equality)."
+        },
+        "further": {
+          "description": "The condition's further equalities, in its order, when its keys have several parts:\nrows are related where every equality holds.",
+          "items": {
+            "$ref": "#/$defs/FinishingEquality"
+          },
+          "type": "array"
         },
         "inModel": {
           "description": "Whether the model holds the relationship.",
@@ -2458,7 +2524,7 @@ expression: "json_schema::<DataPlan>()"
         },
         "second": {
           "$ref": "#/$defs/FinishingKey",
-          "description": "The second end's key."
+          "description": "The second end's key (of the condition's first equality)."
         }
       },
       "required": [
@@ -2469,10 +2535,10 @@ expression: "json_schema::<DataPlan>()"
       "type": "object"
     },
     "FinishingKey": {
-      "description": "One end of a [`FinishingJoin`].",
+      "description": "One end of a [`FinishingJoin`], or one part of it.",
       "properties": {
         "caption": {
-          "description": "Its caption.",
+          "description": "Its caption, or the calculation as written in the relationship.",
           "type": "string"
         },
         "column": {
@@ -2487,12 +2553,18 @@ expression: "json_schema::<DataPlan>()"
           "description": "The model column holding it; absent when the model has none."
         },
         "field": {
-          "$ref": "#/$defs/NodeId",
-          "description": "The key's field."
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The key's field; absent when the part is a calculation of its table's fields."
         }
       },
       "required": [
-        "field",
         "caption"
       ],
       "type": "object"
@@ -2987,6 +3059,58 @@ expression: "json_schema::<DataPlan>()"
       "required": [
         "value",
         "members"
+      ],
+      "type": "object"
+    },
+    "GroupedLookup": {
+      "description": "One result per key of the opposite many side of a staged lookup.",
+      "properties": {
+        "count": {
+          "description": "The staged-row alias of the number of opposite-side rows per key.",
+          "type": "string"
+        },
+        "keys": {
+          "description": "Its raw key equalities to the lookup's one side.",
+          "items": {
+            "$ref": "#/$defs/GroupedLookupKey"
+          },
+          "type": "array"
+        },
+        "table": {
+          "description": "The opposite many side's staged Delta table.",
+          "type": "string"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TypedExpr"
+          },
+          "description": "Values computed over all staged rows of each key, before model-date holding.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "table",
+        "keys",
+        "values",
+        "count"
+      ],
+      "type": "object"
+    },
+    "GroupedLookupKey": {
+      "description": "One equality from the lookup's one side to the grouped many side.",
+      "properties": {
+        "bridge": {
+          "description": "The raw staged column of the lookup's one side.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/TypedExpr",
+          "description": "The opposite many side's key expression, over its own staged columns."
+        }
+      },
+      "required": [
+        "bridge",
+        "value"
       ],
       "type": "object"
     },
@@ -3616,6 +3740,80 @@ expression: "json_schema::<DataPlan>()"
       ],
       "type": "object"
     },
+    "Lookup": {
+      "description": "One side of a many-to-one calculation placed on the many side's model table.",
+      "properties": {
+        "columns": {
+          "description": "The one side's staged columns the calculation reads, sorted.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fixed": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TypedExpr"
+          },
+          "description": "One-side FIXED values computed over its staged rows before lookup or model-date holding.",
+          "type": "object"
+        },
+        "grouped": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GroupedLookup"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional per-key values and match count from a second many side of this lookup's table."
+        },
+        "keys": {
+          "description": "The equalities making up the join key, in order.",
+          "items": {
+            "$ref": "#/$defs/LookupKey"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The lookup's reserved SQL name in the many side's row, stable across worksheets.",
+          "type": "string"
+        },
+        "shiftKeys": {
+          "description": "The deliberate violation that cyclically shifts the one side's keys.",
+          "type": "boolean"
+        },
+        "table": {
+          "description": "The staged Delta table looked up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "name",
+        "keys",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "LookupKey": {
+      "description": "One equality of a lookup: a value from the many row and a staged column of the one side.",
+      "properties": {
+        "column": {
+          "$ref": "#/$defs/TypedExpr",
+          "description": "The many side's staged column or a row-level expression over its staged columns."
+        },
+        "key": {
+          "description": "The one side's staged key column.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "key"
+      ],
+      "type": "object"
+    },
     "ManualRank": {
       "description": "A query-local rank for an addressing dimension that uses a manual order.",
       "properties": {
@@ -3912,6 +4110,13 @@ expression: "json_schema::<DataPlan>()"
         "deltaTable": {
           "description": "The Delta table the derive step writes and the model reads.",
           "type": "string"
+        },
+        "lookups": {
+          "description": "Many-to-one lookups made before this table's row filters and windows.",
+          "items": {
+            "$ref": "#/$defs/Lookup"
+          },
+          "type": "array"
         },
         "name": {
           "description": "The table's name in the model and in DAX.",
@@ -6465,6 +6670,27 @@ expression: "json_schema::<DataPlan>()"
           "type": "object"
         },
         {
+          "description": "A real whose every value has at most `places` decimal places (1 to 4) and at most\n15 − `places` digits before the point, as text (`STR`): its shortest decimal, without\ntrailing zeros, without an exponent, `0` for zero.",
+          "properties": {
+            "name": {
+              "const": "strPlaces",
+              "type": "string"
+            },
+            "places": {
+              "description": "The decimal places the values have at most.",
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "places"
+          ],
+          "type": "object"
+        },
+        {
           "description": "The value as an integer, truncated toward zero (`INT`).",
           "properties": {
             "name": {
@@ -7789,7 +8015,7 @@ expression: "json_schema::<DataPlan>()"
       "description": "The plan of one visible worksheet.",
       "properties": {
         "blockers": {
-          "description": "Everything that blocks the worksheet, sorted by code then node. Empty exactly when the\nquery plan or [`WorksheetPlan::nothing`] is present.",
+          "description": "Everything that blocks the worksheet, sorted by code then node, then each blocker its\nhand-off adds ([`WorksheetPlan::finishing`]). Empty exactly when the query plan or\n[`WorksheetPlan::nothing`] is present.",
           "items": {
             "$ref": "#/$defs/Blocker"
           },

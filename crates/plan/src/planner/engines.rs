@@ -5,17 +5,96 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::plan::{
-    BinaryOperator, Branch, ColumnDefinition, ColumnRef, ExprNode, Literal, LodRealization,
-    LodValue, Measure, QueryPlan, ResultColumn, ResultSource, ScalarType, TableCalcPlan, TextRank,
-    TypedExpr,
+    BinaryOperator, Blocker, Branch, ColumnDefinition, ColumnRef, ExprNode, Literal,
+    LodRealization, LodValue, Measure, QueryPlan, ResultColumn, ResultSource, ScalarType,
+    TableCalcPlan, TextRank, TypedExpr,
 };
 use rfm_ir::semantic::AggregateFunction;
 
-use super::worksheet::Sheet;
+use super::design::Design;
+use super::worksheet::{Sheet, fixed_only};
 use crate::blockers as b;
 use crate::functions::{self, Engine};
 use crate::names::spark_collation;
 use crate::sql::{self, NestingRefusal};
+
+type FixedNesting = (Option<&'static str>, Option<NestingRefusal>);
+
+fn fixed_nesting_refusals(
+    design: &Design,
+    context_rows: Option<&TypedExpr>,
+) -> BTreeSet<FixedNesting> {
+    let mut refused = BTreeSet::new();
+    for column in &design.columns {
+        let ColumnDefinition::Derived { expr } = &column.definition else {
+            continue;
+        };
+        functions::visit(expr, &mut |e| {
+            let ExprNode::Window {
+                function,
+                arg,
+                partition_by,
+                percentile,
+            } = &e.node
+            else {
+                return;
+            };
+            let reason = if let Some(inner) = sql::per_combination(*function, arg) {
+                // The deliberate violation changes emission, not which arguments are allowed.
+                if !inner.is_empty() || !partition_by.is_empty() {
+                    return;
+                }
+                Some(NestingRefusal::NoDimension)
+            } else {
+                sql::nesting_refusal(*function, arg)
+            };
+            if reason.is_some() || fixed_only(*function, arg, design, context_rows).is_some() {
+                // The same unsupported third level may feed several outer aggregates.
+                let label = (reason != Some(NestingRefusal::ThreeLevels))
+                    .then(|| super::measures::aggregate_label(*function, percentile.as_deref()));
+                refused.insert((label, reason));
+            }
+        });
+    }
+    refused
+}
+
+fn fixed_nesting_blocker((function, reason): FixedNesting) -> Blocker {
+    let why = match reason {
+        Some(NestingRefusal::NotNested) => {
+            "whose FIXED values' dimensions are not nested (rule L6w)"
+        }
+        Some(NestingRefusal::ThreeLevels) => {
+            "that reads a FIXED value nested three levels deep (rule L6/L6w)"
+        }
+        Some(NestingRefusal::NoDimension) => "whose FIXED values have no dimension (rule L6w)",
+        Some(NestingRefusal::Parameter) => "that reads a parameter beside FIXED values (rule L6w)",
+        Some(NestingRefusal::Lookup) => {
+            "whose FIXED values read a value looked up through a relationship (rule L6w)"
+        }
+        None => {
+            "that reads fields only through FIXED values, in the body of another \
+             level-of-detail expression: Tableau takes such a value once per combination \
+             of their dimensions, not once per row (rule L10)"
+        }
+    };
+    let message = match function {
+        Some(function) => format!("{function} of a row value {why}"),
+        None => format!("a row value {why}"),
+    };
+    b::FIXED_GRAIN_AGGREGATE.raise().at(None, message)
+}
+
+pub(super) fn lookup_fixed_nesting_blockers(design: &Design) -> Vec<Blocker> {
+    if design.lookups.is_empty() {
+        return Vec::new();
+    }
+    fixed_nesting_refusals(design, None)
+        .into_iter()
+        .filter(|(_, reason)| *reason == Some(NestingRefusal::Lookup))
+        .map(fixed_nesting_blocker)
+        .collect()
+}
 
 impl<'a> Sheet<'a> {
     pub(super) fn check_engines(
@@ -73,74 +152,16 @@ impl<'a> Sheet<'a> {
     }
 
     fn check_fixed_nesting(&mut self) {
-        let mut refused = BTreeSet::new();
-        for column in &self.design.columns {
-            let ColumnDefinition::Derived { expr } = &column.definition else {
-                continue;
-            };
-            functions::visit(expr, &mut |e| {
-                let ExprNode::Window {
-                    function,
-                    arg,
-                    partition_by,
-                    percentile,
-                } = &e.node
-                else {
-                    return;
-                };
-                let reason = if let Some(inner) = sql::per_combination(*function, arg) {
-                    // The deliberate violation changes emission, not which arguments are allowed.
-                    if !inner.is_empty() || !partition_by.is_empty() {
-                        return;
-                    }
-                    Some(NestingRefusal::NoDimension)
-                } else {
-                    sql::nesting_refusal(*function, arg)
-                };
-                if reason.is_some()
-                    || super::worksheet::fixed_only(
-                        *function,
-                        arg,
-                        &self.design,
-                        self.context_rows.as_ref(),
-                    )
-                    .is_some()
-                {
-                    // The same unsupported third level may feed several outer aggregates.
-                    let label = (reason != Some(NestingRefusal::ThreeLevels)).then(|| {
-                        super::measures::aggregate_label(*function, percentile.as_deref())
-                    });
-                    refused.insert((label, reason));
-                }
-            });
-        }
-        for (function, reason) in refused {
-            let why = match reason {
-                Some(NestingRefusal::NotNested) => {
-                    "whose FIXED values' dimensions are not nested (rule L6w)"
-                }
-                Some(NestingRefusal::ThreeLevels) => {
-                    self.spark_nesting_refused = true;
-                    "that reads a FIXED value nested three levels deep (rule L6/L6w)"
-                }
-                Some(NestingRefusal::NoDimension) => {
-                    self.spark_nesting_refused = true;
-                    "whose FIXED values have no dimension (rule L6w)"
-                }
-                Some(NestingRefusal::Parameter) => {
-                    "that reads a parameter beside FIXED values (rule L6w)"
-                }
-                None => {
-                    "that reads fields only through FIXED values, in the body of another \
-                     level-of-detail expression: Tableau takes such a value once per combination \
-                     of their dimensions, not once per row (rule L10)"
-                }
-            };
-            let message = match function {
-                Some(function) => format!("{function} of a row value {why}"),
-                None => format!("a row value {why}"),
-            };
-            self.block(b::FIXED_GRAIN_AGGREGATE.raise(), None, message);
+        for refusal in fixed_nesting_refusals(&self.design, self.context_rows.as_ref()) {
+            self.spark_nesting_refused |= matches!(
+                refusal.1,
+                Some(
+                    NestingRefusal::ThreeLevels
+                        | NestingRefusal::NoDimension
+                        | NestingRefusal::Lookup
+                )
+            );
+            self.blockers.push(fixed_nesting_blocker(refusal));
         }
     }
 

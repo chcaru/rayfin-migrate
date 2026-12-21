@@ -1,0 +1,400 @@
+---
+source: crates/plan/tests/model.rs
+expression: plan
+---
+{
+  "workbook": "wb:workbook",
+  "designs": [
+    {
+      "datasource": "federated.lookup",
+      "tables": [
+        {
+          "name": "Products",
+          "sourceTable": "supply_2c3d",
+          "deltaTable": "supply_2c3d_model",
+          "columns": [
+            {
+              "name": "Label",
+              "deltaName": "label",
+              "valueType": "string",
+              "definition": {
+                "kind": "copy",
+                "column": "label"
+              },
+              "represents": [
+                "fld:federated.lookup/Label",
+                "inst:Z Native/federated.lookup/none:Label:nk"
+              ]
+            },
+            {
+              "name": "Products Key",
+              "deltaName": "products_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "product_id",
+                "table": "supply_2c3d",
+                "key": "product_id"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sales",
+          "sourceTable": "sales_0a1b",
+          "deltaTable": "sales_0a1b_model",
+          "columns": [
+            {
+              "name": "Units",
+              "deltaName": "units",
+              "valueType": "integer",
+              "definition": {
+                "kind": "copy",
+                "column": "units"
+              },
+              "represents": [
+                "fld:federated.lookup/Units"
+              ]
+            },
+            {
+              "name": "Products Key",
+              "deltaName": "products_key",
+              "valueType": "integer",
+              "definition": {
+                "kind": "key",
+                "column": "product_id",
+                "table": "supply_2c3d",
+                "key": "product_id"
+              }
+            },
+            {
+              "name": "SUM(Units) (2)",
+              "deltaName": "sum_units",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "source",
+                            "column": "__rfm_lookup_1_matched"
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "if",
+                            "branches": [
+                              {
+                                "when": {
+                                  "valueType": "boolean",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "binary",
+                                    "op": "gt",
+                                    "left": {
+                                      "valueType": "integer",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "units"
+                                      }
+                                    },
+                                    "right": {
+                                      "valueType": "integer",
+                                      "nullable": false,
+                                      "node": {
+                                        "kind": "literal",
+                                        "value": {
+                                          "kind": "integer",
+                                          "value": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "then": {
+                                  "valueType": "real",
+                                  "nullable": true,
+                                  "node": {
+                                    "kind": "binary",
+                                    "op": "mul",
+                                    "left": {
+                                      "valueType": "integer",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "units"
+                                      }
+                                    },
+                                    "right": {
+                                      "valueType": "real",
+                                      "nullable": true,
+                                      "node": {
+                                        "kind": "source",
+                                        "column": "__rfm_lookup_1_value_unit_cost"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ],
+                            "otherwise": {
+                              "valueType": "real",
+                              "nullable": false,
+                              "node": {
+                                "kind": "literal",
+                                "value": {
+                                  "kind": "integer",
+                                  "value": 0
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.lookup/Calc_Cost"
+              ]
+            }
+          ],
+          "lookups": [
+            {
+              "table": "supply_2c3d",
+              "name": "__rfm_lookup_1",
+              "keys": [
+                {
+                  "column": {
+                    "valueType": "integer",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "product_id"
+                    }
+                  },
+                  "key": "product_id"
+                }
+              ],
+              "columns": [
+                "unit_cost"
+              ]
+            }
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "from": {
+            "table": "Sales",
+            "column": "Products Key"
+          },
+          "to": {
+            "table": "Products",
+            "column": "Products Key"
+          }
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "worksheet": "ws:A Lookup",
+      "name": "A Lookup",
+      "datasource": "federated.lookup",
+      "query": {
+        "table": "Sales",
+        "measures": [
+          {
+            "name": "AVG(SUM(Units))",
+            "instance": "inst:A Lookup/federated.lookup/avg:Calc_Cost:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "avg",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "SUM(Units) (2)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "AVG(SUM(Units))",
+            "instance": "inst:A Lookup/federated.lookup/avg:Calc_Cost:qk",
+            "oracleField": "[federated.lookup].[avg:Calc_Cost:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "AVG(SUM(Units))"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[AVG(SUM(Units))] =\n        AVERAGE('Sales'[SUM(Units) (2)])\n    VAR __result =\n        SUMMARIZECOLUMNS(\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [AVG(SUM(Units))]\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"AVG(SUM(Units))\", [@m1]\n    )\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "AVG(SUM(Units))",
+                "instance": "inst:A Lookup/federated.lookup/avg:Calc_Cost:qk",
+                "oracleField": "[federated.lookup].[avg:Calc_Cost:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "AVG(SUM(Units))"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "worksheet": "ws:Z Native",
+      "name": "Z Native",
+      "datasource": "federated.lookup",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Products",
+            "column": "Label"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Units)",
+            "instance": "inst:Z Native/federated.lookup/sum:Units:qk",
+            "expr": {
+              "valueType": "integer",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "integer",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Units"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
+          {
+            "name": "Label",
+            "instance": "inst:Z Native/federated.lookup/none:Label:nk",
+            "oracleField": "[federated.lookup].[none:Label:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Products",
+                "column": "Label"
+              }
+            }
+          },
+          {
+            "name": "SUM(Units)",
+            "instance": "inst:Z Native/federated.lookup/sum:Units:qk",
+            "oracleField": "[federated.lookup].[sum:Units:qk]",
+            "valueType": "integer",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Units)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Units)] =\n        SUM('Sales'[Units])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Products'[Label],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Units)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Label\", 'Products'[Label],\n        \"SUM(Units)\", [@m1]\n    )\nORDER BY [Label]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Label",
+                "instance": "inst:Z Native/federated.lookup/none:Label:nk",
+                "oracleField": "[federated.lookup].[none:Label:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Products",
+                    "column": "Label"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Units)",
+                "instance": "inst:Z Native/federated.lookup/sum:Units:qk",
+                "oracleField": "[federated.lookup].[sum:Units:qk]",
+                "valueType": "integer",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Units)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

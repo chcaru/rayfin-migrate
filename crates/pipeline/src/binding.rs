@@ -18,6 +18,11 @@
 //! }
 //! ```
 //!
+//! A Delta table is `table` or `schema.table`. In a lakehouse with schemas, `table` is in the
+//! lakehouse's default schema and `schema.table` in its schema; in a lakehouse without schemas,
+//! a name with a schema is refused ([`Binding::locate`]). The run reads each table under a name
+//! of one part ([`BoundSourceTable::name`]), and writes its model tables in the default schema.
+//!
 //! The bind program describes the tables as they are (`rfm_fabric::bind`); [`resolve`] then
 //! matches the connection's metadata records to the Delta columns, checks each type against
 //! Tableau's (G0b), and gives the planner a staging result whose columns carry the source names,
@@ -26,6 +31,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use rfm_fabric::TableLayout;
 use rfm_fabric::g0::{ColumnInfo, StagingResult};
 use rfm_fabric::notebook::BindTable;
 use rfm_ir::workbook::Workbook;
@@ -71,7 +77,8 @@ pub struct BoundSourceTable {
     /// The table as the connection's relation names it (its `table` attribute: `[Orders$]`,
     /// `[dbo].[Orders]`).
     pub source: String,
-    /// The Delta table in the lakehouse that stands for it.
+    /// The Delta table in the lakehouse that stands for it: `table`, or `schema.table` in a
+    /// lakehouse with schemas (each part letters, digits and `_`).
     pub delta_table: String,
     /// Source column (`remote-name`) → Delta column, for the columns whose names differ.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -126,7 +133,7 @@ impl Binding {
             return invalid("it binds no data source".to_owned());
         }
         let mut sources = BTreeSet::new();
-        let mut delta_tables = BTreeSet::new();
+        let mut delta_tables: BTreeMap<String, &str> = BTreeMap::new();
         for source in &self.data_sources {
             if !sources.insert(source.data_source.as_str()) {
                 return invalid(format!(
@@ -148,18 +155,25 @@ impl Binding {
                 if !tables.insert(pair) {
                     return invalid(format!("source `{}` is bound twice", table.source));
                 }
-                if !is_delta_name(&table.delta_table) {
+                if delta_parts(&table.delta_table).is_none() {
                     return invalid(format!(
-                        "deltaTable `{}` is not a lakehouse table name (letters, digits and `_`, \
-                         not starting with a digit)",
+                        "deltaTable `{}` is not a lakehouse table name (`table` or \
+                         `schema.table`, each part letters, digits and `_`, not starting with a \
+                         digit)",
                         table.delta_table
                     ));
                 }
-                if !delta_tables.insert(table.delta_table.to_ascii_lowercase()) {
-                    return invalid(format!(
-                        "deltaTable `{}` stands for two sources",
-                        table.delta_table
-                    ));
+                let name = table.name().to_ascii_lowercase();
+                if let Some(first) = delta_tables.insert(name, table.delta_table.as_str()) {
+                    return invalid(if first.eq_ignore_ascii_case(&table.delta_table) {
+                        format!("deltaTable `{}` stands for two sources", table.delta_table)
+                    } else {
+                        format!(
+                            "deltaTables `{first}` and `{}` would both be read as `{}`",
+                            table.delta_table,
+                            table.name()
+                        )
+                    });
                 }
                 for (remote, delta) in &table.columns {
                     if delta.trim().is_empty() || remote.trim().is_empty() {
@@ -271,13 +285,15 @@ impl Binding {
             .collect()
     }
 
-    /// The tables the bind program describes, in file order: each read at its listed Delta
-    /// version (`versions`, by Delta table), its counts computed for the Delta columns the
+    /// The tables the bind program describes, in file order: each under the name the run reads
+    /// it as, at its path in the lakehouse (`located`, [`Binding::locate`]), read at its listed
+    /// Delta version (`versions`, by that name), its counts computed for the Delta columns the
     /// workbook's connection reads from it (each source column's mapped name, else its own).
     #[must_use]
     pub fn bind_tables(
         &self,
         workbook: &Workbook,
+        located: &[Located],
         versions: &[rfm_fabric::bind::TableVersion],
     ) -> Vec<BindTable> {
         self.data_sources
@@ -301,14 +317,21 @@ impl Binding {
                             columns.push(delta.clone());
                         }
                     }
+                    let read_as = table.name();
                     let mut bound = BindTable::new(
                         bound_asset(&source.data_source),
                         schema,
                         name,
-                        table.delta_table.clone(),
+                        read_as.clone(),
                     )
                     .counting(columns);
-                    if let Some(v) = versions.iter().find(|v| v.delta_table == table.delta_table) {
+                    if let Some(l) = located
+                        .iter()
+                        .find(|l| l.delta_table == table.delta_table && l.path != read_as)
+                    {
+                        bound = bound.at_path(l.path.clone());
+                    }
+                    if let Some(v) = versions.iter().find(|v| v.delta_table == read_as) {
                         bound = bound.at_version(v.version);
                     }
                     Some(bound)
@@ -317,28 +340,33 @@ impl Binding {
             .collect()
     }
 
-    /// Refuses model tables named like a table the binding reads (lakehouse table names are
-    /// case-insensitive): writing one would overwrite a table that is not ours.
+    /// Refuses model tables at the path of a table the binding reads (`located`; model tables
+    /// are written at `layout`'s [`TableLayout::table_path`] of their name, and lakehouse names
+    /// are case-insensitive): writing one would overwrite a table that is not ours.
     ///
     /// # Errors
     ///
     /// [`PipelineError::InvalidOption`] naming the first such model table.
     pub fn refuse_overwrite<'a>(
-        &self,
+        located: &[Located],
+        layout: &TableLayout,
         model_tables: impl IntoIterator<Item = &'a str>,
     ) -> Result<(), PipelineError> {
-        let read = self.delta_tables();
         for table in model_tables {
-            if read.iter().any(|r| r.eq_ignore_ascii_case(table)) {
+            let path = layout
+                .table_path(None, table)
+                .unwrap_or_else(|| table.to_owned());
+            if let Some(read) = located.iter().find(|l| l.path.eq_ignore_ascii_case(&path)) {
                 return Err(PipelineError::InvalidOption(format!(
-                    "model table `{table}` would be written over a table the binding reads"
+                    "model table `{table}` would be written over `{}`, a table the binding reads",
+                    read.delta_table
                 )));
             }
         }
         Ok(())
     }
 
-    /// The Delta tables bound, in file order.
+    /// The Delta tables bound, as the binding names them, in file order.
     #[must_use]
     pub fn delta_tables(&self) -> Vec<String> {
         self.data_sources
@@ -426,6 +454,82 @@ fn is_delta_name(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// The schema (when named) and table of a binding's `deltaTable`: `table` or `schema.table`,
+/// each part a lakehouse name. `None` for any other form.
+fn delta_parts(name: &str) -> Option<(Option<&str>, &str)> {
+    let (schema, table) = match name.split_once('.') {
+        Some((schema, table)) => (Some(schema), table),
+        None => (None, name),
+    };
+    (schema.is_none_or(is_delta_name) && is_delta_name(table)).then_some((schema, table))
+}
+
+impl BoundSourceTable {
+    /// The name the run reads the table as (the bind and statistics documents' Delta table, the
+    /// derive program's view, the base of its model table's name): `deltaTable` when it has no
+    /// schema, `<schema>__<table>` when it has one.
+    #[must_use]
+    pub fn name(&self) -> String {
+        match delta_parts(&self.delta_table) {
+            Some((Some(schema), table)) => format!("{schema}__{table}"),
+            _ => self.delta_table.clone(),
+        }
+    }
+}
+
+/// A bound table in a lakehouse: the name a run reads it as ([`BoundSourceTable::name`]) and
+/// its path under `Tables/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Located {
+    /// The table as the binding names it.
+    pub delta_table: String,
+    /// The name the run reads it as.
+    pub name: String,
+    /// Its path under `Tables/`: `<table>`, or `<schema>/<table>` in a lakehouse with schemas.
+    pub path: String,
+}
+
+impl Binding {
+    /// Where each bound table is in a lakehouse of `layout`, in file order.
+    ///
+    /// # Errors
+    ///
+    /// [`PipelineError::InvalidOption`] when a table names a schema and the lakehouse has
+    /// none, or two tables are one table of the lakehouse (`orders` and `dbo.orders` where
+    /// `dbo` is the default schema).
+    pub fn locate(&self, layout: &TableLayout) -> Result<Vec<Located>, PipelineError> {
+        let mut located: Vec<Located> = Vec::new();
+        for table in self.data_sources.iter().flat_map(|s| &s.tables) {
+            let (schema, name) = delta_parts(&table.delta_table).ok_or_else(|| {
+                PipelineError::InvalidOption(format!(
+                    "binding: deltaTable `{}` is not a lakehouse table name",
+                    table.delta_table
+                ))
+            })?;
+            let path = layout.table_path(schema, name).ok_or_else(|| {
+                PipelineError::InvalidOption(format!(
+                    "binding: deltaTable `{}` names a schema, and the lakehouse has no schemas",
+                    table.delta_table
+                ))
+            })?;
+            if let Some(other) = located.iter().find(|l| l.path.eq_ignore_ascii_case(&path)) {
+                return Err(PipelineError::InvalidOption(format!(
+                    "binding: deltaTables `{}` and `{}` are the same table of the lakehouse \
+                     (Tables/{path})",
+                    other.delta_table, table.delta_table
+                )));
+            }
+            located.push(Located {
+                delta_table: table.delta_table.clone(),
+                name: table.name(),
+                path,
+            });
+        }
+        Ok(located)
+    }
 }
 
 /// The outcome of G0b: whether each column a bound data source's connection reads has a Delta
@@ -537,7 +641,7 @@ pub fn resolve(
                 ));
                 continue;
             };
-            if let Some(listed) = versions.iter().find(|v| v.delta_table == table.delta_table)
+            if let Some(listed) = versions.iter().find(|v| v.delta_table == table.name())
                 && described.version != Some(listed.version)
             {
                 problems.push(format!(
@@ -705,9 +809,21 @@ mod tests {
 
         refused(one("Orders", "orders"), "is not a table name");
         refused(one("[Orders]", "1orders"), "is not a lakehouse table name");
+        assert!(binding(one("[Orders]", "dbo.orders")).is_ok());
+        for bad in ["a.b.c", ".orders", "dbo.", "dbo.1x", "dbo/orders"] {
+            refused(one("[Orders]", bad), "is not a lakehouse table name");
+        }
+        let mut v = one("[Orders]", "a.b__c");
+        let mut other = v["dataSources"][0]["tables"][0].clone();
+        other["source"] = "[Returns]".into();
+        other["deltaTable"] = "a__b.c".into();
+        v["dataSources"][0]["tables"]
+            .as_array_mut()
+            .unwrap()
+            .push(other);
         refused(
-            one("[Orders]", "dbo.orders"),
-            "is not a lakehouse table name",
+            v,
+            "deltaTables `a.b__c` and `a__b.c` would both be read as `a__b__c`",
         );
         let mut v = one("[Orders]", "orders");
         v["schemaVersion"] = 2.into();

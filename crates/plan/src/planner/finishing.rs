@@ -3,11 +3,12 @@
 //!
 //! This runs after everything else is planned, on the finished plan: it adds hidden copies of
 //! staged columns ([`ModelColumn::finishing`]) and, for each blocked worksheet, its hand-off
-//! ([`WorksheetPlan::finishing`]). It changes no planned query, no template, no column a
-//! planned query reads and no row of a model table, so a plan with finishing columns and one
-//! without differ only by what this adds. A run that deploys one model for several plans (its
-//! scenarios) plans them without finishing columns and adds them once, on the union of their
-//! designs ([`add_jointly`]), so that a name is decided once for the model it is deployed in.
+//! ([`WorksheetPlan::finishing`]) and a blocker for each relationship the hand-off cannot
+//! state. It changes no planned query, no template, no column a planned query reads and no row
+//! of a model table, so a plan with finishing columns and one without differ only by what this
+//! adds. A run that deploys one model for several plans (its scenarios) plans them without
+//! finishing columns and adds them once, on the union of their designs ([`add_jointly`]), so
+//! that a name is decided once for the model it is deployed in.
 //!
 //! - A finishing column is a copy of a staged column, in the model table of its staged table.
 //!   A staged table with no model table gets one (no row filters, no relationships). Columns
@@ -25,19 +26,25 @@
 //!   why it is not in the model), every calculation with its formula, the parameters with
 //!   their saved values, the relationships, the filters with where they are already applied,
 //!   and the shelves. Nothing is inferred.
+//! - A relationship whose ends do not pair part by part (a different number of key parts at
+//!   each end, or none) is stated as no join: the worksheet gets a blocker naming its two
+//!   tables (`multipleTables:keyPartCounts`), after its own blockers, so that its first reason
+//!   is the planner's. So is a relationship with a key field the model has no field for
+//!   (`multipleTables:keyFieldUnknown`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::NodeId;
 use rfm_ir::plan::{
-    ColumnDefinition, ColumnRef, DataPlan, Finishing, FinishingDerived, FinishingFilter,
-    FinishingJoin, FinishingKey, FinishingParameter, FinishingRead, FinishingShelf, ModelColumn,
-    ModelTable, PhysicalDesign, WorksheetPlan,
+    Blocker, ColumnDefinition, ColumnRef, DataPlan, Finishing, FinishingDerived, FinishingEquality,
+    FinishingFilter, FinishingJoin, FinishingKey, FinishingParameter, FinishingRead,
+    FinishingShelf, ModelColumn, ModelTable, PhysicalDesign, WorksheetPlan,
 };
 use rfm_ir::semantic::{Field, FieldKind, SemanticModel, WorksheetSemantics};
 
 use super::design::{Design, clean_name, unbracket, unique};
 use super::options::FinishingColumns;
+use crate::blockers as b;
 use crate::expr::field_label;
 use crate::names::{BoundColumn, BoundRelationship, NameMap, SourceBinding};
 
@@ -281,7 +288,8 @@ fn add_microseconds(
     });
 }
 
-/// A hand-off for each blocked worksheet of `worksheets`, against `designs`.
+/// A hand-off for each blocked worksheet of `worksheets`, against `designs`, and after the
+/// worksheet's blockers one for each relationship its hand-off states no join for.
 fn add_hand_offs(
     model: &SemanticModel,
     names: &NameMap,
@@ -299,7 +307,14 @@ fn add_hand_offs(
         let Some(ws) = sheets.get(&w.worksheet) else {
             continue;
         };
-        w.finishing = Some(hand_off(model, names, &fields, designs, ws));
+        let (finishing, refused) = hand_off(model, names, &fields, designs, ws);
+        w.finishing = Some(finishing);
+        // Appended, not sorted in, so that the worksheet's first reason stays the planner's.
+        for blocker in refused {
+            if !w.blockers.contains(&blocker) {
+                w.blockers.push(blocker);
+            }
+        }
     }
 }
 
@@ -404,6 +419,7 @@ fn table_for(
         columns: Vec::new(),
         row_filters: Vec::new(),
         semi_joins: Vec::new(),
+        lookups: Vec::new(),
     };
     let d = match designs.iter().position(|d| d.datasource == datasource) {
         Some(d) => d,
@@ -563,10 +579,12 @@ fn staged_reads<'a>(
         let binding = &names.sources[datasource];
         for r in connecting(binding, &read) {
             for key in [&r.first, &r.second] {
-                if let Some((name, column)) = binding.fields.get_key_value(&key.field)
-                    && copyable(column).is_ok()
-                {
-                    out.push((datasource, name.as_str(), column));
+                for field in key.parts.iter().flat_map(crate::names::KeyPart::fields) {
+                    if let Some((name, column)) = binding.fields.get_key_value(&field)
+                        && copyable(column).is_ok()
+                    {
+                        out.push((datasource, name.as_str(), column));
+                    }
                 }
             }
         }
@@ -660,14 +678,33 @@ fn model_column(
         })
 }
 
-/// A blocked worksheet's hand-off, against the finished designs.
+/// The two tables a relationship relates, by the captions of their logical tables (their staged
+/// relations when they have none): "`Sales` and `Targets`".
+fn related_tables(binding: &SourceBinding, r: &BoundRelationship) -> String {
+    let caption = |relation: &str| {
+        binding
+            .tables
+            .iter()
+            .find(|t| t.relation == relation)
+            .and_then(|t| t.logical_table.clone())
+            .unwrap_or_else(|| relation.to_owned())
+    };
+    format!(
+        "`{}` and `{}`",
+        caption(&r.first.relation),
+        caption(&r.second.relation)
+    )
+}
+
+/// A blocked worksheet's hand-off, against the finished designs, and a blocker for each
+/// relationship connecting the staged tables it reads that the hand-off states no join for.
 fn hand_off(
     model: &SemanticModel,
     names: &NameMap,
     fields: &BTreeMap<(&str, &str), &Field>,
     designs: &[PhysicalDesign],
     ws: &WorksheetSemantics,
-) -> Finishing {
+) -> (Finishing, Vec<Blocker>) {
     let mut reads = Vec::new();
     let mut derived = Vec::new();
     let mut parameters = Vec::new();
@@ -766,40 +803,113 @@ fn hand_off(
         }
     }
     let mut joins = Vec::new();
+    let mut refused = Vec::new();
     for (datasource, read) in &relations {
         let binding = &names.sources[*datasource];
         for r in connecting(binding, read) {
-            let key = |k: &crate::names::RelationshipKey| {
-                let field = fields.get(&(*datasource, k.field.as_str()))?;
-                let column = binding
-                    .fields
-                    .get(&k.field)
-                    .and_then(|c| model_copy(designs, binding, datasource, c));
-                Some(FinishingKey {
-                    field: field.id.clone(),
-                    caption: field_label(field),
-                    column,
-                })
-            };
-            let (Some(first), Some(second)) = (key(&r.first), key(&r.second)) else {
+            let counts = (r.first.parts.len(), r.second.parts.len());
+            if counts.0 != counts.1 || counts.0 == 0 {
+                let tables = related_tables(binding, r);
+                let why = if counts == (0, 0) {
+                    format!("the relationship between {tables} has no key parts")
+                } else {
+                    format!(
+                        "the ends of the relationship between {tables} have {} and {} key parts, \
+                         which do not pair one to one",
+                        counts.0, counts.1
+                    )
+                };
+                refused.push(
+                    b::MULTIPLE_TABLES
+                        .member("keyPartCounts")
+                        .at(None, format!("{why}: the hand-off states no join for it")),
+                );
                 continue;
+            }
+            // A key field the model has no field for is an `Err` of its name.
+            let part = |p: &crate::names::KeyPart| match p {
+                crate::names::KeyPart::Field { field: name, .. } => {
+                    let Some(field) = fields.get(&(*datasource, name.as_str())) else {
+                        return Err(name.clone());
+                    };
+                    let column = binding
+                        .fields
+                        .get(name)
+                        .and_then(|c| model_copy(designs, binding, datasource, c));
+                    Ok(FinishingKey {
+                        field: Some(field.id.clone()),
+                        caption: field_label(field),
+                        column,
+                    })
+                }
+                crate::names::KeyPart::Formula { formula } => Ok(FinishingKey {
+                    field: None,
+                    caption: formula.clone(),
+                    column: None,
+                }),
             };
-            let in_model = match (&first.column, &second.column) {
+            let key = |k: &crate::names::RelationshipKey| -> Result<Vec<FinishingKey>, String> {
+                k.parts.iter().map(part).collect()
+            };
+            let (firsts, seconds) = match (key(&r.first), key(&r.second)) {
+                (Ok(firsts), Ok(seconds)) => (firsts, seconds),
+                (Err(name), _) | (_, Err(name)) => {
+                    let tables = related_tables(binding, r);
+                    refused.push(b::MULTIPLE_TABLES.member("keyFieldUnknown").at(
+                        None,
+                        format!(
+                            "a key of the relationship between {tables} is `{name}`, which no \
+                             field of the data source names: the hand-off states no join for it"
+                        ),
+                    ));
+                    continue;
+                }
+            };
+            // The model table of an end: its key column's, or its staged table's model table
+            // when every part is a calculation. `None` when a field of the key is not in the
+            // model.
+            let table = |end: &crate::names::RelationshipKey, parts: &[FinishingKey]| {
+                if parts
+                    .iter()
+                    .any(|p| p.field.is_some() && p.column.is_none())
+                {
+                    return None;
+                }
+                parts
+                    .iter()
+                    .find_map(|p| p.column.as_ref().map(|c| c.table.clone()))
+                    .or_else(|| {
+                        designs
+                            .iter()
+                            .filter(|d| d.datasource == *datasource)
+                            .flat_map(|d| &d.tables)
+                            .find(|t| t.source_table == end.delta_table)
+                            .map(|t| t.name.clone())
+                    })
+            };
+            let in_model = match (table(&r.first, &firsts), table(&r.second, &seconds)) {
                 (Some(a), Some(b)) => designs
                     .iter()
                     .filter(|d| d.datasource == *datasource)
                     .flat_map(|d| &d.relationships)
                     .any(|rel| {
-                        (rel.from.table == a.table && rel.to.table == b.table)
-                            || (rel.from.table == b.table && rel.to.table == a.table)
+                        (rel.from.table == a && rel.to.table == b)
+                            || (rel.from.table == b && rel.to.table == a)
                     }),
                 _ => false,
             };
-            joins.push(FinishingJoin {
-                first,
-                second,
-                in_model,
-            });
+            let mut equalities = firsts.into_iter().zip(seconds);
+            // Never empty: the counts above refuse a relationship with no key parts.
+            if let Some((first, second)) = equalities.next() {
+                joins.push(FinishingJoin {
+                    first,
+                    second,
+                    further: equalities
+                        .map(|(first, second)| FinishingEquality { first, second })
+                        .collect(),
+                    in_model,
+                });
+            }
         }
     }
     let filters = ws
@@ -843,7 +953,7 @@ fn hand_off(
             }
         })
         .collect();
-    Finishing {
+    let finishing = Finishing {
         complete: reads.iter().all(|r| r.column.is_some()),
         reads,
         derived,
@@ -851,7 +961,8 @@ fn hand_off(
         joins,
         filters,
         shelves,
-    }
+    };
+    (finishing, refused)
 }
 
 #[cfg(test)]

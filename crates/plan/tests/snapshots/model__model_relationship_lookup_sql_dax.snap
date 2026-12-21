@@ -1,0 +1,35 @@
+---
+source: crates/plan/tests/model.rs
+expression: text
+---
+-- supply_2c3d_model
+SELECT
+    CAST(`label` AS STRING) AS `label`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `product_id` AS `__rfm_v`, dense_rank() OVER (ORDER BY `product_id`) AS `__rfm_n` FROM `supply_2c3d` WHERE `product_id` IS NOT NULL GROUP BY `product_id`) AS k WHERE k.`__rfm_v` = `product_id`) AS BIGINT) AS `products_key`
+FROM `supply_2c3d`
+-- sales_0a1b_model
+SELECT
+    CAST(`units` AS BIGINT) AS `units`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `product_id` AS `__rfm_v`, dense_rank() OVER (ORDER BY `product_id`) AS `__rfm_n` FROM `supply_2c3d` WHERE `product_id` IS NOT NULL GROUP BY `product_id`) AS k WHERE k.`__rfm_v` = `product_id`) AS BIGINT) AS `products_key`,
+    CAST(CASE WHEN `__rfm_lookup_1_matched` THEN CASE WHEN (`units` > 0L) THEN (`units` * `__rfm_lookup_1_value_unit_cost`) ELSE 0L END END AS DOUBLE) AS `sum_units`
+FROM (
+    SELECT m.*,
+        `__rfm_lookup_1`.`__rfm_lookup_1_value_unit_cost`,
+        (`__rfm_lookup_1`.`__rfm_lookup_1_key_0` IS NOT NULL) AS `__rfm_lookup_1_matched`
+    FROM `sales_0a1b` AS m
+    LEFT JOIN (SELECT `product_id` AS `__rfm_lookup_1_key_0`, `unit_cost` AS `__rfm_lookup_1_value_unit_cost` FROM `supply_2c3d`) AS `__rfm_lookup_1` ON `product_id` = `__rfm_lookup_1`.`__rfm_lookup_1_key_0`
+) AS `__rfm_lookups`
+-- A Lookup
+DEFINE
+    MEASURE 'Sales'[AVG(SUM(Units))] =
+        AVERAGE('Sales'[SUM(Units) (2)])
+    VAR __result =
+        SUMMARIZECOLUMNS(
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [AVG(SUM(Units))]
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "AVG(SUM(Units))", [@m1]
+    )

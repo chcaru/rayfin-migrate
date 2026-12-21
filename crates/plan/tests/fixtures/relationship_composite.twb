@@ -27,6 +27,7 @@
               <local-name>[Zone]</local-name>
               <parent-name>[Sales_1A2B]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Day</remote-name>
@@ -45,6 +46,7 @@
               <local-name>[Zone (Targets)]</local-name>
               <parent-name>[Targets_3C4D]</parent-name>
               <local-type>string</local-type>
+              <collation flag='0' name='binary' />
             </metadata-record>
             <metadata-record class='column'>
               <remote-name>Year</remote-name>

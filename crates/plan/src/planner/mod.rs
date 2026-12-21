@@ -53,6 +53,7 @@
 mod actions;
 mod bounds;
 mod collation;
+mod conditions;
 mod controls;
 mod design;
 mod diagnostics;
@@ -116,6 +117,7 @@ pub use measures::{Driver, measure_names_driver};
 pub use options::{
     Clock, Deviation, Experiments, FinishingColumns, GroupingLimits, PlanOptions, Zone,
 };
+pub use relationships::{KeyValues, RelationshipKeyValues, relationship_key_values};
 pub(crate) use totals::total_of;
 pub use totals::total_under;
 pub(crate) use variants::{Replanner, unserved_constructs};
@@ -204,9 +206,6 @@ fn plan_scoped(
     let saved_model = model;
     let augmented = actions::with_action_filters(model);
     let model: &SemanticModel = &augmented;
-    let mut designs: Designs = BTreeMap::new();
-    let mut worksheets = Vec::new();
-    let mut diagnostics = Diagnostics::new();
     let mut sheets: Vec<&WorksheetSemantics> = model
         .worksheets
         .iter()
@@ -214,12 +213,72 @@ fn plan_scoped(
         .collect();
     sheets.sort_by(|a, b| a.id.cmp(&b.id));
     // Openings that do not plan block their readers before any keeps a design.
-    let mut unopened = opening::trial(model, names, options, experiments);
+    let unopened = opening::trial(model, names, options, experiments);
+    let draft = naming::LookupNames::Collect
+        .enter(|| plan_saved(model, names, (options, experiments), &sheets, &unopened));
+    let reserved = lookup_reservations(&draft);
+    let replay = !reserved.is_empty();
+    naming::LookupNames::reserved(reserved).enter(|| {
+        let planned = if replay {
+            plan_saved(model, names, (options, experiments), &sheets, &unopened)
+        } else {
+            draft
+        };
+        finish_plan(
+            (model, saved_model),
+            names,
+            (options, experiments),
+            &sheets,
+            modules,
+            planned,
+            unopened,
+        )
+    })
+}
+
+struct SavedPlan {
+    designs: Designs,
+    worksheets: Vec<WorksheetPlan>,
+    saved: Vec<Saved>,
+}
+
+fn lookup_reservations(draft: &SavedPlan) -> BTreeMap<(String, String), naming::ReservedNames> {
+    draft
+        .designs
+        .iter()
+        .filter(|(_, d)| !d.lookups.is_empty())
+        .map(|(key, design)| {
+            let mut ordinary = design.clone();
+            ordinary
+                .columns
+                .retain(|c| !c.name.starts_with("__rfm_lookup_draft"));
+            let mut names: naming::ReservedNames = draft
+                .worksheets
+                .iter()
+                .filter(|w| w.datasource.as_deref() == Some(design.datasource.as_str()))
+                .filter_map(|w| w.query.as_ref())
+                .filter(|q| q.table == design.table && name_collision(q, &ordinary).is_none())
+                .collect();
+            names.include_columns(&ordinary);
+            (key.clone(), names)
+        })
+        .collect()
+}
+
+fn plan_saved(
+    model: &SemanticModel,
+    names: &NameMap,
+    (options, experiments): (&PlanOptions, &Experiments),
+    sheets: &[&WorksheetSemantics],
+    unopened: &BTreeMap<NodeId, String>,
+) -> SavedPlan {
+    let mut designs = Designs::new();
+    let mut worksheets = Vec::new();
     // The saved state of each worksheet, in order, as if no other state existed.
     let mut saved: Vec<Saved> = Vec::new();
-    for ws in &sheets {
+    for ws in sheets {
         let mut outcome = plan_worksheet(model, names, options, experiments, ws, &designs);
-        if let Some((parameter, why)) = opening::failed_read(&outcome.plan, &unopened) {
+        if let Some((parameter, why)) = opening::failed_read(&outcome.plan, unopened) {
             outcome.plan = opening::block(model, outcome.plan, parameter, why);
             outcome.designs.clear();
             outcome.folds.clear();
@@ -236,6 +295,27 @@ fn plan_scoped(
         worksheets.push(plan);
         saved.push((keys, outcome.folds));
     }
+    SavedPlan {
+        designs,
+        worksheets,
+        saved,
+    }
+}
+
+fn finish_plan(
+    (model, saved_model): (&SemanticModel, &SemanticModel),
+    names: &NameMap,
+    (options, experiments): (&PlanOptions, &Experiments),
+    sheets: &[&WorksheetSemantics],
+    modules: bool,
+    SavedPlan {
+        mut designs,
+        mut worksheets,
+        saved,
+    }: SavedPlan,
+    mut unopened: BTreeMap<NodeId, String>,
+) -> Planning {
+    let mut diagnostics = Diagnostics::new();
     let openings = plan_openings(
         model,
         names,
@@ -257,7 +337,7 @@ fn plan_scoped(
             plan.controls.clear();
         }
     }
-    for (plan, ws) in worksheets.iter_mut().zip(&sheets) {
+    for (plan, ws) in worksheets.iter_mut().zip(sheets) {
         if let Some(query) = &plan.query {
             plan.totals = totals::plan(model, ws, query);
         }
@@ -267,7 +347,7 @@ fn plan_scoped(
             model,
             names,
             (options, experiments),
-            &sheets,
+            sheets,
             saved,
             &mut worksheets,
             &mut designs,

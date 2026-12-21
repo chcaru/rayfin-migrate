@@ -1,5 +1,5 @@
-//! Rule R2 of `docs/spikes/data-model.md` (an experiment, off unless
-//! [`Experiments::relationships`](super::options::Experiments) asks for it): a worksheet that
+//! Rule R2 of `docs/spikes/data-model.md` (enabled by default;
+//! [`Experiments::relationships`](super::options::Experiments) can disable it): a worksheet that
 //! reads several logical tables of one relationship tree, with every measure reading one of
 //! them (the root), is planned across model relationships. R1, one relationship between two
 //! tables, is its smallest case.
@@ -7,43 +7,69 @@
 //! The model keeps the source's tree: one model table per logical table, and for each edge of
 //! the tree a many-to-one, single-direction relationship from the table nearer the root (the
 //! many side) to the table further from it (the one side), on integer keys the derive step
-//! computes from the one side's staged key values ([`ColumnDefinition::Key`]). Nothing is
-//! joined: a dimension or filter of a related table filters the root through the chain of
+//! computes from the one side's staged key values ([`ColumnDefinition::Key`]). A dimension
+//! or filter of a related table filters the root through the chain of
 //! relationships at query time, and the row-existence rule counts the root's rows.
 //!
 //! The worksheet is planned against the root's table with the fields of every other table of
 //! the tree bound to it under staged names marked with the table's index ([`mark`]). The design
 //! is then split: a column that reads only names of one mark moves to that table's design, with
 //! the mark removed, and every reference of the query follows it ([`retarget`]). What R2 does
-//! not cover is refused with the reason, and the worksheet stays blocked (`multipleTables`):
+//! not cover includes the R3 lookup: a row-level calculation over the root and adjacent
+//! one sides. A pre-filter left join adds the inputs to the staged row and the calculation
+//! is null when any lookup did not match. A one-side FIXED input is computed over that
+//! side's staged rows in the lookup's projection. Two many sides of a unique bridge can
+//! contribute to a calculation when the other side's input is FIXED on its join key. A
+//! grouped lookup then supplies one value and a join weight without multiplying the root's
+//! rows. Other forms stay blocked (`multipleTables`):
 //!
-//! - a relationship that is not one equality of two fields (composite keys, inequalities,
-//!   calculations), or two relationships between one pair of tables;
+//! - a relationship that is not an equality, or an `AND` of equalities, of fields or of
+//!   calculations of one table's fields (constants, inequalities), or two relationships
+//!   between one pair of tables;
 //! - a measure that reads a table other than the root, or no measure reading the root (a view
 //!   of dimensions alone, which Tableau resolves as an inner join);
-//! - a column, level-of-detail value or computed dimension that reads a related table together
-//!   with another, or a level-of-detail value or windowed column over a related table;
+//! - a calculation of several tables outside the lookup forms, or a level-of-detail value
+//!   over a related table except for the one-side inputs of those forms;
 //! - a data source filter on a related table;
-//! - a one side whose key is not unique, keys of different types, or a text key with values
-//!   that differ only in case, when the staged copy's statistics say so.
+//! - a one side whose key is not unique, keys of different types, or text keys whose declared
+//!   collation or known counts cannot support exact matching. A live plan (a binding with a
+//!   statistics command) also refuses when the counts it needs are absent; offline it assumes
+//!   the missing count conditions hold. Keys with case variants are not related;
+//! - for a key of several parts or of a calculation (rule R2.11, [`ColumnDefinition::
+//!   ComputedKey`]): a calculation on the one side, a text part computed by a calculation, or a
+//!   one side whose combinations are not unique. The staged copy's statistics count the
+//!   combinations themselves ([`relationship_key_values`], [`crate::names::KeyCounts`]); where
+//!   they do not, a part unique alone shows the combinations unique, and live, nothing else
+//!   does.
 //!
-//! Not established against Tableau, and the reason R2 is an experiment: what Tableau shows for
-//! root rows that match no related row, null keys, related rows that match none, and a one side
-//! whose key is not unique (`docs/spikes/data-model.md`, "Relationships").
+//! Not established against Tableau: how it treats unmatched rows on either side, null keys,
+//! and a one side whose key is not unique (`docs/spikes/data-model.md`, "Relationships").
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt::Write as _;
 
 use rfm_ir::plan::{
-    ColumnDefinition, ColumnRef, ExprNode, ParameterEffect, PlanWarning, QueryPlan, Relationship,
+    BinaryOperator, Blocker, Branch, ColumnDefinition, ColumnRef, ExprNode, LodRealization, Lookup,
+    LookupKey, ModelColumn, ParameterEffect, PlanWarning, QueryPlan, Relationship, ScalarFunction,
     ScalarType, SemiJoin, TypedExpr, WorksheetPlan,
 };
-use rfm_ir::semantic::{SemanticModel, WorksheetSemantics};
+use rfm_ir::semantic::{AggregateFunction, SemanticModel, WorksheetSemantics};
+use sha2::{Digest, Sha256};
 
+mod join_grain;
+
+use super::collation::{column_case_rule, column_ignores_accents};
 use super::design::Design;
+use super::engines::lookup_fixed_nesting_blockers;
+use super::measures::join_grain::join_has_native_measure;
 use super::options::{Deviation, Experiments, PlanOptions};
-use super::worksheet::{Designs, Outcome, plan_sheet, restrict};
-use crate::expr::Fold;
-use crate::names::{BoundRelationship, NameMap, RelationshipKey, SourceBinding};
+use super::param_aggregates::lower_measure_defaults;
+use super::worksheet::{Designs, Outcome, plan_sheet_with_defaults, restrict};
+use crate::expr::{DateSettings, Fold, Lowering};
+use crate::names::{
+    BoundColumn, BoundRelationship, CaseRule, KeyCounts, KeyPart, LOOKUP_ALIAS_PREFIX, NameMap,
+    RelationshipKey, SourceBinding,
+};
 
 /// The prefix of the mark of a related table's staged column while the worksheet is planned
 /// against the root. Staged Delta names are slugs, which never start with an underscore.
@@ -79,6 +105,383 @@ struct Edge<'b> {
     many: &'b RelationshipKey,
     /// The key of the table further from it: the one side.
     one: &'b RelationshipKey,
+    relationship: &'b BoundRelationship,
+}
+
+/// What an edge's integer keys number.
+enum EdgeKeys {
+    /// One field at each end (rule R2): the one side's values ([`ColumnDefinition::Key`]).
+    Single,
+    /// Several parts, or a calculation (rule R2.11): the one side's combinations
+    /// ([`ColumnDefinition::ComputedKey`]).
+    Computed {
+        /// The many side's values, one per part, over its own staged columns.
+        many: Vec<TypedExpr>,
+        /// The one side's values, one per part: its staged key columns.
+        one: Vec<TypedExpr>,
+        /// The one side's staged key columns, one per part.
+        keys: Vec<String>,
+    },
+}
+
+/// A staged column as a row-level value.
+fn source(value_type: ScalarType, nullable: bool, column: &str) -> TypedExpr {
+    TypedExpr {
+        value_type,
+        nullable,
+        node: ExprNode::Source {
+            column: column.to_owned(),
+        },
+    }
+}
+
+/// A part of a relationship's key computed by `formula`, a calculation of the fields of the
+/// table `relation` of the data source `datasource`, as a row-level value of its staged
+/// columns. With `raw` (the deviation [`Deviation::ComputedKeyRawField`]), the first field it
+/// reads instead.
+fn lower_part(
+    model: &SemanticModel,
+    datasource: &str,
+    binding: &SourceBinding,
+    formula: &str,
+    relation: &str,
+    raw: bool,
+) -> Result<TypedExpr, String> {
+    use rfm_ir::calc::Expr;
+    use rfm_ir::semantic::{
+        Calc, CalcLevel, CalcStatus, FieldKind, ReferenceForm, ResolvedReference,
+    };
+    let refused = |why: &str| format!("the key {formula} {why} (R2.11)");
+    let parsed = rfm_calc::parse(formula);
+    let Some(expr) = parsed.expr.clone().filter(|_| !parsed.has_errors()) else {
+        return Err(refused("does not parse"));
+    };
+    let mut uses = Vec::new();
+    rfm_calc::visit::fold(&expr, &mut |e: &Expr, _: Vec<()>| {
+        if let Expr::Field(f) = e {
+            uses.push(f.clone());
+        }
+    });
+    let mut references = Vec::new();
+    let mut fields = Vec::new();
+    for f in &uses {
+        let name = format!("[{}]", f.name.replace(']', "]]"));
+        let field = model.fields.iter().find(|x| {
+            x.datasource == datasource && x.name == name && x.kind == FieldKind::Physical
+        });
+        let bound = binding.fields.get(&name);
+        let (Some(field), Some(bound)) = (field, bound) else {
+            return Err(refused("reads a field that is not a staged column"));
+        };
+        if bound.relation != relation {
+            return Err(refused("reads another table"));
+        }
+        references.push(ResolvedReference {
+            span: f.span,
+            raw: f.raw.clone(),
+            form: if f.bare {
+                ReferenceForm::Bare
+            } else {
+                ReferenceForm::Bracketed
+            },
+            target: Some(field.id.clone()),
+            by_caption: false,
+        });
+        fields.push(field);
+    }
+    let Some(first) = fields.first() else {
+        return Err(refused("reads no field"));
+    };
+    let mut lowering = Lowering::new(model, binding);
+    if let Some(info) = model.datasources.iter().find(|d| d.name == datasource) {
+        lowering.dates = DateSettings::of(info);
+    }
+    if raw {
+        return lowering
+            .field_row(first)
+            .ok_or_else(|| refused("reads a field that is not planned"));
+    }
+    let mut field = (*first).clone();
+    field.kind = FieldKind::Calculated;
+    field.name = format!("[{formula}]");
+    field.calc = Some(Calc {
+        formula: formula.to_owned(),
+        expr: Some(expr),
+        status: CalcStatus::Resolved,
+        references,
+        functions: Vec::new(),
+        dependencies: Default::default(),
+        level: Some(CalcLevel::RowLevel),
+        lod: Default::default(),
+        volatility: Default::default(),
+        node_levels: Vec::new(),
+        stage: None,
+    });
+    let Some(value) = lowering.field_row(&field) else {
+        let why = lowering.blockers.first().map(|b| b.message.clone());
+        return Err(refused(&format!(
+            "is not planned: {}",
+            why.unwrap_or_else(|| "it does not lower".to_owned())
+        )));
+    };
+    let mut row = true;
+    crate::functions::visit(&value, &mut |e| {
+        row &= matches!(
+            e.node,
+            ExprNode::Source { .. }
+                | ExprNode::Literal { .. }
+                | ExprNode::Unary { .. }
+                | ExprNode::Binary { .. }
+                | ExprNode::If { .. }
+                | ExprNode::Call { .. }
+        );
+    });
+    if !row || sources(&value).is_empty() {
+        return Err(refused("is not a value of the table's own row"));
+    }
+    Ok(value)
+}
+
+/// One end of a relationship's key as the derive step computes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyValues {
+    /// The staged Delta table of the end.
+    pub delta_table: String,
+    /// One Spark SQL expression per part of the key, over the table's staged columns.
+    pub parts: Vec<String>,
+}
+
+/// The keys of a bound relationship ([`crate::names::SourceBinding::relationships`]) whose
+/// counts the staged copy's statistics can hold ([`NameMap::set_key_counts`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelationshipKeyValues {
+    /// The data source.
+    pub datasource: String,
+    /// The relationship's position in its binding's relationships.
+    pub index: usize,
+    /// The first end's key.
+    pub first: KeyValues,
+    /// The second end's key.
+    pub second: KeyValues,
+}
+
+/// The keys of every bound relationship of `names` whose parts are each a staged column or a
+/// calculation of its table's staged columns, with the same type at both ends: what rule
+/// R2.11 relates on, for the statistics program to count. A relationship with any other part
+/// is left out; no rule relates on it.
+#[must_use]
+pub fn relationship_key_values(
+    model: &SemanticModel,
+    names: &NameMap,
+) -> Vec<RelationshipKeyValues> {
+    let end = |datasource: &str,
+               binding: &SourceBinding,
+               key: &RelationshipKey|
+     -> Option<(Vec<ScalarType>, KeyValues)> {
+        let mut types = Vec::new();
+        let mut parts = Vec::new();
+        for part in &key.parts {
+            let (value_type, sql) = match part {
+                KeyPart::Field { field, delta_name } => (
+                    binding.fields.get(field)?.value_type?,
+                    crate::sql::ident(delta_name),
+                ),
+                KeyPart::Formula { formula } => {
+                    let value =
+                        lower_part(model, datasource, binding, formula, &key.relation, false)
+                            .ok()?;
+                    (value.value_type, crate::sql::row_sql(&value).ok()?)
+                }
+            };
+            types.push(value_type);
+            parts.push(sql);
+        }
+        Some((
+            types,
+            KeyValues {
+                delta_table: key.delta_table.clone(),
+                parts,
+            },
+        ))
+    };
+    let mut out = Vec::new();
+    for (datasource, binding) in &names.sources {
+        for (index, relationship) in binding.relationships.iter().enumerate() {
+            let (Some((first_types, first)), Some((second_types, second))) = (
+                end(datasource, binding, &relationship.first),
+                end(datasource, binding, &relationship.second),
+            ) else {
+                continue;
+            };
+            if first_types.is_empty() || first_types != second_types {
+                continue;
+            }
+            out.push(RelationshipKeyValues {
+                datasource: datasource.clone(),
+                index,
+                first,
+                second,
+            });
+        }
+    }
+    out
+}
+
+// CLDR's root table has no ASCII contractions or shared ASCII primaries except case pairs
+// and ignorable controls. The standard tailorings, including CLDR's `common/collation/ja.xml`
+// and `ko.xml`, add no equality between different ASCII strings. Node ICU 78.3 (CLDR 48)
+// confirms no extra equalities on short ASCII strings at primary through tertiary strength.
+// Japanese equates full-width forms with ASCII at tertiary strength, so both key ends must
+// be counted as ASCII-only.
+const KEY_EQUALITY_LANGUAGES: &[&str] =
+    &["DE", "EN", "FR", "ID", "IT", "JA", "KO", "MS", "NL", "PT"];
+
+#[derive(Clone, Copy)]
+enum ExactKeyProof {
+    Exact,
+    NotExact,
+    Unknown(&'static str),
+}
+
+/// Check the declared collation in either mode. A present count decides in either mode; an
+/// absent count passes offline and refuses live, where the binding has a statistics command.
+fn check_key_collation(
+    field: &str,
+    column: &BoundColumn,
+    partner: (&str, &BoundColumn),
+    proof: ExactKeyProof,
+    live: bool,
+) -> Result<(), Refusal> {
+    let (other_field, other) = partner;
+    let Some(collation) = column.collation.as_deref() else {
+        return Err(Refusal::member(
+            "keyCollation",
+            format!(
+                "the text key {field} declares no collation; the derive step matches it exactly"
+            ),
+        ));
+    };
+    if collation.eq_ignore_ascii_case("binary") {
+        return Ok(());
+    }
+    let refuses = |reason| {
+        Refusal::member(
+            "keyCollation",
+            format!(
+                "the derive step matches the text key {field} exactly, but its declared \
+                 collation {collation:?} {reason}"
+            ),
+        )
+    };
+    let uncounted = |count: &str| {
+        Refusal::member(
+            "keyCollation",
+            format!(
+                "the derive step matches the text key {field} exactly, but the count of {count} \
+                 needed to check its declared collation {collation:?} is not known: the staged \
+                 copy's statistics do not count it"
+            ),
+        )
+    };
+    let language = collation
+        .split('_')
+        .next()
+        .and_then(|token| token.strip_prefix('L'));
+    let rule = match (language, column_case_rule(column)) {
+        (None, _) | (_, None) => return Err(refuses("cannot be interpreted")),
+        (_, Some(_))
+            if collation
+                .split('_')
+                .skip(1)
+                .any(|token| token.starts_with('V')) =>
+        {
+            return Err(refuses(
+                "uses a collation variant whose comparison has not been checked",
+            ));
+        }
+        (Some(language), Some(_))
+            if language != "ROOT" && !KEY_EQUALITY_LANGUAGES.contains(&language) =>
+        {
+            return Err(refuses("uses an unsupported language for key equality"));
+        }
+        (_, Some(rule)) => rule,
+    };
+    if other
+        .collation
+        .as_deref()
+        .is_some_and(|name| name.eq_ignore_ascii_case("binary"))
+    {
+        let counts = [column.non_ascii_count, other.non_ascii_count];
+        if counts.into_iter().flatten().any(|count| count > 0) {
+            return Err(Refusal::member(
+                "keyCollation",
+                format!(
+                    "the derive step matches the text key {field} exactly, but its declared \
+                     collation {collation:?} is paired with the binary key {other_field}; \
+                     a mixed ICU/binary key requires ASCII-only counts at both ends"
+                ),
+            ));
+        }
+        if live && counts.contains(&None) {
+            return Err(uncounted(&format!(
+                "non-ASCII values at both ends ({field} and {other_field})"
+            )));
+        }
+    }
+    if matches!(proof, ExactKeyProof::Exact) {
+        return Ok(());
+    }
+    let reason = match rule {
+        CaseRule::Distinguishes if column_ignores_accents(column) => {
+            "can match values that differ only in accents"
+        }
+        CaseRule::Distinguishes => {
+            return match column.non_ascii_count {
+                Some(0) => Ok(()),
+                Some(_) => Err(refuses(
+                    "may treat differently encoded forms of the same text as equal",
+                )),
+                None if live => Err(uncounted("non-ASCII values")),
+                None => Ok(()),
+            };
+        }
+        CaseRule::Ignores => "can match values that differ only in case",
+    };
+    match proof {
+        ExactKeyProof::NotExact => Err(refuses(reason)),
+        ExactKeyProof::Unknown(count) if live => Err(uncounted(count)),
+        ExactKeyProof::Exact | ExactKeyProof::Unknown(_) => Ok(()),
+    }
+}
+
+fn check_key_case_variants(key: &str, variants: Option<bool>, live: bool) -> Result<(), String> {
+    match variants {
+        Some(true) => Err(format!(
+            "the text key {key} holds values that differ only in case, which the derive step's \
+             binary match and Tableau's collation would relate differently"
+        )),
+        None if live => Err(format!(
+            "whether the text key {key} holds values that differ only in case is not known: the \
+             staged copy's statistics do not count it"
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// R2.6: the derive step's match is binary; whether Tableau's ignores trailing spaces is not
+/// established, so a text key that has any is not related.
+fn trailing_spaces(key: &str, column: &BoundColumn, live: bool) -> Result<(), String> {
+    match column.trailing_space_count {
+        Some(n) if n > 0 => Err(format!(
+            "the text key {key} holds {n} values that end in white space, which Tableau may \
+             relate to the same values without it (R2.6)"
+        )),
+        None if live => Err(format!(
+            "whether the text key {key} holds values that end in white space is not known: the \
+             staged copy's statistics do not count it (R2.6)"
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// The tables a worksheet reads, connected through the relationship tree from a root.
@@ -101,6 +504,46 @@ impl Tree<'_> {
             .position(|t| *t == relation)
             .map(|i| i + 1)
     }
+
+    /// The edge indexes on the path from the given table to the root.
+    fn path(&self, mut index: usize) -> impl Iterator<Item = usize> + '_ {
+        std::iter::from_fn(move || {
+            let edge = index.checked_sub(1)?;
+            index = self.index(&self.edges[edge].many.relation)?;
+            Some(edge)
+        })
+    }
+}
+
+/// A legacy refusal or a named member of `multipleTables`.
+#[derive(Debug)]
+pub(super) struct Refusal {
+    pub(super) member: Option<&'static str>,
+    pub(super) message: String,
+}
+
+impl Refusal {
+    pub(super) fn member(member: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            member: Some(member),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<String> for Refusal {
+    fn from(message: String) -> Self {
+        Self {
+            member: None,
+            message,
+        }
+    }
+}
+
+impl From<&str> for Refusal {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
 }
 
 impl Across<'_> {
@@ -116,7 +559,7 @@ impl Across<'_> {
         counted: &BTreeSet<&str>,
         mut plan: WorksheetPlan,
         reads: BTreeSet<String>,
-    ) -> Result<Outcome, String> {
+    ) -> Result<Outcome, Refusal> {
         // The root is the table the measures read; try each. A count of a logical table's rows
         // (rule R2.10) is a count of the root's rows, so only the counted table can be the root.
         if counted.len() > 1 {
@@ -124,9 +567,11 @@ impl Across<'_> {
             return Err(format!(
                 "the worksheet counts the rows of several tables ({})",
                 captions.join(", ")
-            ));
+            )
+            .into());
         }
         let mut reasons = Vec::new();
+        let mut named = None;
         for root in relations {
             if let Some(table) = counted.first()
                 && table != root
@@ -140,6 +585,7 @@ impl Across<'_> {
             }
             match self
                 .tree(root, relations)
+                .map_err(Refusal::from)
                 .and_then(|tree| self.orient(&tree))
             {
                 Ok(Oriented {
@@ -148,7 +594,17 @@ impl Across<'_> {
                     folds,
                     parameters,
                     warnings,
+                    blockers,
                 }) => {
+                    if !blockers.is_empty() {
+                        plan.blockers = blockers;
+                        return Ok(Outcome {
+                            plan,
+                            designs: Vec::new(),
+                            reads,
+                            folds: Vec::new(),
+                        });
+                    }
                     // The record of what the worksheet's parameters change, as plan_sheet
                     // keeps it: the query module's inputs are read from it.
                     plan.parameters = parameters;
@@ -163,12 +619,18 @@ impl Across<'_> {
                         folds,
                     });
                 }
-                Err(reason) => reasons.push(reason),
+                Err(reason) => {
+                    named = named.or(reason.member);
+                    reasons.push(reason.message);
+                }
             }
         }
         reasons.sort();
         reasons.dedup();
-        Err(reasons.join("; "))
+        Err(Refusal {
+            member: named,
+            message: reasons.join("; "),
+        })
     }
 
     fn caption<'s>(&'s self, relation: &'s str) -> &'s str {
@@ -202,7 +664,7 @@ impl Across<'_> {
         let mut seen = BTreeSet::from([root]);
         while let Some(at) = queue.pop_front() {
             for r in &self.binding.relationships {
-                let BoundRelationship { first, second } = r;
+                let BoundRelationship { first, second, .. } = r;
                 let (near, far) = if first.relation == at {
                     (first, second)
                 } else if second.relation == at {
@@ -216,6 +678,7 @@ impl Across<'_> {
                         Edge {
                             many: near,
                             one: far,
+                            relationship: r,
                         },
                     );
                     order.push(far.relation.as_str());
@@ -230,7 +693,7 @@ impl Across<'_> {
             }
             if !seen.contains(relation) {
                 return Err(format!(
-                    "no relationship of one equality connects `{}` to `{}`",
+                    "no relationship of equalities connects `{}` to `{}`",
                     self.caption(relation),
                     self.caption(root)
                 ));
@@ -255,92 +718,819 @@ impl Across<'_> {
         })
     }
 
-    /// Why an edge's keys cannot carry a many-to-one relationship, when the staged copy's
-    /// statistics show it.
-    fn check_keys(&self, edge: &Edge) -> Result<(), String> {
-        let field = |k: &RelationshipKey| self.binding.fields.get(&k.field);
-        let (Some(many), Some(one)) = (field(edge.many), field(edge.one)) else {
-            return Err("a relationship's key is not staged".to_owned());
+    /// What an edge relates on, once its keys are found to carry a many-to-one relationship.
+    fn check_keys(&self, edge: &Edge, lookup: bool) -> Result<EdgeKeys, Refusal> {
+        match (edge.many.single(), edge.one.single()) {
+            (Some(many), Some(one)) => self.check_single(edge, many.0, one.0, lookup),
+            _ => self.check_computed(edge, lookup),
+        }
+    }
+
+    /// If every key at one end already matches, a new match from case folding would need two
+    /// variants at the other end. Count both ends and exclude accents, encoding differences
+    /// and trailing spaces as well. A computed text part is still refused by `check_computed`.
+    fn keys_proven_exact(&self, edge: &Edge) -> ExactKeyProof {
+        let mut missing = match (edge.many.counts, edge.one.counts) {
+            (Some(many), Some(one)) if many.unmatched != 0 && one.unmatched != 0 => {
+                return ExactKeyProof::NotExact;
+            }
+            (Some(_), Some(_)) => None,
+            _ => Some("unmatched keys at both ends"),
         };
-        if many.value_type != one.value_type || many.value_type.is_none() {
-            return Err(format!(
-                "the keys {} and {} have different types",
-                edge.many.field, edge.one.field
-            ));
-        }
-        if many.has_case_variants() == Some(true) || one.has_case_variants() == Some(true) {
-            return Err(format!(
-                "the text key {} or {} holds values that differ only in case, which the \
-                 derive step's binary match and Tableau's collation would relate differently",
-                edge.many.field, edge.one.field
-            ));
-        }
-        let live = self.binding.statistics_command.is_some();
-        // R2.6: the derive step's match is binary; whether Tableau's ignores trailing spaces is
-        // not established, so a text key that has any is not related.
-        if many.value_type == Some(ScalarType::String) {
-            for (key, column) in [(edge.many, many), (edge.one, one)] {
-                match column.trailing_space_count {
-                    Some(n) if n > 0 => {
-                        return Err(format!(
-                            "the text key {} holds {n} values that end in white space, which \
-                             Tableau may relate to the same values without it (R2.6)",
-                            key.field
-                        ));
+        for part in [edge.many, edge.one].into_iter().flat_map(|key| &key.parts) {
+            let KeyPart::Field { field, .. } = part else {
+                continue;
+            };
+            let Some(column) = self.binding.fields.get(field) else {
+                missing.get_or_insert("values of an unstaged key part");
+                continue;
+            };
+            if column.value_type != Some(ScalarType::String) {
+                continue;
+            }
+            match (column.distinct_count, column.case_folded_distinct_count) {
+                (Some(raw), Some(folded)) if raw != folded => return ExactKeyProof::NotExact,
+                (Some(_), Some(_)) => {}
+                (None, _) => {
+                    missing.get_or_insert("distinct values");
+                }
+                (_, None) => {
+                    missing.get_or_insert("case-folded distinct values");
+                }
+            }
+            for (count, label) in [
+                (column.non_ascii_count, "non-ASCII values"),
+                (
+                    column.trailing_space_count,
+                    "values that end in white space",
+                ),
+            ] {
+                match count {
+                    Some(0) => {}
+                    Some(_) => return ExactKeyProof::NotExact,
+                    None => {
+                        missing.get_or_insert(label);
                     }
-                    None if live => {
-                        return Err(format!(
-                            "whether the text key {} holds values that end in white space is \
-                             not known: the staged copy's statistics do not count it (R2.6)",
-                            key.field
-                        ));
-                    }
-                    _ => {}
                 }
             }
         }
+        missing.map_or(ExactKeyProof::Exact, ExactKeyProof::Unknown)
+    }
+
+    /// Why an edge's keys of one field cannot carry a many-to-one relationship, when the
+    /// staged copy's statistics show it.
+    fn check_single(
+        &self,
+        edge: &Edge,
+        many_field: &str,
+        one_field: &str,
+        lookup: bool,
+    ) -> Result<EdgeKeys, Refusal> {
+        let field = |f: &str| self.binding.fields.get(f);
+        let (Some(many), Some(one)) = (field(many_field), field(one_field)) else {
+            return Err("a relationship's key is not staged".into());
+        };
+        if many.value_type != one.value_type || many.value_type.is_none() {
+            return Err(
+                format!("the keys {many_field} and {one_field} have different types").into(),
+            );
+        }
+        let live = self.binding.statistics_command.is_some();
+        if many.value_type == Some(ScalarType::String) {
+            let proof = self.keys_proven_exact(edge);
+            check_key_collation(many_field, many, (one_field, one), proof, live)?;
+            check_key_collation(one_field, one, (many_field, many), proof, live)?;
+        }
+        let many_variants = many.has_case_variants();
+        let one_variants = one.has_case_variants();
+        if many_variants == Some(true) || one_variants == Some(true) {
+            return Err(format!(
+                "the text key {many_field} or {one_field} holds values that differ only in \
+                 case, which the derive step's binary match and Tableau's collation would \
+                 relate differently"
+            )
+            .into());
+        }
+        // R2.6: the derive step's match is binary; whether Tableau's ignores trailing spaces is
+        // not established, so a text key that has any is not related.
+        if many.value_type == Some(ScalarType::String) {
+            for (key, column, variants) in [
+                (many_field, many, many_variants),
+                (one_field, one, one_variants),
+            ] {
+                check_key_case_variants(key, variants, live)?;
+                trailing_spaces(key, column, live)?;
+            }
+        }
+        if lookup {
+            // R3 checks the complete key and both ends with P2 rather than these counts.
+            return Ok(EdgeKeys::Single);
+        }
         // R2.5: a null key on the one side would be a real member that the many side's null and
         // unmatched keys (null integer keys) relate to; Tableau relates no null key.
+        self.one_side_nulls(edge, one_field, one)?;
+        let rows = self.one_side_rows(edge);
+        match (one.distinct_count, rows) {
+            (Some(distinct), Some(rows)) if distinct != rows => Err(format!(
+                "the key {one_field} of `{}` is not unique ({distinct} distinct values on {rows} \
+                 rows, nulls not counted): a many-to-many relationship is not planned",
+                self.caption(&edge.one.relation)
+            )
+            .into()),
+            (None, _) | (_, None) if live => Err(format!(
+                "whether the key {one_field} of `{}` is unique is not known: the staged copy's \
+                 statistics do not count it",
+                self.caption(&edge.one.relation)
+            )
+            .into()),
+            _ => Ok(EdgeKeys::Single),
+        }
+    }
+
+    /// R2.5 for one staged column of the one side's key.
+    fn one_side_nulls(&self, edge: &Edge, field: &str, one: &BoundColumn) -> Result<(), String> {
         if let Some(nulls) = one.null_count.filter(|n| *n > 0) {
             return Err(format!(
-                "the key {} of `{}` holds {nulls} nulls, which the model would relate to the \
+                "the key {field} of `{}` holds {nulls} nulls, which the model would relate to the \
                  rows of `{}` whose key is null or matches nothing (R2.5)",
-                edge.one.field,
                 self.caption(&edge.one.relation),
                 self.caption(&edge.many.relation)
             ));
         }
-        let rows = self
+        Ok(())
+    }
+
+    fn one_side_rows(&self, edge: &Edge) -> Option<u64> {
+        self.rows(edge.one)
+    }
+
+    fn rows(&self, key: &RelationshipKey) -> Option<u64> {
+        self.binding
+            .tables
+            .iter()
+            .find(|t| t.relation == key.relation)
+            .and_then(|t| t.row_count)
+    }
+
+    fn not_counted(&self, key: &RelationshipKey) -> Refusal {
+        Refusal::member(
+            "keyNotCounted",
+            format!(
+                "the staged copy's statistics do not count the key {} of `{}`",
+                key.describe(),
+                self.caption(&key.relation)
+            ),
+        )
+    }
+
+    fn counts(&self, key: &RelationshipKey) -> Result<Option<KeyCounts>, Refusal> {
+        if self.binding.statistics_command.is_none() {
+            return Ok(None);
+        }
+        key.counts.map(Some).ok_or_else(|| self.not_counted(key))
+    }
+
+    fn check_settings(&self, edge: &Edge) -> Result<(), Refusal> {
+        let r = edge.relationship;
+        for setting in &r.settings {
+            let end = match (
+                setting.element.as_str(),
+                setting.attribute.as_deref(),
+                setting.value.as_deref(),
+            ) {
+                ("first-end-point", Some("unique-key"), Some("true")) => &r.first,
+                ("second-end-point", Some("unique-key"), Some("true")) => &r.second,
+                _ => {
+                    let name = match (&setting.attribute, &setting.value) {
+                        (Some(attribute), Some(value)) => {
+                            format!("{}@{attribute}={value:?}", setting.element)
+                        }
+                        _ => setting.element.clone(),
+                    };
+                    return Err(Refusal::member(
+                        "relationshipSettings",
+                        format!("the relationship has the non-default setting {name}"),
+                    ));
+                }
+            };
+            if let Some(counts) = self.counts(end)? {
+                let rows = self.rows(end).ok_or_else(|| self.not_counted(end))?;
+                if counts.distinct != rows || counts.null_keys > 0 {
+                    return Err(Refusal::member(
+                        "relationshipSettings",
+                        format!(
+                            "the key {} of `{}` is marked unique, but has {} distinct, {} \
+                             nullKeys, {rows} rows",
+                            end.describe(),
+                            self.caption(&end.relation),
+                            counts.distinct,
+                            counts.null_keys
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Rule R2.11: an edge whose key has several parts, or a part computed by a calculation of
+    /// the many side's fields. The one side's parts are staged columns, whose nulls, case
+    /// variants, trailing spaces and distinct values the staged copy's statistics count; its
+    /// combinations are unique when one part is, and not unique when the parts' distinct
+    /// values cannot make one combination per row.
+    fn check_one_side_parts<'a, T>(
+        &self,
+        edge: &Edge<'a>,
+        mut field: impl FnMut(&'a str) -> Result<T, String>,
+    ) -> Result<Vec<T>, String> {
+        if edge.many.parts.len() != edge.one.parts.len() {
+            return Err("a relationship's ends have different numbers of parts".to_owned());
+        }
+        edge.one
+            .parts
+            .iter()
+            .map(|part| match part {
+                KeyPart::Field { field: name, .. } => field(name),
+                KeyPart::Formula { .. } => {
+                    let one_key = edge.one.describe();
+                    let one_caption = self.caption(&edge.one.relation);
+                    Err(format!(
+                        "the key {one_key} of `{one_caption}` is computed by a calculation: rule \
+                         R2.11 relates a computed key only on the many side's end, and the worksheet \
+                         reaches `{one_caption}` as the one side"
+                    ))
+                }
+            })
+            .collect()
+    }
+
+    fn check_computed(&self, edge: &Edge, lookup: bool) -> Result<EdgeKeys, Refusal> {
+        let (many_key, one_key) = (edge.many.describe(), edge.one.describe());
+        let one_caption = self.caption(&edge.one.relation);
+        if self.options.deviation == Some(Deviation::RelationshipAsInnerJoin) {
+            return Err(format!(
+                "the relationship on {many_key} and {one_key} is not one field at each end, \
+                 which the inner join's semi join does not cover"
+            )
+            .into());
+        }
+        let live = self.binding.statistics_command.is_some();
+        let proof = self.keys_proven_exact(edge);
+        let ones = self.check_one_side_parts(edge, |field| {
+            let Some(column) = self.binding.fields.get(field) else {
+                return Err("a relationship's key is not staged".to_owned());
+            };
+            Ok((field, column))
+        })?;
+        let mut many_parts = Vec::new();
+        let mut one_parts = Vec::new();
+        for (part, (one_field, one)) in edge.many.parts.iter().zip(&ones) {
+            let Some(one_type) = one.value_type else {
+                return Err(format!("the key {one_field} has a type that is not planned").into());
+            };
+            let text = one_type == ScalarType::String;
+            let value = match part {
+                KeyPart::Field { field, delta_name } => {
+                    let Some(many) = self.binding.fields.get(field) else {
+                        return Err("a relationship's key is not staged".into());
+                    };
+                    if many.value_type != Some(one_type) {
+                        return Err(format!(
+                            "the keys {field} and {one_field} have different types"
+                        )
+                        .into());
+                    }
+                    if text {
+                        check_key_collation(field, many, (one_field, one), proof, live)?;
+                        check_key_collation(one_field, one, (field, many), proof, live)?;
+                        check_key_case_variants(field, many.has_case_variants(), live)?;
+                        trailing_spaces(field, many, live)?;
+                    }
+                    source(one_type, many.nullable, delta_name)
+                }
+                KeyPart::Formula { formula } => {
+                    let raw = self.options.deviation == Some(Deviation::ComputedKeyRawField);
+                    let value = self.lower_part(formula, &edge.many.relation, raw)?;
+                    if value.value_type != one_type && !raw {
+                        return Err(format!(
+                            "the key {formula} and {one_field} have different types"
+                        )
+                        .into());
+                    }
+                    if text {
+                        return Err(format!(
+                            "the text key {formula} is computed by a calculation: whether its \
+                             values differ only in case or end in white space is not counted \
+                             (R2.11)"
+                        )
+                        .into());
+                    }
+                    value
+                }
+            };
+            if text {
+                check_key_case_variants(one_field, one.has_case_variants(), live)?;
+                trailing_spaces(one_field, one, live)?;
+            }
+            if !lookup {
+                self.one_side_nulls(edge, one_field, one)?;
+            }
+            many_parts.push(value);
+            one_parts.push(source(one_type, one.nullable, &one.delta_name));
+        }
+        let rows = self.one_side_rows(edge);
+        let keys = ones.iter().map(|(_, c)| c.delta_name.clone()).collect();
+        let computed = EdgeKeys::Computed {
+            many: many_parts,
+            one: one_parts,
+            keys,
+        };
+        if lookup {
+            return Ok(computed);
+        }
+        // The relationship statistics count the combinations themselves: unique exactly when
+        // every row with no null part has its own (rows with a null part are refused above).
+        if let (Some(counts), Some(rows)) = (edge.one.counts, rows) {
+            if counts.distinct + counts.null_keys == rows {
+                return Ok(computed);
+            }
+            return Err(format!(
+                "the key {one_key} of `{one_caption}` is not unique ({} distinct combinations \
+                 on {} rows with no null part): a many-to-many relationship is not planned",
+                counts.distinct,
+                rows - counts.null_keys.min(rows)
+            )
+            .into());
+        }
+        let distinct: Option<Vec<u64>> = ones.iter().map(|(_, c)| c.distinct_count).collect();
+        let no_nulls = ones.iter().all(|(_, c)| c.null_count == Some(0));
+        let unknown = || {
+            Err(format!(
+                "whether the key {one_key} of `{one_caption}` is unique is not known: the staged \
+                 copy's statistics do not count its combinations (R2.11)"
+            )
+            .into())
+        };
+        match (distinct, rows) {
+            (Some(distinct), Some(rows)) if !distinct.contains(&rows) => {
+                // At most the product of the parts' distinct values, when no part is null.
+                let most = distinct.iter().try_fold(1u64, |acc, n| acc.checked_mul(*n));
+                if ones.len() == 1 || (no_nulls && most.is_some_and(|m| m < rows)) {
+                    return Err(format!(
+                        "the key {one_key} of `{one_caption}` is not unique (at most {} \
+                         distinct values on {rows} rows): a many-to-many relationship is not \
+                         planned",
+                        most.unwrap_or(u64::MAX)
+                    )
+                    .into());
+                }
+                if live {
+                    return unknown();
+                }
+            }
+            (None, _) | (_, None) if live => return unknown(),
+            _ => {}
+        }
+        Ok(computed)
+    }
+
+    /// A part of the many side's key computed by `formula` ([`lower_part`]).
+    fn lower_part(&self, formula: &str, relation: &str, raw: bool) -> Result<TypedExpr, String> {
+        lower_part(
+            self.model,
+            self.datasource,
+            self.binding,
+            formula,
+            relation,
+            raw,
+        )
+    }
+
+    fn lookup_edges(
+        &self,
+        tree: &Tree,
+        columns: &[ModelColumn],
+        join: Option<&join_grain::JoinGrain>,
+    ) -> Result<(BTreeSet<usize>, BTreeSet<usize>), Refusal> {
+        let mut edges = BTreeSet::new();
+        let mut fixed_sides = BTreeSet::new();
+        for column in columns {
+            if join.is_some_and(|j| j.values.contains_key(&column.name)) {
+                continue;
+            }
+            let ColumnDefinition::Derived { expr } = &column.definition else {
+                continue;
+            };
+            let marks = table_marks(expr);
+            if marks.len() < 2 {
+                continue;
+            }
+            if self.reversed_join(tree, expr, &marks) {
+                continue;
+            }
+            if marks.iter().flatten().any(|i| {
+                tree.path(*i)
+                    .filter(|&j| {
+                        let end = tree.edges[j].one;
+                        end.counts
+                            .zip(self.rows(end))
+                            .is_some_and(|(counts, rows)| {
+                                counts.distinct < rows.saturating_sub(counts.null_keys)
+                            })
+                    })
+                    .take(2)
+                    .count()
+                    == 2
+            }) {
+                return Err(Refusal::member(
+                    "fanOutChain",
+                    format!(
+                        "the column `{}` crosses two or more steps toward a many side",
+                        column.name
+                    ),
+                ));
+            }
+            if let Some(form) = self.checked_lookup_form(tree, expr, &marks, &column.name)? {
+                if let LookupForm::OneSideFixed(sides) = form {
+                    fixed_sides.extend(sides);
+                }
+                edges.extend(marks.into_iter().flatten().map(|i| i - 1));
+            }
+        }
+        Ok((edges, fixed_sides))
+    }
+
+    fn checked_lookup_form(
+        &self,
+        tree: &Tree,
+        expr: &TypedExpr,
+        marks: &BTreeSet<Option<usize>>,
+        column: &str,
+    ) -> Result<Option<LookupForm>, Refusal> {
+        let form = lookup_form(tree, expr, marks, column);
+        if matches!(&form, Err(reason) if reason.member == Some("lookupOfMixedLod")) {
+            for edge in &tree.edges {
+                self.check_one_side_parts(edge, |_| Ok(()))?;
+            }
+        }
+        form
+    }
+
+    fn check_lookup_uniqueness(&self, edge: &Edge) -> Result<(), Refusal> {
+        if let Some(counts) = self.counts(edge.one)? {
+            let rows = self
+                .one_side_rows(edge)
+                .ok_or_else(|| self.not_counted(edge.one))?;
+            if counts.distinct != rows || counts.null_keys != 0 {
+                return Err(Refusal::member(
+                    "manyToMany",
+                    format!(
+                        "the lookup key {} of `{}` is not unique ({} distinct, {} nullKeys, \
+                         {rows} rows)",
+                        edge.one.describe(),
+                        self.caption(&edge.one.relation),
+                        counts.distinct,
+                        counts.null_keys
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn lookup(
+        &self,
+        edge: &Edge,
+        keys: &EdgeKeys,
+        columns: Vec<String>,
+    ) -> Result<Lookup, Refusal> {
+        let Some(index) = self
             .binding
             .tables
             .iter()
-            .find(|t| t.relation == edge.one.relation)
-            .and_then(|t| t.row_count);
-        match (one.distinct_count, rows) {
-            (Some(distinct), Some(rows)) if distinct != rows => Err(format!(
-                "the key {} of `{}` is not unique ({distinct} distinct values on {rows} rows, \
-                 nulls not counted): a many-to-many relationship is not planned",
-                edge.one.field,
-                self.caption(&edge.one.relation)
-            )),
-            (None, _) | (_, None) if live => Err(format!(
-                "whether the key {} of `{}` is unique is not known: the staged copy's \
-                 statistics do not count it",
-                edge.one.field,
-                self.caption(&edge.one.relation)
-            )),
-            _ => Ok(()),
+            .position(|t| t.relation == edge.one.relation)
+        else {
+            return Err("a lookup reads a table that is not staged".into());
+        };
+        let keys = match keys {
+            EdgeKeys::Single => {
+                let (Some((field, column)), Some((_, key))) =
+                    (edge.many.single(), edge.one.single())
+                else {
+                    return Err("a lookup key is not one field".into());
+                };
+                let bound = &self.binding.fields[field];
+                let Some(value_type) = bound.value_type else {
+                    return Err("a lookup key's type is not planned".into());
+                };
+                vec![LookupKey {
+                    column: source(value_type, bound.nullable, column),
+                    key: key.to_owned(),
+                }]
+            }
+            EdgeKeys::Computed { many, keys, .. } => many
+                .iter()
+                .cloned()
+                .zip(keys.iter().cloned())
+                .map(|(column, key)| LookupKey { column, key })
+                .collect(),
+        };
+        Ok(Lookup {
+            table: edge.one.delta_table.clone(),
+            name: format!("{LOOKUP_ALIAS_PREFIX}{index}"),
+            keys,
+            columns,
+            fixed: BTreeMap::new(),
+            grouped: None,
+            shift_keys: self.options.deviation == Some(Deviation::LookupIgnoresKey),
+        })
+    }
+
+    fn check_lookup_use(
+        &self,
+        tree: &Tree,
+        root: &Design,
+        query: &QueryPlan,
+        column: &ModelColumn,
+        expr: &TypedExpr,
+        marks: &BTreeSet<Option<usize>>,
+    ) -> Result<(), Refusal> {
+        let is_column = |c: &ColumnRef| c.table == root.table && c.column == column.name;
+        let reads_column = |expr: &TypedExpr| {
+            let mut found = false;
+            crate::functions::visit(expr, &mut |e| {
+                found |= match &e.node {
+                    ExprNode::Column { column } => is_column(column),
+                    ExprNode::Lod { name } => query.lods.iter().any(|lod| {
+                        &lod.name == name
+                            && matches!(&lod.realization, LodRealization::Column { column }
+                                if is_column(column))
+                    }),
+                    _ => false,
+                };
+            });
+            found
+        };
+        let mut bad_aggregate = None;
+        let mut check = |expr| {
+            crate::functions::visit(expr, &mut |value| {
+                if let ExprNode::Aggregate { function, arg, .. } = &value.node
+                    && !lookup_aggregate(*function)
+                    && reads_column(arg)
+                {
+                    bad_aggregate = Some(*function);
+                }
+            });
+        };
+        for m in &query.measures {
+            check(&m.expr);
         }
+        for lod in &query.lods {
+            if let LodRealization::Query { body, .. } = &lod.realization {
+                check(body);
+            }
+        }
+        if let Some(function) = bad_aggregate {
+            return Err(Refusal::member(
+                "lookupAggregate",
+                format!(
+                    "{} of the lookup column `{}` is not planned",
+                    super::measures::aggregate_name(function),
+                    column.name
+                ),
+            ));
+        }
+
+        let mut unmatched = BTreeSet::new();
+        for i in marks.iter().flatten() {
+            if self
+                .counts(tree.edges[*i - 1].many)?
+                .is_some_and(|c| c.unmatched > 0 || c.null_keys > 0)
+            {
+                unmatched.insert(*i);
+            }
+        }
+        if unmatched.is_empty() {
+            return Ok(());
+        }
+        let mut tests_null = false;
+        crate::functions::visit(expr, &mut |e| {
+            if let ExprNode::Call {
+                function: ScalarFunction::IsNull | ScalarFunction::IfNull,
+                args,
+            } = &e.node
+            {
+                tests_null |= args.first().is_some_and(|x| {
+                    table_marks(x)
+                        .iter()
+                        .flatten()
+                        .any(|i| unmatched.contains(i))
+                });
+            }
+        });
+        if tests_null {
+            return Err(Refusal::member(
+                "nullTest",
+                format!(
+                    "the lookup column `{}` tests a one-side value for null with unmatched rows",
+                    column.name
+                ),
+            ));
+        }
+
+        let sorted = self.ws.sorts.iter().filter_map(|s| s.using.as_ref());
+        let derived_measure = |name| {
+            query
+                .measures
+                .iter()
+                .any(|m| m.name == name && reads_column(&m.expr))
+        };
+        if query.group_by.iter().any(is_column)
+            || query
+                .filters
+                .iter()
+                .any(|f| is_column(&f.column) || f.order.as_ref().is_some_and(is_column))
+            || query
+                .computed_dimensions
+                .iter()
+                .any(|d| d.reads.iter().any(is_column))
+            || query
+                .computed_filters
+                .iter()
+                .any(|f| f.reads.iter().any(is_column))
+            || query
+                .lods
+                .iter()
+                .any(|l| l.dimensions.iter().any(is_column))
+            || root.row_filters.iter().any(|f| f.column == column.name)
+            || query
+                .measure_filters
+                .iter()
+                .any(|f| derived_measure(f.measure.as_str()))
+            || query.table_calc_filters.iter().any(|f| {
+                f.column.as_ref().is_some_and(is_column) || derived_measure(f.calc.as_str())
+            })
+            || sorted.into_iter().any(|id| {
+                query
+                    .measures
+                    .iter()
+                    .any(|m| &m.instance == id && reads_column(&m.expr))
+                    || self
+                        .model
+                        .instance(id)
+                        .and_then(|i| i.field.as_ref())
+                        .is_some_and(|f| column.represents.contains(f))
+            })
+        {
+            return Err(Refusal::member(
+                "unmatchedDimension",
+                format!(
+                    "the lookup column `{}` is used as a dimension, filter or sort with \
+                     unmatched rows",
+                    column.name
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    fn lookup_value(
+        &self,
+        tree: &Tree,
+        root: &mut Design,
+        keys: &[Option<EdgeKeys>],
+        expr: &TypedExpr,
+        mut fixed: BTreeMap<usize, BTreeMap<String, TypedExpr>>,
+    ) -> Result<TypedExpr, Refusal> {
+        let mut by_side: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for column in sources(expr) {
+            if let Some((i, own)) = split_mark(&column) {
+                by_side.entry(i).or_default().push(own.to_owned());
+            }
+        }
+        for &side in fixed.keys() {
+            by_side.entry(side).or_default();
+        }
+        let mut lookups = BTreeMap::new();
+        let mut matched = None;
+        for (i, mut columns) in by_side {
+            columns.sort();
+            columns.dedup();
+            let key = keys[i - 1]
+                .as_ref()
+                .ok_or("a lookup must have a checked key")?;
+            let mut lookup = self.lookup(&tree.edges[i - 1], key, columns)?;
+            lookup.fixed = fixed.remove(&i).unwrap_or_default();
+            let flag = source(ScalarType::Boolean, false, &lookup.match_name());
+            matched = Some(matched.map_or_else(
+                || flag.clone(),
+                |left| TypedExpr {
+                    value_type: ScalarType::Boolean,
+                    nullable: false,
+                    node: ExprNode::Binary {
+                        op: BinaryOperator::And,
+                        left: Box::new(left),
+                        right: Box::new(flag.clone()),
+                    },
+                },
+            ));
+            if let Some(prior) = root.lookups.iter_mut().find(|l| l.name == lookup.name) {
+                if !prior.merge_columns(&lookup) {
+                    return Err("a lookup has different keys in two worksheets".into());
+                }
+            } else {
+                root.lookups.push(lookup.clone());
+            }
+            lookups.insert(i, lookup);
+        }
+        root.lookups.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut value = expr.clone();
+        remap_sources(&mut value, &|column| {
+            split_mark(column).and_then(|(i, own)| lookups.get(&i).map(|l| l.value_name(own)))
+        });
+        let Some(when) = matched else {
+            return Err("a lookup calculation reads no related table".into());
+        };
+        if self.options.deviation == Some(Deviation::LookupOnUnmatched) {
+            return Ok(value);
+        }
+        Ok(TypedExpr {
+            value_type: value.value_type,
+            nullable: true,
+            node: ExprNode::If {
+                branches: vec![Branch { when, then: value }],
+                otherwise: None,
+            },
+        })
+    }
+
+    fn lower_lookup(
+        &self,
+        tree: &Tree,
+        root: &mut Design,
+        keys: &[Option<EdgeKeys>],
+        expr: &TypedExpr,
+        form: LookupForm,
+    ) -> Result<TypedExpr, Refusal> {
+        if matches!(form, LookupForm::Row) {
+            return self.lookup_value(tree, root, keys, expr, BTreeMap::new());
+        }
+        let mut value = expr.clone();
+        if let LookupForm::OneSideFixed(sides) = form {
+            let lookups: BTreeMap<_, _> = sides
+                .into_iter()
+                .map(|i| {
+                    let key = keys[i - 1]
+                        .as_ref()
+                        .ok_or("a lookup must have a checked key")?;
+                    self.lookup(&tree.edges[i - 1], key, Vec::new())
+                        .map(|l| (i, l))
+                })
+                .collect::<Result<_, _>>()?;
+            let mut fixed: BTreeMap<usize, BTreeMap<String, TypedExpr>> = BTreeMap::new();
+            visit_mut::<Refusal>(&mut value, &mut |e| {
+                if let Some(i) = one_side_window(e) {
+                    let mut definition = e.clone();
+                    unmark(&mut definition);
+                    let name = definition_digest(&definition)?;
+                    e.node = ExprNode::Source {
+                        column: lookups[&i].fixed_name(&name),
+                    };
+                    let prior = fixed.entry(i).or_default().insert(name, definition.clone());
+                    if prior.is_some_and(|p| p != definition) {
+                        return Err("a lookup has different keys in two worksheets".into());
+                    }
+                }
+                Ok(())
+            })?;
+            return self.lookup_value(tree, root, keys, &value, fixed);
+        }
+        // Guard the row value, not the FIXED result that every row in the partition shares.
+        visit_mut::<Refusal>(&mut value, &mut |e| {
+            if let ExprNode::Window { arg, .. } = &mut e.node
+                && lookup_shape(tree, arg, &table_marks(arg))
+            {
+                **arg = self.lookup_value(tree, root, keys, arg, BTreeMap::new())?;
+            }
+            Ok(())
+        })?;
+        Ok(value)
     }
 
     /// The worksheet planned with `tree.root` as the root, with the conditions on parameters
     /// its plan depends on.
-    fn orient(&self, tree: &Tree) -> Result<Oriented, String> {
+    fn orient(&self, tree: &Tree) -> Result<Oriented, Refusal> {
         for edge in &tree.edges {
-            self.check_keys(edge)?;
+            self.check_settings(edge)?;
         }
+        let legacy_keys = || {
+            tree.edges
+                .iter()
+                .map(|edge| self.check_keys(edge, false).map(Some))
+                .collect::<Result<Vec<_>, _>>()
+        };
         let names = marked(self.names, self.datasource, self.binding, tree);
-        let outcome = plan_sheet(
+        let outcome = plan_sheet_with_defaults(
             self.model,
             &names,
             self.options,
@@ -350,10 +1540,69 @@ impl Across<'_> {
             },
             self.ws,
             self.designs,
+            true,
         );
         let (Some(mut query), [design]) = (outcome.plan.query, outcome.designs.as_slice()) else {
             let first = outcome.plan.blockers.first().map(|b| b.message.clone());
-            return Err(first.unwrap_or_else(|| "it does not plan".to_owned()));
+            legacy_keys()?;
+            return Err(first
+                .unwrap_or_else(|| "it does not plan".to_owned())
+                .into());
+        };
+        let join = if query.measures.is_empty() {
+            None
+        } else {
+            self.join_grain(tree, &design.columns)?
+        };
+        let native = if let Some(join) = &join {
+            join.check_lod_dimensions(&query, &design.columns)?;
+            let columns = join.values.keys().cloned().collect();
+            let native = join_has_native_measure(self.model, design, &query, &columns)?;
+            if native {
+                self.check_native_join_view(design, &query, &columns)?;
+            }
+            native
+        } else {
+            false
+        };
+        let (lookup_edges, fixed_sides) = if query.measures.is_empty() {
+            (BTreeSet::new(), BTreeSet::new())
+        } else {
+            self.lookup_edges(tree, &design.columns, join.as_ref())?
+        };
+        let keys = if lookup_edges.is_empty() && join.is_none() {
+            legacy_keys()?
+        } else {
+            for (i, edge) in tree.edges.iter().enumerate() {
+                if join.as_ref().is_some_and(|j| j.other_edge() == i) {
+                    continue;
+                }
+                if let Err(uncounted) = self.counts(edge.many).and_then(|_| self.counts(edge.one)) {
+                    let lookup = lookup_edges.contains(&i)
+                        || join.as_ref().is_some_and(|j| j.bridge_edge() == i);
+                    // Missing counts cannot establish that the text comparison agrees.
+                    if let Err(refusal) = self.check_keys(edge, lookup)
+                        && refusal.member == Some("keyCollation")
+                    {
+                        return Err(refusal);
+                    }
+                    return Err(uncounted);
+                }
+            }
+            let mut keys = Vec::new();
+            for (i, edge) in tree.edges.iter().enumerate() {
+                if join.as_ref().is_some_and(|j| j.other_edge() == i) {
+                    keys.push(None);
+                    continue;
+                }
+                let lookup = lookup_edges.contains(&i)
+                    || join.as_ref().is_some_and(|j| j.bridge_edge() == i);
+                if lookup {
+                    self.check_lookup_uniqueness(edge)?;
+                }
+                keys.push(Some(self.check_keys(edge, lookup)?));
+            }
+            keys
         };
         let mut root = design.clone();
         let mut related: Vec<Design> = Vec::new();
@@ -379,11 +1628,36 @@ impl Across<'_> {
             };
             related.push(design);
         }
+        if fixed_sides.iter().any(|&i| {
+            let side = &related[i - 1];
+            !side.row_filters.is_empty() || !side.semi_joins.is_empty()
+        }) {
+            return Err("a data source filter reads a related table".into());
+        }
+        if let Some(join) = &join {
+            join.check_staged_rows(&related)?;
+            join.register(&mut root)?;
+        }
 
         // Move every column that reads only one related table to that table's design.
         let mut moved: BTreeMap<String, ColumnRef> = BTreeMap::new();
         let mut kept = Vec::new();
+        let mut late = Vec::new();
         for column in std::mem::take(&mut root.columns) {
+            if let Some(join) = &join
+                && let Some(expr) = join.values.get(&column.name)
+            {
+                let name = root
+                    .naming
+                    .name(&column.definition)
+                    .unwrap_or_else(|| column.name.clone());
+                late.push((
+                    column,
+                    name,
+                    join_grain::guarded(join.joined(), expr.clone()),
+                ));
+                continue;
+            }
             let target = match &column.definition {
                 ColumnDefinition::Copy { column: source } => split_mark(source).map(|(i, own)| {
                     (
@@ -404,29 +1678,47 @@ impl Across<'_> {
                     })
                 }
                 ColumnDefinition::Derived { expr } => {
-                    let marks: BTreeSet<Option<usize>> = sources(expr)
-                        .iter()
-                        .map(|s| split_mark(s).map(|(i, _)| i))
-                        .collect();
+                    let marks = table_marks(expr);
                     match marks.iter().copied().collect::<Vec<_>>().as_slice() {
                         [Some(i)] => {
-                            if has_window(expr) {
+                            if has_window(expr) && !fixed_sides.contains(i) {
                                 return Err(format!(
                                     "the column `{}` aggregates the related table `{}`",
                                     column.name,
                                     related[i - 1].table
-                                ));
+                                )
+                                .into());
                             }
                             let mut expr = expr.clone();
                             unmark(&mut expr);
                             Some((*i, ColumnDefinition::Derived { expr }))
                         }
                         [] | [None] => None,
+                        _ if !lookup_edges.is_empty() => {
+                            let Some(form) =
+                                self.checked_lookup_form(tree, expr, &marks, &column.name)?
+                            else {
+                                return Err(format!(
+                                    "the column `{}` reads several tables",
+                                    column.name
+                                )
+                                .into());
+                            };
+                            self.check_lookup_use(tree, design, &query, &column, expr, &marks)?;
+                            let name = root
+                                .naming
+                                .name(&column.definition)
+                                .unwrap_or_else(|| column.name.clone());
+                            let expr = self.lower_lookup(tree, &mut root, &keys, expr, form)?;
+                            late.push((column, name, expr));
+                            continue;
+                        }
                         _ => {
                             return Err(format!(
                                 "the column `{}` reads several tables",
                                 column.name
-                            ));
+                            )
+                            .into());
                         }
                     }
                 }
@@ -436,9 +1728,11 @@ impl Across<'_> {
                     return Err(format!(
                         "the column `{}` ranks the text of a related table",
                         column.name
-                    ));
+                    )
+                    .into());
                 }
                 ColumnDefinition::Key { .. }
+                | ColumnDefinition::ComputedKey { .. }
                 | ColumnDefinition::Rank { .. }
                 | ColumnDefinition::Geocode { .. } => None,
             };
@@ -462,16 +1756,27 @@ impl Across<'_> {
             .iter()
             .any(|f| moved.contains_key(&f.column))
         {
-            return Err("a data source filter reads a related table".to_owned());
+            return Err("a data source filter reads a related table".into());
         }
         if !root.semi_joins.is_empty()
             && self.options.deviation != Some(Deviation::RelationshipAsInnerJoin)
         {
-            return Err("a semi join is planned on the root".to_owned());
+            return Err("a semi join is planned on the root".into());
         }
 
+        // A materialized lookup FIXED is read by its LOD name, not a direct column reference.
+        let lookup_lods: BTreeSet<_> = query
+            .lods
+            .iter()
+            .filter(|lod| {
+                matches!(&lod.realization, LodRealization::Column { column }
+                    if column.table == root.table
+                        && late.iter().any(|(c, _, expr)| c.name == column.column && has_window(expr)))
+            })
+            .map(|lod| lod.name.as_str())
+            .collect();
         // Every measure reads the root, and none reads a related table.
-        let mut reads_root = false;
+        let mut reads_root = join.is_some();
         for measure in &query.measures {
             let mut reads_related = false;
             crate::functions::visit(&measure.expr, &mut |e| {
@@ -484,16 +1789,20 @@ impl Across<'_> {
                         reads_root = true;
                     }
                 }
+                if let ExprNode::Lod { name } = &e.node {
+                    reads_root |= lookup_lods.contains(name.as_str());
+                }
             });
             if reads_related {
                 return Err(format!(
                     "the measure `{}` reads a table related to `{}`",
                     measure.name, root.table
-                ));
+                )
+                .into());
             }
         }
         if !reads_root {
-            return Err(format!("no measure reads `{}`", root.table));
+            return Err(format!("no measure reads `{}`", root.table).into());
         }
         let reads_moved = |value: &serde_json::Value| {
             let mut found = false;
@@ -507,7 +1816,8 @@ impl Across<'_> {
                 return Err(format!(
                     "the level-of-detail value `{}` reads a related table",
                     lod.name
-                ));
+                )
+                .into());
             }
         }
         for d in &query.computed_dimensions {
@@ -515,41 +1825,111 @@ impl Across<'_> {
                 return Err(format!(
                     "the computed dimension `{}` reads a related table",
                     d.column.column
-                ));
+                )
+                .into());
             }
         }
-        query = retarget(&query, &root.table, &moved)?;
+        if !late.is_empty() {
+            for group in &query.group_by {
+                if group.table != root.table {
+                    continue;
+                }
+                let Some(to) = moved.get(&group.column) else {
+                    continue;
+                };
+                let Some(index) = related.iter().position(|d| d.table == to.table) else {
+                    continue;
+                };
+                for j in tree.path(index + 1) {
+                    let one = tree.edges[j].one;
+                    if let Some(counts) = self.counts(one)?
+                        && counts.unmatched > 0
+                    {
+                        return Err(Refusal::member(
+                            "unmatchedMembers",
+                            format!(
+                                "the worksheet groups by `{}` of `{}`, with {} unmatched \
+                                 one-side rows",
+                                to.column, to.table, counts.unmatched
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
 
         // One relationship per edge, on integer keys numbered from the one side's values.
-        for (i, edge) in tree.edges.iter().enumerate() {
-            let label = format!("{} Key", related[i].table);
-            let to = related[i].key_column(
-                &edge.one.delta_name,
-                &edge.one.delta_table,
-                &edge.one.delta_name,
-                &label,
-            );
-            // Breadth-first order puts a parent before its children, so its index is known.
-            let many = match tree.index(&edge.many.relation) {
-                Some(0) => &mut root,
-                Some(parent) => &mut related[parent - 1],
-                None => return Err("a relationship leaves the tree".to_owned()),
+        let mut staged_only = BTreeSet::new();
+        if let Some(join) = &join {
+            staged_only.insert(join.other_edge());
+            let i = join.bridge_edge();
+            if !moved.values().any(|c| c.table == related[i].table)
+                && !tree.edges.iter().enumerate().any(|(j, edge)| {
+                    j != join.other_edge() && edge.many.relation == tree.edges[i].one.relation
+                })
+            {
+                staged_only.insert(i);
+            }
+        }
+        for ((i, edge), keys) in tree.edges.iter().enumerate().zip(keys) {
+            let Some(keys) = keys.filter(|_| !staged_only.contains(&i)) else {
+                continue;
             };
-            let from = many.key_column(
-                &edge.many.delta_name,
-                &edge.one.delta_table,
-                &edge.one.delta_name,
-                &label,
-            );
+            let label = format!("{} Key", related[i].table);
+            let (Some(many_index), single) = (tree.index(&edge.many.relation), edge.many.single())
+            else {
+                return Err("a relationship leaves the tree".into());
+            };
+            let (to, from) = match (keys, single, edge.one.single()) {
+                (EdgeKeys::Single, Some((_, many_name)), Some((_, one_name))) => {
+                    let to =
+                        related[i].key_column(one_name, &edge.one.delta_table, one_name, &label);
+                    // Breadth-first order puts a parent before its children, so its index is
+                    // known.
+                    let many = if many_index == 0 {
+                        &mut root
+                    } else {
+                        &mut related[many_index - 1]
+                    };
+                    let from = many.key_column(many_name, &edge.one.delta_table, one_name, &label);
+                    (to, from)
+                }
+                (EdgeKeys::Computed { many, one, keys }, ..) => {
+                    let to = related[i].computed_key_column(
+                        one,
+                        &edge.one.delta_table,
+                        keys.clone(),
+                        &label,
+                    );
+                    let design = if many_index == 0 {
+                        &mut root
+                    } else {
+                        &mut related[many_index - 1]
+                    };
+                    let from =
+                        design.computed_key_column(many, &edge.one.delta_table, keys, &label);
+                    (to, from)
+                }
+                (EdgeKeys::Single, ..) => {
+                    return Err("a relationship's key is not one field".into());
+                }
+            };
+            let many = if many_index == 0 {
+                &mut root
+            } else {
+                &mut related[many_index - 1]
+            };
             many.relationships.push(Relationship { from, to });
             many.relationships.sort();
             many.relationships.dedup();
-            if self.options.deviation == Some(Deviation::RelationshipAsInnerJoin) {
+            if self.options.deviation == Some(Deviation::RelationshipAsInnerJoin)
+                && let (Some((_, many_name)), Some((_, one_name))) = (single, edge.one.single())
+            {
                 // What an inner join does to the many side: its rows with no match go.
                 let join = SemiJoin {
-                    column: edge.many.delta_name.clone(),
+                    column: many_name.to_owned(),
                     table: edge.one.delta_table.clone(),
-                    key: edge.one.delta_name.clone(),
+                    key: one_name.to_owned(),
                 };
                 if !many.semi_joins.contains(&join) {
                     many.semi_joins.push(join);
@@ -558,12 +1938,36 @@ impl Across<'_> {
             }
         }
 
-        crate::dax::query(&query).map_err(|e| e.to_string())?;
+        for (mut column, name, expr) in late {
+            column.definition = ColumnDefinition::Derived { expr };
+            let from = column.name.clone();
+            let to = root.adopt_lookup(column, &name);
+            for filter in &mut root.row_filters {
+                if filter.column == from {
+                    filter.column.clone_from(&to.column);
+                }
+            }
+            moved.insert(from, to);
+        }
+        query = retarget(&query, &root.table, &moved)?;
+        if let Some(join) = &join {
+            self.lower_join_query(&mut root, &mut query, join, &moved, native)?;
+        }
+        lower_measure_defaults(&mut query);
+        let blockers = lookup_fixed_nesting_blockers(&root);
         let mut designs = vec![root];
-        designs.extend(related);
-        for d in &designs {
-            crate::sql::derive_sql_with(&d.clone().finish(), self.options.deviation)
-                .map_err(|e| e.to_string())?;
+        designs.extend(
+            related
+                .into_iter()
+                .enumerate()
+                .filter_map(|(i, design)| (!staged_only.contains(&i)).then_some(design)),
+        );
+        if blockers.is_empty() {
+            crate::dax::query(&query).map_err(|e| e.to_string())?;
+            for d in &designs {
+                crate::sql::derive_sql_with(&d.clone().finish(), self.options.deviation)
+                    .map_err(|e| e.to_string())?;
+            }
         }
         Ok(Oriented {
             query,
@@ -571,8 +1975,18 @@ impl Across<'_> {
             folds: outcome.folds,
             parameters: outcome.plan.parameters,
             warnings: outcome.plan.warnings,
+            blockers,
         })
     }
+}
+
+fn definition_digest(value: &impl serde::Serialize) -> Result<String, Refusal> {
+    let data = serde_json::to_vec(value).map_err(|why| why.to_string())?;
+    let mut name = String::with_capacity(64);
+    for byte in Sha256::digest(data) {
+        let _ = write!(name, "{byte:02x}");
+    }
+    Ok(name)
 }
 
 /// A worksheet planned across a relationship tree.
@@ -585,6 +1999,8 @@ struct Oriented {
     /// What the plan answers over budget (`groupingMembers`), bounded while the worksheet is
     /// planned against the root, where every table's columns hold their staged counts.
     warnings: Vec<PlanWarning>,
+    /// Refusals only visible in the lowered columns of an otherwise valid orientation.
+    blockers: Vec<Blocker>,
 }
 
 /// The name map with `datasource` bound to the root's staged table, holding its own fields and
@@ -675,6 +2091,147 @@ fn sources(expr: &TypedExpr) -> Vec<String> {
     out
 }
 
+fn table_marks(expr: &TypedExpr) -> BTreeSet<Option<usize>> {
+    sources(expr)
+        .iter()
+        .map(|s| split_mark(s).map(|(i, _)| i))
+        .collect()
+}
+
+fn lookup_neighbours(tree: &Tree, marks: &BTreeSet<Option<usize>>) -> bool {
+    marks.len() > 1
+        && marks.contains(&None)
+        && marks
+            .iter()
+            .flatten()
+            .all(|i| tree.edges[*i - 1].many.relation == tree.root)
+}
+
+fn lookup_shape(tree: &Tree, expr: &TypedExpr, marks: &BTreeSet<Option<usize>>) -> bool {
+    lookup_neighbours(tree, marks) && !has_window(expr)
+}
+
+enum LookupForm {
+    Row,
+    Fixed,
+    OneSideFixed(BTreeSet<usize>),
+}
+
+fn lookup_aggregate(function: AggregateFunction) -> bool {
+    matches!(
+        function,
+        AggregateFunction::Sum
+            | AggregateFunction::Avg
+            | AggregateFunction::Min
+            | AggregateFunction::Max
+            | AggregateFunction::Count
+            | AggregateFunction::CountD
+    )
+}
+
+fn lookup_form(
+    tree: &Tree,
+    expr: &TypedExpr,
+    marks: &BTreeSet<Option<usize>>,
+    column: &str,
+) -> Result<Option<LookupForm>, Refusal> {
+    if lookup_shape(tree, expr, marks) {
+        return Ok(Some(LookupForm::Row));
+    }
+    if !has_window(expr) {
+        return Ok(None);
+    }
+    let related_reads = |e: &TypedExpr| {
+        sources(e)
+            .iter()
+            .filter(|s| split_mark(s).is_some())
+            .count()
+    };
+    let reads = related_reads(expr);
+    let mut body_reads = 0;
+    let mut partition_reads = 0;
+    let mut bad_aggregate = None;
+    crate::functions::visit(expr, &mut |e| {
+        if let ExprNode::Window {
+            function,
+            arg,
+            partition_by,
+            ..
+        } = &e.node
+            && lookup_shape(tree, arg, &table_marks(arg))
+        {
+            body_reads += related_reads(arg);
+            partition_reads += partition_by.iter().map(related_reads).sum::<usize>();
+            if !lookup_aggregate(*function) {
+                bad_aggregate = Some(*function);
+            }
+        }
+    });
+    // The row arguments are disjoint (none holds a window); do not broaden a lookup
+    // to other related row values elsewhere in the calculation.
+    if body_reads == 0 || body_reads + partition_reads != reads {
+        return lookup_of_fixed(tree, expr, marks, column);
+    }
+    if partition_reads > 0 {
+        return Err(Refusal::member(
+            "unmatchedDimension",
+            format!("the FIXED value `{column}` uses a dimension of a related table"),
+        ));
+    }
+    if let Some(function) = bad_aggregate {
+        return Err(Refusal::member(
+            "lookupAggregate",
+            format!(
+                "{} of the lookup in `{column}` is not planned",
+                super::measures::aggregate_name(function)
+            ),
+        ));
+    }
+    Ok(Some(LookupForm::Fixed))
+}
+
+fn one_side_window(expr: &TypedExpr) -> Option<usize> {
+    if matches!(expr.node, ExprNode::Window { .. }) {
+        let marks = table_marks(expr);
+        if marks.len() == 1 {
+            return marks.first().copied().flatten();
+        }
+    }
+    None
+}
+
+fn lookup_of_fixed(
+    tree: &Tree,
+    expr: &TypedExpr,
+    marks: &BTreeSet<Option<usize>>,
+    column: &str,
+) -> Result<Option<LookupForm>, Refusal> {
+    if !lookup_neighbours(tree, marks) {
+        return Ok(None);
+    }
+    let mut sides = BTreeSet::new();
+    let mut mixed = false;
+    let mut other = false;
+    crate::functions::visit(expr, &mut |e| {
+        if matches!(e.node, ExprNode::Window { .. }) {
+            if let Some(i) = one_side_window(e) {
+                sides.insert(i);
+            } else {
+                let marks = table_marks(e);
+                mixed |= marks.len() > 1 && marks.contains(&None);
+                other = true;
+            }
+        }
+    });
+    if mixed {
+        return Err(Refusal::member(
+            "lookupOfMixedLod",
+            format!("a FIXED input of the lookup column `{column}` reads the many side"),
+        ));
+    }
+    Ok((!sides.is_empty() && !other).then_some(LookupForm::OneSideFixed(sides)))
+}
+
 fn has_window(expr: &TypedExpr) -> bool {
     let mut found = false;
     crate::functions::visit(expr, &mut |e| {
@@ -685,43 +2242,67 @@ fn has_window(expr: &TypedExpr) -> bool {
 
 /// Removes the marks from the staged columns an expression reads.
 fn unmark(expr: &mut TypedExpr) {
-    match &mut expr.node {
-        ExprNode::Source { column } => {
-            if let Some((_, own)) = split_mark(column) {
-                *column = own.to_owned();
-            }
+    remap_sources(expr, &|column| {
+        split_mark(column).map(|(_, own)| own.to_owned())
+    });
+}
+
+fn remap_sources(expr: &mut TypedExpr, map: &impl Fn(&str) -> Option<String>) {
+    let Ok(()) = visit_mut::<std::convert::Infallible>(expr, &mut |e| {
+        if let ExprNode::Source { column } = &mut e.node
+            && let Some(new) = map(column)
+        {
+            *column = new;
         }
-        ExprNode::Column { .. }
+        Ok(())
+    });
+}
+
+pub(super) fn visit_mut<E>(
+    expr: &mut TypedExpr,
+    visit: &mut impl FnMut(&mut TypedExpr) -> Result<(), E>,
+) -> Result<(), E> {
+    visit(expr)?;
+    match &mut expr.node {
+        ExprNode::Source { .. }
+        | ExprNode::Column { .. }
         | ExprNode::Literal { .. }
         | ExprNode::Lod { .. }
         | ExprNode::Parameter { .. }
         | ExprNode::Cell { .. } => {}
-        ExprNode::Unary { operand, .. } => unmark(operand),
+        ExprNode::Unary { operand, .. } => visit_mut(operand, visit)?,
         ExprNode::Binary { left, right, .. } => {
-            unmark(left);
-            unmark(right);
+            visit_mut(left, visit)?;
+            visit_mut(right, visit)?;
         }
         ExprNode::If {
             branches,
             otherwise,
         } => {
             for branch in branches {
-                unmark(&mut branch.when);
-                unmark(&mut branch.then);
+                visit_mut(&mut branch.when, visit)?;
+                visit_mut(&mut branch.then, visit)?;
             }
             if let Some(otherwise) = otherwise {
-                unmark(otherwise);
+                visit_mut(otherwise, visit)?;
             }
         }
-        ExprNode::Call { args, .. } => args.iter_mut().for_each(unmark),
-        ExprNode::Aggregate { arg, .. } => unmark(arg),
+        ExprNode::Call { args, .. } => {
+            for arg in args {
+                visit_mut(arg, visit)?;
+            }
+        }
+        ExprNode::Aggregate { arg, .. } => visit_mut(arg, visit)?,
         ExprNode::Window {
             arg, partition_by, ..
         } => {
-            unmark(arg);
-            partition_by.iter_mut().for_each(unmark);
+            visit_mut(arg, visit)?;
+            for part in partition_by {
+                visit_mut(part, visit)?;
+            }
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

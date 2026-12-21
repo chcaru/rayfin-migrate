@@ -1,0 +1,36 @@
+---
+source: crates/plan/tests/model.rs
+expression: text
+---
+-- sales_1a2b_model
+SELECT
+    CAST(`amount` AS DOUBLE) AS `amount`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `zone` AS `__rfm_v1`, `year` AS `__rfm_v2`, dense_rank() OVER (ORDER BY `zone`, `year`) AS `__rfm_n` FROM `targets_3c4d` WHERE `zone` IS NOT NULL AND `year` IS NOT NULL GROUP BY `zone`, `year`) AS k WHERE k.`__rfm_v1` = `zone` AND k.`__rfm_v2` = CAST(date_trunc('YEAR', `day`) AS DATE)) AS BIGINT) AS `targets_key`
+FROM `sales_1a2b`
+-- targets_3c4d_model
+SELECT
+    CAST(`label` AS STRING) AS `label`,
+    CAST((SELECT MAX(k.`__rfm_n`) FROM (SELECT `zone` AS `__rfm_v1`, `year` AS `__rfm_v2`, dense_rank() OVER (ORDER BY `zone`, `year`) AS `__rfm_n` FROM `targets_3c4d` WHERE `zone` IS NOT NULL AND `year` IS NOT NULL GROUP BY `zone`, `year`) AS k WHERE k.`__rfm_v1` = `zone` AND k.`__rfm_v2` = `year`) AS BIGINT) AS `targets_key`
+FROM `targets_3c4d`
+-- By Label
+DEFINE
+    MEASURE 'Sales'[SUM(Amount)] =
+        SUM('Sales'[Amount])
+    VAR __grouped =
+        SUMMARIZECOLUMNS(
+            'Targets'[Label],
+            "@rows", COUNTROWS('Sales'),
+            "@m1", [SUM(Amount)]
+        )
+    VAR __result =
+        FILTER(
+            __grouped,
+            NOT ISBLANK([@rows])
+        )
+EVALUATE
+    SELECTCOLUMNS(
+        __result,
+        "Label", 'Targets'[Label],
+        "SUM(Amount)", [@m1]
+    )
+ORDER BY [Label]

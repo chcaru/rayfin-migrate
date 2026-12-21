@@ -6,7 +6,7 @@ use rfm_ir::workbook::datasource::{Column, DrillPath};
 use rfm_ir::workbook::datasource::{
     Connection, DataSource, Expression, Extract, FieldSortInfo, Folder, FolderItem, JoinClause,
     LogicalObject, MetadataRecord, NamedConnection, ObjectGraph, ObjectProperties, Relation,
-    RelationColumn, RelationColumns, Relationship,
+    RelationColumn, RelationColumns, Relationship, RelationshipSetting,
 };
 use rfm_ir::workbook::reference::{PARAMETERS_DATASOURCE, unbracket};
 use rfm_ir::workbook::{
@@ -526,20 +526,48 @@ fn object_graph<'a, 'input>(
     let mut relationships = Vec::new();
     for container in cx.children(node, "relationships") {
         for relationship in cx.children(container, "relationship") {
-            let expression = cx
-                .child(relationship, "expression")
-                .map(|expression| self::expression(cx, expression, 0));
-            let first = cx
-                .child(relationship, "first-end-point")
-                .and_then(|end| cx.string(end, "object-id"));
-            let second = cx
-                .child(relationship, "second-end-point")
-                .and_then(|end| cx.string(end, "object-id"));
-            relationships.push(Relationship {
-                expression,
-                first,
-                second,
-            });
+            relationships.push(relationship_at(cx, relationship));
+        }
+
+        fn relationship_at<'a, 'input>(
+            cx: &mut Cx<'a, 'input>,
+            node: Node<'a, 'input>,
+        ) -> Relationship {
+            let expr = cx.child(node, "expression");
+            let first = cx.child(node, "first-end-point");
+            let second = cx.child(node, "second-end-point");
+            let attributes = |cx: &mut Cx<'a, 'input>, at, except| {
+                cx.ordered_attrs(at, except)
+                    .into_iter()
+                    .map(move |(attribute, value)| RelationshipSetting {
+                        element: cx::local(at).to_owned(),
+                        attribute: Some(attribute),
+                        value: Some(value),
+                    })
+            };
+            let mut settings: Vec<_> = attributes(cx, node, None).collect();
+            let extra_child = |cx: &mut Cx<'a, 'input>, child: Node<'a, 'input>| {
+                cx.take(child);
+                RelationshipSetting {
+                    element: child.tag_name().name().to_owned(),
+                    attribute: None,
+                    value: None,
+                }
+            };
+            for child in cx::elements(node) {
+                if Some(child) == first || Some(child) == second {
+                    settings.extend(attributes(cx, child, Some("object-id")));
+                    settings.extend(cx::elements(child).map(|child| extra_child(cx, child)));
+                } else if Some(child) != expr {
+                    settings.push(extra_child(cx, child));
+                }
+            }
+            Relationship {
+                expression: expr.map(|expr| expression(cx, expr, 0)),
+                first: first.and_then(|end| cx.string(end, "object-id")),
+                second: second.and_then(|end| cx.string(end, "object-id")),
+                settings,
+            }
         }
     }
     ObjectGraph {

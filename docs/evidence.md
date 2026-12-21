@@ -132,6 +132,41 @@ the rows that padding along a discrete header now adds (`missingGroups`;
 [architecture](architecture.md#the-shape-of-the-result)). Every one of the 135 worksheets a
 deviation applies to fails under it. The other 12 have none.
 
+### Calculations across relationships (R3)
+
+A row-level calculation over a many side and its adjacent unique tables uses a physical lookup value on the many side. The derive must keep the staged row count and return null for the calculation where a lookup does not match. Offline planning assumes key conditions that require statistics; a run checks those conditions on the staged copy. The synthetic fixture exercises matched and unmatched rows and verifies that a duplicate lookup key fails the derive as `lookupChangedRowCount`. In the rerun of 135 public workbooks against Tableau on 2026-12-20, 23 planned worksheets read a lookup value: 18 passed G1 and 5 were not evaluable. Planned again with this merge's planner on that rerun's staged copies, 12 of them keep the same query, and all 12 passed; the other 11 are refused for their relationship key's collation.
+
+A FIXED or table-scoped window can aggregate that guarded row value. The guard belongs inside the aggregate, so unmatched rows do not contribute a value but still receive their partition's FIXED result. The FIXED dimensions must belong to the many side.
+
+A lookup can also take a FIXED or table-scoped value computed over the one side alone. Its input query reads the one side's staged rows before the join, with raw keys and no model-date holding. A worksheet that reads the value on the one side gets its own model column there; dates written to a model table are still held as usual.
+
+Across two many sides of a unique bridge, the opposite side's FIXED must be on exactly its key to the bridge. The derive reads both staged tables at their bound versions, groups the opposite side by its raw key, and looks up the count and FIXED values through the bridge. Physical column sums reproduce SUM, COUNT and AVG at the join grain. MIN, MAX, COUNTD and ATTR skip unjoined rows without weights. COUNT and COUNTD return zero for an all-null joined group and blank when no joined row exists. A parameterized SUM with a zero ELSE also needs a joined row before its query-time default can return zero. A native measure filtered by the calculation instead tests each root row with the opposite side absent if it has no join match.
+
+| Refusal | Evidence or limit |
+|---|---|
+| `multipleTables:fanOutChain` | A calculation across two many steps is outside the lookup rule. Legacy queries across model relationships still plan as before. |
+| `multipleTables:joinContextFilter` | Context changes both the joined rows and the FIXED before the join count is known. |
+| `multipleTables:joinDataSourceFilter` | The bound lookup does not apply data-source filters of the opposite many side or the bridge. |
+| `multipleTables:joinDimensionOfOther` | A view or level-of-detail dimension on the opposite many side makes the count depend on the dimension member. |
+| `multipleTables:joinDimensionWithNative` | A view or level-of-detail dimension or sort uses the join calculation beside a measure that reads a table independently. No capture establishes the members or values in that combination. |
+| `multipleTables:joinFilterOnOther` | A worksheet dimension, measure, set or top-N filter on the opposite side makes the count a query-time value. |
+| `multipleTables:joinGrainAggregate` | Only SUM, COUNT, AVG, MIN, MAX, COUNTD and ATTR are covered. |
+| `multipleTables:joinGrainAggregate` (COUNT, COUNTD or a SUM with an automatic zero default beside a native measure) | No capture covers an unjoined-only group kept by a measure that reads a table. Table-free aggregates are not native measures. |
+| `multipleTables:joinInsideLod` | A FIXED, INCLUDE or EXCLUDE over the join calculation aggregates at a grain other than the view's. |
+| `multipleTables:joinLodOfOwn` | A root-side FIXED inside the calculation has no capture establishing its join behavior. |
+| `multipleTables:joinNullKey` | A run refuses null keys at either end of either join edge. |
+| `multipleTables:joinRowValue` | A value from the opposite many side is not FIXED on exactly its key. |
+| `multipleTables:joinThreeTables` | A third many side multiplies the join count again. |
+| `multipleTables:joinUnmatched` | A run refuses root rows with no bridge match. Rows that match the bridge but no opposite-side row have weight zero. |
+| `multipleTables:keyNotCounted` | A run cannot establish the rule if the statistics omit a needed relationship key. |
+| `multipleTables:lookupAggregate` | Only SUM, AVG, MIN, MAX, COUNT and COUNTD of the lookup value are covered. |
+| `multipleTables:lookupOfMixedLod` | A FIXED input of the lookup reads both the many and one sides. It cannot be computed on the one side alone. |
+| `multipleTables:manyToMany` | A duplicate on the proposed one side can multiply rows. A lookup is not equivalent to that join. |
+| `multipleTables:nullTest` | A calculation that tests the one-side value for null with unmatched rows is outside the proven form. |
+| `multipleTables:relationshipSettings` | Unrecognized relationship settings or a unique-key assertion contradicted by the data are outside the rule. |
+| `multipleTables:unmatchedDimension` | A lookup used as a dimension, filter or sort needs full matching; the treatment of unmatched or null keys in that role is not covered. A FIXED over a lookup also cannot partition by a one-side dimension. |
+| `multipleTables:unmatchedMembers` | A worksheet grouped by one-side members not reached from the many side needs a full-domain capture. |
+
 ## What blocks the visual path, by construct
 
 The assembler emits each worksheet on the most specific layer of the component library that fits it, or as a visible placeholder that names what blocks it (`rayfin-migrate assemble`; the corpus test asserts these counts). Of the 112 worksheets it emits across the 8 samples, 96 land on the chart grammar (86%), 8 on a composite (7%) and 8 on a placeholder (7%). The composite is `ValueCard`, the first component promoted from the pattern index: a single-value card that recurs in two workbooks ([record](spikes/reuse-loop.md)). The level-of-detail sample is emitted with no placeholder and passes gates G6, G4b and G4a against Tableau.

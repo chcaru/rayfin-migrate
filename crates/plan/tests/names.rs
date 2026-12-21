@@ -56,6 +56,7 @@ fn staged() -> Vec<StagedTable> {
             trailing_space_count: None,
             non_ascii_count: None,
             off_grid_count: None,
+            off_scale_counts: None,
         }],
         row_count: Some(10),
     }]

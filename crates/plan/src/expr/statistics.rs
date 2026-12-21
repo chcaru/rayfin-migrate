@@ -25,7 +25,7 @@ use rfm_ir::plan::{ExprNode, Literal, ScalarFunction, ScalarType};
 use rfm_ir::semantic::AggregateFunction;
 
 use super::types::{aggregate_node, call_node, literal};
-use super::{Lowered, Lowering, Mode, Scope};
+use super::{LiveEvidence, Lowered, Lowering, Mode, Scope};
 use crate::blockers as b;
 use crate::codes;
 
@@ -71,7 +71,8 @@ impl<'a> Lowering<'a> {
         self.covariance(name, first, second, scope)
     }
 
-    /// `PERCENTILE(value, fraction)`: the median node with the fraction.
+    /// `PERCENTILE(value, fraction)`: the median node with the fraction, only on a data source
+    /// Tableau reads from a Hyper file (`PERCENTILE(live)`).
     fn percentile(
         &mut self,
         value: &Expr,
@@ -108,6 +109,14 @@ impl<'a> Lowering<'a> {
         };
         let mut lowered =
             self.aggregate_of("PERCENTILE", AggregateFunction::Median, value, scope, mode)?;
+        if !self.binding.reads_hyper_file {
+            return self.off_hyper(
+                "PERCENTILE(live)",
+                node,
+                "PERCENTILE",
+                LiveEvidence::HyperAssumed,
+            );
+        }
         if let ExprNode::Aggregate { percentile, .. } = &mut lowered.expr.node {
             *percentile = Some(p);
         }

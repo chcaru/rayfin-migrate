@@ -1,6 +1,8 @@
 //! Measures: the aggregate of a field as the view aggregates it, a calculation that
 //! aggregates itself, and the readable name of each.
 
+pub(super) mod join_grain;
+
 use std::collections::BTreeSet;
 
 use rfm_ir::NodeId;

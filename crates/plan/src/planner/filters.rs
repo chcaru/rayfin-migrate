@@ -84,6 +84,17 @@
 //!     (`:set`), a group of marks selected in a view (`:markGroup`), a filter action's group
 //!     (`:actionGroup`) and any other group (`:group`) block, and so do a set shown as an
 //!     In/Out control (`:setControl`) and one in a data source filter (`:dataSource`).
+//! 11. **Condition filters** (the Condition tab of a categorical filter) keep the members of
+//!     the field for which the condition is true; null or false drops the member. Tableau
+//!     applies them at stage 3, beside top-N filters and FIXED values, which do not see them.
+//!     A condition that reads only the filtered field and parameters is a function of the
+//!     member, so it keeps the same rows as a row filter: it is planned as one, at
+//!     [`Stage::DimensionFilter`] (or [`Stage::ContextFilter`] when marked as context, or a
+//!     [`RowFilter`] in a data source filter), each conjunct a member or range test of the
+//!     field when it compares the field with a constant, or a boolean column kept at `true`
+//!     otherwise. A parameter is its value in this state. Planned by
+//!     [`Sheet::condition_filter`] (`conditions.rs`), which names each form it refuses
+//!     (`conditionFilter:<form>`).
 //!
 //! What a filter keeps ([`FilterPredicate`]):
 //!
@@ -108,8 +119,8 @@
 //!
 //! A filter that keeps every row and that a viewer can change (a control, an action, a
 //! scenario's step) is kept with the predicate `All`, for its origin; the engines apply
-//! nothing for it. Condition and uninterpreted selections block; relative-date filters are
-//! planned by [`Sheet::relative_date_filter`] (`relative_date.rs`).
+//! nothing for it. Uninterpreted selections block; relative-date filters are planned by
+//! [`Sheet::relative_date_filter`] (`relative_date.rs`) and condition filters by rule 11.
 //!
 //! A filter that depends on a parameter is first offered to [`Sheet::parameter_filter`]
 //! (`param_filters.rs`); when that does not take it, the parameter in its field is a literal in
@@ -260,6 +271,10 @@ impl<'a> Sheet<'a> {
                 continue;
             }
             if let Some(parts) = self.relative_date_filter(filter) {
+                filters.extend(parts);
+                continue;
+            }
+            if let Some(parts) = self.condition_filter(filter) {
                 filters.extend(parts);
                 continue;
             }
@@ -586,10 +601,11 @@ impl<'a> Sheet<'a> {
             | FilterKind::Tuples { .. } => {}
             FilterKind::TopN { .. } => return self.top_n(filter, stage),
             FilterKind::Condition { .. } => {
+                // A guard no workbook reaches: `conditions.rs` plans or blocks each one first.
                 self.block(
-                    b::CONDITION_FILTER.raise(),
+                    b::CONDITION_FILTER.member("form"),
                     node,
-                    "condition filters are not planned yet",
+                    "a condition filter outside the rule of conditions.rs",
                 );
                 return None;
             }

@@ -29,6 +29,7 @@ use super::lod::context_removes_rows;
 use super::measures::{Unpivot, measure_names_driver};
 use super::options::{Deviation, Experiments, PlanOptions};
 use super::order_values::OrderView;
+use super::param_aggregates::lower_measure_defaults;
 use super::params::parameter_effects;
 use super::result::Finished;
 use super::table_calcs::PendingCalc;
@@ -44,9 +45,12 @@ pub(super) struct Sheet<'a> {
     pub(super) options: PlanOptions,
     /// [`Experiments::sort_measures`].
     pub(super) sort_measures: bool,
+    /// [`Experiments::conditions`].
+    pub(super) conditions: bool,
     /// Whether the data source is a model of several logical tables (rule S1: Tableau's summary
     /// data does not list a measure the view is only sorted by).
     pub(super) several_tables: bool,
+    pub(super) defer_measure_defaults: bool,
     pub(super) design: Design,
     pub(super) lowering: Lowering<'a>,
     pub(super) blockers: Vec<Blocker>,
@@ -363,7 +367,27 @@ pub(super) fn plan_sheet(
     ws: &WorksheetSemantics,
     designs: &Designs,
 ) -> Outcome {
-    let (outcome, ordered) = plan_sheet_with(model, names, options, experiments, ws, designs, None);
+    plan_sheet_with_defaults(model, names, options, experiments, ws, designs, false)
+}
+
+pub(super) fn plan_sheet_with_defaults(
+    model: &SemanticModel,
+    names: &NameMap,
+    options: &PlanOptions,
+    experiments: &Experiments,
+    ws: &WorksheetSemantics,
+    designs: &Designs,
+    defer_measure_defaults: bool,
+) -> Outcome {
+    let (outcome, ordered) = plan_sheet_with(
+        model,
+        names,
+        options,
+        experiments,
+        ws,
+        designs,
+        (None, defer_measure_defaults),
+    );
     // A value that orders a header never blocks the worksheet: planned again without, and
     // each value left out names what blocked it.
     if ordered && !outcome.plan.blockers.is_empty() {
@@ -381,7 +405,7 @@ pub(super) fn plan_sheet(
             experiments,
             ws,
             designs,
-            Some(constructs),
+            (Some(constructs), defer_measure_defaults),
         )
         .0;
     }
@@ -397,7 +421,7 @@ fn plan_sheet_with(
     experiments: &Experiments,
     ws: &WorksheetSemantics,
     designs: &Designs,
-    order_values_blocked: Option<String>,
+    (order_values_blocked, defer_measure_defaults): (Option<String>, bool),
 ) -> (Outcome, bool) {
     let mut plan = WorksheetPlan {
         worksheet: ws.id.clone(),
@@ -545,7 +569,9 @@ fn plan_sheet_with(
         ws,
         options: *options,
         sort_measures: experiments.sort_measures,
+        conditions: experiments.conditions,
         several_tables,
+        defer_measure_defaults,
         design: design.clone(),
         lowering: lowering(None),
         blockers: Vec::new(),
@@ -571,7 +597,9 @@ fn plan_sheet_with(
             ws,
             options: *options,
             sort_measures: experiments.sort_measures,
+            conditions: experiments.conditions,
             several_tables,
+            defer_measure_defaults,
             design,
             lowering: lowering(Some(rows.clone())),
             blockers: Vec::new(),
@@ -593,7 +621,16 @@ fn plan_sheet_with(
     if let Some(q) = query.as_mut() {
         sheet.apply_time_grid(q);
     }
-    if let Some(q) = &query {
+    let trial = if defer_measure_defaults {
+        query.as_ref().map(|q| {
+            let mut q = q.clone();
+            lower_measure_defaults(&mut q);
+            q
+        })
+    } else {
+        None
+    };
+    if let Some(q) = trial.as_ref().or(query.as_ref()) {
         sheet.check_quadratic_windows(q);
         sheet.check_computed_combinations(q);
         sheet.check_computed_filters(q);
@@ -642,7 +679,7 @@ fn plan_sheet_with(
             }
         }
     }
-    if let Some(q) = &query
+    if let Some(q) = trial.as_ref().or(query.as_ref())
         && let Err(e) = crate::dax::query(q)
     {
         sheet.emit_refused(&b::DAX, e.unsupported_key(), e.to_string());
@@ -675,7 +712,7 @@ fn plan_sheet_with(
     if blockers.is_empty()
         && let Some(q) = &query
     {
-        let lost = super::guard::lost_fields(model, ws, q, sort_listed);
+        let lost = super::guard::lost_fields(model, ws, trial.as_ref().unwrap_or(q), sort_listed);
         // The deviation leaves out measures of the view on purpose: its plan must reach G1 and
         // fail there, not block.
         let deliberate = options.deviation == Some(Deviation::MeasureNamesFilterApplied);
@@ -693,7 +730,7 @@ fn plan_sheet_with(
         // A blocked worksheet has no plan for the record to describe: what was lowered before
         // the blocker is not what the plan would read.
         plan.parameters = parameters;
-        plan.guards = crate::dax::runtime_guards(&query);
+        plan.guards = crate::dax::runtime_guards(trial.as_ref().unwrap_or(&query));
         warnings.sort();
         warnings.dedup();
         plan.warnings = warnings;
@@ -791,6 +828,47 @@ fn plan_logical_table(
         .iter()
         .filter_map(|f| binding.counted_relation(f).flatten())
         .collect();
+    let plan_across = super::relationships::Across {
+        model,
+        names,
+        options,
+        experiments,
+        ws,
+        designs,
+        datasource: &datasource,
+        binding,
+    };
+    let join_refusal = || {
+        if !logical || !experiments.relationships {
+            return None;
+        }
+        if !probe.plan.blockers.is_empty() {
+            return plan_across.blocked_join_grain();
+        }
+        if relations.len() == 1 {
+            return plan_across.hidden_join_sort(
+                relations.first()?,
+                probe.designs.first()?,
+                probe.plan.query.as_ref()?,
+            );
+        }
+        None
+    };
+    if let Some(reason) = join_refusal()
+        && let Some(member) = reason.member
+    {
+        plan.blockers = probe.plan.blockers;
+        plan.blockers
+            .push(b::MULTIPLE_TABLES.member(member).at(None, reason.message));
+        plan.blockers.sort();
+        plan.blockers.dedup();
+        return Outcome {
+            plan,
+            designs: Vec::new(),
+            reads: probe.reads,
+            folds: Vec::new(),
+        };
+    }
     if logical && let [relation] = relations.iter().copied().collect::<Vec<_>>().as_slice() {
         return plan_sheet(
             model,
@@ -808,21 +886,15 @@ fn plan_logical_table(
         && probe.plan.blockers.is_empty()
     {
         let tables = relations.iter().copied().collect::<Vec<_>>();
-        let plan_across = super::relationships::Across {
-            model,
-            names,
-            options,
-            experiments,
-            ws,
-            designs,
-            datasource: &datasource,
-            binding,
-        };
         match plan_across.plan(&tables, &counted, plan.clone(), probe.reads.clone()) {
             Ok(outcome) => return outcome,
             Err(reason) => across = Some(reason),
         }
     }
+    let construct = across.as_ref().and_then(|why| why.member).map_or_else(
+        || b::MULTIPLE_TABLES.raise(),
+        |member| b::MULTIPLE_TABLES.member(member),
+    );
     let message = if !logical {
         format!(
             "the data source reads {} physical tables that are not separate logical tables",
@@ -867,7 +939,7 @@ fn plan_logical_table(
             .filter_map(|t| t.logical_table.as_deref())
             .collect();
         let why = match across {
-            Some(reason) => format!("rule R2 does not plan it ({reason})"),
+            Some(reason) => format!("rule R2 does not plan it ({})", reason.message),
             None if experiments.relationships => "it is planned across model relationships \
                  (rule R2) once its other blockers are supported"
                 .to_owned(),
@@ -880,8 +952,7 @@ fn plan_logical_table(
         )
     };
     plan.blockers = probe.plan.blockers;
-    plan.blockers
-        .push(b::MULTIPLE_TABLES.raise().at(None, message));
+    plan.blockers.push(construct.at(None, message));
     plan.blockers.sort();
     plan.blockers.dedup();
     Outcome {

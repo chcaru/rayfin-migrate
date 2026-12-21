@@ -23,6 +23,7 @@ expression: plan
               },
               "represents": [
                 "fld:federated.tree/Category",
+                "inst:Mixed Calc/federated.tree/none:Category:nk",
                 "inst:Star Filtered/federated.tree/none:Category:nk"
               ]
             },
@@ -101,6 +102,72 @@ expression: plan
               ]
             },
             {
+              "name": "Amount Per Manager Letter",
+              "deltaName": "amount_per_manager_letter",
+              "valueType": "real",
+              "definition": {
+                "kind": "derived",
+                "expr": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "if",
+                    "branches": [
+                      {
+                        "when": {
+                          "valueType": "boolean",
+                          "nullable": false,
+                          "node": {
+                            "kind": "source",
+                            "column": "__rfm_lookup_3_matched"
+                          }
+                        },
+                        "then": {
+                          "valueType": "real",
+                          "nullable": true,
+                          "node": {
+                            "kind": "binary",
+                            "op": "mul",
+                            "left": {
+                              "valueType": "real",
+                              "nullable": true,
+                              "node": {
+                                "kind": "source",
+                                "column": "amount"
+                              }
+                            },
+                            "right": {
+                              "valueType": "integer",
+                              "nullable": true,
+                              "node": {
+                                "kind": "call",
+                                "function": {
+                                  "name": "len"
+                                },
+                                "args": [
+                                  {
+                                    "valueType": "string",
+                                    "nullable": true,
+                                    "node": {
+                                      "kind": "source",
+                                      "column": "__rfm_lookup_3_value_manager"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "represents": [
+                "fld:federated.tree/Calc_Mixed"
+              ]
+            },
+            {
               "name": "Products Key",
               "deltaName": "products_key",
               "valueType": "integer",
@@ -147,6 +214,28 @@ expression: plan
                 "fld:federated.tree/Zone"
               ],
               "finishing": true
+            }
+          ],
+          "lookups": [
+            {
+              "table": "staff_2c3d",
+              "name": "__rfm_lookup_3",
+              "keys": [
+                {
+                  "column": {
+                    "valueType": "string",
+                    "nullable": true,
+                    "node": {
+                      "kind": "source",
+                      "column": "zone"
+                    }
+                  },
+                  "key": "zone"
+                }
+              ],
+              "columns": [
+                "manager"
+              ]
             }
           ]
         },
@@ -245,113 +334,107 @@ expression: plan
       "worksheet": "ws:Mixed Calc",
       "name": "Mixed Calc",
       "datasource": "federated.tree",
-      "blockers": [
-        {
-          "code": "PLN0003",
-          "construct": "multipleTables",
-          "message": "the worksheet reads 3 related logical tables (Products, Sales, Staff); rule R2 does not plan it (the column `Amount Per Manager Letter` reads several tables; the key [Product] of `Sales` is not unique (4 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned; the key [Zone] of `Sales` is not unique (3 distinct values on 10 rows, nulls not counted): a many-to-many relationship is not planned)"
-        }
-      ],
-      "finishing": {
-        "complete": true,
-        "reads": [
+      "query": {
+        "table": "Sales",
+        "groupBy": [
           {
-            "field": "fld:federated.tree/Amount",
-            "caption": "Amount",
-            "column": {
-              "table": "Sales",
-              "column": "Amount"
-            },
-            "valueType": "real"
-          },
-          {
-            "field": "fld:federated.tree/Category",
-            "caption": "Category",
-            "column": {
-              "table": "Products",
-              "column": "Category"
-            },
-            "valueType": "string"
-          },
-          {
-            "field": "fld:federated.tree/Manager",
-            "caption": "Manager",
-            "column": {
-              "table": "Staff",
-              "column": "Manager"
-            },
-            "valueType": "string"
+            "table": "Products",
+            "column": "Category"
           }
         ],
-        "derived": [
+        "measures": [
           {
-            "field": "fld:federated.tree/Calc_Mixed",
-            "caption": "Amount Per Manager Letter",
-            "kind": "calculated",
-            "formula": "[Amount] * LEN([Manager])",
-            "level": "rowLevel",
-            "dependsOn": [
-              "fld:federated.tree/Amount",
-              "fld:federated.tree/Manager"
-            ]
+            "name": "SUM(Amount Per Manager Letter)",
+            "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount Per Manager Letter"
+                    }
+                  }
+                }
+              }
+            }
           }
         ],
-        "joins": [
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "result": [
           {
-            "first": {
-              "field": "fld:federated.tree/Zone",
-              "caption": "Zone",
-              "column": {
-                "table": "Sales",
-                "column": "Zone"
-              }
-            },
-            "second": {
-              "field": "fld:federated.tree/Zone (Staff)",
-              "caption": "Zone (Staff)",
-              "column": {
-                "table": "Staff",
-                "column": "Zone (Staff)"
-              }
-            },
-            "inModel": true
-          },
-          {
-            "first": {
-              "field": "fld:federated.tree/Product",
-              "caption": "Product",
-              "column": {
-                "table": "Sales",
-                "column": "Product"
-              }
-            },
-            "second": {
-              "field": "fld:federated.tree/Product (Products)",
-              "caption": "Product (Products)",
+            "name": "Category",
+            "instance": "inst:Mixed Calc/federated.tree/none:Category:nk",
+            "oracleField": "[federated.tree].[none:Category:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
               "column": {
                 "table": "Products",
-                "column": "Product (Products)"
+                "column": "Category"
               }
-            },
-            "inModel": true
-          }
-        ],
-        "shelves": [
-          {
-            "place": {
-              "kind": "rows"
-            },
-            "field": "fld:federated.tree/Category",
-            "caption": "Category",
-            "instance": "[none:Category:nk]"
+            }
           },
           {
-            "place": {
-              "kind": "columns"
+            "name": "SUM(Amount Per Manager Letter)",
+            "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+            "oracleField": "[federated.tree].[sum:Calc_Mixed:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount Per Manager Letter)"
+            }
+          }
+        ]
+      },
+      "module": {
+        "status": "complete",
+        "variants": [
+          {
+            "status": "served",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount Per Manager Letter)] =\n        SUM('Sales'[Amount Per Manager Letter])\n    VAR __grouped =\n        SUMMARIZECOLUMNS(\n            'Products'[Category],\n            \"@rows\", COUNTROWS('Sales'),\n            \"@m1\", [SUM(Amount Per Manager Letter)]\n        )\n    VAR __result =\n        FILTER(\n            __grouped,\n            NOT ISBLANK([@rows])\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Category\", 'Products'[Category],\n        \"SUM(Amount Per Manager Letter)\", [@m1]\n    )\nORDER BY [Category]\n"
+                }
+              ]
             },
-            "field": "fld:federated.tree/Calc_Mixed",
-            "caption": "Amount Per Manager Letter",
-            "instance": "[sum:Calc_Mixed:qk]"
+            "result": [
+              {
+                "name": "Category",
+                "instance": "inst:Mixed Calc/federated.tree/none:Category:nk",
+                "oracleField": "[federated.tree].[none:Category:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Products",
+                    "column": "Category"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount Per Manager Letter)",
+                "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+                "oracleField": "[federated.tree].[sum:Calc_Mixed:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount Per Manager Letter)"
+                }
+              }
+            ]
           }
         ]
       }
@@ -687,6 +770,291 @@ expression: plan
       }
     }
   ],
+  "fused": [
+    {
+      "name": "fused-1",
+      "dashboard": "db:Board",
+      "query": {
+        "table": "Sales",
+        "groupBy": [
+          {
+            "table": "Products",
+            "column": "Category"
+          },
+          {
+            "table": "Regions",
+            "column": "Region Name"
+          }
+        ],
+        "measures": [
+          {
+            "name": "SUM(Amount Per Manager Letter)",
+            "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount Per Manager Letter"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+            "expr": {
+              "valueType": "real",
+              "nullable": true,
+              "node": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "valueType": "real",
+                  "nullable": true,
+                  "node": {
+                    "kind": "column",
+                    "column": {
+                      "table": "Sales",
+                      "column": "Amount"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "rowExistence": {
+          "rule": "rows",
+          "column": "@rows"
+        },
+        "grains": [
+          {
+            "groupBy": [
+              {
+                "table": "Products",
+                "column": "Category"
+              }
+            ],
+            "measures": [
+              "SUM(Amount Per Manager Letter)"
+            ]
+          },
+          {
+            "groupBy": [
+              {
+                "table": "Regions",
+                "column": "Region Name"
+              }
+            ],
+            "measures": [
+              "SUM(Amount)"
+            ]
+          }
+        ],
+        "result": [
+          {
+            "name": "Category",
+            "instance": "inst:Mixed Calc/federated.tree/none:Category:nk",
+            "oracleField": "[federated.tree].[none:Category:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Products",
+                "column": "Category"
+              }
+            }
+          },
+          {
+            "name": "Region Name",
+            "instance": "inst:Snowflake/federated.tree/none:Region Name:nk",
+            "oracleField": "[federated.tree].[none:Region Name:nk]",
+            "valueType": "string",
+            "source": {
+              "kind": "groupBy",
+              "column": {
+                "table": "Regions",
+                "column": "Region Name"
+              }
+            }
+          },
+          {
+            "name": "SUM(Amount Per Manager Letter)",
+            "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+            "oracleField": "[federated.tree].[sum:Calc_Mixed:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount Per Manager Letter)"
+            }
+          },
+          {
+            "name": "SUM(Amount)",
+            "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+            "oracleField": "[federated.tree].[sum:Amount:qk]",
+            "valueType": "real",
+            "source": {
+              "kind": "measure",
+              "name": "SUM(Amount)"
+            }
+          },
+          {
+            "name": "@grain",
+            "instance": "db:Board",
+            "oracleField": "",
+            "valueType": "integer",
+            "source": {
+              "kind": "grain"
+            }
+          }
+        ]
+      },
+      "members": [
+        {
+          "worksheet": "ws:Mixed Calc",
+          "grain": 1,
+          "columns": [
+            {
+              "member": "Category",
+              "fused": "Category"
+            },
+            {
+              "member": "SUM(Amount Per Manager Letter)",
+              "fused": "SUM(Amount Per Manager Letter)"
+            }
+          ]
+        },
+        {
+          "worksheet": "ws:Snowflake",
+          "grain": 2,
+          "columns": [
+            {
+              "member": "Region Name",
+              "fused": "Region Name"
+            },
+            {
+              "member": "SUM(Amount)",
+              "fused": "SUM(Amount)"
+            }
+          ]
+        }
+      ],
+      "module": {
+        "status": "always",
+        "variants": [
+          {
+            "status": "fused",
+            "template": {
+              "segments": [
+                {
+                  "kind": "text",
+                  "text": "DEFINE\n    MEASURE 'Sales'[SUM(Amount Per Manager Letter)] =\n        SUM('Sales'[Amount Per Manager Letter])\n    MEASURE 'Sales'[SUM(Amount)] =\n        SUM('Sales'[Amount])\n    VAR __grain1 =\n        FILTER(\n            SUMMARIZECOLUMNS(\n                'Products'[Category],\n                \"@rows\", COUNTROWS('Sales'),\n                \"@m1\", [SUM(Amount Per Manager Letter)]\n            ),\n            NOT ISBLANK([@rows])\n        )\n    VAR __grain2 =\n        FILTER(\n            SUMMARIZECOLUMNS(\n                'Regions'[Region Name],\n                \"@rows\", COUNTROWS('Sales'),\n                \"@m2\", [SUM(Amount)]\n            ),\n            NOT ISBLANK([@rows])\n        )\n    VAR __result =\n        UNION(\n            SELECTCOLUMNS(\n                __grain1,\n                \"@grain\", 1,\n                \"@g1\", 'Products'[Category],\n                \"@g2\", CONVERT(BLANK(), STRING),\n                \"@rows\", [@rows],\n                \"@m1\", [@m1],\n                \"@m2\", CONVERT(BLANK(), DOUBLE)\n            ),\n            SELECTCOLUMNS(\n                __grain2,\n                \"@grain\", 2,\n                \"@g1\", CONVERT(BLANK(), STRING),\n                \"@g2\", 'Regions'[Region Name],\n                \"@rows\", [@rows],\n                \"@m1\", CONVERT(BLANK(), DOUBLE),\n                \"@m2\", [@m2]\n            )\n        )\nEVALUATE\n    SELECTCOLUMNS(\n        __result,\n        \"Category\", [@g1],\n        \"Region Name\", [@g2],\n        \"SUM(Amount Per Manager Letter)\", [@m1],\n        \"SUM(Amount)\", [@m2],\n        \"@grain\", [@grain]\n    )\nORDER BY [@grain], [Category], [Region Name]\n"
+                }
+              ]
+            },
+            "result": [
+              {
+                "name": "Category",
+                "instance": "inst:Mixed Calc/federated.tree/none:Category:nk",
+                "oracleField": "[federated.tree].[none:Category:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Products",
+                    "column": "Category"
+                  }
+                }
+              },
+              {
+                "name": "Region Name",
+                "instance": "inst:Snowflake/federated.tree/none:Region Name:nk",
+                "oracleField": "[federated.tree].[none:Region Name:nk]",
+                "valueType": "string",
+                "source": {
+                  "kind": "groupBy",
+                  "column": {
+                    "table": "Regions",
+                    "column": "Region Name"
+                  }
+                }
+              },
+              {
+                "name": "SUM(Amount Per Manager Letter)",
+                "instance": "inst:Mixed Calc/federated.tree/sum:Calc_Mixed:qk",
+                "oracleField": "[federated.tree].[sum:Calc_Mixed:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount Per Manager Letter)"
+                }
+              },
+              {
+                "name": "SUM(Amount)",
+                "instance": "inst:Snowflake/federated.tree/sum:Amount:qk",
+                "oracleField": "[federated.tree].[sum:Amount:qk]",
+                "valueType": "real",
+                "source": {
+                  "kind": "measure",
+                  "name": "SUM(Amount)"
+                }
+              },
+              {
+                "name": "@grain",
+                "instance": "db:Board",
+                "oracleField": "",
+                "valueType": "integer",
+                "source": {
+                  "kind": "grain"
+                }
+              }
+            ],
+            "members": [
+              {
+                "worksheet": "ws:Mixed Calc",
+                "grain": 1,
+                "columns": [
+                  {
+                    "member": "Category",
+                    "fused": "Category"
+                  },
+                  {
+                    "member": "SUM(Amount Per Manager Letter)",
+                    "fused": "SUM(Amount Per Manager Letter)"
+                  }
+                ]
+              },
+              {
+                "worksheet": "ws:Snowflake",
+                "grain": 2,
+                "columns": [
+                  {
+                    "member": "Region Name",
+                    "fused": "Region Name"
+                  },
+                  {
+                    "member": "SUM(Amount)",
+                    "fused": "SUM(Amount)"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "requests": [
     {
       "dashboard": "db:Board",
@@ -695,8 +1063,8 @@ expression: plan
           "name": "request-1",
           "issuers": [
             {
-              "kind": "worksheet",
-              "worksheet": "ws:Snowflake"
+              "kind": "fused",
+              "fused": "fused-1"
             },
             {
               "kind": "worksheet",

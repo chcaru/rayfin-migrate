@@ -11,7 +11,8 @@ use rfm_ir::plan::{
     QueryModule, QueryVariant, VariantCase,
 };
 use rfm_ir::workbook::Workbook;
-use rfm_plan::{StagedColumn, StagedTable};
+use rfm_plan::names::KeyCounts;
+use rfm_plan::{NameMap, RelationshipKeyValues, StagedColumn, StagedTable};
 use rfm_resolve::Resolution;
 use serde::Serialize;
 
@@ -157,6 +158,7 @@ pub fn staged_tables(result: &StagingResult) -> Vec<StagedTable> {
                         trailing_space_count: None,
                         non_ascii_count: None,
                         off_grid_count: None,
+                        off_scale_counts: None,
                     })
                 })
                 .collect();
@@ -178,6 +180,10 @@ pub fn staged_tables(result: &StagingResult) -> Vec<StagedTable> {
 /// record lacks is taken from the document (both count the same copy the same way); one it has
 /// is kept.
 pub fn with_statistics(tables: &mut [StagedTable], statistics: &Statistics) {
+    // The document can also hold values this build's statistics program does not write, of
+    // tables or columns a later program counted and this one does not select (stats.py
+    // `tables_to_count`); `Statistics::ran` does not rule them out. Nothing in this build reads
+    // them: its rules read statistics only of the columns its program selects.
     for table in tables {
         for column in &mut table.columns {
             if let Some(counted) = statistics.column(&table.delta_table, &column.delta_name) {
@@ -185,8 +191,68 @@ pub fn with_statistics(tables: &mut [StagedTable], statistics: &Statistics) {
                 column.trailing_space_count = counted.trailing_space_count;
                 column.non_ascii_count = counted.non_ascii_count;
                 column.off_grid_count = counted.off_grid_count;
+                column
+                    .off_scale_counts
+                    .clone_from(&counted.off_scale_counts);
                 column.distinct_count = column.distinct_count.or(counted.distinct_count);
             }
+        }
+    }
+}
+
+/// The relationships of `names` whose keys the statistics program counts on the staged copy of
+/// `tables` ([`rfm_plan::relationship_key_values`]), those whose two ends are tables of it, each
+/// with its id in the statistics document: a hash of both ends' Delta tables and part
+/// expressions, so that a change to either is another relationship.
+#[must_use]
+pub fn counted_relationships(
+    model: &rfm_ir::semantic::SemanticModel,
+    names: &NameMap,
+    tables: &[StagedTable],
+) -> Vec<(String, RelationshipKeyValues)> {
+    let staged = |table: &str| tables.iter().any(|t| t.delta_table == table);
+    rfm_plan::relationship_key_values(model, names)
+        .into_iter()
+        .filter(|r| staged(&r.first.delta_table) && staged(&r.second.delta_table))
+        .map(|r| {
+            let mut parts: Vec<&[u8]> = vec![b"relationship keys 1"];
+            for end in [&r.first, &r.second] {
+                parts.push(b"end");
+                parts.push(end.delta_table.as_bytes());
+                parts.extend(end.parts.iter().map(String::as_bytes));
+            }
+            (crate::freshness::digest(&parts), r)
+        })
+        .collect()
+}
+
+/// Adds to `names` what the statistics of a staged copy count of the keys of its relationships
+/// ([`counted_relationships`]), as this build's statistics program counted them; a relationship
+/// the document does not count, or whose counts another program left, keeps its counts absent,
+/// which rule R2.11 treats as unknown.
+pub fn with_key_counts(
+    names: &mut NameMap,
+    model: &rfm_ir::semantic::SemanticModel,
+    tables: &[StagedTable],
+    statistics: &Statistics,
+) {
+    let counts = |k: rfm_fabric::statistics::KeyStatistics| KeyCounts {
+        distinct: k.distinct,
+        null_keys: k.null_keys,
+        unmatched: k.unmatched,
+    };
+    let program = crate::freshness::statistics_key();
+    for (id, keys) in counted_relationships(model, names, tables) {
+        if let Some(counted) = statistics
+            .relationship(&id)
+            .filter(|r| r.program.as_deref() == Some(program.as_str()))
+        {
+            names.set_key_counts(
+                &keys.datasource,
+                keys.index,
+                counts(counted.first),
+                counts(counted.second),
+            );
         }
     }
 }
@@ -299,7 +365,14 @@ pub fn plan_report(file_name: &str, plan: &DataPlan) -> PlanReport {
         .worksheets
         .iter()
         .map(|w| {
-            let mut seen: Vec<&str> = w.blockers.iter().map(|b| b.construct.as_str()).collect();
+            let mut seen: Vec<&str> = w
+                .blockers
+                .iter()
+                .map(|b| match b.construct.split_once(':') {
+                    Some(("multipleTables", _)) => "multipleTables",
+                    _ => b.construct.as_str(),
+                })
+                .collect();
             seen.sort_unstable();
             seen.dedup();
             for construct in seen {
@@ -517,9 +590,35 @@ mod tests {
                 trailing_space_count: None,
                 non_ascii_count: None,
                 off_grid_count: None,
+                off_scale_counts: None,
             }],
             row_count: None,
         }
+    }
+
+    #[test]
+    fn relationship_refusals_tally_under_multiple_tables() {
+        let plan: DataPlan = serde_json::from_value(serde_json::json!({
+            "workbook": "workbook:relationships",
+            "worksheets": [
+                {"worksheet": "worksheet:legacy", "name": "Legacy", "blockers": [{
+                    "code": "PLN0003", "construct": "multipleTables", "message": "legacy refusal"
+                }]},
+                {"worksheet": "worksheet:lookup", "name": "Lookup", "blockers": [{
+                    "code": "PLN0003", "construct": "multipleTables:manyToMany", "message": "lookup refusal"
+                }]}
+            ]
+        }))
+        .expect("a plan with one legacy refusal and one lookup refusal");
+        let report = plan_report("relationships.twb", &plan);
+        assert_eq!(
+            report.constructs,
+            BTreeMap::from([("multipleTables".to_owned(), 2)])
+        );
+        assert_eq!(
+            report.worksheets[1].blockers[0].construct,
+            "multipleTables:manyToMany"
+        );
     }
 
     #[test]
@@ -539,5 +638,76 @@ mod tests {
         let mut tables = vec![table(Some(3))];
         with_statistics(&mut tables, &document());
         assert_eq!(tables[0].columns[0].distinct_count, Some(3));
+    }
+
+    #[test]
+    fn a_relationships_key_counts_are_read_by_an_id_of_both_ends() {
+        let xml = include_str!("../../plan/tests/fixtures/relationship_composite.twb")
+            .replace("\r\n", "\n");
+        let raw = rfm_tableau::read(
+            std::io::Cursor::new(xml.as_bytes()),
+            "Composite.twb",
+            &rfm_tableau::Limits::default(),
+        )
+        .expect("the fixture");
+        let workbook = rfm_tableau::extract(&raw).expect("the fixture").workbook;
+        let model = rfm_resolve::resolve(&workbook).model;
+        let names = NameMap::synthetic(&workbook);
+        let staged = |delta_table: &str| StagedTable {
+            delta_table: delta_table.to_owned(),
+            columns: Vec::new(),
+            ..table(None)
+        };
+        let tables = [staged("sales_1a2b"), staged("targets_3c4d")];
+        let counted = counted_relationships(&model, &names, &tables);
+        assert_eq!(counted.len(), 1, "{counted:?}");
+        let (id, keys) = &counted[0];
+        assert_eq!(id.len(), 64);
+        // An end that is not a table of the copy is not counted on it.
+        assert!(counted_relationships(&model, &names, &tables[1..]).is_empty());
+
+        let document = |program: Option<&str>| -> Statistics {
+            let mut entry = serde_json::json!({"id": id,
+                "first": {"distinct": 6, "nullKeys": 1, "unmatched": 2},
+                "second": {"distinct": 6, "nullKeys": 0, "unmatched": 0}});
+            if let Some(program) = program {
+                entry["program"] = serde_json::json!(program);
+            }
+            serde_json::from_value(serde_json::json!({
+                "schemaVersion": 1, "stagingId": "s", "runs": [], "tables": [],
+                "relationships": [entry]
+            }))
+            .expect("a statistics document")
+        };
+        let program = crate::freshness::statistics_key();
+        let mut with = names.clone();
+        with_key_counts(&mut with, &model, &tables, &document(Some(&program)));
+        let relationship = &with.sources[&keys.datasource].relationships[keys.index];
+        let first = relationship.first.counts.expect("the first end's counts");
+        assert_eq!(
+            (first.distinct, first.null_keys, first.unmatched),
+            (6, 1, 2)
+        );
+        assert!(relationship.second.counts.is_some());
+        // Counts another statistics program left, or one that did not record itself, are not
+        // this build's: they stay unknown.
+        for other in [Some("0123456789abcdef"), None] {
+            let mut stale = names.clone();
+            with_key_counts(&mut stale, &model, &tables, &document(other));
+            assert_eq!(stale, names, "{other:?}");
+        }
+        // A document of other ends leaves the counts unknown.
+        let mut without = names.clone();
+        with_key_counts(
+            &mut without,
+            &model,
+            &tables,
+            &document_without_relationships(),
+        );
+        assert_eq!(without, names);
+    }
+
+    fn document_without_relationships() -> Statistics {
+        document()
     }
 }

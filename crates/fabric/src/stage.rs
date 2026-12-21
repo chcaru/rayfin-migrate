@@ -715,6 +715,12 @@ pub struct DeriveOptions {
     /// The Delta version each source table is read at, where one is fixed (a bound table's;
     /// [`DerivePlan::versions`]).
     pub versions: BTreeMap<String, u64>,
+    /// The path under `Tables/` of each source table not at `Tables/<its name>`, by the name
+    /// the derive SQL reads it as ([`DerivePlan::sources`]).
+    pub sources: BTreeMap<String, String>,
+    /// The schema the model tables are written in, in a lakehouse with schemas
+    /// ([`DerivePlan::table_schema`]).
+    pub table_schema: Option<String>,
     /// Leave the notebook in the workspace when its job failed (see
     /// [`StageOptions::keep_failed_notebook`]).
     pub keep_failed_notebook: bool,
@@ -747,6 +753,8 @@ impl DeriveOptions {
             input_key: None,
             seeds: Vec::new(),
             versions: BTreeMap::new(),
+            sources: BTreeMap::new(),
+            table_schema: None,
             keep_failed_notebook: false,
             spark_session: None,
         })
@@ -1049,6 +1057,8 @@ pub fn derive(
         input_key: options.input_key.clone(),
         seeds: options.seeds.iter().map(|(seed, _)| seed.clone()).collect(),
         versions: options.versions.clone(),
+        sources: options.sources.clone(),
+        table_schema: options.table_schema.clone(),
     };
     if !options.seeds.is_empty() {
         let one = Instant::now();
@@ -1525,9 +1535,10 @@ fn read_result(
 }
 
 /// The tables of `names` whose Delta log OneLake holds: `Tables/<name>/_delta_log` with at
-/// least one commit file. That is the table a Direct Lake model reads, by its path, and what
-/// shows that a program's write is there; the Lakehouse tables API is a catalog that follows
-/// OneLake by seconds and at times by minutes, so it is never the witness of a write.
+/// least one commit file, a name being a path under `Tables/` (`<table>`, or `<schema>/<table>`
+/// in a lakehouse with schemas). That is the table a Direct Lake model reads, by its path, and
+/// what shows that a program's write is there; the Lakehouse tables API is a catalog that
+/// follows OneLake by seconds and at times by minutes, so it is never the witness of a write.
 ///
 /// # Errors
 ///
@@ -2089,6 +2100,80 @@ mod tests {
         assert!(!report.passed);
         assert!(report.notebook_deleted && report.notebook_left.is_none());
         assert!(deleted_last(&server.requests()));
+    }
+
+    /// The run id of the statistics plan in a request that sends the notebook's definition.
+    fn statistics_run_id(request: &Recorded) -> Option<String> {
+        let body = request.body_json();
+        let payload = body["definition"]["parts"][0]["payload"].as_str()?;
+        let ipynb: serde_json::Value =
+            serde_json::from_slice(&crate::encoding::base64_decode(payload)?).ok()?;
+        let config: String = ipynb["cells"][0]["source"]
+            .as_array()?
+            .iter()
+            .filter_map(|line| line.as_str())
+            .collect();
+        let encoded = config.split("b64decode(\"").nth(1)?.split('"').next()?;
+        let plan: serde_json::Value =
+            serde_json::from_slice(&crate::encoding::base64_decode(encoded)?).ok()?;
+        plan["runId"].as_str().map(str::to_owned)
+    }
+
+    /// A statistics run of program `p` whose document, read back, lists this run (succeeded)
+    /// and a run of program `0123456789abcdef`, after this run's when `other_last`.
+    fn statistics_beside(other_last: bool) -> crate::statistics::StatisticsReport {
+        let mut replies = job_replies("rfm_spike_stats_book", None).into_iter();
+        let mut run_id = None;
+        let server = FakeServer::handle(move |request| {
+            run_id = run_id.take().or_else(|| statistics_run_id(request));
+            let reply = replies.next().unwrap_or_else(|| Reply::status(599));
+            if !request.target.ends_with("/stats.json") {
+                return reply;
+            }
+            let this = serde_json::json!(
+                {"runId": run_id.as_deref(), "program": "p", "status": "succeeded"}
+            );
+            let other = serde_json::json!(
+                {"runId": "other", "program": "0123456789abcdef", "status": "succeeded"}
+            );
+            let runs = if other_last {
+                [this, other]
+            } else {
+                [other, this]
+            };
+            let document = serde_json::json!({
+                "schemaVersion": 1, "stagingId": "book", "stagingRunId": "r",
+                "runs": runs, "tables": []
+            });
+            Reply::status(200).json(&document.to_string())
+        });
+        let (fabric, onelake) = clients(&server);
+        let staging: StagingResult = serde_json::from_str(&result_doc("r")).unwrap();
+        let options =
+            crate::statistics::StatisticsOptions::new("w", "rfm_spike_lakehouse", "p").unwrap();
+        crate::statistics::compute(&fabric, &onelake, &staging, &options, &mut |_| {}).unwrap()
+    }
+
+    #[test]
+    fn a_statistics_run_another_program_wrote_over_before_its_read_back_fails_naming_it() {
+        let report = statistics_beside(true);
+        assert!(
+            !report.passed,
+            "a document another program wrote last is taken as this run's: {:?}",
+            report.problems
+        );
+        assert_eq!(report.problems.len(), 1, "{:?}", report.problems);
+        assert!(
+            report.problems[0].starts_with(
+                "statistics program 0123456789ab wrote Files/rfm/staging/book/stats.json after \
+                 this run"
+            ),
+            "{}",
+            report.problems[0]
+        );
+        // The other program's run before this one: this run wrote last, and it passes.
+        let report = statistics_beside(false);
+        assert!(report.passed, "{:?}", report.problems);
     }
 
     #[test]

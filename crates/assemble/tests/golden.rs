@@ -913,6 +913,91 @@ fn marks_placed_by_a_layout_the_library_lacks_are_refused_by_name() {
     assert!(layout(MarkType::Square, true, true).is_empty());
 }
 
+#[test]
+fn a_sheet_refused_for_its_layout_keeps_the_scales_its_legends_show() {
+    use rfm_ir::app::{Construct, ZoneRender};
+    use rfm_ir::layout::{TitlePlan, ZoneContent};
+    use rfm_ir::visual::{Channel, MarkType};
+
+    let (mut prepared, capture) = prepare();
+    let zone = prepared
+        .layout
+        .dashboards
+        .iter_mut()
+        .flat_map(|page| &mut page.zones)
+        .find(|z| {
+            matches!(&z.content, Some(ZoneContent::Worksheet { worksheet })
+                if worksheet.as_str() == "ws:Segment Shapes")
+        })
+        .unwrap();
+    zone.title = Some(TitlePlan {
+        shown: true,
+        text: None,
+        estimated_height: 20,
+    });
+    let title = |input: &rfm_ir::app::AppInput| {
+        let sheet = input.sheets.iter().find(|s| s.name == "Segment Shapes");
+        sheet.unwrap().chart.as_ref().unwrap().title.clone()
+    };
+    let drawn = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    assert!(title(&drawn).is_some());
+
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Segment Shapes")
+        .unwrap();
+    for shelf in [&mut plan.table.rows, &mut plan.table.columns] {
+        for slot in &mut shelf.slots {
+            slot.axes.clear();
+        }
+    }
+    let layer = &mut plan.layers[0];
+    layer.mark = MarkType::Circle;
+    layer
+        .channels
+        .retain(|binding| binding.channel != Channel::Shape);
+    let size = layer
+        .channels
+        .iter()
+        .find(|binding| binding.channel == Channel::Size)
+        .unwrap()
+        .field
+        .instance
+        .clone();
+    layer.detail.push(size);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Segment Shapes")
+        .unwrap();
+    let constructs: Vec<_> = sheet.blockers.iter().map(|b| b.construct).collect();
+    assert_eq!(constructs, [Construct::Layout]);
+    assert!(sheet.chart.is_some(), "the chart stays for the legends");
+    assert_eq!(title(&input), None, "a placeholder shows no title");
+    let tab = input
+        .dashboards
+        .iter()
+        .find(|page| page.name == "Segment Shapes")
+        .unwrap();
+    let shown: Vec<_> = tab
+        .zones
+        .iter()
+        .filter_map(|zone| match &zone.content {
+            ZoneRender::Legend { scale, .. } => {
+                assert!(input.scales.iter().any(|s| &s.name == scale));
+                Some("color")
+            }
+            ZoneRender::FieldLegend { field, .. } if field == "profit" => Some("size"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shown, ["color", "size"]);
+}
+
 /// The golden inputs with "Monthly Sales" showing a grand total row, as the visual plan and the
 /// semantic IR record one.
 fn with_grand_total_row() -> (
@@ -4079,7 +4164,7 @@ fn a_filter_action_the_plan_cannot_serve_is_left_out_on_its_drawn_source_by_name
 }
 
 #[test]
-fn a_parameter_action_kept_once_or_reading_nothing_is_left_out_by_name() {
+fn a_repeated_parameter_action_is_wired_through_its_twin_and_one_reading_nothing_is_left_out() {
     use rfm_ir::app::AppAction;
 
     let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
@@ -4131,15 +4216,37 @@ fn a_parameter_action_kept_once_or_reading_nothing_is_left_out_by_name() {
         .collect();
     assert_eq!(wired, ["Pick Breakdown"]);
     assert!(actions_left_out(&input, "ws:Sales by Region", "Pick Breakdown").is_empty());
-    let left_out = actions_left_out(&input, "ws:Sales by Region", "Pick Breakdown Again");
-    assert_eq!(left_out.len(), 1, "{left_out:?}");
+    // The duplicate is wired through the action kept for it, not left out.
+    assert!(actions_left_out(&input, "ws:Sales by Region", "Pick Breakdown Again").is_empty());
+    let stands_for: Vec<&str> = input
+        .actions
+        .iter()
+        .filter_map(|a| match a {
+            AppAction::Parameter { sources, .. } => Some(sources),
+            _ => None,
+        })
+        .flatten()
+        .filter(|s| s.sheet.as_str() == "ws:Sales by Region")
+        .flat_map(|s| s.stands_for.iter().map(rfm_ir::NodeId::as_str))
+        .collect();
+    assert_eq!(stands_for, ["action:Action3_Pick"]);
+    let notes: Vec<&str> = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("(parameterDuplicate)"))
+        .map(|d| {
+            assert_eq!(d.severity, rfm_ir::Severity::Info, "{d:?}");
+            d.message.as_str()
+        })
+        .collect();
+    assert_eq!(notes.len(), 1, "{notes:?}");
     assert!(
-        left_out[0].starts_with(
-            "the action `Pick Breakdown Again` is left out (parameterDuplicate): the action \
-             `Pick Breakdown` sets "
+        notes[0].starts_with(
+            "worksheet `Sales by Region`: the action `Pick Breakdown Again` is wired through the \
+             action `Pick Breakdown` (parameterDuplicate): the two set "
         ),
         "{}",
-        left_out[0]
+        notes[0]
     );
     assert_eq!(
         actions_left_out(&input, "ws:Sales by Region", "Pick Unused"),

@@ -38,8 +38,9 @@ pub mod totals;
 pub use candidate::{CandidateError, candidate, dax_query};
 pub use error::PipelineError;
 pub use offline::{
-    BlockerLine, CENSUS_AS_OF, Loaded, PlanReport, SheetStatus, UnservedCount, UnservedLine, load,
-    plan_report, staged_tables, with_statistics, write_offline,
+    BlockerLine, CENSUS_AS_OF, Loaded, PlanReport, SheetStatus, UnservedCount, UnservedLine,
+    counted_relationships, load, plan_report, staged_tables, with_key_counts, with_statistics,
+    write_offline,
 };
 pub use output::{MigrateError, Migrated, ScenarioData, artifact};
 pub use run::{

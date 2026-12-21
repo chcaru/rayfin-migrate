@@ -176,6 +176,7 @@ Without the corpus, `cargo test` still passes, but every test that needs a corpu
 skips, and each skip prints a `SKIPPED corpus test` line naming the workbook and
 `cargo xtask corpus fetch`. Fetch the corpus and set `RFM_REQUIRE_CORPUS=1`, as above and as CI
 does, so that a missing workbook fails instead.
+`RFM_PYTHON` selects Python with sqlite3 for derive tests (`python` on Windows, `python3` elsewhere).
 
 The tests that compare with Tableau's own numbers also need the samples' oracle captures, which
 are not in the repository. Without them those tests skip the same way, each line naming the

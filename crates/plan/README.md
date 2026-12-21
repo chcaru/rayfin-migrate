@@ -36,7 +36,7 @@ Every module starts with a doc comment that says what it owns; this is the summa
 | `planner/worksheet.rs` | one worksheet: binding to a data source, the logical table it reads, the phases in order, trial emission | a new phase; a query across logical tables; multiple data sources |
 | `planner/design.rs` | the physical design: copied, derived and key model columns and their names, row filters, semi joins and relationships of a model table | new column kinds |
 | `planner/naming.rs` | the names of derived columns, from the fields of the data source that give each definition by itself (row value, date part or truncation, aggregate argument), in one order over the fields, never in the order worksheets ask; constants by value | a new kind of definition a field gives by itself |
-| `planner/relationships.rs` | a query across model relationships (rule R2, behind `Experiments::relationships`): the root (the table every measure reads), the tree of one-equality relationships to the other tables read, key checks from the staged copy's statistics (type, case variants, a unique one side), each column moved to its table, integer keys per edge | composite or calculated keys, a measure of a related table, many-to-many, a data source filter on a related table |
+| `planner/relationships.rs` | a query across model relationships (`Experiments::relationships`): a root and a tree of relationships (R2), including composite or computed keys (R2.11); key checks from the staged statistics; integer model keys per edge; guarded physical lookups and grouped lookups across a bridge ([R3](../../docs/evidence.md#calculations-across-relationships-r3)) | a measure of a related table, many-to-many lookups, a data source filter on a related table |
 | `planner/grain.rs` | the view's grain: panes, dimensions, the column of each dimension instance | densification, derivations |
 | `planner/filters.rs` | filters: one rule per scope, stage and kind; filter members as literals | a filter kind or stage |
 | `planner/params.rs` | parameter-dependent row-level values as design columns per value, and the record of what each parameter changes | the per-value threshold, a new realization |
@@ -55,6 +55,14 @@ Every module starts with a doc comment that says what it owns; this is the summa
 | `remainder.rs` | the hand-off as Markdown, the app's `queries/<name>.remainder.md` | its wording |
 | `sql.rs` | the Spark SQL emitter (derive step): quoting, literals, the node forms | a node's Spark form |
 | `dax.rs` | the DAX emitter: quoting, literals, `SUMMARIZECOLUMNS` and the node forms | a node's DAX form |
+
+Relationship notation used in the planner (separate from the `layerCopies` rules of [evidence](../../docs/evidence.md#layercopies), which also use R numbers):
+
+- **R2:** Plan a worksheet over a tree of logical tables rooted at the table all its measures read; each edge is a single-direction many-to-one model relationship with a unique key on the one side.
+- **R2.11:** For several equalities or a calculated key part (non-text, on the many side only), use one integer key per edge: number the one side's distinct non-null combinations and look up the number for the many side's parts.
+- **J:** Aggregate at the join grain without duplicating root rows in the model: look up the other side's per-key FIXED values and use its match count where multiplicity matters.
+- **A → U ← B:** A is the root many side and B is the opposite many side. Both reach the unique bridge U, so a row of A can match multiple rows of B through U.
+- **P2 (relationships):** At each end, count distinct complete computed keys, rows with any null key part, and rows with a complete key that has no match at the other end; P2 in `expr/params.rs` instead folds expressions decided by parameter state.
 
 Ownership follows the table. Two engineers who work on constructs in different rows rarely
 touch the same file. The shared files are the registry, the function table and the function
@@ -110,8 +118,11 @@ files, and the expected corpus counts in `crates/pipeline/tests/corpus_plan.rs`.
    blocker, sorted and deduplicated, so one pass reports everything that blocks it.
 
 After all worksheets, `plan` checks for names shared across worksheets (`nameCollision`) and
-writes one diagnostic per blocker and per worksheet. Last, `planner/finishing.rs` adds the
-finishing columns: hidden copies of the staged columns blocked worksheets read, which no query
+writes one diagnostic per blocker and per worksheet. A late derived column for a cross-table
+calculation takes its caption, or a free suffix if a model column, measure, or query-time
+level-of-detail value has that name. The names of planned worksheets sharing the design are
+reserved first, so a new column cannot rename them or block them. Last, `planner/finishing.rs`
+adds the finishing columns: hidden copies of the staged columns blocked worksheets read, which no query
 reads, so that adding them changes no query, name or row (`tests/finishing.rs` checks that the
 plan at `none` is the default plan without them), and writes each blocked worksheet's hand-off.
 A rule that makes a worksheet plan removes its hand-off; nothing else is needed.

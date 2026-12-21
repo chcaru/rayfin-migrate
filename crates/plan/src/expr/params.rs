@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 
 use rfm_ir::calc::{BinaryOp, CaseTest, Expr, InTarget, LodKind};
 use rfm_ir::plan::{
-    BinaryOperator, ColumnRef, ComputedDimension, ComputedFilter, ExprNode, Literal,
+    BinaryOperator, Branch, ColumnRef, ComputedDimension, ComputedFilter, ExprNode, Literal,
     ParameterDomain, ParameterEffectKind, ParameterSite, ScalarFunction, ScalarType, TypedExpr,
     UnaryOperator, Unread,
 };
@@ -1080,9 +1080,11 @@ pub(crate) fn query_time_parts(arg: &TypedExpr) -> Option<(&ColumnRef, Vec<Query
     }) {
         return None;
     }
-    let [branch] = branches.as_slice() else {
-        return None;
-    };
+    query_time_branch(branches)
+}
+
+fn query_time_branch(branches: &[Branch]) -> Option<(&ColumnRef, Vec<QueryTimeTest<'_>>)> {
+    let [branch] = branches else { return None };
     let ExprNode::Column { column } = &branch.then.node else {
         return None;
     };
@@ -1091,10 +1093,40 @@ pub(crate) fn query_time_parts(arg: &TypedExpr) -> Option<(&ColumnRef, Vec<Query
     Some((column, tests))
 }
 
+pub(crate) fn literal_zero(expr: &TypedExpr) -> bool {
+    match &expr.node {
+        ExprNode::Literal {
+            value: Literal::Integer { value },
+        } => *value == 0,
+        ExprNode::Literal {
+            value: Literal::Real { value },
+        } => value.parse::<f64>().is_ok_and(|v| v == 0.0),
+        _ => false,
+    }
+}
+
+/// A P6 SUM argument that still carries the zero ELSE while its join grain is decided.
+pub(crate) fn query_time_sum_zero(arg: &TypedExpr) -> Option<&TypedExpr> {
+    let ExprNode::If {
+        branches,
+        otherwise: Some(zero),
+    } = &arg.node
+    else {
+        return None;
+    };
+    if !literal_zero(zero) || branches.first()?.then.nullable {
+        return None;
+    }
+    query_time_branch(branches)?;
+    Some(zero)
+}
+
 /// `function(arg)` in a query-time form over model columns, as the emitters read it: P6
 /// ([`query_time_parts`]) or an extreme over one column ([`extreme_over_one_column`]).
 pub(crate) fn query_time_aggregate(function: AggregateFunction, arg: &TypedExpr) -> bool {
-    query_time_parts(arg).is_some() || extreme_over_one_column(function, arg).is_some()
+    query_time_parts(arg).is_some()
+        || (function == AggregateFunction::Sum && query_time_sum_zero(arg).is_some())
+        || extreme_over_one_column(function, arg).is_some()
 }
 
 /// `MIN`, `MAX` or `ATTR` of `arg`, a true-or-false expression (a comparison) that reads a

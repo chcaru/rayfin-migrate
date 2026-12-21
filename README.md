@@ -89,12 +89,18 @@ workbooks of the corpus are the set anyone can reproduce exactly.
 | The 8 samples | **93 of 100 ready worksheets right, 0 wrong, 7 not judged**; 3 of 8 wholly migrated | Every generated app type-checks, builds and passes its own tests. 101 of 113 visible worksheets plan; 108 are drawn, 4 are placeholders. |
 | How close the result looks (8 samples) | **No sample passes every gate.** Per worksheet: 55 pass every check that could be run, 34 pass in what they answer with some interaction states refused by name, 13 fail a check, 11 could not be evaluated. The rendered comparison finds 193 failing checks on the 7 samples it could compare; layout passes on 4 of 8. | No number is wrong where it could be compared. Per workbook, the numbers gate (G1) reads pass on 4, not evaluable on 3, and fail on 1 because Tableau's data could not be captured for it ("nothing judged": a failure to judge, not a wrong number). Formatted values match on the 7 samples where they could be compared; the build check passes on 8 of 8; the strict visual comparison passes on none. **The numbers are right and the structure is right; the look is close and not yet identical, and every remaining difference is named** in the scorecard. |
 
-Since then, at the merge of 2026-12-19 ([CHANGELOG.md](CHANGELOG.md) has each merge): the
-census plans **3,725 of 6,190 worksheets (60%)**; the total is larger because worksheets published
-only as a tab are now counted and drawn. **27 of 300** workbooks are wholly migrated as planned,
-and **53** apps are complete, of which 27 are complete and fully planned; the other 26 hold query
-modules that fail by design because a worksheet did not plan. **Nine worksheets in six workbooks
-have been found wrong against Tableau or predicted wrong**: the six listed at the merge of
+At the merge of 2026-12-20 ([CHANGELOG.md](CHANGELOG.md) has each merge), the offline census
+plans **3,789 of 6,190 worksheets (61%)**. It includes worksheets published only as tabs.
+**27 of 300** workbooks are wholly migrated as planned, and **53** apps are complete. Of those,
+**27** are complete and fully planned; the other 26 include worksheets that do not plan.
+
+Offline, a condition that needs the staged copy's counts is assumed to hold and a run checks
+it; the two rules that refuse offline instead,
+[`collation:accentInsensitive`](docs/user/blockers.md#collation) and
+[`function:STR(real)`](docs/user/blockers.md#function), are named in the blockers reference.
+
+As of the merge of 2026-12-19, **nine worksheets in six workbooks had been found wrong
+against Tableau or predicted wrong**: the six listed at the merge of
 2026-12-18 and three found since. The merge of 2026-12-19 fixes six of them (five proven on live
 data; one sample worksheet is not judged), refuses one at plan by name, plans one by a new rule
 that passes live, and refuses one at run when its data is not dense (not yet run against

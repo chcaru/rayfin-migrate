@@ -13,6 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use rfm_fabric::TableLayout;
 use rfm_fabric::bind::TableVersion;
 use rfm_fabric::g0::StagingResult;
 use rfm_pipeline::binding::{Binding, G0bOutcome, resolve};
@@ -580,7 +581,8 @@ fn the_bind_program_reads_each_table_at_its_listed_version_and_counts_the_column
         TableVersion::new("orders", 7, None),
         TableVersion::new("returns", 2, None),
     ];
-    let tables = binding.bind_tables(&workbook, &versions);
+    let located = binding.locate(&TableLayout::Flat).unwrap();
+    let tables = binding.bind_tables(&workbook, &located, &versions);
     let plan = serde_json::to_value(&tables).unwrap();
     assert_eq!(
         plan,
@@ -601,7 +603,7 @@ fn the_bind_program_reads_each_table_at_its_listed_version_and_counts_the_column
     ];
     assert_ne!(
         key,
-        binding.input_key(&binding.bind_tables(&workbook, &later), &later)
+        binding.input_key(&binding.bind_tables(&workbook, &located, &later), &later)
     );
     let fewer: Vec<_> = tables
         .iter()
@@ -614,17 +616,103 @@ fn the_bind_program_reads_each_table_at_its_listed_version_and_counts_the_column
 #[test]
 fn no_model_table_is_named_like_a_bound_table() {
     let binding = orders_binding();
+    let flat = TableLayout::Flat;
+    let located = binding.locate(&flat).unwrap();
     assert!(
-        binding
-            .refuse_overwrite(["orders_bind__orders_model", "other"])
-            .is_ok()
+        Binding::refuse_overwrite(&located, &flat, ["orders_bind__orders_model", "other"]).is_ok()
     );
-    let error = binding
-        .refuse_overwrite(["x", "ORDERS"])
+    let error = Binding::refuse_overwrite(&located, &flat, ["x", "ORDERS"])
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("model table `ORDERS` would be written over a table the binding reads"),
+        error.contains(
+            "model table `ORDERS` would be written over `orders`, a table the binding reads"
+        ),
         "{error}"
     );
+}
+
+fn schemas(default_schema: &str) -> TableLayout {
+    TableLayout::Schemas {
+        default_schema: default_schema.to_owned(),
+    }
+}
+
+/// A binding of the synthetic workbook's two sources, the second at `returns`.
+fn binding_with_returns_at(returns: &str) -> Binding {
+    binding_of(serde_json::json!([
+        {"dataSource": "federated.orders",
+         "tables": [{"source": "[Orders$]", "deltaTable": "orders"}]},
+        {"dataSource": "federated.returns",
+         "tables": [{"source": "[Returns$]", "deltaTable": returns}]},
+    ]))
+}
+
+#[test]
+fn a_bound_table_is_located_by_the_lakehouse_s_schemas() {
+    let binding = binding_with_returns_at("sales.returns");
+    // Without schemas, a schema cannot be named.
+    let error = binding.locate(&TableLayout::Flat).unwrap_err().to_string();
+    assert!(
+        error.contains("`sales.returns` names a schema, and the lakehouse has no schemas"),
+        "{error}"
+    );
+    // With schemas, an unqualified name is in the default schema, and a qualified one is read
+    // under a plain name.
+    let located = binding.locate(&schemas("dbo")).unwrap();
+    let found: Vec<_> = located
+        .iter()
+        .map(|l| (l.delta_table.as_str(), l.name.as_str(), l.path.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("orders", "orders", "dbo/orders"),
+            ("sales.returns", "sales__returns", "sales/returns"),
+        ]
+    );
+    // `orders` and `dbo.orders` are one table where `dbo` is the default schema.
+    let error = binding_with_returns_at("DBO.Orders")
+        .locate(&schemas("dbo"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("deltaTables `orders` and `DBO.Orders` are the same table"),
+        "{error}"
+    );
+    assert!(
+        binding_with_returns_at("DBO.Orders")
+            .locate(&schemas("other"))
+            .is_ok()
+    );
+}
+
+#[test]
+fn the_bind_program_reads_a_table_in_a_schema_at_its_path() {
+    let workbook = synthetic();
+    let binding = binding_with_returns_at("sales.returns");
+    let versions = vec![
+        TableVersion::new("orders", 7, None),
+        TableVersion::new("sales__returns", 2, None),
+    ];
+    let located = binding.locate(&schemas("dbo")).unwrap();
+    let tables = binding.bind_tables(&workbook, &located, &versions);
+    assert_eq!(
+        serde_json::to_value(&tables).unwrap(),
+        serde_json::json!([
+            {"extract": "bound:federated.orders", "schema": "Extract", "table": "Orders$",
+             "deltaTable": "orders", "path": "dbo/orders", "version": 7,
+             "columns": ["Region", "Category", "Sales", "Order ID"]},
+            {"extract": "bound:federated.returns", "schema": "Extract", "table": "Returns$",
+             "deltaTable": "sales__returns", "path": "sales/returns", "version": 2,
+             "columns": ["Returned"]},
+        ])
+    );
+    // A model table is written in the default schema: over a bound table there, not over one
+    // of the same name in another schema.
+    let error = Binding::refuse_overwrite(&located, &schemas("dbo"), ["Orders"])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("would be written over `orders`"), "{error}");
+    assert!(Binding::refuse_overwrite(&located, &schemas("dbo"), ["returns"]).is_ok());
 }

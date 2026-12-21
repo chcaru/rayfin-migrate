@@ -1442,6 +1442,12 @@ impl Pass<'_> {
             },
             other => other,
         };
+        let condition = match (&kind, datasource.as_deref()) {
+            (FilterKind::Condition { expression, .. }, Some(ds)) => Some(Box::new(
+                calcs::condition_calc(self.catalog, self.infos, &filter.id, ds, expression),
+            )),
+            _ => None,
+        };
         // The measure a top-N filter ranks by has an instance of the worksheet even when the
         // view does not show it, which is when Tableau declares none.
         if let FilterKind::TopN { by: Some(by), .. } = &kind
@@ -1558,6 +1564,7 @@ impl Pass<'_> {
             group,
             saved: None,
             group_form,
+            condition,
         }
     }
 
@@ -2398,9 +2405,14 @@ fn selection_kind(selection: &GroupFilter) -> (FilterKind, bool) {
         }
         GroupFilterFunction::Filter => {
             if let Some(expression) = &selection.expression {
+                let tested = match selection.children.as_slice() {
+                    [one] => Some(one.function.as_xml().to_owned()),
+                    _ => None,
+                };
                 return (
                     FilterKind::Condition {
                         expression: expression.clone(),
+                        tested,
                     },
                     true,
                 );
