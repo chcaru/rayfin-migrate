@@ -55,9 +55,13 @@ Two kinds of change show more:
    hold the worksheet, apart from the workbook's other captures (a capture belongs to the
    workbook whose census entry has the `repo` its view URL names, whatever its file is called).
    Each such worksheet is judged against a capture before the change lands, or the change waits.
-   Attach the table to the pull
-   request (it names workbooks and worksheets: never commit it); the command only reports and
-   always exits 0. With `--capture-index <file>` (`{"captures": [{"capture", "viewUrl"}]}`, a
+   Attach the table to the pull request as a comment, with each workbook and worksheet numbered
+   rather than named wherever the table names them, the two capture columns left out (their
+   paths can name a workbook and show your machine), and each worksheet's judgement beside it;
+   if the table lists no worksheet, attach it empty with its count of zero. Never commit the
+   table, and keep the key from numbers to names out of the repository and the pull request.
+   The command only reports and always exits 0.
+   With `--capture-index <file>` (`{"captures": [{"capture", "viewUrl"}]}`, a
    relative path resolved from the index's directory or its nearest ancestor holding the file)
    it takes each listed capture's view from the index instead of opening the file; under
    `--captures` it never opens a run directory (one holding `scorecard.json`), `node_modules`,
@@ -101,6 +105,9 @@ Two kinds of change show more:
    3. read `<after>/fixture-comparison.md`: per workbook, the gates that moved and the failed
       checks gained and lost.
 
+The pull request template's checklist has a line for items 5 and 6 because the evidence check
+does not ask for the table or the fixture comparison.
+
 ## Working with AI agents
 
 This project is built largely by AI coding agents, directed by its maintainer; the commits say so
@@ -129,6 +136,9 @@ trailer where your tool writes one.
 
   What the two lines mean for a source in progress, with an example, is in
   [Adding a source](docs/sources/README.md#how-its-pull-requests-are-judged).
+
+  Write links in the pull request description as full URLs (the check does not test this): a
+  relative link resolves under the pull request's address, not to the file.
 - **What CI cannot run.** CI proves what reads a source's files or its portable export, on
   synthetic fixtures and the fetched samples. What needs a service or the source's own software
   (a capture, a run on Microsoft Fabric, an exporter, an oracle) is run on a machine that has it
@@ -144,8 +154,12 @@ trailer where your tool writes one.
   on a branch under `contrib/` in the repository (`contrib/<topic>`) and opens the pull request
   from it; `main` and every other branch are the maintainer's. In both cases the change is read
   first ([Working with AI agents](#working-with-ai-agents)), the maintainer lands the pull
-  request's own commit, and nobody else writes to `main`. Add an entry to
-  [CHANGELOG.md](CHANGELOG.md) when a result can change for someone who reruns a workbook.
+  request's own commit, and nobody else writes to `main`. When a result can change for someone
+  who reruns a workbook or another source's file, add the pull request's own entry at the top
+  of the list in [CHANGELOG.md](CHANGELOG.md), under a dated heading (`## YYYY-MM-DD: title`).
+  Leave earlier entries as published; the one exception is a known limit that the change
+  closes: remove that limit and say so in the new entry.
+  A correction of an earlier entry goes in the new entry too, naming the entry it corrects.
 - **Credit.** Each merge's results are recorded in `CHANGELOG.md`, and a contributor's work is
   credited there by GitHub handle; the backlog item it closes is marked done with a link to the
   pull request.
