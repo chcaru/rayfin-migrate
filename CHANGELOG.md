@@ -8,6 +8,17 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Access exporter follow-ups
+
+- Rerunning the exporter on a database with no `AutoExec` macro and none of the
+  startup properties it removes changes one line of `export.log`. That line now says
+  that the exporter quits Access without saving and discards the private copy, leaving
+  the original unchanged. Nothing else the exporter writes or returns changes.
+- `-Proof CleanupPathExport` checks publication and cleanup through a full export with
+  a trailing-dot `-Out`.
+- The exporter guide records which startup cases opened a test form with code disabled
+  on Access 16.0.20729.20100 (64-bit), and the corresponding export exit codes.
+
 ## 2026-12-21: Power BI selected paths on Windows
 
 The Power BI inventory checks selected paths before opening them on Windows. A directory

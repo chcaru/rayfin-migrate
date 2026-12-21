@@ -98,6 +98,19 @@ its linked tables and pass-through queries. The calls to `SaveAsTemplate` and
 credentials. ODBC access during package export has not been measured. The exporter
 closes any open objects without saving.
 
+On Access 16.0.20729.20100 (64-bit), with an exclusive open, the window hidden
+and code disabled, `OpenForm` in macros named `AutoExec` and `autoexec` opened a
+test form. A macro named `ＡｕｔｏＥｘｅｃ` did not open it. The default exporter
+refused the first two copies with exit 2 and exported the third with exit 0.
+
+On separate copies, setting `AppTitle`, setting `UseAppIconForFrmRpt` to `True`,
+or setting `StartupShowDBWindow`, `StartupShowStatusBar`, `AllowFullMenus`,
+`AllowSpecialKeys`, `AllowBypassKey`, `AllowShortcutMenus` or
+`AllowBuiltInToolbars` to `False` did not open the test form.
+Neither did an `AutoKeys` macro assigned to Ctrl+F12, with no
+key sent, or a DAO `WebDisplayForm` property pointing to the test form. The full
+exports of all these copies exited 0 with a 45-second time limit.
+
 The watchdog ends only the identified Access process when it exceeds the time limit.
 A hung Access run has exit code 1 and no complete manifest. An interrupt stops the
 worker, but hidden Access can stay running until the watchdog deadline (900 seconds
@@ -477,6 +490,10 @@ and relaunch and missing-engine refusal. Its `Watchdog` proof checks the default
 `AutoExec` refusal, an `-EngineOnly` export of the same database, and a timed-out
 export with `-AllowAutoExec`. `-Proof CleanupPath`
 checks cleanup with a trailing-dot `-Out` without starting Access.
+`-Proof CleanupPathExport` passes a trailing-dot `-Out` to the full exporter,
+using the database from `synthetic/synthetic1.ps1` as `-Database`. It checks exit
+0, a published bundle and `export.log` in the normalized folder, no `.work`,
+and that stderr holds only lines of `export.log` and the Access process summary.
 `proofs/startup.ps1` checks a synthetic startup form and icon together (`-Proof Startup`)
 and separately (`-Proof StartupForm` and `-Proof AppIcon`), using `-Cli` to name the
 inventory executable. It also checks copy isolation (`-Proof Copy`) and repeatability

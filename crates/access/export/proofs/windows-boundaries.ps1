@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'CleanupPath', 'Links', 'LinkHelper', 'LinkCheckUnavailable')]
+    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'CleanupPath', 'CleanupPathExport', 'Links', 'LinkHelper', 'LinkCheckUnavailable')]
     [string]$Proof,
     [Parameter(Mandatory)][string]$Directory,
     [string]$Database,
@@ -169,6 +169,44 @@ if ($Proof -eq 'Sources') {
             throw 'Cleanup must remove .work silently and allow exit 0.'
         }
     }
+} elseif ($Proof -eq 'CleanupPathExport') {
+    if (-not $source) { throw 'CleanupPathExport needs -Database pointing to synthetic1.accdb.' }
+    $bundle = Join-Path $root 'cleanup-trailing-dot'
+    $stderr = [Console]::Error
+    $captured = [IO.StringWriter]::new()
+    try {
+        [Console]::SetError($captured)
+        & $exporter -Database $source -Out "$bundle." -TimeLimitSeconds 45 2>&1 | ForEach-Object {
+            if ($_ -is [Management.Automation.ErrorRecord]) { [Console]::Error.WriteLine([string]$_) }
+        }
+        $code = $LASTEXITCODE
+        $stderrLines = @($captured.ToString() -split '\r\n?|\n' | Where-Object Length -GT 0)
+    } finally {
+        [Console]::SetError($stderr)
+        $captured.Dispose()
+    }
+    $published = [IO.File]::Exists((Join-Path $bundle 'package.accdt')) -and
+        [IO.File]::Exists((Join-Path $bundle 'oracle\oracle.json'))
+    $workRemains = Test-Path -LiteralPath (Join-Path $bundle '.work')
+    $logPath = Join-Path $bundle 'export.log'
+    $logged = [IO.File]::Exists($logPath)
+    $logLines = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($logged) {
+        $utf8 = [Text.UTF8Encoding]::new($false, $true)
+        foreach ($line in [IO.File]::ReadAllLines($logPath, $utf8)) { [void]$logLines.Add($line) }
+    }
+    $summary = '\AAccess process (?:(?:ended|exited) after Quit; watchdog did not fire\. Quit to exit: (?:0|[1-9][0-9]*) ms\.|exited before Quit; watchdog did not fire\.)\z'
+    $sawLogLine = $false
+    $unexpected = @(foreach ($line in $stderrLines) {
+        if ($logLines.Contains($line)) { $sawLogLine = $true }
+        elseif ($line -cnotmatch $summary) { $line }
+    })
+    "CleanupPathExport: exit $code; bundle published=$published; .work remains=$workRemains; stderr lines=$($stderrLines.Count); unexpected=$($unexpected.Count); export.log present=$logged."
+    if ($unexpected.Count) { throw "CleanupPathExport: unexpected stderr: $($unexpected[0])" }
+    if ($code -ne 0 -or -not $published -or $workRemains -or -not $logged) {
+        throw 'Trailing-dot -Out must publish a bundle and log in the normalized folder and remove .work silently.'
+    }
+    if (-not $sawLogLine) { throw 'CleanupPathExport: stderr must contain an exact line of export.log.' }
 } elseif ($Proof -eq 'Cleanup') {
     $bad = Join-Path $root 'invalid.accdb'
     [IO.File]::WriteAllText($bad, 'Not an Access database.')

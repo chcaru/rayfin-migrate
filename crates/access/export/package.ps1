@@ -577,7 +577,7 @@ function Save-AccessPackage($State, [string]$Package) {
     } elseif ($properties.Count) {
         Write-ExportLog $State.log 'The exporter removed startup properties from the private copy before Access opens it with code disabled. The exporter quits Access without saving and discards that copy; the original is not changed.'
     } else {
-        Write-ExportLog $State.log 'No startup macro or startup form was found, so neither runs at startup. Access opens a private copy with code disabled. Nothing is saved to that copy or to the original.'
+        Write-ExportLog $State.log 'No startup macro or startup form was found, so neither runs at startup. Access opens a private copy with code disabled. The exporter quits Access without saving and discards that copy; the original is not changed.'
     }
     $before = @(Get-Process -Name MSACCESS -ErrorAction SilentlyContinue | ForEach-Object Id)
     $app = $watch = $process = $null
