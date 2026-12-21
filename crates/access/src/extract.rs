@@ -7,7 +7,7 @@ use rfm_ir::{DiagnosticCode, NodeId, NodeKind, Severity};
 use roxmltree::Node;
 
 use crate::coverage::{InventoryCoverage, TextScan, TextUse, XmlScan};
-use crate::diagnose::{Position, Reports, report, root_id, try_report};
+use crate::diagnose::{Position, Reports, report, root_id, try_report_individually};
 use crate::inventory::{
     DataMacro, ExternalSource, HeldAs, Inventory, InventoryEntry, InventoryKind, InventoryRead,
     LinkedTable, Macro, Module, NamedObject, NotRead, Report, UnknownObjectType,
@@ -30,6 +30,9 @@ const UNKNOWN_PANE_MODULE: &str = "The tool could not tell whether this row name
      the module's function names were not read and calls to its functions may be admitted.";
 const UNREAD_PANE_MODULES: &str =
     "Modules without a part could not be found; calls to their functions may be admitted.";
+// These are the other navigation-pane tables Access writes under dataroot.
+const NAVIGATION_PANE_SIBLINGS: [&str; 2] =
+    ["MSysNavPaneGroupCategories", "MSysNavPaneGroupToObjects"];
 
 /// Opens a template package and reads its inventory with default [`Limits`].
 ///
@@ -229,18 +232,14 @@ fn navigation_entry(
         }
         Some(_) => None,
         None => {
-            let mut has_matching_part = false;
-            for names in budget.visits(known.values()) {
-                let names = names?;
+            let has_matching_part = if let Some(names) = known.get(&PartKind::Module) {
                 budget.ordered_probe(names.len(), name.len())?;
-                if names
+                names
                     .get(name.as_str())
                     .is_some_and(|body| *body != ObjectBody::PaneOnly)
-                {
-                    has_matching_part = true;
-                    break;
-                }
-            }
+            } else {
+                false
+            };
             Some(NavigationEntry::Unknown {
                 type_code,
                 has_matching_part,
@@ -398,7 +397,12 @@ impl<R: Read + Seek> Scan<'_, R> {
         details: impl FnOnce() -> (Option<Position>, Option<NodeId>, M),
     ) -> Result<(), Spent> {
         if part.kind == PartKind::NavigationPane
-            && (code == codes::UNREADABLE_PART || code == codes::PART_TOO_LARGE)
+            && [
+                codes::UNREADABLE_PART,
+                codes::PART_TOO_LARGE,
+                codes::NAME_TOO_LONG,
+            ]
+            .contains(&code)
         {
             report(
                 &mut self.diagnostics,
@@ -973,15 +977,30 @@ impl<R: Read + Seek> Scan<'_, R> {
         positions: &xml::Positions<'_, '_>,
     ) -> Result<(), Spent> {
         let budget = self.budget;
-        for row in navigation_rows(budget, root)? {
+        let mut dataroots = xml::named_children(
+            budget,
+            xml::is(root, None, "root").then_some(root),
+            None,
+            "dataroot",
+        );
+        let data = dataroots.next().transpose()?;
+        let multiple = dataroots.next().transpose()?.is_some();
+        let mut other_elements = false;
+        let mut unlisted = 0;
+        for row in xml::children(budget, data) {
             let row = row?;
+            if !xml::is(row, None, "MSysNavPaneObjectIDs") {
+                other_elements |= row.tag_name().namespace().is_some()
+                    || !NAVIGATION_PANE_SIBLINGS.contains(&row.tag_name().name());
+                continue;
+            }
             let (name, system, entry) = navigation_entry(budget, row, &self.known)?;
             self.inventory.navigation_pane.objects_named += 1;
             self.inventory.navigation_pane.system_objects += usize::from(system);
             match entry {
                 Some(NavigationEntry::Missing(kind, node_kind, list)) => {
                     let name = self.budget.keep(&name)?;
-                    try_report(
+                    let listed = try_report_individually(
                         &mut self.diagnostics,
                         &part.name,
                         codes::OBJECT_WITHOUT_PART,
@@ -1005,6 +1024,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                             ))
                         },
                     )?;
+                    unlisted += usize::from(!listed && kind == PartKind::Module);
                     self.budget.push(
                         &mut self.inventory.navigation_pane.named_with_no_part,
                         NamedObject {
@@ -1024,7 +1044,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                     has_matching_part,
                 }) => {
                     let name = self.budget.keep(&name)?;
-                    try_report(
+                    let listed = try_report_individually(
                         &mut self.diagnostics,
                         &part.name,
                         codes::UNKNOWN_OBJECT_TYPE,
@@ -1046,6 +1066,7 @@ impl<R: Read + Seek> Scan<'_, R> {
                             ))
                         },
                     )?;
+                    unlisted += usize::from(!listed && !has_matching_part);
                     self.budget.push(
                         &mut self.inventory.navigation_pane.type_codes_not_known,
                         UnknownObjectType {
@@ -1057,6 +1078,50 @@ impl<R: Read + Seek> Scan<'_, R> {
                 }
                 None => {}
             }
+        }
+        let unchecked_shape = data.is_none() || multiple || other_elements;
+        if unchecked_shape || unlisted != 0 {
+            report(
+                &mut self.diagnostics,
+                &part.name,
+                codes::NAVIGATION_PANE_UNCHECKED,
+                Severity::Warning,
+                || {
+                    let missing = if data.is_none() {
+                        "The navigation pane part has no `root/dataroot` element. "
+                    } else {
+                        ""
+                    };
+                    let multiple = if multiple {
+                        "The navigation pane part has more than one `dataroot`; only the first was read. "
+                    } else {
+                        ""
+                    };
+                    let other = if other_elements {
+                        "The navigation pane part has elements under `dataroot` that the tool does not recognize; they were not read. "
+                    } else {
+                        ""
+                    };
+                    let message = if unlisted == 0 {
+                        format!("{missing}{multiple}{other}{UNREAD_PANE_MODULES}")
+                    } else {
+                        let count = if unlisted == 1 {
+                            "1 pane row that may name a module without a part was not listed as an individual finding"
+                                .to_owned()
+                        } else {
+                            format!(
+                                "{unlisted} pane rows that may name a module without a part were not listed as individual findings"
+                            )
+                        };
+                        if unchecked_shape {
+                            format!("{missing}{multiple}{other}{count}. {UNREAD_PANE_MODULES}")
+                        } else {
+                            format!("{count}; calls to those modules' functions may be admitted.")
+                        }
+                    };
+                    (None, None, message)
+                },
+            )?;
         }
         Ok(())
     }

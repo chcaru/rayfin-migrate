@@ -1487,6 +1487,22 @@ fn with_lots_engine_sql(mut inventory: Inventory, sql: &str) -> Inventory {
 }
 
 #[test]
+fn form_source_names_the_design_criterion_with_engine_sql() {
+    let inventory = with_lots_engine_sql(
+        lots_criterion("DCount('*', 'Lots') > 0"),
+        "SELECT LotID FROM Lots WHERE DCount('*', 'Lots') > 0;",
+    );
+    text_call_refusal(
+        &inventory,
+        "F3",
+        "qLots",
+        "DCount",
+        "criterion of qLots",
+        DOMAIN_CALL_REASON,
+    );
+}
+
+#[test]
 fn form_source_admits_engine_sql_repeating_the_mapped_filter() {
     let inventory = lots_with_engine_sql(ENGINE_FILTER_SQL);
     let input = assemble(&inventory, &sources(), &["F3"]).unwrap();

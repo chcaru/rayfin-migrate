@@ -2774,6 +2774,16 @@ fn oversized_refused_navigation_pane_warns_about_unlisted_modules() {
 }
 
 #[test]
+fn overlong_name_refused_navigation_pane_warns_about_unlisted_modules() {
+    let tag = "N".repeat(1025);
+    let result = read(template().file(
+        "template/database/navpane.xml",
+        format!("<root><dataroot><{tag}/></dataroot></root>"),
+    ));
+    assert_refused_navigation_pane(&result, codes::NAME_TOO_LONG, Severity::Warning);
+}
+
+#[test]
 fn unreadable_refused_navigation_pane_warns_about_unlisted_modules() {
     for text in [b"<root><dataroot>".as_slice(), b"\xff\xfeA"] {
         let result = read(template().file("template/database/navpane.xml", text));
@@ -2837,6 +2847,206 @@ fn absent_navigation_pane_warns_once_about_unlisted_modules() {
     );
     let empty = read(template().file(PANE, "<root><dataroot/></root>"));
     assert!(!empty.diagnostics.iter().any(|d| d.code == code));
+}
+
+#[test]
+fn unchecked_navigation_pane_shape_reports_each_reason_once() {
+    const PANE: &str = "template/database/navpane.xml";
+    const ROW: &str =
+        "<MSysNavPaneObjectIDs><Name>Seen</Name><Type>32775</Type></MSysNavPaneObjectIDs>";
+    const MISSING: &str = "The navigation pane part has no `root/dataroot` element.";
+    const MULTIPLE: &str =
+        "The navigation pane part has more than one `dataroot`; only the first was read.";
+    const OTHER: &str = "The navigation pane part has elements under `dataroot` that the tool does not recognize; they were not read.";
+    let mut actual = Vec::new();
+    let mut expected = Vec::new();
+    for (xml, reason, rows) in [
+        (
+            "<root xmlns='urn:fixture'><dataroot/></root>".into(),
+            Some(MISSING.into()),
+            0,
+        ),
+        (
+            "<root><dataroot xmlns='urn:fixture'/></root>".into(),
+            Some(MISSING.into()),
+            0,
+        ),
+        (
+            format!("<root><dataroot>{ROW}</dataroot><dataroot>{ROW}</dataroot></root>"),
+            Some(MULTIPLE.into()),
+            1,
+        ),
+        (
+            format!(
+                "<root><dataroot>{ROW}<MSysNavPaneObjectIDs xmlns='urn:fixture'/></dataroot></root>"
+            ),
+            Some(OTHER.into()),
+            1,
+        ),
+        (
+            format!("<root><dataroot>{ROW}<Wrapper>{ROW}</Wrapper></dataroot></root>"),
+            Some(OTHER.into()),
+            1,
+        ),
+        (
+            format!("<root><dataroot><Wrapper>{ROW}</Wrapper>{ROW}</dataroot><dataroot/></root>"),
+            Some(format!("{MULTIPLE} {OTHER}")),
+            1,
+        ),
+        (
+            format!(
+                "<root><dataroot><MSysNavPaneGroupCategories/>{ROW}<MSysNavPaneGroupToObjects/></dataroot></root>"
+            ),
+            None,
+            1,
+        ),
+        (
+            format!("<root><dataroot>{ROW}<MSysNavPaneGroups/></dataroot></root>"),
+            Some(OTHER.into()),
+            1,
+        ),
+    ] {
+        let result = read(template().file(PANE, xml));
+        assert_eq!(result.inventory.navigation_pane.objects_named, rows);
+        actual.push(
+            result
+                .diagnostics
+                .iter()
+                .filter(|finding| finding.code.as_str() == "ACC0510")
+                .map(|finding| {
+                    let document = finding
+                        .location
+                        .as_ref()
+                        .and_then(|location| location.document.as_ref());
+                    assert_eq!(document.map(DocumentPath::as_str), Some(PANE));
+                    assert_eq!(finding.severity, Severity::Warning);
+                    finding.message.to_string()
+                })
+                .collect::<Vec<_>>(),
+        );
+        expected.push(
+            reason
+                .map(|reason| format!(
+                    "{reason} Modules without a part could not be found; calls to their functions may be admitted."
+                ))
+                .into_iter()
+                .collect::<Vec<_>>(),
+        );
+    }
+    assert_eq!(actual, expected);
+}
+
+fn assert_unlisted_pane_rows_notice(result: &InventoryRead, expected: &str) {
+    let messages: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|finding| finding.code == codes::NAVIGATION_PANE_UNCHECKED)
+        .map(|finding| finding.message.to_string())
+        .collect();
+    assert_eq!(messages, [expected]);
+}
+
+#[test]
+fn unlisted_pane_rows_after_the_part_cap_share_the_shape_notice() {
+    let rows: String = (0..101)
+        .map(|i| format!("<MSysNavPaneObjectIDs><Name>Module{i}</Name><Type>32775</Type></MSysNavPaneObjectIDs>"))
+        .collect();
+    let result = read(template().file(
+        "template/database/navpane.xml",
+        format!("<root><dataroot>{rows}</dataroot><dataroot/></root>"),
+    ));
+    let listed: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|finding| finding.code == codes::OBJECT_WITHOUT_PART)
+        .collect();
+    assert_eq!(
+        listed
+            .iter()
+            .filter(|finding| finding.node.is_some())
+            .count(),
+        100
+    );
+    let aggregates: Vec<_> = listed
+        .iter()
+        .filter(|finding| finding.node.is_none())
+        .map(|finding| finding.message.to_string())
+        .collect();
+    assert_eq!(
+        aggregates,
+        ["1 more findings of this code were not listed individually in this part."]
+    );
+    assert_unlisted_pane_rows_notice(
+        &result,
+        "The navigation pane part has more than one `dataroot`; only the first was read. \
+         1 pane row that may name a module without a part was not listed as an individual finding. \
+         Modules without a part could not be found; calls to their functions may be admitted.",
+    );
+}
+
+#[test]
+fn unlisted_pane_rows_after_the_package_cap_still_give_a_notice() {
+    let mut builder = template();
+    let fields = r#"<xsd:element name="Field"/>"#.repeat(100);
+    for i in 0..100 {
+        let name = format!("Table{i:03}");
+        builder = builder
+            .file(
+                format!("template/database/objects/table{name}.xsd"),
+                format!(
+                    r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+                      <xsd:element name="{name}"><xsd:complexType><xsd:sequence>{fields}</xsd:sequence>
+                      </xsd:complexType></xsd:element></xsd:schema>"#
+                ),
+            )
+            .file(
+                format!("template/database/objects/properties/table{name}_Metadata.xml"),
+                format!(
+                    r#"<AccessObject xmlns="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata">
+                      <Type>Table</Type><Name>{name}</Name></AccessObject>"#
+                ),
+            )
+            .file(
+                format!("template/database/objects/_rels/table{name}.xsd.rels"),
+                format!(
+                    r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                      <Relationship Id="Meta" Type="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata"
+                        Target="properties/table{name}_Metadata.xml"/>
+                    </Relationships>"#
+                ),
+            );
+    }
+    let result = read(builder.file(
+        "template/database/navpane.xml",
+        "<root><dataroot>\
+           <MSysNavPaneObjectIDs><Name>MissingModule</Name><Type>32775</Type></MSysNavPaneObjectIDs>\
+           <MSysNavPaneObjectIDs><Name>UnknownKind</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+         </dataroot></root>",
+    ));
+    assert_eq!(
+        result.diagnostic_counts_by_code.get(&codes::NO_ACCESS_TYPE),
+        Some(&10_000)
+    );
+    assert!(has_diagnostic(
+        &result,
+        codes::DIAGNOSTIC_LIMIT,
+        Severity::Warning,
+        None
+    ));
+    for code in [codes::OBJECT_WITHOUT_PART, codes::UNKNOWN_OBJECT_TYPE] {
+        assert_eq!(result.diagnostic_counts_by_code.get(&code), Some(&1));
+        assert!(
+            !result
+                .diagnostics
+                .iter()
+                .any(|finding| finding.code == code)
+        );
+    }
+    assert_unlisted_pane_rows_notice(
+        &result,
+        "2 pane rows that may name a module without a part were not listed as individual findings; \
+         calls to those modules' functions may be admitted.",
+    );
 }
 
 #[test]
@@ -2907,6 +3117,39 @@ fn navigation_type_without_part_warns_about_unread_functions() {
         assert_eq!(warning.severity, Severity::Warning);
         assert_eq!(warning.message, expected, "{node}");
     }
+}
+
+#[test]
+fn navigation_type_without_module_part_warns_even_when_a_form_has_the_name() {
+    let result = read(fixture("synthetic7").replace_file(
+        "template/database/navpane.xml",
+        "<root><dataroot><MSysNavPaneObjectIDs><Name>F4</Name><Type>42</Type>\
+         </MSysNavPaneObjectIDs></dataroot></root>",
+    ));
+    assert!(result.inventory.forms.iter().any(|entry| {
+        entry
+            .as_read()
+            .is_some_and(|form| form.name.as_str() == "F4")
+    }));
+    let [unknown] = result
+        .inventory
+        .navigation_pane
+        .type_codes_not_known
+        .as_slice()
+    else {
+        panic!("expected the pane row with an unknown type");
+    };
+    assert!(
+        !unknown.has_matching_part,
+        "a form is not a matching module part"
+    );
+    assert!(result.diagnostics.iter().any(|finding| {
+        finding.code == codes::UNKNOWN_OBJECT_TYPE
+            && finding.node.as_ref().map(rfm_ir::NodeId::as_str) == Some("object:F4")
+            && finding
+                .message
+                .contains("could not tell whether this row names a VBA module")
+    }));
 }
 
 #[test]

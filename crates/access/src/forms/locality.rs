@@ -321,6 +321,14 @@ impl Build<'_> {
             height = height.max(input_height);
         }
         let name = query.name.as_str();
+        if let Some(problem) =
+            self.design_expression_problem(design, other_expressions, mapped_filter)?
+        {
+            return Ok(Proof::Expression {
+                query: Some(name),
+                problem,
+            });
+        }
         if let Some(sql) = &query.sql
             && let Some(problem) = sql_text_call_problem(self.budget, sql.as_str())?
         {
@@ -329,15 +337,7 @@ impl Build<'_> {
                 problem,
             });
         }
-        Ok(
-            match self.design_expression_problem(design, other_expressions, mapped_filter)? {
-                Some(problem) => Proof::Expression {
-                    query: Some(name),
-                    problem,
-                },
-                None => Proof::Local(height),
-            },
-        )
+        Ok(Proof::Local(height))
     }
 
     fn design_expression_problem<'d>(

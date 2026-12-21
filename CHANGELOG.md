@@ -8,6 +8,28 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Access reports more navigation panes it could not check
+
+- A pane refused for an overlong name (`ACC0005`) says that modules without parts
+  could not be checked. `access forms` repeats that notice in the app input.
+- A pane with no `root/dataroot`, more than one `dataroot`, or elements under the
+  first `dataroot` that the reader does not recognize gets one warning (`ACC0510`)
+  that lists the reasons. `access forms` repeats it for any form.
+- If diagnostic limits leave findings for possible module rows unlisted, `ACC0510`
+  also gives their count. The app input carries the same warning.
+- A row with an unknown or absent type gets the possible-module notice unless the
+  package holds a same-named module part. A form or table does not count as a match.
+- When a saved query has both a design and engine SQL, the design is checked first:
+  a refusal gives the design's reason, and `ACC0608` names the design's clause (for
+  example `criterion of` the query) where before it named only the query.
+- This closes two of the limits named in the entry 'Access forms report unread VBA
+  modules and where a call was refused' (2026-12-21): a pane part refused for an
+  overlong name, and the aggregate past 100 notices that `access forms` did not
+  repeat. Those two are removed from it. Its third limit, rows not under
+  `root`/`dataroot`, is closed only in part: an element under `root` other than a
+  `dataroot` without a namespace, such as a row directly under `root`, is still
+  not read and gives no notice, so that entry keeps it.
+
 ## 2026-12-21: Access exporter follow-ups
 
 - Rerunning the exporter on a database with no `AutoExec` macro and none of the
@@ -79,9 +101,7 @@ file can change its diagnostics and app input:
 - **Unread modules:** `access forms` repeats in the app input each unread-module notice that
   `access inventory` lists, for any form it builds. Both report when the navigation pane is
   absent (new warning `ACC0509`), unreadable or too large to check for modules without parts.
-  A pane part refused for an overlong name (`ACC0005`), or whose rows are not under
-  `root`/`dataroot`, is reported without that notice. Past 100 notices of one code in a part,
-  `access inventory` counts the rest in one aggregate, which `access forms` does not repeat.
+  A pane part whose rows are not under `root`/`dataroot` is reported without that notice.
 - **Refusals:** the `ACC0608` reason names the saved query or inline row source of the call,
   and the clause when it is known. A query with a linked input and a call is refused for the
   linked input. Engine SQL with an unclosed literal is refused as syntax the reader does not

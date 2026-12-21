@@ -913,12 +913,13 @@ if none.
 | `ACC0501` | warning | The navigation pane names an object without a corresponding inventory entry. |
 | `ACC0502` | warning | The package holds a linked table without its schema or rows. |
 | `ACC0503` | warning | An object's metadata is missing, disagrees with its part, or shares a table companion. |
-| `ACC0504` | warning | A navigation pane object has an unknown type code. |
+| `ACC0504` | warning | A navigation pane object's type code is absent, not a number, or unknown. |
 | `ACC0505` | warning | A duplicate object of the same kind and name was assigned a suffixed node ID. |
 | `ACC0506` | warning | A retained value may hold a connection or a credential. The message gives a fixed label or property ordinal, not input text. |
 | `ACC0507` | warning | Whether a statement reads an external source was not decided. |
 | `ACC0508` | warning | A shared picture name or relationship could not be resolved. |
 | `ACC0509` | warning | The navigation pane part is absent, so the reader could not look for modules without parts. |
+| `ACC0510` | warning | The navigation pane shape was not fully read, or diagnostic caps left findings for possible module rows unlisted. The message names each reason that applies. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |
@@ -930,14 +931,14 @@ if none.
 | `ACC0815` | warning | The engine could not read the object or its rows. |
 | `ACC0816` | info | The exporter predates the reader's known version. |
 
-The first finding of each of `ACC0001`, `ACC0002`, `ACC0005`, `ACC0101`, and `ACC0503`
-in each part is listed outside the caps, regardless of severity. The absent-pane warning
-`ACC0509` also does not count toward the cap. The other findings, including repeats
-of these codes in the same part, use the usual caps: up to 100 individual findings
-per part and code and one aggregate for the rest. The package lists up to 10,000 capped
-records, plus `ACC0004` if any findings could not be represented. `diagnosticCounts` in
-the complete output and `diagnostics` in the summary include unlisted findings in their
-totals by severity and code. The `ACC0002` for exhausting the package retention or work
+The first finding of each of `ACC0001`, `ACC0002`, `ACC0005`, `ACC0101`, `ACC0503`,
+`ACC0509`, and `ACC0510` in each part is listed outside the caps, regardless of severity.
+The other findings, including repeats of these codes in the same part, use the usual
+caps: up to 100 individual findings per part and code and one aggregate for the rest.
+The package lists up to 10,000 capped records, plus `ACC0004` if any findings could not
+be represented. `diagnosticCounts` in the complete output and `diagnostics` in the
+summary include unlisted findings in their totals by severity and code.
+The `ACC0002` for exhausting the package retention or work
 budget ends the read without a report, so it has no per-part finding to exempt.
 Both inventory modes report `templateFormat` as an unsigned byte when valid; raw format text
 is never reported.
@@ -1099,7 +1100,8 @@ The reader refuses calls in saved queries and inline record or row source SQL to
 `Function` (including `Declare Function`) or `Property Get` declared in the database's
 saved VBA modules, with `ACC0608`.
 For each refused call, `ACC0608` names the saved query or inline row source and,
-when known, the clause.
+when known, the clause. When a saved query has both a design and engine SQL, the
+reader checks the design expressions first so a refusal keeps the design's clause.
 Names match without regard to case, and even pure VBA functions are refused.
 A call to any other name, built-in or not, is not refused by this rule. In a saved
 query the call is dropped from the app's input. A saved query's rows are those Access
@@ -1115,12 +1117,23 @@ If a module is not read, `rayfin-migrate access inventory` reports that its func
 names are missing from the VBA check and that calls to them may be admitted.
 That includes a module named in the navigation pane without a corresponding part,
 even when its name starts with `MSys`. An unknown or absent pane type on a row with
-no matching part warns that the reader could not tell whether the row names a module.
-If the pane part is absent (`ACC0509`), unreadable, or oversized, the reader reports
-that it could not look for modules without parts. A pane part refused for an overlong
-name (`ACC0005`), or whose rows are not under `root`/`dataroot`, is reported without
-that notice. `access forms` repeats each of these notices the inventory lists in the
-app input regardless of which form it builds.
+no matching module part warns that the reader could not tell whether the row names a module.
+If the pane part is absent (`ACC0509`), unreadable (`ACC0001`), oversized (`ACC0002`),
+or refused for an overlong name (`ACC0005`), the reader reports that it could not look
+for modules without parts. A present pane also gets one `ACC0510` for the reasons
+below. It reads no-namespace `MSysNavPaneObjectIDs` children
+of the first no-namespace `dataroot` child of a no-namespace `root`. It skips the
+no-namespace `MSysNavPaneGroupCategories` and `MSysNavPaneGroupToObjects` tables
+without warning. Shape reasons are a missing `root/dataroot`, more than one
+`dataroot`, and unrecognized children under the first `dataroot`, including
+namespaced elements and wrappers. Other elements under `root`, such as a row
+directly under `root`, are not read and give no warning of their own.
+The warning also counts findings that either diagnostic cap left unlisted for
+`ACC0501` module rows and `ACC0504` rows without a matching module part. Without a
+shape reason, it says only how many rows did not get individual findings and that
+calls to those modules' functions may be admitted.
+`access forms` repeats each of these notices the inventory lists in the app
+input regardless of which form it builds.
 
 Identical saved-query dependencies share one successful locality proof per forms
 build. A reused proof still counts its full query depth toward the 32-query limit.

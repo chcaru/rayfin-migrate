@@ -350,7 +350,9 @@ fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package:
         .map(|object| object.name.as_str())
         .collect();
     let unread_module_notice = |diagnostic: &rfm_ir::Diagnostic| {
-        if diagnostic.code == codes::NAVIGATION_PANE_MISSING {
+        if diagnostic.code == codes::NAVIGATION_PANE_MISSING
+            || diagnostic.code == codes::NAVIGATION_PANE_UNCHECKED
+        {
             return true;
         }
         if diagnostic.code == codes::OBJECT_WITHOUT_PART {
@@ -371,6 +373,7 @@ fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package:
         [
             codes::UNREADABLE_PART,
             codes::PART_TOO_LARGE,
+            codes::NAME_TOO_LONG,
             codes::OBJECT_METADATA,
         ]
         .contains(&diagnostic.code)
@@ -379,7 +382,7 @@ fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package:
                 parts
                     .binary_search_by(|part| part.name.as_str().cmp(document))
                     .is_ok_and(|index| match parts[index].kind {
-                        PartKind::Module => true,
+                        PartKind::Module => diagnostic.code != codes::NAME_TOO_LONG,
                         PartKind::NavigationPane => diagnostic.code != codes::OBJECT_METADATA,
                         _ => false,
                     })

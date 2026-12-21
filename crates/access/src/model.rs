@@ -525,7 +525,7 @@ pub struct UnknownObjectType {
     /// The unrecognized Access type code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub type_code: Option<i64>,
-    /// A named object part was found, even if its body was refused.
+    /// A module part with the same name was found, even if its body was refused.
     #[serde(skip)]
     pub has_matching_part: bool,
 }

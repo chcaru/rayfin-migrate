@@ -164,6 +164,7 @@ impl<'a> Reports<'a> {
             codes::UNKNOWN_PART,
             codes::OBJECT_METADATA,
             codes::NAVIGATION_PANE_MISSING,
+            codes::NAVIGATION_PANE_UNCHECKED,
         ]
         .contains(&code);
         let count = self.budget.entry(&mut self.part_counts, code)?;
@@ -200,7 +201,6 @@ pub(crate) fn report<M: AsRef<str>>(
     try_report(diagnostics, part, code, severity, || Ok(details()))
 }
 
-#[expect(clippy::disallowed_methods, reason = "charged diagnostic boundary")]
 pub(crate) fn try_report<M: AsRef<str>>(
     diagnostics: &mut Reports<'_>,
     part: &DocumentPath,
@@ -208,6 +208,17 @@ pub(crate) fn try_report<M: AsRef<str>>(
     severity: Severity,
     details: impl FnOnce() -> Result<(Option<Position>, Option<NodeId>, M), Spent>,
 ) -> Result<(), Spent> {
+    try_report_individually(diagnostics, part, code, severity, details).map(|_| ())
+}
+
+#[expect(clippy::disallowed_methods, reason = "charged diagnostic boundary")]
+pub(crate) fn try_report_individually<M: AsRef<str>>(
+    diagnostics: &mut Reports<'_>,
+    part: &DocumentPath,
+    code: DiagnosticCode,
+    severity: Severity,
+    details: impl FnOnce() -> Result<(Option<Position>, Option<NodeId>, M), Spent>,
+) -> Result<bool, Spent> {
     if diagnostics.admit(code.clone(), severity)? {
         diagnostics.budget.record::<Diagnostic>()?;
         let (position, node, message) = details()?;
@@ -219,8 +230,10 @@ pub(crate) fn try_report<M: AsRef<str>>(
             .with_location(location(diagnostics.budget, part, position)?);
         diagnostic.node = node;
         diagnostics.listed.push(diagnostic);
+        Ok(true)
+    } else {
+        Ok(false)
     }
-    Ok(())
 }
 
 fn count_severity(counts: &mut SeverityCounts, severity: Severity) {

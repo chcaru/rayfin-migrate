@@ -142,6 +142,7 @@ fn assert_module_notice_is_repeated(
         })
         .unwrap();
     assert_eq!(notice["severity"], json!(severity));
+    assert_forms_repeat_notices(&package, &[notice], &[]);
     let message = notice["message"].as_str().unwrap();
     if code == codes::OBJECT_WITHOUT_PART {
         assert_eq!(
@@ -152,7 +153,6 @@ fn assert_module_notice_is_repeated(
     } else {
         assert!(message.contains("functions may be admitted"));
     }
-    assert_forms_repeat_notices(&package, &[notice], &[]);
 }
 
 fn assert_forms_repeat_notices(package: &Fixture, expected: &[&Value], excluded: &[&Value]) {
@@ -243,14 +243,28 @@ fn forms_repeats_the_notice_for_an_msys_module_without_part() {
 }
 
 #[test]
-fn forms_repeats_only_the_notices_for_navigation_type_without_part() {
+fn forms_repeats_only_the_notices_for_navigation_type_without_module_part() {
     let package = fixture("synthetic7")
+        .file(MODULE_PART, "Option Compare Database")
+        .file(
+            "template/database/objects/properties/moduleHelpers_Metadata.xml",
+            r#"<AccessObject xmlns="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata">
+              <Type>Module</Type><Name>Helpers</Name></AccessObject>"#,
+        )
+        .file(
+            "template/database/objects/_rels/moduleHelpers.txt.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="Meta" Type="http://schemas.microsoft.com/office/access/2005/04/template/object-metadata"
+                Target="properties/moduleHelpers_Metadata.xml"/>
+            </Relationships>"#,
+        )
         .replace_file(
             "template/database/navpane.xml",
             "<root><dataroot>\
                <MSysNavPaneObjectIDs><Name>Ghost/Here</Name><Type>42</Type></MSysNavPaneObjectIDs>\
                <MSysNavPaneObjectIDs><Name>Ghost%Elsewhere</Name></MSysNavPaneObjectIDs>\
                <MSysNavPaneObjectIDs><Name>F4</Name><Type>42</Type></MSysNavPaneObjectIDs>\
+               <MSysNavPaneObjectIDs><Name>Helpers</Name><Type>42</Type></MSysNavPaneObjectIDs>\
              </dataroot></root>",
         )
         .write_temp("synthetic7.accdt");
@@ -268,8 +282,9 @@ fn forms_repeats_only_the_notices_for_navigation_type_without_part() {
         &[
             find("object:Ghost%2FHere"),
             find("object:Ghost%25Elsewhere"),
+            find("object:F4"),
         ],
-        &[find("object:F4")],
+        &[find("object:Helpers")],
     );
 }
 
@@ -280,6 +295,19 @@ fn forms_repeats_the_notice_for_an_oversized_refused_navigation_pane() {
         fixture("synthetic7").replace_file(PANE, vec![b' '; 32 * 1024 * 1024 + 1]),
         PANE,
         codes::PART_TOO_LARGE,
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_an_overlong_name_refused_navigation_pane() {
+    const PANE: &str = "template/database/navpane.xml";
+    let tag = "N".repeat(1025);
+    assert_module_notice_is_repeated(
+        fixture("synthetic7")
+            .replace_file(PANE, format!("<root><dataroot><{tag}/></dataroot></root>")),
+        PANE,
+        codes::NAME_TOO_LONG,
         Severity::Warning,
     );
 }
@@ -304,6 +332,56 @@ fn forms_repeats_the_notice_for_an_absent_navigation_pane() {
         codes::NAVIGATION_PANE_MISSING,
         Severity::Warning,
     );
+}
+
+fn assert_unchecked_pane_notice_is_repeated(pane: &str) {
+    const PANE: &str = "template/database/navpane.xml";
+    assert_module_notice_is_repeated(
+        fixture("synthetic7").replace_file(PANE, pane),
+        PANE,
+        DiagnosticCode::from_static("ACC0510"),
+        Severity::Warning,
+    );
+}
+
+#[test]
+fn forms_repeats_unchecked_navigation_pane_shape_without_dataroot() {
+    assert_unchecked_pane_notice_is_repeated("<root/>");
+}
+
+#[test]
+fn forms_repeats_unchecked_navigation_pane_shape_with_wrapped_rows() {
+    assert_unchecked_pane_notice_is_repeated(
+        "<root><dataroot><Wrapper><MSysNavPaneObjectIDs/></Wrapper></dataroot></root>",
+    );
+}
+
+#[test]
+fn forms_repeats_the_notice_for_unlisted_pane_rows_after_the_part_cap() {
+    const PANE: &str = "template/database/navpane.xml";
+    let rows: String = (0..101)
+        .map(|i| format!("<MSysNavPaneObjectIDs><Name>Module{i}</Name><Type>32775</Type></MSysNavPaneObjectIDs>"))
+        .collect();
+    let package = fixture("synthetic7")
+        .replace_file(PANE, format!("<root><dataroot>{rows}</dataroot></root>"))
+        .write_temp("synthetic7.accdt");
+    let full = report(&inventory(package.path(), false));
+    let notice = full["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| {
+            diagnostic["code"] == codes::NAVIGATION_PANE_UNCHECKED.as_str()
+                && diagnostic["location"]["document"] == PANE
+        })
+        .unwrap();
+    assert_eq!(notice["severity"], json!(Severity::Warning));
+    assert_eq!(
+        notice["message"],
+        "1 pane row that may name a module without a part was not listed as an individual finding; \
+         calls to those modules' functions may be admitted."
+    );
+    assert_forms_repeat_notices(&package, &[notice], &[]);
 }
 
 const OVERSIZE_NOTE: &str = "invented oversized JSON";
