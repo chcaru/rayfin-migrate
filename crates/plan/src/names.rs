@@ -551,11 +551,16 @@ pub fn case_rule(name: &str) -> Option<CaseRule> {
 
 /// Whether the workbook collation `name` is of ICU primary strength (`S1`), which counts
 /// letters that differ only in accents (`é`, `e`) as one value, as it does case unless a case
-/// level is on. Neither engine has such a comparison where the plan relies on it: the model
-/// compares accents, and Spark compares exactly.
+/// level is on. For a name the planner cannot read, an `S1` token suffices: ICU's primary
+/// strength ignores accents whatever the other options are; a later strength token overrides
+/// it, and the rule then refuses on the safe side. Neither engine has such a comparison where
+/// the plan relies on it: the model compares accents, and Spark compares exactly.
 #[must_use]
 pub fn ignores_accents(name: &str) -> bool {
-    icu_strength(name).is_some_and(|(strength, _)| strength == '1')
+    match icu_strength(name) {
+        Some((strength, _)) => strength == '1',
+        None => case_rule(name).is_none() && name.split('_').any(|token| token == "S1"),
+    }
 }
 
 /// The ICU strength (`1`–`4`, `I`) and whether the case level is on, of a collation `name` in
@@ -1481,6 +1486,7 @@ mod tests {
             "LEN_RUS",
             "LROOT",
             "binary",
+            "binary_S1",
             "Latin1_General_CI_AI",
         ] {
             assert!(!ignores_accents(name), "{name}");

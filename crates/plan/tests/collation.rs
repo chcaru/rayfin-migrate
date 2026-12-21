@@ -526,6 +526,68 @@ fn a_collation_that_ignores_accents_blocks_whatever_the_counts() {
     }
 }
 
+fn unread_primary_collation_blocks_a_copy(collation: &str, expected_message: Option<&str>) {
+    let offline = planned(Some(collation), None, None);
+    let staged = planned_counted(
+        Some(collation),
+        Some(309),
+        Some(309),
+        Some(3),
+        Some("compute the statistics"),
+    );
+    assert_eq!(
+        [
+            blockers(&offline, "By Area"),
+            blockers(&staged.worksheets, "By Area"),
+        ],
+        [
+            vec!["collation:accentInsensitive"],
+            vec!["collation:accentInsensitive"],
+        ],
+        "{collation}: offline and staged copy"
+    );
+    if let Some(expected_message) = expected_message {
+        let sheet = offline.iter().find(|w| w.name == "By Area").unwrap();
+        assert_eq!(sheet.blockers[0].message, expected_message);
+    }
+}
+
+#[test]
+fn unread_collation_with_s1_and_an_alternate_option_blocks_a_copy() {
+    unread_primary_collation_blocks_a_copy(
+        "LEN_S1_AS",
+        Some(
+            "Area is compared by the collation LEN_S1_AS, which may count letters that \
+             differ only in accents as one (the planner read only its S1 token, ICU's \
+             primary strength), and the model's engine keeps them apart",
+        ),
+    );
+}
+
+#[test]
+fn unread_collation_with_s1_and_an_unknown_option_blocks_a_copy() {
+    unread_primary_collation_blocks_a_copy("LEN_S1_WO", None);
+}
+
+#[test]
+fn unread_collation_without_an_s1_token_still_plans_a_copy() {
+    for collation in ["HO_LJA", "LEN_S12_WO"] {
+        let staged = planned_counted(
+            Some(collation),
+            Some(309),
+            Some(309),
+            Some(3),
+            Some("compute the statistics"),
+        );
+        let sheet = staged
+            .worksheets
+            .iter()
+            .find(|w| w.name == "By Area")
+            .unwrap();
+        assert!(sheet.query.is_some(), "{collation}: {:?}", sheet.blockers);
+    }
+}
+
 #[test]
 fn a_collation_that_ignores_accents_over_plain_ascii_is_its_case_rule() {
     let sheets = |collation, distinct, folded, non_ascii, command| {

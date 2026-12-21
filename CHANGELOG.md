@@ -8,6 +8,28 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: accent checks for unread collation names
+
+**An unread collation name with an `S1` token now gets the accent check**
+([#26](https://github.com/chcaru/rayfin-migrate/issues/26)).
+Until now, a worksheet reading a text column with such a name could plan without that check
+(a name with `A` only since the 2026-12-20 entry on relationship keys below, which stopped
+skipping `A`).
+It is now refused as [`collation:accentInsensitive`](docs/user/blockers.md#collation) offline
+without counts, or when the staged copy has values that are not plain ASCII. In a run with
+no count of those values, it is refused as `statistics:missing`. The census of 300 public
+workbooks has no such name: 0 worksheets change. This closes the known limit that the
+2026-12-21 entry on Tableau refusal wording below listed; it is removed from that entry.
+
+**What this does not cover.**
+
+- A name outside ICU's short form whose words say it ignores accents, such as a name
+  ending `_AI`: 0 of the census's 39 names.
+- Ignoring spaces and punctuation with an ICU alternate option such as `_AS` remains
+  an open issue
+  ([#26](https://github.com/chcaru/rayfin-migrate/issues/26)).
+  0 census names carry an alternate option.
+
 ## 2026-12-21: Access forms report unread VBA modules and where a call was refused
 
 **No Tableau result changes.** Rerunning `access inventory` or `access forms` on an Access
@@ -69,15 +91,6 @@ language was read), a grand total's empty cell (Tableau's view draws it too), an
 limit on a real dimension's format (its decimals depend on the values, and a mark's label
 shows it too). No worksheet plans differently:
 the census of 300 public workbooks is unchanged.
-
-**Known limits in this merge.**
-
-- **A collation name the planner does not read is not checked for accents** ([#26](https://github.com/chcaru/rayfin-migrate/issues/26)).
-  A text column whose ICU collation name has strength `S1`, which ignores accents, and an
-  option the planner does not read, such as `A`, can plan a worksheet with no check of
-  accents. Before the entry of 2026-12-20 below (collation names read as ICU defines them),
-  the planner skipped `A`, read the name at `S1` and checked it. No workbook in the census
-  carries such a name.
 
 ## 2026-12-20: relationship keys and lookups, condition filters, schema-enabled binding, and safer reruns
 

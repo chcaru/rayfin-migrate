@@ -33,14 +33,15 @@
 //! differ only in accents as one value, which neither the model (accent-sensitive) nor Spark
 //! does. The statistics count, per text column, the distinct values holding a character other
 //! than printable ASCII, tab, line feed and carriage return (`nonAsciiCount`). When there are
-//! none, no two values differ only in accents or in characters the collation ignores, and the
-//! column is treated as under the secondary collation with the same case level: the case rule
-//! above applies. Otherwise a copy of the column or a derived column that reads it is blocked as
-//! `collation:accentInsensitive`, whether or not two of those values are actually merged (the
-//! statistic does not say). Planning without a Lakehouse blocks it too: nothing there says the
-//! column is plain ASCII. The rule assumes the collation's default handling of punctuation and
-//! white space (non-ignorable), which the collation's name cannot override, and a language
-//! whose tailoring does not make two different ASCII strings equal at primary strength.
+//! none, the rule assumes no two values differ only in accents or in characters the collation
+//! ignores, and treats the column as under the secondary collation with the same case level: the
+//! case rule above applies. Otherwise a copy of the column or a derived column that reads it is
+//! blocked as `collation:accentInsensitive`, whether or not two of those values are actually
+//! merged (the statistic does not say). Planning without a Lakehouse blocks it too: nothing
+//! there says the column is plain ASCII. The rule assumes non-ignorable punctuation and white
+//! space and a language whose tailoring does not make two different ASCII strings equal at
+//! primary strength. An alternate option such as `_AS`, which the planner does not read, can
+//! make punctuation and white space ignorable; the rule does not cover that comparison (#26).
 //!
 //! Where the rule would block if the column had variants and the statistics do not say whether
 //! it has (the program has not run on the staged copy), the worksheet is blocked as
@@ -95,10 +96,9 @@ impl Sheet<'_> {
                         accent.push((
                             f,
                             format!(
-                                "{} is compared by {}, which counts letters that differ only \
-                                 in accents as one, and the model's engine keeps them apart",
+                                "{} is compared by {}, and the model's engine keeps them apart",
                                 f.column,
-                                collation_text(f)
+                                accent_collation_clause(f)
                             ),
                         ));
                     } else if let Some(f) = text(delta)
@@ -146,11 +146,10 @@ impl Sheet<'_> {
                             accent.push((
                                 f,
                                 format!(
-                                    "{} is compared by {}, which counts letters that differ \
-                                     only in accents as one, and the derive step compares \
+                                    "{} is compared by {}, and the derive step compares \
                                      exactly in {}",
                                     f.column,
-                                    collation_text(f),
+                                    accent_collation_clause(f),
                                     column.name
                                 ),
                             ));
@@ -254,6 +253,23 @@ impl Sheet<'_> {
         }
     }
 }
+
+fn accent_collation_clause(f: &BoundColumn) -> String {
+    if let Some(name) = f.collation.as_deref()
+        && case_rule(name).is_none()
+    {
+        format!(
+            "the collation {name}, which may count letters that differ only in accents as one \
+             (the planner read only its S1 token, ICU's primary strength)"
+        )
+    } else {
+        format!(
+            "{}, which counts letters that differ only in accents as one",
+            collation_text(f)
+        )
+    }
+}
+
 fn collation_text(f: &BoundColumn) -> String {
     match &f.collation {
         Some(name) if case_rule(name).is_some() => format!("Tableau's collation {name}"),
