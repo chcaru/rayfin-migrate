@@ -238,13 +238,19 @@ Rules for driving the engine and Access. Each comes from a failure seen in pract
 - The database itself is never opened for writing. A file that has a lock file beside it
   (`.laccdb`, `.ldb`) is refused: someone has it open.
 - **Two private copies.** The engine reads the rows, the SQL and the inventory from one copy
-  that Access never opens: the engine runs no macro, no code and no start-up object. Access
-  opens a second copy, only to save the package, with code disabled (set, and read back), under
-  the time limit, and whatever opened is closed without saving. So nothing that runs at start
-  can reach what the oracle file states. See [Known limits](#known-limits).
-- Before Access opens anything the exporter says, in one line, what will run: whether the
-  database has a start-up macro or names a start-up form, on which copy, and that nothing is
-  saved.
+  that Access never opens: the engine runs no macro, no code and no startup object. The
+  exporter removes startup properties from the second copy and verifies their absence;
+  if one remains, the export stops before Access starts. Access opens that copy with code
+  disabled, under the time limit. The package is saved from that copy, so it does not carry
+  the removed properties. The oracle keeps the original `startsWith` flags and records any
+  removed property names in `startupRemoved`. The original and the engine copy are not changed.
+- By default no startup form, menu bar, ribbon or `AutoExec` macro runs. The exporter refuses
+  a database with an `AutoExec` macro with exit 2 before starting Access. Use `-AllowAutoExec`
+  only if you trust what that macro does. With the switch, its startup actions may run.
+  `-EngineOnly` never starts Access, so it exports such a database without the switch.
+- The copy retains linked tables and pass-through queries. `SaveAsTemplate` and
+  `GetHiddenAttribute` may still reach a linked file, share or ODBC source with your
+  credentials. ODBC access during package export has not been measured.
 - The engine is read through its own object model in the script's process. (Checked: a script
   that read it through the general database driver crashed at exit, after its output was
   complete.)
@@ -806,20 +812,23 @@ publish counts and names of blockers only. Whether a public set of useful size e
 
 ### Samples
 
-A sample is named in the source's own manifest, `corpus/access/manifest.toml`, by its address and
-its licence or terms, with its content pinned in a lock beside it. A developer command fetches it.
-Where it is a database and not a template package, it is exported locally. Neither the sample nor
-anything taken from it is ever committed. Tests in the repository use synthetic bundles, and the
-synthetic databases they are exported from are built by a script, never copied from a real one.
+The source has no manifest of samples yet: `corpus/access/` does not exist, so nothing fetches
+an Access sample and CI checks none. A developer who has downloaded a sample checks it locally:
+`RFM_ACCESS_BUDGET_SAMPLE` names the template package, which the budget test and the form test
+read, and `RFM_ACCESS_SAMPLE_ENGINE` names the engine record of the same template, recorded
+independently, which the form test needs as well. A sample that is a database and not a
+template package is exported locally first. Neither the sample nor anything taken from it is
+ever committed. Tests in the repository use synthetic bundles, and the synthetic databases they
+are exported from are built by a script, never copied from a real one. One ignored test in
+`crates/access/tests/support/bundle.rs`, run only on request, checks counts from the public sample.
 
 The first sample is Northwind, the sample Microsoft publishes for Access, in the edition the page
-above calls the Starter Edition. Its manifest entry gives its title, its publisher, the page it
-is offered on, the address it is fetched from, and, for the licence, the plain statement that
-the page states none and that the file is fetched by address and never committed. Counts of its
-objects by kind may be published; no name and no value from it appears anywhere in the
-repository.
+above calls the Starter Edition. The page states no licence, so the file is never committed and
+is not yet listed in a manifest: a developer downloads it from that page. Counts of its objects
+by kind may be published. No value from it appears anywhere in the repository; a few table and
+field names in one synthetic fixture are also names in it, and that fixture's values are invented.
 
-Read as it is fetched, with no Access involved, the package holds 417 parts, each of a kind the
+Read as it is downloaded, with no Access involved, the package holds 417 parts, each of a kind the
 reader knows: 9 tables, all with rows (87 fields, 34 indexes, 233 rows), 5 relationships, 30
 queries, 30 forms and 7 reports with 659 controls between them, 4 macros and 8 modules, beside
 its properties, its navigation pane and its code references. Two of its numbers shape the plan:
@@ -1436,15 +1445,13 @@ A pull request says which gates it did not run.
 
 ## Known limits
 
-- **Something can run when Access opens the copy it saves the package from.** A database that
-  has a start-up macro runs those of its actions that need no trust although code is disabled,
-  and one that names a start-up form opens it. Measured on the first sample: two forms opened;
-  no code ran. There is no documented way to prevent this under automation short of pressing a
-  key on the machine, which the exporter does not do. What follows from it is contained and
-  stated: the rows, the SQL and the inventory are read by the engine from another copy, which
-  Access never opens; nothing is saved to either copy or to the original; the exporter says
-  before it starts what will run; and a database that shows a dialog at start ends in the time
-  limit and a named failure, not in a wait.
+- **Saving a package is not an offline boundary.** Access may reach linked sources while
+  saving the template or reading hidden flags (ODBC not measured). With `-AllowAutoExec`,
+  the `AutoExec` actions that need no trust run although code is disabled; on the first
+  sample, before startup properties were removed, two forms opened and no code ran. Before
+  Access opens the copy, `export.log` says what will run. The exporter closes open objects
+  without saving. A dialog at start does not leave the export waiting: it ends at the time
+  limit with exit 1 and logs "Access did not finish; a startup dialog is the likely cause."
 - **The data gate proves the target against the exporter's reading, not against the database
   itself.** A value the exporter lost on the way is wrong on both sides and passes. What
   guards that reading: an empty hand-over is a failed read and never a null; each field's

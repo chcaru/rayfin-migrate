@@ -8,6 +8,18 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Access exports remove startup properties and refuse AutoExec
+
+The exporter removes startup properties from the copy Access opens, records their
+names in `startupRemoved`, and leaves the original and engine copy unchanged.
+The package is saved from that copy, so it does not carry the removed properties.
+A database with `AutoExec` now exits 2 before Access starts unless you pass
+`-AllowAutoExec`. `-EngineOnly` never starts Access, so it exports such a database
+without the switch. A database whose `AppIcon` names a missing file now exports;
+before this, the exporter refused it at package save. Linked tables and pass-through
+queries stay in the package; saving it can still reach them.
+This does not change Tableau results.
+
 ## 2026-12-21: Power BI semantic models (TMDL)
 
 **No Tableau result changes.** This work only affects the Power BI inventory.

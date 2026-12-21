@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'Links', 'LinkHelper', 'LinkCheckUnavailable')]
+    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'CleanupPath', 'Links', 'LinkHelper', 'LinkCheckUnavailable')]
     [string]$Proof,
     [Parameter(Mandatory)][string]$Directory,
     [string]$Database,
@@ -140,6 +140,35 @@ if ($Proof -eq 'Sources') {
     Confirm-BundleRedaction $bundle $paths
     'Privacy: no planted, path, user or printer values in the bundle.'
     'Boundary: four externalSource refusals, identical with the linked file absent; the sandbox probe refused with 3085.'
+} elseif ($Proof -eq 'CleanupPath') {
+    foreach ($suffix in '', '.') {
+        $case = if ($suffix) { 'trailing-dot' } else { 'ordinary' }
+        $out = New-FixtureFolder (Join-Path $root "cleanup-$case")
+        $work = New-FixtureFolder (Join-Path $out '.work')
+        $id = [Guid]::NewGuid().ToString('N')
+        [IO.File]::WriteAllText((Join-Path $work "owner-$id"), '')
+        [IO.File]::WriteAllText((Join-Path $work 'copy.accdb'), 'Fixture')
+        $folder = Resolve-ExportOutputPath "$out$suffix"
+        $stdout = [Console]::Out
+        $stderr = [Console]::Error
+        $report = [IO.StringWriter]::new()
+        try {
+            [Console]::SetOut($report)
+            [Console]::SetError($report)
+            $removed = Remove-ExportWork $folder $id $false
+            $code = Complete-Export 0 $removed $folder $true
+            $message = $report.ToString()
+        } finally {
+            [Console]::SetError($stderr)
+            [Console]::SetOut($stdout)
+            $report.Dispose()
+        }
+        $workRemains = [IO.Directory]::Exists($work)
+        "CleanupPath ($case): exit $code; .work remains=$workRemains; message='$message'."
+        if (-not $removed -or $code -ne 0 -or $workRemains -or $message -cne '') {
+            throw 'Cleanup must remove .work silently and allow exit 0.'
+        }
+    }
 } elseif ($Proof -eq 'Cleanup') {
     $bad = Join-Path $root 'invalid.accdb'
     [IO.File]::WriteAllText($bad, 'Not an Access database.')
@@ -309,7 +338,7 @@ if ($Proof -eq 'Sources') {
             throw 'Scratch cleanup must leave the junction, the claim and its outside target intact.'
         }
         $expected = "Could not remove '$work': it holds a link or a folder this export did not create, " +
-            'so nothing in it was deleted.'
+            'so nothing more in it was deleted.'
         if ($message -cne $expected) {
             $adviceFailures.Add('Junction in .work: must report that nothing was deleted, without delete advice.')
         }
@@ -370,9 +399,11 @@ if ($Proof -eq 'Sources') {
     'Unavailable link check: exit 2 with the compiler refusal, target still empty.'
 } elseif ($Proof -eq 'Watchdog') {
     $inputDb = Join-Path $root 'proof.accdb'
+    $refused = Join-Path $root 'refused'
     $partial = Join-Path $root 'partial'
     & $Run {
-        param($InputPath, $Export, $OutPath)
+        param($InputPath, $Export, $Refused, $OutPath)
+        $failures = [Collections.Generic.List[string]]::new()
         Invoke-FixtureEngine $InputPath $true {
             param($db)
             $db.Execute('CREATE TABLE Example (Id LONG)')
@@ -391,18 +422,91 @@ End
 '@
             Import-FixtureText $app 4 'AutoExec' $macro ([Text.Encoding]::ASCII)
         }
-        & $Export -Database $InputPath -Out $OutPath -TimeLimitSeconds 25
-        if ($LASTEXITCODE -ne 1 -or (Test-Path -LiteralPath (Join-Path $OutPath 'oracle\oracle.json'))) {
+        $advice = ' If the export is ended from outside, or an interrupt leaves Access running, ' +
+            '<Out>\.work can keep up to three database copies; delete <Out> after its processes have stopped.'
+        $expected = 'Refused at input: The database has an AutoExec macro, which Access runs ' +
+            'when it opens a database. Export it with -AllowAutoExec only if you trust what that macro does.' + $advice
+        $before = @(Get-Process -Name MSACCESS -ErrorAction SilentlyContinue | ForEach-Object Id)
+        # The receipt precedes COM startup, even if Access exits before the call returns.
+        $watch = [IO.FileSystemWatcher]::new((Split-Path -Parent $Refused), 'access-process')
+        $watch.IncludeSubdirectories = $true
+        $watchId = [Guid]::NewGuid().ToString('N')
+        Register-ObjectEvent -InputObject $watch -EventName Created -SourceIdentifier $watchId
+        try {
+            $watch.EnableRaisingEvents = $true
+            $result = Invoke-CapturedFixtureExport $Export $InputPath $Refused @{ TimeLimitSeconds = 25 }
+            $result.text.TrimEnd()
+            if ($result.code -ne 2) {
+                throw "AutoExec default: must refuse with exit 2 before Access starts (got $($result.code))."
+            }
+            if ((Wait-Event -SourceIdentifier $watchId -Timeout 1) -or
+                (Get-Process -Name MSACCESS -ErrorAction SilentlyContinue | Where-Object Id -NotIn $before)) {
+                throw 'AutoExec default: Access must not start.'
+            }
+            $inspection = Join-Path (Split-Path -Parent $Refused) 'engine-only'
+            $engineResult = Invoke-CapturedFixtureExport $Export $InputPath $inspection @{
+                TimeLimitSeconds = 25; EngineOnly = $true
+            }
+            $engineResult.text.TrimEnd()
+            "AutoExec engine-only: exporter exit $($engineResult.code)."
+            if ((Wait-Event -SourceIdentifier $watchId -Timeout 1) -or
+                (Get-Process -Name MSACCESS -ErrorAction SilentlyContinue | Where-Object Id -NotIn $before)) {
+                throw 'AutoExec engine-only: Access must not start.'
+            }
+            if ($engineResult.code -ne 0) {
+                $failures.Add("AutoExec engine-only: must export with exit 0 (got $($engineResult.code)).")
+            } else {
+                $oracle = Get-Content -LiteralPath (Join-Path $inspection 'engine-oracle.json') -Encoding UTF8 -Raw |
+                    ConvertFrom-Json
+                $startup = @($oracle.findings | Where-Object kind -ceq 'startsWith')
+                if ($startup.Count -ne 1 -or $startup[0].macro -ne $true) {
+                    throw 'AutoExec engine-only: the engine oracle must report the macro.'
+                }
+                'AutoExec engine-only: exit 0, Access did not start, startsWith.macro true.'
+            }
+        } finally {
+            $watch.Dispose()
+            Unregister-Event -SourceIdentifier $watchId
+            Remove-Event -SourceIdentifier $watchId -ErrorAction SilentlyContinue
+        }
+        $logPath = Join-Path $Refused 'export.log'
+        if ($result.text.TrimEnd() -cne $expected -or
+            ([IO.File]::ReadAllLines($logPath) -join "`n") -cne $expected) {
+            throw 'AutoExec default: the console and export.log must give the exact refusal.'
+        }
+        $entries = [IO.Directory]::GetFileSystemEntries($Refused)
+        if ($entries.Length -ne 1 -or $entries[0] -ine $logPath) {
+            throw 'AutoExec default: only export.log may remain.'
+        }
+        'AutoExec default: exit 2, Access did not start, only export.log remains.'
+
+        Invoke-FixtureEngine $InputPath $false {
+            param($db)
+            Add-FixtureProperty $db 'StartupForm' 10 'RemovedBeforeAccess'
+        }
+        $result = Invoke-CapturedFixtureExport $Export $InputPath $OutPath @{ TimeLimitSeconds = 25; AllowAutoExec = $true }
+        $result.text.TrimEnd()
+        if ($result.code -ne 1 -or (Test-Path -LiteralPath (Join-Path $OutPath 'oracle\oracle.json'))) {
             throw 'The watchdog must exit 1 without publishing an oracle.'
         }
         if (Test-Path -LiteralPath (Join-Path $OutPath '.work')) { throw 'The watchdog timeout left .work.' }
-        $log = Get-Content -LiteralPath (Join-Path $OutPath 'export.log') -Encoding UTF8 -Raw
-        if (-not $log.Contains('Access did not finish; a startup dialog is the likely cause.') -or
-            $log.Contains('The Access watchdog did not end the process.')) {
+        $log = [IO.File]::ReadAllLines((Join-Path $OutPath 'export.log'))
+        $expected = 'Refused at Access package save: The exporter could not finish this phase.' + $advice
+        if ($log -cnotcontains 'Access did not finish; a startup dialog is the likely cause.' -or
+            $log -ccontains 'The Access watchdog did not end the process.' -or $log -cnotcontains $expected -or
+            ($result.text -split '\r?\n') -cnotcontains $expected) {
             throw 'The watchdog did not confirm that it ended Access.'
         }
         'Watchdog: exit 1, owned process ended, no oracle and no .work.'
-    } @($inputDb, $exporter, $partial)
+        $startupMessage = 'The database has an AutoExec macro. ' +
+            'The exporter removed its startup properties from the private copy. ' +
+            'Because -AllowAutoExec was given, Access opens that copy, with code disabled; ' +
+            'startup actions that need no trust may run. The exporter quits Access without saving and discards that copy; the original is not changed.'
+        if ($log -cnotcontains $startupMessage -or ($result.text -split '\r?\n') -cnotcontains $startupMessage) {
+            $failures.Add('AutoExec opt-in: the console and export.log must give the exact startup message.')
+        } else { 'AutoExec opt-in: exact startup message in the console and export.log.' }
+        if ($failures.Count) { throw ($failures -join "`n") }
+    } @($inputDb, $exporter, $refused, $partial)
 } else {
     $pwsh = (Get-Command pwsh.exe).Path
     $shipped32 = Join-Path $env:SystemRoot 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'

@@ -751,6 +751,34 @@ fn unknown_formats_versions_and_members_are_distinct_refusals() {
 }
 
 #[test]
+#[expect(
+    clippy::disallowed_types,
+    reason = "synthetic finding and property arrays"
+)]
+fn startup_removed_round_trips_and_refuses_unknown_members() {
+    let mut bundle = TestBundle::new();
+    bundle.oracle["findings"] = json!([{
+        "kind": "startupRemoved", "exporter": "1.0.0", "properties": ["AppIcon", "StartupForm"]
+    }]);
+    bundle.write_oracle();
+    let read = bundle.open().expect("startupRemoved must be accepted");
+    assert_eq!(
+        serde_json::to_value(&read.oracle.findings).unwrap(),
+        bundle.oracle["findings"]
+    );
+
+    bundle.oracle["findings"][0]["extra"] = json!(true);
+    bundle.write_oracle();
+    assert!(matches!(bundle.open(), Err(Error::UnknownMember)));
+
+    let finding = bundle.oracle["findings"][0].as_object_mut().unwrap();
+    finding.remove("extra");
+    finding.insert("properties".into(), json!(["StartupForm", "AppIcon"]));
+    bundle.write_oracle();
+    assert!(matches!(bundle.open(), Err(Error::InvalidOracle)));
+}
+
+#[test]
 #[expect(clippy::disallowed_types, reason = "synthetic finding array")]
 fn unsupported_kinds_and_invalid_references_redact_both_error_formats() {
     const PLANTED: &str = "planted-manifest-text";

@@ -241,12 +241,17 @@ pub enum FindingDetail {
         /// Number skipped.
         count: u64,
     },
-    /// Access opened startup objects on the private copy.
+    /// Forms and reports open at startup on the private copy; zero counts show that none opened.
     OpenedAtStart {
         /// Forms closed without saving.
         forms: u64,
         /// Reports closed without saving.
         reports: u64,
+    },
+    /// The exporter removed startup properties before Access opened the private copy.
+    StartupRemoved {
+        /// Removed properties in name order.
+        properties: Vec<StartupProperty>,
     },
     /// The exporter removed incidental or connection data from the package.
     PackageCleaned {
@@ -291,6 +296,7 @@ impl FindingDetail {
             Self::HiddenNotRead => (K::HiddenNotRead, NoObject),
             Self::SystemObjectsSkipped { .. } => (K::SystemObjectsSkipped, NoObject),
             Self::OpenedAtStart { .. } => (K::OpenedAtStart, NoObject),
+            Self::StartupRemoved { .. } => (K::StartupRemoved, NoObject),
             Self::PackageCleaned { .. } => (K::PackageCleaned, NoObject),
         }
     }
@@ -432,6 +438,9 @@ impl FindingDetail {
             Self::OpenedAtStart { forms, reports } => {
                 fields!(OpenedAtStart, "forms" => forms, "reports" => reports);
             }
+            Self::StartupRemoved { properties } => {
+                fields!(StartupRemoved, "properties" => properties);
+            }
             Self::PackageCleaned { what, count } => {
                 fields!(PackageCleaned, "what" => what, "count" => count);
             }
@@ -510,6 +519,23 @@ pub enum CleaningKind {
     Connection,
 }
 
+/// Startup properties the exporter removes from its private Access copy, in name order.
+/// Serialised as Access's own property names (`CustomRibbonID`), not camelCase, because the wire mirrors Access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum StartupProperty {
+    /// Application icon path.
+    AppIcon,
+    /// Name of the startup ribbon.
+    #[serde(rename = "CustomRibbonID")]
+    CustomRibbonId,
+    /// Name of the startup form.
+    StartupForm,
+    /// Name of the startup menu bar.
+    StartupMenuBar,
+    /// Name of the startup shortcut menu bar.
+    StartupShortcutMenuBar,
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Subject<'a> {
     NoObject,
@@ -535,6 +561,7 @@ pub(super) enum FindingTag {
     RowTooLarge,
     SourceRedacted,
     StartsWith,
+    StartupRemoved,
     SystemObjectsSkipped,
     TableTooLarge,
     UnknownQueryKind,
@@ -613,12 +640,26 @@ struct Wire {
     forms: Option<u64>,
     #[serde(default, deserialize_with = "present")]
     reports: Option<u64>,
+    #[serde(default, deserialize_with = "startup_properties")]
+    properties: Option<Vec<StartupProperty>>,
     #[serde(default, deserialize_with = "present")]
     what: Option<CleaningKind>,
 }
 
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
+}
+
+fn startup_properties<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<StartupProperty>>, D::Error> {
+    let names = Vec::<StartupProperty>::deserialize(d)?;
+    if names.is_empty() || names.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return Err(de::Error::custom(
+            "startup properties must be nonempty, distinct and sorted",
+        ));
+    }
+    Ok(Some(names))
 }
 
 impl<'de> Deserialize<'de> for Finding {
@@ -725,6 +766,9 @@ impl Wire {
                 forms: self.forms.take()?,
                 reports: self.reports.take()?,
             },
+            Kind::StartupRemoved => F::StartupRemoved {
+                properties: self.properties.take()?,
+            },
             Kind::PackageCleaned => F::PackageCleaned {
                 what: self.what.take()?,
                 count: self.count.take()??,
@@ -759,6 +803,7 @@ impl Wire {
                 error: None,
                 forms: None,
                 reports: None,
+                properties: None,
                 what: None,
             }
         )

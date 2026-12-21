@@ -162,8 +162,8 @@ fn every_written_value_was_charged_and_the_budget_is_exact() {
         &mut paths,
     );
     println!("Synthetic union: {} paths", paths.len());
-    // `RFM_ACCESS_BUDGET_SAMPLE` names one sample file to check; without it, the fetched corpus
-    // samples are checked.
+    // `RFM_ACCESS_BUDGET_SAMPLE` names one sample file to check; without it, the samples listed in
+    // the source's manifest are checked, and Access has none yet.
     // The separate forms check also takes RFM_ACCESS_SAMPLE_ENGINE for the same template.
     if let Some(path) = std::env::var_os("RFM_ACCESS_BUDGET_SAMPLE").map(PathBuf::from) {
         check_package(

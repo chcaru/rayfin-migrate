@@ -81,12 +81,23 @@ not write `oracle\oracle.json` and cannot produce a complete bundle. The exporte
 refuses compiled or password-protected databases and databases with a lock file beside them.
 
 `-TimeLimitSeconds` defaults to 900 and accepts 1–3,600. Access opens a separate private
-copy with code disabled. Startup macro actions that need no trust may still run, and
-forms or reports may open. The copy keeps its linked tables and pass-through queries,
-so a startup form or an AutoExec action that needs no trust can reach a linked file,
-share or ODBC source with your credentials, or wait on a hidden prompt until the
-watchdog ends Access. The exporter says what to expect before Access opens the copy,
-then closes objects without saving. Neither the copy nor the original is saved.
+copy with code disabled. The exporter removes startup properties from that copy and
+checks that none remains; if one remains, the export stops before Access starts.
+The original and the engine copy are not changed. The package is saved from that copy,
+so it does not carry the removed properties. `startsWith` reports the original
+startup macro and form flags.
+
+The exporter refuses a database with an `AutoExec` macro with exit 2 before starting
+Access. Use `-AllowAutoExec` only if you trust what that macro does. With that switch,
+its startup actions may run. `-EngineOnly` never starts Access, so it exports such a
+database without the switch.
+
+By default no startup form, menu bar, ribbon or `AutoExec` macro runs. The copy keeps
+its linked tables and pass-through queries. The calls to `SaveAsTemplate` and
+`GetHiddenAttribute` may still reach a linked file, share or ODBC source with your
+credentials. ODBC access during package export has not been measured. The exporter
+closes any open objects without saving.
+
 The watchdog ends only the identified Access process when it exceeds the time limit.
 A hung Access run has exit code 1 and no complete manifest. An interrupt stops the
 worker, but hidden Access can stay running until the watchdog deadline (900 seconds
@@ -94,7 +105,8 @@ by default). The final console line of a successful run states whether the proce
 needed to be ended after `Quit` and the time from the `Quit` call to process exit.
 This timing is not written into the bundle.
 
-Refusals exit with code 2. `timeLimit` means the requested time limit was not positive.
+Refusals exit with code 2, including when a startup property remains on the private copy.
+`timeLimit` means the requested time limit was not positive.
 The terminal finding `collectionTooLarge` reports a `limit` from this closed list.
 It is not an entry in an oracle, because the export did not finish.
 
@@ -324,9 +336,10 @@ file, which is not included; `package` describes the cleaned archive.
 - `links` lists linked tables by name. `kind` is one of `access`, `odbc`, `excel`, `text`,
   `sharepoint`, `other`. `digest` hashes the connection string's UTF-16 code units, low
   byte first, without a mark. Never write the connection string or follow the link.
-- `relationships` are in name order, field pairs in relationship order. `enforced` means
-  bit 2 is absent from `attributes`; `cascadeUpdate` and `cascadeDelete` test `0x100` and
-  `0x1000`, respectively.
+- `relationships` are in name order, excluding system names as for `tables` and not
+  counted in `systemObjectsSkipped`. Field pairs are in relationship order. `enforced`
+  means bit 2 is absent from `attributes`; `cascadeUpdate` and `cascadeDelete` test
+  `0x100` and `0x1000`, respectively.
 - `queries` lists saved queries in name order, excluding names starting with `~`. Kinds
   are `select`, `union`, `crosstab`, `append`, `update`, `delete`, `makeTable`,
   `dataDefinition`, `passThrough`, or `null` for an unmapped code. The engine's SQL is
@@ -375,7 +388,8 @@ concern. `table` and `query` are local ids; `field` and `name` are engine names.
 | `sourceRedacted` | `query`, `count` | Not yet measured |
 | `hiddenNotRead` | none | Not yet measured |
 | `systemObjectsSkipped` | `count` | All six |
-| `openedAtStart` | `forms`, `reports` (counts) | All six |
+| `openedAtStart` | `forms`, `reports` (zero counts show that no forms or reports opened at startup) | All six |
+| `startupRemoved` | `properties` (nonempty list of removed property names, in name order) | Startup proof |
 | `packageCleaned` | `what`, `count` | All six |
 
 | Closed member | Values | Exported fixture |
@@ -384,6 +398,7 @@ concern. `table` and `query` are local ids; `field` and `name` are engine names.
 | `link.linkKind` | `access`, `odbc`, `excel`, `text`, `sharepoint`, `other` | `access`: `synthetic2`. Others: not yet measured. |
 | `queryNotRun.reason` | `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSource`, `engineNotSandboxed`, `failed` | `parameters`, `action`: `synthetic1`, `synthetic2`, `synthetic5`; `crosstab`, `failed`: `synthetic2`, `synthetic5`; `dataDefinition`, `passThrough`: `synthetic2`. Others: not yet measured. |
 | `readFailed.objectKind` | `table`, `query` | Not yet measured |
+| `startupRemoved.properties` | `AppIcon`, `CustomRibbonID`, `StartupForm`, `StartupMenuBar`, `StartupShortcutMenuBar` | `AppIcon`, `StartupForm`: startup proofs. Others: removed in the copy proof; not yet seen in an export. |
 | `packageCleaned.what` | `savedAt`, `printer`, `dataSource`, `connection` | `savedAt`: all six; `printer`: `synthetic1`, `synthetic2`, `synthetic4`, `synthetic6`; `dataSource`, `connection`: `synthetic2`. |
 
 The `failed` reason covers both execution and parameter enumeration errors and does
@@ -447,7 +462,8 @@ The attempted query with an unsupported result column has no published result.
 
 The proof checks these outcomes and confirms that no other differences are present.
 All five `notExactInDouble` counts are zero.
-The proof prints no object names, values or SQL.
+The proof prints no object names, values or SQL. This sample contains an `AutoExec`
+macro; repeating its full export requires `-AllowAutoExec`.
 
 ### Running the proofs
 
@@ -456,7 +472,15 @@ The optional counts-only check takes the bundle and source template paths from `
 
 On Windows, `proofs/repeat.ps1` repeats a full export of a synthetic database and checks every file.
 `proofs/one-row.ps1` mutates one row in a copy of the fifth synthetic database and compares the engine-only exports.
-`proofs/windows-boundaries.ps1` has three modes: `Sources` checks privacy and query refusal, `Watchdog` checks a partial export, and `Launcher` checks relaunch and missing-engine refusal.
+`proofs/windows-boundaries.ps1` checks privacy and query refusal, cleanup and links,
+and relaunch and missing-engine refusal. Its `Watchdog` proof checks the default
+`AutoExec` refusal, an `-EngineOnly` export of the same database, and a timed-out
+export with `-AllowAutoExec`. `-Proof CleanupPath`
+checks cleanup with a trailing-dot `-Out` without starting Access.
+`proofs/startup.ps1` checks a synthetic startup form and icon together (`-Proof Startup`)
+and separately (`-Proof StartupForm` and `-Proof AppIcon`), using `-Cli` to name the
+inventory executable. It also checks copy isolation (`-Proof Copy`) and repeatability
+(`-Proof Repeat`).
 
 ## Rows and hashes
 

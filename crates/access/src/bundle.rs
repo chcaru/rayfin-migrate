@@ -37,7 +37,7 @@ use crate::inventory::InventoryRead;
 pub use double::InexactInDouble;
 pub use finding::{
     CleaningKind, Finding, FindingDetail, ObjectId, ObjectKind, QueryNotRunReason, ReadFailure,
-    ReadFailureObject,
+    ReadFailureObject, StartupProperty,
 };
 pub use oracle::{
     Column, ComplexField, ComplexKind, Connection, Engine, FORMAT, Field, FileIdentity, Index,

@@ -7,6 +7,7 @@ param(
     [ValidatePattern('^DAO\.DBEngine\.[0-9]{1,6}$')][string]$EngineProgId = 'DAO.DBEngine.120',
     [int]$TimeLimitSeconds = 900,
     [switch]$EngineOnly,
+    [switch]$AllowAutoExec,
     [Parameter(DontShow)][long]$DeadlineTicks,
     [Parameter(DontShow)][ValidatePattern('^[0-9a-f]{32}$')][string]$WorkId
 )
@@ -377,6 +378,11 @@ function Stop-Export([string]$Message, [string]$Finding = '', [string]$Limit = '
 
 function Stop-ExportLimit([string]$Limit, [string]$Message) {
     Stop-Export $Message 'collectionTooLarge' $Limit
+}
+
+function Stop-ExportAutoExec {
+    Stop-Export ('The database has an AutoExec macro, which Access runs when it opens a database. ' +
+        'Export it with -AllowAutoExec only if you trust what that macro does.')
 }
 
 function Get-TimeLeft([int]$GraceMilliseconds = 0) {
@@ -1287,7 +1293,7 @@ function Remove-ExportWork([string]$Folder, [string]$WorkId, [bool]$CreatedOut) 
     if ($owned) {
         if ($unsafeEntry) {
             [Console]::Error.WriteLine("Could not remove '$workPath': it holds a link or a folder this export did not create, " +
-                'so nothing in it was deleted.')
+                'so nothing more in it was deleted.')
         } else { Write-ExportWorkRemovalWarning $Folder $CreatedOut }
     }
     $false
@@ -1340,17 +1346,22 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
     $external = [Collections.Generic.HashSet[string]]::new($script:OrdinalIgnoreCase)
     $budget = @{ remaining = [long]$script:MaxBundleBytes }
     try {
+        $macros = Read-Documents $db 'Scripts' $Locus
+        $hasAutoExec = 'AutoExec' -iin $macros
+        if ($hasAutoExec -and -not $AllowAutoExec -and -not $EngineOnly) {
+            $Locus.value = 'input'
+            Stop-ExportAutoExec
+        }
         $objects = Read-Tables $db $Folder $budget $findings $external $Locus
         $relationships = Read-Relationships $db $Locus
         $saved = Read-QueryDescriptions $db $external $findings $Locus
         $forms = Read-Documents $db 'Forms' $Locus
         $reports = Read-Documents $db 'Reports' $Locus
-        $macros = Read-Documents $db 'Scripts' $Locus
         $modules = Read-Documents $db 'Modules' $Locus
         $Locus.value = 'startup properties'
         $startForm = Get-ReadProperty $db 'StartupForm'
         $findings.Add((New-Finding 'startsWith' ([ordered]@{
-            macro = ('AutoExec' -iin $macros)
+            macro = $hasAutoExec
             form = ($null -ne $startForm -and $startForm -isnot [DBNull] -and [string]$startForm -ne '')
         })))
     } finally { $db.Close() }
@@ -1402,6 +1413,7 @@ function Invoke-ExportWorker([string]$Shell, [string]$Source, [string]$Folder, $
         '-EngineProgId', $EngineProgId, '-TimeLimitSeconds', [string]$TimeLimitSeconds,
         '-DeadlineTicks', [string]$script:DeadlineTicks, '-WorkId', $Locus.workId)
     if ($EngineOnly) { $arguments += '-EngineOnly' }
+    if ($AllowAutoExec) { $arguments += '-AllowAutoExec' }
     $info = [Diagnostics.ProcessStartInfo]::new($Shell, (Format-ProcessArguments $arguments))
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
@@ -1454,6 +1466,10 @@ function Invoke-ExportWorker([string]$Shell, [string]$Source, [string]$Folder, $
     }
 }
 
+function Resolve-ExportOutputPath([string]$Path) {
+    [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+}
+
 function Invoke-Exporter($Locus) {
     if (-not $Database -or -not $Out) {
         Stop-Export 'Specify -Database and -Out.'
@@ -1464,7 +1480,7 @@ function Invoke-Exporter($Locus) {
     if ($script:IsWorker -ne [bool]$WorkId) { Stop-Export 'The worker arguments are incomplete.' }
     Assert-ExportLimit $TimeLimitSeconds 'MaxTimeLimitSeconds' 'The requested time limit exceeds the supported range.'
     $source = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Database)
-    $folder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    $folder = Resolve-ExportOutputPath $Out
     $extension = [IO.Path]::GetExtension($source)
     if ($extension -in '.accde', '.mde') { Stop-Export 'A compiled Access database cannot be exported.' }
     if ($extension -notin '.accdb', '.mdb' -or -not [IO.File]::Exists($source)) {

@@ -525,14 +525,57 @@ function Read-AccessHidden($Application, $State) {
     }
 }
 
+function Test-StartupProperty($Database, [string]$Name) {
+    try {
+        [void]$Database.Properties.Item($Name)
+        $true
+    } catch {
+        if ((Get-ReadFailure $_).error -ne 3270) { throw }
+        $false
+    }
+}
+
+function Remove-AccessStartupProperties([string]$Path) {
+    $names = 'AppIcon', 'CustomRibbonID', 'StartupForm', 'StartupMenuBar', 'StartupShortcutMenuBar'
+    $removed = [Collections.Generic.List[string]]::new()
+    $engine = New-Object -ComObject $EngineProgId
+    try {
+        $db = $engine.OpenDatabase($Path, $false, $false)
+        try {
+            foreach ($name in $names) {
+                if (Test-StartupProperty $db $name) {
+                    $db.Properties.Delete($name)
+                    $removed.Add($name)
+                }
+            }
+        } finally { $db.Close() }
+        $db = $engine.OpenDatabase($Path, $false, $true)
+        try {
+            foreach ($name in $names) {
+                if (Test-StartupProperty $db $name) {
+                    Stop-Export 'A startup property remained on the private copy after removal, so Access was not started.'
+                }
+            }
+        } finally { $db.Close() }
+    } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($engine) }
+    $removed
+}
+
 function Save-AccessPackage($State, [string]$Package) {
     $copy = Join-Path $State.work 'access.accdb'
     [void](Copy-EngineDatabase $State.database $copy)
+    $properties = @(Remove-AccessStartupProperties $copy)
+    if ($properties.Count) {
+        $State.findings.Add((New-Finding 'startupRemoved' ([ordered]@{ properties = $properties })))
+    }
     $startup = $State.findings | Where-Object { $_.kind -eq 'startsWith' } | Select-Object -First 1
-    if ($startup.macro -or $startup.form) {
-        $what = if ($startup.macro -and $startup.form) { 'a startup macro and a startup form' }
-            elseif ($startup.macro) { 'a startup macro' } else { 'a startup form' }
-        Write-ExportLog $State.log "The database has $what. Access opens a private copy with code disabled; startup actions that need no trust may run. Nothing is saved to that copy or to the original."
+    if ($startup.macro) {
+        $removal = if ($properties.Count) { ' The exporter removed its startup properties from the private copy.' } else { '' }
+        Write-ExportLog $State.log ("The database has an AutoExec macro.$removal " +
+            'Because -AllowAutoExec was given, Access opens that copy, with code disabled; startup actions that need no trust may run. ' +
+            'The exporter quits Access without saving and discards that copy; the original is not changed.')
+    } elseif ($properties.Count) {
+        Write-ExportLog $State.log 'The exporter removed startup properties from the private copy before Access opens it with code disabled. The exporter quits Access without saving and discards that copy; the original is not changed.'
     } else {
         Write-ExportLog $State.log 'No startup macro or startup form was found, so neither runs at startup. Access opens a private copy with code disabled. Nothing is saved to that copy or to the original.'
     }
