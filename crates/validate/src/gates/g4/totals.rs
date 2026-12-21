@@ -11,12 +11,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfm_ir::app::{AppInput, Fixture, QueryModule, SheetModule, SheetTotal};
+use rfm_ir::app::{AppInput, Fixture, QueryFieldRole, QueryModule, SheetModule, SheetTotal};
 use rfm_ir::gates::{AppNotEvaluable, AppNotEvaluableReason, G4aTotalData, GateOutcome, RowWindow};
 use serde_json::Value;
 
 use super::{
-    LISTED_POINTS, canonical, fixture_rows, hidden, is_continuous, rfm_layer_prefix, window_rows,
+    LISTED_POINTS, MEASURE_NAMES, MEASURE_VALUES, canonical, fixture_rows, hidden, is_continuous,
+    rfm_layer_prefix, window_rows,
 };
 
 type Row = BTreeMap<String, Value>;
@@ -24,14 +25,16 @@ type Row = BTreeMap<String, Value>;
 /// The member a total's row holds in each field it is taken across (TOTAL_MEMBER in the kit).
 pub(super) const TOTAL_MEMBER: &str = "__rfm_total__";
 
-/// The rows in view on load of a chart that draws part of them, as its totals are judged.
+/// The rows Tableau puts in view on load, as totals are judged.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum TotalWindow {
-    /// The discrete fields on rows, the row headers in view (their members, canonical), whether
-    /// the last row is among them, and how many headers are in view of how many.
+    /// The row header keys and captured column positions in view, with the window's counts.
     Known {
         fields: Vec<String>,
         headers: BTreeSet<Vec<String>>,
+        keys_captured: bool,
+        column_rows: Vec<Row>,
+        windowed: bool,
         last: bool,
         shown: usize,
         total: usize,
@@ -40,7 +43,7 @@ pub(super) enum TotalWindow {
     Unknown(String),
 }
 
-/// The window a chart reports, against the sheet's rows: `None` when it draws all of them.
+/// The chart's row headers from the detail fixture, limited to its window when it has one.
 pub(super) fn total_window(
     input: &AppInput,
     fixture: &Fixture,
@@ -49,7 +52,10 @@ pub(super) fn total_window(
     chart: &Value,
     titles: &BTreeMap<String, String>,
 ) -> Option<TotalWindow> {
-    let window: RowWindow = serde_json::from_value(chart["window"].clone()).ok()?;
+    if sheet.totals.is_empty() {
+        return None;
+    }
+    let window: Option<RowWindow> = serde_json::from_value(chart["window"].clone()).ok()?;
     let grammar = &chart["grammar"];
     let rows = fixture_rows(fixture, query, sheet, titles);
     let fields: Vec<String> = grammar["rows"]
@@ -59,30 +65,84 @@ pub(super) fn total_window(
         .filter(|f| !is_continuous(f))
         .filter_map(|f| f["field"].as_str().map(str::to_owned))
         .collect();
+    let names = sheet
+        .chart
+        .as_ref()
+        .and_then(|c| c.measure_values.as_ref())
+        .map(|mv| mv.names.as_str());
+    let captured = |key: &str| {
+        let source = if key == MEASURE_NAMES {
+            names.unwrap_or(key)
+        } else {
+            key
+        };
+        query.fields.iter().any(|f| {
+            f.key == source
+                && fixture.columns.contains(&f.column)
+                && fixture.knows(&f.column)
+                && fixture.unjudged_rows(&f.column).is_empty()
+        })
+    };
+    let keys_captured = fields.iter().all(|key| captured(key));
+    let columns: Vec<&str> = grammar["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| !is_continuous(f))
+        .filter_map(|f| f["field"].as_str())
+        .filter(|key| {
+            sheet
+                .totals
+                .iter()
+                .any(|total| !total.across.iter().any(|a| a == key))
+        })
+        .filter(|key| captured(key))
+        .collect();
     // The data check reports the window's own disagreements; here only the rows in view count.
     let mut reported = Vec::new();
-    Some(
-        match window_rows(input, sheet, query, grammar, window, &rows, &mut reported) {
-            Err(why) => TotalWindow::Unknown(why),
-            Ok(keep) => {
-                let header = |row: &Row| header_key(row, &fields);
-                let all: BTreeSet<Vec<String>> = rows.iter().map(header).collect();
-                let headers: BTreeSet<Vec<String>> = rows
-                    .iter()
-                    .zip(&keep)
-                    .filter(|(_, k)| **k)
-                    .map(|(row, _)| header(row))
-                    .collect();
-                TotalWindow::Known {
-                    last: keep.iter().all(|k| *k),
-                    shown: headers.len(),
-                    total: all.len(),
-                    fields,
-                    headers,
-                }
+    let keep = window
+        .map(|window| window_rows(input, sheet, query, grammar, window, &rows, &mut reported))
+        .transpose();
+    Some(match keep {
+        Err(why) => TotalWindow::Unknown(why),
+        Ok(keep) => {
+            let header = |row: &Row| header_key(row, &fields);
+            let all: BTreeSet<Vec<String>> = rows.iter().map(header).collect();
+            let total = all.len();
+            let headers = keep.as_ref().map_or_else(
+                || all,
+                |keep| {
+                    rows.iter()
+                        .zip(keep)
+                        .filter(|(_, k)| **k)
+                        .map(|(row, _)| header(row))
+                        .collect()
+                },
+            );
+            let column_rows = if columns.is_empty() {
+                Vec::new()
+            } else {
+                rows.into_iter()
+                    .enumerate()
+                    .filter(|(i, _)| keep.as_ref().is_none_or(|keep| keep[*i]))
+                    .map(|(_, mut row)| {
+                        row.retain(|key, _| columns.contains(&key.as_str()));
+                        row
+                    })
+                    .collect()
+            };
+            TotalWindow::Known {
+                last: keep.as_ref().is_none_or(|keep| keep.iter().all(|k| *k)),
+                shown: headers.len(),
+                total,
+                fields,
+                headers,
+                keys_captured,
+                column_rows,
+                windowed: keep.is_some(),
             }
-        },
-    )
+        }
+    })
 }
 
 fn header_key(row: &Row, fields: &[String]) -> Vec<String> {
@@ -92,8 +152,21 @@ fn header_key(row: &Row, fields: &[String]) -> Vec<String> {
         .collect()
 }
 
+fn captured_header_key(row: &Row, fields: &[impl AsRef<str>]) -> Option<Vec<String>> {
+    fields
+        .iter()
+        .map(|f| {
+            let f = f.as_ref();
+            row.get(f)
+                .filter(|v| f != MEASURE_NAMES || !v.is_null())
+                .map(canonical)
+        })
+        .collect()
+}
+
 /// The rows each of the sheet's totals is drawn from, layer by layer, against its fixture, within
-/// `window` when the chart draws part of its rows.
+/// `window` when the chart draws part of its rows. A blank is left out only when its row and
+/// remaining discrete column position are known in view. A number Tableau shows is still expected.
 pub(super) fn total_data(
     input: &AppInput,
     sheet: &SheetModule,
@@ -118,7 +191,19 @@ pub(super) fn total_data(
         .filter(|f| !is_continuous(f))
         .filter_map(|f| f["field"].as_str())
         .collect();
+    let column_fields: Option<Vec<&str>> = grammar["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|f| !is_continuous(f))
+        .map(|f| f["field"].as_str())
+        .collect();
     let layer_count = grammar["layers"].as_array().map_or(0, Vec::len);
+    let folded_measure = sheet
+        .chart
+        .as_ref()
+        .and_then(|c| c.measure_values.as_ref())
+        .and_then(|mv| mv.values.as_deref());
     let mut out = Vec::new();
     for total in &sheet.totals {
         let fixture = match input.fixture(&total.query.name) {
@@ -172,6 +257,8 @@ pub(super) fn total_data(
             last,
             shown,
             total: of,
+            windowed: true,
+            ..
         }) = window
         {
             if total.across.iter().any(|a| fields.contains(a)) {
@@ -190,6 +277,66 @@ pub(super) fn total_data(
                 rows.retain(|row| headers.contains(&header_key(row, fields)));
             }
         }
+        let mut measures = total
+            .query
+            .fields
+            .iter()
+            .filter(|f| f.role == QueryFieldRole::Measure);
+        let measure = measures.next().filter(|_| measures.next().is_none());
+        let confirmed = match (window, &column_fields) {
+            (
+                Some(TotalWindow::Known {
+                    fields,
+                    headers,
+                    keys_captured,
+                    column_rows,
+                    ..
+                }),
+                Some(columns),
+            ) if fixture.is_ok()
+                && below.is_none()
+                && grammar["rows"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .all(|f| f["field"].is_string() && !is_continuous(f)) =>
+            {
+                // A reference mark proves its total row exists. A detail row can only prove the
+                // rows of a total taken across fields off the row shelf.
+                let ordinary = (*keys_captured && !total.across.iter().any(|a| fields.contains(a)))
+                    .then_some(headers);
+                let shown_rows: BTreeSet<_> = rows
+                    .iter()
+                    .filter_map(|row| captured_header_key(row, fields))
+                    .collect();
+                let columns: Vec<_> = columns
+                    .iter()
+                    .copied()
+                    .filter(|key| !total.across.iter().any(|a| a == key))
+                    .collect();
+                let shown_columns: BTreeSet<_> = if columns.is_empty() {
+                    BTreeSet::new()
+                } else {
+                    rows.iter()
+                        .chain(column_rows)
+                        .filter_map(|row| captured_header_key(row, &columns))
+                        .collect()
+                };
+                Some((fields, ordinary, shown_rows, columns, shown_columns))
+            }
+            _ => None,
+        };
+        let cell_confirmed = |row: &Row| {
+            confirmed.as_ref().is_some_and(
+                |(fields, ordinary, shown_rows, columns, shown_columns)| {
+                    captured_header_key(row, fields).is_some_and(|key| {
+                        shown_rows.contains(&key) || ordinary.is_some_and(|h| h.contains(&key))
+                    }) && (columns.is_empty()
+                        || captured_header_key(row, columns)
+                            .is_some_and(|key| shown_columns.contains(&key)))
+                },
+            )
+        };
         for (j, &card) in plan_layers.iter().enumerate().take(layer_count) {
             let pane_marks: Vec<&Value> = grammar["panes"]
                 .as_array()
@@ -212,7 +359,27 @@ pub(super) fn total_data(
                     fields.push(name);
                 }
             }
-            let drawn = drawn_points(chart, j, total, &across_any, &fields);
+            let compared_measure = measure
+                .map(|f| f.key.as_str())
+                .and_then(|key| {
+                    if fields.contains(&key) {
+                        Some(key)
+                    } else if folded_measure == Some(key) && fields.contains(&MEASURE_VALUES) {
+                        Some(MEASURE_VALUES)
+                    } else {
+                        None
+                    }
+                })
+                // A blank cannot stand in for a number. An empty captured reference also carries
+                // no blank that could match. For nonnumeric reference cells, keep the old match.
+                .filter(|key| {
+                    rows.iter()
+                        .all(|row| row.get(*key).is_some_and(Value::is_number))
+                });
+            let drawn = drawn_points(chart, j, total, &across_any, &fields, |row| {
+                compared_measure.is_some_and(|key| row.get(key).is_some_and(Value::is_null))
+                    && cell_confirmed(row)
+            });
             let (outcome, not_evaluable, expected, missing, extra) = match &fixture {
                 Err(why) => (
                     GateOutcome::NotEvaluable,
@@ -283,6 +450,7 @@ fn drawn_points(
     total: &SheetTotal,
     across_any: &[&str],
     fields: &[&str],
+    omit: impl Fn(&Row) -> bool,
 ) -> Vec<Vec<Value>> {
     let prefix = format!("{}{j}_", rfm_layer_prefix());
     let mut out = Vec::new();
@@ -308,7 +476,9 @@ fn drawn_points(
             });
             if ours {
                 let row: Row = datum.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-                out.push(point(&row, fields));
+                if !omit(&row) {
+                    out.push(point(&row, fields));
+                }
             }
         }
     }

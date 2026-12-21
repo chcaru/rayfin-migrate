@@ -442,9 +442,10 @@ pub struct G4aTotalData {
     pub kind: crate::plan::TotalKind,
     /// The layer whose total marks were compared.
     pub layer: u32,
-    /// Pass when the total's marks carry exactly the expected points, as a multiset; not
-    /// evaluable when Tableau's total cells are not known (the evidence does not show them):
-    /// the total is drawn and not judged.
+    /// Pass when the compared points equal the expected points, as a multiset. The comparison
+    /// omits hidden marks and qualifying blanks at confirmed total cells. Not evaluable when
+    /// the evidence does not show the total cells or when the total is below the row window
+    /// and is not drawn.
     pub outcome: GateOutcome,
     /// Why the points could not be compared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -453,7 +454,8 @@ pub struct G4aTotalData {
     pub fields: Vec<String>,
     /// Points expected from the total's fixture rows.
     pub expected: u64,
-    /// Points the total's marks carry (a mark the probe reports hidden is not counted).
+    /// Points carried by the total's marks that enter the comparison, excluding hidden marks
+    /// and qualifying blanks at confirmed total cells.
     pub rendered: u64,
     /// Expected points no mark carries (at most 5), each as values in `fields` order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

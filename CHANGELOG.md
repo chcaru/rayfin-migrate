@@ -8,6 +8,22 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: blank grand-total cells in the bindings check
+
+A worksheet whose bindings check (G4a) failed only for blank grand-total cells that Tableau's
+data places in view can pass when rerun, and a total's `rendered` count in the G4a report leaves
+those cells out. A workbook's G4a result that failed only for such cells can then read passed or
+not evaluable. G4a leaves a drawn total cell out of its match only when the total's query has
+one measure, which G4a compares; the cell's value in it is null, not absent; every total cell
+Tableau shows in view for that measure carries a number, or it shows none; the rows in view are
+known and the total is not drawn below them; every field on the rows is discrete and every
+discrete field on the rows and columns is named; and Tableau's data confirms both the cell's row
+and its position on the discrete column fields the total is not taken across (the
+[validation guide](docs/validation.md), under G4a, says which data confirms each). A blank where
+Tableau shows a number still fails as missing; a number where Tableau shows none, and a blank on
+a row or column Tableau does not show, still fail as extra. Drawing, worksheet plans and query
+text are unchanged.
+
 ## 2026-12-21: Access reports more navigation panes it could not check
 
 - A pane refused for an overlong name (`ACC0005`) says that modules without parts

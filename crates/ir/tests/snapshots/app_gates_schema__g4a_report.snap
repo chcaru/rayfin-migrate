@@ -440,10 +440,10 @@ expression: "json_schema::<G4aReport>()"
         },
         "outcome": {
           "$ref": "#/$defs/GateOutcome",
-          "description": "Pass when the total's marks carry exactly the expected points, as a multiset; not\nevaluable when Tableau's total cells are not known (the evidence does not show them):\nthe total is drawn and not judged."
+          "description": "Pass when the compared points equal the expected points, as a multiset. The comparison\nomits hidden marks and qualifying blanks at confirmed total cells. Not evaluable when\nthe evidence does not show the total cells or when the total is below the row window\nand is not drawn."
         },
         "rendered": {
-          "description": "Points the total's marks carry (a mark the probe reports hidden is not counted).",
+          "description": "Points carried by the total's marks that enter the comparison, excluding hidden marks\nand qualifying blanks at confirmed total cells.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"

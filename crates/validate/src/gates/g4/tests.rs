@@ -1412,6 +1412,176 @@ fn g4a_judges_a_drawn_total_against_the_total_cells_tableau_shows() {
     assert_eq!((total.expected, total.rendered), (2, 2));
 }
 
+fn row_total_items(render: &mut Render) -> &mut Vec<Value> {
+    render.dashboards[1].snapshot["charts"][0]["layers"]
+        .as_array_mut()
+        .expect("layers")
+        .last_mut()
+        .expect("total layer")["items"]
+        .as_array_mut()
+        .expect("total marks")
+}
+
+fn with_blank_profit_total(input: &mut AppInput, render: &mut Render) {
+    with_row_total(
+        input,
+        render,
+        Some([2_297_202.0, 286_397.0]),
+        [2_297_201.6, 286_397.25],
+    );
+    input
+        .fixtures
+        .last_mut()
+        .expect("total fixture")
+        .rows
+        .remove(0);
+    row_total_items(render)[1]["datum"][MEASURE_VALUES] = Value::Null;
+}
+
+#[test]
+fn g4a_leaves_a_drawn_total_cell_with_no_value_out_of_the_match() {
+    let (mut input, capture, mut render) = setup();
+    with_blank_profit_total(&mut input, &mut render);
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Pass, "{total:#?}");
+    assert!(total.extra.is_empty());
+    assert_eq!((total.expected, total.rendered), (1, 1));
+}
+
+#[test]
+fn g4a_keeps_a_blank_total_under_a_column_tableau_does_not_draw_as_extra() {
+    let (mut input, capture, mut render) = setup();
+    with_row_total(
+        &mut input,
+        &mut render,
+        Some([2_297_202.0, 286_397.0]),
+        [2_297_201.6, 286_397.25],
+    );
+    row_total_items(&mut render).push(json!({
+        "datum": { "segment": totals::TOTAL_MEMBER, MEASURE_NAMES: "Quantity",
+                   MEASURE_VALUES: null, "__rfm_total": "Grand Total" },
+        "bounds": null,
+    }));
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail, "{total:#?}");
+    assert!(total.missing.is_empty());
+    assert_eq!(
+        total.extra,
+        [vec![
+            json!(totals::TOTAL_MEMBER),
+            json!("Quantity"),
+            Value::Null
+        ]]
+    );
+}
+
+#[test]
+fn g4a_keeps_a_blank_total_with_two_measures_as_extra() {
+    use rfm_ir::app::QueryFieldRole;
+    let (mut input, capture, mut render) = setup();
+    with_blank_profit_total(&mut input, &mut render);
+    let query = &mut input
+        .sheets
+        .iter_mut()
+        .find(|s| s.name == "Segment Summary")
+        .expect("sheet")
+        .totals[0]
+        .query;
+    let mut second = query
+        .fields
+        .iter()
+        .find(|f| f.role == QueryFieldRole::Measure)
+        .expect("measure")
+        .clone();
+    second.key = "quantity".to_owned();
+    second.column = "[Quantity]".to_owned();
+    query.fields.push(second);
+    row_total_items(&mut render)[1]["datum"]["quantity"] = json!(5);
+    render.dashboards[1].snapshot["charts"][0]["grammar"]["panes"][0]["marks"][0]["encodings"]
+        .as_array_mut()
+        .expect("encodings")
+        .push(binding("detail", "quantity", "continuous"));
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail, "{total:#?}");
+    assert_eq!(
+        total.extra,
+        [vec![
+            json!(totals::TOTAL_MEMBER),
+            json!("Profit"),
+            Value::Null,
+            json!(5)
+        ]]
+    );
+}
+
+#[test]
+fn g4a_keeps_a_total_without_a_measure_value_key_as_extra() {
+    let (mut input, capture, mut render) = setup();
+    with_blank_profit_total(&mut input, &mut render);
+    row_total_items(&mut render)[1]["datum"]
+        .as_object_mut()
+        .expect("datum")
+        .remove(MEASURE_VALUES);
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail, "{total:#?}");
+    assert_eq!(
+        total.extra,
+        [vec![
+            json!(totals::TOTAL_MEMBER),
+            json!("Profit"),
+            Value::Null
+        ]]
+    );
+}
+
+#[test]
+fn g4a_matches_a_blank_total_when_the_reference_contains_a_blank() {
+    let (mut input, capture, mut render) = setup();
+    with_row_total(
+        &mut input,
+        &mut render,
+        Some([2_297_202.0, 286_397.0]),
+        [2_297_201.6, 286_397.25],
+    );
+    input.fixtures.last_mut().expect("total fixture").rows[0][1] = Value::Null;
+    row_total_items(&mut render)[1]["datum"][MEASURE_VALUES] = Value::Null;
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Pass, "{total:#?}");
+    assert_eq!((total.expected, total.rendered), (2, 2));
+}
+
+#[test]
+fn g4a_fails_a_drawn_total_cell_with_no_value_where_tableau_shows_one() {
+    let (mut input, capture, mut render) = setup();
+    with_row_total(
+        &mut input,
+        &mut render,
+        Some([2_297_202.0, 286_397.0]),
+        [2_297_201.6, 286_397.25],
+    );
+    row_total_items(&mut render)[1]["datum"][MEASURE_VALUES] = Value::Null;
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Segment Summary").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail);
+    assert_eq!(
+        total.missing,
+        [vec![
+            json!(totals::TOTAL_MEMBER),
+            json!("Profit"),
+            json!(286_397.0)
+        ]],
+    );
+    assert!(
+        total.extra.is_empty(),
+        "the blank point is not extra: {total:#?}"
+    );
+}
+
 #[test]
 fn g4a_fails_a_total_that_keeps_only_the_dimension_filters() {
     let (mut input, capture, mut render) = setup();
@@ -2507,15 +2677,15 @@ fn g4a_does_not_judge_rows_in_view_in_an_order_it_cannot_reproduce() {
 /// The region chart as a scrolling table under `window` in a zone holding `held` rows, drawing
 /// the regions `drawn` and a total of `kind` taken `across`, whose fixture rows are Tableau's
 /// total cells (`None` for the row total's region) and whose marks draw the cells `drawn_totals`.
-fn windowed_total(
+fn region_total(
     window: Value,
     held: i64,
     drawn: &[&str],
     kind: rfm_ir::plan::TotalKind,
     across: &str,
     cells: &[(Option<&str>, f64)],
-    drawn_totals: &[(Option<&str>, f64)],
-) -> G4aWorksheet {
+    drawn_totals: &[(Option<&str>, impl serde::Serialize)],
+) -> (AppInput, OracleCapture, Render) {
     let (mut input, capture, mut render) = setup();
     hold(&mut input, held);
     let main = input
@@ -2574,6 +2744,20 @@ fn windowed_total(
         .expect("layers")
         .push(json!({ "name": "rfm_layer_0_7_total_marks", "markType": "bar", "items": items }));
     chart["window"] = window;
+    (input, capture, render)
+}
+
+fn windowed_total(
+    window: Value,
+    held: i64,
+    drawn: &[&str],
+    kind: rfm_ir::plan::TotalKind,
+    across: &str,
+    cells: &[(Option<&str>, f64)],
+    drawn_totals: &[(Option<&str>, impl serde::Serialize)],
+) -> G4aWorksheet {
+    let (input, capture, render) =
+        region_total(window, held, drawn, kind, across, cells, drawn_totals);
     let report = g4a(&input, Some(&capture), &render);
     worksheet(&report, "Sales by Region").clone()
 }
@@ -2623,7 +2807,7 @@ fn g4a_judges_a_scrolling_tables_totals_on_the_rows_in_view() {
         TotalKind::Rows,
         "region",
         &grand,
-        &[],
+        &[] as &[(Option<&str>, f64)],
     );
     let total = &sheet.totals[0];
     assert_eq!(total.outcome, GateOutcome::NotEvaluable, "{sheet:#?}");
@@ -2652,6 +2836,123 @@ fn g4a_judges_a_scrolling_tables_totals_on_the_rows_in_view() {
         &grand,
     );
     assert_eq!(sheet.totals[0].outcome, GateOutcome::Pass, "{sheet:#?}");
+}
+
+#[test]
+fn g4a_keeps_a_blank_total_on_a_row_tableau_does_not_draw_as_extra() {
+    let sheet = windowed_total(
+        json!({ "by": "headers", "first": 0, "shown": 2, "total": 4 }),
+        2,
+        &FIRST_TWO,
+        rfm_ir::plan::TotalKind::Columns,
+        "segment",
+        &[(Some("Central"), 10.0)],
+        &[
+            (Some("Central"), Some(10.0)),
+            (Some("East"), None),
+            (Some("South"), None),
+            (Some("North"), None),
+        ],
+    );
+    assert_eq!(sheet.data[0].outcome, GateOutcome::Pass, "{sheet:#?}");
+    let total = &sheet.totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail);
+    assert!(total.missing.is_empty());
+    assert_eq!(
+        total.extra,
+        [
+            vec![json!("South"), Value::Null],
+            vec![json!("North"), Value::Null]
+        ],
+        "{total:#?}"
+    );
+}
+
+#[test]
+fn g4a_confirms_blank_totals_against_detail_rows_without_a_window() {
+    let sheet = windowed_total(
+        Value::Null,
+        20,
+        &["Central", "East", "South", "West"],
+        rfm_ir::plan::TotalKind::Columns,
+        "segment",
+        &[(Some("Central"), 10.0)],
+        &[
+            (Some("Central"), Some(10.0)),
+            (Some("East"), None),
+            (Some("North"), None),
+        ],
+    );
+    assert_eq!(sheet.data[0].outcome, GateOutcome::Pass, "{sheet:#?}");
+    let total = &sheet.totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail);
+    assert!(total.missing.is_empty());
+    assert_eq!(
+        total.extra,
+        [vec![json!("North"), Value::Null]],
+        "{total:#?}"
+    );
+}
+
+#[test]
+fn g4a_keeps_a_number_where_tableau_shows_a_blank_total_as_extra() {
+    let all = ["Central", "East", "South", "West"];
+    let sheet = windowed_total(
+        json!({ "by": "headers", "first": 0, "shown": 4, "total": 4 }),
+        20,
+        &all,
+        rfm_ir::plan::TotalKind::Columns,
+        "segment",
+        &[(Some("Central"), 10.0)],
+        &[
+            (Some("Central"), Some(10.0)),
+            (Some("East"), Some(5.0)),
+            (Some("South"), Some(0.0)),
+            (Some("West"), None),
+        ],
+    );
+    let total = &sheet.totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail);
+    assert!(total.missing.is_empty());
+    assert_eq!(
+        total.extra,
+        [
+            vec![json!("East"), json!(5.0)],
+            vec![json!("South"), json!(0.0)]
+        ],
+        "{total:#?}"
+    );
+}
+
+#[test]
+fn g4a_keeps_a_blank_total_when_its_detail_row_key_was_not_captured_as_extra() {
+    let (mut input, capture, mut render) = region_total(
+        Value::Null,
+        20,
+        &["Central", "East", "South", "West"],
+        rfm_ir::plan::TotalKind::Columns,
+        "segment",
+        &[(Some("Central"), 10.0)],
+        &[(Some("Central"), Some(10.0)), (Some("East"), None)],
+    );
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "sales-by-region")
+        .expect("detail fixture");
+    fixture.missing_columns.push(fixture.columns[0].clone());
+    for row in &mut fixture.rows {
+        row[0] = Value::Null;
+    }
+    chart(&mut render, "sales-by-region")["layers"]
+        .as_array_mut()
+        .expect("layers")
+        .last_mut()
+        .expect("total layer")["items"][1]["datum"]["region"] = Value::Null;
+    let report = g4a(&input, Some(&capture), &render);
+    let total = &worksheet(&report, "Sales by Region").totals[0];
+    assert_eq!(total.outcome, GateOutcome::Fail, "{total:#?}");
+    assert_eq!(total.extra, [vec![Value::Null, Value::Null]]);
 }
 
 #[test]
