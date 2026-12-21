@@ -4,7 +4,7 @@ use zip::ZipArchive;
 
 use crate::working::{String, Vec};
 
-/// Why an archive entry could not be read as text.
+/// Why an archive entry could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum EntryError {
     /// The entry exceeds its individual size limit.
@@ -31,13 +31,23 @@ pub(super) fn read_text<R: Read + Seek>(
     limit: u64,
     remaining: &mut u64,
 ) -> Result<String, EntryError> {
+    decode(read_bytes(archive, index, size, limit, remaining)?)
+}
+
+pub(super) fn read_bytes<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    index: usize,
+    size: u64,
+    limit: u64,
+    remaining: &mut u64,
+) -> Result<Vec<u8>, EntryError> {
     if size > limit {
         return Err(EntryError::TooLarge);
     }
     let entry = archive
         .by_index(index)
         .map_err(|_| EntryError::Unreadable)?;
-    decode(read_limited(entry, limit, remaining)?)
+    read_limited(entry, limit, remaining)
 }
 
 fn read_limited(reader: impl Read, limit: u64, remaining: &mut u64) -> Result<Vec<u8>, EntryError> {

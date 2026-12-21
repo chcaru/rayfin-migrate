@@ -1,13 +1,15 @@
 # Synthetic Access template packages
 
-These six bundles hold templates saved by Access from databases of invented content and their
+These fixtures hold templates saved by Access from databases of invented content and their
 engine oracles. Text parts are stored as UTF-8 with LF. Each `parts.json` entry records the
 part's `name`, size as saved (`bytes`), `encoding` (`utf-8`, `utf-16le` or `utf-16be`),
 `bom`, and `newline` (`crlf`, `lf` or `none`). When a CRLF part also has bare LF endings,
-`lfLines` gives their one-based line numbers. A binary resource has `binary: true` and no file.
+`lfLines` gives their one-based line numbers. A binary resource has `binary: true` and no file
+unless it is an invented resource marked `stored: true`.
 
-The exporter zeroes the time of saving and the printer settings, and records each link's
-source only as a digest. The `synthetic2` connection string and the link path
+The exporter resets the navigation pane's `generated` timestamp and keeps object dates.
+It zero-fills printer settings and, in `synthetic7`, embedded `ImageData`. The exporter
+records each link's source only as a digest. The `synthetic2` connection string and the link path
 `C:\synthetic\synthetic2-back.accdb` are invented, resolve to nothing after generation,
 and are committed only as digests in the bundle payloads.
 
@@ -19,6 +21,7 @@ and are committed only as digests in the bundle payloads.
 | `synthetic4` | 44 | controls inside controls (attached labels, an option group, a tab control with a subform on a page), events handled in each of the four ways (code behind the form, a macro embedded with and without its event property, a named macro, an expression), header and footer sections, a report with a group level, a query held as a design tree, a macro, a module |
 | `synthetic5` | 47 | numbers at representation limits, dates finer than milliseconds, binary and text edge values, parameterized and divide-by-zero queries |
 | `synthetic6` | 36 | each control kind that Access can create through its object model, and a form with labels in all five section kinds |
+| `synthetic7` | 98 | parts, lots, lot lines and stages; nine saved selects; five form shapes with linked and unlinked subforms, embedded macros and a shared image; six views for measuring defaults and layout |
 
 To recreate `synthetic6`, start a new database with one table. Create a form and a report
 with one control per `AcControlType` code that `CreateControl` and `CreateReportControl`
@@ -26,3 +29,36 @@ accept, naming each `k<code>` where Access permits it (a tab has two default pag
 form with detail, form header and footer, and page header and footer, and put one label in
 each, `s0` to `s4` in that order. Save the database as a template with its rows. These methods
 cannot create an empty cell, or create a web browser or navigation control on a report.
+
+To recreate `synthetic7`, run this at the source root on Windows with Access, Python 3, and
+pywin32. The `--out` directory must be new and under the source root.
+
+```powershell
+python -B crates\testkit\fixtures\access\forms\forms_access.py --out .synthetic7-record
+```
+
+The script builds a database with invented rows, saves the template, and measures forms in a
+separate copy with code disabled. Review and replace the committed `synthetic7/` part tree
+with the generated `synthetic7/` directory, and update `forms/engine.json`,
+`forms/measured.json`, and `forms/access.json` from the generated recordings.
+The DAO readings come from a copy Access does not open.
+The second open repeats only geometry, using the same forms, controls and record traversal.
+The per-read watchdog is 840 seconds: twice the longest reference read measured on
+2026-12-20 (398.760 seconds), rounded up to a whole minute.
+
+Regenerate the reader's `crates/access/tests/expected/forms_f*.json` goldens from the
+committed parts and engine record:
+
+```powershell
+$env:RFM_WRITE_FORM_GOLDENS = '1'
+try {
+    cargo test -p rfm-access --test forms each_form_shape_has_a_complete_and_stable_input -- --exact
+} finally {
+    Remove-Item Env:RFM_WRITE_FORM_GOLDENS
+}
+```
+
+CI compares the Rust reader's output with the committed goldens. It does not regenerate the
+fixture or goldens, check them against a fresh Access recording, or run the Python tests.
+Run `python -B crates\testkit\fixtures\access\forms\test_forms_access.py` manually to check
+the fixture exporter and geometry repeat with COM fakes. This does not need Access or pywin32.

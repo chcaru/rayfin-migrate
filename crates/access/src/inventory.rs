@@ -10,9 +10,10 @@ use rfm_bounded::budget::{Budget, Kept, KeptMap, Spent};
 pub use crate::model::{
     Control, ControlDefault, DataMacro, Design, DesignProperty, Event, EventHandler, EventOwner,
     ExternalSource, Field, GroupLevel, HeldAs, Index, IndexField, Inventory, InventoryCounts,
-    InventoryEntry, InventoryKind, InventoryRead, LinkedTable, Macro, Module, NamedObject,
-    NavigationPane, NotRead, Query, Relationship, RelationshipField, Report, Section, SqlSource,
-    Table, UnknownObjectType,
+    InventoryEntry, InventoryKind, InventoryRead, LinkedTable, Macro, MacroArgument, MacroStep,
+    Module, NamedObject, NavigationPane, NotRead, Query, QueryColumn, QueryDesign, QueryJoin,
+    QueryOrder, Relationship, RelationshipField, Report, Resource, ResourceMediaType, Section,
+    SqlSource, Table, UnknownObjectType,
 };
 
 // Write the fixed fields of the flattened types as structs, not maps. The retention
@@ -36,6 +37,7 @@ impl Design {
             events,
             external_source,
             properties,
+            document: _,
         } = self;
         out.serialize_field("name", name)?;
         if let Some(value) = record_source {
@@ -89,15 +91,23 @@ enum HandlerTag {
 
 impl EventHandler {
     fn field_count(&self) -> usize {
-        1 + usize::from(!matches!(self, Self::Code))
+        match self {
+            Self::Code => 1,
+            Self::EmbeddedMacro { steps, .. } if !steps.is_empty() => 3,
+            _ => 2,
+        }
     }
 
     fn write_fields<S: SerializeStruct>(&self, out: &mut S) -> Result<(), S::Error> {
         match self {
             Self::Code => out.serialize_field("handler", &HandlerTag::Code),
-            Self::EmbeddedMacro { actions } => {
+            Self::EmbeddedMacro { actions, steps } => {
                 out.serialize_field("handler", &HandlerTag::EmbeddedMacro)?;
-                out.serialize_field("actions", actions)
+                out.serialize_field("actions", actions)?;
+                if !steps.is_empty() {
+                    out.serialize_field("steps", steps)?;
+                }
+                Ok(())
             }
             Self::Expression { expression } => {
                 out.serialize_field("handler", &HandlerTag::Expression)?;
@@ -160,6 +170,12 @@ impl Serialize for XmlCoverage {
 }
 
 impl Inventory {
+    /// Finds a resolved shared picture by ordinal, case-insensitive name.
+    #[must_use]
+    pub fn picture(&self, name: &str) -> Option<&Resource> {
+        crate::resources::find(&self.resources, &crate::resources::case_key(name))
+    }
+
     pub(crate) fn finish(&mut self, budget: &Budget) -> Result<(), Spent> {
         let mut not_read = KeptMap::default();
         let tables = finish_entries(

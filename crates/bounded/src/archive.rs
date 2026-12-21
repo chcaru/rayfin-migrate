@@ -117,6 +117,16 @@ impl WorkingText {
     }
 }
 
+/// Uncompressed entry bytes that must be charged before they can be retained in output.
+pub struct WorkingBytes(Vec<u8>);
+
+impl WorkingBytes {
+    /// Borrows the uncompressed bytes.
+    pub fn as_slice(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 /// A preflighted archive with a shared uncompressed content limit.
 pub struct Archive<R> {
     zip: ZipArchive<R>,
@@ -157,6 +167,23 @@ impl<R: Read + Seek> Archive<R> {
             &mut self.remaining,
         )
         .map(WorkingText)
+    }
+
+    /// Reads the entry at position `at` in [`Self::entries`] without decoding it as text.
+    ///
+    /// # Errors
+    ///
+    /// Refuses unavailable entries, exceeded size limits and unreadable data.
+    pub fn read_bytes(&mut self, at: usize, limit: u64) -> Result<WorkingBytes, EntryError> {
+        let entry = self.entries.get(at).ok_or(EntryError::Unreadable)?;
+        decode::read_bytes(
+            &mut self.zip,
+            entry.index,
+            entry.size,
+            limit,
+            &mut self.remaining,
+        )
+        .map(WorkingBytes)
     }
 }
 

@@ -3,6 +3,12 @@
 use crate::inventory::ExternalSource;
 use rfm_bounded::budget::{Budget, Spent};
 
+mod names;
+pub(crate) use names::{
+    ExpressionClause, ExpressionFailure, ExpressionProblem, expression_problem,
+    select_equality_filter, select_problem, sql_text_call_problem,
+};
+
 enum Token<'a> {
     Literal,
     Bracketed(&'a str),
@@ -56,6 +62,52 @@ fn token<'a>(budget: &Budget, text: &'a str) -> Result<Option<(Token<'a>, &'a st
 
 fn word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
+}
+
+fn has_token_pair<'a>(
+    budget: &Budget,
+    mut text: &'a str,
+    matches_pair: impl Fn(&Token<'a>, &Token<'a>) -> bool,
+) -> Result<bool, Spent> {
+    budget.work(text.len())?;
+    let mut previous = None;
+    loop {
+        budget.step(1)?;
+        let (current, tail) = match token(budget, text) {
+            Ok(Some(pair)) => pair,
+            Ok(None) | Err(TokenError::Unclosed) => return Ok(false),
+            Err(TokenError::Budget(spent)) => return Err(spent),
+        };
+        if previous
+            .as_ref()
+            .is_some_and(|prior| matches_pair(prior, &current))
+        {
+            return Ok(true);
+        }
+        previous = Some(current);
+        text = tail;
+    }
+}
+
+pub(crate) fn has_subquery(budget: &Budget, text: &str) -> Result<bool, Spent> {
+    has_token_pair(budget, text, |prior, current| {
+        matches!((prior, current), (Token::Punctuation('('), Token::Word(word))
+            if word.eq_ignore_ascii_case("SELECT"))
+            || matches!((prior, current), (Token::Word(word), Token::Punctuation('('))
+                if word.eq_ignore_ascii_case("EXISTS"))
+    })
+}
+
+pub(crate) fn has_form_reference(budget: &Budget, text: &str) -> Result<bool, Spent> {
+    has_token_pair(budget, text, |prior, current| {
+        matches!(
+            (prior, current),
+            (Token::Word(name) | Token::Bracketed(name), Token::Punctuation('!' | '.' | '('))
+                if ["Forms", "Screen", "Reports", "TempVars"]
+                    .iter()
+                    .any(|prefix| name.eq_ignore_ascii_case(prefix))
+        )
+    })
 }
 
 pub(crate) fn fixed_crosstab_headings(budget: &Budget, mut text: &str) -> Result<bool, Spent> {
@@ -189,7 +241,31 @@ struct Level {
     group: Group,
 }
 
-pub(crate) fn external_source(budget: &Budget, mut text: &str) -> Result<ExternalSource, Spent> {
+pub(crate) fn external_source(budget: &Budget, text: &str) -> Result<ExternalSource, Spent> {
+    scan_sources(budget, text, None::<fn(&str) -> Result<(), Spent>>)
+}
+
+pub(crate) fn select_inputs<'a>(
+    budget: &Budget,
+    text: &'a str,
+    visit: impl FnMut(&'a str) -> Result<(), Spent>,
+) -> Result<ExternalSource, Spent> {
+    budget.work(text.len())?;
+    if !text
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("SELECT"))
+    {
+        return Ok(ExternalSource::Undecided);
+    }
+    scan_sources(budget, text, Some(visit))
+}
+
+fn scan_sources<'a>(
+    budget: &Budget,
+    mut text: &'a str,
+    mut visit: Option<impl FnMut(&'a str) -> Result<(), Spent>>,
+) -> Result<ExternalSource, Spent> {
     budget.work(text.len())?;
     let mut previous = None;
     let mut source = ExternalSource::Local;
@@ -231,6 +307,23 @@ pub(crate) fn external_source(budget: &Budget, mut text: &str) -> Result<Externa
         }
 
         let clause = ClauseToken::of(&current, previous.as_ref());
+        if visit.is_some() && clause == ClauseToken::Start(TablePosition::Into) {
+            return Ok(ExternalSource::Undecided);
+        }
+        if visit.is_some()
+            && table_name
+            && matches!(current, Token::Word(word) if word.eq_ignore_ascii_case("IN"))
+        {
+            return Ok(ExternalSource::External);
+        }
+        if visit.is_some()
+            && level.expecting.is_some()
+            && !matches!(clause, ClauseToken::Name | ClauseToken::Open)
+            && !(matches!(previous, Some(Token::Punctuation('(')))
+                && matches!(current, Token::Word(word) if word.eq_ignore_ascii_case("SELECT")))
+        {
+            return Ok(ExternalSource::Undecided);
+        }
         if table_name && clause == ClauseToken::Dot {
             return Ok(ExternalSource::External);
         }
@@ -295,6 +388,11 @@ pub(crate) fn external_source(budget: &Budget, mut text: &str) -> Result<Externa
                 level.expecting = None;
             }
             ClauseToken::Name if level.expecting.is_some() => {
+                if let Some(visit) = visit.as_mut()
+                    && let Token::Word(name) | Token::Bracketed(name) = &current
+                {
+                    visit(name)?;
+                }
                 table_name = true;
                 level.expecting = None;
             }
@@ -302,6 +400,9 @@ pub(crate) fn external_source(budget: &Budget, mut text: &str) -> Result<Externa
         }
         previous = Some(current);
         text = tail;
+    }
+    if visit.is_some() && (level.expecting.is_some() || depth != 0) {
+        return Ok(ExternalSource::Undecided);
     }
     Ok(source)
 }

@@ -1,0 +1,78 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Parts"
+End
+Begin OutputColumns
+    Expression ="Parts.PartID"
+    Expression ="Parts.PartName"
+End
+Begin OrderBy
+    Expression ="Parts.PartName"
+    Flag =0
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0xcad8a12e50c1e94e96cb9d155a417797
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e5500000000d6cc09588cc6884291954e225ce1916b00000000b872e2cb ,
+    0xfaa4e64000000000000000005000610072007400730000000000000099ccfe03 ,
+    0xa423f94b9d18857aff55907007000000d6cc09588cc6884291954e225ce1916b ,
+    0x5000610072007400490044000000000000007abd14878ec1c94c8cc425350918 ,
+    0x5b4307000000d6cc09588cc6884291954e225ce1916b50006100720074004e00 ,
+    0x61006d006500000000000000000000000000000000000000000000000c000000 ,
+    0x050000000000000000000000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="PartID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xa7d3e9c49ae5f14b94bfdf5fa1b3de14
+        End
+    End
+    Begin
+        dbText "Name" ="PartName"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xac3634805a3133469a81b8a4ee106d32
+        End
+    End
+    Begin
+        dbText "Name" ="Parts.PartID"
+        dbLong "AggregateType" ="-1"
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Parts"
+        Name =""
+    End
+End

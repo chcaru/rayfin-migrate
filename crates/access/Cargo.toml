@@ -9,6 +9,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+base64 = { workspace = true }
 rfm-bounded = { workspace = true }
 rfm-ir = { workspace = true }
 roxmltree = { workspace = true }
@@ -16,6 +17,7 @@ serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
+unicode-case-mapping = { workspace = true }
 zip = { workspace = true }
 
 [dev-dependencies]

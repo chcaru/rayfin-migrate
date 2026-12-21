@@ -233,40 +233,15 @@ expression: read(fixture(name)).coverage
     "unhandledBlocks": 12,
     "properties": {
       "total": 818,
-      "consumed": 752,
+      "consumed": 767,
       "generic": 574,
-      "ignored": 16,
-      "unhandled": 50
+      "ignored": 3,
+      "unhandled": 48
     },
     "ignored": [
       {
         "rule": "Checksum",
         "reason": "a checksum of the object's text as Access wrote it",
-        "occurrences": 3
-      },
-      {
-        "rule": "Groups",
-        "reason": "the query's SQL comes from the engine instead of its designer tree",
-        "occurrences": 2
-      },
-      {
-        "rule": "InputTables",
-        "reason": "the query's SQL comes from the engine instead of its designer tree",
-        "occurrences": 2
-      },
-      {
-        "rule": "Joins",
-        "reason": "the query's SQL comes from the engine instead of its designer tree",
-        "occurrences": 4
-      },
-      {
-        "rule": "OrderBy",
-        "reason": "the query's SQL comes from the engine instead of its designer tree",
-        "occurrences": 2
-      },
-      {
-        "rule": "OutputColumns",
-        "reason": "the query's SQL comes from the engine instead of its designer tree",
         "occurrences": 3
       }
     ],
@@ -327,8 +302,8 @@ expression: read(fixture(name)).coverage
           "(top)"
         ],
         "blocks": 0,
-        "properties": 14,
-        "propertiesInReadBlocks": 14
+        "properties": 12,
+        "propertiesInReadBlocks": 12
       },
       {
         "path": [

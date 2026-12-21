@@ -1,0 +1,90 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Lots"
+    Name ="LotLines"
+End
+Begin OutputColumns
+    Expression ="LotLines.LineID"
+    Expression ="Lots.LotID"
+    Expression ="Lots.Received"
+    Expression ="LotLines.PartID"
+    Expression ="LotLines.Units"
+    Expression ="LotLines.LinePrice"
+End
+Begin Joins
+    LeftTable ="Lots"
+    RightTable ="LotLines"
+    Expression ="Lots.LotID = LotLines.LotID"
+    Flag =1
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBinary "GUID" = Begin
+    0x7502f27599dd7f4d9057879ad0b6262c
+End
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e550000000024a8209d0fdf034aab27d3bd637b5bbf0000000028bfe3cf ,
+    0xfaa4e64000000000000000004c006f0074007300000000000000c2c9d7d71028 ,
+    0x0c4a990e2407f37241770000000028bfe3cffaa4e64000000000000000004c00 ,
+    0x6f0074004c0069006e0065007300000000000000a549453e2421924b9ea9df8c ,
+    0x1677e1ae07000000c2c9d7d710280c4a990e2407f37241774c0069006e006500 ,
+    0x49004400000000000000ddcaeb51bc41694c9f0e32453056190d0700000024a8 ,
+    0x209d0fdf034aab27d3bd637b5bbf4c006f0074004900440000000000000036e9 ,
+    0xc616fa7bc74ca642c3485edce9810700000024a8209d0fdf034aab27d3bd637b ,
+    0x5bbf5200650063006500690076006500640000000000000078e2b94b522c9246 ,
+    0xbba575f56ec319b107000000c2c9d7d710280c4a990e2407f372417750006100 ,
+    0x72007400490044000000000000008cbbea9ff56bce42ad1cdee00bf4bf460700 ,
+    0x0000c2c9d7d710280c4a990e2407f372417755006e0069007400730000000000 ,
+    0x0000120e8fec180a6641b6670b42490ea92e07000000c2c9d7d710280c4a990e ,
+    0x2407f37241774c0069006e00650050007200690063006500000000000000cc74 ,
+    0xeef6e3eb80478f0c24f136fe507b07000000c2c9d7d710280c4a990e2407f372 ,
+    0x41774c006f007400490044000000000000000000000000000000000000000000 ,
+    0x00000c000000050000000000000000000000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="LotLines.LineID"
+        dbLong "AggregateType" ="-1"
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Lots"
+        Name =""
+    End
+    Begin
+        Left =300
+        Top =15
+        Right =480
+        Bottom =195
+        Top =0
+        Name ="LotLines"
+        Name =""
+    End
+End

@@ -8,6 +8,7 @@
 //! - [`evidence`]: comparisons of what the app renders against Tableau's rendered evidence (text
 //!   styles, legends, controls, tooltips, mark colours) and the reviewers' similarity score. Not
 //!   wired into a gate yet.
+//! - [`forms`]: text (G2), bindings (G4a), and layout (G4b) against an independent form reference.
 //! - [`g1`]: values. The candidate's rows equal Tableau's summary data as a multiset.
 //! - [`g2`]: formats. The app's format for each field writes every cell of Tableau's summary data
 //!   as Tableau wrote it.
@@ -24,6 +25,7 @@
 //!   and builds, with no error or warning.
 
 pub mod evidence;
+pub mod forms;
 pub mod g1;
 pub mod g2;
 pub mod g3;

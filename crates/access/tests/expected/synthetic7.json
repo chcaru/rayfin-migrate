@@ -1,0 +1,181 @@
+{
+  "queries": [
+    {
+      "name": "qLineHistory",
+      "design": {
+        "option": 0,
+        "inputs": ["Lots", "LotLines"],
+        "columns": [
+          {"expression": "LotLines.LineID"},
+          {"expression": "Lots.LotID"},
+          {"expression": "Lots.Received"},
+          {"expression": "LotLines.PartID"},
+          {"expression": "LotLines.Units"},
+          {"expression": "LotLines.LinePrice"}
+        ],
+        "joins": [
+          {"left": "Lots", "right": "LotLines", "expression": "Lots.LotID = LotLines.LotID", "flag": 1}
+        ],
+        "groupBy": [],
+        "order": []
+      }
+    },
+    {
+      "name": "qLinePartList",
+      "design": {
+        "option": 0,
+        "inputs": ["Parts"],
+        "columns": [{"expression": "Parts.PartID"}, {"expression": "Parts.PartName"}, {"expression": "Parts.PartCode"}],
+        "joins": [],
+        "groupBy": [],
+        "order": [{"expression": "Parts.PartName", "descending": false}]
+      }
+    },
+    {
+      "name": "qLotLines",
+      "design": {
+        "option": 0,
+        "inputs": ["LotLines"],
+        "columns": [{"expression": "LotLines.*"}],
+        "joins": [],
+        "groupBy": [],
+        "order": []
+      }
+    },
+    {
+      "name": "qLots",
+      "design": {
+        "option": 0,
+        "inputs": ["Lots", "Stages"],
+        "columns": [
+          {"expression": "Lots.LotID"},
+          {"expression": "Lots.Received"},
+          {"expression": "Lots.PartID"},
+          {"expression": "Lots.StageID"},
+          {"expression": "Stages.StageName"}
+        ],
+        "joins": [
+          {"left": "Lots", "right": "Stages", "expression": "Lots.StageID = Stages.StageID", "flag": 2}
+        ],
+        "groupBy": [],
+        "order": [{"expression": "Lots.LotID", "descending": false}]
+      }
+    },
+    {
+      "name": "qNewestLots",
+      "design": {
+        "option": 16,
+        "inputs": ["qLineHistory"],
+        "columns": [{"expression": "qLineHistory.*"}],
+        "joins": [],
+        "groupBy": [],
+        "order": [{"expression": "qLineHistory.Received", "descending": true}]
+      }
+    },
+    {
+      "name": "qPartList",
+      "design": {
+        "option": 0,
+        "inputs": ["Parts"],
+        "columns": [{"expression": "Parts.PartID"}, {"expression": "Parts.PartName"}],
+        "joins": [],
+        "groupBy": [],
+        "order": [{"expression": "Parts.PartName", "descending": false}]
+      }
+    },
+    {
+      "name": "qPartLots",
+      "design": {
+        "option": 0,
+        "inputs": ["Lots", "LotLines", "Parts"],
+        "columns": [
+          {"expression": "LotLines.LineID"},
+          {"expression": "LotLines.LotID"},
+          {"expression": "LotLines.PartID"},
+          {"expression": "Lots.Received"},
+          {"expression": "LotLines.Units"},
+          {"expression": "LotLines.LinePrice*LotLines.Units", "alias": "LineTotal"}
+        ],
+        "joins": [
+          {"left": "Lots", "right": "LotLines", "expression": "Lots.LotID = LotLines.LotID", "flag": 1},
+          {"left": "LotLines", "right": "Parts", "expression": "LotLines.PartID = Parts.PartID", "flag": 1}
+        ],
+        "groupBy": [],
+        "order": []
+      }
+    },
+    {
+      "name": "qParts",
+      "design": {
+        "option": 0,
+        "inputs": ["Parts"],
+        "columns": [{"expression": "Parts.*"}],
+        "joins": [],
+        "groupBy": [],
+        "order": [{"expression": "Parts.PartCode", "descending": false}]
+      }
+    },
+    {
+      "name": "qStageList",
+      "design": {
+        "option": 0,
+        "inputs": ["Stages"],
+        "columns": [{"expression": "Stages.StageID"}, {"expression": "Stages.StageName"}],
+        "joins": [],
+        "groupBy": [],
+        "order": [{"expression": "Stages.StageName", "descending": false}]
+      }
+    }
+  ],
+  "macros": [
+    {
+      "form": "F2",
+      "event": "OnClick",
+      "actions": ["OpenForm"],
+      "steps": [
+        {
+          "action": "OpenForm",
+          "arguments": [
+            {"name": "FormName", "value": "F3"},
+            {"name": "WhereCondition", "value": "\"[LotID] = \" & [LotID]"},
+            {"name": "DataMode", "value": "Edit"},
+            {"name": "WindowMode", "value": "Dialog"}
+          ]
+        }
+      ]
+    },
+    {
+      "form": "F3",
+      "event": "OnCurrent",
+      "actions": ["SetProperty"],
+      "steps": [
+        {
+          "action": "SetProperty",
+          "arguments": [
+            {"name": "ControlName", "value": "StageHint"},
+            {"name": "Property", "value": "Enabled"},
+            {"name": "Value", "value": "False"}
+          ]
+        }
+      ]
+    },
+    {
+      "form": "F3",
+      "event": "OnClick",
+      "actions": ["GoToRecord"],
+      "steps": [
+        {"action": "GoToRecord", "arguments": [{"name": "Record", "value": "New"}]}
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "name": "Emblem",
+      "part": "template/database/resources/Res1.png",
+      "mediaType": "image/png",
+      "size": 79,
+      "sha256": "74c77f08e0fdc833299f31b2d0929e6402abd962a5fcf608a03648b4c2c43fd8",
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMwLWu6dWM3w60bu03LmgAyHgc1gN+SMQAAAABJRU5ErkJggg=="
+    }
+  ]
+}

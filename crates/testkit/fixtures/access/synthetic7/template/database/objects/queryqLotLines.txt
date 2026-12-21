@@ -1,0 +1,87 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="LotLines"
+End
+Begin OutputColumns
+    Expression ="LotLines.*"
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0x5c7d39fd01abb14c8e899995249cc6c9
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e5500000000c2c9d7d710280c4a990e2407f37241770000000028bfe3cf ,
+    0xfaa4e64000000000000000004c006f0074004c0069006e006500730000000000 ,
+    0x0000000000000000000000000000000000000c00000005000000000000000000 ,
+    0x0000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="LineID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x0113c0f009ff0d48ba930b15fedf7359
+        End
+    End
+    Begin
+        dbText "Name" ="LotID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x20ac446921716144af1d7ed99d90b55e
+        End
+    End
+    Begin
+        dbText "Name" ="PartID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x1a5ef5d1da4ff347be12dba00f239669
+        End
+    End
+    Begin
+        dbText "Name" ="Units"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xd7b1038abcace244ad0b38386cc35384
+        End
+    End
+    Begin
+        dbText "Name" ="LinePrice"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x8b37085cf4afb845af7d1a90e4598590
+        End
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="LotLines"
+        Name =""
+    End
+End

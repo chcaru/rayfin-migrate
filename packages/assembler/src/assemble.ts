@@ -20,14 +20,14 @@ import { CLOCK_TEST, clockTest, dashboardTest, DRAWING, DRAWING_HELPER } from '.
 
 /**
  * How a file came to be: copied from the template, derived from it, written, recorded data, or
- * copied from the component library (its fonts).
+ * copied from the component library (its fonts), or left for finishing.
  */
-export type FileKind = 'template' | 'derived' | 'emitted' | 'data' | 'library';
+export type FileKind = 'template' | 'derived' | 'emitted' | 'data' | 'library' | 'finishing';
 
 export interface SourceMapFile {
   readonly path: string;
   readonly kind: FileKind;
-  /** The workbook objects the file comes from. */
+  /** The source objects the file comes from. */
   readonly nodes?: readonly string[];
 }
 

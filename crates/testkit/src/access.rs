@@ -19,6 +19,8 @@ struct PartSpec {
     bytes: usize,
     #[serde(default)]
     binary: bool,
+    #[serde(default)]
+    stored: bool,
     encoding: Option<Encoding>,
     bom: Option<bool>,
     newline: Option<Newline>,
@@ -54,12 +56,12 @@ fn fixture_dir(name: &str) -> PathBuf {
 /// Rebuilds the named synthetic Access package in its `parts.json` order.
 ///
 /// The manifest specifies the original encoding, byte order mark and line endings for each
-/// text part. Binary resources not stored with the fixture are replaced with zero bytes of the
-/// stated length.
+/// text part. Binary resources without `stored: true` are replaced with zero bytes of the stated
+/// length.
 ///
 /// # Panics
 ///
-/// Panics if the fixture does not exist or a manifest or text file cannot be read as specified.
+/// Panics if the fixture does not exist or a manifest or part cannot be read as specified.
 #[must_use]
 pub fn fixture(name: &str) -> TwbxBuilder {
     let dir = fixture_dir(name);
@@ -69,7 +71,14 @@ pub fn fixture(name: &str) -> TwbxBuilder {
         .unwrap_or_else(|error| panic!("invalid Access fixture {name:?} manifest: {error}"));
     let mut builder = TwbxBuilder::new();
     for part in parts {
-        let bytes = if part.binary {
+        let bytes = if part.binary && part.stored {
+            fs::read(dir.join(&part.name)).unwrap_or_else(|error| {
+                panic!(
+                    "cannot read binary part {:?} in Access fixture {name:?}: {error}",
+                    part.name
+                )
+            })
+        } else if part.binary {
             vec![0; part.bytes]
         } else {
             let (Some(encoding), Some(bom), Some(newline)) =
@@ -359,5 +368,21 @@ mod tests {
             .read_to_end(&mut resource)
             .unwrap();
         assert_eq!(resource, vec![0; 3428]);
+    }
+
+    #[test]
+    fn restores_a_stored_binary_resource_byte_for_byte() {
+        let mut archive = ZipArchive::new(Cursor::new(fixture("synthetic7").build())).unwrap();
+        let mut resource = Vec::new();
+        archive
+            .by_name("template/database/resources/Res1.png")
+            .unwrap()
+            .read_to_end(&mut resource)
+            .unwrap();
+        assert_eq!(
+            resource.as_slice(),
+            include_bytes!("../fixtures/access/synthetic7/template/database/resources/Res1.png")
+                .as_slice()
+        );
     }
 }

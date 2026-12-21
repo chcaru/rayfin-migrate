@@ -83,6 +83,12 @@ impl<'a> Reports<'a> {
         self.budget
     }
 
+    pub(crate) fn count_code(&self, code: &DiagnosticCode) -> Result<usize, Spent> {
+        self.budget
+            .ordered_probe(self.by_code.len(), code.as_str().len())?;
+        Ok(self.by_code.get(code).copied().unwrap_or_default())
+    }
+
     #[expect(clippy::disallowed_methods, reason = "charged diagnostic boundary")]
     pub(crate) fn finish_part(&mut self, part: &DocumentPath) -> Result<(), Spent> {
         for (code, count) in std::mem::take(&mut self.part_counts) {

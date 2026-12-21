@@ -1,0 +1,78 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Stages"
+End
+Begin OutputColumns
+    Expression ="Stages.StageID"
+    Expression ="Stages.StageName"
+End
+Begin OrderBy
+    Expression ="Stages.StageName"
+    Flag =0
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0x1d43a29bbcd5464291f851326d3e822a
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e5500000000bf5a204d0f92df4ca5fefe812dabe02b000000008fe4f2cf ,
+    0xfaa4e64000000000000000005300740061006700650073000000000000007335 ,
+    0x3017970288438952d26ec105477a07000000bf5a204d0f92df4ca5fefe812dab ,
+    0xe02b5300740061006700650049004400000000000000554cf13ec81c2040af7a ,
+    0xdcd45050391707000000bf5a204d0f92df4ca5fefe812dabe02b530074006100 ,
+    0x670065004e0061006d0065000000000000000000000000000000000000000000 ,
+    0x00000c000000050000000000000000000000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="StageID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x9031b4a659b91f47864febb93fbf718e
+        End
+    End
+    Begin
+        dbText "Name" ="StageName"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x4ca5d0bddefead4389e11c48ca9359ec
+        End
+    End
+    Begin
+        dbText "Name" ="Stages.StageID"
+        dbLong "AggregateType" ="-1"
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Stages"
+        Name =""
+    End
+End

@@ -8,19 +8,46 @@
 import { readFileSync } from 'node:fs';
 
 import { assemble } from './assemble.js';
+import { assembleDataApp } from './assembleDataApp.js';
 import { checkConformance, parseConformance } from './conformance.js';
 import { checkApp, checkFormat, writeApp } from './files.js';
 import { checkFormats } from './formatcheck.js';
 import { parseAppInput } from './input.js';
+import { parseDataAppInput } from './dataInput.js';
 import { defaultTemplate } from './template.js';
 
 const USAGE = `usage:
   rfm-assembler <app-input.json> --out <dir> [--check]
+  rfm-assembler forms <data-app-input.json> --out <dir> [--engine <engine.json>]
   rfm-assembler check-format <dir>
   rfm-assembler conformance <app-input.json> --app <dir> --cases <conformance.json>
   rfm-assembler formats <app-input.json> --app <dir> --capture <capture.json> [--evidence <evidence.json>]`;
 
 async function main(args: readonly string[]): Promise<number> {
+  if (args[0] === 'forms') {
+    let inputPath: string | undefined;
+    let out: string | undefined;
+    let enginePath: string | undefined;
+    for (let i = 1; i < args.length; i += 1) {
+      const arg = args[i];
+      const next = args[i + 1];
+      if (arg === '--out' && out === undefined && next !== undefined && !next.startsWith('-')) {
+        out = next;
+        i += 1;
+      } else if (arg === '--engine' && enginePath === undefined && next !== undefined && !next.startsWith('-')) {
+        enginePath = next;
+        i += 1;
+      } else if (arg !== undefined && !arg.startsWith('-') && inputPath === undefined) {
+        inputPath = arg;
+      } else return usage();
+    }
+    if (inputPath === undefined || out === undefined) return usage();
+    const input = parseDataAppInput(readFileSync(inputPath, 'utf8'));
+    const app = await assembleDataApp(input, out, enginePath === undefined ? {} : { engine: readFileSync(enginePath, 'utf8') });
+    print({ files: app.files.size, forms: input.forms?.length ?? 0 });
+    return 0;
+  }
+
   if (args[0] === 'check-format') {
     const [, root, ...rest] = args;
     if (root === undefined || rest.length > 0) return usage();

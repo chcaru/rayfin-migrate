@@ -13,7 +13,9 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read as _};
 
-use rfm_access::inventory::{ExternalSource, InventoryEntry, InventoryRead};
+use rfm_access::inventory::{
+    EventHandler, ExternalSource, InventoryEntry, InventoryRead, ResourceMediaType,
+};
 use rfm_access::{Error, Limits, Spent, codes, read_inventory};
 use rfm_ir::{DiagnosticCode, DocumentPath, Severity, SourceLocation, Span};
 use rfm_testkit::TwbxBuilder;
@@ -638,6 +640,61 @@ fn module_line_count_keeps_interior_blank_lines_but_not_trailing_breaks() {
 }
 
 #[test]
+fn unread_vba_modules_report_that_function_calls_may_be_admitted() {
+    const PART: &str = "template/database/objects/moduleHelpers.txt";
+    let limits = Limits {
+        max_part_bytes: 2_048,
+        ..Limits::default()
+    };
+    for (package, code, severity) in [
+        (
+            template().file(PART, vec![b'A'; 2_049]),
+            codes::PART_TOO_LARGE,
+            Severity::Warning,
+        ),
+        (
+            template().file(PART, b"\xff\xfeA".to_vec()),
+            codes::UNREADABLE_PART,
+            Severity::Error,
+        ),
+        (
+            template().file(PART, "Function Example()\nEnd Function"),
+            codes::OBJECT_METADATA,
+            Severity::Warning,
+        ),
+        (
+            template().file(
+                "template/database/navpane.xml",
+                "<root><dataroot><MSysNavPaneObjectIDs><Name>Helpers</Name><Type>32775</Type>\
+                 </MSysNavPaneObjectIDs></dataroot></root>",
+            ),
+            codes::OBJECT_WITHOUT_PART,
+            Severity::Warning,
+        ),
+    ] {
+        let result =
+            read_inventory(Cursor::new(package.build()), "synthetic.accdt", &limits).unwrap();
+        assert!(matches!(
+            &result.inventory.modules[..],
+            [InventoryEntry::NotRead(entry)] if entry.refused_by.code() == &code
+        ));
+        let notice = result
+            .diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.code == code && diagnostic.severity == severity)
+            .unwrap();
+        assert!(
+            notice
+                .message
+                .contains("calls to its functions may be admitted"),
+            "{}: {}",
+            notice.code,
+            notice.message,
+        );
+    }
+}
+
+#[test]
 fn malformed_xml_is_reported_even_in_a_part_whose_contents_are_ignored() {
     let result = read(template().file("template/database/databaseProperties.xml", "<Application>"));
     assert!(has_diagnostic(
@@ -805,7 +862,7 @@ fn steps_accumulate_across_parts_and_the_refusal_hides_the_file_name() {
 }
 
 #[test]
-fn oversized_parts_are_not_read_and_resource_parts_are_not_decompressed() {
+fn oversized_parts_are_not_read_and_unreferenced_resources_are_not_decompressed() {
     let builder = template()
         .file("template/database/databaseProperties.xml", vec![0_u8; 1024])
         .file(
@@ -1250,7 +1307,7 @@ fn click_events_keep_code_and_embedded_macro_handlers() {
         assert_eq!(event.event, "OnClick");
         match (&event.handler, code) {
             (EventHandler::Code, true) => {}
-            (EventHandler::EmbeddedMacro { actions }, false) => {
+            (EventHandler::EmbeddedMacro { actions, .. }, false) => {
                 assert_eq!(actions.as_slice(), ["SyntheticAction"]);
             }
             _ => panic!("unexpected click handler"),
@@ -1406,6 +1463,286 @@ fn parsed_property_names_and_navigation_names_cannot_exceed_the_limit() {
         })
         .collect();
     assert_eq!(documents, [NAVIGATION, FORM]);
+}
+
+#[test]
+fn synthetic7_reads_the_forms_and_saved_queries_with_the_located_baseline() {
+    let result = read(fixture("synthetic7"));
+    let query_parts = [
+        ("queryqLineHistory.txt", 21, Span::new(449, 481)),
+        ("queryqLinePartList.txt", 15, Span::new(261, 293)),
+        ("queryqLotLines.txt", 9, Span::new(127, 159)),
+        ("queryqLots.txt", 24, Span::new(467, 499)),
+        ("queryqNewestLots.txt", 3, Span::new(26, 39)),
+        ("queryqPartList.txt", 14, Span::new(227, 259)),
+        ("queryqPartLots.txt", 27, Span::new(626, 658)),
+        ("queryqParts.txt", 13, Span::new(188, 220)),
+        ("queryqStageList.txt", 14, Span::new(234, 266)),
+    ];
+    let expected: Vec<_> = [("formM4.txt", 45, 5, Span::new(1866, 1880))]
+        .into_iter()
+        .chain(query_parts.map(|(part, line, span)| (part, line, 1, span)))
+        .map(|(part, line, column, span)| {
+            (
+                codes::UNHANDLED_TEXT,
+                Severity::Warning,
+                part,
+                line,
+                column,
+                span,
+                "",
+            )
+        })
+        .chain([(
+            codes::NO_ACCESS_TYPE,
+            Severity::Warning,
+            "tableParts.xsd",
+            64,
+            1,
+            Span::new(2089, 2453),
+            "/xsd:schema/xsd:element[2]/xsd:complexType/xsd:sequence/xsd:element[5]",
+        )])
+        .chain(query_parts.into_iter().map(|(part, _, _)| {
+            (
+                codes::QUERY_NEEDS_ENGINE,
+                Severity::Info,
+                part,
+                1,
+                1,
+                Span::new(0, 0),
+                "",
+            )
+        }))
+        .collect();
+    let actual: Vec<_> = result
+        .diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let location = diagnostic.location.as_ref().unwrap();
+            let part = location
+                .document
+                .as_ref()
+                .unwrap()
+                .as_str()
+                .strip_prefix("template/database/objects/")
+                .unwrap();
+            (
+                diagnostic.code.clone(),
+                diagnostic.severity,
+                part,
+                location.line,
+                location.column,
+                location.span,
+                location.path.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(actual, expected);
+
+    let forms: BTreeSet<_> = result
+        .inventory
+        .forms
+        .iter()
+        .filter_map(InventoryEntry::as_read)
+        .map(|form| form.name.as_str())
+        .collect();
+    assert_eq!(
+        forms,
+        BTreeSet::from([
+            "F1", "F2", "F3", "F4", "F5", "M0", "M1", "M2", "M3", "M4", "P"
+        ])
+    );
+    assert_eq!(result.inventory.counts.queries, 9);
+}
+
+#[test]
+fn synthetic7_resolves_two_controls_to_the_same_template_picture() {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+
+    let inventory = read(fixture("synthetic7")).inventory;
+    let form = inventory.forms[0].as_read().unwrap();
+    assert_eq!(form.name, "F1");
+    let pictures: Vec<_> = form
+        .controls
+        .iter()
+        .flat_map(|control| &control.properties)
+        .filter(|property| property.name == "Picture")
+        .map(|property| inventory.picture(&property.text).unwrap())
+        .collect();
+    assert_eq!(pictures.len(), 2);
+    assert!(std::ptr::eq(pictures[0], pictures[1]));
+    assert!(std::ptr::eq(
+        inventory.picture("eMBLEM").unwrap(),
+        pictures[0]
+    ));
+    assert_eq!(inventory.resources.len(), 1);
+    let image = pictures[0];
+    assert_eq!(image.media_type, ResourceMediaType::Png);
+    assert_eq!(image.part.as_str(), "template/database/resources/Res1.png");
+    let bytes = include_bytes!(
+        "../../testkit/fixtures/access/synthetic7/template/database/resources/Res1.png"
+    );
+    assert_eq!(STANDARD.decode(image.base64.as_str()).unwrap(), bytes);
+    assert_eq!(image.size, bytes.len() as u64);
+}
+
+#[test]
+fn synthetic7_keeps_the_expected_designs_macro_steps_and_resources() {
+    let inventory = read(fixture("synthetic7")).inventory;
+    let queries: Vec<_> = inventory
+        .queries
+        .iter()
+        .filter_map(InventoryEntry::as_read)
+        .map(|query| serde_json::json!({"name": query.name, "design": query.design}))
+        .collect();
+    let mut macros = Vec::new();
+    for form in inventory.forms.iter().filter_map(InventoryEntry::as_read) {
+        for event in &form.events {
+            if let EventHandler::EmbeddedMacro { actions, steps } = &event.handler {
+                macros.push(serde_json::json!({
+                    "form": form.name,
+                    "event": event.event,
+                    "actions": actions,
+                    "steps": steps,
+                }));
+            }
+        }
+    }
+    assert_eq!(
+        serde_json::json!({"queries": queries, "macros": macros, "resources": inventory.resources}),
+        serde_json::from_str::<Value>(include_str!("expected/synthetic7.json")).unwrap()
+    );
+}
+
+fn picture_links(builder: TwbxBuilder, relations: &[(&str, &str)]) -> TwbxBuilder {
+    let mut body = String::from(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+    );
+    for (id, target) in relations {
+        body.push_str(&format!(
+            r#"<Relationship Id="{id}" Type="http://schemas.microsoft.com/office/2007/relationships/shared-image" Target="{target}"/>"#,
+        ));
+    }
+    body.push_str("</Relationships>");
+    builder.file("template/_rels/template.xml.rels", body)
+}
+
+fn shared_picture_refusal(result: &InventoryRead) -> &rfm_ir::Diagnostic {
+    assert!(result.inventory.resources.is_empty());
+    let mut diagnostics = result
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == codes::SHARED_PICTURE);
+    let diagnostic = diagnostics.next().unwrap();
+    assert!(diagnostics.next().is_none());
+    assert_eq!(
+        diagnostic
+            .location
+            .as_ref()
+            .unwrap()
+            .document
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "template/_rels/template.xml.rels",
+    );
+    diagnostic
+}
+
+#[test]
+fn shared_picture_refuses_a_missing_target() {
+    let result = read(picture_links(
+        template().file("template/database/resources/A-name.txt", "Emblem"),
+        &[("A", "database/resources/missing.png")],
+    ));
+    assert!(shared_picture_refusal(&result).message.contains("target"));
+}
+
+#[test]
+fn shared_picture_refuses_a_missing_sidecar() {
+    let result = read(picture_links(
+        template().file("template/database/resources/A.png", b"BM".as_slice()),
+        &[("A", "database/resources/A.png")],
+    ));
+    assert!(shared_picture_refusal(&result).message.contains("sidecar"));
+}
+
+#[test]
+fn a_shared_picture_sidecar_is_subject_to_the_text_part_limit() {
+    let name = "X".repeat(1024);
+    let builder = picture_links(
+        template()
+            .file("template/database/resources/A.png", b"BM".as_slice())
+            .file("template/database/resources/A-name.txt", name.clone()),
+        &[("A", "database/resources/A.png")],
+    );
+    assert!(read(builder.clone()).inventory.picture(&name).is_some());
+    let result = read_inventory(
+        Cursor::new(builder.build()),
+        "synthetic.accdt",
+        &Limits {
+            max_part_bytes: 512,
+            ..Limits::default()
+        },
+    )
+    .unwrap();
+    assert!(shared_picture_refusal(&result).message.contains("sidecar"));
+}
+
+#[test]
+fn shared_picture_refuses_both_case_insensitive_name_matches() {
+    let result = read(picture_links(
+        template()
+            .file("template/database/resources/A-name.txt", "Étoile")
+            .file("template/database/resources/B-name.txt", "éTOILE")
+            .file("template/database/resources/A.blob", b"BM".as_slice())
+            .file("template/database/resources/B.blob", b"GIF89a".as_slice()),
+        &[
+            ("A", "database/resources/A.blob"),
+            ("B", "database/resources/B.blob"),
+        ],
+    ));
+    let diagnostic = shared_picture_refusal(&result);
+    assert!(diagnostic.message.contains("same name"));
+    assert!(result.inventory.picture("ÉTOILE").is_none());
+}
+
+#[test]
+fn shared_picture_signature_does_not_follow_the_target_extension() {
+    let result = read(picture_links(
+        template()
+            .file("template/database/resources/A-name.txt", "Emblem")
+            .file("template/database/resources/banner.png", "invented content"),
+        &[("A", "database/resources/banner.png")],
+    ));
+    let image = result.inventory.picture("Emblem").unwrap();
+    assert_eq!(image.media_type, ResourceMediaType::Unrecognised);
+    assert_eq!(image.base64, "aW52ZW50ZWQgY29udGVudA==");
+    assert_eq!(
+        image.sha256,
+        "92620f454fdcc7d34f80beb554ff1d98c17b2c1ddc23f3beb717632bbc7e561e"
+    );
+}
+
+#[test]
+fn a_design_reports_a_shared_picture_with_no_matching_relationship() {
+    let result = read(one_text_object(
+        "formExample.txt",
+        "Form",
+        r#"Begin Form
+  PictureType =2
+  Picture ="Emblem"
+End
+"#,
+    ));
+    assert!(result.inventory.picture("Emblem").is_none());
+    assert!(has_diagnostic(
+        &result,
+        codes::SHARED_PICTURE,
+        Severity::Warning,
+        None
+    ));
 }
 
 #[test]
@@ -1567,19 +1904,37 @@ fn unknown_typed_and_binary_blocks_leave_located_coverage_gaps() {
 }
 
 #[test]
-fn only_named_designer_rules_ignore_properties_in_engine_queries() {
-    let result = read(one_text_object(
-        "queryExample.txt",
-        "Query",
-        "Operation =1\nBegin InputTables\n Name =\"Example\"\nEnd\nBegin UnlistedDesigner\n Mystery =\"invented\"\nEnd\n",
-    ));
+fn a_query_design_is_retained_but_an_unknown_design_block_is_reported() {
+    let known = "Operation =1\nOption =0\nBegin InputTables\n Name =\"Example\"\nEnd\n";
+    let builder = one_text_object("queryExample.txt", "Query", known);
+    let result = read(builder.clone());
     assert_eq!(result.inventory.counts.queries_sql_from_engine, 1);
-    assert_eq!(result.coverage.text.properties.ignored, 1);
-    assert_eq!(result.coverage.text.properties.unhandled, 1);
-    assert_eq!(result.coverage.text.unhandled_blocks, 1);
-    let rule = &result.coverage.text.ignored[0];
-    assert_eq!((rule.rule.as_str(), rule.occurrences), ("InputTables", 1));
-    assert!(rule.reason.contains("comes from the engine"));
+    let query = result.inventory.queries[0].as_read().unwrap();
+    assert_eq!(
+        query.design.as_ref().unwrap().inputs.as_slice(),
+        ["Example"]
+    );
+    assert_eq!(result.coverage.text.properties.unhandled, 0);
+
+    let result = read(builder.replace_file(
+        "template/database/objects/queryExample.txt",
+        format!("{known}Begin UnlistedDesigner\n Mystery =\"invented\"\nEnd\n"),
+    ));
+    assert!(
+        result.inventory.queries[0]
+            .as_read()
+            .unwrap()
+            .design
+            .is_none()
+    );
+    assert!(
+        result
+            .coverage
+            .text
+            .unhandled
+            .iter()
+            .any(|gap| { gap.path.as_slice() == ["query", "UnlistedDesigner"] && gap.blocks == 1 })
+    );
     assert!(has_diagnostic(
         &result,
         codes::UNHANDLED_TEXT,
@@ -2024,10 +2379,11 @@ fn a_repeated_embedded_event_reads_its_actions_once() {
         panic!("expected exactly one event");
     };
     assert_eq!(event.event, "OnOpen");
-    let rfm_access::inventory::EventHandler::EmbeddedMacro { actions } = &event.handler else {
+    let EventHandler::EmbeddedMacro { actions, steps } = &event.handler else {
         panic!("expected the embedded macro");
     };
     assert_eq!(actions.len(), ACTIONS);
+    assert!(steps.is_empty());
     assert_eq!(
         result.coverage.text.properties.unhandled,
         (REPEATS - 1) as u64
@@ -2045,6 +2401,109 @@ fn a_repeated_embedded_event_reads_its_actions_once() {
         steps <= 45_000,
         "{steps} steps for {REPEATS} copies of {ACTIONS} actions"
     );
+}
+
+fn embedded_axl_form(fragments: &[(&str, &str)]) -> String {
+    let quote = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut form =
+        String::from("Begin Form\n OnOpen =\"[Embedded Macro]\"\n OnOpenEmMacro = Begin\n");
+    for (first, continuation) in fragments {
+        form.push_str(&format!(
+            "  Begin\n   Comment =\"_AXL:{}\"\n     \"{}\"\n  End\n",
+            quote(first),
+            quote(continuation)
+        ));
+    }
+    form.push_str(
+        "  Begin\n   Action =\"OpenForm\"\n   Argument =\"Positional\"\n  End\n End\nEnd\n",
+    );
+    form
+}
+
+fn embedded_handler(result: &InventoryRead) -> &EventHandler {
+    &result.inventory.forms[0].as_read().unwrap().events[0].handler
+}
+
+const AXL_HEAD: &str = r#"<UserInterfaceMacro xmlns="http://schemas.microsoft.com/office/accessservices/2009/11/application"><Statements>"#;
+const AXL_IF: &str = "<ConditionalBlock><If><Condition>[Quantity] &lt; 2</Condition><Statements>";
+const AXL_ACTION: &str =
+    r#"<Action Name="OpenForm"><Argument Name="FormName">Sample &amp; Spare</Argument></Action>"#;
+const AXL_END: &str = "</Statements></UserInterfaceMacro>";
+
+#[test]
+fn an_embedded_macro_keeps_a_single_if_and_named_arguments_from_split_axl() {
+    let first = format!("{AXL_HEAD}{AXL_IF}");
+    let second = format!("{AXL_ACTION}</Statements></If></ConditionalBlock>{AXL_END}");
+    let form = embedded_axl_form(&[(&first, ""), ("", &second)]);
+    let result = read(one_text_object("formExample.txt", "Form", &form));
+    let EventHandler::EmbeddedMacro { actions, steps } = embedded_handler(&result) else {
+        panic!("expected the embedded macro");
+    };
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    assert_eq!(actions.as_slice(), ["OpenForm"]);
+    assert_eq!(steps.len(), 1);
+    let step = &steps[0];
+    assert_eq!(step.action, "OpenForm");
+    assert_eq!(step.condition.as_deref(), Some("[Quantity] < 2"));
+    assert_eq!(step.arguments.len(), 1);
+    assert_eq!(step.arguments[0].name, "FormName");
+    assert_eq!(step.arguments[0].value, "Sample & Spare");
+}
+
+#[test]
+fn alternate_and_nested_branches_refuse_the_whole_macro_at_the_first_branch() {
+    let prefix = format!("{AXL_HEAD}{AXL_IF}{AXL_ACTION}");
+    let after_if = format!("{prefix}</Statements></If>");
+    let nested = format!("{prefix}<ConditionalBlock>");
+    for (before, branch, after) in [
+        (
+            after_if.as_str(),
+            "<Else>",
+            "<Statements/></Else></ConditionalBlock>",
+        ),
+        (
+            after_if.as_str(),
+            "<ElseIf>",
+            "<Condition>False</Condition><Statements/></ElseIf></ConditionalBlock>",
+        ),
+        (
+            nested.as_str(),
+            "<If>",
+            "<Condition>False</Condition><Statements/></If></ConditionalBlock></Statements></If></ConditionalBlock>",
+        ),
+    ] {
+        let rest = format!("{branch}{after}{AXL_END}");
+        let form = embedded_axl_form(&[(before, &rest)]);
+        let result = read(one_text_object("formExample.txt", "Form", &form));
+        let EventHandler::EmbeddedMacro { actions, steps } = embedded_handler(&result) else {
+            panic!("expected the embedded macro");
+        };
+        assert_eq!(actions.as_slice(), ["OpenForm"]);
+        assert!(steps.is_empty());
+        assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
+        let diagnostic = result.diagnostics.iter().next().unwrap();
+        assert_eq!(diagnostic.code, codes::UNHANDLED_TEXT);
+        assert!(diagnostic.message.contains("alternate or nested branch"));
+        let location = diagnostic.location.as_ref().unwrap();
+        let start = form.find(&format!("     \"{branch}")).unwrap() as u64 + 6;
+        assert_eq!(location.span, Span::new(start, start + 1));
+        assert_eq!((location.line, location.column), (6, 7));
+    }
+}
+
+#[test]
+fn malformed_axl_reports_a_gap_without_replacing_legacy_actions() {
+    let form = embedded_axl_form(&[(AXL_HEAD, "<Action")]);
+    let result = read(one_text_object("formExample.txt", "Form", &form));
+    let EventHandler::EmbeddedMacro { actions, steps } = embedded_handler(&result) else {
+        panic!("expected the embedded macro");
+    };
+    assert_eq!(actions.as_slice(), ["OpenForm"]);
+    assert!(steps.is_empty());
+    assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
+    let diagnostic = result.diagnostics.iter().next().unwrap();
+    assert_eq!(diagnostic.code, codes::UNHANDLED_TEXT);
+    assert!(diagnostic.message.contains("XML could not be read"));
 }
 
 #[test]

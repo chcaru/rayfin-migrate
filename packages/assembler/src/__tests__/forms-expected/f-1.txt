@@ -1,0 +1,424 @@
+34d237f19d5e2ee2fe3dd84d42b22b865c0cf617af86d07ad5e8aa7ca96469aa  .gitignore
+1ceef8a61685f6630581953f4e10e9da22dc347ba610605390882018428e3d4a  .prettierrc.json
+7c77a44a8acd9b41fdc209864a8016b3d430b5d0e09309818d5b7444336df744  LICENSE
+561d63dbc2b782682fabd5c0866d58640df6e7701ffceb4a80fea16a0be8c324  package.json
+92e58510764ad20c2ba7b6741304b16179f06b95c8738f941e37692713842047  packages/frontend/eslint.config.js
+d102705ce95ac698a1fb1536f35de0cf95e35b644016aec00d39c25e3934af3a  packages/frontend/index.html
+ddaf02a7fa266b97e216f3ddfb46f0e1c37b4e8fda6d964107a4ea400b5b29b9  packages/frontend/package.json
+73745302c425901db44e04b95eed9bcbd0c1e0711c642b12ba3b538e337e4728  packages/frontend/public/app-icon.svg
+74c77f08e0fdc833299f31b2d0929e6402abd962a5fcf608a03648b4c2c43fd8  packages/frontend/public/assets/forms/emblem.png
+779f310117e6832f086df5dbaed31f02f500dba2b244b8b3a881495eaddf5c51  packages/frontend/src/App.tsx
+aaeebb28b47653edc034c6e830fa6e4bd68439ed75bc37af63d97492b4cae3ff  packages/frontend/src/__tests__/setup.ts
+63437e627ece06a93ffc82984c81d862e3f36da4bd7865c8520020c339766d41  packages/frontend/src/forms/entities.ts
+60437984c13f584301457049a65f15a3b9dc5d37dd9f8b8096cf7a8e1f0150da  packages/frontend/src/forms/f-1.tsx
+e3877f56f870701b2a79145081e61962042ac2b9fcc2ed0d5d1e273c4d1f3ca7  packages/frontend/src/forms/f-2.tsx
+6798936847f431b58af6456d3c6624ee9164a42c71902dc94f2d989ad35359d7  packages/frontend/src/forms/f-3.tsx
+760bdc2d2195561a1d3e7308a14b0f463ceca75419764604001d6598cee2c3b1  packages/frontend/src/forms/f-4.tsx
+ec574f11795f1f099cc6aca8eb1bee3fa7c26127e6e4a0bd1aded57c88fe614f  packages/frontend/src/forms/f-5.tsx
+0f0af943fb580e9fb59b499ea6a8d20685823c4330a62546c11bfc30da259a62  packages/frontend/src/forms/form-fixtures.ts
+fc895867c72989aceebac6d4aba641451e751d701dd574a3ce8ea6e5c1c3ca3e  packages/frontend/src/forms/form-runtime.tsx
+2b12d489e19e227d7cc38fc1096cbda184daa2ef047e4db45e5e4bcb755bb9d1  packages/frontend/src/forms/form-values.ts
+cba35d3019b529c504de94925efbccdeb835eabfc0ec2491dedda2ec1a790657  packages/frontend/src/forms/lists.ts
+7ac8d25bbfd24a8bf0fc6ae71869aecf0ae17c1220507e2ae02e567e12f6e402  packages/frontend/src/forms/record-adapter.ts
+4ad2dc8218582e738d0faee4bd46c43b8c606dca86dab37df6e9d97192f1992e  packages/frontend/src/forms/slots.ts
+75463fa01ef2c92be7223c4247d44f38d1d9bc06c50b14ebbdd037f44c07cc02  packages/frontend/src/global.css
+5f0eb9d4cf28567d7ae14cca32cf08ad97993f330a95895f0f4902e53eec997e  packages/frontend/src/main.tsx
+3a8a7d8de7cbb7973cdc8566b8b34a03a0af61ae8dc69feea1fc0791715df7e7  packages/frontend/src/vite-env.d.ts
+bb25979afff6f99a95ea654319304616453fdc3ee47b93955966bb07a9229a3a  packages/frontend/tsconfig.json
+aedfc032b633649f3b85c298b4ac7dfe7f5ac37f16b69f9efe56ea68d258da70  packages/frontend/vitest.config.ts
+d183ff74e483390cb5917326c14fe97d60fe3b9c467aa9e7ecbb76b128d5214e  tsconfig.base.json
+d25eefb0b25ed162858b04bd80ef073766b60d24cb85e4c2781bdabdf2515b6e  migration/source-map.json
+
+import { accessFormat, type FieldValue, type RecordRow } from '@rayfin-migrate/kit';
+import {
+  FormButton,
+  FormComboBox,
+  FormImage,
+  FormLabel,
+  FormPage,
+  FormRectangle,
+  FormSection,
+  FormSubform,
+  FormTextBox,
+  type FormDef,
+} from '@rayfin-migrate/kit/forms';
+import type { ReactElement } from 'react';
+
+import { entities, regional } from './entities';
+import { useDisplayedForm, type FormProps } from './form-runtime';
+import { binary, cell, field, truth } from './form-values';
+import { lists } from './lists';
+
+export const definition = {
+  ...{ id: 'f-1', view: 'single', window: 'popUp', permissions: { edits: true, additions: true, deletions: true } },
+  source: { entity: entities['query:qParts'], order: [{ field: 'PartCode' }], updatable: true },
+} satisfies FormDef;
+const filters = [] as const;
+
+const format13 = accessFormat('$#,##0.00;($#,##0.00)', regional);
+const link16 = { master: ['PartID'], child: ['PartID'] } as const;
+const format18 = accessFormat('True/False', regional);
+
+export function F1(props: FormProps): ReactElement {
+  const values: Readonly<Record<string, (row: RecordRow | null) => FieldValue>> = {
+    ['Frame']: () => null,
+    ['Badge']: () => null,
+    ['Title']: () => 'Part card',
+    ['Browse']: () => null,
+    ['Review']: () => null,
+    ['Help']: () => null,
+    ['FindPart']: () => null,
+    ['CodeBox']: (row) => field(row, 'PartCode'),
+    ['CodeBoxLabel']: () => 'Code',
+    ['NameBox']: (row) => field(row, 'PartName'),
+    ['NameBoxLabel']: () => 'Name',
+    ['NumberBox']: (row) => field(row, 'PartNumber'),
+    ['NumberBoxLabel']: () => 'Number',
+    ['PriceBox']: (row) => field(row, 'PartPrice'),
+    ['PriceBoxLabel']: () => 'Price',
+    ['LotHeading']: (row) =>
+      binary(
+        'concat',
+        cell({ kind: 'text', value: 'Lots for ' }),
+        field(row, 'PartName') ?? cell({ kind: 'text', value: 'this part' }),
+        regional,
+      ),
+    ['PartLots']: () => null,
+    ['PartKey']: (row) => field(row, 'PartID'),
+    ['RetiredFlag']: (row) => field(row, 'Retired'),
+    ['Audit']: (row) =>
+      binary(
+        'concat',
+        truth(field(row, 'Retired'))
+          ? cell({ kind: 'text', value: 'Retired ' })
+          : cell({ kind: 'text', value: 'Active ' }),
+        field(row, 'PartCode') ?? cell({ kind: 'text', value: '' }),
+        regional,
+      ),
+  };
+  const form = useDisplayedForm(definition, props, values, filters);
+
+  return (
+    <div data-rfm-form-scope="" data-rfm-form-loading={form.filterStatus === 'waiting'}>
+      <FormPage
+        store={form.store}
+        {...(props.insideWidth === undefined ? {} : { insideWidth: props.insideWidth })}
+        {...(props.insideHeight === undefined ? {} : { insideHeight: props.insideHeight })}
+        width={8884}
+        navigationButtons
+        recordSelectors
+        caption="Part card"
+        headerHeight={1120}
+        detailHeight={4000}
+        footerHeight={400}
+        header={
+          <FormSection kind="header" height={1120} visible background="#b8d4f0">
+            <FormRectangle
+              id="f-1-frame"
+              visible
+              enabled
+              tabIndex={0}
+              tabStop
+              rect={[155, 70, 6570, 1000]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ backgroundColor: 'transparent' }}
+            />
+            <FormImage
+              id="f-1-badge"
+              visible
+              enabled
+              tabIndex={4}
+              tabStop
+              rect={[240, 130, 360, 360]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ backgroundColor: 'transparent' }}
+              src={import.meta.env.BASE_URL + 'assets/forms/emblem.png'}
+              sizeMode="zoom"
+              alignment="center"
+            />
+            <FormLabel
+              id="f-1-title"
+              visible
+              enabled
+              tabIndex={2}
+              tabStop
+              rect={[760, 130, 1900, 360]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Part card"
+            />
+            <FormButton
+              id="f-1-browse"
+              visible
+              enabled
+              tabIndex={3}
+              tabStop
+              rect={[2900, 140, 1050, 320]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#404040',
+                backgroundColor: '#46b1e1',
+              }}
+              caption="Browse"
+            />
+            <FormButton
+              id="f-1-review"
+              visible
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[4050, 140, 1050, 320]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#404040',
+                backgroundColor: '#46b1e1',
+              }}
+              caption="Review"
+            />
+            <FormButton
+              id="f-1-help"
+              visible
+              enabled
+              tabIndex={2}
+              tabStop
+              rect={[5200, 140, 1050, 320]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#404040',
+                backgroundColor: '#46b1e1',
+              }}
+              caption="Help"
+              picture={import.meta.env.BASE_URL + 'assets/forms/emblem.png'}
+            />
+            <FormComboBox
+              id="f-1-find-part"
+              visible
+              enabled
+              tabIndex={3}
+              tabStop
+              rect={[1550, 600, 2870, 350]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#071420' }}
+              list={lists['f-1.FindPart']}
+              readers={form.readers}
+            />
+          </FormSection>
+        }
+        detail={
+          <FormSection kind="detail" height={4000} visible alternateBackground="#f2f2f2">
+            <FormTextBox
+              id="f-1-code-box"
+              visible
+              enabled
+              tabIndex={7}
+              tabStop
+              rect={[1560, 150, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartCode"
+              datePicker
+            />
+            <FormLabel
+              id="f-1-code-box-label"
+              visible
+              enabled
+              tabIndex={8}
+              tabStop
+              rect={[260, 150, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Code"
+              for="f-1-code-box"
+            />
+            <FormTextBox
+              id="f-1-name-box"
+              visible
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[1560, 555, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartName"
+              datePicker
+            />
+            <FormLabel
+              id="f-1-name-box-label"
+              visible
+              enabled
+              tabIndex={10}
+              tabStop
+              rect={[260, 555, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Name"
+              for="f-1-name-box"
+            />
+            <FormTextBox
+              id="f-1-number-box"
+              visible
+              enabled
+              tabIndex={2}
+              tabStop
+              rect={[1560, 975, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartNumber"
+              datePicker
+            />
+            <FormLabel
+              id="f-1-number-box-label"
+              visible
+              enabled
+              tabIndex={12}
+              tabStop
+              rect={[260, 975, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Number"
+              for="f-1-number-box"
+            />
+            <FormTextBox
+              id="f-1-price-box"
+              visible
+              enabled
+              tabIndex={3}
+              tabStop
+              rect={[1560, 1390, 3100, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartPrice"
+              datePicker
+              format={format13}
+            />
+            <FormLabel
+              id="f-1-price-box-label"
+              visible
+              enabled
+              tabIndex={14}
+              tabStop
+              rect={[260, 1390, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Price"
+              for="f-1-price-box"
+            />
+            <FormTextBox
+              id="f-1-lot-heading"
+              visible
+              enabled
+              locked
+              tabStop={false}
+              rect={[170, 1800, 5250, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              value={(row) => values['LotHeading']?.(row) ?? null}
+              datePicker
+            />
+            <FormSubform
+              id="f-1-part-lots"
+              visible
+              enabled
+              tabIndex={5}
+              tabStop
+              rect={[170, 2190, 6530, 1610]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              link={link16}
+              form={(open) => form.subform('f-2', 'PartLots', open, 6530, 1610)}
+            />
+          </FormSection>
+        }
+        footer={
+          <FormSection kind="footer" height={400} visible>
+            <FormTextBox
+              id="f-1-part-key"
+              visible={false}
+              enabled
+              tabIndex={17}
+              tabStop
+              rect={[170, 25, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartID"
+              datePicker
+            />
+            <FormTextBox
+              id="f-1-retired-flag"
+              visible={false}
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[1200, 25, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="Retired"
+              datePicker
+              format={format18}
+            />
+            <FormTextBox
+              id="f-1-audit"
+              visible
+              enabled
+              locked
+              tabIndex={2}
+              tabStop
+              rect={[170, 25, 5800, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              value={(row) => values['Audit']?.(row) ?? null}
+              datePicker
+            />
+          </FormSection>
+        }
+      />
+      {form.message && <output role="status">{form.message}</output>}
+      {form.filterMessage && (
+        <output
+          role={form.filterStatus === 'error' ? 'alert' : 'status'}
+          data-rfm-form-error={form.filterStatus === 'error' ? '' : undefined}
+        >
+          {form.filterMessage}
+        </output>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,412 @@
+---
+source: crates/ir/tests/form_gates.rs
+expression: "json_schema::<FormGateReports>()"
+---
+{
+  "$defs": {
+    "FormCheck": {
+      "description": "One comparison with its independent reference.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/FormCheckAt",
+          "description": "Item checked."
+        },
+        "expected": {
+          "description": "Independent observation."
+        },
+        "notJudged": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormNotJudged"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Named reason, only for a not-evaluable outcome."
+        },
+        "observed": {
+          "description": "Observation from the app or its binding input."
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Whether the checked property agrees with the reference."
+        },
+        "property": {
+          "description": "Property checked.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "property",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "FormCheckAt": {
+      "description": "Where the check or finding occurred.",
+      "properties": {
+        "item": {
+          "description": "The control, if the check is not on the page itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "page": {
+          "description": "The page or embedded form under test.",
+          "type": "string"
+        },
+        "record": {
+          "description": "The recorded position, if the control is drawn once per record.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scenario": {
+          "description": "The observed scenario's identifier.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "scenario"
+      ],
+      "type": "object"
+    },
+    "FormCounts": {
+      "description": "Outcomes counted separately from the reasons a check was not judged.",
+      "properties": {
+        "fail": {
+          "description": "Checks made and failed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notJudged": {
+          "description": "Checks not made for one of the recorded reasons.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pass": {
+          "description": "Checks made and passed.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reasons": {
+          "additionalProperties": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "Counts for each named reason.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "pass",
+        "fail",
+        "notJudged",
+        "reasons"
+      ],
+      "type": "object"
+    },
+    "FormFinding": {
+      "description": "A difference that does not change the gate outcome.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/FormCheckAt",
+          "description": "Item where the difference was found."
+        },
+        "reason": {
+          "$ref": "#/$defs/FormFindingKind",
+          "description": "Reason the difference is reported separately."
+        }
+      },
+      "required": [
+        "at",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "FormFindingKind": {
+      "description": "Machine-readable differences reported apart from pass and fail.",
+      "oneOf": [
+        {
+          "const": "rowOrder",
+          "description": "Exactly the same rows are present, but in a different order.",
+          "type": "string"
+        },
+        {
+          "const": "updatabilityLoss",
+          "description": "The source reported the record set writable but the app has no supported write route.",
+          "type": "string"
+        },
+        {
+          "const": "richTextFormatting",
+          "description": "The app shows the text without the bound control's rich-text formatting.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormG2Report": {
+      "description": "G2: shown text against the reference, including repeated details.",
+      "properties": {
+        "checks": {
+          "description": "Individual comparisons.",
+          "items": {
+            "$ref": "#/$defs/FormCheck"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/FormCounts",
+          "description": "All outcomes counted."
+        }
+      },
+      "required": [
+        "counts",
+        "checks"
+      ],
+      "type": "object"
+    },
+    "FormG4aReport": {
+      "description": "G4a: view, permissions, bindings and rows.",
+      "properties": {
+        "checks": {
+          "description": "Individual comparisons.",
+          "items": {
+            "$ref": "#/$defs/FormCheck"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/FormCounts",
+          "description": "All outcomes counted."
+        },
+        "findings": {
+          "description": "Differences that do not change the gate outcome.",
+          "items": {
+            "$ref": "#/$defs/FormFinding"
+          },
+          "type": "array"
+        },
+        "reads": {
+          "description": "Number of page reads for each driven scenario.",
+          "items": {
+            "$ref": "#/$defs/FormReadCost"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "counts",
+        "checks",
+        "findings",
+        "reads"
+      ],
+      "type": "object"
+    },
+    "FormG4bReport": {
+      "description": "G4b: measured form rectangles and datasheet dimensions.",
+      "properties": {
+        "checks": {
+          "description": "Individual comparisons.",
+          "items": {
+            "$ref": "#/$defs/FormCheck"
+          },
+          "type": "array"
+        },
+        "conditions": {
+          "description": "Window sizes supplied to the app, not counted as comparisons.",
+          "items": {
+            "$ref": "#/$defs/FormWindowCondition"
+          },
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/FormCounts",
+          "description": "All outcomes counted."
+        },
+        "maxEdgeErrorPx": {
+          "description": "The largest measured absolute difference of one edge, when any edge was measured.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tolerancePx": {
+          "description": "Approved tolerance in CSS pixels, for each edge.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tolerancePx",
+        "counts",
+        "checks"
+      ],
+      "type": "object"
+    },
+    "FormNotJudged": {
+      "description": "Why a form, item or property was not judged.",
+      "oneOf": [
+        {
+          "const": "engineEntityUnavailable",
+          "description": "The engine could not read the entity or a dependency of this item.",
+          "type": "string"
+        },
+        {
+          "const": "sourceReaderLimit",
+          "description": "The source reader could not establish the observation.",
+          "type": "string"
+        },
+        {
+          "const": "valueSlot",
+          "description": "The reference records that the value is set by a finishing slot.",
+          "type": "string"
+        },
+        {
+          "const": "inputValueSlot",
+          "description": "Only the data app input identifies a finishing slot for the value.",
+          "type": "string"
+        },
+        {
+          "const": "datasheetDefault",
+          "description": "The source uses a default datasheet size rather than a written size.",
+          "type": "string"
+        },
+        {
+          "const": "noRenderedRows",
+          "description": "The datasheet has no records on which to measure a written height.",
+          "type": "string"
+        },
+        {
+          "const": "hiddenControl",
+          "description": "The reference records a hidden control with no rendered app element to inspect.",
+          "type": "string"
+        },
+        {
+          "const": "orderTermNotRecorded",
+          "description": "A stated sort term is missing from the recorded row values.",
+          "type": "string"
+        },
+        {
+          "const": "recordIdentityUnavailable",
+          "description": "A repeated record's native identity was not available.",
+          "type": "string"
+        },
+        {
+          "const": "recordIdentityAmbiguous",
+          "description": "More than one occurrence of an identity prevents a single match.",
+          "type": "string"
+        },
+        {
+          "const": "recordIdentityUnpaired",
+          "description": "An observed identity has no matching record in the rendered app.\nReported only as a failure, never as a not-judged reason.",
+          "type": "string"
+        }
+      ]
+    },
+    "FormReadCost": {
+      "description": "One read scenario's page requests.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/FormCheckAt",
+          "description": "Page and scenario driven."
+        },
+        "pages": {
+          "description": "Pages the form requested from its reader, excluding count and aggregate calls.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "pages"
+      ],
+      "type": "object"
+    },
+    "FormWindowCondition": {
+      "description": "A window size supplied while opening a form for a scenario.",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/FormCheckAt",
+          "description": "The page and scenario being checked."
+        },
+        "form": {
+          "description": "The app form ID to which the size was supplied.",
+          "type": "string"
+        },
+        "heightTwips": {
+          "description": "Height supplied to the driver, in twips.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "widthTwips": {
+          "description": "Width supplied to the driver, in twips.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "form",
+        "widthTwips",
+        "heightTwips"
+      ],
+      "type": "object"
+    },
+    "GateOutcome": {
+      "description": "The result of a gate for one item.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The item was checked and meets the gate.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The item was checked and does not meet the gate.",
+          "type": "string"
+        },
+        {
+          "const": "notEvaluable",
+          "description": "The item could not be checked: the reference is missing or unusable, or there is nothing\nto compare against. Never a pass.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Read gate reports for a form app.",
+  "properties": {
+    "g2": {
+      "$ref": "#/$defs/FormG2Report",
+      "description": "Text."
+    },
+    "g4a": {
+      "$ref": "#/$defs/FormG4aReport",
+      "description": "Bindings."
+    },
+    "g4b": {
+      "$ref": "#/$defs/FormG4bReport",
+      "description": "Geometry."
+    }
+  },
+  "required": [
+    "g2",
+    "g4a",
+    "g4b"
+  ],
+  "title": "FormGateReports",
+  "type": "object"
+}

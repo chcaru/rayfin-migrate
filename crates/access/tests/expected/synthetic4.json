@@ -192,6 +192,40 @@
         "name": "ParcelsPerCrate",
         "heldAs": "designTree",
         "sqlSource": "engine",
+        "design": {
+          "option": 0,
+          "inputs": [
+            "Crate",
+            "Parcel"
+          ],
+          "columns": [
+            {
+              "expression": "Crate.Label"
+            },
+            {
+              "expression": "Count(Parcel.ParcelId)",
+              "alias": "Parcels"
+            }
+          ],
+          "joins": [
+            {
+              "left": "Crate",
+              "right": "Parcel",
+              "expression": "Crate.CrateId = Parcel.CrateId",
+              "flag": 2
+            }
+          ],
+          "filter": "(((Crate.Sealed)=True))",
+          "groupBy": [
+            "Crate.Label"
+          ],
+          "order": [
+            {
+              "expression": "Crate.Label",
+              "descending": false
+            }
+          ]
+        },
         "declaresParameters": false,
         "hasConnectionString": false,
         "externalSource": "undecided"

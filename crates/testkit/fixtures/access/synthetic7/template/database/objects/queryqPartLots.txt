@@ -1,0 +1,152 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Lots"
+    Name ="LotLines"
+    Name ="Parts"
+End
+Begin OutputColumns
+    Expression ="LotLines.LineID"
+    Expression ="LotLines.LotID"
+    Expression ="LotLines.PartID"
+    Expression ="Lots.Received"
+    Expression ="LotLines.Units"
+    Alias ="LineTotal"
+    Expression ="LotLines.LinePrice*LotLines.Units"
+End
+Begin Joins
+    LeftTable ="Lots"
+    RightTable ="LotLines"
+    Expression ="Lots.LotID = LotLines.LotID"
+    Flag =1
+    LeftTable ="LotLines"
+    RightTable ="Parts"
+    Expression ="LotLines.PartID = Parts.PartID"
+    Flag =1
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0x6e37657fd2dc74488410320ef180fc41
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e550000000024a8209d0fdf034aab27d3bd637b5bbf0000000028bfe3cf ,
+    0xfaa4e64000000000000000004c006f0074007300000000000000c2c9d7d71028 ,
+    0x0c4a990e2407f37241770000000028bfe3cffaa4e64000000000000000004c00 ,
+    0x6f0074004c0069006e0065007300000000000000d6cc09588cc6884291954e22 ,
+    0x5ce1916b00000000b872e2cbfaa4e64000000000000000005000610072007400 ,
+    0x7300000000000000917b366d09c49b49b2fb5175e99988cb0700000000000000 ,
+    0x0000000000000000000000004c0069006e00650054006f00740061006c000000 ,
+    0x00000000a549453e2421924b9ea9df8c1677e1ae07000000c2c9d7d710280c4a ,
+    0x990e2407f37241774c0069006e00650049004400000000000000cc74eef6e3eb ,
+    0x80478f0c24f136fe507b07000000c2c9d7d710280c4a990e2407f37241774c00 ,
+    0x6f0074004900440000000000000078e2b94b522c9246bba575f56ec319b10700 ,
+    0x0000c2c9d7d710280c4a990e2407f37241775000610072007400490044000000 ,
+    0x0000000036e9c616fa7bc74ca642c3485edce9810700000024a8209d0fdf034a ,
+    0xab27d3bd637b5bbf520065006300650069007600650064000000000000008cbb ,
+    0xea9ff56bce42ad1cdee00bf4bf4607000000c2c9d7d710280c4a990e2407f372 ,
+    0x417755006e00690074007300000000000000120e8fec180a6641b6670b42490e ,
+    0xa92e07000000c2c9d7d710280c4a990e2407f37241774c0069006e0065005000 ,
+    0x7200690063006500000000000000ddcaeb51bc41694c9f0e32453056190d0700 ,
+    0x000024a8209d0fdf034aab27d3bd637b5bbf4c006f0074004900440000000000 ,
+    0x000099ccfe03a423f94b9d18857aff55907007000000d6cc09588cc688429195 ,
+    0x4e225ce1916b5000610072007400490044000000000000000000000000000000 ,
+    0x00000000000000000c000000050000000000000000000000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="LineID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xd55f68ed4b07444d9df70b4620db8ece
+        End
+    End
+    Begin
+        dbText "Name" ="LotID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x35b9ca5e8067a246a268034832a37e72
+        End
+    End
+    Begin
+        dbText "Name" ="PartID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xc18127bdf0aafc40abc174a94c6ef00c
+        End
+    End
+    Begin
+        dbText "Name" ="Received"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x585a171274f9e041b4ce4feb0f263249
+        End
+    End
+    Begin
+        dbText "Name" ="Units"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x0e65f0fd5fa71948aaab42587c86c431
+        End
+    End
+    Begin
+        dbText "Name" ="LineTotal"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x917b366d09c49b49b2fb5175e99988cb
+        End
+    End
+    Begin
+        dbText "Name" ="LotLines.LineID"
+        dbLong "AggregateType" ="-1"
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Lots"
+        Name =""
+    End
+    Begin
+        Left =300
+        Top =15
+        Right =480
+        Bottom =195
+        Top =0
+        Name ="LotLines"
+        Name =""
+    End
+    Begin
+        Left =540
+        Top =15
+        Right =720
+        Bottom =195
+        Top =0
+        Name ="Parts"
+        Name =""
+    End
+End

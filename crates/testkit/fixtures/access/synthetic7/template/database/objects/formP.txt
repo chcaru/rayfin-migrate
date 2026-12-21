@@ -1,0 +1,878 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =1059492146
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =46
+    Right =19992
+    Bottom =8796
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x7dac42cffaa4e640
+    End
+    GUID = Begin
+        0x0b9e63b8f8f8cc42bc629cce0e5228c1
+    End
+    NameMap = Begin
+        0x0acc0e5500000000d6cc09588cc6884291954e225ce1916b00000000b872e2cb ,
+        0xfaa4e64000000000000000005000610072007400730000000000000000000000 ,
+        0x0000000000000000000000000c00000005000000000000000000000000000000 ,
+        0x0000
+    End
+    RecordSource ="Parts"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CommandButton
+            TextFontFamily =0
+            FontSize =11
+            FontWeight =400
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =1
+            Gradient =12
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+        End
+        Begin FormHeader
+            Height =2894
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0xeddde9ba3097474a8f193b8e27ff1886
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+            Begin
+                Begin Label
+                    OverlapFlags =93
+                    Width =0
+                    Height =0
+                    Name ="S1_0"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x2d16353df5560543b63fae7b43e351d8
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1
+                    Top =1
+                    Width =1
+                    Height =1
+                    Name ="S1_1"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x937bdd7bd1b7404b94ca239140e00197
+                    End
+                    LayoutCachedLeft =1
+                    LayoutCachedTop =1
+                    LayoutCachedWidth =2
+                    LayoutCachedHeight =2
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =7
+                    Top =7
+                    Width =7
+                    Height =7
+                    Name ="S1_7"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x67a9a187b555ad49bfdd897909b88a21
+                    End
+                    LayoutCachedLeft =7
+                    LayoutCachedTop =7
+                    LayoutCachedWidth =14
+                    LayoutCachedHeight =14
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =8
+                    Top =8
+                    Width =8
+                    Height =8
+                    Name ="S1_8"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xf42f7bffacabbb4aa5bdbbf0d94ff836
+                    End
+                    LayoutCachedLeft =8
+                    LayoutCachedTop =8
+                    LayoutCachedWidth =16
+                    LayoutCachedHeight =16
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =14
+                    Top =14
+                    Width =14
+                    Height =14
+                    Name ="S1_14"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x660fec9eafbe6a49888414be061f8ba8
+                    End
+                    LayoutCachedLeft =14
+                    LayoutCachedTop =14
+                    LayoutCachedWidth =28
+                    LayoutCachedHeight =28
+                End
+                Begin Label
+                    OverlapFlags =223
+                    Left =16
+                    Top =16
+                    Width =16
+                    Height =16
+                    Name ="S1_16"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x538f17cf0f306c4ba29be8937d476fd3
+                    End
+                    LayoutCachedLeft =16
+                    LayoutCachedTop =16
+                    LayoutCachedWidth =32
+                    LayoutCachedHeight =32
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =22
+                    Top =22
+                    Width =22
+                    Height =22
+                    Name ="S1_22"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xda5d4056c91e124d949ca3ece93933e2
+                    End
+                    LayoutCachedLeft =22
+                    LayoutCachedTop =22
+                    LayoutCachedWidth =44
+                    LayoutCachedHeight =44
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =1441
+                    Top =1441
+                    Width =1441
+                    Height =1441
+                    Name ="S1_1441"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x14220b505fca054281372a71f86a2e25
+                    End
+                    LayoutCachedLeft =1441
+                    LayoutCachedTop =1441
+                    LayoutCachedWidth =2882
+                    LayoutCachedHeight =2882
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =1447
+                    Top =1447
+                    Width =1447
+                    Height =1447
+                    Name ="S1_1447"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xaa5149ec903ead40a12028624a27f310
+                    End
+                    LayoutCachedLeft =1447
+                    LayoutCachedTop =1447
+                    LayoutCachedWidth =2894
+                    LayoutCachedHeight =2894
+                End
+            End
+        End
+        Begin PageHeader
+            DisplayWhen =1
+            Height =2894
+            Name ="PageHeaderSection"
+            GUID = Begin
+                0x32ee39df261b9443bc666c9824b19735
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =93
+                    Width =0
+                    Height =0
+                    Name ="S3_0"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xc6708ea480f80141a3d98e7666034391
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1
+                    Top =1
+                    Width =1
+                    Height =1
+                    Name ="S3_1"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xe315adcdb28c404eae2b267bdf4c45d3
+                    End
+                    LayoutCachedLeft =1
+                    LayoutCachedTop =1
+                    LayoutCachedWidth =2
+                    LayoutCachedHeight =2
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =7
+                    Top =7
+                    Width =7
+                    Height =7
+                    Name ="S3_7"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xd89139107e21b54ba2925cc9bade5041
+                    End
+                    LayoutCachedLeft =7
+                    LayoutCachedTop =7
+                    LayoutCachedWidth =14
+                    LayoutCachedHeight =14
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =8
+                    Top =8
+                    Width =8
+                    Height =8
+                    Name ="S3_8"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x4de59b7f9dd114419d0e2ee2820db457
+                    End
+                    LayoutCachedLeft =8
+                    LayoutCachedTop =8
+                    LayoutCachedWidth =16
+                    LayoutCachedHeight =16
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =14
+                    Top =14
+                    Width =14
+                    Height =14
+                    Name ="S3_14"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xbf848fac8ac4b343b79f8d5b2fd8e07e
+                    End
+                    LayoutCachedLeft =14
+                    LayoutCachedTop =14
+                    LayoutCachedWidth =28
+                    LayoutCachedHeight =28
+                End
+                Begin Label
+                    OverlapFlags =223
+                    Left =16
+                    Top =16
+                    Width =16
+                    Height =16
+                    Name ="S3_16"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x0b2d72499c41c5468b0cddb7cb7dcb74
+                    End
+                    LayoutCachedLeft =16
+                    LayoutCachedTop =16
+                    LayoutCachedWidth =32
+                    LayoutCachedHeight =32
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =22
+                    Top =22
+                    Width =22
+                    Height =22
+                    Name ="S3_22"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xafa300fc068c164d905b8411e3a8e682
+                    End
+                    LayoutCachedLeft =22
+                    LayoutCachedTop =22
+                    LayoutCachedWidth =44
+                    LayoutCachedHeight =44
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =1441
+                    Top =1441
+                    Width =1441
+                    Height =1441
+                    Name ="S3_1441"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x40496ec17c97fc44933911435ef87999
+                    End
+                    LayoutCachedLeft =1441
+                    LayoutCachedTop =1441
+                    LayoutCachedWidth =2882
+                    LayoutCachedHeight =2882
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =1447
+                    Top =1447
+                    Width =1447
+                    Height =1447
+                    Name ="S3_1447"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x95cf54ebb7989c42bd624bd23bbaff7f
+                    End
+                    LayoutCachedLeft =1447
+                    LayoutCachedTop =1447
+                    LayoutCachedWidth =2894
+                    LayoutCachedHeight =2894
+                End
+            End
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0xba1808468958a34eaea1e8465046b637
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =93
+                    Width =0
+                    Height =0
+                    Name ="S0_0"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x0ca2fadbdd26e44aa7f9d570e9fe5492
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1
+                    Top =1
+                    Width =1
+                    Height =1
+                    Name ="S0_1"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x6fe0f318a1467a4d992e245bd0c8d7a7
+                    End
+                    LayoutCachedLeft =1
+                    LayoutCachedTop =1
+                    LayoutCachedWidth =2
+                    LayoutCachedHeight =2
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =7
+                    Top =7
+                    Width =7
+                    Height =7
+                    Name ="S0_7"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x62d614ae95fa024994933e5f64ef055f
+                    End
+                    LayoutCachedLeft =7
+                    LayoutCachedTop =7
+                    LayoutCachedWidth =14
+                    LayoutCachedHeight =14
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =8
+                    Top =8
+                    Width =8
+                    Height =8
+                    Name ="S0_8"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xf1b812e62f933b49be676ad43d4d4447
+                    End
+                    LayoutCachedLeft =8
+                    LayoutCachedTop =8
+                    LayoutCachedWidth =16
+                    LayoutCachedHeight =16
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =14
+                    Top =14
+                    Width =14
+                    Height =14
+                    Name ="S0_14"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xb387c026d98d0244b161fd6039c5bd37
+                    End
+                    LayoutCachedLeft =14
+                    LayoutCachedTop =14
+                    LayoutCachedWidth =28
+                    LayoutCachedHeight =28
+                End
+                Begin Label
+                    OverlapFlags =223
+                    Left =16
+                    Top =16
+                    Width =16
+                    Height =16
+                    Name ="S0_16"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xe702210c77e80e4c8f5e9fcd63155e50
+                    End
+                    LayoutCachedLeft =16
+                    LayoutCachedTop =16
+                    LayoutCachedWidth =32
+                    LayoutCachedHeight =32
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =22
+                    Top =22
+                    Width =22
+                    Height =22
+                    Name ="S0_22"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x9568238558a709478ba2cd3ec4d96b59
+                    End
+                    LayoutCachedLeft =22
+                    LayoutCachedTop =22
+                    LayoutCachedWidth =44
+                    LayoutCachedHeight =44
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =1441
+                    Top =1441
+                    Width =1441
+                    Height =1441
+                    Name ="S0_1441"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x292210ed4a3ce0438255b5e9e9a5ed8d
+                    End
+                    LayoutCachedLeft =1441
+                    LayoutCachedTop =1441
+                    LayoutCachedWidth =2882
+                    LayoutCachedHeight =2882
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =1447
+                    Top =1447
+                    Width =1447
+                    Height =1447
+                    Name ="S0_1447"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x200a52bc52507f459282624fe484fb40
+                    End
+                    LayoutCachedLeft =1447
+                    LayoutCachedTop =1447
+                    LayoutCachedWidth =2894
+                    LayoutCachedHeight =2894
+                End
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =1800
+                    Width =1200
+                    Name ="DefaultButton"
+                    GUID = Begin
+                        0xfe1e1955f10c2b4a8dc77f9b04a3ff43
+                    End
+
+                    LayoutCachedLeft =1800
+                    LayoutCachedWidth =3000
+                    LayoutCachedHeight =360
+                    WebImagePaddingLeft =3
+                    WebImagePaddingTop =3
+                    WebImagePaddingRight =2
+                    WebImagePaddingBottom =2
+                End
+            End
+        End
+        Begin PageFooter
+            DisplayWhen =1
+            Height =2894
+            Name ="PageFooterSection"
+            GUID = Begin
+                0x932946503fe09b4da8bdb560b579db5d
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =93
+                    Width =0
+                    Height =0
+                    Name ="S4_0"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x103605cc0402da459d27e0a65a6447b3
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1
+                    Top =1
+                    Width =1
+                    Height =1
+                    Name ="S4_1"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x971c2c5fc83a864ebba78c8acf4b18e4
+                    End
+                    LayoutCachedLeft =1
+                    LayoutCachedTop =1
+                    LayoutCachedWidth =2
+                    LayoutCachedHeight =2
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =7
+                    Top =7
+                    Width =7
+                    Height =7
+                    Name ="S4_7"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x7ed83bbd22a4da4e9d8a48bcef0256c4
+                    End
+                    LayoutCachedLeft =7
+                    LayoutCachedTop =7
+                    LayoutCachedWidth =14
+                    LayoutCachedHeight =14
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =8
+                    Top =8
+                    Width =8
+                    Height =8
+                    Name ="S4_8"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x66db0e06cf86a245b09933115dd1e9d0
+                    End
+                    LayoutCachedLeft =8
+                    LayoutCachedTop =8
+                    LayoutCachedWidth =16
+                    LayoutCachedHeight =16
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =14
+                    Top =14
+                    Width =14
+                    Height =14
+                    Name ="S4_14"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x08cb1f21358b624fb14c414dd99cb8d9
+                    End
+                    LayoutCachedLeft =14
+                    LayoutCachedTop =14
+                    LayoutCachedWidth =28
+                    LayoutCachedHeight =28
+                End
+                Begin Label
+                    OverlapFlags =223
+                    Left =16
+                    Top =16
+                    Width =16
+                    Height =16
+                    Name ="S4_16"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x8d4d17f27f39ac4e86ca717c8113fdbd
+                    End
+                    LayoutCachedLeft =16
+                    LayoutCachedTop =16
+                    LayoutCachedWidth =32
+                    LayoutCachedHeight =32
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =22
+                    Top =22
+                    Width =22
+                    Height =22
+                    Name ="S4_22"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x5e896755f5241742bc94440ffbb13454
+                    End
+                    LayoutCachedLeft =22
+                    LayoutCachedTop =22
+                    LayoutCachedWidth =44
+                    LayoutCachedHeight =44
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =1441
+                    Top =1441
+                    Width =1441
+                    Height =1441
+                    Name ="S4_1441"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xb9144b024e81c744b10c64a9961f7bb2
+                    End
+                    LayoutCachedLeft =1441
+                    LayoutCachedTop =1441
+                    LayoutCachedWidth =2882
+                    LayoutCachedHeight =2882
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =1447
+                    Top =1447
+                    Width =1447
+                    Height =1447
+                    Name ="S4_1447"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x16026f4f387e54458fa2501aaf918e54
+                    End
+                    LayoutCachedLeft =1447
+                    LayoutCachedTop =1447
+                    LayoutCachedWidth =2894
+                    LayoutCachedHeight =2894
+                End
+            End
+        End
+        Begin FormFooter
+            Height =2894
+            Name ="FormFooter"
+            GUID = Begin
+                0x2ae796320e709d4e837d601f81e986cb
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =93
+                    Width =0
+                    Height =0
+                    Name ="S2_0"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x3fc325dcea967d4b99073782887a260c
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1
+                    Top =1
+                    Width =1
+                    Height =1
+                    Name ="S2_1"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x4c58987029b7b3418ab0db149930a0f7
+                    End
+                    LayoutCachedLeft =1
+                    LayoutCachedTop =1
+                    LayoutCachedWidth =2
+                    LayoutCachedHeight =2
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =7
+                    Top =7
+                    Width =7
+                    Height =7
+                    Name ="S2_7"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x62bada91e85e5c41abcdaefe029a4fdf
+                    End
+                    LayoutCachedLeft =7
+                    LayoutCachedTop =7
+                    LayoutCachedWidth =14
+                    LayoutCachedHeight =14
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =8
+                    Top =8
+                    Width =8
+                    Height =8
+                    Name ="S2_8"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x21d419f30cfcc849b85a765207e9f944
+                    End
+                    LayoutCachedLeft =8
+                    LayoutCachedTop =8
+                    LayoutCachedWidth =16
+                    LayoutCachedHeight =16
+                End
+                Begin Label
+                    OverlapFlags =95
+                    Left =14
+                    Top =14
+                    Width =14
+                    Height =14
+                    Name ="S2_14"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x145aa664a7cdb045a69d337e0ceac7b7
+                    End
+                    LayoutCachedLeft =14
+                    LayoutCachedTop =14
+                    LayoutCachedWidth =28
+                    LayoutCachedHeight =28
+                End
+                Begin Label
+                    OverlapFlags =223
+                    Left =16
+                    Top =16
+                    Width =16
+                    Height =16
+                    Name ="S2_16"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xcfbf4bd7df679f49a41fcf56caa8933f
+                    End
+                    LayoutCachedLeft =16
+                    LayoutCachedTop =16
+                    LayoutCachedWidth =32
+                    LayoutCachedHeight =32
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =22
+                    Top =22
+                    Width =22
+                    Height =22
+                    Name ="S2_22"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x070a604c343a244da8bc5f09e7a97783
+                    End
+                    LayoutCachedLeft =22
+                    LayoutCachedTop =22
+                    LayoutCachedWidth =44
+                    LayoutCachedHeight =44
+                End
+                Begin Label
+                    OverlapFlags =93
+                    Left =1441
+                    Top =1441
+                    Width =1441
+                    Height =1441
+                    Name ="S2_1441"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0x4fad17b9134b174c808dbfb6da0ec28b
+                    End
+                    LayoutCachedLeft =1441
+                    LayoutCachedTop =1441
+                    LayoutCachedWidth =2882
+                    LayoutCachedHeight =2882
+                End
+                Begin Label
+                    OverlapFlags =215
+                    Left =1447
+                    Top =1447
+                    Width =1447
+                    Height =1447
+                    Name ="S2_1447"
+                    Caption ="Gauge"
+                    GUID = Begin
+                        0xd163ef2de8c8b14f971bda6661e80e5d
+                    End
+                    LayoutCachedLeft =1447
+                    LayoutCachedTop =1447
+                    LayoutCachedWidth =2894
+                    LayoutCachedHeight =2894
+                End
+            End
+        End
+    End
+End

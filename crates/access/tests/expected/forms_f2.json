@@ -1,0 +1,7908 @@
+{
+  "version": 2,
+  "database": "database:synthetic7",
+  "app": {
+    "title": "synthetic7",
+    "package": "synthetic-7",
+    "connector": "synthetic7",
+    "envPrefix": "SYNTHETIC_7"
+  },
+  "regional": {
+    "localeName": "en-US",
+    "decimal": ".",
+    "groupingSymbol": ",",
+    "grouping": "3;0",
+    "digits": 2,
+    "leadingZero": true,
+    "negativeNumber": 1,
+    "negativeSign": "-",
+    "currencySymbol": "$",
+    "currencyPositive": 0,
+    "currencyNegative": 0,
+    "currencyDigits": 2,
+    "currencyDecimal": ".",
+    "currencyGroupingSymbol": ",",
+    "currencyGrouping": "3;0",
+    "dateSeparator": "/",
+    "shortDate": "M/d/yyyy",
+    "longDate": "dddd, MMMM d, yyyy",
+    "timeSeparator": ":",
+    "longTime": "h:mm:ss tt",
+    "shortTime": "h:mm tt",
+    "am": "AM",
+    "pm": "PM",
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
+    "monthsShort": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "days": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ],
+    "daysShort": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ]
+  },
+  "entities": [
+    {
+      "id": "query:qLinePartList",
+      "source": "query:qLinePartList",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "PartName",
+          "accessType": {
+            "kind": "shortText",
+            "size": 60
+          }
+        },
+        {
+          "name": "PartCode",
+          "accessType": {
+            "kind": "shortText",
+            "size": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "query:qLotLines",
+      "source": "query:qLotLines",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "LineID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Units",
+          "accessType": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "LinePrice",
+          "accessType": {
+            "kind": "currency"
+          },
+          "exact": true
+        },
+        {
+          "name": "rfm_sum_4",
+          "accessType": {
+            "kind": "currency"
+          },
+          "exact": true,
+          "computed": {
+            "kind": "binary",
+            "op": "multiply",
+            "left": {
+              "kind": "field",
+              "name": "LinePrice"
+            },
+            "right": {
+              "kind": "field",
+              "name": "Units"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "query:qLots",
+      "source": "query:qLots",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Received",
+          "accessType": {
+            "kind": "dateTime"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "StageID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "StageName",
+          "accessType": {
+            "kind": "shortText",
+            "size": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "query:qNewestLots",
+      "source": "query:qNewestLots",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "LineID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Received",
+          "accessType": {
+            "kind": "dateTime"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Units",
+          "accessType": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "LinePrice",
+          "accessType": {
+            "kind": "currency"
+          },
+          "exact": true
+        }
+      ]
+    },
+    {
+      "id": "query:qPartList",
+      "source": "query:qPartList",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "PartName",
+          "accessType": {
+            "kind": "shortText",
+            "size": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "query:qPartLots",
+      "source": "query:qPartLots",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "LineID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Received",
+          "accessType": {
+            "kind": "dateTime"
+          }
+        },
+        {
+          "name": "Units",
+          "accessType": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "LineTotal",
+          "accessType": {
+            "kind": "currency"
+          },
+          "exact": true
+        }
+      ]
+    },
+    {
+      "id": "query:qStageList",
+      "source": "query:qStageList",
+      "kind": "view",
+      "fields": [
+        {
+          "name": "StageID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "StageName",
+          "accessType": {
+            "kind": "shortText",
+            "size": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "table:LotLines",
+      "source": "table:LotLines",
+      "kind": "table",
+      "key": [
+        "LineID"
+      ],
+      "fields": [
+        {
+          "name": "LineID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Units",
+          "accessType": {
+            "kind": "integer"
+          }
+        },
+        {
+          "name": "LinePrice",
+          "accessType": {
+            "kind": "currency"
+          },
+          "exact": true
+        }
+      ]
+    },
+    {
+      "id": "table:Lots",
+      "source": "table:Lots",
+      "kind": "table",
+      "key": [
+        "LotID"
+      ],
+      "fields": [
+        {
+          "name": "LotID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "Received",
+          "accessType": {
+            "kind": "dateTime"
+          }
+        },
+        {
+          "name": "PartID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        },
+        {
+          "name": "StageID",
+          "accessType": {
+            "kind": "longInteger"
+          }
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "id": "f-2",
+      "source": "form:F2",
+      "component": "F2",
+      "file": "forms/f-2.tsx",
+      "domId": "f-2",
+      "recordSource": {
+        "read": "query:qPartLots"
+      },
+      "view": {
+        "kind": "datasheet"
+      },
+      "window": "page",
+      "permissions": {
+        "edits": false,
+        "additions": false,
+        "deletions": false
+      },
+      "recordSelectors": false,
+      "navigationButtons": true,
+      "width": 9350,
+      "sections": [
+        {
+          "kind": "detail",
+          "height": 7560,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "rgb",
+            "hex": "#f2f2f2"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "index": 0,
+          "name": "LotNumber",
+          "domId": "f-2-lot-number",
+          "source": "control:F2/LotNumber",
+          "section": "detail",
+          "rect": {
+            "left": 0,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 0
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LotID"
+            },
+            "display": {
+              "datePicker": true
+            },
+            "column": {}
+          }
+        },
+        {
+          "index": 1,
+          "name": "ReceivedBox",
+          "domId": "f-2-received-box",
+          "source": "control:F2/ReceivedBox",
+          "section": "detail",
+          "rect": {
+            "left": 1570,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Received"
+            },
+            "display": {
+              "datePicker": true
+            },
+            "column": {}
+          }
+        },
+        {
+          "index": 2,
+          "name": "UnitsBox",
+          "domId": "f-2-units-box",
+          "source": "control:F2/UnitsBox",
+          "section": "detail",
+          "rect": {
+            "left": 3140,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 2
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Units"
+            },
+            "display": {
+              "datePicker": true
+            },
+            "column": {}
+          }
+        },
+        {
+          "index": 3,
+          "name": "LineTotalBox",
+          "domId": "f-2-line-total-box",
+          "source": "control:F2/LineTotalBox",
+          "section": "detail",
+          "rect": {
+            "left": 4710,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 3
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LineTotal"
+            },
+            "display": {
+              "format": "$#,##0.00;($#,##0.00)",
+              "datePicker": true
+            },
+            "column": {}
+          }
+        },
+        {
+          "index": 4,
+          "name": "LineNumber",
+          "domId": "f-2-line-number",
+          "source": "control:F2/LineNumber",
+          "section": "detail",
+          "rect": {
+            "left": 6280,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LineID"
+            },
+            "display": {
+              "datePicker": true
+            },
+            "column": {}
+          }
+        },
+        {
+          "index": 5,
+          "name": "LinkedPart",
+          "domId": "f-2-linked-part",
+          "source": "control:F2/LinkedPart",
+          "section": "detail",
+          "rect": {
+            "left": 7850,
+            "top": 0,
+            "width": 1500,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": false,
+          "enabled": true,
+          "tab": {
+            "index": 5
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "PartID"
+            },
+            "display": {
+              "datePicker": true
+            },
+            "column": {
+              "hidden": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-3",
+      "source": "form:F3",
+      "component": "F3",
+      "file": "forms/f-3.tsx",
+      "domId": "f-3",
+      "caption": "Lot card",
+      "recordSource": {
+        "read": "query:qLots",
+        "order": [
+          {
+            "field": "LotID"
+          }
+        ],
+        "write": {
+          "entity": "table:Lots",
+          "fields": [
+            "LotID",
+            "Received",
+            "PartID",
+            "StageID"
+          ]
+        }
+      },
+      "view": {
+        "kind": "single"
+      },
+      "window": "modal",
+      "permissions": {
+        "edits": true,
+        "additions": true,
+        "deletions": true
+      },
+      "recordSelectors": false,
+      "navigationButtons": false,
+      "width": 8884,
+      "sections": [
+        {
+          "kind": "header",
+          "height": 480,
+          "visible": true,
+          "back": {
+            "kind": "rgb",
+            "hex": "#b8d4f0"
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        },
+        {
+          "kind": "detail",
+          "height": 4350,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "rgb",
+            "hex": "#f2f2f2"
+          }
+        },
+        {
+          "kind": "footer",
+          "height": 390,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "index": 0,
+          "name": "Title",
+          "domId": "f-3-title",
+          "source": "control:F3/Title",
+          "section": "header",
+          "rect": {
+            "left": 120,
+            "top": 70,
+            "width": 2350,
+            "height": 350
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 0
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Lot card"
+          }
+        },
+        {
+          "index": 1,
+          "name": "ListDefault",
+          "domId": "f-3-list-default",
+          "source": "control:F3/ListDefault",
+          "section": "header",
+          "rect": {
+            "left": 2540,
+            "top": 70,
+            "width": 1910,
+            "height": 340
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#071420"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "comboBox",
+            "binding": {
+              "kind": "unbound"
+            },
+            "list": "f-3.ListDefault"
+          }
+        },
+        {
+          "index": 2,
+          "name": "ListColumnTwo",
+          "domId": "f-3-list-column-two",
+          "source": "control:F3/ListColumnTwo",
+          "section": "header",
+          "rect": {
+            "left": 4610,
+            "top": 70,
+            "width": 1910,
+            "height": 340
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#071420"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "comboBox",
+            "binding": {
+              "kind": "unbound"
+            },
+            "list": "f-3.ListColumnTwo"
+          }
+        },
+        {
+          "index": 3,
+          "name": "LotKey",
+          "domId": "f-3-lot-key",
+          "source": "control:F3/LotKey",
+          "section": "detail",
+          "rect": {
+            "left": 1560,
+            "top": 150,
+            "width": 2000,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "locked": true,
+          "tab": {
+            "index": 3
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LotID"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 4,
+          "name": "LotKeyLabel",
+          "domId": "f-3-lot-key-label",
+          "source": "control:F3/LotKeyLabel",
+          "section": "detail",
+          "rect": {
+            "left": 260,
+            "top": 150,
+            "width": 1200,
+            "height": 300
+          },
+          "parent": 3,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Lot"
+          }
+        },
+        {
+          "index": 5,
+          "name": "ReceiptDate",
+          "domId": "f-3-receipt-date",
+          "source": "control:F3/ReceiptDate",
+          "section": "detail",
+          "rect": {
+            "left": 1560,
+            "top": 560,
+            "width": 2000,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": false,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Received"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 6,
+          "name": "ReceiptDateLabel",
+          "domId": "f-3-receipt-date-label",
+          "source": "control:F3/ReceiptDateLabel",
+          "section": "detail",
+          "rect": {
+            "left": 260,
+            "top": 560,
+            "width": 1200,
+            "height": 300
+          },
+          "parent": 5,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 6
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Received"
+          }
+        },
+        {
+          "index": 7,
+          "name": "StageText",
+          "domId": "f-3-stage-text",
+          "source": "control:F3/StageText",
+          "section": "detail",
+          "rect": {
+            "left": 1560,
+            "top": 970,
+            "width": 2000,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "locked": true,
+          "tab": {
+            "index": 2
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "StageName"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 8,
+          "name": "StageTextLabel",
+          "domId": "f-3-stage-text-label",
+          "source": "control:F3/StageTextLabel",
+          "section": "detail",
+          "rect": {
+            "left": 260,
+            "top": 970,
+            "width": 1200,
+            "height": 300
+          },
+          "parent": 7,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 8
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Stage"
+          }
+        },
+        {
+          "index": 9,
+          "name": "StageHint",
+          "domId": "f-3-stage-hint",
+          "source": "control:F3/StageHint",
+          "section": "detail",
+          "rect": {
+            "left": 1560,
+            "top": 1380,
+            "width": 2000,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "locked": true,
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "expression",
+              "text": "=\"Stage details\"",
+              "expr": {
+                "kind": "literal",
+                "value": {
+                  "kind": "text",
+                  "value": "Stage details"
+                }
+              }
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 10,
+          "name": "ChoosePart",
+          "domId": "f-3-choose-part",
+          "source": "control:F3/ChoosePart",
+          "section": "detail",
+          "rect": {
+            "left": 3780,
+            "top": 150,
+            "width": 2340,
+            "height": 340
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#071420"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "comboBox",
+            "binding": {
+              "kind": "field",
+              "name": "PartID"
+            },
+            "list": "f-3.ChoosePart"
+          }
+        },
+        {
+          "index": 11,
+          "name": "ChooseStage",
+          "domId": "f-3-choose-stage",
+          "source": "control:F3/ChooseStage",
+          "section": "detail",
+          "rect": {
+            "left": 3780,
+            "top": 560,
+            "width": 2340,
+            "height": 340
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 5
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#071420"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "comboBox",
+            "binding": {
+              "kind": "field",
+              "name": "StageID"
+            },
+            "list": "f-3.ChooseStage"
+          }
+        },
+        {
+          "index": 12,
+          "name": "LotLines",
+          "domId": "f-3-lot-lines",
+          "source": "control:F3/LotLines",
+          "section": "detail",
+          "rect": {
+            "left": 140,
+            "top": 1780,
+            "width": 6300,
+            "height": 1190
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 6
+          },
+          "style": {},
+          "kind": {
+            "kind": "subform",
+            "source": {
+              "kind": "linked",
+              "form": "f-4",
+              "master": [
+                "LotID"
+              ],
+              "child": [
+                "LotID"
+              ]
+            }
+          }
+        },
+        {
+          "index": 13,
+          "name": "History",
+          "domId": "f-3-history",
+          "source": "control:F3/History",
+          "section": "detail",
+          "rect": {
+            "left": 140,
+            "top": 3040,
+            "width": 8300,
+            "height": 1190
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 7
+          },
+          "style": {},
+          "kind": {
+            "kind": "subform",
+            "source": {
+              "kind": "unlinked",
+              "form": "f-5",
+              "why": {
+                "kind": "showsAll"
+              }
+            }
+          }
+        },
+        {
+          "index": 14,
+          "name": "NewLot",
+          "domId": "f-3-new-lot",
+          "source": "control:F3/NewLot",
+          "section": "footer",
+          "rect": {
+            "left": 140,
+            "top": 40,
+            "width": 1700,
+            "height": 330
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 14
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "rgb",
+              "hex": "#46b1e1"
+            }
+          },
+          "kind": {
+            "kind": "commandButton",
+            "caption": "New lot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-4",
+      "source": "form:F4",
+      "component": "F4",
+      "file": "forms/f-4.tsx",
+      "domId": "f-4",
+      "recordSource": {
+        "read": "query:qLotLines",
+        "write": {
+          "entity": "table:LotLines",
+          "fields": [
+            "LineID",
+            "LotID",
+            "PartID",
+            "Units",
+            "LinePrice"
+          ]
+        }
+      },
+      "view": {
+        "kind": "continuous"
+      },
+      "window": "page",
+      "permissions": {
+        "edits": true,
+        "additions": false,
+        "deletions": true
+      },
+      "recordSelectors": true,
+      "navigationButtons": true,
+      "width": 8884,
+      "sections": [
+        {
+          "kind": "header",
+          "height": 0,
+          "visible": true,
+          "back": {
+            "kind": "rgb",
+            "hex": "#b8d4f0"
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        },
+        {
+          "kind": "detail",
+          "height": 410,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "rgb",
+            "hex": "#f2f2f2"
+          }
+        },
+        {
+          "kind": "footer",
+          "height": 420,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "index": 0,
+          "name": "LinePart",
+          "domId": "f-4-line-part",
+          "source": "control:F4/LinePart",
+          "section": "detail",
+          "rect": {
+            "left": 150,
+            "top": 45,
+            "width": 1780,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 0
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#071420"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "comboBox",
+            "binding": {
+              "kind": "field",
+              "name": "PartID"
+            },
+            "list": "f-4.LinePart"
+          }
+        },
+        {
+          "index": 1,
+          "name": "UnitPrice",
+          "domId": "f-4-unit-price",
+          "source": "control:F4/UnitPrice",
+          "section": "detail",
+          "rect": {
+            "left": 1980,
+            "top": 45,
+            "width": 1400,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LinePrice"
+            },
+            "display": {
+              "format": "Fixed",
+              "decimals": 0,
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 2,
+          "name": "Quantity",
+          "domId": "f-4-quantity",
+          "source": "control:F4/Quantity",
+          "section": "detail",
+          "rect": {
+            "left": 3460,
+            "top": 45,
+            "width": 700,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 2
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Units"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 3,
+          "name": "LineTotal",
+          "domId": "f-4-line-total",
+          "source": "control:F4/LineTotal",
+          "section": "detail",
+          "rect": {
+            "left": 4220,
+            "top": 45,
+            "width": 1700,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 3
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "expression",
+              "text": "=[LinePrice]*[Units]"
+            },
+            "display": {
+              "format": "Fixed",
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 4,
+          "name": "LotTotal",
+          "domId": "f-4-lot-total",
+          "source": "control:F4/LotTotal",
+          "section": "footer",
+          "rect": {
+            "left": 4220,
+            "top": 50,
+            "width": 1700,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "expression",
+              "text": "=Sum([LinePrice]*[Units])",
+              "expr": {
+                "kind": "aggregate",
+                "function": "sum",
+                "arg": {
+                  "kind": "field",
+                  "name": "rfm_sum_4"
+                }
+              }
+            },
+            "display": {
+              "format": "$#,##0.00;($#,##0.00)",
+              "datePicker": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f-5",
+      "source": "form:F5",
+      "component": "F5",
+      "file": "forms/f-5.tsx",
+      "domId": "f-5",
+      "recordSource": {
+        "read": "query:qNewestLots",
+        "order": [
+          {
+            "field": "Received",
+            "descending": true
+          }
+        ]
+      },
+      "view": {
+        "kind": "continuous"
+      },
+      "window": "page",
+      "permissions": {
+        "edits": true,
+        "additions": true,
+        "deletions": true
+      },
+      "recordSelectors": true,
+      "navigationButtons": true,
+      "width": 8884,
+      "sections": [
+        {
+          "kind": "header",
+          "height": 880,
+          "visible": true,
+          "back": {
+            "kind": "rgb",
+            "hex": "#b8d4f0"
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        },
+        {
+          "kind": "detail",
+          "height": 375,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "rgb",
+            "hex": "#f2f2f2"
+          }
+        },
+        {
+          "kind": "footer",
+          "height": 0,
+          "visible": true,
+          "back": {
+            "kind": "theme",
+            "index": 1
+          },
+          "alternateBack": {
+            "kind": "theme",
+            "index": 1,
+            "shade": "95.0"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "index": 0,
+          "name": "Period",
+          "domId": "f-5-period",
+          "source": "control:F5/Period",
+          "section": "header",
+          "rect": {
+            "left": 110,
+            "top": 80,
+            "width": 7140,
+            "height": 430
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 0
+          },
+          "style": {
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "effect": "etched"
+          },
+          "kind": {
+            "kind": "optionGroup",
+            "binding": {
+              "kind": "unbound"
+            },
+            "default": 1
+          }
+        },
+        {
+          "index": 1,
+          "name": "Period1",
+          "domId": "f-5-period-1",
+          "source": "control:F5/Period1",
+          "section": "header",
+          "rect": {
+            "left": 200,
+            "top": 120,
+            "width": 250,
+            "height": 250
+          },
+          "parent": 0,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {},
+          "kind": {
+            "kind": "optionButton",
+            "value": 1
+          }
+        },
+        {
+          "index": 2,
+          "name": "Period2",
+          "domId": "f-5-period-2",
+          "source": "control:F5/Period2",
+          "section": "header",
+          "rect": {
+            "left": 1900,
+            "top": 120,
+            "width": 250,
+            "height": 250
+          },
+          "parent": 0,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 2
+          },
+          "style": {},
+          "kind": {
+            "kind": "optionButton",
+            "value": 2
+          }
+        },
+        {
+          "index": 3,
+          "name": "Period3",
+          "domId": "f-5-period-3",
+          "source": "control:F5/Period3",
+          "section": "header",
+          "rect": {
+            "left": 3600,
+            "top": 120,
+            "width": 250,
+            "height": 250
+          },
+          "parent": 0,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 3
+          },
+          "style": {},
+          "kind": {
+            "kind": "optionButton",
+            "value": 3
+          }
+        },
+        {
+          "index": 4,
+          "name": "Period4",
+          "domId": "f-5-period-4",
+          "source": "control:F5/Period4",
+          "section": "header",
+          "rect": {
+            "left": 5300,
+            "top": 120,
+            "width": 250,
+            "height": 250
+          },
+          "parent": 0,
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {},
+          "kind": {
+            "kind": "optionButton",
+            "value": 4
+          }
+        },
+        {
+          "index": 5,
+          "name": "LineIDLabel",
+          "domId": "f-5-line-idlabel",
+          "source": "control:F5/LineIDLabel",
+          "section": "header",
+          "rect": {
+            "left": 140,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 5
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Line"
+          }
+        },
+        {
+          "index": 6,
+          "name": "LotIDLabel",
+          "domId": "f-5-lot-idlabel",
+          "source": "control:F5/LotIDLabel",
+          "section": "header",
+          "rect": {
+            "left": 1360,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 6
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Lot"
+          }
+        },
+        {
+          "index": 7,
+          "name": "ReceivedLabel",
+          "domId": "f-5-received-label",
+          "source": "control:F5/ReceivedLabel",
+          "section": "header",
+          "rect": {
+            "left": 2580,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 7
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Received"
+          }
+        },
+        {
+          "index": 8,
+          "name": "PartIDLabel",
+          "domId": "f-5-part-idlabel",
+          "source": "control:F5/PartIDLabel",
+          "section": "header",
+          "rect": {
+            "left": 3800,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 8
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Part"
+          }
+        },
+        {
+          "index": 9,
+          "name": "UnitsLabel",
+          "domId": "f-5-units-label",
+          "source": "control:F5/UnitsLabel",
+          "section": "header",
+          "rect": {
+            "left": 5020,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 9
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Units"
+          }
+        },
+        {
+          "index": 10,
+          "name": "LinePriceLabel",
+          "domId": "f-5-line-price-label",
+          "source": "control:F5/LinePriceLabel",
+          "section": "header",
+          "rect": {
+            "left": 6240,
+            "top": 520,
+            "width": 1170,
+            "height": 290
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 10
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#666666"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            },
+            "transparent": true
+          },
+          "kind": {
+            "kind": "label",
+            "caption": "Price"
+          }
+        },
+        {
+          "index": 11,
+          "name": "LineIDBox",
+          "domId": "f-5-line-idbox",
+          "source": "control:F5/LineIDBox",
+          "section": "detail",
+          "rect": {
+            "left": 140,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 11
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LineID"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 12,
+          "name": "LotIDBox",
+          "domId": "f-5-lot-idbox",
+          "source": "control:F5/LotIDBox",
+          "section": "detail",
+          "rect": {
+            "left": 1360,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 1
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LotID"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 13,
+          "name": "ReceivedBox",
+          "domId": "f-5-received-box",
+          "source": "control:F5/ReceivedBox",
+          "section": "detail",
+          "rect": {
+            "left": 2580,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 2
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Received"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 14,
+          "name": "PartIDBox",
+          "domId": "f-5-part-idbox",
+          "source": "control:F5/PartIDBox",
+          "section": "detail",
+          "rect": {
+            "left": 3800,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 3
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "PartID"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 15,
+          "name": "UnitsBox",
+          "domId": "f-5-units-box",
+          "source": "control:F5/UnitsBox",
+          "section": "detail",
+          "rect": {
+            "left": 5020,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 4
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "Units"
+            },
+            "display": {
+              "datePicker": true
+            }
+          }
+        },
+        {
+          "index": 16,
+          "name": "LinePriceBox",
+          "domId": "f-5-line-price-box",
+          "source": "control:F5/LinePriceBox",
+          "section": "detail",
+          "rect": {
+            "left": 6240,
+            "top": 40,
+            "width": 1170,
+            "height": 300
+          },
+          "anchor": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "visible": true,
+          "enabled": true,
+          "tab": {
+            "index": 5
+          },
+          "style": {
+            "font": {
+              "name": "Aptos",
+              "size": 11,
+              "weight": 400
+            },
+            "fore": {
+              "kind": "rgb",
+              "hex": "#404040"
+            },
+            "back": {
+              "kind": "theme",
+              "index": 1
+            }
+          },
+          "kind": {
+            "kind": "textBox",
+            "binding": {
+              "kind": "field",
+              "name": "LinePrice"
+            },
+            "display": {
+              "format": "$#,##0.00;($#,##0.00)",
+              "datePicker": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "lists": [
+    {
+      "id": "f-3.ChoosePart",
+      "source": {
+        "kind": "entity",
+        "entity": "query:qPartList",
+        "order": [
+          {
+            "field": "PartName"
+          }
+        ]
+      },
+      "columns": 2,
+      "boundColumn": 1,
+      "widths": [
+        0,
+        1440
+      ],
+      "limitToList": true
+    },
+    {
+      "id": "f-3.ChooseStage",
+      "source": {
+        "kind": "entity",
+        "entity": "query:qStageList",
+        "order": [
+          {
+            "field": "StageName"
+          }
+        ]
+      },
+      "columns": 2,
+      "boundColumn": 1,
+      "widths": [
+        0,
+        1440
+      ],
+      "limitToList": true
+    },
+    {
+      "id": "f-3.ListColumnTwo",
+      "source": {
+        "kind": "entity",
+        "entity": "query:qStageList",
+        "order": [
+          {
+            "field": "StageName"
+          }
+        ]
+      },
+      "columns": 2,
+      "boundColumn": 2,
+      "limitToList": true
+    },
+    {
+      "id": "f-3.ListDefault",
+      "source": {
+        "kind": "entity",
+        "entity": "query:qStageList",
+        "order": [
+          {
+            "field": "StageName"
+          }
+        ]
+      },
+      "columns": 1,
+      "boundColumn": 1
+    },
+    {
+      "id": "f-4.LinePart",
+      "source": {
+        "kind": "entity",
+        "entity": "query:qLinePartList",
+        "order": [
+          {
+            "field": "PartName"
+          }
+        ]
+      },
+      "columns": 3,
+      "boundColumn": 1,
+      "widths": [
+        0,
+        1440,
+        0
+      ],
+      "limitToList": true
+    }
+  ],
+  "navigation": [
+    {
+      "slot": "f-2.LotNumber.OnClick",
+      "steps": [
+        {
+          "kind": "openForm",
+          "form": "f-3",
+          "at": {
+            "key": "LotID",
+            "from": {
+              "kind": "field",
+              "form": "f-2",
+              "field": "LotID"
+            }
+          },
+          "dataMode": "edit",
+          "window": "dialog"
+        }
+      ]
+    },
+    {
+      "slot": "f-3.NewLot.OnClick",
+      "steps": [
+        {
+          "kind": "goToRecord",
+          "to": {
+            "kind": "new"
+          }
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "f-2.LotNumber.OnClick",
+      "form": "f-2",
+      "control": "LotNumber",
+      "event": "OnClick",
+      "handler": {
+        "kind": "embeddedMacro"
+      },
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "navigation": 0
+    },
+    {
+      "id": "f-3.NewLot.OnClick",
+      "form": "f-3",
+      "control": "NewLot",
+      "event": "OnClick",
+      "handler": {
+        "kind": "embeddedMacro"
+      },
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "navigation": 1
+    },
+    {
+      "id": "f-3.form.OnCurrent",
+      "form": "f-3",
+      "event": "OnCurrent",
+      "handler": {
+        "kind": "embeddedMacro"
+      },
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      }
+    },
+    {
+      "id": "f-4.LineTotal.Value",
+      "form": "f-4",
+      "control": "LineTotal",
+      "event": "Value",
+      "handler": {
+        "kind": "expression"
+      },
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "ACC0602",
+      "severity": "warning",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The control's value expression is outside the supported subset."
+    },
+    {
+      "code": "ACC0603",
+      "severity": "warning",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "OnCurrent is not a supported navigation macro."
+    },
+    {
+      "code": "ACC0604",
+      "severity": "warning",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The record source has no write target."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/StageHint",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/Period",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AlternateBack uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0607",
+      "severity": "warning",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Back uses a theme colour without a stored RGB value."
+    },
+    {
+      "code": "ACC0605",
+      "severity": "info",
+      "node": "control:F3/History",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "The unlinked subform shows all records of its source."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LineTotalBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LinkedPart",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Left uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/LotNumber",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Top uses the base default 0."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F2/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DataEntry uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Modal uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "NavigationButtons uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "PopUp uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F2",
+      "location": {
+        "document": "template/database/objects/formF2.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "BoundColumn uses the base default 1."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChoosePart",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "BoundColumn uses the base default 1."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ChooseStage",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/History",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/History",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/History",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/History",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "LimitToList uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListColumnTwo",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "BoundColumn uses the base default 1."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "ColumnCount uses the base default 1."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "LimitToList uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ListDefault",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKey",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotKeyLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotLines",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotLines",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotLines",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/LotLines",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/NewLot",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/NewLot",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/NewLot",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/NewLot",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDate",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/ReceiptDateLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageHint",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageHint",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageHint",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageHint",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageText",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/StageTextLabel",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F3/Title",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowAdditions uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowDeletions uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowEdits uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DataEntry uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F3",
+      "location": {
+        "document": "template/database/objects/formF3.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "BoundColumn uses the base default 1."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LinePart",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LineTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/LotTotal",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/Quantity",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F4/UnitPrice",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowDeletions uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowEdits uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DataEntry uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DefaultView uses the base default Continuous."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Modal uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "NavigationButtons uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "PopUp uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "RecordSelectors uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F4",
+      "location": {
+        "document": "template/database/objects/formF4.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LineIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LinePriceLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/LotIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/PartIDLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period1",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period1",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period1",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period1",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period2",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period2",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period2",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period2",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period3",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period3",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period3",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period3",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period4",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period4",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period4",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/Period4",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/ReceivedLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DecimalPlaces uses the base default Auto."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsBox",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Enabled uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "FontWeight uses the base default 400."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Locked uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "TabStop uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "control:F5/UnitsLabel",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowAdditions uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowDeletions uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "AllowEdits uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DataEntry uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "DefaultView uses the base default Continuous."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Modal uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "NavigationButtons uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "PopUp uses the base default No."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "RecordSelectors uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    },
+    {
+      "code": "ACC0606",
+      "severity": "info",
+      "node": "form:F5",
+      "location": {
+        "document": "template/database/objects/formF5.txt",
+        "span": {
+          "start": 0,
+          "end": 0
+        },
+        "line": 1,
+        "column": 1,
+        "path": ""
+      },
+      "message": "Visible uses the base default Yes."
+    }
+  ]
+}

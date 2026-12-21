@@ -4,13 +4,15 @@
 // renders; from then on `globalThis.__rfmProbe.snapshot()` returns a `ProbeSnapshot`. The snapshot
 // shape is a contract shared with the Rust gates: change it only together with `PROBE_VERSION`.
 //
-// Snapshot shape, version 18 (JSON; every key is always present, `null` where stated, except `seen`
-// and `hidden`, present only in a snapshot read with `snapshot({ seen: true })`):
+// Snapshot shape, version 19 (JSON; every key is always present, `null` where stated, except `seen`
+// and `hidden`, present only in a snapshot read with `snapshot({ seen: true })`, and `forms`,
+// present only for an app with a registered form):
 //
-//   { version: 18,
+//   { version: 19,
 //     seen?: true,                   // read with `{ seen: true }`: every item carries `hidden`
 //     charts: [ProbeChart],          // every VegaChart and Chart, in document order
-//     components: [ProbeComponent] } // legends, text blocks, images, KPI cards, buttons, controls, in document order
+//     components: [ProbeComponent], // legends, text blocks, images, KPI cards, buttons, controls, in document order
+//     forms?: [ProbeForm] }         // open forms and their rendered controls, in document order
 //
 //   ProbeChart = {
 //     id, status: "pending" | "rendered" | "error", error: string | null, warnings: [string],
@@ -210,16 +212,20 @@
 //     the marks, drawn in the panes as Tableau draws them; the snapshot and the evidence are unchanged.
 //   Version 17 adds a chart's grammar `order` to the snapshot; the evidence is unchanged. Version 18 lists a
 //     scrolling table's row headers in full in the evidence, with each level's count; the snapshot is unchanged.
+//   Version 19 adds the optional forms snapshot and a driver for opening forms and moving records;
+//     chart snapshot data and the evidence are unchanged.
 
 import type { View } from 'vega';
 import { isolateMarks, readEvidence, type EvidenceChart, type ProbeEvidence } from './evidence.js';
+import { formProbeDriver, readProbeForms, setFormProbeEnabled, type ProbeForm, type ProbeFormDriver } from './forms/probe.js';
 import { openSeer, type ProbeHidden, type Seer } from './seen.js';
 import { surfaceOrigin } from './surface.js';
 
 export type { ProbeHidden } from './seen.js';
+export type { ProbeForm, ProbeFormCell, ProbeFormControl, ProbeFormDriver, ProbeFormOpenOptions } from './forms/probe.js';
 
 /** Version of the snapshot shape. Bump on any change a consumer could observe. */
-export const PROBE_VERSION = 18;
+export const PROBE_VERSION = 19;
 
 /** Name prefix of helper marks that are not data marks (the grammar's facet placeholders, which draw nothing; a map's halos); not reported. */
 export const KEEPER_MARK = 'rfm_keep';
@@ -557,6 +563,7 @@ export interface ProbeSnapshot {
   seen?: true;
   charts: ProbeChart[];
   components: ProbeComponent[];
+  forms?: ProbeForm[];
 }
 
 /** How to read a snapshot. */
@@ -576,6 +583,7 @@ export interface RfmProbe {
   evidence(origin: string): ProbeEvidence;
   /** Shows only what the charts paint as marks, or everything again; see `evidence.ts`. */
   isolateMarks(on: boolean): void;
+  forms?: ProbeFormDriver;
 }
 
 declare global {
@@ -660,7 +668,8 @@ let enabled = false;
 /** Turns the probe on and installs `globalThis.__rfmProbe`. Charts mounted earlier are not reported. */
 export function enableProbe(): void {
   enabled = true;
-  globalThis.__rfmProbe = { version: PROBE_VERSION, snapshot, evidence, isolateMarks };
+  setFormProbeEnabled(true);
+  globalThis.__rfmProbe = { version: PROBE_VERSION, snapshot, evidence, isolateMarks, forms: formProbeDriver };
 }
 
 /** Turns the probe off, forgets every registered chart and component and removes `globalThis.__rfmProbe`. */
@@ -668,6 +677,7 @@ export function disableProbe(): void {
   enabled = false;
   entries.clear();
   components.clear();
+  setFormProbeEnabled(false);
   globalThis.__rfmProbe = undefined;
 }
 
@@ -738,6 +748,7 @@ export function registerComponent<K extends ProbeComponentKind>(
 export function snapshot(options: SnapshotOptions = {}): ProbeSnapshot {
   const seer = options.seen === true ? openSeer([...[...entries].map((e) => e.element()), ...[...components].map((c) => c.element())]) : null;
   try {
+    const forms = readProbeForms();
     return {
       version: PROBE_VERSION,
       ...(seer ? { seen: true as const } : {}),
@@ -745,6 +756,7 @@ export function snapshot(options: SnapshotOptions = {}): ProbeSnapshot {
       components: inDocumentOrder([...components]).map(
         (c) => ({ kind: c.kind, id: c.id, zone: c.zone, rect: readRect(c.element()), content: c.content() }) as ProbeComponent,
       ),
+      ...(forms.length ? { forms } : {}),
     };
   } finally {
     seer?.dispose();

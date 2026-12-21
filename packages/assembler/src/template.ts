@@ -52,6 +52,13 @@ export const BASE_FILES = [
   'rayfin/rayfin.yml',
 ] as const;
 
+export const FORM_FILES = [
+  'packages/frontend/src/forms/form-fixtures.ts',
+  'packages/frontend/src/forms/form-runtime.tsx',
+  'packages/frontend/src/forms/form-values.ts',
+  'packages/frontend/src/forms/record-adapter.ts',
+] as const;
+
 /** A reader over a directory laid out like the skeleton app. */
 export function directoryTemplate(root: string): TemplateReader {
   return (path) => readFileSync(join(root, ...path.split('/')));

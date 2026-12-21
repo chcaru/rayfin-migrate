@@ -849,14 +849,14 @@ fn drain(
 }
 
 /// A tab attached through a flattened DevTools session; closed on drop.
-struct Tab {
+pub(crate) struct Tab {
     cdp: Arc<Cdp>,
     target: String,
     session: String,
 }
 
 impl Tab {
-    fn open(cdp: &Arc<Cdp>) -> Result<Self, CdpError> {
+    pub(crate) fn open(cdp: &Arc<Cdp>) -> Result<Self, CdpError> {
         let created = cdp.call(
             None,
             "Target.createTarget",
@@ -881,9 +881,24 @@ impl Tab {
         Ok(tab)
     }
 
-    fn call(&self, method: &str, params: Value) -> Result<Value, CdpError> {
+    pub(crate) fn call(&self, method: &str, params: Value) -> Result<Value, CdpError> {
         self.cdp
             .call(Some(&self.session), method, params, CALL_TIMEOUT)
+    }
+
+    pub(crate) fn navigate(&self, url: &str, viewport: (u32, u32)) -> Result<(), CdpError> {
+        let loaded = self
+            .cdp
+            .subscribe(Some(&self.session), "Page.loadEventFired");
+        self.call("Page.enable", json!({}))?;
+        self.call("Runtime.enable", json!({}))?;
+        self.call(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": viewport.0, "height": viewport.1, "deviceScaleFactor": 1, "mobile": false }),
+        )?;
+        self.call("Page.navigate", json!({ "url": url }))?;
+        let _ = loaded.next(SETTLE_TIMEOUT);
+        Ok(())
     }
 }
 

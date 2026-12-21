@@ -1,0 +1,692 @@
+[
+  {
+    "name": "[Content_Types].xml",
+    "bytes": 687,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "_rels/.rels",
+    "bytes": 435,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "docProps/core.xml",
+    "bytes": 500,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/_rels/template.xml.rels",
+    "bytes": 6594,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/databaseProperties.xml",
+    "bytes": 3530,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/navpane.xml",
+    "bytes": 49066,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/_rels/formF1.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formF2.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formF3.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formF4.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formF5.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formM0.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formM1.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formM2.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formM3.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formM4.txt.rels",
+    "bytes": 483,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/formP.txt.rels",
+    "bytes": 479,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqLineHistory.txt.rels",
+    "bytes": 342,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqLinePartList.txt.rels",
+    "bytes": 344,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqLotLines.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqLots.txt.rels",
+    "bytes": 328,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqNewestLots.txt.rels",
+    "bytes": 340,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqPartList.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqPartLots.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqParts.txt.rels",
+    "bytes": 330,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryqStageList.txt.rels",
+    "bytes": 338,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableLotLines.xsd.rels",
+    "bytes": 334,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableLots.xsd.rels",
+    "bytes": 326,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableParts.xsd.rels",
+    "bytes": 328,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableStages.xsd.rels",
+    "bytes": 330,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formF1.txt",
+    "bytes": 46698,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formF2.txt",
+    "bytes": 14494,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formF3.txt",
+    "bytes": 38524,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formF4.txt",
+    "bytes": 16692,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formF5.txt",
+    "bytes": 32634,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formM0.txt",
+    "bytes": 6276,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formM1.txt",
+    "bytes": 6236,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formM2.txt",
+    "bytes": 11020,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formM3.txt",
+    "bytes": 6276,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formM4.txt",
+    "bytes": 117178,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "printer",
+      "image"
+    ]
+  },
+  {
+    "name": "template/database/objects/formP.txt",
+    "bytes": 60602,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formF1_Metadata.xml",
+    "bytes": 6011,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formF1_Properties.axl",
+    "bytes": 3248,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formF2_Metadata.xml",
+    "bytes": 9063,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formF2_Properties.axl",
+    "bytes": 746,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formF3_Metadata.xml",
+    "bytes": 11708,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formF3_Properties.axl",
+    "bytes": 746,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formF4_Metadata.xml",
+    "bytes": 3105,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formF4_Properties.axl",
+    "bytes": 2096,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formF5_Metadata.xml",
+    "bytes": 1883,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formF5_Properties.axl",
+    "bytes": 2360,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formM0_Metadata.xml",
+    "bytes": 12294,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formM0_Properties.axl",
+    "bytes": 1592,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formM1_Metadata.xml",
+    "bytes": 6597,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formM1_Properties.axl",
+    "bytes": 1592,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formM2_Metadata.xml",
+    "bytes": 7400,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formM2_Properties.axl",
+    "bytes": 1752,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formM3_Metadata.xml",
+    "bytes": 13252,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formM3_Properties.axl",
+    "bytes": 1592,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formM4_Metadata.xml",
+    "bytes": 15141,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formM4_Properties.axl",
+    "bytes": 2536,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formP_Metadata.xml",
+    "bytes": 12665,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formP_Properties.axl",
+    "bytes": 1448,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/queryqLineHistory_Metadata.xml",
+    "bytes": 17222,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqLinePartList_Metadata.xml",
+    "bytes": 18243,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqLotLines_Metadata.xml",
+    "bytes": 18614,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqLots_Metadata.xml",
+    "bytes": 20467,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqNewestLots_Metadata.xml",
+    "bytes": 21068,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqPartList_Metadata.xml",
+    "bytes": 21869,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqPartLots_Metadata.xml",
+    "bytes": 24566,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqParts_Metadata.xml",
+    "bytes": 25152,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryqStageList_Metadata.xml",
+    "bytes": 25960,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableLotLines_Metadata.xml",
+    "bytes": 207,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableLots_Metadata.xml",
+    "bytes": 203,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableParts_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableStages_Metadata.xml",
+    "bytes": 205,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/queryqLineHistory.txt",
+    "bytes": 5406,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqLinePartList.txt",
+    "bytes": 4598,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqLotLines.txt",
+    "bytes": 4120,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqLots.txt",
+    "bytes": 7068,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqNewestLots.txt",
+    "bytes": 5002,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqPartList.txt",
+    "bytes": 3884,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqPartLots.txt",
+    "bytes": 9058,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqParts.txt",
+    "bytes": 5232,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryqStageList.txt",
+    "bytes": 3932,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableLotLines.xsd",
+    "bytes": 2170,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableLots.xsd",
+    "bytes": 1840,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableParts.xsd",
+    "bytes": 3215,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableStages.xsd",
+    "bytes": 1423,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/relationships.xml",
+    "bytes": 110,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/Res1-name.txt",
+    "bytes": 12,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res1.png",
+    "bytes": 79,
+    "binary": true,
+    "stored": true
+  },
+  {
+    "name": "template/database/resources/Res2-name.txt",
+    "bytes": 24,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res2.thmx",
+    "bytes": 3428,
+    "binary": true
+  },
+  {
+    "name": "template/database/resources/_rels/Res1.png.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/_rels/Res2.thmx.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/vbaReferences.xml",
+    "bytes": 549,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/template.xml",
+    "bytes": 496,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  }
+]

@@ -8,6 +8,43 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-20: Access databases, read-only forms
+
+**No result changes for someone who reruns a workbook.** An app generated from a workbook
+ships the new kit, but its pages, queries and app input are byte-identical to before.
+
+**The kit probe moves from 18 to 19 in every app built with the kit, workbook apps included.**
+Version 19 adds an optional `forms` snapshot entry and a driver for opening forms and moving
+records. Chart snapshot data and evidence are unchanged. A reader that accepts only version 18
+must accept 19. `access form-gates` requires version 19 and the forms driver. Regenerate an app
+with an older probe before running the check.
+
+- **Inventory:** The reader keeps saved select designs, named embedded macro arguments,
+  and shared pictures. It still takes the query's SQL from the engine.
+- **Forms:** `access forms` combines a template and recorded engine metadata into a
+  versioned app input. The renderer supports single, continuous, and datasheet views,
+  with bound controls, subforms, and supported navigation. It does not save edits.
+  The reader refuses declared parameters, connections, subqueries in saved query designs,
+  linked tables, other databases, runtime references that cannot become a page filter,
+  names it cannot prove, syntax it does not read, saved-query chains deeper than 32 or
+  circular, and calls to the database's own VBA functions, domain functions,
+  or `Eval` in record and row sources (`ACC0608`). `access inventory` reports unread
+  VBA modules, and `access forms` does not repeat that notice; the VBA check does not
+  cover functions declared only in those modules.
+  An unresolved plain `ControlSource` field warns with `ACC0609`; a skipped engine
+  metadata entry warns with `ACC0610`.
+- **Evidence:** `access form-gates` compares a fixture app's text, bindings, rows, and
+  geometry with an independent Access reference. Supplied window dimensions are run
+  conditions, not comparisons. Use `--summary` to share counts and reason codes without
+  source values. Pass / fail / not judged on the invented fixture: G2 249 / 0 / 19,
+  G4a 1,585 / 4 / 20, G4b 296 / 0 / 21. On Northwind Starter: G2 311 / 0 / 103,
+  G4a 1,642 / 0 / 87, G4b 309 / 0 / 10. The four invented `StageHint.enabled`
+  differences are known: Access disables the control on `OnCurrent`; the app does not run
+  that action. The inventory check produced 9 inputs from 11 invented forms and 13 from
+  30 Northwind forms, with no `ACC0608` refusals in either case.
+
+See [what the forms reader keeps](docs/sources/access.md#forms-what-is-read).
+
 ## 2026-12-20: Power BI report inventory
 
 `rayfin-migrate power-bi inventory <path>` reads an enhanced PBIR report offline from a local project.

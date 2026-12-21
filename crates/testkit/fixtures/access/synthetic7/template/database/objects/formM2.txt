@@ -1,0 +1,167 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-1262231577
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =2
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =11000
+    DatasheetFontHeight =11
+    ItemSuffix =4
+    Right =19992
+    Bottom =8796
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x660ba5cdfaa4e640
+    End
+    GUID = Begin
+        0x73593fd590997a45a27edf1fcf72ff0e
+    End
+    NameMap = Begin
+        0x0acc0e5500000000d6cc09588cc6884291954e225ce1916b00000000b872e2cb ,
+        0xfaa4e64000000000000000005000610072007400730000000000000099ccfe03 ,
+        0xa423f94b9d18857aff55907007000000d6cc09588cc6884291954e225ce1916b ,
+        0x5000610072007400490044000000000000003b46ea255f4d42449fc36796bf17 ,
+        0xf5b307000000d6cc09588cc6884291954e225ce1916b50006100720074005000 ,
+        0x7200690063006500000000000000000000000000000000000000000000000c00 ,
+        0x0000050000000000000000000000000000000000
+    End
+    RecordSource ="Parts"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0xe65f1bcb26080b4fa3fae23932e6f8fb
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =100
+                    Top =100
+                    Width =1000
+                    Height =300
+                    Name ="KeyBox"
+                    ControlSource ="PartID"
+                    GUID = Begin
+                        0x69beaefccc2a98478c31161941d9fd58
+                    End
+
+                    LayoutCachedLeft =100
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =1100
+                    LayoutCachedHeight =400
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1300
+                    Top =100
+                    Width =3100
+                    Height =300
+                    TabIndex =1
+                    Name ="FormatPattern"
+                    ControlSource ="PartPrice"
+                    Format ="\\P0.0000"
+                    GUID = Begin
+                        0x70cbd85656279844ae740081ab11f627
+                    End
+
+                    LayoutCachedLeft =1300
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =4400
+                    LayoutCachedHeight =400
+                End
+                Begin TextBox
+                    DecimalPlaces =0
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =4600
+                    Top =100
+                    Width =3100
+                    Height =300
+                    TabIndex =2
+                    Name ="FormatZero"
+                    ControlSource ="PartPrice"
+                    Format ="Fixed"
+                    GUID = Begin
+                        0x314561da4022044f87c14c3433b09033
+                    End
+
+                    LayoutCachedLeft =4600
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =7700
+                    LayoutCachedHeight =400
+                End
+                Begin TextBox
+                    DecimalPlaces =2
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =7900
+                    Top =100
+                    Width =3100
+                    Height =300
+                    TabIndex =3
+                    Name ="FormatTwo"
+                    ControlSource ="PartPrice"
+                    Format ="Fixed"
+                    GUID = Begin
+                        0xa7c647034468b940b5e68873b806a51d
+                    End
+
+                    LayoutCachedLeft =7900
+                    LayoutCachedTop =100
+                    LayoutCachedWidth =11000
+                    LayoutCachedHeight =400
+                End
+            End
+        End
+    End
+End

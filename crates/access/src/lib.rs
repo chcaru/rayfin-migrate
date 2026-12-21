@@ -27,21 +27,26 @@ mod design;
 mod diagnose;
 mod error;
 mod extract;
+mod macro_steps;
 mod model;
 mod names;
 mod number;
 mod objects;
 mod part;
+mod query_design;
+mod resources;
 mod statement;
 mod tables;
 mod text;
 mod values;
+mod vba;
 mod working;
 mod xml;
 
 pub mod bundle;
 pub mod codes;
 pub mod coverage;
+pub mod forms;
 pub mod inventory;
 pub mod kind;
 
@@ -108,11 +113,13 @@ pub struct Limits {
     pub max_part_bytes: u64,
     /// Largest total uncompressed size read for the inventory, capped at 2 GiB.
     pub max_content_bytes: u64,
-    /// Maximum retained bytes charged to the package, including ZIP metadata and working state.
+    /// Maximum retained bytes charged to the package, including ZIP metadata, working state,
+    /// and any subsequent forms projection.
     /// Defaults to 80 MiB, at least twenty times the measured sample's charge.
     pub max_kept_bytes: u64,
-    /// Maximum steps charged while reading the package.
-    /// Defaults to 586 million, at least a hundred times the measured sample's steps.
+    /// Maximum steps charged while reading the package and projecting forms.
+    /// Defaults to 586 million, at least a hundred times the steps of the measured sample's
+    /// inventory read; a forms build charges the same counter and was not measured.
     pub max_steps: u64,
 }
 

@@ -1,0 +1,243 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =617996221
+Begin Form
+    DividingLines = NotDefault
+    AllowAdditions = NotDefault
+    AllowDesignChanges = NotDefault
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =5
+    Right =19992
+    Bottom =8796
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0xc4df7fcafaa4e640
+    End
+    GUID = Begin
+        0x5ccf04e826d8964ea51d94e5356f06be
+    End
+    NameMap = Begin
+        0x0acc0e55000000005c7d39fd01abb14c8e899995249cc6c90000000032ec7fca ,
+        0xfaa4e640000000000000000071004c006f0074004c0069006e00650073000000 ,
+        0x000000001a5ef5d1da4ff347be12dba00f239669070000005c7d39fd01abb14c ,
+        0x8e899995249cc6c9500061007200740049004400000000000000e96d37942886 ,
+        0xec4180da95b72664917b0000000032ec7fcafaa4e64000000000000000007100 ,
+        0x4c0069006e00650050006100720074004c006900730074000000000000008b37 ,
+        0x085cf4afb845af7d1a90e4598590070000005c7d39fd01abb14c8e899995249c ,
+        0xc6c94c0069006e00650050007200690063006500000000000000d7b1038abcac ,
+        0xe244ad0b38386cc35384070000005c7d39fd01abb14c8e899995249cc6c95500 ,
+        0x6e00690074007300000000000000000000000000000000000000000000000c00 ,
+        0x0000050000000000000000000000000000000000
+    End
+    RecordSource ="qLotLines"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ComboBox
+            AddColon = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =2102279
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin FormHeader
+            Height =0
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0xb17eace939cd934da2ee53c3abeb0267
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+        End
+        Begin Section
+            Height =410
+            Name ="Detail"
+            GUID = Begin
+                0x46fc490654139145bffbc4516ae4803e
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin ComboBox
+                    LimitToList = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =3
+                    Left =150
+                    Top =45
+                    Width =1780
+                    Height =300
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"\";\"\";\"10\";\"120\""
+                    GUID = Begin
+                        0x800088c8e43c07408b4e0b66ba3b7d4d
+                    End
+                    Name ="LinePart"
+                    ControlSource ="PartID"
+                    RowSourceType ="Table/Query"
+                    RowSource ="qLinePartList"
+                    ColumnWidths ="0;1440;0"
+                    BaseInfo ="\"qLinePartList\";\"Parts\";\"\";\"PartID\";\"PartName\";\"Index_55BC7BA7_4DF0_4"
+                        "B9E\""
+
+                    LayoutCachedLeft =150
+                    LayoutCachedTop =45
+                    LayoutCachedWidth =1930
+                    LayoutCachedHeight =345
+                End
+                Begin TextBox
+                    DecimalPlaces =0
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1980
+                    Top =45
+                    Width =1400
+                    Height =300
+                    TabIndex =1
+                    Name ="UnitPrice"
+                    ControlSource ="LinePrice"
+                    Format ="Fixed"
+                    GUID = Begin
+                        0xfd184c8c0ce61f4cba8e94e580ca3d5d
+                    End
+
+                    LayoutCachedLeft =1980
+                    LayoutCachedTop =45
+                    LayoutCachedWidth =3380
+                    LayoutCachedHeight =345
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =3460
+                    Top =45
+                    Width =700
+                    Height =300
+                    TabIndex =2
+                    Name ="Quantity"
+                    ControlSource ="Units"
+                    GUID = Begin
+                        0xd5d846d30d284d40b6f954e82d9d89e5
+                    End
+
+                    LayoutCachedLeft =3460
+                    LayoutCachedTop =45
+                    LayoutCachedWidth =4160
+                    LayoutCachedHeight =345
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =4220
+                    Top =45
+                    Width =1700
+                    Height =300
+                    TabIndex =3
+                    Name ="LineTotal"
+                    ControlSource ="=[LinePrice]*[Units]"
+                    Format ="Fixed"
+                    GUID = Begin
+                        0x347a745f0d5a0044bac3c5896d153ed8
+                    End
+
+                    LayoutCachedLeft =4220
+                    LayoutCachedTop =45
+                    LayoutCachedWidth =5920
+                    LayoutCachedHeight =345
+                End
+            End
+        End
+        Begin FormFooter
+            Height =420
+            Name ="FormFooter"
+            GUID = Begin
+                0x51735ee12c275d4ba7602bfea14ffd1a
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =4220
+                    Top =50
+                    Width =1700
+                    Height =300
+                    Name ="LotTotal"
+                    ControlSource ="=Sum([LinePrice]*[Units])"
+                    Format ="$#,##0.00;($#,##0.00)"
+                    GUID = Begin
+                        0xccde707eeb6abe48961cedb5edd9c93d
+                    End
+
+                    LayoutCachedLeft =4220
+                    LayoutCachedTop =50
+                    LayoutCachedWidth =5920
+                    LayoutCachedHeight =350
+                End
+            End
+        End
+    End
+End

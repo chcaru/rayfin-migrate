@@ -1,0 +1,334 @@
+34d237f19d5e2ee2fe3dd84d42b22b865c0cf617af86d07ad5e8aa7ca96469aa  .gitignore
+1ceef8a61685f6630581953f4e10e9da22dc347ba610605390882018428e3d4a  .prettierrc.json
+7c77a44a8acd9b41fdc209864a8016b3d430b5d0e09309818d5b7444336df744  LICENSE
+561d63dbc2b782682fabd5c0866d58640df6e7701ffceb4a80fea16a0be8c324  package.json
+92e58510764ad20c2ba7b6741304b16179f06b95c8738f941e37692713842047  packages/frontend/eslint.config.js
+d102705ce95ac698a1fb1536f35de0cf95e35b644016aec00d39c25e3934af3a  packages/frontend/index.html
+ddaf02a7fa266b97e216f3ddfb46f0e1c37b4e8fda6d964107a4ea400b5b29b9  packages/frontend/package.json
+73745302c425901db44e04b95eed9bcbd0c1e0711c642b12ba3b538e337e4728  packages/frontend/public/app-icon.svg
+f82cab65473481879262864724a5f98a88ae58ca0381c23b13db8c14d48a1b95  packages/frontend/src/App.tsx
+aaeebb28b47653edc034c6e830fa6e4bd68439ed75bc37af63d97492b4cae3ff  packages/frontend/src/__tests__/setup.ts
+793c9f9eeebcd575b38818e2b2a7a57244f81a0c9a50e8c5828e5ff2bc77b86c  packages/frontend/src/forms/entities.ts
+ec574f11795f1f099cc6aca8eb1bee3fa7c26127e6e4a0bd1aded57c88fe614f  packages/frontend/src/forms/f-5.tsx
+0f0af943fb580e9fb59b499ea6a8d20685823c4330a62546c11bfc30da259a62  packages/frontend/src/forms/form-fixtures.ts
+fc895867c72989aceebac6d4aba641451e751d701dd574a3ce8ea6e5c1c3ca3e  packages/frontend/src/forms/form-runtime.tsx
+2b12d489e19e227d7cc38fc1096cbda184daa2ef047e4db45e5e4bcb755bb9d1  packages/frontend/src/forms/form-values.ts
+4245514ab5018ec8dc5ae43ae5a04b56c45aaea2d2b49d14931793d3eb40b80d  packages/frontend/src/forms/lists.ts
+7ac8d25bbfd24a8bf0fc6ae71869aecf0ae17c1220507e2ae02e567e12f6e402  packages/frontend/src/forms/record-adapter.ts
+bc04859ae4bc7cac08def934273d8a9839bf53452c5bec9277dd328c89264458  packages/frontend/src/forms/slots.ts
+75463fa01ef2c92be7223c4247d44f38d1d9bc06c50b14ebbdd037f44c07cc02  packages/frontend/src/global.css
+5f0eb9d4cf28567d7ae14cca32cf08ad97993f330a95895f0f4902e53eec997e  packages/frontend/src/main.tsx
+3a8a7d8de7cbb7973cdc8566b8b34a03a0af61ae8dc69feea1fc0791715df7e7  packages/frontend/src/vite-env.d.ts
+bb25979afff6f99a95ea654319304616453fdc3ee47b93955966bb07a9229a3a  packages/frontend/tsconfig.json
+aedfc032b633649f3b85c298b4ac7dfe7f5ac37f16b69f9efe56ea68d258da70  packages/frontend/vitest.config.ts
+d183ff74e483390cb5917326c14fe97d60fe3b9c467aa9e7ecbb76b128d5214e  tsconfig.base.json
+96651ac4556fe5c1cdcc4445854bec292e6ff4ff7ca4c689a1e167a42ada3154  migration/source-map.json
+
+import { accessFormat, type FieldValue, type RecordRow } from '@rayfin-migrate/kit';
+import {
+  FormLabel,
+  FormOptionButton,
+  FormOptionGroup,
+  FormPage,
+  FormSection,
+  FormTextBox,
+  type FormDef,
+} from '@rayfin-migrate/kit/forms';
+import type { ReactElement } from 'react';
+
+import { entities, regional } from './entities';
+import { useDisplayedForm, type FormProps } from './form-runtime';
+import { field } from './form-values';
+
+export const definition = {
+  ...{ id: 'f-5', view: 'continuous', window: 'page', permissions: { edits: true, additions: true, deletions: true } },
+  source: { entity: entities['query:qNewestLots'], order: [{ field: 'Received', descending: true }], updatable: false },
+} satisfies FormDef;
+const filters = [] as const;
+
+const format13 = accessFormat('General Date', regional);
+const format16 = accessFormat('$#,##0.00;($#,##0.00)', regional);
+
+export function F5(props: FormProps): ReactElement {
+  const values: Readonly<Record<string, (row: RecordRow | null) => FieldValue>> = {
+    ['Period']: () => 1,
+    ['Period1']: () => 1,
+    ['Period2']: () => 2,
+    ['Period3']: () => 3,
+    ['Period4']: () => 4,
+    ['LineIDLabel']: () => 'Line',
+    ['LotIDLabel']: () => 'Lot',
+    ['ReceivedLabel']: () => 'Received',
+    ['PartIDLabel']: () => 'Part',
+    ['UnitsLabel']: () => 'Units',
+    ['LinePriceLabel']: () => 'Price',
+    ['LineIDBox']: (row) => field(row, 'LineID'),
+    ['LotIDBox']: (row) => field(row, 'LotID'),
+    ['ReceivedBox']: (row) => field(row, 'Received'),
+    ['PartIDBox']: (row) => field(row, 'PartID'),
+    ['UnitsBox']: (row) => field(row, 'Units'),
+    ['LinePriceBox']: (row) => field(row, 'LinePrice'),
+  };
+  const form = useDisplayedForm(definition, props, values, filters);
+
+  return (
+    <div data-rfm-form-scope="" data-rfm-form-loading={form.filterStatus === 'waiting'}>
+      <FormPage
+        store={form.store}
+        {...(props.insideWidth === undefined ? {} : { insideWidth: props.insideWidth })}
+        {...(props.insideHeight === undefined ? {} : { insideHeight: props.insideHeight })}
+        width={8884}
+        navigationButtons
+        recordSelectors
+        headerHeight={880}
+        detailHeight={375}
+        footerHeight={0}
+        header={
+          <FormSection kind="header" height={880} visible background="#b8d4f0">
+            <FormOptionGroup
+              id="f-5-period"
+              visible
+              enabled
+              tabIndex={0}
+              tabStop
+              rect={[110, 80, 7140, 430]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              default={1}
+            >
+              <FormOptionButton
+                id="f-5-period-1"
+                visible
+                enabled
+                tabIndex={1}
+                tabStop
+                rect={[90, 40, 250, 250]}
+                anchor={{ horizontal: 'left', vertical: 'top' }}
+                value={1}
+              />
+              <FormOptionButton
+                id="f-5-period-2"
+                visible
+                enabled
+                tabIndex={2}
+                tabStop
+                rect={[1790, 40, 250, 250]}
+                anchor={{ horizontal: 'left', vertical: 'top' }}
+                value={2}
+              />
+              <FormOptionButton
+                id="f-5-period-3"
+                visible
+                enabled
+                tabIndex={3}
+                tabStop
+                rect={[3490, 40, 250, 250]}
+                anchor={{ horizontal: 'left', vertical: 'top' }}
+                value={3}
+              />
+              <FormOptionButton
+                id="f-5-period-4"
+                visible
+                enabled
+                tabIndex={4}
+                tabStop
+                rect={[5190, 40, 250, 250]}
+                anchor={{ horizontal: 'left', vertical: 'top' }}
+                value={4}
+              />
+            </FormOptionGroup>
+            <FormLabel
+              id="f-5-line-idlabel"
+              visible
+              enabled
+              tabIndex={5}
+              tabStop
+              rect={[140, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Line"
+            />
+            <FormLabel
+              id="f-5-lot-idlabel"
+              visible
+              enabled
+              tabIndex={6}
+              tabStop
+              rect={[1360, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Lot"
+            />
+            <FormLabel
+              id="f-5-received-label"
+              visible
+              enabled
+              tabIndex={7}
+              tabStop
+              rect={[2580, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Received"
+            />
+            <FormLabel
+              id="f-5-part-idlabel"
+              visible
+              enabled
+              tabIndex={8}
+              tabStop
+              rect={[3800, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Part"
+            />
+            <FormLabel
+              id="f-5-units-label"
+              visible
+              enabled
+              tabIndex={9}
+              tabStop
+              rect={[5020, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Units"
+            />
+            <FormLabel
+              id="f-5-line-price-label"
+              visible
+              enabled
+              tabIndex={10}
+              tabStop
+              rect={[6240, 520, 1170, 290]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Price"
+            />
+          </FormSection>
+        }
+        detail={
+          <FormSection kind="detail" height={375} visible alternateBackground="#f2f2f2">
+            <FormTextBox
+              id="f-5-line-idbox"
+              visible
+              enabled
+              tabIndex={11}
+              tabStop
+              rect={[140, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="LineID"
+              datePicker
+            />
+            <FormTextBox
+              id="f-5-lot-idbox"
+              visible
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[1360, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="LotID"
+              datePicker
+            />
+            <FormTextBox
+              id="f-5-received-box"
+              visible
+              enabled
+              tabIndex={2}
+              tabStop
+              rect={[2580, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="Received"
+              datePicker
+              format={format13}
+            />
+            <FormTextBox
+              id="f-5-part-idbox"
+              visible
+              enabled
+              tabIndex={3}
+              tabStop
+              rect={[3800, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="PartID"
+              datePicker
+            />
+            <FormTextBox
+              id="f-5-units-box"
+              visible
+              enabled
+              tabIndex={4}
+              tabStop
+              rect={[5020, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="Units"
+              datePicker
+            />
+            <FormTextBox
+              id="f-5-line-price-box"
+              visible
+              enabled
+              tabIndex={5}
+              tabStop
+              rect={[6240, 40, 1170, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="LinePrice"
+              datePicker
+              format={format16}
+            />
+          </FormSection>
+        }
+        footer={<FormSection kind="footer" height={0} visible></FormSection>}
+      />
+      {form.message && <output role="status">{form.message}</output>}
+      {form.filterMessage && (
+        <output
+          role={form.filterStatus === 'error' ? 'alert' : 'status'}
+          data-rfm-form-error={form.filterStatus === 'error' ? '' : undefined}
+        >
+          {form.filterMessage}
+        </output>
+      )}
+    </div>
+  );
+}

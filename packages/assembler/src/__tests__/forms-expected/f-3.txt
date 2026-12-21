@@ -1,0 +1,324 @@
+34d237f19d5e2ee2fe3dd84d42b22b865c0cf617af86d07ad5e8aa7ca96469aa  .gitignore
+1ceef8a61685f6630581953f4e10e9da22dc347ba610605390882018428e3d4a  .prettierrc.json
+7c77a44a8acd9b41fdc209864a8016b3d430b5d0e09309818d5b7444336df744  LICENSE
+561d63dbc2b782682fabd5c0866d58640df6e7701ffceb4a80fea16a0be8c324  package.json
+92e58510764ad20c2ba7b6741304b16179f06b95c8738f941e37692713842047  packages/frontend/eslint.config.js
+d102705ce95ac698a1fb1536f35de0cf95e35b644016aec00d39c25e3934af3a  packages/frontend/index.html
+ddaf02a7fa266b97e216f3ddfb46f0e1c37b4e8fda6d964107a4ea400b5b29b9  packages/frontend/package.json
+73745302c425901db44e04b95eed9bcbd0c1e0711c642b12ba3b538e337e4728  packages/frontend/public/app-icon.svg
+010c3d6bfec014bbdf4a5a364245c12981bdebd1e1c3496e04025a99af097bae  packages/frontend/src/App.tsx
+aaeebb28b47653edc034c6e830fa6e4bd68439ed75bc37af63d97492b4cae3ff  packages/frontend/src/__tests__/setup.ts
+7686178e2cc28d348bdf6084720e8c44c5507d83831fdbcb01e27e56b037fa0a  packages/frontend/src/forms/entities.ts
+6798936847f431b58af6456d3c6624ee9164a42c71902dc94f2d989ad35359d7  packages/frontend/src/forms/f-3.tsx
+760bdc2d2195561a1d3e7308a14b0f463ceca75419764604001d6598cee2c3b1  packages/frontend/src/forms/f-4.tsx
+ec574f11795f1f099cc6aca8eb1bee3fa7c26127e6e4a0bd1aded57c88fe614f  packages/frontend/src/forms/f-5.tsx
+0f0af943fb580e9fb59b499ea6a8d20685823c4330a62546c11bfc30da259a62  packages/frontend/src/forms/form-fixtures.ts
+fc895867c72989aceebac6d4aba641451e751d701dd574a3ce8ea6e5c1c3ca3e  packages/frontend/src/forms/form-runtime.tsx
+2b12d489e19e227d7cc38fc1096cbda184daa2ef047e4db45e5e4bcb755bb9d1  packages/frontend/src/forms/form-values.ts
+a8612918f71d68ea299fe014ac53f090cb09356829b53b9253c27c4b61ed963d  packages/frontend/src/forms/lists.ts
+7ac8d25bbfd24a8bf0fc6ae71869aecf0ae17c1220507e2ae02e567e12f6e402  packages/frontend/src/forms/record-adapter.ts
+a6b2bbf3eedbda7460cac1b7e5481e40f5e1abce91cc461d8ee9eb98da73a4cc  packages/frontend/src/forms/slots.ts
+75463fa01ef2c92be7223c4247d44f38d1d9bc06c50b14ebbdd037f44c07cc02  packages/frontend/src/global.css
+5f0eb9d4cf28567d7ae14cca32cf08ad97993f330a95895f0f4902e53eec997e  packages/frontend/src/main.tsx
+3a8a7d8de7cbb7973cdc8566b8b34a03a0af61ae8dc69feea1fc0791715df7e7  packages/frontend/src/vite-env.d.ts
+bb25979afff6f99a95ea654319304616453fdc3ee47b93955966bb07a9229a3a  packages/frontend/tsconfig.json
+aedfc032b633649f3b85c298b4ac7dfe7f5ac37f16b69f9efe56ea68d258da70  packages/frontend/vitest.config.ts
+d183ff74e483390cb5917326c14fe97d60fe3b9c467aa9e7ecbb76b128d5214e  tsconfig.base.json
+4b18548c617c46a60f0a2f25f4bb37ba180b28ea34e5d706382a90b5a02f0b9f  migration/source-map.json
+
+import { accessFormat, type FieldValue, type RecordRow } from '@rayfin-migrate/kit';
+import {
+  FormButton,
+  FormComboBox,
+  FormLabel,
+  FormPage,
+  FormSection,
+  FormSubform,
+  FormTextBox,
+  type FormDef,
+} from '@rayfin-migrate/kit/forms';
+import type { ReactElement } from 'react';
+
+import { entities, regional } from './entities';
+import { useDisplayedForm, type FormProps } from './form-runtime';
+import { cell, field } from './form-values';
+import { lists } from './lists';
+
+export const definition = {
+  ...{ id: 'f-3', view: 'single', window: 'modal', permissions: { edits: true, additions: true, deletions: true } },
+  source: { entity: entities['query:qLots'], order: [{ field: 'LotID' }], updatable: true },
+} satisfies FormDef;
+const filters = [] as const;
+
+const format5 = accessFormat('General Date', regional);
+const link12 = { master: ['LotID'], child: ['LotID'] } as const;
+
+export function F3(props: FormProps): ReactElement {
+  const values: Readonly<Record<string, (row: RecordRow | null) => FieldValue>> = {
+    ['Title']: () => 'Lot card',
+    ['ListDefault']: () => null,
+    ['ListColumnTwo']: () => null,
+    ['LotKey']: (row) => field(row, 'LotID'),
+    ['LotKeyLabel']: () => 'Lot',
+    ['ReceiptDate']: (row) => field(row, 'Received'),
+    ['ReceiptDateLabel']: () => 'Received',
+    ['StageText']: (row) => field(row, 'StageName'),
+    ['StageTextLabel']: () => 'Stage',
+    ['StageHint']: () => cell({ kind: 'text', value: 'Stage details' }),
+    ['ChoosePart']: (row) => field(row, 'PartID'),
+    ['ChooseStage']: (row) => field(row, 'StageID'),
+    ['LotLines']: () => null,
+    ['History']: () => null,
+    ['NewLot']: () => null,
+  };
+  const form = useDisplayedForm(definition, props, values, filters);
+
+  return (
+    <div data-rfm-form-scope="" data-rfm-form-loading={form.filterStatus === 'waiting'}>
+      <FormPage
+        store={form.store}
+        {...(props.insideWidth === undefined ? {} : { insideWidth: props.insideWidth })}
+        {...(props.insideHeight === undefined ? {} : { insideHeight: props.insideHeight })}
+        width={8884}
+        navigationButtons={false}
+        recordSelectors={false}
+        caption="Lot card"
+        headerHeight={480}
+        detailHeight={4350}
+        footerHeight={390}
+        header={
+          <FormSection kind="header" height={480} visible background="#b8d4f0">
+            <FormLabel
+              id="f-3-title"
+              visible
+              enabled
+              tabIndex={0}
+              tabStop
+              rect={[120, 70, 2350, 350]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Lot card"
+            />
+            <FormComboBox
+              id="f-3-list-default"
+              visible
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[2540, 70, 1910, 340]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#071420' }}
+              list={lists['f-3.ListDefault']}
+              readers={form.readers}
+            />
+            <FormComboBox
+              id="f-3-list-column-two"
+              visible
+              enabled
+              tabIndex={1}
+              tabStop
+              rect={[4610, 70, 1910, 340]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#071420' }}
+              list={lists['f-3.ListColumnTwo']}
+              readers={form.readers}
+            />
+          </FormSection>
+        }
+        detail={
+          <FormSection kind="detail" height={4350} visible alternateBackground="#f2f2f2">
+            <FormTextBox
+              id="f-3-lot-key"
+              visible
+              enabled
+              locked
+              tabIndex={3}
+              tabStop
+              rect={[1560, 150, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="LotID"
+              datePicker
+            />
+            <FormLabel
+              id="f-3-lot-key-label"
+              visible
+              enabled
+              tabIndex={4}
+              tabStop
+              rect={[260, 150, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Lot"
+              for="f-3-lot-key"
+            />
+            <FormTextBox
+              id="f-3-receipt-date"
+              visible
+              enabled={false}
+              tabIndex={1}
+              tabStop
+              rect={[1560, 560, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="Received"
+              datePicker
+              format={format5}
+            />
+            <FormLabel
+              id="f-3-receipt-date-label"
+              visible
+              enabled
+              tabIndex={6}
+              tabStop
+              rect={[260, 560, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Received"
+              for="f-3-receipt-date"
+            />
+            <FormTextBox
+              id="f-3-stage-text"
+              visible
+              enabled
+              locked
+              tabIndex={2}
+              tabStop
+              rect={[1560, 970, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              field="StageName"
+              datePicker
+            />
+            <FormLabel
+              id="f-3-stage-text-label"
+              visible
+              enabled
+              tabIndex={8}
+              tabStop
+              rect={[260, 970, 1200, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#666666',
+                backgroundColor: 'transparent',
+              }}
+              caption="Stage"
+              for="f-3-stage-text"
+            />
+            <FormTextBox
+              id="f-3-stage-hint"
+              visible
+              enabled
+              locked
+              tabStop={false}
+              rect={[1560, 1380, 2000, 300]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' }}
+              value={(row) => values['StageHint']?.(row) ?? null}
+              datePicker
+            />
+            <FormComboBox
+              id="f-3-choose-part"
+              visible
+              enabled
+              tabIndex={4}
+              tabStop
+              rect={[3780, 150, 2340, 340]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#071420' }}
+              field="PartID"
+              list={lists['f-3.ChoosePart']}
+              readers={form.readers}
+            />
+            <FormComboBox
+              id="f-3-choose-stage"
+              visible
+              enabled
+              tabIndex={5}
+              tabStop
+              rect={[3780, 560, 2340, 340]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{ fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#071420' }}
+              field="StageID"
+              list={lists['f-3.ChooseStage']}
+              readers={form.readers}
+            />
+            <FormSubform
+              id="f-3-lot-lines"
+              visible
+              enabled
+              tabIndex={6}
+              tabStop
+              rect={[140, 1780, 6300, 1190]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              link={link12}
+              form={(open) => form.subform('f-4', 'LotLines', open, 6300, 1190)}
+            />
+            <FormSubform
+              id="f-3-history"
+              visible
+              enabled
+              tabIndex={7}
+              tabStop
+              rect={[140, 3040, 8300, 1190]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              form={(open) => form.subform('f-5', 'History', open, 8300, 1190)}
+            />
+          </FormSection>
+        }
+        footer={
+          <FormSection kind="footer" height={390} visible>
+            <FormButton
+              id="f-3-new-lot"
+              visible
+              enabled
+              tabIndex={14}
+              tabStop
+              rect={[140, 40, 1700, 330]}
+              anchor={{ horizontal: 'left', vertical: 'top' }}
+              style={{
+                fontFamily: 'Aptos',
+                fontSize: '11pt',
+                fontWeight: 400,
+                color: '#404040',
+                backgroundColor: '#46b1e1',
+              }}
+              caption="New lot"
+              onClick={() => form.navigate([{ kind: 'goToRecord', to: { kind: 'new' } }])}
+            />
+          </FormSection>
+        }
+      />
+      {form.message && <output role="status">{form.message}</output>}
+      {form.filterMessage && (
+        <output
+          role={form.filterStatus === 'error' ? 'alert' : 'status'}
+          data-rfm-form-error={form.filterStatus === 'error' ? '' : undefined}
+        >
+          {form.filterMessage}
+        </output>
+      )}
+    </div>
+  );
+}

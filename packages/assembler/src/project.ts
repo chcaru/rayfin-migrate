@@ -395,7 +395,7 @@ enableStateProbe();
 ${provider}`;
 }
 
-function fixtureHtml(input: AppInput): string {
+export function fixtureHtml(input: Pick<AppInput, 'app'>): string {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -413,7 +413,7 @@ function fixtureHtml(input: AppInput): string {
 `;
 }
 
-function fixtureConfig(): string {
+export function fixtureConfig(): string {
   return `import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';

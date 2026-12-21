@@ -152,11 +152,17 @@ pub(crate) fn read_query(
     let (first_keyword, declares_parameters) =
         sql_header(budget, sql.as_deref().unwrap_or_default())?;
     check_unvisited(&tree.blocks[(ROOT + 1)..], ["SQL", "Connect"], &mut values)?;
+    let design = if held_as == HeldAs::DesignTree {
+        crate::query_design::read(tree, &mut values)?
+    } else {
+        None
+    };
     Ok(Query {
         name,
         held_as,
         sql_source,
         sql: sql.filter(|sql| !sql.is_empty()),
+        design,
         first_keyword,
         declares_parameters,
         has_connection_string,
@@ -213,6 +219,7 @@ pub(crate) fn read_design(
     }
     let mut design = Design {
         name,
+        document: budget.keep(values.part())?,
         record_source: values.optional(
             block
                 .map(|block| block.nonempty_text(budget, "RecordSource"))
@@ -650,12 +657,14 @@ fn read_events(
             "[Event Procedure]" => EventHandler::Code,
             "[Embedded Macro]" => {
                 budget.ordered_probe(embedded.len(), event.len())?;
-                let actions = embedded
+                embedded
                     .remove(event)
-                    .map(|id| values.actions(tree, id))
+                    .map(|id| crate::macro_steps::handler(tree, id, values))
                     .transpose()?
-                    .unwrap_or_default();
-                EventHandler::EmbeddedMacro { actions }
+                    .unwrap_or_else(|| EventHandler::EmbeddedMacro {
+                        actions: KeptList::default(),
+                        steps: KeptList::default(),
+                    })
             }
             value => {
                 if value.starts_with('=') {
@@ -695,9 +704,7 @@ fn read_events(
                 Event {
                     on,
                     event: budget.keep(event)?,
-                    handler: EventHandler::EmbeddedMacro {
-                        actions: values.actions(tree, id)?,
-                    },
+                    handler: crate::macro_steps::handler(tree, id, values)?,
                 },
             )?;
         }

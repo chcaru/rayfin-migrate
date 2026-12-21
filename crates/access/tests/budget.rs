@@ -164,6 +164,7 @@ fn every_written_value_was_charged_and_the_budget_is_exact() {
     println!("Synthetic union: {} paths", paths.len());
     // `RFM_ACCESS_BUDGET_SAMPLE` names one sample file to check; without it, the fetched corpus
     // samples are checked.
+    // The separate forms check also takes RFM_ACCESS_SAMPLE_ENGINE for the same template.
     if let Some(path) = std::env::var_os("RFM_ACCESS_BUDGET_SAMPLE").map(PathBuf::from) {
         check_package(
             "Public sample",
@@ -208,10 +209,11 @@ fn serialized_output_uses_only_allowed_field_types() {
         bool i64 u8 u64 usize Option BudgetUsed Kept KeptList KeptMap \
         Counts Coverage DiagnosticKey Diagnostics DocumentPath PartKind SeverityCounts \
         Control ControlDefault DataMacro Design DesignProperty Event EventHandler EventOwner \
-        ExternalSource Field GroupLevel HeldAs IgnoredText Index IndexField Inventory \
-        InventoryCounts InventoryCoverage InventoryEntry InventoryKind LinkedTable Macro Module \
-        NamedObject NavigationPane NotRead Package Part Query Relationship RelationshipField \
-        Report Section SourceInfo SqlSource \
+        ExternalSource ExpressionClause Field FormQueryEvidence FormQueryExpression GroupLevel HeldAs IgnoredText Index IndexField Inventory \
+        InventoryCounts InventoryCoverage InventoryEntry InventoryKind LinkedTable Macro \
+        MacroArgument MacroStep Module NamedObject NavigationPane NotRead Package Part Query \
+        QueryColumn QueryDesign QueryJoin QueryOrder Relationship RelationshipField Report \
+        Resource ResourceMediaType Section SourceInfo SqlSource \
         Table TextCoverage UnhandledText UnknownObjectType XmlCoverage"
         .split_whitespace()
         .collect();

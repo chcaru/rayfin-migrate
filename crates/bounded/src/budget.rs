@@ -75,6 +75,11 @@ impl Budget {
         }
     }
 
+    /// Returns the first exhausted limit, including one from a discarded operation.
+    pub fn check(&self) -> Result<(), Spent> {
+        self.spent.get().map_or(Ok(()), Err)
+    }
+
     /// Charges bytes against the retention limit.
     pub fn charge(&self, bytes: u64) -> Result<(), Spent> {
         self.take(bytes, 0)
@@ -90,7 +95,8 @@ impl Budget {
         self.step((len as u64).div_ceil(64))
     }
 
-    fn repeated_work(&self, count: usize, len: usize) -> Result<(), Spent> {
+    /// Charges the work for each of `count` inputs of length `len`.
+    pub fn repeated_work(&self, count: usize, len: usize) -> Result<(), Spent> {
         self.step((count as u64).saturating_mul((len as u64).div_ceil(64)))
     }
 
@@ -159,6 +165,21 @@ impl Budget {
     pub fn record<T>(&self) -> Result<(), Spent> {
         const { assert!(size_of::<T>() <= MAX_RECORD_BYTES) };
         self.take(RECORD_CHARGE, 1)
+    }
+
+    /// Charges for a batch of retained output records.
+    pub fn output_records<T>(&self, count: usize) -> Result<(), Spent> {
+        let count = count as u64;
+        self.take(
+            count.saturating_mul((size_of::<T>() as u64).max(RECORD_CHARGE)),
+            count,
+        )
+    }
+
+    /// Charges before making an owned copy of text for an output type.
+    pub fn own(&self, text: &str) -> Result<crate::working::String, Spent> {
+        self.charge_text(text.len())?;
+        Ok(text.to_owned())
     }
 
     /// Charges a record before appending it to the list.

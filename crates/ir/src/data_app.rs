@@ -9,7 +9,7 @@ use crate::app::{AppAsset, AppIdentity};
 use crate::{DiagnosticCode, Diagnostics, NodeId, SourceLocation};
 
 /// Version of the data app input's shape. Bump on any change a consumer could observe.
-pub const DATA_APP_INPUT_VERSION: u32 = 1;
+pub const DATA_APP_INPUT_VERSION: u32 = 2;
 
 /// The assembly input of one database's forms.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -116,6 +116,12 @@ pub struct Entity {
     pub id: String,
     /// `table:<name>`, or `query:<name>` for a view.
     pub source: NodeId,
+    /// Exact inventory text for an inline SQL row source; not emitted into the app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_text: Option<String>,
+    /// Name of the field carrying a saved query's written order instead of its sort terms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_order: Option<String>,
     /// Entity kind.
     pub kind: EntityKind,
     /// Fields in key order, empty for a view.
@@ -159,6 +165,9 @@ pub struct EntityField {
     /// Read as an `ExactNumber`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub exact: bool,
+    /// A column the view adds for an aggregate over an expression.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub computed: Option<FormExpr>,
 }
 
 /// A field's type, as `access.md`'s table of types names it.
@@ -994,6 +1003,9 @@ pub struct DatasheetColumn {
     /// `ColumnOrder`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<u32>,
+    /// `TabIndex` for ordering a column that is not a tab stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_index: Option<u32>,
     /// `ColumnWidth`, in twips.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<i64>,
@@ -1077,6 +1089,9 @@ pub enum ListSource {
     Entity {
         /// Entity id.
         entity: String,
+        /// Stated list order; empty uses the entity's default order.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        order: Vec<OrderTerm>,
     },
     /// A list of values.
     Values {
@@ -1541,6 +1556,7 @@ mod tests {
             server_filled: false,
             required: false,
             default: Some(default),
+            computed: None,
         })
         .collect();
         let input = DataAppInput {
@@ -1553,14 +1569,44 @@ mod tests {
                 env_prefix: "SAMPLE".into(),
             },
             regional,
-            entities: vec![Entity {
-                id: "sample".into(),
-                source: "table:Sample".parse().unwrap(),
-                kind: EntityKind::Table,
-                key: vec!["id".into()],
-                row_version: None,
-                fields,
-            }],
+            entities: vec![
+                Entity {
+                    id: "sample".into(),
+                    source: "table:Sample".parse().unwrap(),
+                    source_text: None,
+                    source_order: None,
+                    kind: EntityKind::Table,
+                    key: vec!["id".into()],
+                    row_version: None,
+                    fields,
+                },
+                Entity {
+                    id: "total".into(),
+                    source: "query:Total".parse().unwrap(),
+                    source_text: None,
+                    source_order: None,
+                    kind: EntityKind::View,
+                    key: Vec::new(),
+                    row_version: None,
+                    fields: vec![EntityField {
+                        name: "lineTotal".into(),
+                        access_type: AccessType::Currency,
+                        server_filled: false,
+                        required: false,
+                        default: None,
+                        exact: true,
+                        computed: Some(FormExpr::Binary {
+                            op: BinaryOp::Multiply,
+                            left: Box::new(FormExpr::Field {
+                                name: "price".into(),
+                            }),
+                            right: Box::new(FormExpr::Field {
+                                name: "units".into(),
+                            }),
+                        }),
+                    }],
+                },
+            ],
             forms: vec![FormModule {
                 id: "sample".into(),
                 source: "form:Sample".parse().unwrap(),
@@ -1590,7 +1636,33 @@ mod tests {
                 }],
                 controls,
             }],
-            lists: Vec::new(),
+            lists: vec![
+                ListModule {
+                    id: "ordered".into(),
+                    source: ListSource::Entity {
+                        entity: "sample".into(),
+                        order: vec![OrderTerm {
+                            field: "name".into(),
+                            descending: true,
+                        }],
+                    },
+                    columns: 1,
+                    bound_column: 1,
+                    widths: Vec::new(),
+                    limit_to_list: false,
+                },
+                ListModule {
+                    id: "usual".into(),
+                    source: ListSource::Entity {
+                        entity: "sample".into(),
+                        order: Vec::new(),
+                    },
+                    columns: 1,
+                    bound_column: 1,
+                    widths: Vec::new(),
+                    limit_to_list: false,
+                },
+            ],
             navigation: vec![NavItem {
                 slot: "sample.Open.onClick".into(),
                 steps: vec![
@@ -1620,6 +1692,21 @@ mod tests {
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(serde_json::to_vec(&input).unwrap(), bytes);
         let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            json.pointer("/lists/0/source/order"),
+            Some(&serde_json::json!([{"field": "name", "descending": true}]))
+        );
+        assert_eq!(
+            json.pointer("/entities/1/fields/0/computed"),
+            Some(&serde_json::json!({
+                "kind": "binary",
+                "op": "multiply",
+                "left": {"kind": "field", "name": "price"},
+                "right": {"kind": "field", "name": "units"},
+            }))
+        );
+        assert!(json.pointer("/lists/1/source/order").is_none());
+        assert!(json.pointer("/entities/0/fields/0/computed").is_none());
         for path in [
             "/entities/0/fields/1/default/value",
             "/forms/0/recordSelectors",

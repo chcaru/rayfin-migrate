@@ -22,6 +22,202 @@ use sha2::{Digest as _, Sha256};
 
 const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
 const SYNTHETIC_2: &str = include_str!("../../access/tests/expected/synthetic2.json");
+const FORMS_ENGINE: &[u8] = include_bytes!("../../testkit/fixtures/access/forms/engine.json");
+
+#[test]
+fn forms_prints_a_data_app_input_for_the_requested_hosts() {
+    let package = fixture("synthetic7").write_temp("synthetic7.accdt");
+    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "forms"])
+        .arg(package.path())
+        .arg("--sources")
+        .arg(engine.path())
+        .args(["--form", "F4", "--form", "f5"])
+        .output()
+        .unwrap();
+    let data = report(&output);
+    assert_eq!(data["database"], "database:synthetic7");
+    assert_eq!(data["forms"][0]["source"], "form:F4");
+    assert_eq!(data["forms"][1]["source"], "form:F5");
+    assert_eq!(data["forms"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn forms_forwards_inventory_diagnostics_only_for_reached_objects() {
+    fn picture_warning(form: &str) -> String {
+        let changed = form.replacen(
+            "Begin Form\n",
+            "Begin Form\n    PictureType =2\n    Picture =\"(none)\"\n",
+            1,
+        );
+        assert_ne!(changed, form);
+        changed
+    }
+    let package = fixture("synthetic7")
+        .replace_file(
+            "template/database/objects/formF4.txt",
+            picture_warning(include_str!(
+                "../../testkit/fixtures/access/synthetic7/template/database/objects/formF4.txt"
+            )),
+        )
+        .replace_file(
+            "template/database/objects/formM0.txt",
+            picture_warning(include_str!(
+                "../../testkit/fixtures/access/synthetic7/template/database/objects/formM0.txt"
+            )),
+        )
+        .write_temp("synthetic7.accdt");
+    let full = report(&inventory(package.path(), false));
+    let read = full["diagnostics"].as_array().unwrap();
+    let picture = |document| {
+        read.iter()
+            .find(|diagnostic| {
+                diagnostic["code"] == codes::SHARED_PICTURE.as_str()
+                    && diagnostic["location"]["document"] == document
+            })
+            .unwrap()
+    };
+    let reached = picture("template/database/objects/formF4.txt");
+    let unrelated = picture("template/database/objects/formM0.txt");
+    let query = read
+        .iter()
+        .find(|diagnostic| {
+            diagnostic["code"] == codes::QUERY_NEEDS_ENGINE.as_str()
+                && diagnostic["node"] == "query:qLots"
+        })
+        .unwrap();
+    let query_coverage = read
+        .iter()
+        .find(|diagnostic| {
+            diagnostic["code"] == codes::UNHANDLED_TEXT.as_str()
+                && diagnostic["location"]["document"] == "template/database/objects/queryqLots.txt"
+        })
+        .unwrap();
+    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "forms"])
+        .arg(package.path())
+        .arg("--sources")
+        .arg(engine.path())
+        .args(["--form", "F3"])
+        .output()
+        .unwrap();
+    let form_input = report(&output);
+    let diagnostics = form_input["diagnostics"].as_array().unwrap();
+    assert!(
+        diagnostics.contains(reached),
+        "reached subform warning was lost"
+    );
+    assert!(
+        diagnostics.contains(query),
+        "reached query diagnostic was lost"
+    );
+    assert!(
+        diagnostics.contains(query_coverage),
+        "reached query's document warning was lost"
+    );
+    assert!(
+        !diagnostics.contains(unrelated),
+        "unreached form warning was forwarded"
+    );
+}
+
+const OVERSIZE_NOTE: &str = "invented oversized JSON";
+
+fn oversized_json(name: &str, value: &Value) -> Fixture {
+    let mut bytes = serde_json::to_vec(value).unwrap();
+    bytes.resize(8 * 1024 * 1024 + 1, b' ');
+    Fixture::new(name, &bytes)
+}
+
+fn assert_oversize(output: &Output, kind: &str) {
+    assert!(!output.status.success(), "{kind} exceeded its byte limit");
+    assert!(output.stdout.is_empty());
+    let error = stderr(output);
+    assert!(
+        error.contains(&format!("{kind} is larger than 8388608 bytes")),
+        "{error}"
+    );
+    assert!(!error.contains(OVERSIZE_NOTE));
+}
+
+#[test]
+fn refuses_oversize_engine_metadata() {
+    let package = fixture("synthetic7").write_temp("synthetic7.accdt");
+    let mut engine: Value = serde_json::from_slice(FORMS_ENGINE).unwrap();
+    engine["testNote"] = json!(OVERSIZE_NOTE);
+    let engine = oversized_json("engine.json", &engine);
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "forms"])
+        .arg(package.path())
+        .arg("--sources")
+        .arg(engine.path())
+        .args(["--form", "F4"])
+        .output()
+        .unwrap();
+    assert_oversize(&output, "engine metadata");
+}
+
+#[test]
+fn refuses_oversize_form_gate_input() {
+    let input = oversized_json("input.json", &json!(OVERSIZE_NOTE));
+    let reference = Fixture::new("reference.json", b"{}");
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "form-gates"])
+        .arg(input.path())
+        .arg("--reference")
+        .arg(reference.path())
+        .args(["--dist", "."])
+        .output()
+        .unwrap();
+    assert_oversize(&output, "data app input");
+}
+
+#[test]
+fn refuses_oversize_form_gate_reference() {
+    let input = Fixture::new(
+        "input.json",
+        include_bytes!("../../access/tests/expected/forms_f1.json"),
+    );
+    let reference = oversized_json("reference.json", &json!(OVERSIZE_NOTE));
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "form-gates"])
+        .arg(input.path())
+        .arg("--reference")
+        .arg(reference.path())
+        .args(["--dist", "."])
+        .output()
+        .unwrap();
+    assert_oversize(&output, "form reference");
+}
+
+#[test]
+fn an_empty_reference_cannot_pass_the_form_gates() {
+    let mut input: Value =
+        serde_json::from_str(include_str!("../../access/tests/expected/forms_f1.json")).unwrap();
+    input["forms"] = json!([]);
+    let input = Fixture::new("input.json", &serde_json::to_vec(&input).unwrap());
+    let reference = Fixture::new(
+        "reference.json",
+        br#"{"version":1,"source":"Example","capturedWith":"Example","pages":[],"complete":true}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "form-gates"])
+        .arg(input.path())
+        .arg("--reference")
+        .arg(reference.path())
+        .args(["--dist", "."])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("G2 did not compare any form evidence"));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for gate in ["g2", "g4a", "g4b"] {
+        assert_eq!(report[gate]["counts"]["pass"], 0);
+        assert_eq!(report[gate]["counts"]["fail"], 0);
+    }
+}
 
 fn inventory(path: &Path, summary: bool) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"));

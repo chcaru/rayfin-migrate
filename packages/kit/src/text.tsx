@@ -306,27 +306,36 @@ export interface ImageZoneProps {
   fit?: 'fit' | 'stretch' | 'none' | undefined;
   /** Centred in the zone (Tableau's "Center Image"); otherwise at the top left. Default false. */
   center?: boolean | undefined;
+  /** Where to place the image within its zone. Takes precedence over `center`. */
+  alignment?: 'topLeft' | 'topRight' | 'center' | 'bottomLeft' | 'bottomRight' | undefined;
   width?: number | undefined;
   height?: number | undefined;
   className?: string | undefined;
 }
 
+// The first signature is the published one; the implementation also reads `alignment`.
 /** An image placed as Tableau's image objects are: fitted, stretched or at its natural size, centred or at the top left. */
-export function ImageZone({ id, src, alt, fit = 'fit', center = false, width, height, className }: ImageZoneProps): ReactElement {
+export function ImageZone({ id, src, alt, fit, center, width, height, className }: ImageZoneProps): ReactElement;
+export function ImageZone({ id, src, alt, fit = 'fit', center = false, alignment, width, height, className }: ImageZoneProps): ReactElement {
   const zone = useZoneId();
   const zoneSize = useZoneSize();
   const ref = useRef<HTMLDivElement>(null);
-  const content = useRef<ProbeImageContent>({ src, alt, fit, center });
-  content.current = { src, alt, fit, center };
+  const aligned = alignment ?? (center ? 'center' : 'topLeft');
+  const centered = aligned === 'center';
+  const content = useRef<ProbeImageContent>({ src, alt, fit, center: centered });
+  content.current = { src, alt, fit, center: centered };
   useEffect(() => registerComponent('image', id, zone, () => ref.current, () => content.current), [id, zone]);
   const w = width ?? zoneSize?.width;
   const h = height ?? zoneSize?.height;
   const box: CSSProperties = { overflow: 'hidden', position: 'relative' };
   if (w !== undefined) box.width = w;
   if (h !== undefined) box.height = h;
-  const img: CSSProperties = { display: 'block', objectPosition: center ? 'center' : 'left top' };
+  const horizontal = aligned.endsWith('Right') ? 'right' : 'left';
+  const vertical = aligned.startsWith('bottom') ? 'bottom' : 'top';
+  const img: CSSProperties = { display: 'block', objectPosition: centered ? 'center' : `${horizontal} ${vertical}` };
   if (fit === 'none') {
-    if (center) Object.assign(img, { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' });
+    if (centered) Object.assign(img, { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' });
+    else if (aligned !== 'topLeft') Object.assign(img, { position: 'absolute', [horizontal]: 0, [vertical]: 0 });
   } else {
     Object.assign(img, { width: '100%', height: '100%', objectFit: fit === 'fit' ? 'contain' : 'fill' });
   }

@@ -1,0 +1,1770 @@
+{
+  "version": 1,
+  "entities": {
+    "table:Parts": {
+      "columns": [
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartCode",
+          "type": 10,
+          "size": 20,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartName",
+          "type": 10,
+          "size": 60,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartPrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        },
+        {
+          "name": "PartNumber",
+          "type": 16,
+          "size": 8,
+          "precision": 19,
+          "scale": 0
+        },
+        {
+          "name": "Retired",
+          "type": 1,
+          "size": 1,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartRatio",
+          "type": 20,
+          "size": 16,
+          "precision": 28,
+          "scale": 10
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "A16"
+          },
+          {
+            "kind": "text",
+            "value": "Pin"
+          },
+          {
+            "kind": "number",
+            "decimal": "922337203685477.5807",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "9007199254740993",
+            "scale": 0
+          },
+          {
+            "kind": "boolean",
+            "value": false
+          },
+          {
+            "kind": "number",
+            "decimal": "123456789.0123456789",
+            "scale": 10
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "B04"
+          },
+          {
+            "kind": "text",
+            "value": "Shaft"
+          },
+          {
+            "kind": "number",
+            "decimal": "-922337203685477.5808",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "17",
+            "scale": 0
+          },
+          {
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0000000001",
+            "scale": 10
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "boolean",
+            "value": false
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "table:Stages": {
+      "columns": [
+        {
+          "name": "StageID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "StageName",
+          "type": 10,
+          "size": 30,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Stocked"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Checked"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "table:Lots": {
+      "columns": [
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Received",
+          "type": 8,
+          "size": 8,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "StageID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "table:LotLines": {
+      "columns": [
+        {
+          "name": "LineID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Units",
+          "type": 3,
+          "size": 2,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LinePrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0001",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1234.5678",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "4",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "5",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "query:qParts": {
+      "columns": [
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartCode",
+          "type": 10,
+          "size": 20,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartName",
+          "type": 10,
+          "size": 60,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartPrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        },
+        {
+          "name": "PartNumber",
+          "type": 16,
+          "size": 8,
+          "precision": 19,
+          "scale": 0
+        },
+        {
+          "name": "Retired",
+          "type": 1,
+          "size": 1,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartRatio",
+          "type": 20,
+          "size": 16,
+          "precision": 28,
+          "scale": 10
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "boolean",
+            "value": false
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "A16"
+          },
+          {
+            "kind": "text",
+            "value": "Pin"
+          },
+          {
+            "kind": "number",
+            "decimal": "922337203685477.5807",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "9007199254740993",
+            "scale": 0
+          },
+          {
+            "kind": "boolean",
+            "value": false
+          },
+          {
+            "kind": "number",
+            "decimal": "123456789.0123456789",
+            "scale": 10
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "B04"
+          },
+          {
+            "kind": "text",
+            "value": "Shaft"
+          },
+          {
+            "kind": "number",
+            "decimal": "-922337203685477.5808",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "17",
+            "scale": 0
+          },
+          {
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0000000001",
+            "scale": 10
+          }
+        ]
+      ]
+    },
+    "query:qPartLots": {
+      "columns": [
+        {
+          "name": "LineID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Received",
+          "type": 8,
+          "size": 8,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Units",
+          "type": 3,
+          "size": 2,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LineTotal",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0002",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "3703.7034",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "4",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "query:qLots": {
+      "columns": [
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Received",
+          "type": 8,
+          "size": 8,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "StageID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "StageName",
+          "type": 10,
+          "size": 30,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Stocked"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Checked"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "query:qLotLines": {
+      "columns": [
+        {
+          "name": "LineID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Units",
+          "type": 3,
+          "size": 2,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LinePrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        },
+        {
+          "name": "rfm_sum_4",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4,
+          "generatedForAggregate": true
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0001",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0002",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1234.5678",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "3703.7034",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "4",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "5",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "query:qLineHistory": {
+      "columns": [
+        {
+          "name": "LineID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Received",
+          "type": 8,
+          "size": 8,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Units",
+          "type": 3,
+          "size": 2,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LinePrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0001",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1234.5678",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "4",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ]
+      ]
+    },
+    "query:qNewestLots": {
+      "columns": [
+        {
+          "name": "LineID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LotID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Received",
+          "type": 8,
+          "size": 8,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "Units",
+          "type": 3,
+          "size": 2,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "LinePrice",
+          "type": 5,
+          "size": 8,
+          "precision": 19,
+          "scale": 4
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "4",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "-5.6789",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1234.5678",
+            "scale": 4
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "dateTime",
+            "value": "2004-07-12T08:15:00"
+          },
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "number",
+            "decimal": "0.0001",
+            "scale": 4
+          }
+        ]
+      ]
+    },
+    "query:qPartList": {
+      "columns": [
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartName",
+          "type": 10,
+          "size": 60,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Pin"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Shaft"
+          }
+        ]
+      ]
+    },
+    "query:qStageList": {
+      "columns": [
+        {
+          "name": "StageID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "StageName",
+          "type": 10,
+          "size": 30,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Checked"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Stocked"
+          }
+        ]
+      ]
+    },
+    "query:qLinePartList": {
+      "columns": [
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartName",
+          "type": 10,
+          "size": 60,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartCode",
+          "type": 10,
+          "size": 20,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Pin"
+          },
+          {
+            "kind": "text",
+            "value": "A16"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Shaft"
+          },
+          {
+            "kind": "text",
+            "value": "B04"
+          }
+        ]
+      ]
+    },
+    "rowsource:F1.FindPart": {
+      "columns": [
+        {
+          "name": "PartID",
+          "type": 4,
+          "size": 4,
+          "precision": null,
+          "scale": null
+        },
+        {
+          "name": "PartName",
+          "type": 10,
+          "size": 60,
+          "precision": null,
+          "scale": null
+        }
+      ],
+      "rows": [
+        [
+          {
+            "kind": "number",
+            "decimal": "3",
+            "scale": 0
+          },
+          {
+            "kind": "null"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "1",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Pin"
+          }
+        ],
+        [
+          {
+            "kind": "number",
+            "decimal": "2",
+            "scale": 0
+          },
+          {
+            "kind": "text",
+            "value": "Shaft"
+          }
+        ]
+      ],
+      "order": [
+        {
+          "field": "PartName",
+          "descending": false
+        }
+      ]
+    }
+  },
+  "aggregates": [
+    {
+      "entity": "query:qLotLines",
+      "field": "rfm_sum_4",
+      "parent": [
+        {
+          "kind": "number",
+          "decimal": "1",
+          "scale": 0
+        }
+      ],
+      "value": {
+        "kind": "number",
+        "decimal": "3703.7036",
+        "scale": 4
+      }
+    },
+    {
+      "entity": "query:qLotLines",
+      "field": "rfm_sum_4",
+      "parent": [
+        {
+          "kind": "number",
+          "decimal": "2",
+          "scale": 0
+        }
+      ],
+      "value": {
+        "kind": "number",
+        "decimal": "-5.6789",
+        "scale": 4
+      }
+    },
+    {
+      "entity": "query:qLotLines",
+      "field": "rfm_sum_4",
+      "parent": [
+        {
+          "kind": "number",
+          "decimal": "3",
+          "scale": 0
+        }
+      ],
+      "value": {
+        "kind": "null"
+      }
+    }
+  ],
+  "complete": true,
+  "regional": {
+    "localeName": "en-US",
+    "decimal": ".",
+    "groupingSymbol": ",",
+    "grouping": "3;0",
+    "digits": 2,
+    "leadingZero": true,
+    "negativeNumber": 1,
+    "negativeSign": "-",
+    "currencySymbol": "$",
+    "currencyPositive": 0,
+    "currencyNegative": 0,
+    "currencyDigits": 2,
+    "currencyDecimal": ".",
+    "currencyGroupingSymbol": ",",
+    "currencyGrouping": "3;0",
+    "dateSeparator": "/",
+    "shortDate": "M/d/yyyy",
+    "longDate": "dddd, MMMM d, yyyy",
+    "timeSeparator": ":",
+    "longTime": "h:mm:ss tt",
+    "shortTime": "h:mm tt",
+    "am": "AM",
+    "pm": "PM",
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
+    "monthsShort": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "days": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ],
+    "daysShort": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ]
+  }
+}

@@ -9,19 +9,22 @@ use roxmltree::Node;
 use crate::coverage::{InventoryCoverage, TextScan, TextUse, XmlScan};
 use crate::diagnose::{Position, Reports, report, root_id, try_report};
 use crate::inventory::{
-    DataMacro, ExternalSource, Inventory, InventoryEntry, InventoryKind, InventoryRead,
-    LinkedTable, Macro, Module, NamedObject, NotRead, Report, SqlSource, UnknownObjectType,
+    DataMacro, ExternalSource, HeldAs, Inventory, InventoryEntry, InventoryKind, InventoryRead,
+    LinkedTable, Macro, Module, NamedObject, NotRead, Report, UnknownObjectType,
 };
 use crate::objects::{Metadata, ObjectParts};
 use crate::values::Values;
 use crate::working::{BTreeMap, String, Vec};
 use crate::{
     Error, Limits, Part, PartKind, codes, design, kind, names, objects, open_archive, open_source,
-    tables, text, xml,
+    resources, tables, text, vba, xml,
 };
 use rfm_bounded::archive::EntryError as PartError;
 use rfm_bounded::budget::{Budget, Kept, KeptList, Spent};
 use rfm_bounded::xml::XmlRefusal as Refusal;
+
+const UNREAD_VBA_MODULE: &str =
+    "The VBA module's function names were not read; calls to its functions may be admitted.";
 
 /// Opens a template package and reads its inventory with default [`Limits`].
 ///
@@ -61,6 +64,8 @@ pub fn read_inventory<R: Read + Seek>(
     let (archive, package, indices) = open_archive(reader, file_name, limits, &budget)?;
     let mut scan = Scan {
         archive,
+        parts: &package.parts,
+        indices: &indices,
         limits: *limits,
         budget: &budget,
         objects: ObjectParts::default(),
@@ -77,7 +82,7 @@ pub fn read_inventory<R: Read + Seek>(
     };
     // Read names and companions before objects, and objects before their rows and references.
     let mut order = Vec::new();
-    for (part, index) in package.parts.iter().zip(indices) {
+    for (part, index) in package.parts.iter().zip(indices.iter().copied()) {
         budget.step(1)?;
         budget.work(part.name.as_str().len())?;
         budget.record::<(u8, &Part, usize)>()?;
@@ -97,10 +102,15 @@ pub fn read_inventory<R: Read + Seek>(
         text: scan.text_coverage.finish(&budget)?,
     };
     scan.inventory.budget_used = budget.used();
+    let Scan {
+        template_format,
+        inventory,
+        ..
+    } = scan;
     Ok(InventoryRead {
         package,
-        template_format: scan.template_format,
-        inventory: scan.inventory,
+        template_format,
+        inventory,
         coverage,
         diagnostics: diagnostics.listed,
         diagnostic_counts_by_code: diagnostics.by_code,
@@ -109,7 +119,10 @@ pub fn read_inventory<R: Read + Seek>(
 }
 
 fn read_order(part: &Part) -> u8 {
-    if objects::is_metadata(part) || objects::relationship_owner(part.name.as_str()).is_some() {
+    if objects::is_metadata(part)
+        || objects::relationship_owner(part.name.as_str()).is_some()
+        || resources::is_relationship_part(part)
+    {
         return 0;
     }
     match part.kind {
@@ -238,6 +251,8 @@ fn xml_limit_message(refusal: Refusal) -> &'static str {
 
 struct Scan<'a, R> {
     archive: Archive<R>,
+    parts: &'a [Part],
+    indices: &'a [usize],
     limits: Limits,
     budget: &'a Budget,
     objects: ObjectParts,
@@ -376,13 +391,32 @@ impl<R: Read + Seek> Scan<'_, R> {
                 } else {
                     (codes::UNREADABLE_PART, Severity::Error)
                 };
-                self.refuse(part, code, severity, || (None, None, error.to_string()))?;
+                self.refuse(part, code, severity, || {
+                    let message = if part.kind == PartKind::Module {
+                        format!("{error} {UNREAD_VBA_MODULE}")
+                    } else {
+                        error.to_string()
+                    };
+                    (None, None, message)
+                })?;
                 return Ok(());
             }
         };
         let text = text.as_str();
         if part.kind == PartKind::Module {
             if let Some((name, _)) = self.identify(part)? {
+                let functions = &mut self.inventory.vba_functions;
+                vba::functions(self.budget, text, |name| {
+                    let name = self
+                        .budget
+                        .keep_with(name.len(), || resources::case_key(name).into())?;
+                    self.budget
+                        .ordered_probe(functions.len(), name.as_str().len())?;
+                    if !functions.contains_key(name.as_str()) {
+                        self.budget.insert(functions, name, true)?;
+                    }
+                    Ok(())
+                })?;
                 self.budget.work(text.len())?;
                 let lines = self
                     .budget
@@ -400,7 +434,7 @@ impl<R: Read + Seek> Scan<'_, R> {
             return Ok(());
         }
         match xml::parse(text, self.budget) {
-            Ok(doc) => self.xml(part, doc.root_element()),
+            Ok(doc) => return self.xml(part, doc.root_element()),
             Err(xml::ParseError::Budget(spent)) => return Err(spent.into()),
             Err(xml::ParseError::Preflight(Refusal::NameLength)) => self.refuse_name(part),
             Err(xml::ParseError::Preflight(refusal)) => {
@@ -468,40 +502,65 @@ impl<R: Read + Seek> Scan<'_, R> {
             use_ = TextUse::Inventory;
             match part.kind {
                 PartKind::Query => {
+                    // EngineSql is reported separately; this count includes even unlisted warnings.
+                    let code = codes::EXTERNAL_SOURCE_UNDECIDED;
+                    let before = self.diagnostics.count_code(&code)?;
                     let query =
                         design::read_query(&tree, name, &id, &part.name, &mut self.diagnostics)?;
-                    if query.sql_source == SqlSource::Engine {
+                    let other_undecided = self.diagnostics.count_code(&code)? != before;
+                    let evidence = crate::query_design::form_evidence(
+                        self.budget,
+                        &tree,
+                        &query,
+                        other_undecided,
+                    )?;
+                    if evidence.blockers != 0 || !evidence.other_expressions.is_empty() {
+                        let evidence_by_query = &mut self.inventory.form_query_evidence;
+                        self.budget
+                            .ordered_probe(evidence_by_query.len(), query.name.as_str().len())?;
+                        if let Some(previous) = evidence_by_query.get_mut(query.name.as_str()) {
+                            previous.blockers |= evidence.blockers;
+                            for expression in self.budget.visits(&evidence.other_expressions) {
+                                self.budget
+                                    .push(&mut previous.other_expressions, expression?.clone())?;
+                            }
+                        } else {
+                            self.budget
+                                .insert(evidence_by_query, query.name.clone(), evidence)?;
+                        }
+                    }
+                    if query.held_as == HeldAs::Other {
                         use_ = TextUse::QueryFromEngine;
                     }
                     self.budget
                         .push(&mut self.inventory.queries, InventoryEntry::Read(query))?;
                 }
-                PartKind::Form => self.budget.push(
-                    &mut self.inventory.forms,
-                    InventoryEntry::Read(
-                        design::read_design(
-                            &tree,
-                            name,
-                            false,
-                            &mut Values::new(&part.name, &id, &mut self.diagnostics),
-                        )?
-                        .0,
-                    ),
-                )?,
-                PartKind::Report => {
+                PartKind::Form | PartKind::Report => {
+                    let is_report = part.kind == PartKind::Report;
                     let (design, group_levels) = design::read_design(
                         &tree,
                         name,
-                        true,
-                        &mut Values::new(&part.name, &id, &mut self.diagnostics),
+                        is_report,
+                        &mut Values::new(&part.name, &id, &mut self.diagnostics).with_text(text),
                     )?;
-                    self.budget.push(
-                        &mut self.inventory.reports,
-                        InventoryEntry::Read(Report {
-                            design,
-                            group_levels,
-                        }),
+                    resources::check_design(
+                        part,
+                        &design,
+                        &self.inventory.resources,
+                        &mut self.diagnostics,
                     )?;
+                    if is_report {
+                        self.budget.push(
+                            &mut self.inventory.reports,
+                            InventoryEntry::Read(Report {
+                                design,
+                                group_levels,
+                            }),
+                        )?;
+                    } else {
+                        self.budget
+                            .push(&mut self.inventory.forms, InventoryEntry::Read(design))?;
+                    }
                 }
                 PartKind::Macro => self.budget.push(
                     &mut self.inventory.macros,
@@ -519,10 +578,10 @@ impl<R: Read + Seek> Scan<'_, R> {
             .read(part, &tree, use_, &mut self.diagnostics)
     }
 
-    fn xml(&mut self, part: &Part, root: Node<'_, '_>) -> Result<(), Spent> {
+    fn xml(&mut self, part: &Part, root: Node<'_, '_>) -> Result<(), Error> {
         let budget = self.budget;
         if xml_has_overlong_name(budget, part, root)? {
-            return self.refuse_name(part);
+            return Ok(self.refuse_name(part)?);
         }
         let positions = xml::Positions::new(root.document(), part.kind == PartKind::TableRows);
         let (row_owner, macro_owner) = match part.kind {
@@ -588,6 +647,21 @@ impl<R: Read + Seek> Scan<'_, R> {
             PartKind::Packaging => {
                 self.objects
                     .read_targets(self.budget, part.name.as_str(), root)?;
+                if resources::is_relationship_part(part) {
+                    resources::Reader {
+                        archive: &mut self.archive,
+                        parts: self.parts,
+                        indices: self.indices,
+                        limits: self.limits,
+                        diagnostics: &mut self.diagnostics,
+                    }
+                    .read(
+                        part,
+                        root,
+                        &positions,
+                        &mut self.inventory.resources,
+                    )?;
+                }
             }
             PartKind::Table => self.table(part, root, &positions)?,
             PartKind::LinkedTable => self.linked_table(part, root)?,
@@ -688,6 +762,15 @@ impl<R: Read + Seek> Scan<'_, R> {
         let name = match self.objects.metadata(self.budget, part)? {
             Some(Metadata::Read { name, .. }) => name.clone(),
             Some(Metadata::Refused(code)) => {
+                if part.kind == PartKind::Module {
+                    report(
+                        &mut self.diagnostics,
+                        &part.name,
+                        codes::OBJECT_METADATA,
+                        Severity::Warning,
+                        || (None, None, UNREAD_VBA_MODULE),
+                    )?;
+                }
                 if let Some((kind, position)) = self.current_object {
                     self.keep_refusal(kind, NotRead::new(code.clone(), None, position))?;
                 }
@@ -700,11 +783,12 @@ impl<R: Read + Seek> Scan<'_, R> {
                     codes::OBJECT_METADATA,
                     Severity::Warning,
                     || {
-                        (
-                            None,
-                            None,
-                            "The object lacks matching metadata and was not read.",
-                        )
+                        let message = if part.kind == PartKind::Module {
+                            "The VBA module lacks matching metadata and was not read; calls to its functions may be admitted."
+                        } else {
+                            "The object lacks matching metadata and was not read."
+                        };
+                        (None, None, message)
                     },
                 )?;
                 if let Some((kind, position)) = self.current_object {
@@ -831,10 +915,15 @@ impl<R: Read + Seek> Scan<'_, R> {
                         codes::OBJECT_WITHOUT_PART,
                         Severity::Warning,
                         || {
+                            let message = "The navigation pane names an object without a part. Access does not save hidden objects in the package.";
                             Ok((
                                 Some(positions.element(budget, row)?),
                                 Some(root_id(budget, node_kind, &name)?),
-                                "The navigation pane names an object without a part. Access does not save hidden objects in the package.",
+                                if kind == PartKind::Module {
+                                    format!("{message} {UNREAD_VBA_MODULE}").into()
+                                } else {
+                                    std::borrow::Cow::Borrowed(message)
+                                },
                             ))
                         },
                     )?;

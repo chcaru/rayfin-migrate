@@ -1,0 +1,106 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Parts"
+End
+Begin OutputColumns
+    Expression ="Parts.*"
+End
+Begin OrderBy
+    Expression ="Parts.PartCode"
+    Flag =0
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0xd4378ee0bca29648909074656f59aad1
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e5500000000d6cc09588cc6884291954e225ce1916b00000000b872e2cb ,
+    0xfaa4e6400000000000000000500061007200740073000000000000003eb4098b ,
+    0x77faa241ae566a53ebec27ab07000000d6cc09588cc6884291954e225ce1916b ,
+    0x500061007200740043006f006400650000000000000000000000000000000000 ,
+    0x0000000000000c000000050000000000000000000000000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="PartID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x1d56eac01ea5684a9fea8d2de86e968b
+        End
+    End
+    Begin
+        dbText "Name" ="PartCode"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x6a9b6a59b9b3af4c9d91eb575a7754c5
+        End
+    End
+    Begin
+        dbText "Name" ="PartName"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x77ee3e59319f3b49bcbc7bf22f631eb2
+        End
+    End
+    Begin
+        dbText "Name" ="PartPrice"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xabaff1265cf17a458e78221b69ce6dc5
+        End
+    End
+    Begin
+        dbText "Name" ="PartNumber"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xb770c4bc78cbb14ab20dcd8a25dd3bf4
+        End
+    End
+    Begin
+        dbText "Name" ="Retired"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x23a4ba0b7de05c4897e13abbf12f6fe6
+        End
+    End
+    Begin
+        dbText "Name" ="PartRatio"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x4b6fb75936f85b48b70b0eebd2e313b1
+        End
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Parts"
+        Name =""
+    End
+End

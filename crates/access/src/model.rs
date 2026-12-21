@@ -6,6 +6,7 @@ use rfm_ir::coverage::{Counts, Coverage};
 use rfm_ir::{DiagnosticCode, Diagnostics, DocumentPath, SeverityCounts};
 use serde::Serialize;
 
+use crate::statement::ExpressionClause;
 use crate::{DiagnosticKey, PartKind};
 use rfm_bounded::budget::{BudgetUsed, Kept, KeptList, KeptMap};
 
@@ -170,6 +171,8 @@ pub struct Inventory {
     pub relationships: KeptList<Relationship>,
     /// Queries, read entries by name, then unread entries by position.
     pub queries: KeptList<InventoryEntry<Query>>,
+    #[serde(skip)]
+    pub(crate) form_query_evidence: KeptMap<Kept, FormQueryEvidence>,
     /// Forms, read entries by name, then unread entries by position.
     pub forms: KeptList<InventoryEntry<Design>>,
     /// Reports, read entries by name, then unread entries by position.
@@ -178,12 +181,17 @@ pub struct Inventory {
     pub macros: KeptList<InventoryEntry<Macro>>,
     /// Modules, read entries by name, then unread entries by position.
     pub modules: KeptList<InventoryEntry<Module>>,
+    #[serde(skip)]
+    pub(crate) vba_functions: KeptMap<Kept, bool>,
     /// Data macros, read entries by table name, then unread entries by position.
     pub data_macros: KeptList<InventoryEntry<DataMacro>>,
     /// Linked tables, read entries by name, then unread entries by position.
     pub linked_tables: KeptList<InventoryEntry<LinkedTable>>,
     /// What the navigation pane names.
     pub navigation_pane: NavigationPane,
+    /// Shared pictures whose names resolve to a single resource, in case-folded name order.
+    #[serde(skip_serializing_if = "KeptList::is_empty")]
+    pub resources: KeptList<Resource>,
 }
 
 /// An object that was read or whose refusal is recorded in its own list.
@@ -533,6 +541,9 @@ pub struct Query {
     /// SQL from the engine or, for package-only reads, the decoded part.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sql: Option<Kept>,
+    /// Select design retained from a query without stored SQL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design: Option<QueryDesign>,
     /// Uppercase first word after the optional parameter declarations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_keyword: Option<Kept>,
@@ -550,7 +561,7 @@ pub struct Query {
 pub enum HeldAs {
     /// The SQL statement.
     Sql,
-    /// The query designer's tree, not read by this slice.
+    /// The query designer's tree.
     DesignTree,
     /// Neither a SQL property nor a query designer operation.
     Other,
@@ -566,11 +577,119 @@ pub enum SqlSource {
     Engine,
 }
 
+/// The structural fields of a saved select query.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryDesign {
+    /// The stated option flags.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub option: Option<i64>,
+    /// Table and query names in input order.
+    pub inputs: KeptList<Kept>,
+    /// Column expressions and aliases in output order.
+    pub columns: KeptList<QueryColumn>,
+    /// Joins in document order.
+    pub joins: KeptList<QueryJoin>,
+    /// The `Where` expression, when stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter: Option<Kept>,
+    /// Grouping expressions in document order.
+    pub group_by: KeptList<Kept>,
+    /// Ordering expressions, in precedence order.
+    pub order: KeptList<QueryOrder>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct FormQueryEvidence {
+    pub(crate) blockers: u8,
+    pub(crate) other_expressions: KeptList<FormQueryExpression>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FormQueryExpression {
+    pub(crate) clause: ExpressionClause,
+    pub(crate) value: Kept,
+}
+
+/// One output column of a saved select query.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QueryColumn {
+    /// The select expression.
+    pub expression: Kept,
+    /// The column's alias, when stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alias: Option<Kept>,
+}
+
+/// One join in a saved select query.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QueryJoin {
+    /// The left input.
+    pub left: Kept,
+    /// The right input.
+    pub right: Kept,
+    /// The join expression.
+    pub expression: Kept,
+    /// The join flag as written.
+    pub flag: i64,
+}
+
+/// One ordering term of a saved select query.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QueryOrder {
+    /// The expression to order by.
+    pub expression: Kept,
+    /// Whether its flag states descending order.
+    pub descending: bool,
+}
+
+/// A named resource read through a shared-picture relationship.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Resource {
+    /// The name from the relationship's sidecar.
+    pub name: Kept,
+    /// The actual target part.
+    #[serde(serialize_with = "crate::serialize_document_path")]
+    pub part: DocumentPath,
+    /// The media type identified by the binary signature.
+    pub media_type: ResourceMediaType,
+    /// The decoded number of bytes.
+    pub size: u64,
+    /// The lowercase SHA-256 of those bytes.
+    pub sha256: Kept,
+    /// The original bytes encoded in base64.
+    pub base64: Kept,
+    #[serde(skip)]
+    pub(crate) case_key: Kept,
+}
+
+/// Media types recognised for shared pictures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum ResourceMediaType {
+    /// A PNG signature.
+    #[serde(rename = "image/png")]
+    Png,
+    /// A JPEG signature.
+    #[serde(rename = "image/jpeg")]
+    Jpeg,
+    /// A GIF signature.
+    #[serde(rename = "image/gif")]
+    Gif,
+    /// A BMP signature.
+    #[serde(rename = "image/bmp")]
+    Bmp,
+    /// An unrecognised signature. The bytes are still kept.
+    #[serde(rename = "unrecognised")]
+    Unrecognised,
+}
+
 /// Inventory fields common to forms and reports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Design {
     /// Name from metadata.
     pub name: Kept,
+    pub(crate) document: Kept,
     /// Record source property, if stated.
     pub record_source: Option<Kept>,
     /// Caption property, if stated.
@@ -589,6 +708,14 @@ pub struct Design {
     pub external_source: ExternalSource,
     /// Preamble and design properties kept without interpretation, in document order.
     pub properties: KeptList<DesignProperty>,
+}
+
+impl Design {
+    /// The package-relative document used for diagnostic locations.
+    #[must_use]
+    pub fn document(&self) -> &str {
+        self.document.as_str()
+    }
 }
 
 /// One control-default block from a form or report.
@@ -728,6 +855,8 @@ pub enum EventHandler {
     EmbeddedMacro {
         /// The macro's actions in document order, or empty when no action block is present.
         actions: KeptList<Kept>,
+        /// Steps and their named arguments from a supported XML design.
+        steps: KeptList<MacroStep>,
     },
     /// An Access expression.
     Expression {
@@ -739,6 +868,27 @@ pub enum EventHandler {
         /// The macro name.
         name: Kept,
     },
+}
+
+/// One step in an embedded macro.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MacroStep {
+    /// The action's name.
+    pub action: Kept,
+    /// Named arguments in document order.
+    pub arguments: KeptList<MacroArgument>,
+    /// The condition of the enclosing `If`, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub condition: Option<Kept>,
+}
+
+/// A named argument in an embedded macro.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MacroArgument {
+    /// The argument's name.
+    pub name: Kept,
+    /// The argument as written, after XML decoding.
+    pub value: Kept,
 }
 
 /// A saved macro's inventory.

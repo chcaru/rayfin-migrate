@@ -1,0 +1,127 @@
+Operation =1
+Option =0
+Begin InputTables
+    Name ="Lots"
+    Name ="Stages"
+End
+Begin OutputColumns
+    Expression ="Lots.LotID"
+    Expression ="Lots.Received"
+    Expression ="Lots.PartID"
+    Expression ="Lots.StageID"
+    Expression ="Stages.StageName"
+End
+Begin Joins
+    LeftTable ="Lots"
+    RightTable ="Stages"
+    Expression ="Lots.StageID = Stages.StageID"
+    Flag =2
+End
+Begin OrderBy
+    Expression ="Lots.LotID"
+    Flag =0
+End
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbBinary "GUID" = Begin
+    0xb4788aca8760264585947148ed3501a1
+End
+dbByte "RecordsetType" ="0"
+dbBoolean "OrderByOn" ="0"
+dbByte "Orientation" ="0"
+dbByte "DefaultView" ="2"
+dbBoolean "FilterOnLoad" ="0"
+dbBoolean "OrderByOnLoad" ="-1"
+dbBoolean "NoFormat" ="0"
+dbBoolean "TotalsRow" ="0"
+dbLongBinary "DOL" = Begin
+    0x0acc0e550000000024a8209d0fdf034aab27d3bd637b5bbf0000000028bfe3cf ,
+    0xfaa4e64000000000000000004c006f0074007300000000000000bf5a204d0f92 ,
+    0xdf4ca5fefe812dabe02b000000008fe4f2cffaa4e64000000000000000005300 ,
+    0x74006100670065007300000000000000ddcaeb51bc41694c9f0e32453056190d ,
+    0x0700000024a8209d0fdf034aab27d3bd637b5bbf4c006f007400490044000000 ,
+    0x0000000036e9c616fa7bc74ca642c3485edce9810700000024a8209d0fdf034a ,
+    0xab27d3bd637b5bbf52006500630065006900760065006400000000000000f09d ,
+    0xa61d8e503c4684c19637d31d30470700000024a8209d0fdf034aab27d3bd637b ,
+    0x5bbf500061007200740049004400000000000000a7b0af14e2c0a54fb26d5095 ,
+    0x1355547f0700000024a8209d0fdf034aab27d3bd637b5bbf5300740061006700 ,
+    0x650049004400000000000000554cf13ec81c2040af7adcd45050391707000000 ,
+    0xbf5a204d0f92df4ca5fefe812dabe02b530074006100670065004e0061006d00 ,
+    0x650000000000000073353017970288438952d26ec105477a07000000bf5a204d ,
+    0x0f92df4ca5fefe812dabe02b5300740061006700650049004400000000000000 ,
+    0x000000000000000000000000000000000c000000050000000000000000000000 ,
+    0x000000000000
+End
+Begin
+    Begin
+        dbText "Name" ="LotID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xc20166f992c65a4bbed4c7f9e9b0cdc9
+        End
+    End
+    Begin
+        dbText "Name" ="Received"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x46f447facdd76148ac02f845a7eee6bd
+        End
+    End
+    Begin
+        dbText "Name" ="PartID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x9982e8cf7e76fb4fb427805c8565683b
+        End
+    End
+    Begin
+        dbText "Name" ="StageID"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0xcf637d84b5fe90419438c97065f304d0
+        End
+    End
+    Begin
+        dbText "Name" ="StageName"
+        dbLong "AggregateType" ="-1"
+        dbBinary "GUID" = Begin
+            0x40a4d8f51e6ebb40a4d84358a96a4e85
+        End
+    End
+    Begin
+        dbText "Name" ="Lots.LotID"
+        dbLong "AggregateType" ="-1"
+    End
+End
+Begin
+    State =0
+    Left =0
+    Top =0
+    Right =1687
+    Bottom =754
+    Left =-1
+    Top =-1
+    Right =1667
+    Bottom =447
+    Left =0
+    Top =0
+    ColumnsShown =539
+    Begin
+        Left =60
+        Top =15
+        Right =240
+        Bottom =195
+        Top =0
+        Name ="Lots"
+        Name =""
+    End
+    Begin
+        Left =300
+        Top =15
+        Right =480
+        Bottom =195
+        Top =0
+        Name ="Stages"
+        Name =""
+    End
+End

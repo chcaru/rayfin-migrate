@@ -1,0 +1,190 @@
+34d237f19d5e2ee2fe3dd84d42b22b865c0cf617af86d07ad5e8aa7ca96469aa  .gitignore
+1ceef8a61685f6630581953f4e10e9da22dc347ba610605390882018428e3d4a  .prettierrc.json
+7c77a44a8acd9b41fdc209864a8016b3d430b5d0e09309818d5b7444336df744  LICENSE
+561d63dbc2b782682fabd5c0866d58640df6e7701ffceb4a80fea16a0be8c324  package.json
+92e58510764ad20c2ba7b6741304b16179f06b95c8738f941e37692713842047  packages/frontend/eslint.config.js
+d102705ce95ac698a1fb1536f35de0cf95e35b644016aec00d39c25e3934af3a  packages/frontend/index.html
+ddaf02a7fa266b97e216f3ddfb46f0e1c37b4e8fda6d964107a4ea400b5b29b9  packages/frontend/package.json
+73745302c425901db44e04b95eed9bcbd0c1e0711c642b12ba3b538e337e4728  packages/frontend/public/app-icon.svg
+548abf846cd8799ae3610ec565dcb8dd712df1083b5a38d4b9976d4f38726e56  packages/frontend/src/App.tsx
+aaeebb28b47653edc034c6e830fa6e4bd68439ed75bc37af63d97492b4cae3ff  packages/frontend/src/__tests__/setup.ts
+b42aa6ab2454ff9236b32ec20c481d9159b0fd5fa049d041c58414090d7f5af1  packages/frontend/src/forms/entities.ts
+e3877f56f870701b2a79145081e61962042ac2b9fcc2ed0d5d1e273c4d1f3ca7  packages/frontend/src/forms/f-2.tsx
+6798936847f431b58af6456d3c6624ee9164a42c71902dc94f2d989ad35359d7  packages/frontend/src/forms/f-3.tsx
+760bdc2d2195561a1d3e7308a14b0f463ceca75419764604001d6598cee2c3b1  packages/frontend/src/forms/f-4.tsx
+ec574f11795f1f099cc6aca8eb1bee3fa7c26127e6e4a0bd1aded57c88fe614f  packages/frontend/src/forms/f-5.tsx
+0f0af943fb580e9fb59b499ea6a8d20685823c4330a62546c11bfc30da259a62  packages/frontend/src/forms/form-fixtures.ts
+fc895867c72989aceebac6d4aba641451e751d701dd574a3ce8ea6e5c1c3ca3e  packages/frontend/src/forms/form-runtime.tsx
+2b12d489e19e227d7cc38fc1096cbda184daa2ef047e4db45e5e4bcb755bb9d1  packages/frontend/src/forms/form-values.ts
+a8612918f71d68ea299fe014ac53f090cb09356829b53b9253c27c4b61ed963d  packages/frontend/src/forms/lists.ts
+7ac8d25bbfd24a8bf0fc6ae71869aecf0ae17c1220507e2ae02e567e12f6e402  packages/frontend/src/forms/record-adapter.ts
+3df52c7536e436fdd41d17a895f19844fdff875104c3d2a2f4a85c0c52987213  packages/frontend/src/forms/slots.ts
+75463fa01ef2c92be7223c4247d44f38d1d9bc06c50b14ebbdd037f44c07cc02  packages/frontend/src/global.css
+5f0eb9d4cf28567d7ae14cca32cf08ad97993f330a95895f0f4902e53eec997e  packages/frontend/src/main.tsx
+3a8a7d8de7cbb7973cdc8566b8b34a03a0af61ae8dc69feea1fc0791715df7e7  packages/frontend/src/vite-env.d.ts
+bb25979afff6f99a95ea654319304616453fdc3ee47b93955966bb07a9229a3a  packages/frontend/tsconfig.json
+aedfc032b633649f3b85c298b4ac7dfe7f5ac37f16b69f9efe56ea68d258da70  packages/frontend/vitest.config.ts
+d183ff74e483390cb5917326c14fe97d60fe3b9c467aa9e7ecbb76b128d5214e  tsconfig.base.json
+21c147515a2778d09599492f630cd546b206764bb5e69b8d5015ca8c23b8090c  migration/source-map.json
+
+import { accessFormat, type FieldValue, type RecordRow } from '@rayfin-migrate/kit';
+import { FormDatasheet, FormPage, type FormDef } from '@rayfin-migrate/kit/forms';
+import type { ReactElement } from 'react';
+
+import { entities, regional } from './entities';
+import { useDisplayedForm, type FormProps } from './form-runtime';
+import { field } from './form-values';
+
+export const definition = {
+  ...{
+    id: 'f-2',
+    view: 'datasheet',
+    window: 'page',
+    permissions: { edits: false, additions: false, deletions: false },
+  },
+  source: { entity: entities['query:qPartLots'], order: [], updatable: false },
+} satisfies FormDef;
+const filters = [] as const;
+
+const format1 = accessFormat('General Date', regional);
+const format3 = accessFormat('$#,##0.00;($#,##0.00)', regional);
+
+export function F2(props: FormProps): ReactElement {
+  const values: Readonly<Record<string, (row: RecordRow | null) => FieldValue>> = {
+    ['LotNumber']: (row) => field(row, 'LotID'),
+    ['ReceivedBox']: (row) => field(row, 'Received'),
+    ['UnitsBox']: (row) => field(row, 'Units'),
+    ['LineTotalBox']: (row) => field(row, 'LineTotal'),
+    ['LineNumber']: (row) => field(row, 'LineID'),
+    ['LinkedPart']: (row) => field(row, 'PartID'),
+  };
+  const form = useDisplayedForm(definition, props, values, filters);
+
+  return (
+    <div data-rfm-form-scope="" data-rfm-form-loading={form.filterStatus === 'waiting'}>
+      <FormPage
+        store={form.store}
+        {...(props.insideWidth === undefined ? {} : { insideWidth: props.insideWidth })}
+        {...(props.insideHeight === undefined ? {} : { insideHeight: props.insideHeight })}
+        width={9350}
+        navigationButtons
+        recordSelectors={false}
+        detailHeight={7560}
+        datasheet={
+          <FormDatasheet
+            store={form.store}
+            readers={form.readers}
+            width={props.insideWidth ?? 9350}
+            height={props.insideHeight ?? 7560}
+            recordSelectors={false}
+            columns={[
+              {
+                ...{
+                  id: 'f-2-lot-number',
+                  kind: 'textBox',
+                  field: 'LotID',
+                  caption: 'LotID',
+                  defaultWidth: 1500,
+                  tabIndex: 0,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+                onClick: (row) =>
+                  form.navigate(
+                    [
+                      {
+                        kind: 'openForm',
+                        form: 'f-3',
+                        at: { key: 'LotID', from: { kind: 'field', form: 'f-2', field: 'LotID' } },
+                        dataMode: 'edit',
+                        window: 'dialog',
+                      },
+                    ],
+                    row,
+                  ),
+              },
+              {
+                ...{
+                  id: 'f-2-received-box',
+                  kind: 'textBox',
+                  field: 'Received',
+                  caption: 'Received',
+                  defaultWidth: 1500,
+                  tabIndex: 1,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+                format: format1,
+              },
+              {
+                ...{
+                  id: 'f-2-units-box',
+                  kind: 'textBox',
+                  field: 'Units',
+                  caption: 'Units',
+                  defaultWidth: 1500,
+                  tabIndex: 2,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+              },
+              {
+                ...{
+                  id: 'f-2-line-total-box',
+                  kind: 'textBox',
+                  field: 'LineTotal',
+                  caption: 'LineTotal',
+                  defaultWidth: 1500,
+                  tabIndex: 3,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+                format: format3,
+              },
+              {
+                ...{
+                  id: 'f-2-line-number',
+                  kind: 'textBox',
+                  field: 'LineID',
+                  caption: 'LineID',
+                  defaultWidth: 1500,
+                  tabIndex: 4,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+              },
+              {
+                ...{
+                  id: 'f-2-linked-part',
+                  kind: 'textBox',
+                  field: 'PartID',
+                  hidden: true,
+                  caption: 'PartID',
+                  defaultWidth: 1500,
+                  tabIndex: 5,
+                  tabStop: true,
+                  enabled: true,
+                  style: { fontFamily: 'Aptos', fontSize: '11pt', fontWeight: 400, color: '#404040' },
+                },
+              },
+            ]}
+          />
+        }
+      />
+      {form.message && <output role="status">{form.message}</output>}
+      {form.filterMessage && (
+        <output
+          role={form.filterStatus === 'error' ? 'alert' : 'status'}
+          data-rfm-form-error={form.filterStatus === 'error' ? '' : undefined}
+        >
+          {form.filterMessage}
+        </output>
+      )}
+    </div>
+  );
+}

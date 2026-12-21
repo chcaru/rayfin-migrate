@@ -220,6 +220,40 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
         "name": "ParcelsPerCrate",
         "heldAs": "designTree",
         "sqlSource": "engine",
+        "design": {
+          "option": 0,
+          "inputs": [
+            "Crate",
+            "Parcel"
+          ],
+          "columns": [
+            {
+              "expression": "Crate.Label"
+            },
+            {
+              "expression": "Count(Parcel.ParcelId)",
+              "alias": "Parcels"
+            }
+          ],
+          "joins": [
+            {
+              "left": "Crate",
+              "right": "Parcel",
+              "expression": "Crate.CrateId = Parcel.CrateId",
+              "flag": 2
+            }
+          ],
+          "filter": "(((Crate.Sealed)=True))",
+          "groupBy": [
+            "Crate.Label"
+          ],
+          "order": [
+            {
+              "expression": "Crate.Label",
+              "descending": false
+            }
+          ]
+        },
         "declaresParameters": false,
         "hasConnectionString": false,
         "externalSource": "undecided"
@@ -3339,40 +3373,15 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
       "unhandledBlocks": 12,
       "properties": {
         "total": 818,
-        "consumed": 752,
+        "consumed": 767,
         "generic": 574,
-        "ignored": 16,
-        "unhandled": 50
+        "ignored": 3,
+        "unhandled": 48
       },
       "ignored": [
         {
           "rule": "Checksum",
           "reason": "a checksum of the object's text as Access wrote it",
-          "occurrences": 3
-        },
-        {
-          "rule": "Groups",
-          "reason": "the query's SQL comes from the engine instead of its designer tree",
-          "occurrences": 2
-        },
-        {
-          "rule": "InputTables",
-          "reason": "the query's SQL comes from the engine instead of its designer tree",
-          "occurrences": 2
-        },
-        {
-          "rule": "Joins",
-          "reason": "the query's SQL comes from the engine instead of its designer tree",
-          "occurrences": 4
-        },
-        {
-          "rule": "OrderBy",
-          "reason": "the query's SQL comes from the engine instead of its designer tree",
-          "occurrences": 2
-        },
-        {
-          "rule": "OutputColumns",
-          "reason": "the query's SQL comes from the engine instead of its designer tree",
           "occurrences": 3
         }
       ],
@@ -3433,8 +3442,8 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
             "(top)"
           ],
           "blocks": 0,
-          "properties": 14,
-          "propertiesInReadBlocks": 14
+          "properties": 12,
+          "propertiesInReadBlocks": 12
         },
         {
           "path": [
@@ -3560,14 +3569,14 @@ expression: "std::str::from_utf8(&output.stdout).unwrap()"
       "location": {
         "document": "template/database/objects/queryParcelsPerCrate.txt",
         "span": {
-          "start": 14,
-          "end": 23
+          "start": 507,
+          "end": 539
         },
-        "line": 2,
+        "line": 27,
         "column": 1,
         "path": ""
       },
-      "message": "The inventory does not handle 41 text properties and 8 blocks in this part."
+      "message": "The inventory does not handle 39 text properties and 8 blocks in this part."
     },
     {
       "code": "ACC0104",

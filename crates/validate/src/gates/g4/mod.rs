@@ -61,7 +61,7 @@ pub use render::{
     DashboardRender, FailedQuery, Render, RenderOptions, RenderTiming, RenderedZone, render,
     render_with,
 };
-pub(crate) use render::{dashboard_charts, expected_charts, observe, page_url};
+pub(crate) use render::{Tab, dashboard_charts, expected_charts, observe, page_url};
 pub(crate) use serve::{Api, Extras, StaticServer};
 pub use tabs::tab_zone_ids;
 

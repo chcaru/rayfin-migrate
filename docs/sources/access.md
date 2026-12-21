@@ -651,15 +651,26 @@ What cannot be run that way is named, and left to a person with its brief: a pro
 shows a dialog and waits, reads the clock, or calls the operating system or another program.
 
 **Navigation is read, not converted.** A macro is a list of named actions with arguments,
-declared in the database. Where a macro consists only of actions on a closed list (open a form,
-open a report, close the window, go to a record), each with literal arguments the list knows
-and no condition, the tool reads it as navigation: a typed item in the page's plan. That is
-declared configuration read exactly, not code converted. Each action is admitted to the list
-with a test and with what Access does after it as its reference: which object is open, which
-record is current. An argument the list does not know (a filter, a where-condition, a data
-mode) takes the whole macro off the list, and it is then a named item for the finishing step
-like any other. The list grows only by evidence. In the first sample, 16 of the 62 macros
-embedded in events consist only of these four actions; their arguments are not yet examined.
+declared in the database. For an embedded macro with actions only on a closed list (open a form,
+open a report, close the window, go to a record), with no conditions and arguments the list
+knows, the tool reads a typed navigation plan. Open Form admits literal data and window modes
+and a single equality matching the target's one key to a field or bound control on the current
+form. A path through a subform control is admitted for the form it contains at load only.
+An unsupported filter, computed argument, or other condition takes the whole macro off the
+list. That handler and any named macro handler stay finishing slots (`ACC0603`).
+
+`rayfin-migrate access forms <package.accdt> --sources <engine.json> --form <name>` writes the
+data app input for the host, its subforms, and reachable navigation targets. Repeat `--form` for
+additional hosts. The input is as sensitive as the database. The package supplies form designs
+and table schema; the engine record supplies view columns, stated SQL list order, regional
+settings, and a type for any untyped inventory field it matches exactly. An untyped field
+without a matching engine type stops assembly. The reference is used for validation, not
+assembly.
+
+The kit's `RecordReader` reads records, counts, and aggregates one entity at a time. Columns
+marked exact preserve all decimal digits when read from JSON numbers or decimal strings;
+nulls stay null. Fixture readers return only the aggregates recorded for the requested filter
+and field, rather than calculating them from displayed rows.
 
 Measured with Access 16.0 (build 20729), on one synthetic database made for the purpose:
 Access's automation ran a function and returned its value, and ran a procedure that changed a
@@ -896,6 +907,7 @@ if none.
 | `ACC0505` | warning | A duplicate object of the same kind and name was assigned a suffixed node ID. |
 | `ACC0506` | warning | A retained value may hold a connection or a credential. The message gives a fixed label or property ordinal, not input text. |
 | `ACC0507` | warning | Whether a statement reads an external source was not decided. |
+| `ACC0508` | warning | A shared picture name or relationship could not be resolved. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |
@@ -926,6 +938,98 @@ leave the whole part unread, with one `ACC0005` at its file.
 In the navigation pane, only the case-insensitive `MSys` prefix and the generated
 `f_<32 hex digits>_` prefix identify system objects. A leading `~` does not suppress `ACC0501`.
 
+### Forms: what is read
+
+`rayfin-migrate access forms` combines a template's inventory with the engine's recorded
+metadata. The assembler writes read-only form pages. Its fixture build uses the engine's
+rows rather than a live connector. The independent Access reference is used only to check
+that build, never to supply values to it.
+
+The engine JSON passed to `access forms` and the input and reference JSON passed to
+`access form-gates` are each limited to 8 MiB.
+The form input includes the inventory diagnostics for the reached forms and source entities.
+
+| What | From |
+|---|---|
+| Record sources, captions, sections, control kinds, bindings, links, rectangles and event handlers | Typed inventory |
+| Default views, window flags, permissions, anchors, order, filters, and control display and interaction properties | Kept design text, interpreted with the applicable defaults |
+| Fields, types, precision, required and AutoNumber flags, primary keys | Table inventory |
+| Named macro arguments and conditions | The embedded macro's `_AXL` XML |
+| Query inputs, columns, joins, predicates, grouping and order | Query design tree |
+| Inline SQL list source text | Written RowSource in the inventory, kept for comparison and not emitted into the app |
+| Shared picture bytes | The resource named by the template's shared-image relationships and name sidecars |
+| Query and SQL list columns, rows, recorded aggregates, and regional settings | Engine record |
+| Effective view and permissions, record-set updatability, shown text and runtime rectangles | Independent Access reference (checked against) |
+
+Measured on 2026-12-19, Access reopened the invented forms' written view values `0`, `2` and
+`5` as those values. The two designs that omitted the property reopened with `DefaultView = 1`.
+At 96 dpi, all 1,256 corresponding edges agreed between opens and the written positions
+agreed with runtime. The command button whose design omitted its height measured 360 twips.
+G4b compares rendered edges with runtime twips divided by 15, at the recorded inside
+size, with a tolerance of 1 CSS pixel. The opening size sets the frame without moving
+controls; anchoring uses changes from that size. In a datasheet G4b checks the drawn
+column order, hidden columns, written widths and written row height instead of
+design rectangles.
+Default widths and heights are counted separately rather than compared.
+Without a written column order, the renderer uses the column's tab index where
+available, including for columns that are not tab stops. A column with no written
+index gets index zero. For equal tab indexes, the renderer puts the last declaration
+first and keeps the others in source order.
+
+On 2026-12-19, the recorder compared `.Text` after focus with the form's exported HTML cell.
+Of 326 invented observations, both readers agreed in 129; only focus supplied text in 38, only
+HTML in 11, and neither in 148. No change to the current record or its dirty state was observed.
+The gate uses exported text for repeated details when available and pairs the displayed
+values by independently observed record identity, not position. For a bound rich-text
+box, the reference reads Access `PlainText(.Text)` after focus, including in repeated
+details. The app shows the measured shapes as read-only plain text, without inserting
+the source markup into the page. G2 compares that text exactly, including line breaks.
+An unsupported rich-text value shows `Value unavailable` and fails G2 as
+`unsupportedRichText`, rather than being counted as not judged. `richTextFormatting`
+is a separate finding, counted once per bound rich-text control; preserving its
+formatting is future parity work. An unpaired record or an ambiguous declared key
+fails G2; ambiguity without a declared key remains not judged. A slot confirmed by
+the reference is not judged as `valueSlot`; one found only in the app input is
+`inputValueSlot`. List and unordered subform rows are checked as multisets, with
+order differences reported separately. When the input states a form's order,
+G4a checks the order of paired records and the rows of an ordered subform.
+For a list cell read as text in the reference, empty text matches the app's null or
+empty text. ASCII digits match a number with the same exact decimal. No other cross-type
+pair matches in most list columns.
+In a Currency column, decimal text can match the same exact number, allowing a minus
+sign and fractional digits but no grouping, symbol or exponent. Text-to-text comparison
+still requires the same text.
+An inline SQL list must name its exact source entity and its text must match Access
+apart from trailing whitespace and a final semicolon. A saved query that orders on
+unprojected fields carries a read-only source-order column. The fixture fills it from
+the recorded row positions. It is not a displayed column; live data must supply the
+same column for ordered reads. An unbound option button
+matches an empty ControlSource only when its option group's own binding matches.
+Named list sources match by object kind and name, ignoring one pair of enclosing
+brackets and ASCII case; value lists must reproduce the written list with either all
+plain or all quoted values.
+A probe without the form driver fails the form checks with `missingProbeDriver`;
+an unexpected probe version is reported as `probeVersionMismatch`. The diagnostic
+names the missing driver or the mismatched versions and asks for regeneration
+with the current kit. It calls a probe older only when its observed version is
+lower than the expected version.
+An input form without a reference page fails G4b, and a gate with nothing compared
+does not pass. Missing or unrecognized evidence is not a reason to skip a check.
+Every recorded item needs text or a recognized reason, even if hidden or unbound.
+The recorder uses Access captions for labels and buttons and records empty text for
+items with no text of their own. A missing text read may be `sourceReaderLimit` for Access
+error 2110 (cannot move focus) or 2427 (expression has no value). Error 2185 allows this
+reason only when the reference records zero rows and the control's expression (`=`) matches
+the input. This does not establish what an empty aggregate displays.
+Other text-read errors fail, and the gate never classifies localized error messages.
+
+Bound controls do not save input, and the tool does not run finishing slots. Embedded
+pictures, split forms, and appearance beyond the measured layout are not covered.
+Live reading needs explicit entity and field bindings; the assembler leaves the binding
+table empty. The reader reaches `skip` by reading ordered cursor pages, so this work
+grows linearly with the number of skipped records. A live source without a key or an
+explicitly bound non-null count field shows the position without claiming a total.
+
 ### Forms diagnostics
 
 These are the codes reported when the tool builds the second assembly input
@@ -939,8 +1043,69 @@ inventory's codes, a message names objects and never holds a value.
 | `ACC0603` | warning | A macro is off the closed list; it goes to the finishing step |
 | `ACC0604` | warning | A form allows writes on a source the tool reads only (a view, a grouped or `DISTINCT` select, or a select that does not return one table's key); drawn read only |
 | `ACC0605` | info | A subform is not linked by fields; the message gives the reason |
-| `ACC0606` | info | Access's default was used for a property the form's text does not write |
-| `ACC0607` | warning | A colour is linked to the theme with no stored colour |
+| `ACC0606` | info | Access's default was used for an absent or unsupported property value |
+| `ACC0607` | warning | A colour has no usable stored colour or theme index |
+| `ACC0608` | error | A record source or row source has parameters, a connection, a subquery, an external or unproved input or name, syntax the reader does not read, a saved-query chain deeper than 32 or circular, a call to a domain function, `Eval` or the database's VBA, or a form reference that cannot become a page filter |
+| `ACC0609` | warning | A plain ControlSource does not name a field in its record source |
+| `ACC0610` | warning | An engine metadata entry was skipped |
+
+The form reader does not establish locality through a subquery in a saved query design.
+A subquery in a field, criterion, join, `HAVING`, `ORDER BY` or `GROUP BY` is refused
+with `ACC0608`. So is a design input that is a linked table or names another database,
+whether by an `IN` clause or a connection.
+
+References starting with `Forms`, `Screen`, `Reports` or `TempVars`, bare or bracketed
+and followed by `!`, `.` or `(`, must become a page filter or are refused with
+`ACC0608`. Prefix matching ignores case and spaces between tokens. `Forms!F!C`,
+`[Forms]![F]![C]`, `Forms!F.C` and `Forms.F.C` can make the same filter. An
+unmapped reference such as `Forms("F")!C`, `Screen.ActiveControl`,
+`[Screen].ActiveForm!C`, `Reports!R!C` or `TempVars!X` is refused.
+
+A name in an admitted query design or row source must resolve to a field of one proven
+input, or to a mapped page filter. An unqualified field must be unique among the inputs.
+`T.F` and `T!F` (including bracketed names) both require a declared local input `T`
+and its field `F`. If a proved child query has no recorded columns, its unique aliases,
+direct field projections and unambiguous wildcards can prove names, not results.
+Recorded columns take precedence; this does not change whether a view was read.
+An unresolved name, including an alias that exists only in the same design, refuses with
+`ACC0608` and names the unresolved token, clause and query without including the SQL.
+When no name can be identified, the reason is unsupported expression syntax.
+Literals, the operators `And`, `Or`, `Not`, `Is`, `Like`, `Between` and `In`, symbol
+operators, call names (including `Name$(`) and wildcards do not require field resolution;
+function arguments do. Other word operators, such as `Mod`, are read as names.
+For SQL text the reader proves names only in a flat `SELECT` with named local inputs;
+a nested `SELECT` or a `UNION` in SQL text refuses as unsupported expression syntax.
+
+Domain functions and `Eval` refuse by name with `ACC0608` in saved queries and inline
+record or row source SQL. The domain functions read a table and criteria given as text; `Eval`
+evaluates text as an expression. The reader does not interpret those arguments
+or treat ordinary string literals as runtime references.
+
+The reader refuses calls in saved queries and inline record or row source SQL to a
+`Function` (including `Declare Function`) or `Property Get` declared in the database's
+saved VBA modules, with `ACC0608`.
+Names match without regard to case, and even pure VBA functions are refused.
+A call to any other name, built-in or not, is not refused by this rule. In a saved
+query the call is dropped from the app's input. A saved query's rows are those Access
+returned when the database was exported, including the value then of functions such
+as `Date()`, `Now()` or `CurrentUser()` (the query translation planned above blocks
+`CurrentUser` by name; a form shows the recorded rows).
+Saved views omit the expression in
+[`forms/entities.rs:491–501`](../../crates/access/src/forms/entities.rs#L491-L501),
+and only mapped form references become page filters in
+[`forms/navigation.rs:504–528`](../../crates/access/src/forms/navigation.rs#L504-L528).
+An inline row source keeps the whole `SELECT` text, including any call not refused.
+If a module is not read, `rayfin-migrate access inventory` reports that its function
+names are missing from the VBA check and that calls to them may be admitted;
+`access forms` does not repeat that notice.
+
+Identical saved-query dependencies share one successful locality proof per forms
+build. A reused proof still counts its full query depth toward the 32-query limit.
+Cycles refuse, and a form's mapped filter does not become a standalone query proof.
+
+When merged engine SQL repeats the same mapped `Where` equality, that reference is
+already handled by the page filter. A different criterion or a runtime reference
+elsewhere in the SQL still refuses with `ACC0608`.
 
 ### Inventory bounds
 
@@ -1034,10 +1199,10 @@ and working records held across parts. The step counter charges file-derived ite
 64 bytes of per-item string work, rounded up. Retaining text adds one step plus that length
 charge. The default of 80 MiB of charged bytes is at least twenty times the measured sample's
 byte charge. The default of 586 million steps is at least a hundred times the measured sample's
-steps. The synthetic fixtures used 0.29 to 0.79 steps per byte of decompressed content and 2.27
-to 2.86 steps per byte of the package file. At those densities the step limit is reached at about
-710 to 1,930 MiB of decompressed content, or about 196 to 247 MiB of package, before both the 2 GiB
-decompression limit and the 384 MiB file limit.
+steps. The synthetic fixtures used 0.39 to 0.83 steps per byte of decompressed archive content
+and 2.28 to 2.89 steps per byte of the package file. At those densities the step limit is reached
+at about 680 to 1,420 MiB of decompressed content, or about 193 to 245 MiB of package, before both
+the 2 GiB decompression limit and the 384 MiB file limit.
 The command uses the defaults; library callers can set
 both limits and may need to raise `max_steps` for larger packages. Spending either refuses
 the whole package with `ACC0002` and no JSON inventory; the error names only the counter and
@@ -1207,19 +1372,30 @@ inventory (`generic`, a subset of `consumed`), properties ignored by a named rul
 unhandled properties. `[Event Procedure]` and `[Embedded Macro]` count as handlers only on
 properties named `On…`, `Before…` or `After…`, with an uppercase letter after the prefix. A
 value block ending in `EmMacro` is read as an embedded macro only for such a property;
-otherwise the block is unhandled. Quoted property names can include spaces and punctuation
-and use the same escapes as quoted values; bare property names are still words. Access wrote
-only canonical property spelling in 40 parts measured on 2026-12-19. A noncanonical case of a
+otherwise the block is unhandled. An embedded macro keeps its legacy action names and reads
+named arguments and simple enclosing `If` conditions from its `_AXL` comments. Positional
+arguments do not supply steps. If the XML is malformed, or has alternate or nested branches,
+the handler keeps no steps and reports `ACC0104`. Quoted property names can include spaces and
+punctuation and use the same escapes as quoted values; bare property names are still words.
+Access wrote only canonical property spelling in 40 parts measured on 2026-12-19. A noncanonical case of a
 property the reader interprets is unhandled. A case variant of `SQL`, `Connect`, `RecordSource`,
 `RowSource`, `RowSourceType` or `RowSourceTypeInt` makes the object at least `undecided`.
 Every ASCII case of a query's `Connect` is redacted. Tables, fields, forms, reports, sections,
 controls, control defaults and report group levels keep uninterpreted properties as ordered
 name/text pairs, including duplicates.
-XML properties named `GUID` are still ignored. The form or report owns its preamble. Known
-query designer blocks are ignored by rule for queries whose SQL comes from the engine.
-Unknown blocks and those belonging to omitted objects are unhandled, not consumed.
+XML properties named `GUID` are still ignored. The form or report owns its preamble. Saved
+select designs keep their options, inputs, columns, joins, filter, groups and sort terms.
+The design is omitted when a named block is unknown or does not match its record shape. The
+design does not supply SQL; the query's SQL still comes from the engine. Unknown blocks and
+those belonging to omitted objects are unhandled, not consumed.
 Data macros without inventoried table owners and extra table declarations in one schema part
 are also reported rather than counted as read.
+
+Shared pictures are read through the template's `shared-image` relationships. Each relationship's
+`<id>-name.txt` sidecar supplies the name; matching is case-insensitive without locale rules or
+normalization. A missing sidecar or target, or a duplicate name, is refused. The inventory
+keeps the part, its size and SHA-256, and its bytes as base64. The media type comes from the
+binary signature, not the path extension. Other resource parts are not opened.
 
 In the complete output, `coverage.text.ignored` counts scalar properties, and its
 `occurrences` add up to `properties.ignored`. `ignoredBinary` counts binary or empty value

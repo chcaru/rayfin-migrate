@@ -1259,6 +1259,15 @@ expression: "json_schema::<DataAppInput>()"
             "null"
           ]
         },
+        "tabIndex": {
+          "description": "`TabIndex` for ordering a column that is not a tab stop.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "width": {
           "description": "`ColumnWidth`, in twips.",
           "format": "int64",
@@ -1427,6 +1436,20 @@ expression: "json_schema::<DataAppInput>()"
         "source": {
           "$ref": "#/$defs/NodeId",
           "description": "`table:<name>`, or `query:<name>` for a view."
+        },
+        "sourceOrder": {
+          "description": "Name of the field carrying a saved query's written order instead of its sort terms.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceText": {
+          "description": "Exact inventory text for an inline SQL row source; not emitted into the app.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1442,6 +1465,17 @@ expression: "json_schema::<DataAppInput>()"
         "accessType": {
           "$ref": "#/$defs/AccessType",
           "description": "Access type."
+        },
+        "computed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormExpr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A column the view adds for an aggregate over an expression."
         },
         "default": {
           "anyOf": [
@@ -2049,6 +2083,13 @@ expression: "json_schema::<DataAppInput>()"
             "kind": {
               "const": "entity",
               "type": "string"
+            },
+            "order": {
+              "description": "Stated list order; empty uses the entity's default order.",
+              "items": {
+                "$ref": "#/$defs/OrderTerm"
+              },
+              "type": "array"
             }
           },
           "required": [

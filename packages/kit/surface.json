@@ -231,6 +231,10 @@
     },
     {
       "bump": "minor",
+      "what": "EntityDef: added"
+    },
+    {
+      "bump": "minor",
       "what": "ExactNumber: added"
     },
     {
@@ -252,6 +256,10 @@
     {
       "bump": "minor",
       "what": "FieldSpec.real: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FieldValue: added"
     },
     {
       "bump": "minor",
@@ -311,7 +319,15 @@
     },
     {
       "bump": "minor",
+      "what": "FilterTerm: added"
+    },
+    {
+      "bump": "minor",
       "what": "FiltersOf: added"
+    },
+    {
+      "bump": "minor",
+      "what": "FixtureAggregate: added"
     },
     {
       "bump": "minor",
@@ -388,6 +404,10 @@
     {
       "bump": "minor",
       "what": "HighlightActionSpec: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ImageZoneProps.alignment: added"
     },
     {
       "bump": "minor",
@@ -578,6 +598,10 @@
       "what": "OrderAggregate: added"
     },
     {
+      "bump": "minor",
+      "what": "OrderTerm: added"
+    },
+    {
       "bump": "major",
       "what": "PROBE_VERSION: type changed"
     },
@@ -654,6 +678,26 @@
       "what": "ProbeControlContent: added"
     },
     {
+      "bump": "minor",
+      "what": "ProbeForm: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeFormCell: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeFormControl: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeFormDriver: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeFormOpenOptions: added"
+    },
+    {
       "bump": "major",
       "what": "ProbeGrammar.order: added, required"
     },
@@ -664,6 +708,10 @@
     {
       "bump": "minor",
       "what": "ProbeItem.hidden: added"
+    },
+    {
+      "bump": "minor",
+      "what": "ProbeSnapshot.forms: added"
     },
     {
       "bump": "minor",
@@ -783,6 +831,14 @@
     },
     {
       "bump": "minor",
+      "what": "RecordReader: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RecordRow: added"
+    },
+    {
+      "bump": "minor",
       "what": "ReferenceAggregate: gained 'median'"
     },
     {
@@ -850,6 +906,10 @@
       "what": "RfmProbe.evidence: added, required"
     },
     {
+      "bump": "minor",
+      "what": "RfmProbe.forms: added"
+    },
+    {
       "bump": "major",
       "what": "RfmProbe.isolateMarks: added, required"
     },
@@ -864,6 +924,10 @@
     {
       "bump": "minor",
       "what": "RfmStateProbe: added"
+    },
+    {
+      "bump": "minor",
+      "what": "RowPage: added"
     },
     {
       "bump": "minor",
@@ -1171,6 +1235,10 @@
     },
     {
       "bump": "minor",
+      "what": "entry ./forms: added"
+    },
+    {
+      "bump": "minor",
       "what": "featureOf: added"
     },
     {
@@ -1180,6 +1248,10 @@
     {
       "bump": "minor",
       "what": "filterStateSize: added"
+    },
+    {
+      "bump": "minor",
+      "what": "fixtureReader: added"
     },
     {
       "bump": "minor",
@@ -1328,6 +1400,10 @@
     {
       "bump": "minor",
       "what": "readArrowAnswer: added"
+    },
+    {
+      "bump": "minor",
+      "what": "readRecordsJson: added"
     },
     {
       "bump": "minor",

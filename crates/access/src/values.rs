@@ -67,6 +67,7 @@ pub(crate) struct Values<'a, 'b> {
     part: &'a DocumentPath,
     object: &'a NodeId,
     diagnostics: &'a mut Reports<'b>,
+    text: Option<&'a str>,
     undecided_causes: u32,
     external_source: ExternalSource,
 }
@@ -81,6 +82,7 @@ impl<'a, 'b> Values<'a, 'b> {
             part,
             object,
             diagnostics,
+            text: None,
             undecided_causes: 0,
             external_source: ExternalSource::Local,
         }
@@ -88,6 +90,19 @@ impl<'a, 'b> Values<'a, 'b> {
 
     pub(crate) fn budget(&self) -> &'b Budget {
         self.diagnostics.budget()
+    }
+
+    pub(crate) fn part(&self) -> &'a str {
+        self.part.as_str()
+    }
+
+    pub(crate) fn with_text(mut self, text: &'a str) -> Self {
+        self.text = Some(text);
+        self
+    }
+
+    pub(crate) fn text(&self) -> Option<&'a str> {
+        self.text
     }
 
     pub(crate) fn report<M: AsRef<str>>(

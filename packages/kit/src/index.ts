@@ -2,6 +2,18 @@ export { VegaChart, type VegaChartProps } from './VegaChart.js';
 export { Dashboard, Zone, useZoneId, useZoneSize, type DashboardProps, type Edges, type ZoneProps, type ZoneRect } from './layout.js';
 export { ExactNumber } from './exact.js';
 export { accessFormat, type RegionalSettings } from './accessFormat.js';
+export { readRecordsJson } from './recordsJson.js';
+export {
+  fixtureReader,
+  type EntityDef,
+  type FieldValue,
+  type FilterTerm,
+  type FixtureAggregate,
+  type OrderTerm,
+  type RecordReader,
+  type RecordRow,
+  type RowPage,
+} from './records.js';
 export {
   MEASURE_NAMES,
   MEASURE_VALUES,
@@ -505,6 +517,11 @@ export {
   type ProbeLegendEntry,
   type ProbeRect,
   type ProbeScale,
+  type ProbeForm,
+  type ProbeFormCell,
+  type ProbeFormControl,
+  type ProbeFormDriver,
+  type ProbeFormOpenOptions,
   type ProbeSnapshot,
   type ProbeTextContent,
   type ProbeTextRun,

@@ -1,0 +1,456 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =1640878087
+Begin Form
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =17
+    Right =19992
+    Bottom =8796
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x6da409cafaa4e640
+    End
+    GUID = Begin
+        0x6ee4b48d451979468007374ba5fe8e26
+    End
+    NameMap = Begin
+        0x0acc0e55000000008b6de0aa63fbe249b34aafa01975ea1200000000a4aa09ca ,
+        0xfaa4e640000000000000000071004e00650077006500730074004c006f007400 ,
+        0x730000000000000084d003db9d1d534a91bf2ea2e416d880070000008b6de0aa ,
+        0x63fbe249b34aafa01975ea124c0069006e00650049004400000000000000277b ,
+        0x6d478dff19429a1878b6b1a5a7df070000008b6de0aa63fbe249b34aafa01975 ,
+        0xea124c006f007400490044000000000000008c7fa506ff9b7341a91514c8b682 ,
+        0x5618070000008b6de0aa63fbe249b34aafa01975ea1252006500630065006900 ,
+        0x760065006400000000000000f01cc35df8197d48b424cfd0e471221907000000 ,
+        0x8b6de0aa63fbe249b34aafa01975ea1250006100720074004900440000000000 ,
+        0x0000baaaef1cd1d4a544b462c37e354e9e4f070000008b6de0aa63fbe249b34a ,
+        0xafa01975ea1255006e006900740073000000000000004dd7352295c59048a9cc ,
+        0x5e704a185edc070000008b6de0aa63fbe249b34aafa01975ea124c0069006e00 ,
+        0x6500500072006900630065000000000000000000000000000000000000000000 ,
+        0x00000c000000050000000000000000000000000000000000
+    End
+    RecordSource ="qNewestLots"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin OptionButton
+            BorderLineStyle =0
+            LabelX =230
+            LabelY =-30
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin OptionGroup
+            SpecialEffect =3
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin FormHeader
+            Height =880
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0xa1614c7014b02a45a87fdfae0901528b
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+            Begin
+                Begin OptionGroup
+                    OverlapFlags =93
+                    Left =110
+                    Top =80
+                    Width =7140
+                    Height =430
+                    Name ="Period"
+                    DefaultValue ="1"
+                    GUID = Begin
+                        0x9eed392716af654b945351a45b8cb9cf
+                    End
+
+                    LayoutCachedLeft =110
+                    LayoutCachedTop =80
+                    LayoutCachedWidth =7250
+                    LayoutCachedHeight =510
+                    Begin
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =200
+                            Top =120
+                            Width =250
+                            Height =250
+                            OptionValue =1
+                            Name ="Period1"
+                            GUID = Begin
+                                0x76de598cacd2fe4aacf8e8c0d3be2bf0
+                            End
+
+                            LayoutCachedLeft =200
+                            LayoutCachedTop =120
+                            LayoutCachedWidth =450
+                            LayoutCachedHeight =370
+                        End
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =1900
+                            Top =120
+                            Width =250
+                            Height =250
+                            OptionValue =2
+                            Name ="Period2"
+                            GUID = Begin
+                                0xddef098e24469147aa769e471d38ff8e
+                            End
+
+                            LayoutCachedLeft =1900
+                            LayoutCachedTop =120
+                            LayoutCachedWidth =2150
+                            LayoutCachedHeight =370
+                        End
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =3600
+                            Top =120
+                            Width =250
+                            Height =250
+                            OptionValue =3
+                            Name ="Period3"
+                            GUID = Begin
+                                0x23b31c399b62a74e802c43609f6043a1
+                            End
+
+                            LayoutCachedLeft =3600
+                            LayoutCachedTop =120
+                            LayoutCachedWidth =3850
+                            LayoutCachedHeight =370
+                        End
+                        Begin OptionButton
+                            OverlapFlags =87
+                            Left =5300
+                            Top =120
+                            Width =250
+                            Height =250
+                            OptionValue =4
+                            Name ="Period4"
+                            GUID = Begin
+                                0x4750aa09a7e3ae4ea5243c32c9a6379c
+                            End
+
+                            LayoutCachedLeft =5300
+                            LayoutCachedTop =120
+                            LayoutCachedWidth =5550
+                            LayoutCachedHeight =370
+                        End
+                    End
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =140
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="LineIDLabel"
+                    Caption ="Line"
+                    GUID = Begin
+                        0x1b3d671f850f964b89c36a2a0c53fc40
+                    End
+                    LayoutCachedLeft =140
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =1310
+                    LayoutCachedHeight =810
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =1360
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="LotIDLabel"
+                    Caption ="Lot"
+                    GUID = Begin
+                        0x640be268a9d7d94dab4d5197c991eb90
+                    End
+                    LayoutCachedLeft =1360
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =2530
+                    LayoutCachedHeight =810
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =2580
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="ReceivedLabel"
+                    Caption ="Received"
+                    GUID = Begin
+                        0x306df7b8eb82cc439a361256844046b3
+                    End
+                    LayoutCachedLeft =2580
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =3750
+                    LayoutCachedHeight =810
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =3800
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="PartIDLabel"
+                    Caption ="Part"
+                    GUID = Begin
+                        0x199edaecf835e549a4fb2751a4da6ae0
+                    End
+                    LayoutCachedLeft =3800
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =4970
+                    LayoutCachedHeight =810
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =5020
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="UnitsLabel"
+                    Caption ="Units"
+                    GUID = Begin
+                        0xdf1c1189d5deca4ba1daa1fa109dd05a
+                    End
+                    LayoutCachedLeft =5020
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =6190
+                    LayoutCachedHeight =810
+                End
+                Begin Label
+                    OverlapFlags =87
+                    Left =6240
+                    Top =520
+                    Width =1170
+                    Height =290
+                    Name ="LinePriceLabel"
+                    Caption ="Price"
+                    GUID = Begin
+                        0x5ea26a2006262c449db972e49f9a0c00
+                    End
+                    LayoutCachedLeft =6240
+                    LayoutCachedTop =520
+                    LayoutCachedWidth =7410
+                    LayoutCachedHeight =810
+                End
+            End
+        End
+        Begin Section
+            Height =375
+            Name ="Detail"
+            GUID = Begin
+                0xb53bdfef2ad15c4eb91633aa331cbe60
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =140
+                    Top =40
+                    Width =1170
+                    Height =300
+                    Name ="LineIDBox"
+                    ControlSource ="LineID"
+                    GUID = Begin
+                        0x65fdce268dd8334caad1813e6c624779
+                    End
+
+                    LayoutCachedLeft =140
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =1310
+                    LayoutCachedHeight =340
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1360
+                    Top =40
+                    Width =1170
+                    Height =300
+                    TabIndex =1
+                    Name ="LotIDBox"
+                    ControlSource ="LotID"
+                    GUID = Begin
+                        0x72512dda2e592347b0664c467a683a6f
+                    End
+
+                    LayoutCachedLeft =1360
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =2530
+                    LayoutCachedHeight =340
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =2580
+                    Top =40
+                    Width =1170
+                    Height =300
+                    TabIndex =2
+                    Name ="ReceivedBox"
+                    ControlSource ="Received"
+                    GUID = Begin
+                        0xc89e5ea3b2cd344dab1064013b81516b
+                    End
+
+                    LayoutCachedLeft =2580
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =3750
+                    LayoutCachedHeight =340
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =3800
+                    Top =40
+                    Width =1170
+                    Height =300
+                    TabIndex =3
+                    Name ="PartIDBox"
+                    ControlSource ="PartID"
+                    GUID = Begin
+                        0x61c9791cede27946ab2a49e2928da178
+                    End
+
+                    LayoutCachedLeft =3800
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =4970
+                    LayoutCachedHeight =340
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =5020
+                    Top =40
+                    Width =1170
+                    Height =300
+                    TabIndex =4
+                    Name ="UnitsBox"
+                    ControlSource ="Units"
+                    GUID = Begin
+                        0xfc4c59566ba4df46b45f47f632aadc22
+                    End
+
+                    LayoutCachedLeft =5020
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =6190
+                    LayoutCachedHeight =340
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =6240
+                    Top =40
+                    Width =1170
+                    Height =300
+                    TabIndex =5
+                    Name ="LinePriceBox"
+                    ControlSource ="LinePrice"
+                    Format ="$#,##0.00;($#,##0.00)"
+                    GUID = Begin
+                        0xd26004ec2d7e4645b590955cc6964cad
+                    End
+
+                    LayoutCachedLeft =6240
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =7410
+                    LayoutCachedHeight =340
+                    CurrencySymbol ="$"
+                End
+            End
+        End
+        Begin FormFooter
+            Height =0
+            Name ="FormFooter"
+            GUID = Begin
+                0xd47dcbf544e8e14faf11aa00294c0901
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+        End
+    End
+End

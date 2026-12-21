@@ -50,6 +50,8 @@ pub const DUPLICATE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC050
 pub const CONNECTION_ADVISORY: DiagnosticCode = DiagnosticCode::from_static("ACC0506");
 /// An external source check could not decide whether a statement reads an external source.
 pub const EXTERNAL_SOURCE_UNDECIDED: DiagnosticCode = DiagnosticCode::from_static("ACC0507");
+/// A shared picture name or relationship could not be resolved.
+pub const SHARED_PICTURE: DiagnosticCode = DiagnosticCode::from_static("ACC0508");
 /// A control's kind is refused; it is a residue item with a slot.
 pub const REFUSED_CONTROL: DiagnosticCode = DiagnosticCode::from_static("ACC0601");
 /// An expression is outside the subset, or does arithmetic on exact numbers that is not admitted.
@@ -60,10 +62,16 @@ pub const MACRO_OFF_LIST: DiagnosticCode = DiagnosticCode::from_static("ACC0603"
 pub const WRITES_ON_READ_ONLY_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0604");
 /// A subform is not linked by fields.
 pub const SUBFORM_NOT_LINKED: DiagnosticCode = DiagnosticCode::from_static("ACC0605");
-/// A base default was used for a property the text does not write.
+/// A base default was used for an absent or unsupported property value.
 pub const BASE_DEFAULT_USED: DiagnosticCode = DiagnosticCode::from_static("ACC0606");
-/// A colour is linked to the theme with no stored colour.
+/// A colour has no usable stored colour or theme index.
 pub const THEME_COLOUR_UNRESOLVED: DiagnosticCode = DiagnosticCode::from_static("ACC0607");
+/// A form's record source or a control's row source is not admitted.
+pub const REFUSED_FORM_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0608");
+/// A plain control source does not name a field in its record source.
+pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0609");
+/// An engine metadata entry was skipped.
+pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
 /// The engine lists a hidden object absent from the package.
 pub const HIDDEN_ENGINE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC0801");
 /// The engine supplies a field type the package does not state.

@@ -402,6 +402,67 @@ impl Tree {
     }
 }
 
+pub(crate) fn property_position(
+    source: &str,
+    budget: &Budget,
+    property: &Property,
+    mut decoded_offset: usize,
+) -> Result<Position, Spent> {
+    let location = property.location;
+    let mut start = location.span.start as usize;
+    let mut line = location.line;
+    for (index, raw) in source[start..].split_inclusive('\n').enumerate() {
+        budget.step(1)?;
+        budget.work(raw.len())?;
+        let raw_line = raw.trim_end_matches([' ', '\t', '\r', '\n']);
+        let trimmed = raw_line.trim_start_matches([' ', '\t', '\r']);
+        let value = if index == 0 {
+            let Some((_, _, value)) = assignment(trimmed) else {
+                break;
+            };
+            value
+        } else {
+            trimmed
+        };
+        let value_start = raw_line.len() - value.len();
+        let mut decoded = 0;
+        let mut found = None;
+        if quoted_with_ranges(value, |c, range| {
+            if decoded == decoded_offset {
+                found = Some(range);
+            }
+            decoded += c.len_utf8();
+        })
+        .is_none()
+        {
+            break;
+        }
+        if let Some(range) = found {
+            let from = value_start + range.start;
+            let to = value_start + range.end;
+            let prefix = raw[..from].chars().count();
+            let initial_indent = if index == 0 {
+                location.column.saturating_sub(1) as usize
+            } else {
+                0
+            };
+            return Ok((
+                Span::new((start + from) as u64, (start + to) as u64),
+                line,
+                saturating_u32(prefix + initial_indent + 1),
+                String::new(),
+            ));
+        }
+        let Some(rest) = decoded_offset.checked_sub(decoded) else {
+            break;
+        };
+        decoded_offset = rest;
+        start += raw.len();
+        line = line.saturating_add(1);
+    }
+    Ok(location.position())
+}
+
 pub(crate) fn parse(
     text: &str,
     redact_connections: bool,
@@ -654,9 +715,14 @@ fn unescape(text: &str, emit: impl FnMut(char)) -> Option<()> {
 }
 
 fn quoted(text: &str, mut emit: impl FnMut(char)) -> Option<&str> {
+    quoted_with_ranges(text, |c, _| emit(c))
+}
+
+fn quoted_with_ranges(text: &str, mut emit: impl FnMut(char, Range<usize>)) -> Option<&str> {
     let mut chars = text.strip_prefix('"')?.chars();
-    while let Some(c) = chars.next() {
-        match c {
+    loop {
+        let start = text.len() - chars.as_str().len();
+        let decoded = match chars.next()? {
             '"' => return Some(chars.as_str()),
             '\\' => {
                 let mut look = chars.clone();
@@ -667,15 +733,15 @@ fn quoted(text: &str, mut emit: impl FnMut(char)) -> Option<&str> {
                 });
                 if let Some(code) = octal {
                     chars = look;
-                    emit(char::from_u32(code)?);
+                    char::from_u32(code)?
                 } else {
-                    emit(chars.next()?);
+                    chars.next()?
                 }
             }
-            _ => emit(c),
-        }
+            c => c,
+        };
+        emit(decoded, start..text.len() - chars.as_str().len());
     }
-    None
 }
 
 #[cfg(test)]

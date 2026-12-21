@@ -7,7 +7,9 @@ mod sealed {
     impl Sealed for i16 {}
     impl Sealed for i32 {}
     impl Sealed for i64 {}
+    impl Sealed for i128 {}
     impl Sealed for u8 {}
+    impl Sealed for u16 {}
     impl Sealed for u32 {}
     impl Sealed for u64 {}
     impl Sealed for usize {}
@@ -19,7 +21,9 @@ pub(crate) trait Integer: FromStr + sealed::Sealed {}
 impl Integer for i16 {}
 impl Integer for i32 {}
 impl Integer for i64 {}
+impl Integer for i128 {}
 impl Integer for u8 {}
+impl Integer for u16 {}
 impl Integer for u32 {}
 impl Integer for u64 {}
 impl Integer for usize {}

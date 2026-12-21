@@ -7,8 +7,10 @@
 # Oracle captures of the corpus views are written by `cargo xtask corpus capture`, never committed
 /corpus/captures/
 
-# Access format record scratch
+# Access oracle scratch
 /.access-format-oracle/
+/.access-forms-oracle/
+/.synthetic7-record/
 
 # Samples of a source other than Tableau workbooks are fetched by
 # `cargo xtask corpus fetch --source <id>` into corpus/<id>/files and never committed

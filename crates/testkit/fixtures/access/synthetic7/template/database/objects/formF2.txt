@@ -1,0 +1,207 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =1716862771
+Begin Form
+    RecordSelectors = NotDefault
+    AllowDeletions = NotDefault
+    DividingLines = NotDefault
+    AllowAdditions = NotDefault
+    AllowEdits = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =2
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =9350
+    DatasheetFontHeight =11
+    ItemSuffix =6
+    Right =19992
+    Bottom =8796
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x4cc66ccbfaa4e640
+    End
+    GUID = Begin
+        0x900f6700a2dd174bb1cca0e571eb82fd
+    End
+    RecordSource ="qPartLots"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x2afc116264d19244b333118e31e53827
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Width =1500
+                    Height =300
+                    Name ="LotNumber"
+                    ControlSource ="LotID"
+                    OnClick ="[Embedded Macro]"
+                    GUID = Begin
+                        0xd1cc86ce3c0d2347bd906964950fed78
+                    End
+                    OnClickEmMacro = Begin
+                        Version =196611
+                        ColumnsShown =0
+                        Begin
+                            Comment ="_AXL:<?xml version=\"1.0\" encoding=\"UTF-16\"?><UserInterfaceMacro For=\"LotNum"
+                                "ber\" Event=\"OnClick\" xmlns=\"http://schemas.microsoft.com/office/accessservic"
+                                "es/2009/11/application\"><Statements><Action Name=\"OpenForm\"><Argument Name=\""
+                                "FormName\">F3</Argument><Argument Name=\"WhereCondition\">\"[LotID] = \" &amp; ["
+                                "LotID]</Argument><Argument Name=\"DataMode\">Edit</Argument><Argument Name=\"Win"
+                                "dowMode\">Dialog</Argument></Action></Statements></UserInterfaceMacro>"
+                        End
+                        Begin
+                            Action ="OpenForm"
+                            Argument ="F3"
+                            Argument ="0"
+                            Argument =""
+                            Argument ="\"[LotID] = \" & [LotID]"
+                            Argument ="1"
+                            Argument ="3"
+                        End
+                    End
+
+                    LayoutCachedWidth =1500
+                    LayoutCachedHeight =300
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1570
+                    Width =1500
+                    Height =300
+                    TabIndex =1
+                    Name ="ReceivedBox"
+                    ControlSource ="Received"
+                    GUID = Begin
+                        0xbf169c6afd33bb4f872c4a1edd0bcfca
+                    End
+
+                    LayoutCachedLeft =1570
+                    LayoutCachedWidth =3070
+                    LayoutCachedHeight =300
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =3140
+                    Width =1500
+                    Height =300
+                    TabIndex =2
+                    Name ="UnitsBox"
+                    ControlSource ="Units"
+                    GUID = Begin
+                        0xe77a1948110aef4d9aa30249ca4ce4aa
+                    End
+
+                    LayoutCachedLeft =3140
+                    LayoutCachedWidth =4640
+                    LayoutCachedHeight =300
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =4710
+                    Width =1500
+                    Height =300
+                    TabIndex =3
+                    Name ="LineTotalBox"
+                    ControlSource ="LineTotal"
+                    Format ="$#,##0.00;($#,##0.00)"
+                    GUID = Begin
+                        0xfeb243084c09f142834d7fb0eb4c05a2
+                    End
+
+                    LayoutCachedLeft =4710
+                    LayoutCachedWidth =6210
+                    LayoutCachedHeight =300
+                End
+                Begin TextBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =6280
+                    Width =1500
+                    Height =300
+                    TabIndex =4
+                    Name ="LineNumber"
+                    ControlSource ="LineID"
+                    GUID = Begin
+                        0xb3409c754b4db14fa26d4d072482cc9d
+                    End
+
+                    LayoutCachedLeft =6280
+                    LayoutCachedWidth =7780
+                    LayoutCachedHeight =300
+                End
+                Begin TextBox
+                    Visible = NotDefault
+                    ColumnHidden = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =7850
+                    Width =1500
+                    Height =300
+                    TabIndex =5
+                    Name ="LinkedPart"
+                    ControlSource ="PartID"
+                    GUID = Begin
+                        0xdca2cdaf59560045910f1ee95498f097
+                    End
+
+                    LayoutCachedLeft =7850
+                    LayoutCachedWidth =9350
+                    LayoutCachedHeight =300
+                End
+            End
+        End
+    End
+End

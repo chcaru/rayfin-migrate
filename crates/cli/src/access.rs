@@ -1,13 +1,15 @@
 //! `rayfin-migrate access`: Microsoft Access databases, a source in progress
 //! (`docs/sources/access.md`).
 
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use rfm_access::bundle::{self, Finding, InexactInDouble, Inspection, Oracle};
 use rfm_access::coverage::{InventoryCoverage, TextCoverage, XmlCoverage};
-use rfm_access::inventory::{Inventory, InventoryCounts, InventoryRead};
+use rfm_access::inventory::{Inventory, InventoryCounts, InventoryEntry, InventoryRead};
 use rfm_access::{DiagnosticKey, KeptMap, PartKind, SourceInfo};
 use rfm_ir::coverage::Counts;
 use rfm_ir::{Diagnostics, Severity};
@@ -30,6 +32,14 @@ enum Command {
     /// The complete output is as sensitive as the database. Use --summary to share counts
     /// and codes without the database's text.
     Inventory(InventoryArgs),
+    /// Assemble the forms reached from one or more named hosts and print the input as JSON.
+    ///
+    /// The output is as sensitive as the database it describes.
+    Forms(FormsArgs),
+    /// Check a built fixture app's text, bindings and geometry against a reference.
+    ///
+    /// The complete report can contain source values. Use --summary for counts only.
+    FormGates(FormGatesArgs),
 }
 
 /// Arguments of `access inventory`.
@@ -39,6 +49,33 @@ struct InventoryArgs {
     path: PathBuf,
     /// Print shareable counts and diagnostic codes, without the file's name, object names,
     /// SQL or diagnostic details.
+    #[arg(long)]
+    summary: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct FormsArgs {
+    /// Path of the template package (.accdt).
+    package: PathBuf,
+    /// Engine metadata for the package.
+    #[arg(long)]
+    sources: PathBuf,
+    /// Name of a host form. Repeat to include more than one host.
+    #[arg(long = "form", required = true)]
+    hosts: Vec<String>,
+}
+
+#[derive(Debug, clap::Args)]
+struct FormGatesArgs {
+    /// Path to the data app input used to emit the app.
+    input: PathBuf,
+    /// Path to the independently recorded reference.
+    #[arg(long)]
+    reference: PathBuf,
+    /// Directory written by the fixture build (contains fixture.html).
+    #[arg(long)]
+    dist: PathBuf,
+    /// Print only counts and reason codes.
     #[arg(long)]
     summary: bool,
 }
@@ -249,7 +286,146 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             };
             crate::print_json(&report(&result, args.summary, None))
         }
+        Command::Forms(args) => {
+            const MAX_ENGINE_METADATA_BYTES: usize = 8 * 1024 * 1024;
+            let package = rfm_access::open_inventory(&args.package)?;
+            let stem = args
+                .package
+                .file_stem()
+                .and_then(|name| name.to_str())
+                .context("the package needs a UTF-8 file stem")?;
+            let sources: rfm_access::forms::Sources =
+                read_form_json(&args.sources, "engine metadata", MAX_ENGINE_METADATA_BYTES)?;
+            let mut input = rfm_access::forms::assemble(
+                &package.inventory,
+                &sources.with_package(stem),
+                &args.hosts,
+            )?;
+            forward_form_diagnostics(&mut input, &package);
+            crate::print_json(&input)
+        }
+        Command::FormGates(args) => {
+            const MAX_DATA_APP_INPUT_BYTES: usize = 8 * 1024 * 1024;
+            const MAX_FORM_REFERENCE_BYTES: usize = 8 * 1024 * 1024;
+            let input = read_form_json(&args.input, "data app input", MAX_DATA_APP_INPUT_BYTES)?;
+            let reference = read_form_json(
+                &args.reference,
+                "the form reference",
+                MAX_FORM_REFERENCE_BYTES,
+            )?;
+            let report = rfm_validate::gates::forms::check(&input, &reference, &args.dist)?;
+            if args.summary {
+                use serde_json::json;
+                let mut findings = BTreeMap::new();
+                for finding in &report.g4a.findings {
+                    *findings.entry(finding.reason).or_insert(0usize) += 1;
+                }
+                crate::print_json(&json!({
+                    "g2": report.g2.counts,
+                    "g4a": report.g4a.counts,
+                    "g4b": report.g4b.counts,
+                    "findings": findings,
+                    "pages": report.g4a.reads.iter().map(|cost| cost.pages).sum::<u64>(),
+                    "maxEdgeErrorPx": report.g4b.max_edge_error_px,
+                }))?;
+            } else {
+                crate::print_json(&report)?;
+            }
+            form_gate_result(&report)
+        }
     }
+}
+
+fn forward_form_diagnostics(input: &mut rfm_ir::data_app::DataAppInput, package: &InventoryRead) {
+    fn part(diagnostic: &rfm_ir::Diagnostic) -> Option<&str> {
+        Some(diagnostic.location.as_ref()?.document.as_ref()?.as_str())
+    }
+
+    let forms: BTreeSet<_> = input
+        .forms
+        .iter()
+        .filter_map(|form| form.source.segments().next())
+        .collect();
+    let sources: BTreeSet<_> = input
+        .entities
+        .iter()
+        .map(|entity| (entity.source.kind(), entity.source.path()))
+        .collect();
+    let reached = |node: &rfm_ir::NodeId| {
+        if sources.contains(&(node.kind(), node.path())) {
+            return true;
+        }
+        match node.kind() {
+            "form" | "control" | "rowsource" => node
+                .segments()
+                .next()
+                .is_some_and(|name| forms.contains(&name)),
+            "field" | "index" => {
+                let table = node.path().split('/').next().unwrap_or_default();
+                sources.contains(&("table", table))
+            }
+            _ => false,
+        }
+    };
+    let reports = package.diagnostics.as_slice();
+    let documents: BTreeSet<_> = package
+        .inventory
+        .forms
+        .iter()
+        .filter_map(InventoryEntry::as_read)
+        .filter(|form| forms.contains(form.name.as_str()))
+        .map(|form| form.document())
+        .chain(
+            reports
+                .iter()
+                .filter(|diagnostic| diagnostic.node.as_ref().is_some_and(&reached))
+                .filter_map(part),
+        )
+        .collect();
+    input.diagnostics.extend(
+        reports
+            .iter()
+            .filter(|diagnostic| match &diagnostic.node {
+                Some(node) => reached(node),
+                None => part(diagnostic).is_some_and(|document| documents.contains(document)),
+            })
+            .cloned(),
+    );
+}
+
+fn read_form_json<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    kind: &str,
+    max: usize,
+) -> anyhow::Result<T> {
+    let file = File::open(path).with_context(|| format!("cannot open {kind}"))?;
+    let mut bytes = Vec::new();
+    file.take(u64::try_from(max + 1).unwrap_or(u64::MAX))
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("cannot read {kind}"))?;
+    anyhow::ensure!(bytes.len() <= max, "{kind} is larger than {max} bytes");
+    serde_json::from_slice(&bytes).with_context(|| format!("cannot read {kind}"))
+}
+
+fn form_gate_result(report: &rfm_ir::form_gates::FormGateReports) -> anyhow::Result<()> {
+    if let Some(message) = report
+        .g4b
+        .checks
+        .iter()
+        .filter(|check| check.property == "render")
+        .find_map(|check| check.observed.as_ref()?.get("probeDiagnostic")?.as_str())
+    {
+        anyhow::bail!("{message}");
+    }
+    for (gate, counts) in [
+        ("G2", &report.g2.counts),
+        ("G4a", &report.g4a.counts),
+        ("G4b", &report.g4b.counts),
+    ] {
+        anyhow::ensure!(counts.fail == 0, "{gate} found form differences");
+        anyhow::ensure!(counts.pass > 0, "{gate} did not compare any form evidence");
+    }
+    Ok(())
 }
 
 fn report<'a>(

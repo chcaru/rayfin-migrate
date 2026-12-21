@@ -1,0 +1,538 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =-1460614018
+Begin Form
+    PopUp = NotDefault
+    Modal = NotDefault
+    RecordSelectors = NotDefault
+    NavigationButtons = NotDefault
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =8884
+    DatasheetFontHeight =11
+    ItemSuffix =15
+    Left =4872
+    Top =4980
+    Right =24864
+    Bottom =13776
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x0034fbcafaa4e640
+    End
+    GUID = Begin
+        0xec32a0e9c37f5442837c14ae97c7ba9e
+    End
+    RecordSource ="qLots"
+    Caption ="Lot card"
+    OnCurrent ="[Embedded Macro]"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    OnCurrentEmMacro = Begin
+        Version =196611
+        ColumnsShown =0
+        Begin
+            Comment ="_AXL:<?xml version=\"1.0\" encoding=\"UTF-16\"?><UserInterfaceMacro For=\"F3\" E"
+                "vent=\"OnCurrent\" xmlns=\"http://schemas.microsoft.com/office/accessservices/20"
+                "09/11/application\"><Statements><Action Name=\"SetProperty\"><Argument Name=\"Co"
+                "ntrolName\">StageHint</Argument><Argument Name=\"Property\">Enabled</Argument><A"
+                "rgument Name=\"Value\">False</Argument></Action></Statements></UserInterfaceMacr"
+                "o>"
+        End
+        Begin
+            Action ="SetProperty"
+            Argument ="StageHint"
+            Argument ="0"
+            Argument ="False"
+        End
+    End
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CommandButton
+            TextFontFamily =0
+            FontSize =11
+            FontWeight =400
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =1
+            Gradient =12
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+        End
+        Begin TextBox
+            AddColon = NotDefault
+            FELineBreak = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =4210752
+            FontName ="Aptos"
+            AsianLineBreak =1
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ThemeFontIndex =1
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin ComboBox
+            AddColon = NotDefault
+            TextFontFamily =0
+            BorderLineStyle =0
+            LabelX =-1800
+            FontSize =11
+            BorderColor =10921638
+            ForeColor =2102279
+            FontName ="Aptos"
+            GridlineColor =10921638
+            AllowValueListEdits =1
+            InheritValueList =1
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            ForeThemeColorIndex =2
+            ForeShade =50.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Subform
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BorderThemeColorIndex =1
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            BorderShade =65.0
+            ShowPageHeaderAndPageFooter =1
+        End
+        Begin FormHeader
+            Height =480
+            BackColor =15783096
+            Name ="FormHeader"
+            GUID = Begin
+                0x33eca7114c2646459e86bf7cfa78ced5
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =2
+            BackTint =20.0
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =120
+                    Top =70
+                    Width =2350
+                    Height =350
+                    Name ="Title"
+                    Caption ="Lot card"
+                    GUID = Begin
+                        0x99431e779dfdbe4a9a94b5761502fb40
+                    End
+                    LayoutCachedLeft =120
+                    LayoutCachedTop =70
+                    LayoutCachedWidth =2470
+                    LayoutCachedHeight =420
+                End
+                Begin ComboBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =2540
+                    Top =70
+                    Width =1910
+                    Height =340
+                    ColumnInfo ="\"\";\"\";\"4\";\"4\""
+                    GUID = Begin
+                        0x3d9c20f6eaaba048bdbe368e5548eeae
+                    End
+                    Name ="ListDefault"
+                    RowSourceType ="Table/Query"
+                    RowSource ="qStageList"
+
+                    LayoutCachedLeft =2540
+                    LayoutCachedTop =70
+                    LayoutCachedWidth =4450
+                    LayoutCachedHeight =410
+                End
+                Begin ComboBox
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =2
+                    Left =4610
+                    Top =70
+                    Width =1910
+                    Height =340
+                    TabIndex =1
+                    BoundColumn =1
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"4\";\"4\""
+                    GUID = Begin
+                        0xe9d5561daf879349b33d80e15894c327
+                    End
+                    Name ="ListColumnTwo"
+                    RowSourceType ="Table/Query"
+                    RowSource ="qStageList"
+
+                    LayoutCachedLeft =4610
+                    LayoutCachedTop =70
+                    LayoutCachedWidth =6520
+                    LayoutCachedHeight =410
+                End
+            End
+        End
+        Begin Section
+            Height =4350
+            Name ="Detail"
+            GUID = Begin
+                0x4b43eb2446d3534e97fb2f0597e3d1a8
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin TextBox
+                    Locked = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1560
+                    Top =150
+                    Width =2000
+                    Height =300
+                    Name ="LotKey"
+                    ControlSource ="LotID"
+                    GUID = Begin
+                        0x4dc3785e60ed524aa595be0f44cc2c9d
+                    End
+
+                    LayoutCachedLeft =1560
+                    LayoutCachedTop =150
+                    LayoutCachedWidth =3560
+                    LayoutCachedHeight =450
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =260
+                            Top =150
+                            Width =1200
+                            Height =300
+                            Name ="LotKeyLabel"
+                            Caption ="Lot"
+                            GUID = Begin
+                                0xc772003f106d394b98844167033e8175
+                            End
+                            LayoutCachedLeft =260
+                            LayoutCachedTop =150
+                            LayoutCachedWidth =1460
+                            LayoutCachedHeight =450
+                        End
+                    End
+                End
+                Begin TextBox
+                    Enabled = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1560
+                    Top =560
+                    Width =2000
+                    Height =300
+                    TabIndex =1
+                    Name ="ReceiptDate"
+                    ControlSource ="Received"
+                    GUID = Begin
+                        0x60eb60c0862af24998b80667c0aa3465
+                    End
+
+                    LayoutCachedLeft =1560
+                    LayoutCachedTop =560
+                    LayoutCachedWidth =3560
+                    LayoutCachedHeight =860
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =260
+                            Top =560
+                            Width =1200
+                            Height =300
+                            Name ="ReceiptDateLabel"
+                            Caption ="Received"
+                            GUID = Begin
+                                0xcf2728d14261a646b4b78fae2ac1bd92
+                            End
+                            LayoutCachedLeft =260
+                            LayoutCachedTop =560
+                            LayoutCachedWidth =1460
+                            LayoutCachedHeight =860
+                        End
+                    End
+                End
+                Begin TextBox
+                    Locked = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1560
+                    Top =970
+                    Width =2000
+                    Height =300
+                    TabIndex =2
+                    Name ="StageText"
+                    ControlSource ="StageName"
+                    GUID = Begin
+                        0xd4bcb9f99b494c4e9de166d1f723079b
+                    End
+
+                    LayoutCachedLeft =1560
+                    LayoutCachedTop =970
+                    LayoutCachedWidth =3560
+                    LayoutCachedHeight =1270
+                    Begin
+                        Begin Label
+                            OverlapFlags =85
+                            Left =260
+                            Top =970
+                            Width =1200
+                            Height =300
+                            Name ="StageTextLabel"
+                            Caption ="Stage"
+                            GUID = Begin
+                                0x5907a69b39e76f49b2aec4c2fc4c3f21
+                            End
+                            LayoutCachedLeft =260
+                            LayoutCachedTop =970
+                            LayoutCachedWidth =1460
+                            LayoutCachedHeight =1270
+                        End
+                    End
+                End
+                Begin TextBox
+                    Locked = NotDefault
+                    TabStop = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    Left =1560
+                    Top =1380
+                    Width =2000
+                    Height =300
+                    TabIndex =3
+                    Name ="StageHint"
+                    ControlSource ="=\"Stage details\""
+                    GUID = Begin
+                        0xa1328a23e84d4541afa783e044f547e9
+                    End
+
+                    LayoutCachedLeft =1560
+                    LayoutCachedTop =1380
+                    LayoutCachedWidth =3560
+                    LayoutCachedHeight =1680
+                End
+                Begin ComboBox
+                    LimitToList = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =2
+                    Left =3780
+                    Top =150
+                    Width =2340
+                    Height =340
+                    TabIndex =4
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"10\";\"120\""
+                    GUID = Begin
+                        0xa9f68e6a077383409a7cf89684644c50
+                    End
+                    Name ="ChoosePart"
+                    ControlSource ="PartID"
+                    RowSourceType ="Table/Query"
+                    RowSource ="qPartList"
+                    ColumnWidths ="0;1440"
+                    BaseInfo ="\"qPartList\";\"Parts\";\"\";\"PartID\";\"PartName\";\"Index_55BC7BA7_4DF0_4B9E\""
+
+                    LayoutCachedLeft =3780
+                    LayoutCachedTop =150
+                    LayoutCachedWidth =6120
+                    LayoutCachedHeight =490
+                End
+                Begin ComboBox
+                    LimitToList = NotDefault
+                    OverlapFlags =85
+                    IMESentenceMode =3
+                    ColumnCount =2
+                    Left =3780
+                    Top =560
+                    Width =2340
+                    Height =340
+                    TabIndex =5
+                    ColumnInfo ="\"\";\"\";\"\";\"\";\"10\";\"60\""
+                    GUID = Begin
+                        0x72a80985dec7a540874a6729d47214c0
+                    End
+                    Name ="ChooseStage"
+                    ControlSource ="StageID"
+                    RowSourceType ="Table/Query"
+                    RowSource ="qStageList"
+                    ColumnWidths ="0;1440"
+                    BaseInfo ="\"qStageList\";\"Stages\";\"\";\"StageID\";\"StageName\";\"Index_B29A6DB8_C091_4"
+                        "9F0\""
+
+                    LayoutCachedLeft =3780
+                    LayoutCachedTop =560
+                    LayoutCachedWidth =6120
+                    LayoutCachedHeight =900
+                End
+                Begin Subform
+                    OverlapFlags =85
+                    Left =140
+                    Top =1780
+                    Width =6300
+                    Height =1190
+                    TabIndex =6
+                    Name ="LotLines"
+                    SourceObject ="Form.F4"
+                    LinkChildFields ="LotID"
+                    LinkMasterFields ="LotID"
+                    GUID = Begin
+                        0x3f3b1b190c870c48bd59735aee33eb2d
+                    End
+
+                    LayoutCachedLeft =140
+                    LayoutCachedTop =1780
+                    LayoutCachedWidth =6440
+                    LayoutCachedHeight =2970
+                End
+                Begin Subform
+                    OverlapFlags =85
+                    Left =140
+                    Top =3040
+                    Width =8300
+                    Height =1190
+                    TabIndex =7
+                    Name ="History"
+                    SourceObject ="Form.F5"
+                    GUID = Begin
+                        0xad036ea6ce719e428567d5f043d14d14
+                    End
+
+                    LayoutCachedLeft =140
+                    LayoutCachedTop =3040
+                    LayoutCachedWidth =8440
+                    LayoutCachedHeight =4230
+                End
+            End
+        End
+        Begin FormFooter
+            Height =390
+            Name ="FormFooter"
+            GUID = Begin
+                0x6715f70fcd83bc4fa2d53360a75ca904
+            End
+            AutoHeight =1
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin CommandButton
+                    OverlapFlags =85
+                    Left =140
+                    Top =40
+                    Width =1700
+                    Height =330
+                    Name ="NewLot"
+                    Caption ="New lot"
+                    OnClick ="[Embedded Macro]"
+                    GUID = Begin
+                        0x3d12f0bfd19dd347a0ac2f6b30aff099
+                    End
+                    OnClickEmMacro = Begin
+                        Version =196611
+                        ColumnsShown =0
+                        Begin
+                            Comment ="_AXL:<?xml version=\"1.0\" encoding=\"UTF-16\"?><UserInterfaceMacro For=\"NewLot"
+                                "\" Event=\"OnClick\" xmlns=\"http://schemas.microsoft.com/office/accessservices/"
+                                "2009/11/application\"><Statements><Action Name=\"GoToRecord\"><Argument Name=\"R"
+                                "ecord\">New</Argument></Action></Statements></UserInterfaceMacro>"
+                        End
+                        Begin
+                            Action ="GoToRecord"
+                            Argument =""
+                            Argument =""
+                            Argument ="5"
+                        End
+                    End
+
+                    LayoutCachedLeft =140
+                    LayoutCachedTop =40
+                    LayoutCachedWidth =1840
+                    LayoutCachedHeight =370
+                    WebImagePaddingLeft =3
+                    WebImagePaddingTop =3
+                    WebImagePaddingRight =2
+                    WebImagePaddingBottom =2
+                End
+            End
+        End
+    End
+End
