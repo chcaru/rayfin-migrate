@@ -895,6 +895,35 @@ fn sql_names_are_quoted_and_constraint_names_are_disjoint() {
         CONSTRAINT [pk_t0001_1] PRIMARY KEY ([Field %/?ñ]]] DESC)
     );
     ");
+
+    let field_name = "Field$(SqlCmd)";
+    oracle.tables[0].fields[0].name = field_name.into();
+    oracle.tables[0].indexes[0].fields[0].name = field_name.into();
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [(crate::codes::SQL_NAME, Some(0))].into()
+    );
+}
+
+#[test]
+fn sql_names_refuse_both_fields_of_the_measured_trailing_space_pair() {
+    use super::data::plan::plan;
+    let mut oracle = sql_single_field_oracle();
+    let table = &mut oracle.tables[0];
+    let id = table.id;
+    table.fields[0].name = "a  ".into();
+    let mut second = table.fields[0].clone();
+    second.name = "a".into();
+    table.fields.push(second);
+
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [
+            (crate::codes::SQL_NAME, Some(0)),
+            (crate::codes::SQL_NAME, Some(1)),
+        ]
+        .into()
+    );
 }
 
 #[test]

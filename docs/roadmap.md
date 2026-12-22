@@ -19,7 +19,7 @@ The tool's purpose is general: a report or a data application goes in, and a ful
 |---|---|
 | Tableau workbooks | Supported. The first source, and the only one that works. Its measured state, with definitions, date and commit, is in the [README's Status](../README.md#status); its limits are in [user/limits.md](user/limits.md); where its parts live is in [sources/tableau.md](sources/tableau.md). Everything from [v1 scope](#v1-scope) to the end of this document is about this source |
 | Power BI reports | In progress: the tool reads enhanced PBIR reports and local TMDL models and writes assembly input for supported pages offline. No source comparison or end-to-end migration ([Power BI source](sources/power-bi.md)). |
-| Access databases | In progress. The first data application. Offline commands read a database's parts and forms from its template and write its tables and rows as a SQL database project from an export. Nothing is deployed, and no generated page reads that project's tables yet. The plan, slice by slice, with what was measured for it, is [sources/access.md](sources/access.md) |
+| Access databases | In progress. The first data application. Offline commands read a database's parts and forms from its template and write its tables and rows as a SQL database project from an export. The Access commands deploy nothing, and no generated page reads that project's tables yet. The plan, slice by slice, with what was measured for it, is [sources/access.md](sources/access.md) |
 
 ### What supporting a source means
 

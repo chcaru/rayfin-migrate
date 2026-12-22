@@ -19,7 +19,7 @@ dashboards, and checks it against Tableau through a series of gates. For Power B
 writes assembly input for supported report pages offline; it does not compare the result
 with Power BI or migrate reports end to end. Access databases, the first data application, are
 in progress: offline commands read a database's parts and forms and write its tables and rows as a
-SQL database project from an export; nothing is deployed to Fabric yet
+SQL database project from an export; these commands deploy nothing to Fabric
 ([Sources](#sources)).
 
 rayfin-migrate is a personal, unofficial project by Chris Caruso, who works at Microsoft as the
@@ -57,7 +57,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
 | Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `rayfin-migrate power-bi app-input` writes assembly input for supported pages. Both run offline. No source comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
-| Access databases | In progress: `rayfin-migrate access inventory` reports what's in a template or export bundle; `rayfin-migrate access data` writes and checks a SQL database project offline. Nothing is deployed to Fabric. See [Microsoft Access databases](docs/sources/access.md). |
+| Access databases | In progress: `rayfin-migrate access inventory` reports what's in a template or export bundle; `rayfin-migrate access data` writes and checks a SQL database project offline. The Access commands deploy nothing to Fabric. See [Microsoft Access databases](docs/sources/access.md). |
 
 The states are proposed, planned, in progress and supported
 ([what each means](docs/sources/README.md#status-words)). The status, limits and quick start below

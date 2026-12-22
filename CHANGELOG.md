@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: check generated Access SQL over a Fabric SQL connection
+
+Six synthetic SQL projects published to Fabric with 13 table counts and 25 row hashes matching
+the Access exports. Eight deliberate changes were reported: six by key, two by row hash. The
+[receipt](docs/sources/access-sql-evidence.md) also records repeat deployment, the next AutoNumber,
+and a 255-field table. Tests pin the existing `ACC0707` refusals of SQLCMD substitutions in
+column names and of field names that differ only by trailing ASCII spaces. No output behavior
+changed.
+
 ## 2026-12-22: Measure Values takes its saved cell format
 
 Where the app draws no totals, a Measure Values member shown in the saved view with no number

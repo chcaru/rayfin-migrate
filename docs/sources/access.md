@@ -438,7 +438,8 @@ What Rayfin's public documentation says about that connector
   string. Any other type is read as text, with a warning.
 
 What was measured on top of that, on one table and one view made for the purpose, follows.
-The experimental record is not in this repository; the live step, once built, is to measure this again:
+The experimental record is not in this repository. The [generated project checks](#what-was-checked-with-the-generated-projects)
+read the data over SQL and did not repeat these connector measurements:
 
 - **Through the connector a page shows exactly text, booleans, dates as text, whole numbers up
   to 2^53 and decimals of up to fifteen significant digits.** The service writes a
@@ -502,7 +503,7 @@ numbers, dates finer than milliseconds, and names, keys or values the target can
 Only a table name beginning with `#` is refused on account of that character.
 If the exporter could not describe a table, the report lists it separately in
 `undescribedTables` with an `ACC0815` warning. It counts these tables separately from refusals,
-and it does not publish an incomplete project.
+and it then publishes nothing.
 Only columns and primary keys are carried. The JSON names and counts the other indexes,
 defaults, validation rules, restrictions on empty text, automatic Replication ID values,
 relationships and links left behind. The project and full JSON are as sensitive as the
@@ -512,7 +513,8 @@ Before publishing anything, the command reads the entire bundle and independentl
 its written `INSERT` statements. It compares row hashes with the exporter's as a multiset,
 including duplicates. A difference is reported by primary key, or by hash for an unkeyed
 table. This proves the offline script against the export, not that SQL parses it the same
-way or that the hash views compute the same hashes. Only a live run proves that.
+way or that the hash views compute the same hashes. Those were checked on six synthetic projects in the
+[live readback of the generated projects](#what-was-checked-with-the-generated-projects).
 Nor does it show that the export equals the database, or check the table definitions.
 The command exits 1 without publishing if proof fails, the inventories disagree, a table
 could not be described, or no table can be carried. Named table refusals otherwise do not
@@ -521,8 +523,9 @@ make the command fail.
 Fabric's public REST API creates and updates a SQL database item from exactly such a project
 ([SQL database definition](https://learn.microsoft.com/en-us/rest/api/fabric/articles/item-management/definitions/sql-database-definition)):
 the service builds it and deploys it. The offline command does not call this API. A
-prototype measured the following; its record is not in this repository; the live step,
-once built, is to measure this again:
+prototype measured the following; its record is not in this repository. The
+[generated project checks](#what-was-checked-with-the-generated-projects) published with
+DacFx and did not repeat the REST deployment:
 
 - A project file of five lines and one `.sql` file per object created a database in one call,
   and updated it, with a project file that names version 2.1 of the SQL projects SDK.
@@ -532,11 +535,30 @@ once built, is to measure this again:
 - **The data gate needs no app.** A GraphQL item of the tool's own, over views that the tool
   wrote, was created through the public REST API and read with the tool's token. The whole
   prototype database (tables, indexes, the gate's views and the load) was created in one call
-  to the general item endpoint. The experimental record is not in this repository; the
-  live step, once built, is to measure this again.
+  to the general item endpoint.
 
 None of these needs a SQL client in the tool. What a large table needs is
 [open question 4](#open-questions).
+
+#### What was checked with the generated projects
+
+Access with DAO collating order 1033 accepted distinct fields in one table whose names
+differed by one or two trailing ASCII spaces. The pair that differs by two was exported,
+and the export preserved both spellings. For that pair, `access data` refused the table
+with `ACC0707` on both fields and wrote no table definition, hash view or load script.
+There was no project to build or deploy.
+This tests the offline refusal, not whether SQL accepts both identifiers. No other Access
+collating order was measured.
+
+All six synthetic projects built locally and deployed with DacFx to SQL databases in
+Fabric. Over SQL, all 13 table counts and 25 row hashes matched the Access exports,
+including two empty tables and the multiplicity of duplicate rows. Eight deliberate
+changes were reported: six by key, two by row hash. Publishing five of the six projects
+again added no rows and changed no hashes. Synthetic 1 was not republished.
+The next AutoNumber was 3 after a highest loaded
+key of 2. A supplemental 255-field table deployed with all its columns and its row
+hash matched. These checks do not cover the Fabric connector or real databases.
+See the [receipt](access-sql-evidence.md) for counts and limits.
 
 ### Types
 
@@ -808,8 +830,9 @@ reason. The numbering is the tool's ([validation.md](../validation.md#gates)).
 ### The data gate, as measured
 
 The following was measured on a synthetic database of edge values, against a SQL database in
-a Fabric workspace. The experimental record is not in this repository; the live step,
-once built, is to measure this again:
+a Fabric workspace. The record is not in this repository. The
+[generated project checks](#what-was-checked-with-the-generated-projects) have since repeated the
+eight changes and the second application, and checked 25 row hashes. The rest is still to be repeated:
 
 - **The row hashes computed in the target equalled the engine's for every row**, read through a
   SQL connection and through the gate's own GraphQL item: the limits of every numeric type,

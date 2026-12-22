@@ -4,7 +4,7 @@
 Power BI is in progress: offline commands inventory enhanced PBIR reports and their local TMDL
 models and write assembly input for supported pages. No result is compared with Power BI.
 Access databases are in progress: offline commands read a database's parts and forms from its
-template and write its tables and rows as a SQL database project from an export. Nothing is deployed,
+template and write its tables and rows as a SQL database project from an export. These commands deploy nothing,
 and no generated page reads that project's tables yet. This page says what
 adding a source takes, in the order the work goes. Several shared parts of the tool were
 built for the first source and are not yet general; [What is not general
