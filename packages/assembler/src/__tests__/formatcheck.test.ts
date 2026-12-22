@@ -171,6 +171,15 @@ describe('markFormats', () => {
     expect(got[1]?.differences).toEqual([{ value: 4100, expected: '+4.1K', got: '+4K', inTooltip: true }]);
   });
 
+  it('carries numeric precision into the tooltip pattern override', () => {
+    const query = { fields: [field('a', '[ds].[sum:a:qk]', { tableauFormatPrecision: 'fixed' })] };
+    const definition: Definition = { name: 'q', fields: { a: { type: 'number', format: undefined } } };
+    const hovered = [{ field: 'SUM(A)', value: 504322520323.1548, text: '504,322,520,323.15', shown: true }];
+    const texts = { tooltip: new Map([['a', '#,0.00']]), label: new Map<string, string>() };
+    const got = markFormats(hovered, sheet, query, definition, kit, undefined, texts);
+    expect(got[0]?.agree).toBe(1);
+  });
+
   it("compares a dimension's value only when it is a date a tooltip showed, never Measure Names, nor Measure Values without the app's chart", () => {
     const dims = worksheet(
       [

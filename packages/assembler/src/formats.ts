@@ -48,7 +48,7 @@ function derivation(tableauId: string): string | undefined {
  */
 export type FormatRef = BaseFormat | { readonly aliases: readonly (readonly [string, string])[]; readonly base: BaseFormat };
 
-type BaseFormat = { readonly named: string } | { readonly tableau: string } | { readonly tableauDate: string };
+type BaseFormat = { readonly named: string } | { readonly tableau: string; readonly precision?: NonNullable<QueryField['tableauFormatPrecision']> } | { readonly tableauDate: string };
 
 /** The library names a {@link formatCode} may use. */
 export type FormatName = 'formats' | 'tableauFormat' | 'tableauDateFormat' | 'aliasFormat';
@@ -65,7 +65,7 @@ export function customDate(pattern: string): boolean {
 /** The library's name of a type's default format. */
 const DEFAULT_FORMATS: Readonly<Record<string, string>> = { number: 'number', date: 'date', string: 'text' };
 
-type FieldFormat = Pick<QueryField, 'type' | 'tableauFormat'> & {
+type FieldFormat = Pick<QueryField, 'type' | 'tableauFormat' | 'tableauFormatPrecision'> & {
   readonly tableauId?: string;
   readonly dateBin?: string;
   readonly aliases?: QueryField['aliases'];
@@ -182,7 +182,10 @@ function baseFormat(field: FieldFormat, locale?: string): BaseFormat | undefined
   if (field.tableauFormat === undefined) return part === 'none' && field.real !== true ? { named: 'wholeNumber' } : undefined;
   // Tableau's own percent for a percent quick table calculation the worksheet does not format.
   if (field.automaticFormat === true && field.tableauFormat === 'p0.00%') return { named: 'automaticPercent' };
-  if (!UNSUPPORTED.test(field.tableauFormat.replace(/"[^"]*"/g, '')) && !literalAmongDecimals(field.tableauFormat) && !unmeasuredCurrency(field.tableauFormat)) return { tableau: field.tableauFormat };
+  const { tableauFormat: tableau, tableauFormatPrecision: precision } = field;
+  if (!UNSUPPORTED.test(tableau.replace(/"[^"]*"/g, '')) && !literalAmongDecimals(tableau) && !unmeasuredCurrency(tableau)) {
+    return precision === undefined ? { tableau } : { tableau, precision };
+  }
   return undefined;
 }
 
@@ -205,5 +208,5 @@ export function formatCode(ref: FormatRef, use: (name: FormatName) => void): str
     return `tableauDateFormat(${str(ref.tableauDate)})`;
   }
   use('tableauFormat');
-  return `tableauFormat(${str(ref.tableau)})`;
+  return `tableauFormat(${str(ref.tableau)}${ref.precision === undefined ? '' : `, { precision: ${str(ref.precision)} }`})`;
 }

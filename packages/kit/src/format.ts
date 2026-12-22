@@ -456,18 +456,38 @@ function placeDigits(int: string, s: NumberSection): string {
   return out.reverse().join('');
 }
 
-function sectionDigits(n: number, s: NumberSection): { text: string; zero: boolean } {
+/** Opt-in precision for a number pattern; the default keeps the original rounding. */
+export type NumberPatternOptions = { readonly precision?: 'whole' | 'fixed' | 'double' };
+
+function exactDigits(value: number | bigint, s: NumberSection, precision: NumberPatternOptions['precision']): string | undefined {
+  if (precision === undefined || (precision === 'whole' && typeof value === 'number' && !Number.isSafeInteger(value))) return undefined;
+  const abs = typeof value === 'bigint' ? (value < 0n ? -value : value) : Math.abs(value);
+  const decimal = precision === 'double' && typeof abs === 'number' ? abs.toPrecision(15) : String(abs);
+  const [mantissa = '', exponent = '0'] = decimal.split('e');
+  const [whole = '', fraction = ''] = mantissa.split('.');
+  const shift = Number(exponent) - fraction.length + s.decMax + 2 * s.percent - 3 * s.scale;
+  const scaled = BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, shift));
+  const divisor = 10n ** BigInt(Math.max(0, -shift));
+  if (precision === 'whole' && scaled < 1_000_000_000_000_000n * divisor) return undefined;
+  const digits = ((scaled + divisor / 2n) / divisor).toString().padStart(s.decMax + 1, '0');
+  const point = digits.length - s.decMax;
+  return s.decMax === 0 ? digits : `${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
+function sectionDigits(n: number, s: NumberSection, value: number | bigint, precision: NumberPatternOptions['precision']): { text: string; zero: boolean } {
   const pow = 10 ** s.decMax;
+  const exact = precision === 'fixed' || precision === 'double' || typeof value === 'bigint' || n * pow >= 999_999_999_999_999
+    ? exactDigits(value, s, precision) : undefined;
   // toPrecision(15) drops the binary noise of the multiplication (1.005 * 100 = 100.49999…).
-  const rounded = Math.round(Number((n * pow).toPrecision(15))) / pow;
-  const [whole = '', fraction = ''] = Math.abs(rounded).toFixed(s.decMax).split('.');
+  const rounded = exact === undefined ? Math.round(Number((n * pow).toPrecision(15))) / pow : undefined;
+  const [whole = '', fraction = ''] = (exact ?? Math.abs(rounded ?? 0).toFixed(s.decMax)).split('.');
   let int = whole;
   let dec = fraction;
   while (dec.length > s.decMin && dec.endsWith('0')) dec = dec.slice(0, -1);
   if (int === '0' && s.intMin === 0) int = '';
   if (int.length < s.intMin) int = int.padStart(s.intMin, '0');
   int = placeDigits(int, s);
-  return { text: int + (dec ? `.${dec}` : ''), zero: rounded === 0 };
+  return { text: int + (dec ? `.${dec}` : ''), zero: exact === undefined ? rounded === 0 : Number(exact) === 0 };
 }
 
 /**
@@ -485,11 +505,12 @@ function sectionDigits(n: number, s: NumberSection): { text: string; zero: boole
  * known; a standard number format (`N`) is written as {@link formats.number}. Values that are not
  * finite numbers are written by {@link plainText}.
  */
-export function tableauNumber(pattern: string): (value: unknown) => string {
+export function tableauNumber(pattern: string, options?: NumberPatternOptions): (value: unknown) => string {
+  const precision = options?.precision;
   const currency = standardCurrencyLocale(pattern);
   if (currency !== undefined) {
     const known = STANDARD_CURRENCY[currency];
-    return known === undefined ? (input) => formats.number.format(input) : tableauNumber(known);
+    return known === undefined ? (input) => formats.number.format(input) : tableauNumber(known, options);
   }
   // A standard number format (`N`, the kind prefix with no pattern after it) is written as the
   // library's number format: Tableau writes its whole numbers grouped (`1,810`), as that does.
@@ -507,9 +528,11 @@ export function tableauNumber(pattern: string): (value: unknown) => string {
   const negative = sections.length > 1 ? sections[1] : undefined;
   const zero = sections.length > 2 ? sections[2] : undefined;
   return (input) => {
-    const value = typeof input === 'bigint' ? Number(input) : input;
-    if (typeof value !== 'number' || !Number.isFinite(value)) return plainText(input);
-    const digits = (s: NumberSection): { text: string; zero: boolean } => sectionDigits((Math.abs(value) * 100 ** s.percent) / 1000 ** s.scale, s);
+    if (typeof input !== 'bigint' && (typeof input !== 'number' || !Number.isFinite(input))) return plainText(input);
+    const value = Number(input);
+    if (!Number.isFinite(value) && precision === undefined) return plainText(input);
+    const digits = (s: NumberSection): { text: string; zero: boolean } =>
+      sectionDigits((Math.abs(value) * 100 ** s.percent) / 1000 ** s.scale, s, input, precision);
     const write = (s: NumberSection, d: { text: string }, sign: string): string => s.literal ?? `${sign}${s.prefix}${d.text}${s.suffix}`;
     const explicitNegative = value < 0 && negative !== undefined;
     const s = explicitNegative && negative ? negative : positive;
@@ -536,12 +559,13 @@ export function formatIdText(text: string): string {
   return Array.from(text, (ch) => (/[A-Za-z0-9]/.test(ch) ? ch : `_${(ch.codePointAt(0) ?? 0).toString(16)}.`)).join('');
 }
 
-/** A {@link Formatter} for a Tableau number format string; see {@link tableauNumber}. One per pattern. */
-export function tableauFormat(pattern: string): Formatter {
-  let format = tableauFormats.get(pattern);
+/** A {@link Formatter} for a Tableau number format string; see {@link tableauNumber}. One per pattern and precision. */
+export function tableauFormat(pattern: string, options?: NumberPatternOptions): Formatter {
+  const id = options?.precision === undefined ? tableauFormatId(pattern) : `tableau-${options.precision}:${formatIdText(pattern)}`;
+  let format = tableauFormats.get(id);
   if (format === undefined) {
-    format = defineFormat(tableauFormatId(pattern), tableauNumber(pattern));
-    tableauFormats.set(pattern, format);
+    format = defineFormat(id, tableauNumber(pattern, options));
+    tableauFormats.set(id, format);
   }
   return format;
 }

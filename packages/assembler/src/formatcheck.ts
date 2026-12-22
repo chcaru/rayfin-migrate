@@ -162,7 +162,7 @@ export interface Formatter {
 export interface Kit {
   defaultFormat(type: 'string' | 'number' | 'date'): Formatter;
   /** Absent from a library that predates it: the type's default stands in. */
-  tableauFormat?: (pattern: string) => Formatter;
+  tableauFormat?: (pattern: string, options?: { readonly precision?: NonNullable<QueryField['tableauFormatPrecision']> }) => Formatter;
   tableauDateFormat?: (pattern: string) => Formatter;
   /** Absent from a library that predates it: a field it would format is not evaluable. */
   automaticNumberFormat?: (values: readonly number[], real?: boolean) => Formatter | undefined;
@@ -325,16 +325,18 @@ export function textFormats(chart: ChartSpec | undefined): TextFormats {
  */
 function textFormatter(texts: TextFormats, field: QueryField, shown: boolean, kit: Kit): Formatter | undefined {
   const pattern = (shown ? texts.tooltip : texts.label).get(field.key);
-  return pattern === undefined ? undefined : patternFormatter(field.type, pattern, kit);
+  return pattern === undefined ? undefined : patternFormatter(field.type, pattern, kit, field.tableauFormatPrecision);
 }
 
 /** The library's formatter for a format as Tableau writes it; undefined where the library cannot make it. */
-function patternFormatter(type: QueryField['type'], pattern: string, kit: Kit): Formatter | undefined {
-  const ref = formatOf({ type, tableauFormat: pattern });
+function patternFormatter(
+  type: QueryField['type'], pattern: string, kit: Kit, precision?: QueryField['tableauFormatPrecision'],
+): Formatter | undefined {
+  const ref = formatOf({ type, tableauFormat: pattern, ...(precision === undefined ? {} : { tableauFormatPrecision: precision }) });
   if (ref === undefined || 'aliases' in ref) return undefined;
   if ('named' in ref) return kit.formats[ref.named];
   if ('tableauDate' in ref) return kit.tableauDateFormat?.(ref.tableauDate);
-  return kit.tableauFormat?.(ref.tableau);
+  return ref.precision === undefined ? kit.tableauFormat?.(ref.tableau) : kit.tableauFormat?.(ref.tableau, { precision: ref.precision });
 }
 
 /** The app's formatter for a hovered field, from its module, the library and the summary data's values. */

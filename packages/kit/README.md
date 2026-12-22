@@ -386,8 +386,9 @@ ticks, headers, labels, tooltips, legends, text blocks and KPI cards all go thro
 
 Custom formats: `defineFormat(id, fn, unit?)`, or `intlNumberFormat(id, options, locale?)` and
 `intlDateFormat(id, options, locale?)` (fixed locale, dates in UTC). Ids are unique; redefining an id
-with a different function throws. Translating Tableau's own format strings is a separate work item
-that will produce formatters through `defineFormat`.
+with a different function throws. `tableauFormat(pattern, { precision })` defaults to the existing rounding.
+Opt in with `whole` for exact whole digits, `fixed` to format the received decimal without a
+15-significant-digit round, or `double` to round to 15 significant digits before applying the pattern exactly.
 
 How it works under the CSP: the kit registers one Vega expression function, `rfmFormat(value, id)`,
 with `vega.expressionFunction`. Vega's expression interpreter resolves calls against the same

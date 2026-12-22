@@ -47,7 +47,7 @@ it('writes an empty page without importing Zone', () => {
     zones: [],
   };
   const input: AppInput = {
-    version: 16,
+    version: 17,
     workbook: 'empty',
     app: { title: 'Empty', package: 'empty', connector: 'empty', envPrefix: 'EMPTY' },
     dashboards: [dashboard],

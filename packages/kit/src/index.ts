@@ -53,6 +53,7 @@ export {
   tableauDateFormat,
   tableauFormat,
   tableauNumber,
+  type NumberPatternOptions,
   type DateUnit,
   type Formatter,
 } from './format.js';

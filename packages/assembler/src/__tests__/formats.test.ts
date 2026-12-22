@@ -35,6 +35,12 @@ describe('formatOf', () => {
     expect(used).toEqual(['tableauFormat', 'formats']);
   });
 
+  it.each(['whole', 'fixed', 'double'] as const)('emits %s precision only when supplied', (precision) => {
+    const query = { name: 'q', export: 'query', sheet: 'ws:q', fields: [{ ...field('#,0.00'), tableauFormatPrecision: precision }] };
+    expect(queryModule(query, 'Synthetic')).toContain(`tableauFormat('#,0.00', { precision: '${precision}' })`);
+    expect(queryModule({ ...query, fields: [field('#,0.00')] }, 'Synthetic')).toContain(`tableauFormat('#,0.00')`);
+  });
+
   it('keeps the default for unformatted and non-numeric fields', () => {
     expect(formatOf(field(undefined))).toBeUndefined();
     expect(formatOf(field('0.0%', 'string'))).toBeUndefined();

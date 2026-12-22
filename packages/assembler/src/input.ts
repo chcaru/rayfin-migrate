@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 16), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 17), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 16;
+export const APP_INPUT_VERSION = 17;
 
 export interface AppInput {
   readonly version: number;
@@ -895,6 +895,8 @@ export interface QueryField {
   readonly role: 'dimension' | 'measure';
   readonly title: string;
   readonly tableauFormat?: string;
+  /** Optional precision for the field's numeric pattern. */
+  readonly tableauFormatPrecision?: 'whole' | 'fixed' | 'double';
   /** The default format of the field's column on its data source: what Tableau's summary data is written in. */
   readonly columnFormat?: string;
   /** The truncation a custom date bin of the field's column stands for, as an instance prefix (`twk`). */

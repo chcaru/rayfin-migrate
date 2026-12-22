@@ -10,6 +10,7 @@ import {
   automaticPercentTickLabel,
   automaticTickLabel,
   automaticTickStep,
+  formatWith,
   formats,
   isFormatDefined,
   plainText,
@@ -221,6 +222,45 @@ describe('Tableau number formats', () => {
     // Excel's placement; no captured value reaches the literal, so Tableau's is not measured here.
     expect(write('*+#,##0,K;#,-##0,K', [-1234567])).toEqual(['1,-235K']);
     expect(write('000-0000', [5551234, 42])).toEqual(['555-1234', '000-0042']);
+  });
+
+  it.each([
+    ['0', 1234567890123456, '1234567890123456'],
+    ['#,0.00', 1234567890123456, '1,234,567,890,123,456.00'],
+    ['0.00%', 1234567890123456, '123456789012345600.00%'],
+    ['#,0,.0', 1234567890123456, '1,234,567,890,123.5'],
+    ['0;(0);0', -1234567890123456, '(1234567890123456)'],
+    ['0', 9007199254740991, '9007199254740991'],
+    ['#,0.00', 9007199254740993n, '9,007,199,254,740,993.00'],
+    ['#,0,.0', -1234567890123456450n, '-1,234,567,890,123,456.5'],
+    ['0.000', 123456789012345, '123456789012345.000'],
+    ['0.00%', 123456789012345, '12345678901234500.00%'],
+  ] as const)('keeps whole digits with %s on %s', (pattern, value, expected) => {
+    expect(tableauFormat(pattern, { precision: 'whole' }).format(value)).toBe(expected);
+  });
+
+  it('keeps the default and opt-in formats distinct, including in the Vega registry', () => {
+    const pattern = '#,0.00';
+    const value = Number('12345678901234.5678');
+    expect(tableauFormat(pattern).format(value)).toBe('12,345,678,901,234.60');
+    expect(tableauFormat(pattern, { precision: 'whole' }).format(value)).toBe('12,345,678,901,234.60');
+    const fixed = tableauFormat(pattern, { precision: 'fixed' });
+    expect(fixed.id).not.toBe(tableauFormat(pattern).id);
+    expect(formatWith(fixed.id, value)).toBe('12,345,678,901,234.57');
+    expect(formatWith(tableauFormat(pattern).id, value)).toBe('12,345,678,901,234.60');
+  });
+
+  it('keeps cents on a large fixed decimal', () => {
+    const format = tableauFormat('#,0.00', { precision: 'fixed' });
+    expect(format.format(504322520323.1548)).toBe('504,322,520,323.15');
+  });
+
+  it.each([
+    ['0.000', 123456789012345, '123456789012345.000'],
+    ['0.00%', 9007199254740991, '900719925474099000.00%'],
+    ['#,0', 1e21, '1,000,000,000,000,000,000,000'],
+  ] as const)('scales a rounded double exactly under %s at %s', (pattern, value, expected) => {
+    expect(tableauFormat(pattern, { precision: 'double' }).format(value)).toBe(expected);
   });
 
   it('writes what is not a finite number as plain text', () => {

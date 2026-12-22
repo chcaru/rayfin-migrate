@@ -2744,6 +2744,7 @@ impl<'a> Builder<'a> {
             role: QueryFieldRole::Dimension,
             title: title.to_owned(),
             tableau_format: None,
+            tableau_format_precision: None,
             column_format: None,
             date_bin: None,
             real: false,

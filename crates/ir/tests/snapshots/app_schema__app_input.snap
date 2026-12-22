@@ -7493,6 +7493,17 @@ expression: "json_schema::<AppInput>()"
             "null"
           ]
         },
+        "tableauFormatPrecision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableauFormatPrecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional precision for the field's numeric `tableau_format`; unset uses the default."
+        },
         "tableauId": {
           "description": "Tableau's id of that instance in captures and visual specifications (`[ds].[name]`).",
           "type": "string"
@@ -11115,6 +11126,26 @@ expression: "json_schema::<AppInput>()"
         "grid"
       ],
       "type": "object"
+    },
+    "TableauFormatPrecision": {
+      "description": "Precision override for a numeric pattern.",
+      "oneOf": [
+        {
+          "const": "whole",
+          "description": "Keep exact whole digits and use default rounding for fractions.",
+          "type": "string"
+        },
+        {
+          "const": "fixed",
+          "description": "Format the received decimal without rounding to 15 significant digits first.",
+          "type": "string"
+        },
+        {
+          "const": "double",
+          "description": "Round a double to 15 significant digits, then format that decimal exactly.",
+          "type": "string"
+        }
+      ]
     },
     "TemplatePart": {
       "description": "A piece of a [`TextTemplate`].",

@@ -599,6 +599,10 @@
     },
     {
       "bump": "minor",
+      "what": "NumberPatternOptions: added"
+    },
+    {
+      "bump": "minor",
       "what": "OpeningAnswer: added"
     },
     {

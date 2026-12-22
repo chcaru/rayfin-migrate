@@ -8,6 +8,16 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Power BI number format answers
+
+The kit tests now check its number formatter against en-US Power BI `FORMAT` answers for
+synthetic values. Callers can opt in to retaining whole or fixed-decimal digits, or to
+rounding a double once to 15 significant digits before applying a number pattern exactly.
+Output without the option is unchanged.
+The test data records the engine's answers; it is not a comparison with Power BI visuals.
+Assembly input is now version 17, with optional precision beside the number pattern.
+An older assembler rejects version 17. Sources that don't set precision keep the same formatting.
+
 ## 2026-12-22: decimals, colour and size no longer follow a table's scroll; axis ranges still do
 
 In a scrolling table, automatic decimals in number labels and tooltips, and continuous mark colour

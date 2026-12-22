@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 16;
+pub const APP_INPUT_VERSION: u32 = 17;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2309,6 +2309,9 @@ pub struct QueryField {
     /// uses the library's default format until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tableau_format: Option<String>,
+    /// Optional precision for the field's numeric `tableau_format`; unset uses the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tableau_format_precision: Option<TableauFormatPrecision>,
     /// The default format of the field's column on its data source, as written: the format
     /// Tableau's summary data writes the field's cells with (gate G2 reads it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2336,6 +2339,18 @@ pub struct QueryField {
     /// keeps its automatic tick labels.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub automatic_format: bool,
+}
+
+/// Precision override for a numeric pattern.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum TableauFormatPrecision {
+    /// Keep exact whole digits and use default rounding for fractions.
+    Whole,
+    /// Format the received decimal without rounding to 15 significant digits first.
+    Fixed,
+    /// Round a double to 15 significant digits, then format that decimal exactly.
+    Double,
 }
 
 /// A member's alias: what Tableau shows for it.

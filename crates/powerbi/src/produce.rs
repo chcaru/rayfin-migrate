@@ -395,6 +395,7 @@ fn query_module(
             role: field.role,
             title: owned(field.name),
             tableau_format: None,
+            tableau_format_precision: None,
             column_format: None,
             date_bin: None,
             real: false,

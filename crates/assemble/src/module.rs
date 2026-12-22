@@ -836,6 +836,7 @@ mod tests {
                 role: QueryFieldRole::Dimension,
                 title: "F".into(),
                 tableau_format: None,
+                tableau_format_precision: None,
                 column_format: None,
                 date_bin: None,
                 real: false,
