@@ -20,7 +20,7 @@
     }
   ],
   "fixture": "selector_sync",
-  "format": "pbi-reference-expected/3",
+  "format": "pbi-reference-expected/4",
   "objects": [
     {
       "codes": [],
@@ -175,6 +175,7 @@
       "content": {
         "slicer": {
           "mode": "Dropdown",
+          "selection": null,
           "sync": {
             "fieldChanges": false,
             "filterChanges": true,
@@ -237,7 +238,13 @@
         "selector"
       ],
       "predicate": {
-        "in": [
+        "field": {
+          "entity": "Sales",
+          "kind": "column",
+          "name": "Region"
+        },
+        "kind": "in",
+        "values": [
           {
             "type": "string",
             "value": "North's"
@@ -345,6 +352,7 @@
       "content": {
         "slicer": {
           "mode": "Dropdown",
+          "selection": null,
           "sync": {
             "fieldChanges": false,
             "filterChanges": true,
@@ -407,7 +415,13 @@
         "selector"
       ],
       "predicate": {
-        "in": [
+        "field": {
+          "entity": "Sales",
+          "kind": "column",
+          "name": "Region"
+        },
+        "kind": "in",
+        "values": [
           {
             "type": "string",
             "value": "North's"

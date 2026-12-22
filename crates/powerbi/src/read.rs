@@ -266,6 +266,7 @@ impl Inspection<'_> {
             }
             b.list_push(&mut pages, page)?;
         }
+        crate::slicer::block_queries(b, &mut pages)?;
         for bookmark in b.visits(bookmarks.iter()) {
             if bookmark?.status.read {
                 counts.bookmarks += 1;
@@ -1050,12 +1051,16 @@ fn empty_visual(b: &Budget, path: &str) -> Result<Visual, Error> {
         parent: None,
         rectangle: None,
         hidden: None,
+        is_group: false,
         group_label: None,
         group_mode: None,
         visual_type: None,
         query: None,
         filters: List::default(),
         filter_blocker: None,
+        selection: None,
+        slicer_objects_read: false,
+        advanced_slicer: None,
         content: None,
         sync: None,
         action: None,

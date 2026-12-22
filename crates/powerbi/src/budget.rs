@@ -10,7 +10,7 @@ use std::borrow::Borrow;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
 use rfm_ir::{Diagnostic, Diagnostics, DocumentPath, NodeId, NodeKind, SourceLocation, Span};
@@ -74,6 +74,28 @@ impl Budget {
 
     pub(crate) fn text(&self, text: &str) -> Result<Text, Limit> {
         self.make_text(text.len(), || Arc::from(text))
+    }
+
+    pub(crate) fn projection_pointer(&self, role: &str, index: usize) -> Result<Text, Limit> {
+        const PREFIX: &str = "/visual/query/queryState/";
+        const ARRAY: &str = "/projections/";
+        const FIELD: &str = "/field";
+        let max = role.len().saturating_mul(2).saturating_add(
+            PREFIX.len() + ARRAY.len() + FIELD.len() + usize::MAX.ilog10() as usize + 1,
+        );
+        self.work(role.len())?;
+        self.reserve(max as u64)?;
+        let mut path = String::with_capacity(max);
+        path.push_str(PREFIX);
+        for character in role.chars() {
+            match character {
+                '~' => path.push_str("~0"),
+                '/' => path.push_str("~1"),
+                _ => path.push(character),
+            }
+        }
+        let _ = write!(path, "{ARRAY}{index}{FIELD}");
+        self.make_text(path.len(), || Arc::from(path))
     }
 
     pub(crate) fn folded_name(&self, name: &str) -> Result<Text, Limit> {
@@ -237,7 +259,7 @@ impl Budget {
         &self,
         part: &DocumentPath,
         at: At,
-        path: &'static str,
+        path: &str,
     ) -> Result<SourceLocation, Limit> {
         self.reserve((part.as_str().len() + path.len()) as u64 + 128)?;
         self.work(part.as_str().len())?;
@@ -254,6 +276,11 @@ impl Budget {
         self.reserve(64 + (size_of::<T>() as u64).saturating_mul(2))?;
         list.0.push(item);
         Ok(())
+    }
+
+    pub(crate) fn boxed<T>(&self, item: T) -> Result<Boxed<T>, Limit> {
+        self.reserve(size_of::<T>() as u64 + 64)?;
+        Ok(Boxed(Box::new(item)))
     }
 
     pub(crate) fn sort<T>(
@@ -417,6 +444,25 @@ impl<T> Deref for List<T> {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+/// A retained tree node whose allocation was charged to the reader.
+#[derive(Debug, Serialize)]
+#[serde(transparent)]
+pub struct Boxed<T>(Box<T>);
+
+impl<T> Deref for Boxed<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> DerefMut for Boxed<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.0
     }
 }
 

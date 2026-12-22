@@ -26,7 +26,7 @@
     }
   ],
   "fixture": "cli_refused_visual",
-  "format": "pbi-reference-expected/3",
+  "format": "pbi-reference-expected/4",
   "objects": [
     {
       "codes": [],

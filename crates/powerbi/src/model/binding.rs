@@ -4,10 +4,11 @@ use crate::budget::{Budget, Index};
 use crate::decode::Scan;
 use crate::error::Reason;
 use crate::inventory::{
-    BoundField, Field, FieldKind, FieldScope, Filter, Measure, ModelCatalog, QueryBinding, Visual,
+    BoundField, Field, FieldKind, FieldScope, Filter, Measure, ModelCatalog, Predicate,
+    QueryBinding, Visual,
 };
 use crate::order::Names;
-use crate::{Error, List, ModelBinding};
+use crate::{Error, List, ModelBinding, predicate};
 
 use super::keys::{self, Keys, Unresolved};
 
@@ -20,6 +21,11 @@ pub(crate) struct Binder<'a> {
 }
 
 type Resolved = Result<BoundField, Unresolved>;
+
+enum FieldPath<'a> {
+    Fixed(&'static str),
+    Projection { role: &'a str, index: usize },
+}
 
 impl<'a> Binder<'a> {
     pub(crate) fn new(
@@ -171,7 +177,7 @@ impl<'a> Binder<'a> {
         &self,
         scan: &mut Scan,
         location: &SourceLocation,
-        path: &'static str,
+        path: FieldPath<'_>,
         field: &mut Field,
         force: bool,
     ) -> Result<Option<DiagnosticCode>, Error> {
@@ -186,9 +192,65 @@ impl<'a> Binder<'a> {
                     .document
                     .as_ref()
                     .ok_or(Reason::CoverageInvariant)?;
+                let pointer;
+                let path = match (field.predicate_path.as_deref(), path) {
+                    (Some(path), _) | (None, FieldPath::Fixed(path)) => path,
+                    (None, FieldPath::Projection { role, index }) => {
+                        pointer = self.b.projection_pointer(role, index)?;
+                        pointer.as_str()
+                    }
+                };
                 let position = self.b.location(doc, field.at, path)?;
                 scan.issue(self.b, Reason::Reference, &position, force)?;
                 Ok(Some(Reason::Reference.code()))
+            }
+        }
+    }
+
+    fn predicate(
+        &self,
+        scan: &mut Scan,
+        pos: &SourceLocation,
+        path: &'static str,
+        predicate: &mut Predicate,
+        slot: Option<(&Field, Option<&DiagnosticCode>)>,
+        blocked: &mut Option<DiagnosticCode>,
+    ) -> Result<(), Error> {
+        self.b.step(1)?;
+        let mut bind = |field: &mut Field| -> Result<(), Error> {
+            let reason = if let Some((same, code)) = slot.filter(|(same, _)| *same == &*field) {
+                field.binding = same.binding.clone();
+                code.cloned()
+            } else {
+                self.field(scan, pos, FieldPath::Fixed(path), field, blocked.is_none())?
+            };
+            if blocked.is_none() {
+                *blocked = reason;
+            }
+            Ok(())
+        };
+        match predicate {
+            Predicate::In { field, .. }
+            | Predicate::Comparison { field, .. }
+            | Predicate::Between { field, .. }
+            | Predicate::Contains { field, .. }
+            | Predicate::StartsWith { field, .. } => bind(field),
+            Predicate::TopN {
+                field,
+                selected,
+                order_by,
+                ..
+            } => {
+                bind(field)?;
+                bind(selected)?;
+                bind(order_by)
+            }
+            Predicate::Not { expression } => {
+                self.predicate(scan, pos, path, expression, slot, blocked)
+            }
+            Predicate::And { left, right } | Predicate::Or { left, right } => {
+                self.predicate(scan, pos, path, left, slot, blocked)?;
+                self.predicate(scan, pos, path, right, slot, blocked)
             }
         }
     }
@@ -209,7 +271,7 @@ impl<'a> Binder<'a> {
                 self.field(
                     scan,
                     pos,
-                    "/filterConfig/filters/field",
+                    FieldPath::Fixed("/filterConfig/filters/field"),
                     field,
                     blocked.is_none() && filter.predicate.is_some(),
                 )?
@@ -217,21 +279,8 @@ impl<'a> Binder<'a> {
                 None
             };
             if let Some(saved) = &mut filter.predicate {
-                let reason = if let Some(field) =
-                    filter.field.as_ref().filter(|field| **field == saved.field)
-                {
-                    saved.field.binding = field.binding.clone();
-                    slot
-                } else {
-                    self.field(
-                        scan,
-                        pos,
-                        "/filterConfig/filters/filter",
-                        &mut saved.field,
-                        blocked.is_none(),
-                    )?
-                };
-                blocked = blocked.or(reason);
+                let slot = filter.field.as_ref().map(|field| (field, slot.as_ref()));
+                self.predicate(scan, pos, predicate::FILTER, saved, slot, &mut blocked)?;
             }
         }
         Ok(blocked)
@@ -250,6 +299,18 @@ impl<'a> Binder<'a> {
             &mut visual.filters,
             visual.filter_blocker.clone(),
         )?;
+        if let Some(selection) = &mut visual.selection
+            && let Some(saved) = &mut selection.predicate
+        {
+            self.predicate(
+                scan,
+                pos,
+                predicate::SELECTION,
+                saved,
+                None,
+                &mut selection.binding_blocker,
+            )?;
+        }
         let Some(query) = &mut visual.query else {
             return Ok(());
         };
@@ -258,11 +319,15 @@ impl<'a> Binder<'a> {
             .or(filters)
             .or_else(|| self.model.as_ref().err().cloned());
         for role in self.b.visits(query.roles.iter_mut()) {
-            for projection in self.b.visits(role?.projections.iter_mut()) {
+            let role = role?;
+            for (index, projection) in self.b.visits(role.projections.iter_mut()).enumerate() {
                 let found = self.field(
                     scan,
                     pos,
-                    "/visual/query/queryState/projections/field",
+                    FieldPath::Projection {
+                        role: role.name.as_str(),
+                        index,
+                    },
                     &mut projection?.field,
                     blocking.is_none(),
                 )?;
@@ -273,7 +338,7 @@ impl<'a> Binder<'a> {
             let found = self.field(
                 scan,
                 pos,
-                "/visual/query/sortDefinition/sort/field",
+                FieldPath::Fixed("/visual/query/sortDefinition/sort/field"),
                 &mut sort?.field,
                 blocking.is_none(),
             )?;

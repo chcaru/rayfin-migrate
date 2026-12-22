@@ -6,6 +6,7 @@ use crate::inventory::{
     Coverage, DiagnosticCounts, Disposition, ExcludedPart, Ignore, LimitRefusal,
 };
 use crate::json::{Failure, Json, Value};
+use crate::limits::JSON_DEPTH;
 use crate::project::{Document, Reader};
 use crate::{Error, Limit, List, Text};
 
@@ -372,6 +373,125 @@ impl Decoder<'_> {
         self.read_child(node, path, true, run)
     }
 
+    pub(crate) fn pointed_child<T>(
+        &mut self,
+        scope: &Json,
+        definition: (&Json, &'static str),
+        sibling: Option<(&Json, &'static str)>,
+        deferred: Option<&Json>,
+        run: impl FnOnce(&mut Self) -> Parsed<T>,
+    ) -> Parsed<(Option<T>, Option<Reason>)> {
+        let prior = (self.s.coverage.json, self.s.coverage.ignored_by_rule);
+        let (result, blocked) = self.scoped(run);
+        let failure = match result {
+            Ok(value) => return Ok((Some(value), blocked)),
+            Err(f) if matches!(f.reason, Reason::Limit(_) | Reason::CoverageInvariant) => {
+                return Err(f);
+            }
+            Err(f) => f,
+        };
+        let (root, base) = sibling
+            .filter(|(node, _)| contains(node, failure.at))
+            .unwrap_or(definition);
+        let Some((target, path)) =
+            self.pointer(root, base, failure.at, failure.reason == Reason::Unhandled)?
+        else {
+            return Err(failure);
+        };
+        self.s.coverage.json = prior.0;
+        self.s.coverage.ignored_by_rule = prior.1;
+        self.recount_child(scope, target)?;
+        if let Some(node) = deferred {
+            // The linked subquery sits in From, outside the condition's coverage snapshot.
+            self.recount_child(node, target)?;
+        }
+        if !contains(scope, target.at) && !deferred.is_some_and(|node| contains(node, target.at)) {
+            // This member was already counted by the enclosing grammar.
+            let count = self.next(subtree(self.b, target), target)?;
+            let counts = &mut self.s.coverage.json;
+            counts.consumed = counts
+                .consumed
+                .checked_sub(count)
+                .ok_or_else(|| scope.fail(Reason::CoverageInvariant))?;
+            counts.unhandled += count;
+        }
+        self.find(failure.reason, failure.at, &path)
+            .map_err(|limit| scope.fail(limit.into()))?;
+        Ok((None, blocked.or(Some(failure.reason))))
+    }
+
+    pub(crate) fn pointer<'a>(
+        &self,
+        mut node: &'a Json,
+        base: &'static str,
+        at: At,
+        owner: bool,
+    ) -> Parsed<Option<(&'a Json, Text)>> {
+        if !contains(node, at) {
+            return Ok(None);
+        }
+        let mut segments = [""; JSON_DEPTH as usize + 1];
+        segments[0] = base;
+        let mut len = 1;
+        let mut parent_len = len;
+        while node.at.start != at.start {
+            parent_len = len;
+            match &node.value {
+                Value::Object(members) => {
+                    let mut next = None;
+                    for member in self.b.visits(members.iter()) {
+                        let (key, child) = self.next(member, node)?;
+                        if contains(child, at) {
+                            next = Some((key.as_str(), child));
+                            break;
+                        }
+                    }
+                    let Some((key, child)) = next else {
+                        return Ok(None);
+                    };
+                    *segments
+                        .get_mut(len)
+                        .ok_or_else(|| node.fail(Reason::CoverageInvariant))? = key;
+                    len += 1;
+                    node = child;
+                }
+                Value::Array(items) => {
+                    let mut next = None;
+                    for child in self.b.visits(items.iter()) {
+                        let child = self.next(child, node)?;
+                        if contains(child, at) {
+                            next = Some(child);
+                            break;
+                        }
+                    }
+                    let Some(child) = next else {
+                        return Ok(None);
+                    };
+                    node = child;
+                }
+                _ => return Ok(None),
+            }
+        }
+        let len = if owner { parent_len } else { len };
+        let path = self.next(self.b.joined(&segments[..len]), node)?;
+        Ok(Some((node, path)))
+    }
+
+    fn recount_child(&mut self, node: &Json, target: &Json) -> Parsed<()> {
+        if node.at.start == target.at.start {
+            return self.replace_read(node, "", Use::Unhandled);
+        }
+        let count = self.next(subtree(self.b, node), node)?;
+        let unhandled = if contains(node, target.at) {
+            self.next(subtree(self.b, target), target)?
+        } else {
+            0
+        };
+        self.s.json(Use::Read, count - unhandled - 1);
+        self.s.json(Use::Unhandled, unhandled);
+        Ok(())
+    }
+
     pub(crate) fn item(
         &mut self,
         node: &Json,
@@ -425,17 +545,11 @@ impl Decoder<'_> {
         Ok((None, reason))
     }
 
-    pub(crate) fn find(&mut self, reason: Reason, at: At, path: &'static str) -> Result<(), Limit> {
+    pub(crate) fn find(&mut self, reason: Reason, at: At, path: &str) -> Result<(), Limit> {
         self.record(reason, at, path, true)
     }
 
-    fn record(
-        &mut self,
-        reason: Reason,
-        at: At,
-        path: &'static str,
-        blocks: bool,
-    ) -> Result<(), Limit> {
+    fn record(&mut self, reason: Reason, at: At, path: &str, blocks: bool) -> Result<(), Limit> {
         let loc = self.b.location(self.document, at, path)?;
         self.s.issue(
             self.b,
@@ -617,6 +731,10 @@ pub(crate) fn number(b: &Budget, node: &Json) -> Parsed<f64> {
         .as_f64()
         .filter(|n| n.is_finite())
         .ok_or_else(|| node.invalid())
+}
+
+fn contains(node: &Json, at: At) -> bool {
+    node.at.start <= at.start && at.start < node.at.end
 }
 
 fn subtree(b: &Budget, node: &Json) -> Result<u64, Limit> {

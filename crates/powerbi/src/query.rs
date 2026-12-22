@@ -1,23 +1,24 @@
 use crate::decode::{Decoder, Parsed, Use};
 use crate::error::Reason;
 use crate::inventory::{
-    Field, FieldKind, Filter, Inclusion, Projection, Query, Role, Scalar, Sort,
+    Field, FieldKind, Filter, Predicate, Projection, Query, Role, Scalar, Sort,
 };
 use crate::json::Json;
-use crate::{List, Text, inventory::Ignore};
+use crate::{List, Text, budget::Index, inventory::Ignore, predicate};
 
 const FIELD: &str = "/field";
 
 pub(crate) fn field(d: &mut Decoder<'_>, node: &Json) -> Parsed<Field> {
-    field_in(d, node, None, true)
+    field_in(d, node, None, true, false).map(|(field, _)| field)
 }
 
-fn field_in(
+pub(crate) fn field_in<'a>(
     d: &mut Decoder<'_>,
-    node: &Json,
-    source: Option<(&Text, &Text)>,
+    node: &'a Json,
+    sources: Option<&Index<Text>>,
     aggregate: bool,
-) -> Parsed<Field> {
+    named: bool,
+) -> Parsed<(Field, Option<&'a Text>)> {
     if node
         .members()?
         .iter()
@@ -34,41 +35,50 @@ fn field_in(
         (FieldKind::Hierarchy, "Hierarchy", "Hierarchy"),
     ] {
         if let Some(body) = d.get(node, key)? {
-            expression(d, node, key)?;
+            field_expression(d, node, key, named)?;
             d.classify(body, FIELD, &["Expression", property], &[], &[])?;
-            let entity = entity(d, d.req(body, "Expression")?, source)?;
-            return Ok(Field {
-                kind,
-                entity,
-                name: d.text(body, property)?,
-                level: None,
-                aggregate: None,
-                binding: None,
-                at: node.at,
-            });
+            let (entity, alias) = entity(d, d.req(body, "Expression")?, sources)?;
+            return Ok((
+                Field {
+                    kind,
+                    entity,
+                    name: d.text(body, property)?,
+                    level: None,
+                    aggregate: None,
+                    binding: None,
+                    at: node.at,
+                    predicate_path: None,
+                },
+                alias,
+            ));
         }
     }
     if let Some(body) = d.get(node, "HierarchyLevel")? {
-        expression(d, node, "HierarchyLevel")?;
+        field_expression(d, node, "HierarchyLevel", named)?;
         d.classify(body, FIELD, &["Expression", "Level"], &[], &[])?;
         let inner = d.req(body, "Expression")?;
         let hierarchy = d.req(inner, "Hierarchy")?;
         expression(d, inner, "Hierarchy")?;
         d.classify(hierarchy, FIELD, &["Expression", "Hierarchy"], &[], &[])?;
-        return Ok(Field {
-            kind: FieldKind::Hierarchy,
-            entity: entity(d, d.req(hierarchy, "Expression")?, source)?,
-            name: d.text(hierarchy, "Hierarchy")?,
-            level: Some(d.text(body, "Level")?),
-            aggregate: None,
-            binding: None,
-            at: node.at,
-        });
+        let (entity, alias) = entity(d, d.req(hierarchy, "Expression")?, sources)?;
+        return Ok((
+            Field {
+                kind: FieldKind::Hierarchy,
+                entity,
+                name: d.text(hierarchy, "Hierarchy")?,
+                level: Some(d.text(body, "Level")?),
+                aggregate: None,
+                binding: None,
+                at: node.at,
+                predicate_path: None,
+            },
+            alias,
+        ));
     }
     if let Some(body) = d.get(node, "Aggregation")?
         && aggregate
     {
-        expression(d, node, "Aggregation")?;
+        field_expression(d, node, "Aggregation", named)?;
         d.classify(body, FIELD, &["Expression", "Function"], &[], &[])?;
         let function = d.req(body, "Function")?;
         let function = function
@@ -76,13 +86,13 @@ fn field_in(
             .as_u64()
             .filter(|n| *n <= 8)
             .ok_or_else(|| function.fail(Reason::Unsupported).at_path(FIELD))?;
-        let mut inner = field_in(d, d.req(body, "Expression")?, source, false)?;
+        let (mut inner, alias) = field_in(d, d.req(body, "Expression")?, sources, false, false)?;
         if inner.kind != FieldKind::Column {
             return Err(body.fail(Reason::Unsupported).at_path(FIELD));
         }
         inner.aggregate = Some(function);
         inner.at = node.at;
-        return Ok(inner);
+        return Ok((inner, alias));
     }
     Err(node.fail(Reason::Unsupported).at_path(FIELD))
 }
@@ -91,17 +101,34 @@ fn expression(d: &mut Decoder<'_>, node: &Json, key: &str) -> Parsed<()> {
     d.classify(node, FIELD, &[key], &[], &["Name", "NativeReferenceName"])
 }
 
-fn entity(d: &mut Decoder<'_>, node: &Json, source: Option<(&Text, &Text)>) -> Parsed<Text> {
+fn field_expression(d: &mut Decoder<'_>, node: &Json, key: &str, named: bool) -> Parsed<()> {
+    if named {
+        d.classify(node, FIELD, &[key, "Name", "NativeReferenceName"], &[], &[])
+    } else {
+        expression(d, node, key)
+    }
+}
+
+fn entity<'a>(
+    d: &mut Decoder<'_>,
+    node: &'a Json,
+    sources: Option<&Index<Text>>,
+) -> Parsed<(Text, Option<&'a Text>)> {
     expression(d, node, "SourceRef")?;
     let body = d.req(node, "SourceRef")?;
     d.classify(body, FIELD, &["Entity", "Source"], &[], &["Schema"])?;
-    match (d.opt_text(body, "Entity")?, d.opt_text(body, "Source")?) {
-        (Some(name), None) if source.is_none() => Ok(name),
-        (None, Some(alias)) => {
-            let entity = source
-                .filter(|(key, _)| **key == alias)
-                .map(|(_, name)| name.clone());
-            entity.ok_or_else(|| body.fail(Reason::Reference).at_path(FIELD))
+    let alias = d.get(body, "Source")?.map(Json::text).transpose()?;
+    match (d.opt_text(body, "Entity")?, alias, sources) {
+        (Some(name), None, None) => Ok((name, None)),
+        (None, Some(alias), sources) => {
+            let found = if let Some(sources) = sources {
+                d.next(sources.get(d.b, alias), body)?
+            } else {
+                None
+            };
+            found
+                .map(|entity| (entity.clone(), Some(alias)))
+                .ok_or_else(|| body.fail(Reason::Reference).at_path(FIELD))
         }
         _ => Err(body.fail(Reason::Unsupported).at_path(FIELD)),
     }
@@ -271,9 +298,9 @@ fn filter_entry(d: &mut Decoder<'_>, item: &Json) -> Parsed<Filter> {
         .map(|value| -> Parsed<_> {
             let kind = value.text()?;
             let reason = match kind.as_str() {
-                "Categorical" => None,
-                "Advanced" | "Exclude" | "Include" | "Passthrough" | "Range" | "RelativeDate"
-                | "RelativeTime" | "TopN" | "Tuple" | "VisualTopN" => Some(Reason::Unsupported),
+                "Categorical" | "Advanced" | "Exclude" | "TopN" => None,
+                "Include" | "Passthrough" | "Range" | "RelativeDate" | "RelativeTime" | "Tuple"
+                | "VisualTopN" => Some(Reason::Unsupported),
                 _ => Some(Reason::Unhandled),
             };
             Ok((value, kind, reason))
@@ -297,16 +324,26 @@ fn filter_entry(d: &mut Decoder<'_>, item: &Json) -> Parsed<Filter> {
     }
     if let Some(value) = condition {
         if refused_by.is_some() {
-            d.replace_read(value, PATH, Use::Unhandled)?;
+            let how = if blocked.is_none() && kind.is_some_and(|(_, _, reason)| reason.is_some()) {
+                Use::Read
+            } else {
+                Use::Unhandled
+            };
+            d.replace_read(value, PATH, how)?;
         } else {
-            let (saved, reason) = d.retaining_child(value, PATH, |d| {
-                let saved = inclusion(d, value)?;
-                if let Some(saved) = &saved
-                    && slot.as_ref().is_some_and(|slot| slot != &saved.field)
+            let (saved, reason) = d.retaining_child(value, predicate::FILTER, |d| {
+                let saved = predicate::filter(d, value, kind.map(|(at, name, _)| (at, name)));
+                if matches!(
+                    kind.map(|(_, name, _)| name.as_str()),
+                    None | Some("Categorical")
+                ) && let Ok(Some(Predicate::In { field, .. })) = &saved
+                    && field.kind == FieldKind::Column
+                    && field.aggregate.is_none()
+                    && slot.as_ref().is_some_and(|slot| slot != field)
                 {
                     return Err(value.fail(Reason::Reference));
                 }
-                Ok(saved)
+                saved
             })?;
             if let Some(reason) = reason {
                 refused_by.get_or_insert(reason.code());
@@ -338,71 +375,16 @@ fn filter_item<T>(
     Ok(value)
 }
 
-fn one<'a>(d: &mut Decoder<'_>, node: &'a Json) -> Parsed<&'a Json> {
-    d.items(node)?;
-    node.len_is_one()
-        .map_err(|_| node.fail(Reason::Unsupported))
-}
-
-fn inclusion(d: &mut Decoder<'_>, node: &Json) -> Parsed<Option<Inclusion>> {
-    const PATH: &str = "/filterConfig/filters/filter";
-    d.classify(node, PATH, &["Version", "From", "Where"], &[], &[])?;
-    if let Some(version) = d.get(node, "Version")?
-        && version.number(d.b)?.as_u64() != Some(2)
-    {
-        return Err(version.fail(Reason::Unsupported));
-    }
-    let from = one(d, d.req(node, "From")?)?;
-    d.classify(
-        from,
-        PATH,
-        &["Name", "Entity", "Type"],
-        &[],
-        &["Schema", "Expression"],
-    )?;
-    let alias = d.text(from, "Name")?;
-    let table = d.text(from, "Entity")?;
-    if let Some(kind) = d.get(from, "Type")?
-        && kind.number(d.b)?.as_u64() != Some(0)
-    {
-        return Err(kind.fail(Reason::Unsupported));
-    }
-    let clause = one(d, d.req(node, "Where")?)?;
-    d.classify(clause, PATH, &["Condition"], &[], &["Target"])?;
-    let condition = d.req(clause, "Condition")?;
-    let Some(body) = d.get(condition, "In")? else {
-        d.diagnose_child(
-            condition,
-            "/filterConfig/filters/filter/Where/Condition",
-            Reason::Unsupported,
-        )?;
-        return Ok(None);
-    };
-    d.classify(condition, PATH, &["In"], &[], &[])?;
-    d.classify(body, PATH, &["Expressions", "Values"], &[], &["Table"])?;
-    let expr = one(d, d.req(body, "Expressions")?)?;
-    let field = field_in(d, expr, Some((&alias, &table)), false)?;
-    if field.kind != FieldKind::Column {
-        return Err(expr.fail(Reason::Unsupported));
-    }
-    let mut values = List::default();
-    let tuples = d.req(body, "Values")?;
-    for tuple in d.b.visits(d.items(tuples)?.iter()) {
-        let tuple = d.next(tuple, tuples)?;
-        let expression = one(d, tuple)?;
-        let value = literal(d, expression, PATH)?;
-        d.push(&mut values, value, tuple)?;
-    }
-    Ok(Some(Inclusion { field, values }))
-}
-
 pub(crate) fn literal(d: &mut Decoder<'_>, node: &Json, path: &'static str) -> Parsed<Scalar> {
     let Some(value) = d.get(node, "Literal")? else {
         return Err(node.fail(Reason::Unsupported).at_path(path));
     };
     d.classify(node, path, &["Literal"], &[], &[])?;
     d.classify(value, path, &["Value"], &[], &[])?;
-    let body = d.req(value, "Value")?;
+    scalar(d, d.req(value, "Value")?, path)
+}
+
+pub(crate) fn scalar(d: &Decoder<'_>, body: &Json, path: &'static str) -> Parsed<Scalar> {
     let spelling = body.text()?;
     let scalar = match spelling.as_str() {
         "null" => Scalar::Null,

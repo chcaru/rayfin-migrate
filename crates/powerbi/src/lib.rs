@@ -10,17 +10,19 @@ mod json;
 mod limits;
 mod model;
 mod order;
+mod predicate;
 mod project;
 mod query;
 mod read;
 mod report_json;
+mod slicer;
 mod tmdl;
 mod visual;
 
 pub mod codes;
 pub mod inventory;
 
-pub use budget::{List, Text};
+pub use budget::{Boxed, List, Text};
 pub use error::Error;
 pub use limits::{Bound, Limit, Limits};
 pub use project::{ContentKey, Entry, ModelBinding, Project, open, open_with};

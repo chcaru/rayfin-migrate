@@ -20,7 +20,7 @@
     }
   ],
   "fixture": "cli_page",
-  "format": "pbi-reference-expected/3",
+  "format": "pbi-reference-expected/4",
   "objects": [
     {
       "codes": [],

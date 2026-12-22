@@ -4,7 +4,7 @@ use rfm_ir::{DiagnosticCode, Diagnostics, NodeId, SourceLocation, coverage::Coun
 use serde::{Serialize, Serializer, ser::SerializeMap};
 
 use crate::error::REASONS;
-use crate::{Limit, List, Project, Text, budget::At};
+use crate::{Boxed, Limit, List, Project, Text, budget::At};
 
 mod model;
 pub use model::{
@@ -430,6 +430,8 @@ pub struct Visual {
     /// Explicit local visibility.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
+    #[serde(skip)]
+    pub(crate) is_group: bool,
     /// Group display label when the container is a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_label: Option<Text>,
@@ -446,6 +448,13 @@ pub struct Visual {
     pub filters: List<Filter>,
     #[serde(skip)]
     pub(crate) filter_blocker: Option<DiagnosticCode>,
+    /// Saved selection on a slicer, independent of the visual filter list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<SlicerSelection>,
+    #[serde(skip)]
+    pub(crate) slicer_objects_read: bool,
+    #[serde(skip)]
+    pub(crate) advanced_slicer: Option<AdvancedSlicer>,
     /// Literal non-query content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<Content>,
@@ -574,6 +583,8 @@ pub struct Field {
     pub binding: Option<BoundField>,
     #[serde(skip)]
     pub(crate) at: At,
+    #[serde(skip)]
+    pub(crate) predicate_path: Option<Text>,
 }
 
 impl PartialEq for Field {
@@ -651,24 +662,139 @@ pub struct Filter {
     /// Declared filter category.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Text>,
-    /// Slot field; the predicate may additionally declare one.
+    /// Slot field, independent of the predicate's operands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<Field>,
-    /// Saved single-field inclusion.
+    /// Saved filter condition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub predicate: Option<Inclusion>,
+    pub predicate: Option<Predicate>,
     /// Refusal, if the saved condition cannot be represented.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused_by: Option<DiagnosticCode>,
 }
 
-/// Saved inclusion over typed literals.
+/// A slicer's saved condition and any refusal to decode it.
 #[derive(Debug, Serialize)]
-pub struct Inclusion {
-    /// Resolved entity and field (within the filter's alias scope).
-    pub field: Field,
-    /// Ordered values, possibly empty.
-    pub values: List<Scalar>,
+#[serde(rename_all = "camelCase")]
+pub struct SlicerSelection {
+    /// Decoded condition, retained even if an operand does not bind.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub predicate: Option<Predicate>,
+    /// The decoding refusal that blocks the selection's scope, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refused_by: Option<DiagnosticCode>,
+    #[serde(skip)]
+    pub(crate) binding_blocker: Option<DiagnosticCode>,
+}
+
+#[derive(Debug)]
+pub(crate) struct AdvancedSlicer {
+    pub(crate) has_selection: Option<bool>,
+    pub(crate) sync: Option<SyncGroup>,
+}
+
+/// A saved semantic condition, not an executable expression.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Predicate {
+    /// Membership in an ordered list of literal values.
+    In {
+        /// The field being filtered.
+        field: Field,
+        /// Single-literal tuples in their authored order.
+        values: List<Scalar>,
+    },
+    /// Logical negation.
+    Not {
+        /// The condition being negated.
+        expression: Boxed<Predicate>,
+    },
+    /// Logical conjunction.
+    And {
+        /// The first condition.
+        left: Boxed<Predicate>,
+        /// The second condition.
+        right: Boxed<Predicate>,
+    },
+    /// Logical disjunction.
+    Or {
+        /// The first condition.
+        left: Boxed<Predicate>,
+        /// The second condition.
+        right: Boxed<Predicate>,
+    },
+    /// Comparison of a field to a literal.
+    Comparison {
+        /// The field being compared.
+        field: Field,
+        /// The comparison operator.
+        operator: ComparisonKind,
+        /// The right-hand literal.
+        value: Scalar,
+    },
+    /// Comparison with two bounds.
+    Between {
+        /// The field being bounded.
+        field: Field,
+        /// The lower bound as written.
+        lower: Scalar,
+        /// The upper bound as written.
+        upper: Scalar,
+    },
+    /// Text containment.
+    Contains {
+        /// The field being tested.
+        field: Field,
+        /// The text sought in the field.
+        text: Text,
+    },
+    /// Text prefix test.
+    StartsWith {
+        /// The field being tested.
+        field: Field,
+        /// The prefix sought at the start of the field.
+        text: Text,
+    },
+    /// Membership in the ranked results of a single-column subquery.
+    #[serde(rename_all = "camelCase")]
+    TopN {
+        /// The outer column being filtered.
+        field: Field,
+        /// The matching column selected in the subquery.
+        selected: Field,
+        /// The measure or aggregated column used for ranking.
+        order_by: Boxed<Field>,
+        /// The ranking direction.
+        direction: TopDirection,
+        /// The positive row limit.
+        count: u64,
+    },
+}
+
+/// A semantic-query comparison operator.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ComparisonKind {
+    /// Equal.
+    Equal,
+    /// Strictly greater than.
+    GreaterThan,
+    /// Greater than or equal.
+    GreaterThanOrEqual,
+    /// Strictly less than.
+    LessThan,
+    /// Less than or equal.
+    LessThanOrEqual,
+}
+
+/// A semantic-query ranking direction.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TopDirection {
+    /// Ascending.
+    Ascending,
+    /// Descending.
+    Descending,
 }
 
 /// Inert literal values decoded from a semantic expression.
@@ -685,6 +811,8 @@ pub enum Scalar {
     Integer(i64),
     /// Decimal spelling, preserved without binary rounding.
     Decimal(Text),
+    /// Date and time spelling, with no time-zone conversion.
+    DateTime(Text),
 }
 
 /// A recognized literal formatting property.

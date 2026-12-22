@@ -1,0 +1,1023 @@
+{
+  "diagnostics": [],
+  "fixture": "b4_predicates",
+  "format": "pbi-reference-expected/4",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "bounds"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": null,
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Kites"
+      },
+      "defaultMode": null,
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Example.SemanticModel",
+      "name": "Kites",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins"
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "GaugeCount"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "dateTime",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "MarkedAt"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "TagCode"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "hierarchy",
+        "TagLayers"
+      ],
+      "kind": "hierarchy",
+      "levels": [
+        {
+          "column": "TagCode",
+          "name": "TagBand"
+        }
+      ],
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores"
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 1,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores",
+        "column",
+        "GaugeCount"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteScores"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataType": null,
+      "expression": "1",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores",
+        "measure",
+        "WeightRank"
+      ],
+      "kind": "modelMeasure",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteScores"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "report",
+        "filter",
+        "nested"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/report.json",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "predicate": {
+        "kind": "and",
+        "left": {
+          "kind": "not",
+          "operand": {
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "TagCode"
+            },
+            "kind": "in",
+            "values": [
+              {
+                "type": "string",
+                "value": "Loom's"
+              },
+              {
+                "type": "integer",
+                "value": 7
+              },
+              {
+                "type": "boolean",
+                "value": true
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "double",
+                "value": -1.25
+              },
+              {
+                "type": "datetime",
+                "value": "2024-02-29T04:05:06.007-07:30"
+              }
+            ]
+          }
+        },
+        "right": {
+          "kind": "or",
+          "left": {
+            "comparison": "equal",
+            "field": {
+              "entity": "KiteScores",
+              "kind": "measure",
+              "name": "WeightRank"
+            },
+            "kind": "comparison",
+            "value": {
+              "type": "null"
+            }
+          },
+          "right": {
+            "comparison": "greaterThan",
+            "field": {
+              "function": 0,
+              "kind": "aggregation",
+              "of": {
+                "entity": "KiteBins",
+                "kind": "column",
+                "name": "GaugeCount"
+              }
+            },
+            "kind": "comparison",
+            "value": {
+              "type": "integer",
+              "value": 4
+            }
+          }
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Bounds",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bounds"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/bounds/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "bounds",
+        "filter",
+        "range-predicate"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/page.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bounds"
+      ],
+      "predicate": {
+        "field": {
+          "entity": "KiteBins",
+          "kind": "column",
+          "name": "MarkedAt"
+        },
+        "kind": "between",
+        "lower": {
+          "type": "datetime",
+          "value": "2024-02-29T00:00:00Z"
+        },
+        "upper": {
+          "type": "datetime",
+          "value": "2024-03-01T00:00:00Z"
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "bounds",
+        "filter",
+        "level-cutoff"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/page.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bounds"
+      ],
+      "predicate": {
+        "comparison": "greaterThanOrEqual",
+        "field": {
+          "entity": "KiteBins",
+          "hierarchy": "TagLayers",
+          "kind": "hierarchyLevel",
+          "level": "TagBand"
+        },
+        "kind": "comparison",
+        "value": {
+          "type": "string",
+          "value": "W"
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "bounds",
+        "filter",
+        "gauge-cutoff"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/page.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "bounds"
+      ],
+      "predicate": {
+        "comparison": "lessThan",
+        "field": {
+          "entity": "KiteBins",
+          "kind": "column",
+          "name": "GaugeCount"
+        },
+        "kind": "comparison",
+        "value": {
+          "type": "integer",
+          "value": 50
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "sibling"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/bounds/visuals/sibling/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bounds"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bounds"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude",
+        "filter",
+        "contain"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude"
+      ],
+      "predicate": {
+        "field": {
+          "entity": "KiteBins",
+          "kind": "column",
+          "name": "TagCode"
+        },
+        "kind": "contains",
+        "value": {
+          "type": "string",
+          "value": "É"
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude",
+        "filter",
+        "prefix"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude"
+      ],
+      "predicate": {
+        "field": {
+          "entity": "KiteBins",
+          "kind": "column",
+          "name": "TagCode"
+        },
+        "kind": "startsWith",
+        "value": {
+          "type": "string",
+          "value": "W"
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude",
+        "filter",
+        "maximum"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude"
+      ],
+      "predicate": {
+        "comparison": "lessThanOrEqual",
+        "field": {
+          "entity": "KiteBins",
+          "kind": "column",
+          "name": "GaugeCount"
+        },
+        "kind": "comparison",
+        "value": {
+          "type": "integer",
+          "value": 100
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "field": null,
+      "filterType": "Exclude",
+      "id": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude",
+        "filter",
+        "not-a-tag"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "bounds",
+        "visual",
+        "text-and-exclude"
+      ],
+      "predicate": {
+        "kind": "not",
+        "operand": {
+          "field": {
+            "entity": "KiteBins",
+            "kind": "column",
+            "name": "TagCode"
+          },
+          "kind": "in",
+          "values": [
+            {
+              "type": "string",
+              "value": "off"
+            }
+          ]
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "No page filters",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "clear"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/clear/page.json",
+      "order": 1,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "clear",
+        "visual",
+        "control"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/clear/visuals/control/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "clear"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/bounds/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 85
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/bounds/visuals/sibling/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/bounds/visuals/text-and-exclude/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 122
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/clear/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/clear/visuals/control/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 87
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 3
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 10
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 4,
+        "total": 4
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 8,
+        "total": 8
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 3,
+        "total": 3
+      }
+    },
+    "diagnostics": {
+      "byCode": {}
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 359,
+      "ignored": 0,
+      "total": 359,
+      "unhandled": 0
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 14,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 20,
+      "generic": 1,
+      "ignored": 0,
+      "total": 20,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

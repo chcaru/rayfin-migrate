@@ -8,6 +8,38 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: Power BI saved filters and slicer selections
+
+**No Tableau result changes.** This work only affects the Power BI inventory.
+
+The Power BI inventory reads supported saved report, page and visual filter conditions,
+ordinary slicer selections and Top N filters. Unsupported conditions get `PBI0103`,
+unknown members get `PBI0101`, and invalid values such as a Top N `Direction` other than
+`1` or `2` get `PBI0201`. A decoding refusal still refuses the filter's scope.
+
+- **Inventory JSON:** `filters[].predicate` now holds a condition tree tagged by `kind`
+  (`in`, `not`, `and`, `or`, `comparison`, `between`, `contains`, `startsWith`, `topN`),
+  instead of a field and list of values. A slicer visual can now have `selection` with
+  `predicate` or `refusedBy`.
+- **Field bindings:** Extends the field checks in "Power BI semantic models (TMDL)" to
+  every decoded condition operand. For a condition that tests a different field from its
+  slot, `PBI0401` is now reported at the operand; it was reported at
+  `/filterConfig/filters/filter`. A condition testing its own slot field reports the code
+  once at the slot. A decoded slicer selection with a field that cannot bind stays read.
+  For a projection that cannot bind, the `PBI0401` pointer now includes its role and projection index.
+- **Slicers:** Unread selections include relative-date selections and selections with
+  `Annotations`. An unread or unbound selection now blocks otherwise-ready queries
+  on its page and on pages that receive it through
+  slicer sync, without replacing an earlier blocker. A refused slicer can block with its
+  own code. An `advancedSlicerVisual` is refused, with `PBI0103` unless another member refuses
+  it first, and its selection is not read. It blocks queries on its own page and synced pages
+  only if it holds a saved selection or the reader could not tell whether it holds one. An
+  unread visual of unknown type blocks its own page but does not sync.
+- **Evidence:** On the public samples, measured on 2026-12-21, 94 of 96 saved filter
+  conditions were read, including all 7 Top N filters. The reader decoded 35 of 44 ordinary
+  slicer selections. Of 165 queries, 33 previously blocked queries are now ready and 17
+  previously ready queries are now blocked with `PBI0103`. The ready count rose from 121 to 137.
+
 ## 2026-12-21: blank grand-total cells in the bindings check
 
 A worksheet whose bindings check (G4a) failed only for blank grand-total cells that Tableau's

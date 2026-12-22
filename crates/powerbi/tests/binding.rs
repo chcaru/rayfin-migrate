@@ -7,7 +7,7 @@
     reason = "fixture construction and assertions do not read untrusted input"
 )]
 
-use rfm_powerbi::inventory::{FieldScope, Inventory, Visual};
+use rfm_powerbi::inventory::{FieldScope, Inventory, Predicate, Visual};
 use rfm_powerbi::{Entry, codes, open_inventory};
 use rfm_testkit::powerbi::{
     MODEL_SALES, REPORT, base_card, base_card_model, card, column, external_model, model_graph,
@@ -80,12 +80,11 @@ fn resolves_measure_aggregate_level_sort_and_saved_filter_by_declared_identity()
         q.sort[0].field.binding.as_ref().unwrap().name.as_str(),
         "Quantity"
     );
-    let predicate = visual.filters[0].predicate.as_ref().unwrap();
-    assert_eq!(
-        predicate.field.binding.as_ref().unwrap().name.as_str(),
-        "Quantity"
-    );
-    assert_eq!(predicate.values.len(), 4);
+    let Some(Predicate::In { field, values }) = &visual.filters[0].predicate else {
+        panic!("wanted a saved inclusion");
+    };
+    assert_eq!(field.binding.as_ref().unwrap().name.as_str(), "Quantity");
+    assert_eq!(values.len(), 4);
 }
 
 #[test]
@@ -103,7 +102,10 @@ fn refuses_missing_fields_and_inherited_filters_without_discarding_descriptors()
     assert!(binding(&out.pages[0].visuals[1]).ready);
     let missing = out.diagnostics.iter().next().unwrap();
     let pos = missing.location.as_ref().unwrap();
-    assert_eq!(pos.path, "/visual/query/queryState/projections/field");
+    assert_eq!(
+        pos.path,
+        "/visual/query/queryState/Values/projections/0/field"
+    );
     assert_ne!(pos.span.start, 0);
 
     let mut doc = page("home", "Page 1");

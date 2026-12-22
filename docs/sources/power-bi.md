@@ -75,8 +75,8 @@ Each predecessor listed here was compared with its pin, including referenced sch
 property was removed or renamed. Apart from the schema identifiers, the validation changes
 were optional additions and relaxed requirements, with one exception. `page` 1.4.0 reaches an
 older `semanticQuery` that does not constrain `QuerySortClause.Direction`; the pin limits it
-to 1 or 2. The reader refuses semantic subqueries, including their sorts. It reads the
-separate visual sort direction only as `Ascending` or `Descending`.
+to 1 or 2. The reader handles subquery sorts only within supported saved Top N conditions
+and reads the separate visual sort direction only as `Ascending` or `Descending`.
 Acceptance assumes a property whose schema did not change kept its meaning.
 
 ### Sources for reader vocabulary
@@ -132,8 +132,9 @@ field binding, or model binding. Elsewhere its subtree is unhandled without refu
 ### What the inventory retains
 
 The inventory keeps pages, visual positions and group hierarchy, field wells and sort,
-supported saved categorical filters, static content, navigation, bookmarks, report-local
-measures, resource registrations and a subset of literal formatting and local theme palettes.
+supported saved filter conditions (categorical, advanced, `Exclude` and Top N), ordinary
+slicers' saved selections, static content, navigation, bookmarks, report-local measures,
+resource registrations and a subset of literal formatting and local theme palettes.
 Theme palettes keep `#RGB`, `#RRGGBB` and eight-digit hexadecimal colours in their original order and report invalid entries without discarding the theme.
 A local theme reference uses the registered item's path. The pinned `ripbi` sample
 registers referenced JSON themes as `Image`; the reader accepts those paths only when
@@ -161,9 +162,83 @@ findings do not discard sibling properties or a readable query. Three members of
 eligibility, `pageRefresh` controls when to refresh data, and `personalizeVisual` controls
 whether viewers can change visual fields. Unread page binding parameters also refuse the page.
 A query with an unread field well or sort is not emitted as a partial query. Unread saved filters
-still refuse their scope; other filters and visual layout remain available. If a filter has an
-unsupported condition, that condition is unhandled; the interpreted parts of the predicate
-still count as read.
+still refuse their scope; other filters and visual layout remain available. In a refused saved
+condition, only the breaking member's subtree counts as unhandled; the rest counts as read.
+
+#### Saved filter conditions and slicer selections
+
+A saved filter's `filter` follows [semanticQuery 1.4.0] and [filterConfiguration 1.3.0].
+`Version` is 2 or absent. `From` holds `Type` 0 entity sources with distinct aliases; a
+Top N condition also has one linked `Type` 2 subquery source. `Where` holds exactly one
+clause with a `Condition`.
+
+- `In` tests one field with one-literal tuples. An `In` with no tuples is read as written;
+  the reader does not refuse it. `Not`, `And` and `Or` combine supported conditions.
+- `Comparison` takes a field on the left and a literal, possibly `null`, on the right.
+  `ComparisonKind` 0 to 4 means equal, greater than, greater than or equal, less than, and
+  less than or equal, respectively. `Between` takes a field and two literals. `Contains` and
+  `StartsWith` take a field and a text literal. The schema describes `Contains` as case
+  insensitive and accent sensitive, and gives no such rule for `StartsWith`.
+- Fields can be columns, measures, aggregated columns and hierarchy levels. Literals can be
+  text, integers, decimals, booleans, `null` or `datetime'…'`. A date and time is kept as
+  written once it parses, without a time-zone conversion.
+- Top N is `In` on one column whose `Table` refers to a subquery. The subquery has `Version`
+  2 and a `Type` 0 source for the column, and selects that same column. It has one `OrderBy`,
+  on a measure or aggregated column, with `Direction` 1 (ascending) or 2 (descending), and a
+  positive integer `Top`. Further `Type` 0 sources are accepted only when nothing but the
+  `OrderBy` operand refers to them. All seven Top N filters in the public samples have this
+  shape; the schema does not explain why the additional source is written.
+- The filter's `type` must agree with the shape. `TopN` takes only the Top N shape, and that
+  shape is read only under `TopN`. `Exclude` takes `Not(In …)`. `Categorical` and `Advanced`
+  take the other supported shapes. `Include`, `Passthrough`, `Range`, `RelativeDate`,
+  `RelativeTime`, `Tuple` and `VisualTopN` are refused when they carry a condition.
+
+| Refused | Code |
+|---|---|
+| `DateSpan`, `DateAdd`, `Now`, `ScopedEval`, `FilteredEval`, `AnyValue`, `DefaultValue`, `Exists` or `Arithmetic` | `PBI0103` at the node |
+| A `Subquery` outside the Top N shape; `In` with more than one expression or with a `Table` outside Top N; more than one `Where` clause; `Target`; a literal on the left; fields on both sides; a further subquery source used by anything but the `OrderBy` operand | `PBI0103` at the member that breaks the shape |
+| A filter `type` that disagrees with the shape | `PBI0103` at `type` |
+| A numeric `Version` other than 2 | `PBI0103` at `Version` |
+| A missing required `Version` | `PBI0201` at the query |
+| A repeated source alias | `PBI0103` at that source |
+| A missing operand, `ComparisonKind` outside 0 to 4, `Direction` outside 1 or 2, `Top` not a positive integer, a tuple of the wrong length, or a `datetime` that does not parse | `PBI0201` |
+| An unknown member in a condition | `PBI0101` at the member |
+| A field with no unique model target | `PBI0401` at the operand, or once at the slot field when the condition tests the slot's own field |
+
+Relative-date conditions and selections using `DateSpan`, `DateAdd` or `Now` are not read:
+the schema does not define the bounds of `DateSpan`.
+
+An ordinary slicer's saved selection is read from `objects.general[].properties.filter.filter`
+using the same grammar. This location is observed in the public samples, not documented:
+[formattingObjectDefinitions 1.5.0] leaves `DataViewObjectPropertyDefinitions` values open.
+Unknown sibling properties in a slicer's `general` entry do not block the selection;
+they are counted as unhandled.
+A `general` entry with both `filter` and `selector` refuses the selection with `PBI0103`
+at its `selector` (for example, `/visual/objects/general/0/selector`). The selector counts
+as unhandled, not ignored. `Annotations` in a selection's `Where` clause also refuses the
+selection with `PBI0103`; in a filter pane condition it is ignored as authoring metadata.
+
+An unread or unbound selection is applied last and blocks only queries that are still
+ready. It blocks its own page and pages holding a slicer in the same sync group whose
+`filterChanges` is not `false`. A slicer on the query's own page gives the code; otherwise
+the first applicable sync group in reading order does. `visualInteractions` with `NoFilter`
+does not exempt a query.
+
+A `slicer` refused before or while its `objects` are read has an unread selection and
+blocks the same queries with its own refusal code; a `slicer` refused at another member
+after its `objects` were read blocks only if its own selection is refused or does not bind.
+An `advancedSlicerVisual` is refused, with `PBI0103` unless another member refuses it first,
+and its selection is not read; it blocks the queries on its page and on pages synced to it
+only if it holds a saved selection or the reader could not tell whether it holds one. A
+refused visual whose type could not be read blocks its own page only, because its sync group
+is unknown.
+
+When a `slicer` is refused, its name, position, type, visibility and the members read before
+the refusal are consumed, and the parts of its file the reader did not interpret, including
+its query, are counted as unhandled. Any other refused visual keeps its whole `visual` body
+unhandled, as before.
+Bookmarks are unchanged.
+
 A refused page, visual or bookmark remains listed at its source position.
 A bookmark is read only when its saved `explorationState` contains no `filters` or `objects`.
 The reader can retain the state version, active page and section names, but not saved group
@@ -284,7 +359,10 @@ refusal and filters; the model's availability; projections in ordinal role order
 order within a role; then sort fields in saved order. An external binding, a refused catalog
 or a missing catalog can block the query at the model step. An individual filter blocks only
 if it is refused or its saved condition cannot bind; an empty filter slot can report a bad
-reference without blocking the query. A missing or ambiguous field target gets `PBI0401`.
+reference without blocking the query. A missing or ambiguous field target gets `PBI0401`
+at the operand, or at the filter's slot field when the condition tests that same field.
+A decoded slicer selection stays read when a field has no unique target: binding records
+`PBI0401` at the operand, then blocks otherwise-ready queries on its page and synced pages.
 A field that depends on a refused model, table, column, measure, hierarchy or level takes
 that refusal code without a new diagnostic. This also applies to an unknown table name
 when a refused table's identity is unavailable.
@@ -338,7 +416,10 @@ the schema names when `activePageName` is omitted. The schema does not mention h
 pages, and the reader does not skip them. A name that matches no page gets `PBI0401`,
 and when that name governs, no opening page is recorded.
 Visuals precede their children, and siblings sort by `z` and internal name, independently
-of tab order. Report-local measures sort by entity and name. Tables follow authored references,
+of tab order. A sibling without a `z`, including a visual whose file cannot be read,
+sorts before siblings that have one; a visual without an internal name sorts before
+named ones, and the file's location breaks any remaining tie.
+Report-local measures sort by entity and name. Tables follow authored references,
 then unlisted tables in ordinal name order; columns and measures sort by name within a table.
 Hierarchy levels keep their declaration order. Inventory JSON, including
 diagnostics and the content key, is independent of the host root and directory enumeration
@@ -357,7 +438,7 @@ order for the same portable relative paths and file bytes.
 | `PBI0102` | Warning | Unrecognized visual type |
 | `PBI0103` | Warning | Known construct without a reader mapping |
 | `PBI0104` | Error | Duplicate identity in a scope |
-| `PBI0201` | Error | Required field missing, wrong shape, duplicate JSON member, or a read number outside its supported range |
+| `PBI0201` | Error | Required field missing, wrong shape, duplicate JSON member, or a read number outside its supported range, including Top N `Direction` other than `1` or `2` (reported at `Direction`) |
 | `PBI0301` | Error | Malformed JSON or invalid text encoding |
 | `PBI0302` | Error | Malformed TMDL or invalid TMDL text encoding |
 | `PBI0401` | Error | No unique local target for a reference |
@@ -438,7 +519,7 @@ occurrence.
 Missing samples are skipped locally; CI sets `RFM_REQUIRE_CORPUS=1` to require them.
 
 With these pins, on 2026-12-21 the reader opened 30 reports out of 38 shortcuts and
-marked all 30 reports, 78 of 96 pages and 543 visuals read. Eight projects were refused, seven for
+marked all 30 reports, 87 of 96 pages and 571 visuals read. Eight projects were refused, seven for
 revisions. A read report can still contain recoverable refusals.
 
 On 2026-12-21, the reader opened and read all 29 local model catalogs without a TMDL syntax

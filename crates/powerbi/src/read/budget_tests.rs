@@ -44,6 +44,7 @@ enum Mark {
 struct Walk {
     path: String,
     mark: Mark,
+    predicate_tag: bool,
 }
 
 impl Walk {
@@ -51,6 +52,7 @@ impl Walk {
         Self {
             path: "$".into(),
             mark: Mark::None,
+            predicate_tag: false,
         }
     }
 
@@ -58,6 +60,7 @@ impl Walk {
         value.serialize(Self {
             path: format!("{}{suffix}", self.path),
             mark: Mark::None,
+            predicate_tag: false,
         })
     }
 
@@ -263,8 +266,9 @@ impl Serializer for Walk {
         }
     }
 
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Uncharged> {
+    fn serialize_struct(mut self, name: &'static str, _: usize) -> Result<Self, Uncharged> {
         self.require(Mark::None)?;
+        self.predicate_tag = name == "Predicate";
         Ok(self)
     }
 
@@ -307,6 +311,19 @@ impl SerializeStruct for Walk {
         key: &'static str,
         value: &T,
     ) -> Result<(), Uncharged> {
+        if self.predicate_tag && key == "kind" {
+            return match serde_json::to_value(value)
+                .ok()
+                .as_ref()
+                .and_then(|v| v.as_str())
+            {
+                Some(
+                    "in" | "not" | "and" | "or" | "comparison" | "between" | "contains"
+                    | "startsWith" | "topN",
+                ) => Ok(()),
+                _ => Err(self.reject()),
+            };
+        }
         self.field(key, value)
     }
 
@@ -426,7 +443,8 @@ fn output_fields_use_only_audited_types() {
         Ignore ExcludedPart Disposition Report Page LimitRefusal Theme Resource Formatting \
         Filter PageBinding Interaction Visual BindingParameter Field Rectangle Query Content SyncGroup \
         QueryBinding BoundField FieldScope \
-        Action Role Sort Projection FieldKind Inclusion Scalar UndecidedValue AssetRef ActionKind \
+        Action Role Sort Projection FieldKind Predicate Boxed ComparisonKind TopDirection \
+        SlicerSelection Scalar UndecidedValue AssetRef ActionKind \
         Raster RasterMediaType Bookmark BookmarkOptions BookmarkOrder Measure \
         FieldParameterReportSettings SlowDataSourceSettings ModelCatalog ModelDatabase \
         ModelDefinition ModelTableRef ModelTable ModelColumn ModelMeasure ModelHierarchy ModelLevel \
@@ -465,6 +483,17 @@ fn output_fields_use_only_audited_types() {
                     "Page" | "Report" | "Visual",
                     "pub(crate) filter_blocker: Option<DiagnosticCode>,"
                 ) | ("Field", "pub(crate) at: At,")
+                    | ("Field", "pub(crate) predicate_path: Option<Text>,")
+                    | (
+                        "SlicerSelection",
+                        "pub(crate) binding_blocker: Option<DiagnosticCode>,"
+                    )
+                    | (
+                        "Visual",
+                        "pub(crate) advanced_slicer: Option<AdvancedSlicer>,"
+                            | "pub(crate) is_group: bool,"
+                            | "pub(crate) slicer_objects_read: bool,"
+                    )
             ) {
                 assert_eq!(
                     source.lines().nth(index - 1).unwrap().trim(),

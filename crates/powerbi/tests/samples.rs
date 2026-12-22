@@ -38,12 +38,12 @@ const REFUSALS: &[DiagnosticCode] = &[
 // and projects refused overall and by revision.
 type SampleCounts = (usize, usize, (u64, u64), u64, (u64, u64), usize, usize);
 const EXPECTED: &[(&str, SampleCounts)] = &[
-    ("agentic-mcp", (3, 3, (4, 0), 6, (0, 0), 0, 0)),
+    ("agentic-mcp", (3, 3, (4, 0), 7, (0, 0), 0, 0)),
     ("deneb", (15, 15, (44, 0), 59, (0, 0), 8, 7)),
-    ("fabric-cli-gha", (1, 1, (2, 0), 6, (0, 0), 0, 0)),
-    ("oeai", (1, 1, (6, 1), 74, (0, 5), 0, 0)),
+    ("fabric-cli-gha", (1, 1, (2, 0), 7, (0, 0), 0, 0)),
+    ("oeai", (1, 1, (7, 0), 90, (0, 5), 0, 0)),
     ("pbinextstep", (1, 1, (3, 2), 36, (0, 2), 0, 0)),
-    ("ripbi", (9, 9, (19, 15), 362, (0, 19), 0, 0)),
+    ("ripbi", (9, 9, (27, 7), 372, (0, 19), 0, 0)),
 ];
 
 // Models (read, not read, external) and read objects (tables, columns, measures,
@@ -86,12 +86,12 @@ const EXPECTED_MODELS: &[(&str, ModelCounts, RefusalPins)] = &[
 
 type QueryPins = (usize, usize, RefusalPins);
 const EXPECTED_QUERIES: &[(&str, QueryPins)] = &[
-    ("agentic-mcp", (6, 5, &[("PBI0103", 1)])),
+    ("agentic-mcp", (6, 0, &[("PBI0103", 6)])),
     ("deneb", (27, 27, &[])),
-    ("fabric-cli-gha", (6, 5, &[("PBI0103", 1)])),
-    ("oeai", (55, 36, &[("PBI0103", 19)])),
-    ("pbinextstep", (26, 25, &[("PBI0401", 1)])),
-    ("ripbi", (45, 23, &[("PBI0103", 22)])),
+    ("fabric-cli-gha", (6, 0, &[("PBI0103", 6)])),
+    ("oeai", (55, 55, &[])),
+    ("pbinextstep", (26, 23, &[("PBI0103", 2), ("PBI0401", 1)])),
+    ("ripbi", (45, 32, &[("PBI0103", 13)])),
 ];
 
 #[derive(Default)]
@@ -384,7 +384,7 @@ fn every_public_project_opens_or_has_a_named_refusal() {
     check_query_counts(
         "total",
         &totals.bindings,
-        (165, 121, &[("PBI0103", 43), ("PBI0401", 1)]),
+        (165, 137, &[("PBI0103", 27), ("PBI0401", 1)]),
     );
     assert_eq!(
         totals.models.objects[7..],

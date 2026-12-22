@@ -4,18 +4,18 @@ use rfm_ir::{DiagnosticCode, SourceLocation};
 use rfm_powerbi::{
     List, ModelBinding,
     inventory::{
-        ActionKind, BookmarkOrder, Content, Disposition, Field, Filter, Inventory, Scalar,
-        UndecidedValue, Visual,
+        ActionKind, BookmarkOrder, Content, Disposition, Field, Filter, Inventory, Predicate,
+        Scalar, UndecidedValue, Visual,
     },
 };
-use serde_json::{Map, Value, json, to_value};
+use serde_json::{Map, Value, json};
 
 mod findings;
 mod model;
 
 use findings::{Finding, findings};
 
-pub(super) const FORMAT: &str = "pbi-reference-expected/3";
+pub(super) const FORMAT: &str = "pbi-reference-expected/4";
 pub(super) const MODEL_KINDS: &[&str] = &[
     "model",
     "table",
@@ -403,9 +403,7 @@ impl Objects<'_> {
                 Some(State::from_refusal(f.refused_by.clone())),
                 json!({
                     "filterType":f.kind, "field":f.field.as_ref().map(field),
-                    "predicate":f.predicate.as_ref().map(|p| {
-                        json!({"in":p.values.iter().map(literal).collect::<Vec<_>>()})
-                    })
+                    "predicate":f.predicate.as_ref().map(predicate)
                 }),
             );
         }
@@ -456,9 +454,8 @@ fn visual_data(v: &Visual) -> Value {
                     .iter()
                     .map(|p| {
                         let mut projection =
-                            json!({"field":field(&p.field),"queryRef":p.query_ref});
+                            json!({"field":field(&p.field),"queryRef":p.query_ref,"active":p.active});
                         for (key, val) in [
-                            ("active", json!(p.active)),
                             ("hidden", json!(p.hidden)),
                             ("displayName", json!(p.display_name)),
                         ] {
@@ -491,11 +488,11 @@ fn visual_data(v: &Visual) -> Value {
                 json!({"tileShape":null})
             }
             Content::Image(asset) => json!({"image":asset}),
-            Content::Slicer(mode) => json!({"slicer":{"mode":mode,"sync":sync(v)}}),
+            Content::Slicer(mode) => slicer_content(v, Some(mode.as_str())),
         };
         data["content"] = content;
-    } else if v.sync.is_some() {
-        data["content"] = json!({"slicer":{"mode":null,"sync":sync(v)}});
+    } else if v.visual_type.as_deref() == Some("slicer") {
+        data["content"] = slicer_content(v, None);
     }
     if let Some(title) = v
         .formatting
@@ -521,13 +518,17 @@ fn visual_data(v: &Visual) -> Value {
     data
 }
 
-fn sync(v: &Visual) -> Option<Value> {
-    v.sync.as_ref().map(|s| {
-        let mut value = to_value(s).unwrap();
-        let name = value.as_object_mut().unwrap().remove("name").unwrap();
-        value["groupName"] = name;
-        value
-    })
+fn slicer_content(v: &Visual, mode: Option<&str>) -> Value {
+    let sync = v.sync.as_ref().map(|s| {
+        json!({
+            "groupName":s.name,"fieldChanges":s.field_changes,"filterChanges":s.filter_changes
+        })
+    });
+    let selection = v
+        .selection
+        .as_ref()
+        .map(|s| json!({"predicate":s.predicate.as_ref().map(predicate),"refusedBy":s.refused_by}));
+    json!({"slicer":{"mode":mode,"sync":sync,"selection":selection}})
 }
 
 fn field(f: &Field) -> Value {
@@ -541,6 +542,50 @@ fn field(f: &Field) -> Value {
     )
 }
 
+fn predicate(p: &Predicate) -> Value {
+    match p {
+        Predicate::In { field: f, values } => json!({
+            "kind":"in","field":field(f),"values":values.iter().map(literal).collect::<Vec<_>>()
+        }),
+        Predicate::Not { expression } => json!({"kind":"not","operand":predicate(expression)}),
+        Predicate::And { left, right } => {
+            json!({"kind":"and","left":predicate(left),"right":predicate(right)})
+        }
+        Predicate::Or { left, right } => {
+            json!({"kind":"or","left":predicate(left),"right":predicate(right)})
+        }
+        Predicate::Comparison {
+            field: f,
+            operator,
+            value,
+        } => json!({
+            "kind":"comparison","field":field(f),"comparison":operator,"value":literal(value)
+        }),
+        Predicate::Between {
+            field: f,
+            lower,
+            upper,
+        } => json!({
+            "kind":"between","field":field(f),"lower":literal(lower),"upper":literal(upper)
+        }),
+        Predicate::Contains { field: f, text } => json!({
+            "kind":"contains","field":field(f),"value":{"type":"string","value":text}
+        }),
+        Predicate::StartsWith { field: f, text } => json!({
+            "kind":"startsWith","field":field(f),"value":{"type":"string","value":text}
+        }),
+        Predicate::TopN {
+            field: f,
+            order_by,
+            direction,
+            count,
+            ..
+        } => json!({
+            "kind":"topN","field":field(f),"top":count,"direction":direction,"orderBy":field(order_by)
+        }),
+    }
+}
+
 fn literal(s: &Scalar) -> Value {
     match s {
         Scalar::Null => json!({"type":"null"}),
@@ -550,5 +595,6 @@ fn literal(s: &Scalar) -> Value {
         Scalar::Decimal(text) => {
             json!({"type":"double","value":text.as_str().parse::<f64>().unwrap()})
         }
+        Scalar::DateTime(value) => json!({"type":"datetime","value":value}),
     }
 }

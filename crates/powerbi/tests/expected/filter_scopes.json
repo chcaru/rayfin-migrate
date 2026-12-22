@@ -3,7 +3,7 @@
     {
       "code": "PBI0103",
       "part": "Example.Report/definition/pages/first/visuals/card-folder/visual.json",
-      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Not/Expression/Column",
       "severity": "warning"
     },
     {
@@ -26,7 +26,7 @@
     }
   ],
   "fixture": "filter_scopes",
-  "format": "pbi-reference-expected/3",
+  "format": "pbi-reference-expected/4",
   "objects": [
     {
       "codes": [],
@@ -158,7 +158,13 @@
         "home"
       ],
       "predicate": {
-        "in": [
+        "field": {
+          "entity": "Sales",
+          "kind": "column",
+          "name": "Region"
+        },
+        "kind": "in",
+        "values": [
           {
             "type": "string",
             "value": "North's"
@@ -265,8 +271,8 @@
       "unhandled": [
         {
           "code": "PBI0103",
-          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition",
-          "units": 8
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Not/Expression/Column",
+          "units": 5
         }
       ],
       "units": 51
@@ -423,10 +429,10 @@
     },
     "external": 0,
     "jsonUnits": {
-      "consumed": 120,
+      "consumed": 123,
       "ignored": 1,
       "total": 129,
-      "unhandled": 8
+      "unhandled": 5
     },
     "parts": {
       "ignored": 0,

@@ -12,7 +12,7 @@ use std::{fmt::Write as _, fs, path::Path, process::Command};
 use rfm_ir::coverage::Counts;
 use rfm_powerbi::{
     Bound, Entry, Limits, List, Text, codes,
-    inventory::{ActionKind, Content, FieldKind, Ignore, Inventory, Scalar},
+    inventory::{ActionKind, Content, FieldKind, Ignore, Inventory, Predicate, Scalar},
     open_inventory, open_inventory_with,
 };
 use rfm_testkit::powerbi::{
@@ -656,11 +656,9 @@ fn filter_scopes_slots_typed_literals_and_unsupported_conditions_are_distinct() 
     let report = inspect(&tree);
     assert!(report.report.filters[0].predicate.is_none());
     assert!(report.report.filters[0].refused_by.is_none());
-    let values = &report.pages[0].filters[0]
-        .predicate
-        .as_ref()
-        .unwrap()
-        .values;
+    let Some(Predicate::In { values, .. }) = &report.pages[0].filters[0].predicate else {
+        panic!("wanted a saved inclusion");
+    };
     assert!(matches!(&values[0], Scalar::Text(t) if t.as_str() == "North's"));
     assert_eq!(
         values[1..],
@@ -683,9 +681,9 @@ fn filter_scopes_slots_typed_literals_and_unsupported_conditions_are_distinct() 
         .unwrap();
     assert_eq!(
         finding.location.as_ref().unwrap().path,
-        "/filterConfig/filters/filter/Where/Condition"
+        "/filterConfig/filters/filter/Where/Condition/Not/Expression/Column"
     );
-    assert_eq!(report.coverage.json.unhandled, 8);
+    assert_eq!(report.coverage.json.unhandled, 5);
     counts_add_up(report.coverage.json);
     assert_eq!(
         report.coverage.ignored_by_rule.editor_or_pane_presentation,

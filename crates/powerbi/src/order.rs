@@ -234,6 +234,8 @@ mod tests {
         tab_order: Option<f64>,
     ) -> Result<Visual, Error> {
         Ok(Visual {
+            is_group: false,
+            slicer_objects_read: false,
             status: disposition(b, document)?,
             id: None,
             name: Some(b.text(name)?),
@@ -254,6 +256,8 @@ mod tests {
             query: None,
             filters: List::default(),
             filter_blocker: None,
+            selection: None,
+            advanced_slicer: None,
             content: None,
             sync: None,
             action: None,

@@ -7,6 +7,8 @@
     reason = "projection and assertions over bounded synthetic fixtures"
 )]
 
+#[path = "support/b4.rs"]
+mod b4;
 mod reference_projection;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -206,8 +208,12 @@ fn expected_inventory(bytes: &[u8]) -> Value {
             continue;
         }
         let pointer = d["pointer"].as_str().unwrap();
-        // The reference records instance pointers. The reader uses schema paths: it
-        // identifies unknown members by their containing object and arrays by their role.
+        // Projection binding failures keep the authored role and array index.
+        if d["code"] == "PBI0401" && pointer.starts_with("/visual/query/queryState/") {
+            continue;
+        }
+        // Other findings can use schema paths, with unknown members identified by their
+        // containing object and array indices omitted.
         let pointer = if d["code"] == "PBI0101" {
             pointer.rsplit_once('/').map_or("", |(parent, _)| parent)
         } else {
@@ -352,15 +358,30 @@ fn compare_rows(
     }
 }
 
+/// Checks the unchanged fixture projections and rejects stray expected files.
+/// The saved-condition and selector fixtures are checked separately below.
 #[test]
-fn every_fixture_matches_the_independent_inventory() {
+fn unchanged_projections_match_and_no_expected_files_are_stray() {
+    compare_fixtures(false);
+}
+
+#[test]
+fn b4_fixtures_match_the_independent_inventory() {
+    compare_fixtures(true);
+}
+
+fn b4_projection_changes(id: &str) -> bool {
+    matches!(id, "filter_scopes" | "selector_sync") || b4::CASES.iter().any(|(name, _)| *name == id)
+}
+
+fn compare_fixtures(b4_projection: bool) {
     let expectations = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
     let json_files: BTreeSet<_> = std::fs::read_dir(&expectations)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
         .collect();
-    let builders = FIXTURES.iter().chain(MODEL_FIXTURES);
+    let builders = FIXTURES.iter().chain(MODEL_FIXTURES).chain(b4::CASES);
     let named: BTreeSet<_> = builders
         .clone()
         .map(|(id, _)| expectations.join(format!("{id}.json")))
@@ -368,19 +389,23 @@ fn every_fixture_matches_the_independent_inventory() {
     let mut differences = Vec::new();
     for path in named.difference(&json_files) {
         let id = path.file_stem().unwrap().to_str().unwrap();
-        differences.push(format!(
-            "{id}/expected: expected fixture inventory; actual <missing>"
-        ));
+        if b4_projection_changes(id) == b4_projection {
+            differences.push(format!(
+                "{id}/expected: expected fixture inventory; actual <missing>"
+            ));
+        }
     }
-    for path in json_files.difference(&named) {
-        let id = path.file_stem().unwrap().to_str().unwrap();
-        differences.push(format!(
-            "{id}/expected: expected <missing>; actual fixture inventory"
-        ));
+    if !b4_projection {
+        for path in json_files.difference(&named) {
+            let id = path.file_stem().unwrap().to_str().unwrap();
+            differences.push(format!(
+                "{id}/expected: expected <missing>; actual fixture inventory"
+            ));
+        }
     }
     for &(id, build) in builders {
         let path = expectations.join(format!("{id}.json"));
-        if !json_files.contains(&path) {
+        if b4_projection_changes(id) != b4_projection || !json_files.contains(&path) {
             continue;
         }
         let expected = expected_inventory(&std::fs::read(path).unwrap());
@@ -429,6 +454,50 @@ fn every_fixture_matches_the_independent_inventory() {
         differences.len(),
         differences.join("\n")
     );
+}
+
+#[test]
+#[ignore = "exports synthetic inputs and reader projections on request"]
+fn export_b4_inputs_and_reader_projections() {
+    fn copy_tree(from: &Path, to: &Path) {
+        std::fs::create_dir(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let target = to.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_tree(&entry.path(), &target);
+            } else {
+                std::fs::copy(entry.path(), target).unwrap();
+            }
+        }
+    }
+
+    let output = std::path::PathBuf::from(std::env::var_os("RFM_PBI_B4_ARTIFACTS").unwrap());
+    std::fs::create_dir(&output).unwrap();
+    let inputs = output.join("fixture-inputs");
+    std::fs::create_dir(&inputs).unwrap();
+    if let Ok(name) = std::env::var("RFM_PBI_INPUT_FIXTURE") {
+        let (_, build) = FIXTURES
+            .iter()
+            .chain(MODEL_FIXTURES)
+            .chain(b4::CASES)
+            .find(|(id, _)| *id == name)
+            .unwrap();
+        copy_tree(build().root(), &inputs.join(name));
+        return;
+    }
+    let actuals = output.join("builder-expected");
+    std::fs::create_dir(&actuals).unwrap();
+    for &(id, build) in FIXTURES.iter().chain(b4::CASES) {
+        if !b4_projection_changes(id) {
+            continue;
+        }
+        let fixture = build();
+        copy_tree(fixture.root(), &inputs.join(id));
+        let inventory = open_inventory(fixture.root(), Entry::Project).unwrap();
+        let bytes = serde_json::to_string_pretty(&project(id, &inventory)).unwrap();
+        std::fs::write(actuals.join(format!("{id}.json")), format!("{bytes}\n")).unwrap();
+    }
 }
 
 #[test]

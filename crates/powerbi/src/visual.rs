@@ -1,11 +1,10 @@
-use crate::decode::{Decoder, Parsed, number};
+use crate::decode::{Decoder, Parsed, Use, number};
 use crate::error::Reason;
 use crate::inventory::{
-    Action, ActionKind, AssetRef, Content, Formatting, Rectangle, Scalar, SyncGroup,
-    UndecidedValue, Visual,
+    Action, ActionKind, AssetRef, Content, Formatting, Rectangle, Scalar, UndecidedValue, Visual,
 };
 use crate::json::Json;
-use crate::{List, Text, budget::Index, query};
+use crate::{List, Text, budget::Index, query, slicer};
 
 pub(crate) fn decode(
     d: &mut Decoder<'_>,
@@ -29,6 +28,25 @@ pub(crate) fn decode(
         &[],
         &[],
     )?;
+    let visual = d.get(root, "visual")?;
+    let group = d.get(root, "visualGroup")?;
+    out.is_group = visual.is_none() && group.is_some();
+    // Keep the type and sync reach if a later visual field cannot be read.
+    let leaf = visual.filter(|_| group.is_none()).map(|node| {
+        let kind = d.text(node, "visualType");
+        let header = if let Ok(kind) = &kind {
+            out.visual_type = Some(kind.clone());
+            let before = (d.s.coverage.json, d.s.coverage.ignored_by_rule);
+            let header = slicer::header(d, node, kind, out);
+            if header.is_err() && kind.as_str() == "slicer" {
+                (d.s.coverage.json, d.s.coverage.ignored_by_rule) = before;
+            }
+            header
+        } else {
+            Ok(())
+        };
+        (node, kind, header)
+    });
     out.name = Some(d.text(root, "name")?);
     out.parent = d.opt_text(root, "parentGroupName")?;
     out.hidden = d.opt_bool(root, "isHidden")?;
@@ -62,9 +80,37 @@ pub(crate) fn decode(
     });
     (out.filters, out.filter_blocker) = query::filters(d, root)?;
 
-    match (d.get(root, "visual")?, d.get(root, "visualGroup")?) {
-        (Some(node), None) => leaf(d, node, out, custom),
-        (None, Some(node)) => {
+    match (leaf, group) {
+        (Some((node, kind, header)), None) => {
+            let kind = kind?;
+            if kind.as_str() != "slicer" {
+                return read_leaf(d, node, out, custom, &kind, header);
+            }
+            let shell = (d.s.coverage.json, d.s.coverage.ignored_by_rule);
+            let failure = match read_leaf(d, node, out, custom, &kind, header) {
+                Ok(()) => return Ok(()),
+                Err(f) if matches!(f.reason, Reason::Limit(_) | Reason::CoverageInvariant) => {
+                    return Err(f);
+                }
+                Err(f) => f,
+            };
+            // A refused slicer body still has a readable container, type and possibly sync header.
+            (d.s.coverage.json, d.s.coverage.ignored_by_rule) = shell;
+            for member in d.b.visits(node.members()?.iter()) {
+                let (key, value) = d.next(member, node)?;
+                if key.as_str() == "visualType"
+                    || (key.as_str() == "syncGroup" && out.sync.is_some())
+                {
+                    d.s.json(Use::Read, 1);
+                } else {
+                    d.note(value, "/visual", Use::Unhandled)
+                        .map_err(|limit| value.fail(limit.into()))?;
+                }
+            }
+            d.find(failure.reason, failure.at, failure.path)
+                .map_err(|limit| node.fail(limit.into()))
+        }
+        (None, Some(node)) if out.is_group => {
             d.classify(
                 node,
                 "/visualGroup",
@@ -109,10 +155,15 @@ fn dimension(
     Ok(value)
 }
 
-fn leaf(d: &mut Decoder<'_>, node: &Json, out: &mut Visual, custom: &Index<()>) -> Parsed<()> {
+fn read_leaf(
+    d: &mut Decoder<'_>,
+    node: &Json,
+    out: &mut Visual,
+    custom: &Index<()>,
+    kind: &Text,
+    header: Parsed<()>,
+) -> Parsed<()> {
     const PATH: &str = "/visual";
-    let kind = d.text(node, "visualType")?;
-    out.visual_type = Some(kind.clone());
     let query_based = matches!(
         kind.as_str(),
         "card"
@@ -129,7 +180,8 @@ fn leaf(d: &mut Decoder<'_>, node: &Json, out: &mut Visual, custom: &Index<()>) 
         "actionButton" | "pageNavigator" | "bookmarkNavigator"
     );
     if !query_based && !is_content && !is_action {
-        let known = d.next(custom.get(d.b, &kind), node)?.is_some()
+        header?;
+        let known = d.next(custom.get(d.b, kind), node)?.is_some()
             || matches!(
                 kind.as_str(),
                 "barChart"
@@ -191,22 +243,11 @@ fn leaf(d: &mut Decoder<'_>, node: &Json, out: &mut Visual, custom: &Index<()>) 
         })?;
         out.query = query.filter(|_| reason.is_none());
     }
-    if let Some(sync) = d.get(node, "syncGroup")? {
-        if kind.as_str() != "slicer" {
-            return Err(sync.fail(Reason::Unsupported).at_path("/visual/syncGroup"));
-        }
-        d.classify(
-            sync,
-            "/visual/syncGroup",
-            &["groupName", "fieldChanges", "filterChanges"],
-            &[],
-            &[],
-        )?;
-        out.sync = Some(SyncGroup {
-            name: d.text(sync, "groupName")?,
-            field_changes: d.opt_bool(sync, "fieldChanges")?,
-            filter_changes: d.opt_bool(sync, "filterChanges")?,
-        });
+    header?;
+    if kind.as_str() != "slicer"
+        && let Some(sync) = d.get(node, "syncGroup")?
+    {
+        return Err(sync.fail(Reason::Unsupported).at_path("/visual/syncGroup"));
     }
     out.drill_filter_other_visuals = d.opt_bool(node, "drillFilterOtherVisuals")?;
     out.action = match kind.as_str() {
@@ -223,8 +264,9 @@ fn leaf(d: &mut Decoder<'_>, node: &Json, out: &mut Visual, custom: &Index<()>) 
         _ => None,
     };
     if let Some(objects) = d.get(node, "objects")? {
-        objects_for_visual(d, objects, &kind, out)?;
+        objects_for_visual(d, objects, kind, out)?;
     }
+    out.slicer_objects_read = kind.as_str() == "slicer";
     if let Some(objects) = d.get(node, "visualContainerObjects")? {
         container_objects(d, objects, out)?;
     }
@@ -320,12 +362,18 @@ fn objects_for_visual(
             return Ok(());
         }
     };
+    let is_slicer = kind == "slicer";
+    if is_slicer {
+        objects.members().map_err(|failure| failure.at_path(PATH))?;
+    }
+    let ordinary = [object, "title", "subTitle", "background", "general"];
+    let unsupported = ["selection", "shape", "image", "data", "general"];
     if !format_members(
         d,
         objects,
         PATH,
-        &[object, "title", "subTitle", "background"],
-        &["selection", "general", "shape", "image", "data"],
+        &ordinary[..if is_slicer { 5 } else { 4 }],
+        &unsupported[..if is_slicer { 4 } else { 5 }],
         FormatScope::NonBlocking,
     )? {
         return Ok(());
@@ -338,6 +386,9 @@ fn objects_for_visual(
         false,
         FormatScope::NonBlocking,
     )?;
+    if is_slicer && let Some(general) = d.get(objects, "general")? {
+        out.selection = slicer::selection(d, general)?;
+    }
     if let Some(value) = d.get(objects, object)? {
         out.content = d.recover_child(value, PATH, |d| {
             let props = single_properties(d, value, PATH)?;

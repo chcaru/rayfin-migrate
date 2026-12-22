@@ -32,7 +32,7 @@
     }
   ],
   "fixture": "refused_resources",
-  "format": "pbi-reference-expected/3",
+  "format": "pbi-reference-expected/4",
   "objects": [
     {
       "codes": [],

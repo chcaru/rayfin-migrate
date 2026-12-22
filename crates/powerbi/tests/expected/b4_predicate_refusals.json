@@ -1,0 +1,3079 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/Include/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/Passthrough/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/Range/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/RelativeDate/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/RelativeTime/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/Tuple/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/VisualTopN/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/any-value/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/AnyValue",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/arithmetic/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/Arithmetic",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/bad-exclude/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/bad-top-type/visual.json",
+      "pointer": "/filterConfig/filters/0/type",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0201",
+      "part": "Example.Report/definition/pages/isolated/visuals/comparison-kind/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/ComparisonKind",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/date-add/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DateAdd",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/date-span/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DateSpan",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/default-value/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DefaultValue",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/exists/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Exists",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/field-right/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Column",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/filtered/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/FilteredEval",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/literal-left/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/Literal",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0201",
+      "part": "Example.Report/definition/pages/isolated/visuals/missing-operand/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/nested-table/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Not/Expression/In/Table",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/now/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Now",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/scoped/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/ScopedEval",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/standalone-subquery/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Subquery",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/target/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Target",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0201",
+      "part": "Example.Report/definition/pages/isolated/visuals/tuple-length/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/In/Values/0",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/two-clauses/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/1",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Example.Report/definition/pages/isolated/visuals/two-expressions/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/In/Expressions",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Example.Report/definition/pages/isolated/visuals/unknown-condition/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/FuturePredicate",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Example.Report/definition/pages/isolated/visuals/unknown-member/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/FutureMember",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0201",
+      "part": "Example.Report/definition/pages/isolated/visuals/unparseable-time/visual.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Literal/Value",
+      "severity": "error"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Example.Report/definition/pages/refused-page/page.json",
+      "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/FuturePageCondition",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "b4_predicate_refusals",
+  "format": "pbi-reference-expected/4",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Example.Report",
+      "order": 0,
+      "pages": {
+        "active": null,
+        "explicitOrder": [],
+        "landing": null,
+        "opening": "isolated"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Example.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Example.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": null,
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Kites"
+      },
+      "defaultMode": null,
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Example.SemanticModel",
+      "name": "Kites",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins"
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "GaugeCount"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "dateTime",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "MarkedAt"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "column",
+        "TagCode"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteBins",
+        "hierarchy",
+        "TagLayers"
+      ],
+      "kind": "hierarchy",
+      "levels": [
+        {
+          "column": "TagCode",
+          "name": "TagBand"
+        }
+      ],
+      "location": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteBins"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores"
+      ],
+      "kind": "table",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 1,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores",
+        "column",
+        "GaugeCount"
+      ],
+      "kind": "column",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteScores"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataType": null,
+      "expression": "1",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "KiteScores",
+        "measure",
+        "WeightRank"
+      ],
+      "kind": "modelMeasure",
+      "location": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "KiteScores"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "Isolated",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/isolated/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Include"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/Include/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Include",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Include",
+        "filter",
+        "Include"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/Include/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "Include"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Passthrough"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/Passthrough/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Passthrough",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Passthrough",
+        "filter",
+        "Passthrough"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/Passthrough/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "Passthrough"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Range"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/Range/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Range",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Range",
+        "filter",
+        "Range"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/Range/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "Range"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeDate"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/RelativeDate/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "RelativeDate",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeDate",
+        "filter",
+        "RelativeDate"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/RelativeDate/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeDate"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeTime"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/RelativeTime/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "RelativeTime",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeTime",
+        "filter",
+        "RelativeTime"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/RelativeTime/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "RelativeTime"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Tuple"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/Tuple/visual.json",
+      "order": 5,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Tuple",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "Tuple",
+        "filter",
+        "Tuple"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/Tuple/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "Tuple"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "VisualTopN"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/VisualTopN/visual.json",
+      "order": 6,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "VisualTopN",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "VisualTopN",
+        "filter",
+        "VisualTopN"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/VisualTopN/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "VisualTopN"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "any-value"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/any-value/visual.json",
+      "order": 7,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "any-value",
+        "filter",
+        "any-value"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/any-value/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "any-value"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "arithmetic"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/arithmetic/visual.json",
+      "order": 8,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "arithmetic",
+        "filter",
+        "arithmetic"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/arithmetic/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "arithmetic"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-exclude"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/bad-exclude/visual.json",
+      "order": 9,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Exclude",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-exclude",
+        "filter",
+        "bad-exclude"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/bad-exclude/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-exclude"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-top-type"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/bad-top-type/visual.json",
+      "order": 10,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "TopN",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-top-type",
+        "filter",
+        "bad-top-type"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/bad-top-type/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "bad-top-type"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "comparison-kind"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/comparison-kind/visual.json",
+      "order": 11,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0201",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "comparison-kind",
+        "filter",
+        "comparison-kind"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/comparison-kind/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "comparison-kind"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0201"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "control"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/control/visual.json",
+      "order": 12,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "date-add"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/date-add/visual.json",
+      "order": 13,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "date-add",
+        "filter",
+        "date-add"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/date-add/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "date-add"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "date-span"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/date-span/visual.json",
+      "order": 14,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "date-span",
+        "filter",
+        "date-span"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/date-span/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "date-span"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "default-value"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/default-value/visual.json",
+      "order": 15,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "default-value",
+        "filter",
+        "default-value"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/default-value/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "default-value"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "exists"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/exists/visual.json",
+      "order": 16,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "exists",
+        "filter",
+        "exists"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/exists/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "exists"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "field-right"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/field-right/visual.json",
+      "order": 17,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "field-right",
+        "filter",
+        "field-right"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/field-right/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "field-right"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "filtered"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/filtered/visual.json",
+      "order": 18,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "filtered",
+        "filter",
+        "filtered"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/filtered/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "filtered"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "literal-left"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/literal-left/visual.json",
+      "order": 19,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "literal-left",
+        "filter",
+        "literal-left"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/literal-left/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "literal-left"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "missing-operand"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/missing-operand/visual.json",
+      "order": 20,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0201",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "missing-operand",
+        "filter",
+        "missing-operand"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/missing-operand/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "missing-operand"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0201"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "nested-table"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/nested-table/visual.json",
+      "order": 21,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "nested-table",
+        "filter",
+        "nested-table"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/nested-table/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "nested-table"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "now"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/now/visual.json",
+      "order": 22,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "now",
+        "filter",
+        "now"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/now/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "now"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "scoped"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/scoped/visual.json",
+      "order": 23,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "scoped",
+        "filter",
+        "scoped"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/scoped/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "scoped"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "standalone-subquery"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/standalone-subquery/visual.json",
+      "order": 24,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "standalone-subquery",
+        "filter",
+        "standalone-subquery"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/standalone-subquery/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "standalone-subquery"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "target"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/target/visual.json",
+      "order": 25,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "target",
+        "filter",
+        "target"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/target/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "target"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "tuple-length"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/tuple-length/visual.json",
+      "order": 26,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0201",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "tuple-length",
+        "filter",
+        "tuple-length"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/tuple-length/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "tuple-length"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0201"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "two-clauses"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/two-clauses/visual.json",
+      "order": 27,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "two-clauses",
+        "filter",
+        "two-clauses"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/two-clauses/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "two-clauses"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "two-expressions"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/two-expressions/visual.json",
+      "order": 28,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0103"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "two-expressions",
+        "filter",
+        "two-expressions"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/two-expressions/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "two-expressions"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0103"
+    },
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-condition"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/unknown-condition/visual.json",
+      "order": 29,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0101",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-condition",
+        "filter",
+        "unknown-condition"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/unknown-condition/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-condition"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0101"
+    },
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-member"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/unknown-member/visual.json",
+      "order": 30,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0101",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-member",
+        "filter",
+        "unknown-member"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/unknown-member/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "unknown-member"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0101"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unparseable-time"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/isolated/visuals/unparseable-time/visual.json",
+      "order": 31,
+      "parent": [
+        "page",
+        "isolated"
+      ],
+      "read": false,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": "PBI0201",
+      "visualType": "card"
+    },
+    {
+      "codes": [
+        "PBI0201"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "isolated",
+        "visual",
+        "unparseable-time",
+        "filter",
+        "unparseable-time"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/isolated/visuals/unparseable-time/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "isolated",
+        "visual",
+        "unparseable-time"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0201"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "displayName": "Refused page",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "refused-page"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Example.Report/definition/pages/refused-page/page.json",
+      "order": 1,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": false,
+      "refusedBy": "PBI0101"
+    },
+    {
+      "codes": [
+        "PBI0101"
+      ],
+      "field": null,
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "refused-page",
+        "filter",
+        "unknown-page-condition"
+      ],
+      "kind": "filter",
+      "location": "Example.Report/definition/pages/refused-page/page.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "refused-page"
+      ],
+      "predicate": null,
+      "read": false,
+      "refusedBy": "PBI0101"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "refused-page",
+        "visual",
+        "blocked-one"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/refused-page/visuals/blocked-one/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "refused-page"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0101"
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "KiteBins",
+              "kind": "column",
+              "name": "GaugeCount"
+            },
+            "queryRef": "gauge"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "refused-page",
+        "visual",
+        "blocked-two"
+      ],
+      "kind": "visual",
+      "location": "Example.Report/definition/pages/refused-page/visuals/blocked-two/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "refused-page"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0101"
+      },
+      "read": true,
+      "rect": {
+        "height": 180,
+        "width": 220,
+        "x": 1.5,
+        "y": 4.25,
+        "z": 20
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/Include/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/Passthrough/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/Range/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/RelativeDate/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/RelativeTime/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/Tuple/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/VisualTopN/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/any-value/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/AnyValue",
+          "units": 1
+        }
+      ],
+      "units": 47
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/arithmetic/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/Arithmetic",
+          "units": 14
+        }
+      ],
+      "units": 57
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/bad-exclude/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/bad-top-type/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/type",
+          "units": 1
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/comparison-kind/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0201",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/ComparisonKind",
+          "units": 1
+        }
+      ],
+      "units": 48
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/control/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/date-add/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DateAdd",
+          "units": 5
+        }
+      ],
+      "units": 51
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/date-span/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DateSpan",
+          "units": 4
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/default-value/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/DefaultValue",
+          "units": 1
+        }
+      ],
+      "units": 47
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/exists/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Exists",
+          "units": 7
+        }
+      ],
+      "units": 44
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/field-right/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Column",
+          "units": 5
+        }
+      ],
+      "units": 51
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/filtered/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/FilteredEval",
+          "units": 11
+        }
+      ],
+      "units": 54
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/literal-left/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/Literal",
+          "units": 2
+        }
+      ],
+      "units": 48
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/missing-operand/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0201",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison",
+          "units": 8
+        }
+      ],
+      "units": 45
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/nested-table/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Not/Expression/In/Table",
+          "units": 3
+        }
+      ],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/now/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Now",
+          "units": 1
+        }
+      ],
+      "units": 47
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/scoped/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Left/ScopedEval",
+          "units": 17
+        }
+      ],
+      "units": 60
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/standalone-subquery/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Subquery",
+          "units": 14
+        }
+      ],
+      "units": 51
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/target/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Target",
+          "units": 7
+        }
+      ],
+      "units": 57
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/tuple-length/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0201",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/In/Values/0",
+          "units": 7
+        }
+      ],
+      "units": 53
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/two-clauses/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/1",
+          "units": 15
+        }
+      ],
+      "units": 65
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/two-expressions/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/In/Expressions",
+          "units": 13
+        }
+      ],
+      "units": 59
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/unknown-condition/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/FuturePredicate",
+          "units": 7
+        }
+      ],
+      "units": 44
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/unknown-member/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/FutureMember",
+          "units": 1
+        }
+      ],
+      "units": 49
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/isolated/visuals/unparseable-time/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0201",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/Comparison/Right/Literal/Value",
+          "units": 1
+        }
+      ],
+      "units": 48
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/refused-page/page.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/filterConfig/filters/0/filter/Where/0/Condition/FuturePageCondition",
+          "units": 1
+        }
+      ],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/refused-page/visuals/blocked-one/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/pages/refused-page/visuals/blocked-two/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 3
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/KiteBins.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 10
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.SemanticModel/definition/tables/KiteScores.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Example.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 4,
+        "total": 4
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 32,
+        "read": 0,
+        "total": 32
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 1,
+        "read": 1,
+        "total": 2
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "visual": {
+        "notRead": 31,
+        "read": 3,
+        "total": 34
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0101": 3,
+        "PBI0103": 25,
+        "PBI0201": 4
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 1531,
+      "ignored": 0,
+      "total": 1686,
+      "unhandled": 155
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 45,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 20,
+      "generic": 1,
+      "ignored": 0,
+      "total": 20,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}
