@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: empty pages type-check
+
+Fixed: The assembler no longer imports `Zone` on a page with no zones. TypeScript rejects the
+unused import. It was found in unfinished work on Power BI reports. Two of 300 public Tableau
+workbooks have a page with no zones; both apps now type-check. Across those 300 inputs, only
+the two empty page modules changed, each losing the unused import. All 2,039 pages with zones
+and every other file stayed byte-identical. The app-input format stays at version 16.
+
 ## 2026-12-21: more interaction states behind an experiment
 
 **No result changes unless you pass the new flag.** `migrate data` and `migrate plan` accept

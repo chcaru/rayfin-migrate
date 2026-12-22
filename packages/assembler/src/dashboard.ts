@@ -15,7 +15,7 @@ const KIT = '@rayfin-migrate/kit';
 
 /** Emits one page module: a dashboard, or a worksheet's own tab. */
 export function dashboardModule(input: AppInput, dashboard: DashboardModule, measureNames: ReadonlyMap<string, MeasureNamesBinding> = new Map()): string {
-  const imports = new Imports().type('react', 'ReactElement').value(KIT, 'Dashboard', 'Zone');
+  const imports = new Imports().type('react', 'ReactElement').value(KIT, 'Dashboard');
   // The faces of the fonts its text names, which the library's styles name too.
   imports.effect(relative(dashboard.file, 'theme/fonts.css'));
   const toggles = dashboard.toggles ?? [];
@@ -76,6 +76,7 @@ function shownGroups(zones: readonly ZoneModule[]): { shownBy: string | undefine
 }
 
 function zoneJsx(input: AppInput, dashboard: DashboardModule, zone: ZoneModule, imports: Imports, measureNames: ReadonlyMap<string, MeasureNamesBinding>): string {
+  imports.value(KIT, 'Zone');
   const { frame } = zone;
   const props = [attr('id', zone.domId), attr('rect', `[${[zone.rect.x, zone.rect.y, zone.rect.width, zone.rect.height].map(num).join(', ')}]`, true)];
   const margin = edges(frame.margin);

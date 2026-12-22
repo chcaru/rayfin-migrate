@@ -36,6 +36,30 @@ it('draws a named placeholder for an unknown zone kind', () => {
   expect(emitted(future)).toContain('<Unsupported id="overview-1" label="Unsupported zone kind: futureZone" />');
 });
 
+it('writes an empty page without importing Zone', () => {
+  const dashboard: DashboardModule = {
+    id: 'db:Empty',
+    name: 'Empty',
+    component: 'Empty',
+    file: 'dashboards/Empty',
+    domId: 'empty',
+    page: { kind: 'dashboard', size: { width: 200, height: 100 } },
+    zones: [],
+  };
+  const input: AppInput = {
+    version: 16,
+    workbook: 'empty',
+    app: { title: 'Empty', package: 'empty', connector: 'empty', envPrefix: 'EMPTY' },
+    dashboards: [dashboard],
+    sheets: [],
+    queries: [],
+    diagnostics: [],
+  };
+  const source = dashboardModule(input, dashboard);
+  expect(source).toContain('<Dashboard id="empty" width={200} height={100}>');
+  expect(source).not.toMatch(/\bZone\b/u);
+});
+
 const unwired = (mode: 'slider' | 'dropdown' | 'list', shown: FilterShown, multiple = false): FilterControl => ({
   kind: 'filterControl',
   title: 'Year of Order Date',
