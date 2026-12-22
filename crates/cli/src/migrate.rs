@@ -112,6 +112,9 @@ struct DataArgs {
     /// `conditionFilter:text`). Not proven against Tableau.
     #[arg(long)]
     experimental_conditions: bool,
+    /// Keep the nearest 16 query texts above the worksheet module's bound.
+    #[arg(long, hide = true, default_value_t = rfm_plan::Experiments::default().partial_bound)]
+    experimental_partial_bound: bool,
     /// Block every worksheet sorted by a measure it does not show that the result would not
     /// return (lostField:sortMeasure), instead of returning it where Tableau lists it and
     /// leaving it out where Tableau does not (rule S1, on by default).
@@ -208,6 +211,9 @@ struct PlanArgs {
     /// `conditionFilter:text`). Not proven against Tableau.
     #[arg(long)]
     experimental_conditions: bool,
+    /// Keep the nearest 16 query texts above the worksheet module's bound.
+    #[arg(long, hide = true, default_value_t = rfm_plan::Experiments::default().partial_bound)]
+    experimental_partial_bound: bool,
     /// Block every worksheet sorted by a measure it does not show that the result would not
     /// return (lostField:sortMeasure), instead of returning it where Tableau lists it and
     /// leaving it out where Tableau does not (rule S1, on by default).
@@ -345,6 +351,7 @@ fn run_data(args: &DataArgs) -> anyhow::Result<()> {
     options.experiments.relationships = !args.no_relationships;
     options.experiments.maps = args.experimental_maps;
     options.experiments.conditions = args.experimental_conditions;
+    options.experiments.partial_bound = args.experimental_partial_bound;
     options.experiments.sort_measures = !args.no_sort_measures;
     options.templates = args.templates;
     options.force = args.force;
@@ -447,6 +454,7 @@ fn run_plan(args: &PlanArgs) -> anyhow::Result<()> {
             maps: args.experimental_maps,
             sort_measures: !args.no_sort_measures,
             conditions: args.experimental_conditions,
+            partial_bound: args.experimental_partial_bound,
         };
         let options = PlanOptions {
             clock: args.as_of,

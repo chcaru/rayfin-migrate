@@ -224,4 +224,25 @@ describe('requestScheduler', () => {
     ]);
     expect(sent).toEqual(['other', 'a']);
   });
+
+  it('sends a served member outside the selected fused variant with its own text', async () => {
+    const { a, b, c, group } = dashboard();
+    const request = defineRequest({ name: 'request-1', issuers: [{ ...group, members: [a, b, c] }] });
+    const { executor, sent } = engine();
+    const calls: RequestCall[] = [];
+    const scheduler = requestScheduler(guardExecutor(executor), [request], statementTransport(executor), {
+      batchMs: 0,
+      onCall: (call) => calls.push(call),
+    });
+    const want = (q: AnyQuery) => {
+      const rendering = q.render?.();
+      if (rendering?.kind !== 'query') throw new Error('expected a served member');
+      return scheduler.want(q, rendering.text);
+    };
+    expect(scheduler.holds(c.name)).toBe(true);
+    const [, , answer] = await Promise.all([want(a), want(b), want(c)]);
+    expect(answer).toEqual(one('[C]', 'fused'));
+    expect(calls.map((call) => call.statements)).toEqual([['fused-1'], ['c']]);
+    expect(sent).toContain('c');
+  });
 });

@@ -31,12 +31,12 @@
 //! saved states is unfused, for the planner as for the module, whose states are each action's
 //! selection alone.
 
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use rfm_ir::plan::{
     BinaryOperator, CompareOutcome, DataPlan, FilterPredicate, FilterSource, FusedModule,
     FusedQuery, FusedStatus, FusedVariant, InputTest, InputValue, Literal, ModuleInput,
-    ParameterDomain, PlanInput, QueryModule, QueryTemplate, VariantCase,
+    ParameterDomain, PlanInput, QueryModule, QueryTemplate, QueryVariant, VariantCase,
 };
 use rfm_ir::semantic::SemanticModel;
 
@@ -69,8 +69,9 @@ pub(super) fn add(
         .fused
         .iter()
         .map(|fused| {
-            build(&entered, names, rules, plan, &designs, fused)
-                .map(|(module, _)| unfused_at_nulls(plan, fused, module))
+            let view = member_view(plan, fused, rules.1);
+            build(&entered, names, rules, &view, &designs, fused)
+                .map(|(module, _)| unfused_at_nulls(&view, fused, module))
         })
         .collect();
     for (fused, module) in plan.fused.iter_mut().zip(modules) {
@@ -110,7 +111,7 @@ pub struct FusedUnder<'a> {
     model: &'a SemanticModel,
     names: &'a NameMap,
     rules: (&'a PlanOptions, &'a Experiments),
-    plan: &'a DataPlan,
+    plan: Cow<'a, DataPlan>,
     fused: &'a FusedQuery,
     designs: std::borrow::Cow<'a, Designs>,
     /// The names decided for derived columns, shared with the designs' planning pass.
@@ -164,8 +165,9 @@ impl<'a> FusedUnder<'a> {
         fused: &'a FusedQuery,
     ) -> Self {
         crate::work::count(|w| w.fused_planners += 1);
+        let plan = member_view(plan, fused, rules.1);
         let bounds = naming
-            .enter(|| build(entered, names, rules, plan, &designs, fused))
+            .enter(|| build(entered, names, rules, &plan, &designs, fused))
             .map(|(_, bounds)| bounds)
             .unwrap_or_default();
         Self {
@@ -197,8 +199,8 @@ impl<'a> FusedUnder<'a> {
         state: &State,
     ) -> Result<Option<FusedQuery>, String> {
         let mut full = saved_state(
-            self.plan,
-            &member_inputs(self.plan, self.fused).unwrap_or_default(),
+            &self.plan,
+            &member_inputs(&self.plan, self.fused).unwrap_or_default(),
         );
         for (id, value) in state {
             full.insert(id.clone(), value.clone());
@@ -213,7 +215,7 @@ impl<'a> FusedUnder<'a> {
                 entered,
                 self.names,
                 self.rules,
-                self.plan,
+                &self.plan,
                 &self.designs,
                 self.fused,
                 &full,
@@ -239,6 +241,52 @@ impl<'a> FusedUnder<'a> {
         }
         Ok(query)
     }
+}
+
+/// Fusion uses the flag-off module of a member expanded by the experiment. Keep the actual
+/// worksheet module for requests, so the member can still query on its own.
+fn member_view<'p>(
+    plan: &'p DataPlan,
+    fused: &FusedQuery,
+    experiments: &Experiments,
+) -> Cow<'p, DataPlan> {
+    let mut view = Cow::Borrowed(plan);
+    if !experiments.partial_bound {
+        return view;
+    }
+    let bound = crate::blockers::PARAMETER
+        .member("variants")
+        .name()
+        .to_owned();
+    for (sheet, module) in members(plan, fused) {
+        let mut served = module
+            .variants
+            .iter()
+            .enumerate()
+            .filter_map(|(i, v)| matches!(v, QueryVariant::Served { .. }).then_some(i))
+            .skip(1)
+            .peekable();
+        if served.peek().is_none() || !module.variants.iter().any(|v| {
+            matches!(v, QueryVariant::Unserved { constructs, .. } if constructs.contains(&bound))
+        }) {
+            continue;
+        }
+        if let Some(member) = view
+            .to_mut()
+            .worksheets
+            .iter_mut()
+            .find(|w| w.worksheet == sheet.worksheet)
+            .and_then(|w| w.module.as_mut())
+        {
+            for i in served {
+                member.variants[i] = QueryVariant::Unserved {
+                    when: member.variants[i].when().to_vec(),
+                    constructs: vec![bound.clone()],
+                };
+            }
+        }
+    }
+    view
 }
 
 /// What a fused module leaves unfused by its bounds alone, in states its members' plans share

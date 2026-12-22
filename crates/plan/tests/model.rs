@@ -42,6 +42,7 @@ const WITHOUT_RELATIONSHIPS: Experiments = Experiments {
     maps: false,
     sort_measures: true,
     conditions: false,
+    partial_bound: false,
 };
 
 fn plan_xml(xml: &str, options: &PlanOptions) -> DataPlan {

@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: more interaction states behind an experiment
+
+**No result changes unless you pass the new flag.** `migrate data` and `migrate plan` accept
+`--experimental-partial-bound`, off by default. Where a worksheet needs more than 16 query
+texts, it keeps the saved one and the 15 with the fewest changed selecting inputs instead of
+the saved one alone; other states are still refused with `parameter:variants`. On 300 public
+workbooks, 0 of 6,190 worksheets change with the flag off; with it on, 63 go from 63 to 1,008
+served texts. None of the new texts has been compared with Tableau.
+
 ## 2026-12-21: pages without a layout plan
 
 **Assembly inputs can carry a page without a layout plan.** A page supplies its kind and pixel

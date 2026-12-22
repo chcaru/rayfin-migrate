@@ -142,6 +142,10 @@ condition holds is the one that applies, and the saved state's variant is first.
 - Above 16 served variants, or where the states cannot be enumerated, the module serves the
   saved state's variant and every other condition is unserved (`parameter:variants`). That is
   the module's own limit: no blocker is raised, and the planner could plan those states.
+  `--experimental-partial-bound` (off by default) instead keeps the first 16 texts when there
+  are more: the saved one, then by fewest changed selecting inputs in a text's nearest state,
+  breaking ties by input order and value order within each input.
+  Fused groups use the flag-off modules; a member sends its own query in a newly served state.
 - Over the samples: 98 modules are complete and 3 partial. Two partial modules have states the
   planner cannot plan (8 conditions). One is above the bound (a matrix whose two parameters
   give 29 further conditions). The largest served module has 12 variants, one per value of a

@@ -1542,6 +1542,217 @@ fn module_above_the_bound_serves_the_saved_state_only() {
     );
 }
 
+const BOUNDED_SHEET: &str = "Too Many Variants";
+
+fn bounded_plan(model: &SemanticModel, names: &NameMap, partial_bound: bool) -> DataPlan {
+    rfm_plan::plan_with(
+        model,
+        names,
+        &PlanOptions::default(),
+        &Experiments {
+            partial_bound,
+            ..Experiments::default()
+        },
+    )
+    .plan
+}
+
+fn bounded_states(plan: &DataPlan, m: &QueryModule) -> impl Iterator<Item = State> {
+    let saved = template::state_of(&fixture().0, &plan.inputs, m).unwrap();
+    // The full 3 x 3 x 2 product in priority order, including both states past the cut.
+    [
+        ("Channel", "quarter", true),
+        ("Area", "quarter", true),
+        ("Client", "quarter", true),
+        ("Channel", "year", true),
+        ("Channel", "month", true),
+        ("Channel", "quarter", false),
+        ("Area", "year", true),
+        ("Area", "month", true),
+        ("Area", "quarter", false),
+        ("Client", "year", true),
+        ("Client", "month", true),
+        ("Client", "quarter", false),
+        ("Channel", "year", false),
+        ("Channel", "month", false),
+        ("Area", "year", false),
+        ("Area", "month", false),
+        ("Client", "year", false),
+        ("Client", "month", false),
+    ]
+    .into_iter()
+    .map(move |(field, grain, value)| {
+        let mut state = saved.clone();
+        state.extend([
+            (
+                "fld:Parameters/Parameter 2".to_owned(),
+                string(field).into(),
+            ),
+            (
+                "fld:Parameters/Parameter 4".to_owned(),
+                string(grain).into(),
+            ),
+            (
+                "fld:Parameters/Parameter 6".to_owned(),
+                Literal::Boolean { value }.into(),
+            ),
+        ]);
+        state
+    })
+}
+
+#[test]
+fn module_partial_bound_keeps_the_nearest_sixteen_texts() {
+    let (model, names) = fixture();
+    let plan = bounded_plan(model, names, true);
+    let w = sheet_in(&plan, BOUNDED_SHEET);
+    let m = w.module.as_ref().unwrap();
+    let off = bounded_plan(model, names, false);
+    let saved = &sheet_in(&off, BOUNDED_SHEET)
+        .module
+        .as_ref()
+        .unwrap()
+        .variants[0];
+    assert_eq!(m.status, ModuleStatus::Partial);
+    assert_eq!(
+        m.variants
+            .iter()
+            .filter(|v| matches!(v, QueryVariant::Served { .. }))
+            .count(),
+        16
+    );
+    assert_eq!(&m.variants[0], saved);
+
+    let mut texts = std::collections::BTreeSet::new();
+    for (i, state) in bounded_states(&plan, m).enumerate() {
+        let model = template::with_state(model, &state).unwrap();
+        let own = rfm_plan::plan_under(
+            &model,
+            names,
+            &PlanOptions::default(),
+            &Experiments::default(),
+            &plan,
+            &w.worksheet,
+        )
+        .unwrap()
+        .query
+        .unwrap();
+        let text = rfm_plan::dax::query(&own).unwrap();
+        assert!(texts.insert(text.clone()), "{state:?} shares a query text");
+        let rendering = template::render(&plan.inputs, m, &state).unwrap();
+        if i < 16 {
+            let QueryVariant::Served { template, .. } = &m.variants[i] else {
+                panic!("variant {i} is not served");
+            };
+            assert_eq!(
+                rfm_plan::dax::render(template, &state).unwrap(),
+                text,
+                "{state:?}"
+            );
+            assert_eq!(rendering, Rendering::Query(text), "{state:?}");
+        } else {
+            assert_eq!(
+                rendering,
+                Rendering::Unserved(vec!["parameter:variants".to_owned()]),
+                "{state:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn module_partial_bound_first_guard_matches_its_own_state() {
+    let (model, names) = fixture();
+    let plan = bounded_plan(model, names, true);
+    let m = sheet_in(&plan, BOUNDED_SHEET).module.as_ref().unwrap();
+    for (i, state) in bounded_states(&plan, m).enumerate() {
+        let first = template::select(m, &state)
+            .and_then(|selected| m.variants.iter().position(|v| std::ptr::eq(v, selected)));
+        assert_eq!(first, Some(i.min(16)), "{state:?}");
+    }
+}
+
+#[test]
+fn module_partial_bound_can_keep_a_selecting_filter_state() {
+    let filter = "[federated.shop].[none:Area:nk]";
+    // This FIXED reads a staged column without context and a query value with context.
+    let xml = FIXTURE
+        .replace(
+            "IF [Parameters].[Parameter 6] THEN SUM([Amount]) ELSE SUM([Units]) END",
+            "MIN({FIXED [Area] : MAX([Amount])}) + IF [Parameters].[Parameter 6] THEN SUM([Amount]) ELSE SUM([Units]) END",
+        )
+        .replace(
+            "<column-instance column='[Calc_Folded]'",
+            "<column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />\
+             <column-instance column='[Calc_Folded]'",
+        )
+        .replace(
+            "<worksheet name='Too Many Variants'>\n      <table>\n        <view>",
+            &format!(
+                "<worksheet name='Too Many Variants'>\n      <table>\n        <view>\
+                 <filter class='categorical' column='{filter}' context='true' filter-group='90'>\
+                 <groupfilter function='member' level='[none:Area:nk]' member='&quot;North&quot;' />\
+                 </filter><slices><column>{filter}</column></slices>"
+            ),
+        )
+        .replace(
+            "<zone h='3703' id='38' name='Too Many Variants' w='100000' x='0' y='133308' />",
+            &format!(
+                "<zone h='3703' id='38' name='Too Many Variants' w='100000' x='0' y='133308' />\
+                 <zone h='3703' id='90' mode='checkdropdown' name='Too Many Variants' param='{filter}' type-v2='filter' w='100000' x='0' y='133308' />"
+            ),
+        );
+    let raw = read(
+        Cursor::new(xml.as_bytes()),
+        "Filter.twb",
+        &Limits::default(),
+    )
+    .unwrap();
+    let workbook = extract(&raw).unwrap().workbook;
+    let model = rfm_resolve::resolve(&workbook).model;
+    let names = NameMap::synthetic(&workbook);
+    let plan = bounded_plan(&model, &names, true);
+    let w = sheet_in(&plan, BOUNDED_SHEET);
+    let m = w
+        .module
+        .as_ref()
+        .unwrap_or_else(|| panic!("{:?}", w.blockers));
+    let QueryVariant::Served { when, .. } = &m.variants[1] else {
+        panic!("no second served variant");
+    };
+    let id = when
+        .iter()
+        .flat_map(|case| &case.tests)
+        .find_map(|test| match test {
+            InputTest::KeepsAll {
+                input,
+                outcome: true,
+            } => Some(input.clone()),
+            _ => None,
+        })
+        .expect("the filter (which keeps fewer rows when saved) comes before the parameters");
+    let mut state = template::state_of(&model, &plan.inputs, m).unwrap();
+    state.insert(id, FilterPredicate::All.into());
+    let (model, options) = template::in_state(&model, &PlanOptions::default(), &state).unwrap();
+    let own = rfm_plan::plan_under(
+        &model,
+        &names,
+        &options,
+        &Experiments::default(),
+        &plan,
+        &w.worksheet,
+    )
+    .unwrap()
+    .query
+    .unwrap();
+    assert_eq!(
+        template::render(&plan.inputs, m, &state).unwrap(),
+        Rendering::Query(rfm_plan::dax::query(&own).unwrap())
+    );
+    assert_eq!(m.status, ModuleStatus::Partial);
+    assert!(matches!(m.variants[16], QueryVariant::Unserved { .. }));
+}
+
 #[test]
 fn module_states_that_cannot_be_enumerated_serve_the_saved_value_only() {
     // A member computed from an open parameter.
@@ -1927,6 +2138,174 @@ fn a_fused_group_past_its_bounds_is_unfused_by_the_planner_as_by_its_module() {
             );
         }
     }
+}
+
+fn check_partial_bound_fusion(action: bool) {
+    let tail = " + (IF [Parameters].[Parameter 3] &gt; 2 THEN SUM([Amount]) ELSE SUM([Units]) END)\
+        + (IF [Parameters].[Parameter 6] THEN SUM([Amount]) ELSE SUM([Units]) END)\
+        + (IF [Parameters].[Parameter 7] = &quot;plain&quot; THEN SUM([Amount]) ELSE SUM([Units]) END)";
+    let a = format!(
+        "(IF [Parameters].[Parameter 2] = &quot;Area&quot; THEN SUM([Amount])\
+         ELSEIF [Parameters].[Parameter 2] = &quot;Channel&quot; THEN SUM([Units])\
+         ELSE MAX([Amount]) END){tail}"
+    );
+    let peer = |value| {
+        format!(
+            "(IF [Parameters].[Parameter 2] = &quot;{value}&quot; THEN MIN([Amount]) ELSE MIN([Units]) END){tail}"
+        )
+    };
+    let params = &[2, 3, 6, 7];
+    let mut xml = with_measures(&[
+        ("Fuse A", params, &a),
+        ("Fuse B", params, &peer("Area")),
+        ("Fuse C", params, &peer("Channel")),
+    ]);
+    if action {
+        xml = xml.replace(
+            "<worksheets>",
+            "<actions><action caption='Action1_PICK' name='[Action1_PICK]'>\
+             <activation auto-clear='true' type='on-select' />\
+             <source dashboard='Board' type='sheet' worksheet='Fuse B' />\
+             <command command='tsc:tsl-filter'><param name='special-fields' value='all' />\
+             <param name='target' value='Fuse A' /></command></action></actions><worksheets>",
+        );
+    }
+    let (model, names, off) = planned_xml(&xml);
+    let on = bounded_plan(&model, &names, true);
+    let a = &sheet_in(&off, "Fuse A").worksheet;
+    let group = |plan: &DataPlan| {
+        plan.fused
+            .iter()
+            .position(|f| f.members.iter().any(|m| &m.worksheet == a))
+            .expect("Fuse A is fused in the saved state")
+    };
+    let old = &off.fused[group(&off)];
+    let new = &on.fused[group(&on)];
+    assert_eq!(old.members.len(), 3);
+    let own = sheet_in(&on, "Fuse A").module.as_ref().unwrap();
+    assert_eq!(
+        own.variants
+            .iter()
+            .filter(|v| matches!(v, QueryVariant::Served { .. }))
+            .count(),
+        16
+    );
+    let saved_only = sheet_in(&off, "Fuse A").module.as_ref().unwrap();
+    let options = PlanOptions::default();
+    let (cases, _) = template::fused_conformance(
+        &model,
+        &names,
+        (&options, &Experiments::default()),
+        &off,
+        &[],
+    );
+    let action_id = action.then(|| {
+        &own.inputs
+            .iter()
+            .find(|i| i.input.starts_with("action:"))
+            .expect("action on Fuse A")
+            .input
+    });
+    let state = cases
+        .iter()
+        .filter(|c| c.fused == old.name)
+        .map(|c| {
+            let mut s = c.state.clone();
+            if let Some(id) = action_id {
+                s.insert(id.clone(), FilterPredicate::Empty.into());
+            }
+            s
+        })
+        .find(|s| {
+            matches!(
+                template::render_fused(&off.inputs, old.module.as_ref().unwrap(), s),
+                Ok(template::FusedRendering::Query { members, .. }) if members.len() == 2
+            ) && matches!(
+                template::render(&on.inputs, own, s),
+                Ok(Rendering::Query(_))
+            ) && matches!(
+                template::render(&off.inputs, saved_only, s),
+                Ok(Rendering::Unserved(_))
+            )
+        })
+        .expect("a newly served state where main still fuses the two peers");
+    let after = template::render_fused(&on.inputs, new.module.as_ref().unwrap(), &state);
+    let variants = |plan: &DataPlan, state: &State| {
+        old.members
+            .iter()
+            .map(|member| {
+                let module = plan
+                    .worksheets
+                    .iter()
+                    .find(|w| w.worksheet == member.worksheet)
+                    .unwrap()
+                    .module
+                    .as_ref()
+                    .unwrap();
+                template::select(module, state).and_then(|v| {
+                    module
+                        .variants
+                        .iter()
+                        .position(|candidate| std::ptr::eq(v, candidate))
+                        .map(|index| {
+                            (
+                                index,
+                                match v {
+                                    QueryVariant::Served { .. } => "served",
+                                    QueryVariant::Unserved { .. } => "unserved",
+                                    QueryVariant::Empty { .. } => "empty",
+                                },
+                            )
+                        })
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        old.module == new.module,
+        "fusion changed: {} → {} variants\nstate {state:?}\noff variants {:?}, fused {:?}\non variants {:?}, fused {after:?}",
+        old.module.as_ref().unwrap().variants.len(),
+        new.module.as_ref().unwrap().variants.len(),
+        variants(&off, &state),
+        template::render_fused(&off.inputs, old.module.as_ref().unwrap(), &state),
+        variants(&on, &state)
+    );
+    let experiments = Experiments {
+        partial_bound: true,
+        ..Experiments::default()
+    };
+    let (on_cases, _) =
+        template::fused_conformance(&model, &names, (&options, &experiments), &on, &[]);
+    let off_cases: Vec<_> = cases.iter().filter(|c| c.fused == old.name).collect();
+    let on_cases: Vec<_> = on_cases.iter().filter(|c| c.fused == new.name).collect();
+    assert_eq!(off_cases.len(), on_cases.len());
+    for (off_case, on_case) in off_cases.into_iter().zip(on_cases) {
+        assert_eq!(off_case.state, on_case.state);
+        assert!(
+            off_case.query == on_case.query
+                && off_case.members == on_case.members
+                && off_case.problem == on_case.problem,
+            "fused reference changed in state {}\noff variants {:?}, members {:?}, result {:?}\non variants {:?}, members {:?}, result {:?}",
+            off_case.label,
+            variants(&off, &off_case.state),
+            off_case.members,
+            off_case.query,
+            variants(&on, &on_case.state),
+            on_case.members,
+            on_case.query,
+        );
+    }
+}
+
+#[test]
+fn partial_bound_fusion_keeps_peers_with_a_filter_on_the_bounded_member() {
+    check_partial_bound_fusion(true);
+}
+
+#[test]
+fn partial_bound_fusion_keeps_peers_when_new_outcomes_would_fill_the_bound() {
+    // The 16 served states of A each give a fused outcome; the other states give more from B/C.
+    check_partial_bound_fusion(false);
 }
 
 /// Plans the fixture with each `(from, to)` replacement applied to the whole document (every

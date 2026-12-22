@@ -2628,6 +2628,7 @@ impl Run<'_> {
                 (self.options.experiments.maps, "maps"),
                 (self.options.experiments.sort_measures, "sortMeasures"),
                 (self.options.experiments.conditions, "conditions"),
+                (self.options.experiments.partial_bound, "partialBound"),
             ]
             .into_iter()
             .filter(|(on, _)| *on)

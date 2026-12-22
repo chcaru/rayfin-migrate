@@ -376,6 +376,9 @@ pub struct Experiments {
     /// judged: a condition that reads a parameter, and one that reads text. Off, they block as
     /// `conditionFilter:parameter` and `conditionFilter:text`.
     pub conditions: bool,
+    /// Keep up to the bound of 16 query texts in a worksheet module that exceeds it.
+    /// Fusion still uses the module it would get with this off.
+    pub partial_bound: bool,
 }
 
 impl Default for Experiments {
@@ -385,6 +388,7 @@ impl Default for Experiments {
             maps: false,
             sort_measures: true,
             conditions: false,
+            partial_bound: false,
         }
     }
 }

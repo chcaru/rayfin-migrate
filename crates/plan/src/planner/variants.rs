@@ -31,6 +31,9 @@
 //! recorded conditions do not separate), the module serves the saved state's values alone and
 //! leaves every other state unserved (`parameter:variants`). Above 16 served variants, the
 //! saved state's variant stays served and the others are unserved (`parameter:variants`).
+//! `--experimental-partial-bound` (off by default) instead keeps the first 16 texts: the
+//! saved one, then those with fewer changed selecting inputs in their nearest state, with
+//! ties in selecting input and value order.
 //! The model keeps the union of the designs of the served states.
 //!
 //! A filter input (a filter control, `PlanInput::Filter`) never selects a variant by its
@@ -370,6 +373,7 @@ fn build_states(
         &selecting,
         options.deviation,
         &State::new(),
+        experiments.partial_bound,
     ) {
         Ok(built) => built,
         Err(why) => return Some(only_saved(&why)),
@@ -1036,6 +1040,7 @@ fn module(
     selecting: &Selecting,
     deviation: Option<Deviation>,
     neutral: &State,
+    partial_bound: bool,
 ) -> Result<(QueryModule, Vec<(usize, QueryPlan)>), Unenumerable> {
     let not_separated = || Unenumerable::of(selecting.iter().map(|(id, _)| id));
     // The comparisons each open input's cases test, in the order met.
@@ -1094,14 +1099,28 @@ fn module(
             }
         }
     }
-    // Above the bound, only the saved state's variant is served.
     let served = entries
         .iter()
         .filter(|(o, _, _)| matches!(o, Outcome::Served { .. }))
         .count();
+    let ranks = (served > MAX_VARIANTS && partial_bound).then(|| {
+        let order = nearest_entries(plans, &entry_of, defaults, selecting, entries.len());
+        let mut ranks = vec![MAX_VARIANTS; entries.len()];
+        for (rank, i) in order
+            .into_iter()
+            .filter(|&i| matches!(entries[i].0, Outcome::Served { .. }))
+            .take(MAX_VARIANTS)
+            .enumerate()
+        {
+            ranks[i] = rank;
+        }
+        ranks
+    });
     if served > MAX_VARIANTS {
-        for (outcome, _, query) in entries.iter_mut().skip(1) {
-            if !matches!(outcome, Outcome::Unserved { .. }) {
+        for (i, (outcome, _, query)) in entries.iter_mut().enumerate().skip(1) {
+            if !matches!(outcome, Outcome::Unserved { .. })
+                && ranks.as_ref().is_none_or(|ranks| ranks[i] == MAX_VARIANTS)
+            {
                 *outcome = Outcome::Unserved {
                     constructs: vec![variants_construct()],
                 };
@@ -1115,6 +1134,12 @@ fn module(
         .filter(|(_, i)| matches!(entries[**i].0, Outcome::Served { .. }))
         .map(|(p, _)| p.plan.clone())
         .collect();
+    // Keep each entry's cases and plan together; order only after using the original indexes.
+    if let Some(ranks) = ranks {
+        let mut ranked: Vec<_> = ranks.into_iter().zip(entries).collect();
+        ranked.sort_by_key(|(rank, _)| *rank);
+        entries = ranked.into_iter().map(|(_, entry)| entry).collect();
+    }
     let selecting_ids: Vec<String> = selecting.iter().map(|(id, _)| id.clone()).collect();
     let module_inputs = inputs(&effects, &selecting_ids, defaults);
     let many = entries.len() > 1;
@@ -1152,8 +1177,42 @@ fn module(
     ))
 }
 
-/// `built`, or, when it is past the bound (it serves the saved state's variant alone) and the
-/// worksheet reads action inputs that do not select, the module that serves every state of the
+/// The saved entry first, then each entry by its nearest state's changed inputs and values.
+fn nearest_entries(
+    plans: &[StatePlan],
+    entry_of: &[usize],
+    defaults: &Defaults,
+    selecting: &Selecting,
+    count: usize,
+) -> Vec<usize> {
+    let saved: Vec<_> = selecting.iter().map(|(id, _)| defaults.value(id)).collect();
+    let mut nearest = vec![None; count];
+    for (p, &entry) in plans.iter().zip(entry_of) {
+        let changes: Vec<_> = selecting
+            .iter()
+            .zip(&saved)
+            .enumerate()
+            .filter_map(|(i, ((id, values), saved))| {
+                let value = p.state.get(id)?;
+                (Some(value) != saved.as_ref()).then(|| {
+                    // A witness from an earlier round may no longer be in the final list.
+                    let value = values.iter().position(|v| v == value).unwrap_or(usize::MAX);
+                    (i, value)
+                })
+            })
+            .collect();
+        let key = (changes.len(), changes);
+        if nearest[entry].as_ref().is_none_or(|best| key < *best) {
+            nearest[entry] = Some(key);
+        }
+    }
+    let mut order: Vec<_> = (0..count).collect();
+    order.sort_by_key(|&i| (i != 0, &nearest[i]));
+    order
+}
+
+/// `built`, or, when it is past the bound and the worksheet reads action inputs that do not
+/// select, the module that serves every state of the
 /// selecting inputs while no action keeps fewer rows, and a selection at the selecting inputs'
 /// saved values alone. An action on a field whose values a parameter decides reads one column
 /// per value of the parameter, so each value would be a variant of its own; with no selection
@@ -1184,7 +1243,8 @@ fn at_saved_selections(
         .iter()
         .map(|id| ((*id).clone(), FilterPredicate::All.into()))
         .collect();
-    let Ok((neutral_module, queries)) = module(plans, defaults, selecting, deviation, &neutral)
+    let Ok((neutral_module, queries)) =
+        module(plans, defaults, selecting, deviation, &neutral, false)
     else {
         return built;
     };
