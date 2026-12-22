@@ -26,7 +26,6 @@ pub const OUTCOME_MESSAGE: &str = "produced, not compared with Power BI";
 #[serde(rename_all = "camelCase")]
 pub struct Record {
     pub(super) format: &'static str,
-    pub(super) fixture: String,
     pub(super) opening_page: Option<String>,
     pub(super) opening_fallback: bool,
     pub(super) pages: Vec<ProducedPage>,
@@ -90,6 +89,8 @@ struct Group {
     column: String,
     role: String,
     sort_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,22 +98,31 @@ struct Group {
 enum ValueRecord {
     Measure {
         measure: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        format: Option<String>,
     },
     Aggregate {
         aggregate: Aggregate,
         column: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        format: Option<String>,
     },
 }
 
-impl From<Value<'_>> for ValueRecord {
-    fn from(value: Value<'_>) -> Self {
+impl ValueRecord {
+    fn new(value: Value<'_>, format: Option<&str>) -> Self {
         let name = format!("{}", Qualified(value.field));
+        let format = format.map(owned);
         match value.aggregate {
             Some(aggregate) => Self::Aggregate {
                 aggregate,
                 column: name,
+                format,
             },
-            None => Self::Measure { measure: name },
+            None => Self::Measure {
+                measure: name,
+                format,
+            },
         }
     }
 }
@@ -217,9 +227,10 @@ impl Drawn {
                     column: format!("{}", Qualified(g.field)),
                     role: owned(g.role),
                     sort_by: g.sort_by.map(|field| format!("{}", Qualified(field))),
+                    format: g.format.map(owned),
                 })
                 .collect(),
-            values: [query.value.into()],
+            values: [ValueRecord::new(query.value, query.value.format)],
             filters: query
                 .filters
                 .into_iter()
@@ -246,7 +257,7 @@ impl Drawn {
                 .map(|order| Order {
                     by: match order.by {
                         By::Column(field) => OrderBy::Column(format!("{}", Qualified(field))),
-                        By::Value => OrderBy::Value(query.value.into()),
+                        By::Value => OrderBy::Value(ValueRecord::new(query.value, None)),
                     },
                     direction: if order.descending {
                         "descending"

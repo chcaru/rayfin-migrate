@@ -1,0 +1,52 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "fired-on-line",
+  "position": {
+    "x": 640,
+    "y": 384,
+    "width": 290,
+    "height": 165,
+    "z": 11
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Fired On",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Category1"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Y1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

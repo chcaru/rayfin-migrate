@@ -2,9 +2,10 @@
 
 use rfm_ir::app::{
     ChartSpec, ColorSpec, FieldUseSpec, LayerSpec, QueryFieldRole, QueryFieldType, ShelfItem,
+    TableauFormatPrecision,
 };
 
-use super::query::{By, Field, Ready};
+use super::query::{Aggregate, By, Field, Ready};
 use super::{Shape, owned};
 
 pub(super) const VALUE: &str = "value0";
@@ -119,6 +120,8 @@ pub(super) struct ResultField<'a> {
     pub(super) name: &'a str,
     pub(super) kind: QueryFieldType,
     pub(super) role: QueryFieldRole,
+    pub(super) format: Option<&'a str>,
+    pub(super) precision: Option<TableauFormatPrecision>,
 }
 
 pub(super) fn fields<'a>(query: &Ready<'a>) -> Vec<ResultField<'a>> {
@@ -133,6 +136,8 @@ pub(super) fn fields<'a>(query: &Ready<'a>) -> Vec<ResultField<'a>> {
                 group.label,
                 field_type(group.field),
                 Dimension,
+                group.format,
+                Some(precision(group.field.data_type, None)),
             )
         })
         .collect();
@@ -141,6 +146,11 @@ pub(super) fn fields<'a>(query: &Ready<'a>) -> Vec<ResultField<'a>> {
         query.value.label,
         QueryFieldType::Number,
         Measure,
+        query.value.format,
+        Some(precision(
+            query.value.field.data_type,
+            query.value.aggregate,
+        )),
     ));
     for (index, order) in query.order.iter().enumerate() {
         if let By::Column(field) = order.by
@@ -151,6 +161,8 @@ pub(super) fn fields<'a>(query: &Ready<'a>) -> Vec<ResultField<'a>> {
                 "Order",
                 field_type(field),
                 Dimension,
+                None,
+                None,
             ));
         }
     }
@@ -161,12 +173,39 @@ pub(super) fn is_extra(query: &Ready<'_>, field: Field<'_>) -> bool {
     !query.groups.iter().any(|group| group.field == field)
 }
 
-fn result(key: String, name: &str, kind: QueryFieldType, role: QueryFieldRole) -> ResultField<'_> {
+fn result<'a>(
+    key: String,
+    name: &'a str,
+    kind: QueryFieldType,
+    role: QueryFieldRole,
+    format: Option<&'a str>,
+    precision: Option<TableauFormatPrecision>,
+) -> ResultField<'a> {
     ResultField {
         key,
         name,
         kind,
         role,
+        format,
+        precision,
+    }
+}
+
+fn precision(data_type: Option<&str>, aggregate: Option<Aggregate>) -> TableauFormatPrecision {
+    use TableauFormatPrecision::{Double, Fixed, Whole};
+
+    if matches!(aggregate, Some(Aggregate::Count | Aggregate::CountDistinct)) {
+        return Whole;
+    }
+    let data_type = data_type.unwrap_or_default();
+    if data_type.eq_ignore_ascii_case("double")
+        || (data_type.eq_ignore_ascii_case("int64") && aggregate == Some(Aggregate::Average))
+    {
+        Double
+    } else if data_type.eq_ignore_ascii_case("decimal") {
+        Fixed
+    } else {
+        Whole
     }
 }
 
@@ -175,5 +214,26 @@ fn field_type(field: Field<'_>) -> QueryFieldType {
         Some(value) if super::query::numeric(value) => QueryFieldType::Number,
         Some(value) if value.eq_ignore_ascii_case("dateTime") => QueryFieldType::Date,
         _ => QueryFieldType::String,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Aggregate::*, TableauFormatPrecision::*, precision};
+
+    #[test]
+    fn pattern_precision_follows_the_result_type() {
+        for (ty, aggregate, expected) in [
+            (Some("double"), None, Double),
+            (Some("double"), Some(Max), Double),
+            (Some("double"), Some(CountDistinct), Whole),
+            (Some("int64"), Some(Average), Double),
+            (Some("int64"), Some(Sum), Whole),
+            (Some("DECIMAL"), Some(Average), Fixed),
+            (None, None, Whole),
+            (Some("variant"), None, Whole),
+        ] {
+            assert_eq!(precision(ty, aggregate), expected, "{ty:?} {aggregate:?}");
+        }
     }
 }

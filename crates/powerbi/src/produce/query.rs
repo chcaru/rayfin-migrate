@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::budget::Budget;
 use crate::error::Reason;
+use crate::facts::ElementFormat;
 use crate::inventory::{
     self as src, FieldKind, FieldScope, Inventory, ModelColumn, ModelMeasure, ModelTable, Page,
     Projection, Role, Visual,
@@ -14,7 +15,7 @@ use crate::{Error, Limit};
 
 use super::dax::{Qualified, TableName};
 use super::filters::{self, Filter};
-use super::number_format::{Pattern, classify};
+use super::number_format::{Pattern, adorns_only, classify, date_only};
 use super::{Omission, Refusal, RefusalKind as R, Shape, owned};
 
 #[derive(Clone, Copy, Debug)]
@@ -73,6 +74,7 @@ pub(super) struct Value<'a> {
     pub(super) field: Field<'a>,
     pub(super) aggregate: Option<Aggregate>,
     pub(super) label: &'a str,
+    pub(super) format: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -81,6 +83,7 @@ pub(super) struct Group<'a> {
     pub(super) sort_by: Option<Field<'a>>,
     pub(super) role: &'a str,
     pub(super) label: &'a str,
+    pub(super) format: Option<&'a str>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -391,6 +394,7 @@ pub(super) fn compile<'a>(
                 sort_by,
                 role: name,
                 label: label(p, field),
+                format: None,
             });
         } else {
             let aggregate = p.field.aggregate.and_then(Aggregate::from_code);
@@ -411,6 +415,7 @@ pub(super) fn compile<'a>(
                 field,
                 aggregate,
                 label: label(p, field),
+                format: None,
             });
         }
     }
@@ -449,7 +454,7 @@ pub(super) fn compile<'a>(
     if let Some(path) = bad_role {
         return Ok(Err(R::Member.detail(&path)));
     }
-    let value = value.ok_or(Reason::CoverageInvariant)?;
+    let mut value = value.ok_or(Reason::CoverageInvariant)?;
     let mut omissions = vec![Omission::FilterPane];
     if visual.facts.conditional_formatting {
         omissions.push(Omission::ConditionalFormatting);
@@ -463,50 +468,58 @@ pub(super) fn compile<'a>(
     if shape == Shape::Line && groups.len() == 2 {
         omissions.push(Omission::Legend);
     }
+    if visual.facts.element_format == ElementFormat::Refused {
+        return Ok(Err(R::FormatNotApplied.dax_name(Qualified(value.field))));
+    }
     ctx.b.step(project_count)?;
-    let mut formatted = false;
+    let mut unapplied = (visual.facts.element_format != ElementFormat::None)
+        .then_some(Omission::UnappliedNumberFormat);
+    let mut grouped = groups.iter_mut();
     for projection in query.roles.iter().flat_map(|role| role.projections.iter()) {
-        let Some(field) = ctx.resolve(&projection.field) else {
-            return Err(Reason::CoverageInvariant.into());
-        };
-        let (model, date) = if projection.field.kind == FieldKind::Measure {
-            let Some(measure) = ctx.measures.get(&(field.table, field.name)) else {
-                return Err(Reason::CoverageInvariant.into());
+        let (field, slot) =
+            if projection.field.kind == FieldKind::Column && projection.field.aggregate.is_none() {
+                let group = grouped.next().ok_or(Reason::CoverageInvariant)?;
+                (group.field, &mut group.format)
+            } else {
+                (value.field, &mut value.format)
             };
-            if measure.has_dynamic_format {
-                return Ok(Err(R::FormatScale.dax_name(Qualified(field))));
+        match field_format(ctx, projection, field)? {
+            FieldFormat::None => {}
+            FieldFormat::Applied(_, Pattern::Scaled)
+                if visual.facts.element_format == ElementFormat::GeneralNamed =>
+            {
+                return Ok(Err(R::FormatNotApplied.dax_name(Qualified(field))));
             }
-            (measure.format_string.as_deref(), false)
-        } else {
-            let date = field
-                .data_type
-                .is_some_and(|t| t.eq_ignore_ascii_case("dateTime"));
-            let no_model_format = field.data_type.is_some_and(|t| {
-                t.eq_ignore_ascii_case("string") || t.eq_ignore_ascii_case("boolean")
-            }) || (date && matches!(projection.field.aggregate, Some(2 | 5)));
-            let Some(column) = ctx.columns.get(&(field.table, field.name)) else {
-                return Err(Reason::CoverageInvariant.into());
-            };
-            (
-                column.format_string.as_deref().filter(|_| !no_model_format),
-                date,
-            )
-        };
-        for (pattern, date) in [(model, date), (projection.format.as_deref(), false)] {
-            let Some(pattern) = pattern.filter(|s| !s.is_empty()) else {
-                continue;
-            };
-            if !date {
-                ctx.b.step(pattern.len() as u64)?;
-                if classify(pattern) != Pattern::Adorn {
-                    return Ok(Err(R::FormatScale.dax_name(Qualified(field))));
-                }
+            FieldFormat::Applied(pattern, _) => *slot = Some(pattern),
+            FieldFormat::Named
+                if projection.field.kind == FieldKind::Measure
+                    || (field.data_type.is_some_and(numeric)
+                        && !matches!(projection.field.aggregate, Some(2 | 5))) =>
+            {
+                unapplied = Some(Omission::UnappliedNumberFormat);
             }
-            formatted = true;
+            FieldFormat::Named => {
+                unapplied.get_or_insert(Omission::NumberFormat);
+            }
+            FieldFormat::Refused => {
+                return Ok(Err(R::FormatNotApplied.dax_name(Qualified(field))));
+            }
         }
     }
-    if formatted {
-        omissions.push(Omission::NumberFormat);
+    if let Some(omission) = unapplied {
+        omissions.push(omission);
+    }
+    if visual.facts.logarithmic_axis {
+        omissions.push(Omission::LogarithmicAxis);
+    }
+    if shape == Shape::Card
+        && (visual.facts.label_precision
+            || !visual
+                .facts
+                .units_none
+                .unwrap_or(ctx.inv.report.default_display_units_to_none == Some(true)))
+    {
+        omissions.push(Omission::DisplayUnits);
     }
     Ok(Ok(Ready {
         groups,
@@ -515,6 +528,71 @@ pub(super) fn compile<'a>(
         order,
         omissions,
     }))
+}
+
+enum FieldFormat<'a> {
+    None,
+    Applied(&'a str, Pattern),
+    Named,
+    Refused,
+}
+
+fn field_format<'a>(
+    ctx: &Context<'a>,
+    projection: &'a Projection,
+    field: Field<'a>,
+) -> Result<FieldFormat<'a>, Error> {
+    use FieldFormat::{Applied, Named, None as Ignored, Refused};
+
+    let own = projection.format.as_deref().filter(|p| !p.is_empty());
+    let key = (field.table, field.name);
+    let is_measure = projection.field.kind == FieldKind::Measure;
+    let model = if is_measure {
+        let measure = ctx.measures.get(&key).ok_or(Reason::CoverageInvariant)?;
+        if measure.has_dynamic_format {
+            return Ok(Refused);
+        }
+        measure.format_string.as_deref()
+    } else {
+        let column = ctx.columns.get(&key).ok_or(Reason::CoverageInvariant)?;
+        column.format_string.as_deref()
+    };
+    let Some(pattern) = own.or(model.filter(|p| !p.is_empty())) else {
+        return Ok(Ignored);
+    };
+    let count = matches!(projection.field.aggregate, Some(2 | 5));
+    let date = field
+        .data_type
+        .is_some_and(|t| t.eq_ignore_ascii_case("dateTime"));
+    let text_or_boolean = field
+        .data_type
+        .is_some_and(|t| t.eq_ignore_ascii_case("string") || t.eq_ignore_ascii_case("boolean"));
+
+    if !is_measure && own.is_none() && (text_or_boolean || (date && count)) {
+        return Ok(Ignored);
+    }
+    ctx.b.step(pattern.len() as u64)?;
+    if !is_measure && date && !count {
+        return Ok(
+            if own.is_none() || date_only(pattern) || adorns_only(pattern) {
+                Named
+            } else {
+                Refused
+            },
+        );
+    }
+    let apply = is_measure
+        || if count {
+            own.is_some() && field.data_type.is_some()
+        } else {
+            field.data_type.is_some_and(numeric)
+        };
+    Ok(match classify(pattern) {
+        Some(kind) if apply => Applied(pattern, kind),
+        Some(Pattern::Unscaled) => Named,
+        None if adorns_only(pattern) => Named,
+        _ => Refused,
+    })
 }
 
 fn shape_roles(shape: Shape, roles: &[Role], groups: &[Group<'_>]) -> bool {

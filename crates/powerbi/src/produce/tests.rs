@@ -33,6 +33,139 @@ fn zone<'a>(record: &'a Value, visual: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no zone: {visual}"))
 }
 
+fn with_card_element_format(code: Value) -> Production {
+    use rfm_testkit::powerbi::{base_card_model, card, put_visual};
+
+    let tree = base_card_model();
+    let mut visual = card();
+    visual["visual"]["objects"]["general"] = json!([{"properties": {"formatString": code}}]);
+    put_visual(&tree, "first", "card-folder", &visual);
+    open(tree.root(), Entry::Project).unwrap()
+}
+
+#[test]
+fn card_element_format_is_named_not_applied() {
+    use rfm_testkit::powerbi::literal;
+
+    let output = with_card_element_format(literal("'#,0'"));
+    let drawn = sheet(&output.app_input, "card");
+    assert!(
+        drawn
+            .omissions
+            .iter()
+            .any(|o| o.detail.starts_with("numberFormat:"))
+    );
+    assert!(
+        output.app_input.query(&drawn.query).unwrap().fields[0]
+            .tableau_format
+            .is_none()
+    );
+}
+
+#[test]
+fn general_format_over_a_scaled_measure_refuses_the_visual() {
+    let output = project("p4a_formats");
+    let record = serde_json::to_value(output.record).unwrap();
+    assert_eq!(
+        zone(&record, "element-card")["content"]["reason"],
+        "formatNotApplied"
+    );
+}
+
+#[test]
+fn chart_labels_with_a_scaled_format_are_named_not_applied() {
+    let output = project("p4a_formats");
+    let drawn = sheet(&output.app_input, "element-chart");
+    assert!(
+        drawn
+            .omissions
+            .iter()
+            .any(|o| o.detail.starts_with("numberFormat:"))
+    );
+    let value = output
+        .app_input
+        .query(&drawn.query)
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.key == "value0")
+        .unwrap();
+    assert_eq!(value.tableau_format.as_deref(), Some("0.0%;-0.0%;0.0%"));
+}
+
+#[test]
+fn unreadable_chart_label_code_is_named_without_refusing_the_chart() {
+    use rfm_testkit::powerbi::{base_card_model, card, column, literal, put_visual};
+
+    let tree = base_card_model();
+    let mut chart = card();
+    chart["name"] = json!("chart");
+    chart["visual"]["visualType"] = json!("clusteredColumnChart");
+    let query = &mut chart["visual"]["query"]["queryState"];
+    let y = query["Values"].take();
+    *query = json!({
+        "Y": y,
+        "Category": {"projections": [{"field": column("Quantity"), "queryRef": "quantity"}]}
+    });
+    chart["visual"]["objects"]["labels"] =
+        json!([{"properties": {"valueCustomFormatString": literal("'0\"%'" )}}]);
+    put_visual(&tree, "first", "card-folder", &chart);
+    let output = open(tree.root(), Entry::Project).unwrap();
+    let drawn = sheet(&output.app_input, "chart");
+    assert!(
+        drawn
+            .omissions
+            .iter()
+            .any(|o| o.detail.starts_with("numberFormat:"))
+    );
+}
+
+#[test]
+fn scaled_and_unreadable_general_formats_refuse_the_visual() {
+    use rfm_testkit::powerbi::literal;
+
+    for code in [
+        literal("'0.00%'"),
+        literal("'0‰'"),
+        literal("'#,0,'"),
+        literal("'0\"%'"),
+        json!(42),
+    ] {
+        let label = code.to_string();
+        let output = with_card_element_format(code);
+        assert!(output.app_input.sheets.is_empty(), "{label}");
+        let record = serde_json::to_value(output.record).unwrap();
+        assert_eq!(
+            zone(&record, "card")["content"]["reason"],
+            "formatNotApplied"
+        );
+    }
+}
+
+#[test]
+fn measure_writes_precision_separately_from_its_format() {
+    use rfm_testkit::powerbi::{MODEL_SALES, base_card_model};
+
+    for (declared, expected) in [("", "whole"), ("\t\tdataType: double\n", "double")] {
+        let tree = base_card_model();
+        let model = format!(
+            "table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tmeasure Total = SUM(Sales[Quantity])\n{declared}\t\tformatString: #,0.00\n"
+        );
+        tree.bytes(MODEL_SALES, model.as_bytes());
+        let output = open(tree.root(), Entry::Project).unwrap();
+        let drawn = sheet(&output.app_input, "card");
+        let json =
+            serde_json::to_value(&output.app_input.query(&drawn.query).unwrap().fields[0]).unwrap();
+        assert_eq!(
+            (
+                json["tableauFormat"].as_str(),
+                json["tableauFormatPrecision"].as_str()
+            ),
+            (Some("#,0.00"), Some(expected))
+        );
+    }
+}
+
 #[test]
 fn a_ready_measure_with_dynamic_format_is_not_drawn() {
     use rfm_testkit::powerbi::{MODEL_SALES, base_card_model};
@@ -54,13 +187,19 @@ fn a_ready_measure_with_dynamic_format_is_not_drawn() {
     assert!(output.app_input.sheets.is_empty());
     assert_eq!(
         serde_json::to_value(&output.record.pages[0].zones[0].content).unwrap(),
-        json!({"kind": "placeholder", "reason": "formatScale", "detail": "'Sales'[Total]"})
+        json!({"kind": "placeholder", "reason": "formatNotApplied", "detail": "'Sales'[Total]"})
     );
 }
 
 #[test]
 fn each_fixture_page_has_one_descriptor_and_no_passing_outcome() {
-    for name in ["p4a_page", "p4a_refusals", "p4a_pages"] {
+    for name in [
+        "p4a_page",
+        "p4a_refusals",
+        "p4a_pages",
+        "p4a_formats",
+        "p4a_axes",
+    ] {
         let output = project(name);
         assert_eq!(output.app_input.dashboards.len(), output.record.pages.len());
         for (page, recorded) in output.app_input.dashboards.iter().zip(&output.record.pages) {
@@ -99,7 +238,7 @@ fn each_fixture_page_has_one_descriptor_and_no_passing_outcome() {
         left["x"].as_i64().unwrap() + left["width"].as_i64().unwrap(),
         right["x"]
     );
-    assert_eq!(record["pages"][0]["zones"].as_array().unwrap().len(), 3);
+    assert_eq!(record["pages"][0]["zones"].as_array().unwrap().len(), 5);
     assert_eq!(zone(&record, "bundle")["content"]["reason"], "visualGroup");
 }
 
@@ -204,7 +343,7 @@ fn filters_use_one_strict_condition_per_column_in_scope_order() {
     );
     assert_eq!(
         zone(&record, "conditional-background")["content"]["omissions"],
-        json!(["filterPane", "conditionalFormatting"])
+        json!(["filterPane", "conditionalFormatting", "displayUnits"])
     );
     assert_eq!(
         zone(&record, "analytics-reference-line")["content"]["omissions"],

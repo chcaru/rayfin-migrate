@@ -8,6 +8,31 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: saved Power BI number formats
+
+The offline producer applies supported saved numeric formats, including grouping,
+currency text, percents, scaling commas, and negative and zero sections.
+Number patterns keep whole digits for whole-number results and unknown types,
+format declared fixed decimals as received, and round known doubles to 15 significant
+digits before applying the pattern exactly. The producer refuses an unlisted or general element
+format that scales or cannot be read. An unscaled general element format is named
+unless ignoring it would leave a scaling field format in use, which is refused.
+Without a declared type, a whole value of more than 15 digits can differ from
+`FORMAT`, even where the app without formats drew it right beside a fractional
+row. From `1e21` it can be written with an exponent.
+Chart data-label formats are only named: the app draws no data labels. An unlisted
+readable, unscaled format such as `#,0.##` is also named. A readable list slicer without
+a saved selection no longer blocks its page unless a saved sync selection blocks it.
+App input is published only after the new file is complete.
+In the record, `formatScale` is now `formatNotApplied`, `displayUnits` and
+`logarithmicAxis` are new, and the `fixture` key is gone.
+
+On the public samples, 12 visuals that were refused for their formats are drawn.
+Thirty-two zones are drawn on 14 of 76 pages, up from 20 on 12 pages. Twenty-five
+of those zones apply a saved format. The 20 retained DAX queries are unchanged.
+The record is now `power-bi-record/1`; app input is format 17. The output is
+produced, not compared with Power BI. No generated query has been run against a model.
+
 ## 2026-12-22: Power BI number format answers
 
 The kit tests now check its number formatter against en-US Power BI `FORMAT` answers for

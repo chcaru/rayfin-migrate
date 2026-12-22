@@ -3,7 +3,9 @@
   "pageOrder": [
     "workshop",
     "saved-conditions",
-    "sync-peer"
+    "sync-peer",
+    "format-forms",
+    "card-units"
   ],
   "activePageName": "workshop"
 }

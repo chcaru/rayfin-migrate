@@ -12,7 +12,17 @@
     "sync-destination",
     "opaque-selector",
     "format-edges",
-    "list-selection"
+    "list-selection",
+    "outside-forms",
+    "list-cleared",
+    "list-dressed",
+    "list-condition",
+    "list-sealed",
+    "list-loose-general",
+    "list-nested",
+    "list-sync-origin",
+    "list-sync-destination",
+    "format-rows"
   ],
   "activePageName": "query-constructs"
 }

@@ -1,10 +1,12 @@
 //! `rayfin-migrate power-bi`: offline inventory and app input for enhanced PBIR reports.
 
 use std::ffi::OsStr;
+use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use anyhow::anyhow;
+use anyhow::{Context, anyhow};
 use rfm_ir::coverage::Counts;
 use rfm_powerbi::inventory::{
     Coverage, DiagnosticCounts, IgnoreCounts, Inventory, InventoryCounts,
@@ -121,22 +123,73 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
         }
         Command::AppInput(args) => {
             let output = with_entry(&args.path, produce::open)?;
-            let write = || -> anyhow::Result<()> {
-                let file = std::fs::File::create_new(&args.out)?;
-                let mut writer = BufWriter::new(file);
-                serde_json::to_writer_pretty(&mut writer, &output.app_input)?;
-                writer.write_all(b"\n")?;
-                writer.flush()?;
-                Ok(())
-            };
-            write()
-                .map_err(|_| anyhow!("Cannot write app input. Use a new, writable output file."))?;
+            write_app_input(&args.out, &output.app_input)
+                .context("Cannot write app input. Use a new, writable output file.")?;
             eprintln!("{}", produce::OUTCOME_MESSAGE);
             if args.summary {
                 crate::print_json(&output.record.summary())
             } else {
                 crate::print_json(&output.record)
             }
+        }
+    }
+}
+
+fn write_app_input(path: &Path, app: &impl Serialize) -> anyhow::Result<()> {
+    drop(File::create_new(path)?);
+    let reservation = PendingFile::new(path.to_owned());
+    let (temporary, file) = PendingFile::beside(path)?;
+    {
+        let mut writer = BufWriter::new(file);
+        serde_json::to_writer_pretty(&mut writer, app)?;
+        writer.write_all(b"\n")?;
+        writer.flush()?;
+    }
+    fs::rename(&temporary.path, path)?;
+    temporary.keep();
+    reservation.keep();
+    Ok(())
+}
+
+struct PendingFile {
+    path: PathBuf,
+    remove_on_drop: bool,
+}
+
+impl PendingFile {
+    const fn new(path: PathBuf) -> Self {
+        Self {
+            path,
+            remove_on_drop: true,
+        }
+    }
+
+    fn beside(path: &Path) -> std::io::Result<(Self, File)> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            let temp =
+                path.with_file_name(format!(".power-bi-{}-{id}.partial", std::process::id()));
+            if temp == path {
+                continue;
+            }
+            match File::create_new(&temp) {
+                Ok(file) => return Ok((Self::new(temp), file)),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    fn keep(mut self) {
+        self.remove_on_drop = false;
+    }
+}
+
+impl Drop for PendingFile {
+    fn drop(&mut self) {
+        if self.remove_on_drop {
+            let _ = fs::remove_file(&self.path);
         }
     }
 }
@@ -183,4 +236,34 @@ fn portable_name(path: &Path) -> anyhow::Result<&str> {
     path.file_name()
         .and_then(OsStr::to_str)
         .ok_or_else(|| anyhow!("{}: The entry name is not portable.", codes::UNSAFE_PATH))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde::ser::{Error as _, SerializeSeq as _};
+
+    #[test]
+    fn app_input_write_error_removes_the_reservation_and_temporary_file() {
+        struct Interrupted<'a>(&'a Path);
+
+        impl Serialize for Interrupted<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                assert_eq!(
+                    fs::metadata(self.0).map(|file| file.len()).ok(),
+                    Some(0),
+                    "reserve the destination before serializing"
+                );
+                let mut sequence = serializer.serialize_seq(None)?;
+                sequence.serialize_element("partial app input")?;
+                Err(S::Error::custom("interrupted app serialization"))
+            }
+        }
+
+        let scratch = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let path = scratch.path().join("app-input.json");
+        let err = write_app_input(&path, &Interrupted(&path)).unwrap_err();
+        assert_eq!(err.to_string(), "interrupted app serialization");
+        assert_eq!(fs::read_dir(scratch.path()).unwrap().count(), 0);
+    }
 }

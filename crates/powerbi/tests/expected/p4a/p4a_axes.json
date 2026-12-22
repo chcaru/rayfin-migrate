@@ -1,0 +1,184 @@
+{
+  "format": "power-bi-record/1",
+  "openingPage": "axes-and-count",
+  "openingFallback": false,
+  "pages": [
+    {
+      "page": "axes-and-count",
+      "width": 680,
+      "height": 600,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "category-log",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "line",
+            "groupBy": [
+              {
+                "column": "'Loads'[Batch]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Loads'[Yield]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Loads'[Batch]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "logarithmicAxis"
+            ]
+          }
+        },
+        {
+          "visual": "category-linear",
+          "rect": {
+            "x": 350,
+            "y": 20,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredBar",
+            "groupBy": [
+              {
+                "column": "'Loads'[Batch]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Loads'[Yield]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Loads'[Batch]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "secondary-log",
+          "rect": {
+            "x": 20,
+            "y": 210,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "line",
+            "groupBy": [
+              {
+                "column": "'Loads'[Batch]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Loads'[Yield]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Loads'[Batch]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "logarithmicAxis"
+            ]
+          }
+        },
+        {
+          "visual": "scale-count",
+          "rect": {
+            "x": 350,
+            "y": 210,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Loads'[Weight]"
+          }
+        },
+        {
+          "visual": "unlisted-adornment",
+          "rect": {
+            "x": 20,
+            "y": 400,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Loads'[Mass]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "unlisted-scale",
+          "rect": {
+            "x": 350,
+            "y": 400,
+            "width": 310,
+            "height": 170
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Loads'[Mass]"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    }
+  ],
+  "notProduced": []
+}

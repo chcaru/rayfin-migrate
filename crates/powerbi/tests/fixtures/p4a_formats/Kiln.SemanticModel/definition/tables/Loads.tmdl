@@ -1,0 +1,7 @@
+table Loads
+	column Batch
+		dataType: string
+	measure Yield = 0.9347
+		formatString: 0.0%;-0.0%;0.0%
+	measure Revenue = 1440.25
+		formatString: \$#,0.00;(\$#,0.00);\$#,0.00

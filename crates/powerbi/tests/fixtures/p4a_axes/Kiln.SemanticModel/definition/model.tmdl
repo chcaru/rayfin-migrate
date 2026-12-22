@@ -1,0 +1,5 @@
+model Kiln
+	culture: en-US
+	defaultMode: import
+
+ref table Loads

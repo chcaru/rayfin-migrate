@@ -1,9 +1,30 @@
 # Expected Power BI inventories
 
-The files in `p4a/` are the producer's expected records. An agent that had not
-written the producer wrote them from the fixtures and the rules, without running
-it. Later changes were made by hand from the rules, the last ones by the
-producer's author before the producer ran on them.
+The files in `p4a/` are the producer's expected `power-bi-record/1` records.
+An agent that had not written the producer wrote the first records from the
+synthetic fixtures and the rules, without running it. Later changes were made
+by hand from the rules, some by the producer's author before the producer ran
+on them. For the saved-format change, an agent that did not see the producer
+wrote the new and changed entries in `p4a_page.json`, `p4a_pages.json`, and
+`p4a_refusals.json`. The producer's author wrote `p4a_formats.json` from the
+fixtures and the rules before running it on the element-format and logarithmic
+axis cases. The producer's author also wrote `p4a_axes.json` from the saved-axis
+and Count format rules before running the producer on those cases.
+The producer's author also wrote the unlisted adornment and scale cases in
+`p4a_axes.json` and updated its secondary-axis case, and separately updated four
+entries in `p4a_refusals.json` to restore previously drawn visuals, before running
+the producer on the changes.
+The restored cards also name `displayUnits` when no saved setting disables it.
+Four of these entries first lacked `displayUnits`; they were corrected by the rule after a run failed.
+An element's unscaled readable general code is named, but applying a scaling field
+format in its place refuses the visual. A chart's data-label code is only named:
+the chart has no data labels.
+
+The record does not contain a `fixture` key. A `groupBy` or `values` entry has
+a `format` key only if the app applies that pattern. `order.by` does not repeat
+it. `formatNotApplied` is the format refusal. `numberFormat`, `logarithmicAxis`,
+and `displayUnits` are omissions on drawn visuals, in that order when present.
+The tests compare each complete file byte for byte.
 
 Each `<id>.json` describes the synthetic fixture with the same builder name in
 [`rfm_testkit::powerbi`](../../../testkit/src/powerbi.rs) or
@@ -117,9 +138,11 @@ and blocks the same queries with its own refusal code; a `slicer` refused at ano
 member after its `objects` were read blocks only if its own selection is refused or
 does not bind. An `advancedSlicerVisual` is refused, with `PBI0103` unless another member
 refuses it first, and its selection is not read; it blocks the same queries only if it
-holds a saved selection or the reader could not tell whether it holds one. A visual whose
-file cannot be read far enough to know its type blocks the queries of its own page with
-its refusal code and does not propagate, since its sync group is unknown. These blockers
+holds a saved selection or the reader could not tell whether it holds one. A `listSlicer`
+remains refused with `PBI0102`; it blocks only when a saved selection is detected or
+cannot be ruled out, including through a linked slicer. A visual whose file cannot be
+read far enough to know its type blocks the queries of its own page with its refusal
+code and does not propagate, since its sync group is unknown. These blockers
 apply last: a query that an earlier blocker holds keeps its first code.
 
 A sibling without a `z`, including a visual whose file cannot be read, sorts

@@ -1,6 +1,5 @@
 {
-  "format": "pbi-produced-expected/1",
-  "fixture": "p4a_pages",
+  "format": "power-bi-record/1",
   "openingPage": "shelf",
   "openingFallback": true,
   "pages": [
@@ -70,6 +69,55 @@
             "kind": "placeholder",
             "reason": "visualGroup",
             "detail": null
+          }
+        },
+        {
+          "visual": "plain-tile",
+          "rect": {
+            "x": 400,
+            "y": 15,
+            "width": 200,
+            "height": 80
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "auto-units-tile",
+          "rect": {
+            "x": 400,
+            "y": 255,
+            "width": 200,
+            "height": 80
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
           }
         }
       ],

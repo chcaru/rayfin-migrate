@@ -31,6 +31,16 @@ table 'Stilton''s Porcelain'
 		formatString: 0%
 	column 'Score]Units'
 		dataType: int64
+	column 'Unmarked Weight' = 1250
+		formatString: #,0
+	column 'Unmarked Depth' = 2.5
+		formatString: 0.0
+	column 'Kiln Label'
+		dataType: string
+		formatString: 0%
+	column 'Packed On'
+		dataType: dateTime
+		formatString: yyyy-MM-dd
 	measure 'Satin Parcels' = SUM('Stilton''s Porcelain'[Pieces Loaded])
 		dataType: int64
 	measure 'Empty Stack' = BLANK()
@@ -41,8 +51,16 @@ table 'Stilton''s Porcelain'
 		formatString: 0.0%;-0.0%;0.0%
 	measure 'Crate Thousands' = SUM('Stilton''s Porcelain'[Pieces Loaded])
 		formatString: #,0,
+	measure 'Batch Code' = MAX('Stilton''s Porcelain'[Pieces Loaded])
+		formatString: 00000
+	measure 'Tray Total' = SUM('Stilton''s Porcelain'[Pieces Loaded])
+		formatString: #,0
+	measure 'Split Share' = DIVIDE(1, 4)
+		formatString: 0.0%;-0.0%;0
 	measure 'Mottle Color' = "#907FB8"
 		dataType: string
+	measure 'Shifting Yield' = SUM('Stilton''s Porcelain'[Pieces Loaded])
+		formatStringDefinition = IF([Satin Parcels] > 999, "#,0", "0")
 	hierarchy 'Burn Calendar'
 		level 'Burn Date'
 			column: 'Marked On'

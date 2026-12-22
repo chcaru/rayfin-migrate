@@ -1,0 +1,27 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "category-log",
+  "position": { "x": 20, "y": 20, "width": 310, "height": 170, "z": 1 },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [{
+            "field": { "Column": { "Property": "Batch", "Expression": { "SourceRef": { "Entity": "Loads" } } } },
+            "queryRef": "Category1"
+          }]
+        },
+        "Y": {
+          "projections": [{
+            "field": { "Measure": { "Property": "Yield", "Expression": { "SourceRef": { "Entity": "Loads" } } } },
+            "queryRef": "Y1"
+          }]
+        }
+      }
+    },
+    "objects": {
+      "categoryAxis": [{ "properties": { "logAxisScale": { "expr": { "Literal": { "Value": "true" } } } } }]
+    }
+  }
+}

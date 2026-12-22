@@ -9,7 +9,7 @@
 mod dax;
 mod filters;
 mod grammar;
-mod number_format;
+pub(crate) mod number_format;
 mod query;
 mod record;
 
@@ -62,12 +62,10 @@ pub struct Production {
 pub fn open(root: &Path, entry: Entry<'_>) -> Result<Production, Error> {
     let limits = Limits::default();
     let inventory = crate::read::inspect(root, entry, limits, true)?;
-    let project = std::path::absolute(root).map_err(|_| Reason::UnsafePath)?;
-    let fixture = project.file_name().and_then(std::ffi::OsStr::to_str);
-    produce(&inventory, fixture, limits)
+    produce(&inventory, limits)
 }
 
-fn produce(inv: &Inventory, fixture: Option<&str>, limits: Limits) -> Result<Production, Error> {
+fn produce(inv: &Inventory, limits: Limits) -> Result<Production, Error> {
     let b = Budget::new(limits);
     let context = Context::new(inv, &b)?;
     let title = inv
@@ -104,8 +102,7 @@ fn produce(inv: &Inventory, fixture: Option<&str>, limits: Limits) -> Result<Pro
             diagnostics: Diagnostics::default(),
         },
         record: Record {
-            format: "pbi-produced-expected/1",
-            fixture: owned(fixture.unwrap_or(title)),
+            format: "power-bi-record/1",
             opening_page: None,
             opening_fallback: false,
             pages: vec![],
@@ -381,7 +378,9 @@ fn query_module(
     let mut fields = vec![];
     for field in grammar::fields(ready) {
         let ident = format!("[{}]", field.key);
-        ctx.b.reserve(512 + field.name.len() as u64 * 2)?;
+        ctx.b.reserve(
+            512 + field.name.len() as u64 * 2 + field.format.map_or(0, |f| f.len() as u64 * 2),
+        )?;
         fields.push(QueryField {
             instance: id(
                 ctx.b,
@@ -394,8 +393,8 @@ fn query_module(
             value_type: field.kind,
             role: field.role,
             title: owned(field.name),
-            tableau_format: None,
-            tableau_format_precision: None,
+            tableau_format: field.format.map(owned),
+            tableau_format_precision: field.format.and(field.precision),
             column_format: None,
             date_bin: None,
             real: false,
@@ -491,6 +490,10 @@ enum Omission {
     DrillInteraction,
     Legend,
     NumberFormat,
+    #[serde(rename = "numberFormat")]
+    UnappliedNumberFormat,
+    LogarithmicAxis,
+    DisplayUnits,
 }
 
 impl Omission {
@@ -503,7 +506,14 @@ impl Omission {
             Self::AnalyticsLine => "analyticsLine: analytics overlay not produced",
             Self::DrillInteraction => "drillInteraction: saved drill interaction not produced",
             Self::Legend => "legend: series labels not produced",
-            Self::NumberFormat => "numberFormat: saved number or date format not applied",
+            Self::NumberFormat => {
+                "numberFormat: saved format of a count, date or untyped column not applied"
+            }
+            Self::UnappliedNumberFormat => "numberFormat: saved format not applied",
+            Self::LogarithmicAxis => "logarithmicAxis: saved log scale not applied",
+            Self::DisplayUnits => {
+                "displayUnits: saved or automatic display units or decimals not applied"
+            }
         };
         Blocker {
             construct: Construct::Sheet,
@@ -546,7 +556,7 @@ enum RefusalKind {
     FilterLiteral,
     SlicerSelection,
     Member,
-    FormatScale,
+    FormatNotApplied,
 }
 
 impl RefusalKind {
@@ -598,7 +608,7 @@ impl RefusalKind {
             Self::FilterLiteral => "filterLiteral",
             Self::SlicerSelection => "slicerSelection",
             Self::Member => "member",
-            Self::FormatScale => "formatScale",
+            Self::FormatNotApplied => "formatNotApplied",
         }
     }
 }

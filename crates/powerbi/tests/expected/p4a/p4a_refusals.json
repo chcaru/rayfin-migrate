@@ -1,6 +1,5 @@
 {
-  "format": "pbi-produced-expected/1",
-  "fixture": "p4a_refusals",
+  "format": "power-bi-record/1",
   "openingPage": "query-constructs",
   "openingFallback": false,
   "pages": [
@@ -411,9 +410,32 @@
             "height": 165
           },
           "content": {
-            "kind": "placeholder",
-            "reason": "formatScale",
-            "detail": "'Stilton''s Porcelain'[Glaze Depth]"
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Glaze Depth]",
+                "role": "Category",
+                "sortBy": null,
+                "format": "0%"
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Glaze Depth]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
           }
         },
         {
@@ -467,9 +489,21 @@
             "height": 165
           },
           "content": {
-            "kind": "placeholder",
-            "reason": "formatScale",
-            "detail": "'Stilton''s Porcelain'[Fired Share]"
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Fired Share]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
           }
         },
         {
@@ -495,9 +529,21 @@
             "height": 165
           },
           "content": {
-            "kind": "placeholder",
-            "reason": "formatScale",
-            "detail": "'Stilton''s Porcelain'[Crate Thousands]"
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Crate Thousands]",
+                "format": "#,0,"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
           }
         },
         {
@@ -509,9 +555,21 @@
             "height": 165
           },
           "content": {
-            "kind": "placeholder",
-            "reason": "formatScale",
-            "detail": "'Stilton''s Porcelain'[Satin Parcels]"
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]",
+                "format": "0%"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
           }
         }
       ],
@@ -1076,7 +1134,7 @@
           },
           "content": {
             "kind": "placeholder",
-            "reason": "formatScale",
+            "reason": "formatNotApplied",
             "detail": "'Stilton''s Porcelain'[Unmarked Share]"
           }
         },
@@ -1089,9 +1147,22 @@
             "height": 165
           },
           "content": {
-            "kind": "placeholder",
-            "reason": "formatScale",
-            "detail": "'Stilton''s Porcelain'[Stamp Code]"
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "count",
+                "column": "'Stilton''s Porcelain'[Stamp Code]",
+                "format": "#,0,"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
           }
         },
         {
@@ -1109,14 +1180,15 @@
             "values": [
               {
                 "aggregate": "count",
-                "column": "'Stilton''s Porcelain'[Stamp Code]"
+                "column": "'Stilton''s Porcelain'[Stamp Code]",
+                "format": "#,0"
               }
             ],
             "filters": [],
             "order": [],
             "omissions": [
               "filterPane",
-              "numberFormat"
+              "displayUnits"
             ]
           }
         },
@@ -1130,7 +1202,7 @@
           },
           "content": {
             "kind": "placeholder",
-            "reason": "formatScale",
+            "reason": "formatNotApplied",
             "detail": "'Stilton''s Porcelain'[Density Gauge]"
           }
         },
@@ -1155,7 +1227,8 @@
             "order": [],
             "omissions": [
               "filterPane",
-              "drillInteraction"
+              "drillInteraction",
+              "displayUnits"
             ]
           }
         }
@@ -1194,6 +1267,705 @@
             "kind": "placeholder",
             "reason": "queryBlocked",
             "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "outside-forms",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "padded-code-card",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Batch Code]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "general-over-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Tray Total]"
+          }
+        },
+        {
+          "visual": "yearly-rate-card",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "split-share-card",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Split Share]"
+          }
+        },
+        {
+          "visual": "percent-depth-count",
+          "rect": {
+            "x": 20,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Glaze Depth]"
+          }
+        },
+        {
+          "visual": "serial-date-columns",
+          "rect": {
+            "x": 330,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Marked On]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Marked On]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-cleared",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "cleared-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "cleared-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-dressed",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "dressed-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "dressed-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-condition",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "narrowed-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "narrowed-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-sealed",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "sealed-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "sealed-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-loose-general",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "loose-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "loose-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-nested",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "nested-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "nested-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-sync-origin",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "pewter-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "pewter-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-sync-destination",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "far-pewter-list",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "far-pewter-list-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "format-rows",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "untyped-weight-columns",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Unmarked Weight]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Unmarked Weight]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        },
+        {
+          "visual": "untyped-depth-sum",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "sum",
+                "column": "'Stilton''s Porcelain'[Unmarked Depth]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "numbered-band-columns",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Shape Band]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        },
+        {
+          "visual": "share-band-columns",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Shape Band]"
+          }
+        },
+        {
+          "visual": "quiet-label-columns",
+          "rect": {
+            "x": 20,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Kiln Label]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Kiln Label]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "packed-date-count",
+          "rect": {
+            "x": 330,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "count",
+                "column": "'Stilton''s Porcelain'[Packed On]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "padded-stamp-count",
+          "rect": {
+            "x": 640,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "count",
+                "column": "'Stilton''s Porcelain'[Stamp Code]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "shifting-yield-card",
+          "rect": {
+            "x": 950,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Shifting Yield]"
+          }
+        },
+        {
+          "visual": "pinned-yield-card",
+          "rect": {
+            "x": 20,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatNotApplied",
+            "detail": "'Stilton''s Porcelain'[Shifting Yield]"
           }
         }
       ],

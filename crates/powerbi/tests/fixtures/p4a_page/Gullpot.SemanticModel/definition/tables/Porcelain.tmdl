@@ -26,6 +26,18 @@ table 'Stilton''s Porcelain'
 		keepUniqueRows
 	column 'Score]Units'
 		dataType: int64
+	column 'Guild Fee'
+		dataType: decimal
+		formatString: \$#,0.00
+	column 'Kiln Year'
+		dataType: int64
+		formatString: 0
+	column 'Crate Number'
+		dataType: int64
+		formatString: 0
+	column 'Fired On'
+		dataType: dateTime
+		formatString: Short Date
 	measure 'Satin Parcels' = SUM('Stilton''s Porcelain'[Pieces Loaded])
 	measure 'Empty Stack' = BLANK()
 		dataType: int64
@@ -33,6 +45,14 @@ table 'Stilton''s Porcelain'
 		dataType: int64
 	measure 'Kiln Toll' = SUM('Stilton''s Porcelain'[Pieces Loaded])
 		formatString: \$#,0.00;(\$#,0.00);\$#,0.00
+	measure 'Parcel Fee' = SUM('Stilton''s Porcelain'[Guild Fee])
+		formatString: \$#,0;(\$#,0);\$#,0
+	measure 'Perfect Share' = DIVIDE(1, 4)
+		formatString: 0.0%;-0.0%;0.0%
+	measure 'Mean Density' = AVERAGE('Stilton''s Porcelain'[Density Gauge])
+		formatString: #,0.00
+	measure 'Crate Tally' = SUM('Stilton''s Porcelain'[Pieces Loaded])
+		formatString: #,0
 	measure 'Mottle Color' = "#907FB8"
 		dataType: string
 	hierarchy 'Burn Calendar'

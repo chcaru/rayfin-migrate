@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "own-count-card",
+  "position": {
+    "x": 20,
+    "y": 384,
+    "width": 290,
+    "height": 165,
+    "z": 9
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Aggregation": {
+                  "Function": 2,
+                  "Expression": {
+                    "Column": {
+                      "Property": "Crate Number",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Stilton's Porcelain"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1",
+              "format": "#,0"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

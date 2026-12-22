@@ -1,0 +1,9 @@
+table Loads
+	column Batch
+		dataType: int64
+	column Weight
+		dataType: double
+		formatString: 0,
+	measure Yield = 0.9347
+		formatString: 0.0%;-0.0%;0.0%
+	measure Mass = 1234.5

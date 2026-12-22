@@ -4,6 +4,34 @@ use crate::Limit;
 use crate::budget::Budget;
 use crate::budget::Text;
 use crate::json::{Json, Value};
+use crate::produce::number_format::adorns_only;
+
+#[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ElementFormat {
+    #[default]
+    None,
+    LabelNamed,
+    GeneralNamed,
+    Refused,
+}
+
+impl ElementFormat {
+    fn saved(code: &str, chart_label: bool) -> Self {
+        let code = code
+            .strip_prefix('\'')
+            .and_then(|inner| inner.strip_suffix('\''))
+            .unwrap_or(code);
+        if code.is_empty() {
+            Self::None
+        } else if chart_label {
+            Self::LabelNamed
+        } else if adorns_only(code) {
+            Self::GeneralNamed
+        } else {
+            Self::Refused
+        }
+    }
+}
 
 #[derive(Debug, Default)]
 pub(crate) struct VisualFacts {
@@ -13,6 +41,10 @@ pub(crate) struct VisualFacts {
     pub(crate) conditional_formatting: bool,
     pub(crate) analytics_line: bool,
     pub(crate) drill_disabled: bool,
+    pub(crate) element_format: ElementFormat,
+    pub(crate) units_none: Option<bool>,
+    pub(crate) label_precision: bool,
+    pub(crate) logarithmic_axis: bool,
     pub(crate) member: Option<Text>,
 }
 
@@ -28,6 +60,7 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
     ) {
         return Ok(facts);
     }
+    let card = kind.is_some_and(|kind| kind.as_str() == "card");
 
     for (name, value) in members(b, body)? {
         match name.as_str() {
@@ -47,9 +80,9 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
                 }
             }
             "query" => query(b, value, &mut facts)?,
-            "objects" => objects(b, value, "objects", &mut facts)?,
+            "objects" => objects(b, value, "objects", card, &mut facts)?,
             "visualContainerObjects" => {
-                objects(b, value, "visualContainerObjects", &mut facts)?;
+                objects(b, value, "visualContainerObjects", card, &mut facts)?;
             }
             _ => bad_member(b, &mut facts, &[name])?,
         }
@@ -101,12 +134,19 @@ fn query(b: &Budget, node: &Json, facts: &mut VisualFacts) -> Result<(), Limit> 
     Ok(())
 }
 
-fn objects(b: &Budget, node: &Json, prefix: &str, facts: &mut VisualFacts) -> Result<(), Limit> {
+fn objects(
+    b: &Budget,
+    node: &Json,
+    prefix: &str,
+    card: bool,
+    facts: &mut VisualFacts,
+) -> Result<(), Limit> {
     if node.members().is_err() {
         return bad_member(b, facts, &[prefix]);
     }
     for (name, entries) in members(b, node)? {
         let name = name.as_str();
+        let mut restricted = None;
         if prefix == "objects" {
             match name {
                 "trend"
@@ -121,6 +161,8 @@ fn objects(b: &Budget, node: &Json, prefix: &str, facts: &mut VisualFacts) -> Re
                 | "columnWidth" | "dataPoint" | "grid" | "labels" | "layout" | "legend"
                 | "lineStyles" | "seriesLabels" | "total" | "valueAxis" | "values" | "wordWrap" => {
                 }
+                "general" => restricted = Some(&["formatString"][..]),
+                "y2Axis" if !card => restricted = Some(&["logAxisScale", "secLogAxisScale"][..]),
                 _ => {
                     bad_member(b, facts, &[prefix, name])?;
                     continue;
@@ -131,14 +173,105 @@ fn objects(b: &Budget, node: &Json, prefix: &str, facts: &mut VisualFacts) -> Re
             bad_member(b, facts, &[prefix, name])?;
             continue;
         };
+        let mut has_restricted = false;
         for item in b.visits(entries.iter()) {
             let Some(properties) = get(b, item?, "properties")? else {
                 continue;
             };
-            for (_, value) in members(b, properties)? {
+            for (key, value) in members(b, properties)? {
+                if prefix == "objects" {
+                    if let Some(allowed) = restricted {
+                        if allowed.contains(&key.as_str()) {
+                            has_restricted = true;
+                        } else {
+                            bad_member(b, facts, &[prefix, name])?;
+                        }
+                    }
+                    formatting_fact(b, facts, card, name, key, value)?;
+                }
                 facts.conditional_formatting |= conditional(b, value)?;
             }
         }
+        if restricted.is_some() && !has_restricted {
+            bad_member(b, facts, &[prefix, name])?;
+        }
+    }
+    Ok(())
+}
+
+fn literal<'a>(b: &Budget, value: &'a Json) -> Result<Option<&'a Json>, Limit> {
+    let Some(expr) = get(b, value, "expr")? else {
+        return Ok(None);
+    };
+    let Some(literal) = get(b, expr, "Literal")? else {
+        return Ok(None);
+    };
+    get(b, literal, "Value")
+}
+
+fn formatting_fact(
+    b: &Budget,
+    facts: &mut VisualFacts,
+    card: bool,
+    object: &str,
+    key: &str,
+    value: &Json,
+) -> Result<(), Limit> {
+    match (card, object, key) {
+        (_, "general", "formatString")
+        | (
+            false,
+            "labels",
+            "valueCustomFormatString"
+            | "titleCustomFormatString"
+            | "detailCustomFormatString"
+            | "valueFormatString"
+            | "titleFormatString"
+            | "detailFormatString",
+        ) => {
+            let chart_label = object == "labels";
+            let code = literal(b, value)?.unwrap_or(value);
+            if code.present() {
+                let state = match code.text() {
+                    Ok(text) => {
+                        b.step(text.len() as u64)?;
+                        ElementFormat::saved(text.as_str(), chart_label)
+                    }
+                    Err(_) if chart_label => ElementFormat::LabelNamed,
+                    Err(_) => ElementFormat::Refused,
+                };
+                if state > facts.element_format {
+                    facts.element_format = state;
+                }
+            }
+        }
+        (true, "labels", "labelDisplayUnits") => {
+            let unit = literal(b, value)?.unwrap_or(value);
+            let none = match &unit.value {
+                Value::Number(s) | Value::Text(s) => {
+                    let text = s.as_str();
+                    b.json_number(
+                        text.strip_suffix(['D', 'd', 'L', 'l', 'M', 'm'])
+                            .unwrap_or(text),
+                    )?
+                    .and_then(|n| n.as_f64())
+                    .is_some_and(|n| n.total_cmp(&1.0).is_eq())
+                }
+                _ => false,
+            };
+            facts.units_none = Some(facts.units_none.unwrap_or(true) && none);
+        }
+        (true, "labels", "labelPrecision") => facts.label_precision = true,
+        (false, "categoryAxis", "logAxisScale")
+        | (false, "valueAxis" | "y2Axis", "logAxisScale" | "secLogAxisScale") => {
+            let saved = literal(b, value)?;
+            let literal_false = saved.unwrap_or(value).bool().is_ok_and(|value| !value);
+            let encoded_false = saved
+                .and_then(|v| v.text().ok())
+                .is_some_and(|s| s.as_str() == "false");
+            facts.logarithmic_axis |= !literal_false && !encoded_false;
+        }
+        _ => {}
     }
     Ok(())
 }

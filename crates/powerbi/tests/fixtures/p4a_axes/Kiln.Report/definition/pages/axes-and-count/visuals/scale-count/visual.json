@@ -1,0 +1,25 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "scale-count",
+  "position": { "x": 350, "y": 210, "width": 310, "height": 170, "z": 4 },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [{
+            "field": {
+              "Aggregation": {
+                "Function": 5,
+                "Expression": {
+                  "Column": { "Property": "Weight", "Expression": { "SourceRef": { "Entity": "Loads" } } }
+                }
+              }
+            },
+            "queryRef": "Values1"
+          }]
+        }
+      }
+    }
+  }
+}

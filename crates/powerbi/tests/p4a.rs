@@ -46,3 +46,13 @@ fn refusals_match_the_expected_record() {
 fn page_selection_and_layout_match_the_expected_record() {
     assert_record("p4a_pages", include_str!("expected/p4a/p4a_pages.json"));
 }
+
+#[test]
+fn element_formats_and_log_scales_match_the_expected_record() {
+    assert_record("p4a_formats", include_str!("expected/p4a/p4a_formats.json"));
+}
+
+#[test]
+fn saved_axes_and_scaled_column_count_match_the_expected_record() {
+    assert_record("p4a_axes", include_str!("expected/p4a/p4a_axes.json"));
+}

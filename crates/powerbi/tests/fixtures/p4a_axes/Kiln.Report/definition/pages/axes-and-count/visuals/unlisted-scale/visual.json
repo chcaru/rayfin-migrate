@@ -1,0 +1,19 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "unlisted-scale",
+  "position": { "x": 350, "y": 400, "width": 310, "height": 170, "z": 6 },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [{
+            "field": { "Measure": { "Property": "Mass", "Expression": { "SourceRef": { "Entity": "Loads" } } } },
+            "queryRef": "Values1",
+            "format": "#,0,.##"
+          }]
+        }
+      }
+    }
+  }
+}

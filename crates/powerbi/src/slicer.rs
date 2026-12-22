@@ -166,7 +166,13 @@ fn other(
         .as_bytes()
         .windows(b"slicer".len())
         .any(|part| part.eq_ignore_ascii_case(b"slicer"));
-    let has_selection = readable(other_selection(d, container, node, slicer))?;
+    let has_selection = readable(other_selection(
+        d,
+        container,
+        node,
+        slicer,
+        kind.as_str() == "listSlicer",
+    ))?;
     if slicer || has_selection != Some(false) {
         let sync = if let Some(group) = d.get(node, "syncGroup")? {
             readable(sync_fields(d, group))?
@@ -181,10 +187,24 @@ fn other(
     Ok(())
 }
 
-fn other_selection(d: &Decoder<'_>, container: &Json, node: &Json, slicer: bool) -> Parsed<bool> {
+fn other_selection(
+    d: &Decoder<'_>,
+    container: &Json,
+    node: &Json,
+    slicer: bool,
+    list: bool,
+) -> Parsed<bool> {
     if let Some(objects) = d.get(node, "objects")? {
         for item in d.b.visits(objects.members()?.iter()) {
             let (name, value) = d.next(item, objects)?;
+            if list {
+                for entry in d.b.visits(value.items()?.iter()) {
+                    let entry = d.next(entry, value)?;
+                    if let Some(properties) = d.get(entry, "properties")? {
+                        properties.members()?;
+                    }
+                }
+            }
             if object_filter(d, value, name.as_str() == "general", false)? {
                 return Ok(true);
             }
@@ -248,7 +268,7 @@ fn group(visual: &Visual) -> Option<&SyncGroup> {
 
 fn refusal(visual: &Visual) -> Option<DiagnosticCode> {
     let may_hold_selection = match visual.visual_type.as_ref().map(Text::as_str) {
-        Some("advancedSlicerVisual") => {
+        Some("advancedSlicerVisual" | "listSlicer") => {
             let has_selection = visual
                 .advanced_slicer
                 .as_ref()

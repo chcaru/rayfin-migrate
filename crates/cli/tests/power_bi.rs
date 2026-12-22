@@ -134,6 +134,8 @@ fn app_input_summary_redacts_the_record_but_writes_the_app() {
     );
     assert!(String::from_utf8_lossy(&full.stderr).contains("produced, not compared with Power BI"));
     let record: Value = serde_json::from_slice(&full.stdout).unwrap();
+    assert_eq!(record["format"], "power-bi-record/1");
+    assert!(record.get("fixture").is_none());
     assert_eq!(record["openingPage"], "workshop");
     assert_eq!(record["pages"][0]["outcome"], "producedNotCompared");
     let summary_app = scratch.path().join("summary-app-input.json");
@@ -141,7 +143,7 @@ fn app_input_summary_redacts_the_record_but_writes_the_app() {
     assert!(summarized.status.success());
     let summary: Value = serde_json::from_slice(&summarized.stdout).unwrap();
     assert_eq!(summary["outcome"], "producedNotCompared");
-    assert_eq!(summary["pages"], 3);
+    assert_eq!(summary["pages"], 5);
     for name in ["p4a_page", "workshop", "Satin Parcels"] {
         assert!(!String::from_utf8_lossy(&summarized.stdout).contains(name));
     }
@@ -149,10 +151,20 @@ fn app_input_summary_redacts_the_record_but_writes_the_app() {
         std::fs::read(&app).unwrap(),
         std::fs::read(summary_app).unwrap()
     );
+    let original = std::fs::read(&app).unwrap();
+    let rejected = run(false, &app);
     assert!(
-        !run(false, &app).status.success(),
+        !rejected.status.success(),
         "must not overwrite an existing file"
     );
+    assert!(rejected.stdout.is_empty());
+    let error = String::from_utf8_lossy(&rejected.stderr);
+    assert!(
+        error.contains("Cannot write app input") && error.contains("os error"),
+        "{error}"
+    );
+    assert_eq!(std::fs::read(&app).unwrap(), original);
+    assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 2);
 }
 
 #[test]

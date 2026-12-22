@@ -542,7 +542,10 @@ rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]
 ```
 
 The command accepts the same project folder, `.pbip` shortcut, or `definition.pbir` as
-`inventory`. It writes format-16 assembly input to a new file and prints one JSON record.
+`inventory`. It writes format-17 assembly input to a new file and prints one
+`power-bi-record/1` JSON record. It reserves a new path, writes the input beside it,
+and replaces the reservation with the complete file. It does not replace a file
+that was already at the requested path.
 Use `--summary` for counts, reason and diagnostic codes, and the outcome. The full record
 and the assembly input are as sensitive as the report; `--summary` does not redact the
 assembly input.
@@ -603,26 +606,23 @@ than displaying a coerced value.
 - Filters on measures and aggregates, cross-column predicates, Top N, comparisons other
   than Equal, and unsupported literals are refused. A saved selection that another
   visual type may hold blocks the page's otherwise-ready queries and follows saved
-  sync groups. An otherwise-unplaced member, including the `Tooltips` role, zoom, and
-  anomaly detection, is named rather than ignored.
+  sync groups. A list slicer without a saved selection no longer blocks its page if
+  its objects can be read and no linked slicer blocks the group. The list slicer itself
+  is still a placeholder with `PBI0102`. An otherwise-unplaced member, including
+  the `Tooltips` role, zoom, and anomaly detection, is named rather than ignored.
 - Drawn visuals list the filter pane, conditional formatting, analytics lines, and drill
   interaction as applicable omissions. A formatting value that is not a literal or a theme
   colour counts as conditional formatting, including in the visual container. A saved
   `isDrillDisabled` or `drillFilterOtherVisuals` setting gives `drillInteraction`. A line
   with a series is drawn without a legend, so its colours are not named on the page.
-- A saved format on a value, category, or series can come from the model or the visual.
-  If either format scales a number (percent, per mille, or a scaling comma), cannot be
-  read, or is chosen by a measure expression, the visual is refused with `formatScale`.
-  A nonempty numeric format with a section that has no digit place cannot be read.
-  A column whose type is undeclared is treated as numeric for this check. A text or
-  Boolean column's model format, or a counted date's model format, is ignored; the
-  format on the visual's projection is still checked. This is the last refusal checked.
-  Of the public visuals, 12 are refused for this alone.
-- A drawn number or date with a saved format names `numberFormat`: the format is not
-  applied. Literal text and currency signs from the format are not shown. A format that
-  hides the minus sign is not applied either: the app shows it. The app writes every
-  number with digit grouping and at most two decimals, so `0.0012` is drawn as `0`.
-  Power BI may shorten a large number to `12.3K` where the app writes all its whole digits.
+- A saved logarithmic category, value, or second axis names `logarithmicAxis`:
+  the app draws a linear scale.
+  A card names `displayUnits` when it saves decimal precision or when its units are not
+  set to None. A card with no unit setting inherits the report's default to None if set.
+  The app does not apply the card's unit or precision settings.
+  Power BI may shorten a large number to `12.3K` where the app writes all its whole
+  digits; whether a saved format changes that was not observed. Chart label and axis
+  display units and decimal settings are also not applied.
 - Colours, labels, titles, data reduction, and the report's interactive behavior are not
   compared. With an applicable row limit, the app draws the first rows in the query's
   order. **Where the report saves no order, the order drawn is the tool's order and is
@@ -632,11 +632,113 @@ than displaying a coerced value.
   edge, without a sign. A column or line chart writes each category name on one line, so
   long or many names overlap.
 
+### Saved number formats
+
+A nonempty projection format wins over the model's format. For a measure, a numeric
+column, or a supported numeric aggregate, a format on the list below goes unchanged
+into the app input. A Count or Count (distinct) on a column with a declared type also
+takes its own numeric projection format. The record's `groupBy` and `values` entries
+name formats that are applied; `order.by` does not repeat them.
+
+Without an applied format, the app chooses decimal places from the result values.
+For example, a card with the single value `0.0012` writes `0.001200`.
+
+The list has one to three sections: positive, negative, and zero. Each section has
+`0`, `#,0`, or `#,##0`; it may then have one to three scaling commas and a decimal
+point followed by one to five required zeroes. A single `%` can appear in the suffix
+and multiplies by 100. Sections must agree on decimal places, scaling commas, and
+whether there is a percent sign; grouping may differ. Text before and after the
+number may be spaces, currency signs (`$`, `€`, `£`, `¥`), signs, parentheses,
+double-quoted text, or escaped characters. Exponents, fractions, digit spacing,
+optional decimal placeholders, named formats such as `General`, and text between digit
+places are not on the list. `/`, `?`, and exponent markers with a sign are excluded
+even in quoted text, as are escaped quotes.
+
+- A readable, unscaled format outside this list, such as `#,0.##`, is named
+  `numberFormat` without being applied. An unlisted format that scales or cannot
+  be read, or a dynamic measure format, gives the refusal `formatNotApplied`.
+- The app does not apply a visual's general element format (`general.formatString`).
+  If the code scales (percent, per mille, or a scaling comma) or cannot be read, the
+  visual is refused with `formatNotApplied`. It is also refused if ignoring a readable
+  unscaled element code would leave a scaling projection or model format in use.
+  Otherwise the visual follows the other drawing rules and names `numberFormat`.
+- A chart has no data labels in the app. A saved data-label code is named as
+  `numberFormat` without refusing the chart, even if the code scales or cannot be read.
+- The app names `numberFormat` without applying an unscaled, supported model format
+  on a counted numeric column. A scaled format on that column is refused. A column
+  without a declared type follows the same rule, also for Sum and Average. A text
+  or Boolean column's own format follows that rule except when the visual shows an
+  explicitly formatted count.
+- A text or Boolean column's model format, and a counted date's model format,
+  are ignored. A date's model format is named as `numberFormat`. A date's projection
+  format is named if it has no `0`, `#`, `%`, or `‰` outside quotes or escapes, or
+  if it is a readable numeric format that only adorns the value without scaling it.
+  Otherwise it is refused.
+
+On 2026-12-22, 742 patterns of this list were compared with en-US DAX
+[`FORMAT`](https://learn.microsoft.com/en-us/dax/format-function-dax) on 69 synthetic
+inputs, through Power BI Execute Queries v1.0; the service did not report its engine
+build. Using the producer's rule, all 7,911 strings matched: whole numbers 370/370,
+doubles 6,745/6,745, and fixed decimals 796/796. On 80 more typed pairs, whole
+numbers matched 32/32 as exact integers (25/32 as JavaScript Numbers), doubles
+40/40, and fixed decimals 7/8. The fixed decimal
+`12345678901234.5678` differs under `0.00%`: the JavaScript Number loses digits
+before the pattern sees it. These samples do not establish how `FORMAT` handles
+an exact tie when rounding to 15 significant digits, doubles just below a
+rounding half, or doubles above the largest tested value (about `9.007e15`).
+With no declared type, all 7,911 pattern answers still matched. On the typed
+pairs, treating the same values as unknown matched 32/32 whole numbers as exact
+integers (25/32 as JavaScript Numbers), 19/40 doubles, and 4/8 fixed decimals.
+
+The earlier app's automatic format matched 222 of the 7,991 answers on a
+single-value card and 1,245 in a chart tooltip for at least one tested range,
+using exact integers for whole-number inputs and fractional companions for
+doubles. Declared types kept every match. Without a declared type, five pairs
+of a large double and a format no longer match in tooltips. Treating the
+whole-number inputs as JavaScript Numbers raised the tooltip count to 1,277
+and did not change the five losses.
+
+The applied pattern uses one of three precision levels:
+
+| Result type | Level | Number written |
+|---|---|---|
+| Declared `double`, directly or in Sum, Average, Minimum or Maximum, and Average of `int64` | `double` | Round to 15 significant digits, then scale and format that decimal exactly. |
+| Count, Count (distinct), other declared whole-number results, and unknown types (including a measure without a declared type) | `whole` | Keep exactly supplied whole digits and use the default pattern rounding for fractions. |
+| Declared fixed decimals | `fixed` | Format the received value without a 15-digit round or a four-place pre-round. |
+
+Some 16-digit fixed decimals from measures without a declared type still lose
+digits, as they do without an applied format. Converting to a JavaScript Number
+can also lose digits before a pattern sees them. Declared doubles and fixed decimals
+are written in digits, not exponent notation, even at `1e21`.
+Without a declared type, a whole value of more than 15 digits can differ from
+`FORMAT`, even where the app without formats drew it right beside a fractional
+row. From `1e21` it can be written with an exponent.
+
+Optional fractional forms `.#` and `.##` are not on the list: at `1`, `FORMAT`
+kept the decimal point and the kit did not.
+
+The published package `powerbi-visuals-utils-formattingutils` 7.0.0 differed from
+`FORMAT` on 9,675 synthetic pairs on those patterns:
+
+| Difference | Pairs | Pattern and value | `FORMAT` | npm formatter |
+|---|---:|---|---|---|
+| Zero sign or section | 6,108 | `0;-0` at `-0.05` | `0` | `-0` |
+| Rounding | 1,536 | `0%` at `1.005` | `101%` | `100%` |
+| Scaling or digit placement | 2,031 | `0,;(0,);0,` at `-1.5` | `0` | `(2)` |
+
+These are observations of en-US `FORMAT` and of the two libraries, not of a
+Power BI visual. Which formatter a visual follows is not known, so a visual may
+round a half or sign a zero otherwise than `FORMAT` and the app. What a visual
+writes, including the effects of locale, display units, or axis labels, was not
+observed.
+
 On the public samples on 2026-12-22, 30 of 38 project shortcuts opened. The producer
-emitted 76 pages and 377 zones: 20 drawn zones (14 cards, three clustered column charts,
-two clustered bar charts, and one line chart) and 357 placeholders. Fifteen of the 20 drawn
-visuals have a saved format that is not applied. Twelve pages had a drawn zone; every
-non-empty page had a placeholder.
+emitted 76 pages and 377 zones: 32 drawn zones (25 cards, three clustered column charts,
+two clustered bar charts, and two line charts) on 14 pages, and 345 placeholders.
+Every non-empty page had a placeholder. Twelve visuals that were refused for their
+formats are now drawn. In all, 25 of the 32 apply a saved format, two name `numberFormat`
+without applying one, and five have no format. Twenty-four cards name `displayUnits`.
+Both lines name `legend`; the one already drawn before also names `logarithmicAxis`.
 
 Every produced page has the sole outcome `producedNotCompared`: **produced, not
 compared with Power BI**. No query from a produced app has been run against a model.

@@ -1,6 +1,5 @@
 {
-  "format": "pbi-produced-expected/1",
-  "fixture": "p4a_page",
+  "format": "power-bi-record/1",
   "openingPage": "workshop",
   "openingFallback": false,
   "pages": [
@@ -52,7 +51,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -98,7 +98,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -424,7 +425,8 @@
             "order": [],
             "omissions": [
               "filterPane",
-              "drillInteraction"
+              "drillInteraction",
+              "displayUnits"
             ]
           }
         },
@@ -471,7 +473,8 @@
             "order": [],
             "omissions": [
               "filterPane",
-              "conditionalFormatting"
+              "conditionalFormatting",
+              "displayUnits"
             ]
           }
         },
@@ -553,7 +556,8 @@
             "groupBy": [],
             "values": [
               {
-                "measure": "'Stilton''s Porcelain'[Kiln Toll]"
+                "measure": "'Stilton''s Porcelain'[Kiln Toll]",
+                "format": "\\$#,0.00;(\\$#,0.00);\\$#,0.00"
               }
             ],
             "filters": [
@@ -582,7 +586,7 @@
             "order": [],
             "omissions": [
               "filterPane",
-              "numberFormat"
+              "displayUnits"
             ]
           }
         },
@@ -629,7 +633,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -676,7 +681,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         }
@@ -795,7 +801,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -915,7 +922,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -1007,7 +1015,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -1099,7 +1108,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -1191,7 +1201,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -1283,7 +1294,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         },
@@ -1379,7 +1391,8 @@
             ],
             "order": [],
             "omissions": [
-              "filterPane"
+              "filterPane",
+              "displayUnits"
             ]
           }
         }
@@ -1463,7 +1476,816 @@
             ],
             "order": [],
             "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "format-forms",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "money-card",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Parcel Fee]",
+                "format": "\\$#,0;(\\$#,0);\\$#,0"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "share-line",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "line",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Ring Stage]",
+                "role": "Category",
+                "sortBy": "'Stilton''s Porcelain'[Ring Step]"
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Perfect Share]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Ring Step]",
+                "direction": "ascending",
+                "source": "added"
+              },
+              {
+                "by": "'Stilton''s Porcelain'[Ring Stage]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
               "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "share-columns",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Perfect Share]",
+                "format": "0.0%;-0.0%;0.0%"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Shape Band]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "density-card",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Mean Density]",
+                "format": "#,0.00"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "kilo-card",
+          "rect": {
+            "x": 20,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]",
+                "format": "#,0,\"K\""
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "own-format-card",
+          "rect": {
+            "x": 330,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Crate Tally]",
+                "format": "0.0"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "kiln-year-columns",
+          "rect": {
+            "x": 640,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Kiln Year]",
+                "role": "Category",
+                "sortBy": null,
+                "format": "0"
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Kiln Year]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "average-fee-bars",
+          "rect": {
+            "x": 950,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredBar",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Firing Tray]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "aggregate": "average",
+                "column": "'Stilton''s Porcelain'[Guild Fee]",
+                "format": "\\$#,0.00"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Firing Tray]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "own-count-card",
+          "rect": {
+            "x": 20,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "countDistinct",
+                "column": "'Stilton''s Porcelain'[Crate Number]",
+                "format": "#,0"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "crate-count-card",
+          "rect": {
+            "x": 330,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "count",
+                "column": "'Stilton''s Porcelain'[Crate Number]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "fired-on-line",
+          "rect": {
+            "x": 640,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "line",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Fired On]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Fired On]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        },
+        {
+          "visual": "own-month-columns",
+          "rect": {
+            "x": 950,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "clusteredColumn",
+            "groupBy": [
+              {
+                "column": "'Stilton''s Porcelain'[Marked On]",
+                "role": "Category",
+                "sortBy": null
+              }
+            ],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [
+              {
+                "by": "'Stilton''s Porcelain'[Marked On]",
+                "direction": "ascending",
+                "source": "added"
+              }
+            ],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "card-units",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "units-none-card",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "units-thousands-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
+            ]
+          }
+        },
+        {
+          "visual": "units-none-decimals-card",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [
+              {
+                "column": "'Stilton''s Porcelain'[Shape Band]",
+                "conditions": [
+                  {
+                    "from": "report",
+                    "test": {
+                      "in": [
+                        {
+                          "text": "Chalk"
+                        },
+                        {
+                          "text": "Dusk"
+                        },
+                        {
+                          "text": "Flax"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "displayUnits"
             ]
           }
         }
