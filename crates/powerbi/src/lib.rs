@@ -6,6 +6,7 @@
 mod budget;
 mod decode;
 mod error;
+mod facts;
 mod json;
 mod limits;
 mod model;
@@ -21,6 +22,7 @@ mod visual;
 
 pub mod codes;
 pub mod inventory;
+pub mod produce;
 
 pub use budget::{Boxed, List, Text};
 pub use error::Error;

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "filter-top-n",
+  "position": {
+    "x": 640,
+    "y": 20.0,
+    "width": 290,
+    "height": 165,
+    "z": 3
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "type": "TopN",
+        "name": "ranked",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Type": 0,
+              "Name": "pot",
+              "Entity": "Stilton's Porcelain"
+            },
+            {
+              "Type": 2,
+              "Name": "trayrank",
+              "Expression": {
+                "Subquery": {
+                  "Query": {
+                    "Top": 4,
+                    "Select": [
+                      {
+                        "Name": "ranked-band",
+                        "Column": {
+                          "Property": "Shape Band",
+                          "Expression": {
+                            "SourceRef": {
+                              "Source": "pot"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "From": [
+                      {
+                        "Type": 0,
+                        "Name": "pot",
+                        "Entity": "Stilton's Porcelain"
+                      }
+                    ],
+                    "Version": 2,
+                    "OrderBy": [
+                      {
+                        "Direction": 2,
+                        "Expression": {
+                          "Measure": {
+                            "Property": "Satin Parcels",
+                            "Expression": {
+                              "SourceRef": {
+                                "Source": "pot"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Property": "Shape Band",
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "pot"
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "Table": {
+                    "SourceRef": {
+                      "Source": "trayrank"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

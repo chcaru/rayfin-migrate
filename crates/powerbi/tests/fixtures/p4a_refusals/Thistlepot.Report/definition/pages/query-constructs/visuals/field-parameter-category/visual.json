@@ -1,0 +1,68 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "field-parameter-category",
+  "position": {
+    "x": 640,
+    "y": 384.0,
+    "width": 290,
+    "height": 165,
+    "z": 11
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Shape Band",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Category1"
+            }
+          ],
+          "fieldParameters": [
+            {
+              "parameterExpr": {
+                "Column": {
+                  "Property": "Choice Label",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Copper Choice"
+                    }
+                  }
+                }
+              },
+              "length": 1,
+              "index": 0
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Y1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

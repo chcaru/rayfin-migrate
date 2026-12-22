@@ -1,0 +1,87 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "line-series-sort-column",
+  "position": {
+    "x": 20,
+    "y": 202.0,
+    "width": 290,
+    "height": 165,
+    "z": 5
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Ring Stage",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Category1"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Glaze Finish",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Series1"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Glaze Yield",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Y1"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Property": "Ring Stage",
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Stilton's Porcelain"
+                  }
+                }
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    }
+  }
+}

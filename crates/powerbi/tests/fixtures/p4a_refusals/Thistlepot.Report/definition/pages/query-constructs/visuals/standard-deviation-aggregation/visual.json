@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "standard-deviation-aggregation",
+  "position": {
+    "x": 330,
+    "y": 748.0,
+    "width": 290,
+    "height": 165,
+    "z": 18
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Aggregation": {
+                  "Function": 7,
+                  "Expression": {
+                    "Column": {
+                      "Property": "Pieces Loaded",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Stilton's Porcelain"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

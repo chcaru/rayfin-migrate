@@ -1,0 +1,96 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "reverse-peer-selector",
+  "position": {
+    "x": 20,
+    "y": 20.0,
+    "width": 290,
+    "height": 165,
+    "z": 1
+  },
+  "visual": {
+    "visualType": "slicer",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Shape Band",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "filter": {
+              "filter": {
+                "Version": 2,
+                "From": [
+                  {
+                    "Type": 0,
+                    "Name": "pot",
+                    "Entity": "Stilton's Porcelain"
+                  }
+                ],
+                "Where": [
+                  {
+                    "Condition": {
+                      "In": {
+                        "Values": [
+                          [
+                            {
+                              "Literal": {
+                                "Value": "'Dusk'"
+                              }
+                            }
+                          ],
+                          [
+                            {
+                              "Literal": {
+                                "Value": "'Chalk'"
+                              }
+                            }
+                          ]
+                        ],
+                        "Expressions": [
+                          {
+                            "Column": {
+                              "Property": "Shape Band",
+                              "Expression": {
+                                "SourceRef": {
+                                  "Source": "pot"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "syncGroup": {
+      "groupName": "apricot-sync",
+      "fieldChanges": true,
+      "filterChanges": true
+    }
+  }
+}

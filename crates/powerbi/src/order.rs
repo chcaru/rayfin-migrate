@@ -78,6 +78,7 @@ enum Mark {
     Active,
     Settled,
     Cyclic,
+    Dangling,
 }
 
 pub(crate) fn visuals(
@@ -118,6 +119,7 @@ pub(crate) fn visuals(
             link.parent = lookup(b, &names, parent)?
                 .filter(|p| vs.get(*p).is_some_and(|v| v.group_mode.is_some()));
             if link.parent.is_none() {
+                link.mark = Mark::Dangling;
                 s.reject(
                     b,
                     &mut vs.get_mut(i).ok_or(Reason::Invalid)?.status,
@@ -133,14 +135,18 @@ pub(crate) fn visuals(
         b.step(1)?;
         let mut walk = List::default();
         let mut next = Some(i);
-        let mut cyclic = false;
+        let mut refusal = None;
         while let Some(index) = next {
             b.step(1)?;
             let link = links.get_mut(index).ok_or(Reason::Invalid)?;
             match link.mark {
                 Mark::Settled => break,
                 Mark::Active | Mark::Cyclic => {
-                    cyclic = true;
+                    refusal = Some((Reason::Cycle, Mark::Cyclic));
+                    break;
+                }
+                Mark::Dangling => {
+                    refusal = Some((Reason::Reference, Mark::Dangling));
                     break;
                 }
                 Mark::New => {
@@ -153,13 +159,13 @@ pub(crate) fn visuals(
         for index in b.visits(walk) {
             let index = index?;
             let link = links.get_mut(index).ok_or(Reason::Invalid)?;
-            if cyclic {
+            if let Some((reason, mark)) = refusal {
                 link.parent = None;
-                link.mark = Mark::Cyclic;
+                link.mark = mark;
                 s.reject(
                     b,
                     &mut vs.get_mut(index).ok_or(Reason::Invalid)?.status,
-                    Reason::Cycle,
+                    reason,
                 )?;
             } else {
                 link.mark = Mark::Settled;
@@ -187,19 +193,14 @@ pub(crate) fn visuals(
     }
     while let Some(index) = queue.pop() {
         b.step(1)?;
-        let vis = values
+        let mut vis = values
             .get_mut(index)
             .and_then(Option::take)
             .ok_or(Reason::Invalid)?;
+        let link = links.get(index).ok_or(Reason::Invalid)?;
+        vis.facts.has_root_group = link.parent.is_some();
         b.list_push(&mut ordered, vis)?;
-        for child in b.visits(
-            links
-                .get(index)
-                .ok_or(Reason::Invalid)?
-                .children
-                .iter()
-                .rev(),
-        ) {
+        for child in b.visits(link.children.iter().rev()) {
             b.list_push(&mut queue, *child?)?;
         }
     }
@@ -235,6 +236,7 @@ mod tests {
     ) -> Result<Visual, Error> {
         Ok(Visual {
             is_group: false,
+            facts: crate::facts::VisualFacts::default(),
             slicer_objects_read: false,
             status: disposition(b, document)?,
             id: None,

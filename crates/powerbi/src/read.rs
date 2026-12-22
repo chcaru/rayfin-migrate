@@ -63,9 +63,19 @@ pub fn open_inventory_with(
     entry: Entry<'_>,
     limits: Limits,
 ) -> Result<Inventory, Error> {
+    inspect(root, entry, limits, false)
+}
+
+pub(crate) fn inspect(
+    root: &Path,
+    entry: Entry<'_>,
+    limits: Limits,
+    collect_facts: bool,
+) -> Result<Inventory, Error> {
     Inspection {
         reader: Reader::new(root, limits)?,
         scan: Scan::default(),
+        collect_facts,
     }
     .read(entry)
 }
@@ -73,6 +83,7 @@ pub fn open_inventory_with(
 struct Inspection<'a> {
     reader: Reader<'a>,
     scan: Scan,
+    collect_facts: bool,
 }
 
 struct PageEntry {
@@ -498,6 +509,9 @@ impl Inspection<'_> {
                             v.status = self
                                 .scan(&document, |d, node| visual::decode(d, node, &mut v, custom))?
                                 .1;
+                            if self.collect_facts && v.status.read {
+                                v.facts = crate::facts::read(&self.reader.budget, &document.json)?;
+                            }
                         }
                         Err(e) => v.status = self.scan.unopened(&self.reader, &path, e)?,
                     }
@@ -1052,6 +1066,7 @@ fn empty_visual(b: &Budget, path: &str) -> Result<Visual, Error> {
         rectangle: None,
         hidden: None,
         is_group: false,
+        facts: crate::facts::VisualFacts::default(),
         group_label: None,
         group_mode: None,
         visual_type: None,

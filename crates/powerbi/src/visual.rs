@@ -37,7 +37,7 @@ pub(crate) fn decode(
         let header = if let Ok(kind) = &kind {
             out.visual_type = Some(kind.clone());
             let before = (d.s.coverage.json, d.s.coverage.ignored_by_rule);
-            let header = slicer::header(d, node, kind, out);
+            let header = slicer::header(d, root, node, kind, out);
             if header.is_err() && kind.as_str() == "slicer" {
                 (d.s.coverage.json, d.s.coverage.ignored_by_rule) = before;
             }

@@ -1,0 +1,9 @@
+model CeramicWorkshop
+	culture: en-US
+	defaultMode: import
+
+ref table 'Stilton''s Porcelain'
+ref table 'Mosscup Swatch'
+ref table 'Cerulean Cycle'
+ref table 'Copper Choice'
+ref table 'Moth Chronology'

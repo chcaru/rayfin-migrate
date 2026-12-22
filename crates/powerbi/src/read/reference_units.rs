@@ -30,6 +30,7 @@ fn every_fixture_part_matches_independent_unit_counts() {
         }
         let fixture = build();
         let mut inspection = Inspection {
+            collect_facts: false,
             reader: Reader::new(fixture.root(), Limits::default()).unwrap(),
             scan: Scan {
                 part_units: Some(BTreeMap::new()),

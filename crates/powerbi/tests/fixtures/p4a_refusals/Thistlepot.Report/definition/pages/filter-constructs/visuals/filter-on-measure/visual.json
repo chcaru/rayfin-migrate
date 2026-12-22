@@ -1,0 +1,77 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "filter-on-measure",
+  "position": {
+    "x": 20,
+    "y": 20.0,
+    "width": 290,
+    "height": 165,
+    "z": 1
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "measure-condition",
+        "type": "Advanced",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Type": 0,
+              "Name": "pot",
+              "Entity": "Stilton's Porcelain"
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "Comparison": {
+                  "Left": {
+                    "Measure": {
+                      "Property": "Satin Parcels",
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "pot"
+                        }
+                      }
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "3L"
+                    }
+                  },
+                  "ComparisonKind": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

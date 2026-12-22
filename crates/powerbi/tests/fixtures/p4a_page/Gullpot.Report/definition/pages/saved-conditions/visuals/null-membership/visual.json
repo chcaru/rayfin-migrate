@@ -1,0 +1,82 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "null-membership",
+  "position": {
+    "x": 20,
+    "y": 384.0,
+    "width": 290,
+    "height": 165,
+    "z": 9
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "blank-stamp",
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Type": 0,
+              "Name": "pot",
+              "Entity": "Stilton's Porcelain"
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "null"
+                        }
+                      }
+                    ]
+                  ],
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Property": "Stamp Code",
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "pot"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

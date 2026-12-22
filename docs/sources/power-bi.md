@@ -1,8 +1,9 @@
 # Power BI reports as a source
 
 **Status: in progress.** The offline reader inventories enhanced PBIR report definitions and
-local TMDL semantic models. It does not generate apps.
-See the [current reader](#current-offline-reader); the rest of this page describes the proposal.
+local TMDL semantic models. The offline producer writes assembly input for a limited set of
+visuals. Its output is **produced, not compared with Power BI**. The first two sections
+describe those commands; the remaining sections describe the proposed end-to-end migration.
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
 
@@ -232,6 +233,13 @@ and its selection is not read; it blocks the queries on its page and on pages sy
 only if it holds a saved selection or the reader could not tell whether it holds one. A
 refused visual whose type could not be read blocks its own page only, because its sync group
 is unknown.
+
+For other visual types, a saved filter under `objects`, or `objects` that cannot be read,
+blocks otherwise-ready queries on the page and follows any saved sync group. A visual
+whose type name contains `slicer` also blocks those queries if it cannot be read or if
+it has a condition in its own `filterConfig`. For other visual types a visual-level
+filter is not a slicer selection. These blockers affect readiness in the inventory as
+well as the offline producer's `queryBlocked` placeholders.
 
 When a `slicer` is refused, its name, position, type, visibility and the members read before
 the refusal are consumed, and the parts of its file the reader did not interpret, including
@@ -527,6 +535,113 @@ refusal. One report had an external model. The test counts 200 tables, 1,729 col
 376 measures, 141 relationships, 198 partitions, four roles and 24 cultures in the opened
 catalogs.
 
+## Current offline producer
+
+```text
+rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]
+```
+
+The command accepts the same project folder, `.pbip` shortcut, or `definition.pbir` as
+`inventory`. It writes format-16 assembly input to a new file and prints one JSON record.
+Use `--summary` for counts, reason and diagnostic codes, and the outcome. The full record
+and the assembly input are as sensitive as the report; `--summary` does not redact the
+assembly input.
+
+The producer makes one dashboard descriptor without a layout plan for each readable,
+visible, non-tooltip page with desktop dimensions, including empty pages. The record lists
+excluded pages with reasons. The app opens the saved opening page when produced, or the
+first produced page in report order. Zones follow the report's drawing order. Rectangles
+round each edge separately to whole pixels, then subtract; page dimensions round the
+same way. A visible visual group gets one placeholder on its own rectangle, not one zone
+per member. A hidden visual, a group's member included, has no zone and is named in the
+record. A hidden slicer's saved selection may still apply.
+
+### The closed list of translated queries
+
+Only `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lineChart` are drawn.
+A card has one value, a chart one category and one value, and a line may also have
+a series. Tables are a later slice because the app's component library does not yet
+keep a long table's values in line with its row labels. The citations below document
+the DAX forms the producer uses, not equivalence to the queries that Power BI sends.
+
+| What the producer translates | DAX form and documented behavior |
+|---|---|
+| Ungrouped card, including a blank value | `CALCULATETABLE(ROW(...), <filters>)`. [`ROW`](https://learn.microsoft.com/en-us/dax/row-function-dax#return-value) returns one row. [`CALCULATETABLE`](https://learn.microsoft.com/en-us/dax/calculatetable-function-dax#remarks) evaluates that table expression in the modified filter context. |
+| Model columns on a chart category or a line series | `SUMMARIZECOLUMNS` groups by those columns, with the filter tables and named value. Its [parameters and remarks](https://learn.microsoft.com/en-us/dax/summarizecolumns-function-dax) describe grouping, where filter tables apply, and the removal of rows with all expressions blank. |
+| A bound model measure | The query evaluates it by its qualified name, without rewriting the measure expression. The [DAX syntax reference](https://learn.microsoft.com/en-us/dax/dax-syntax-reference#syntax-requirements) describes qualified names. |
+| Supported implicit aggregates, by saved function code and not by projection label | The public [semanticQuery 1.4.0] schema's `QueryAggregateFunction` defines codes 0 to 5: 0 [`SUM`](https://learn.microsoft.com/en-us/dax/sum-function-dax); 1 [`AVERAGE`](https://learn.microsoft.com/en-us/dax/average-function-dax); 2 [`DISTINCTCOUNT`](https://learn.microsoft.com/en-us/dax/distinctcount-function-dax#remarks), which counts a blank as a distinct value; 3 [`MIN`](https://learn.microsoft.com/en-us/dax/min-function-dax); 4 [`MAX`](https://learn.microsoft.com/en-us/dax/max-function-dax); 5 [`COUNTA`](https://learn.microsoft.com/en-us/dax/counta-function-dax#remarks), which counts nonblank values. |
+| Saved conditions on one model column | For each column, one `FILTER(ALL('Table'[Column]), ...)`. [`FILTER`](https://learn.microsoft.com/en-us/dax/filter-function-dax#parameters) tests the expression per row; [`ALL(Column)`](https://learn.microsoft.com/en-us/dax/all-function-dax#remarks) removes filters from the named column. Conditions on that column are conjoined in report, page, visual, then slicer order. |
+| Membership, equality, and their Boolean composition | Nonempty `In` emits `IN`; Equal emits `==`. `Not`, `And`, and `Or` emit `NOT(...)`, `&&`, and `||` over those forms on the same column. The [operator reference](https://learn.microsoft.com/en-us/dax/dax-operator-reference#comparison-operators) and the [`CONTAINSROW` remarks](https://learn.microsoft.com/en-us/dax/containsrow-function-dax#remarks) describe strict equality and membership. |
+| An ordinary slicer's saved selection | An `In` selection on one model column is another filter if the slicer is on the same page and the report saves no interaction from it to the target. Several such slicers apply together. Readable selections in a sync group must agree as sets. A slicer with no selection contributes nothing. The [slicer documentation](https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-slicers?tabs=powerbi-desktop#sync-and-use-slicers-on-other-pages) describes saved selection, sync and visibility as separate concerns. |
+| A grouped column's sort-by column and a saved sort | The [model's sort-by column](https://learn.microsoft.com/en-us/dotnet/api/microsoft.analysisservices.tabular.column.sortbycolumn) is grouped with its column and not displayed. The query's [`ORDER BY`](https://learn.microsoft.com/en-us/dax/dax-queries#order-by-optional) names a grouped column or value with its saved direction. A chart with a series cannot order by its value. Grouped columns not already ordered supply ascending tie-breakers in field order, through their sort-by columns. |
+
+Filter literals must match the column type: text, number, Boolean or supported date-time,
+with `null` for blank. Equal with zero, empty text, false, or the zero date is refused,
+including inside a Boolean condition. The DAX operator reference documents that ordinary
+`=` can let a blank meet those values; the producer does not choose a Power BI reading.
+
+The producer refuses a measure with a declared nonnumeric type, and Minimum or Maximum
+on a nonnumeric column. **A measure with no declared type is given to the app as a
+number.** If the result is neither a number nor blank, the visual shows an error rather
+than displaying a coerced value.
+
+### Refusals, omissions, and what is unchecked
+
+- A placeholder names an unmapped type, a reader visual refusal or query blocker, or
+  the first applicable producer refusal. The producer refuses missing queries or values,
+  unsupported projection roles and shapes, saved drill state or hierarchy levels (including
+  auto date hierarchies),
+  calculation groups, field parameters, report-local measures, small multiples, a secondary
+  axis, show-items-with-no-data, unsupported aggregates or value types, `keepUniqueRows`,
+  a series in a clustered bar or column chart, several values in a card or chart, and
+  unsupported ordering. A projection's
+  `active` flag is allowed only when it is true and that role contains just one projection.
+  Native visual calculations that the reader refuses are reported with the reader's code.
+  A chart that repeats a grouped column is also refused. A missing parent, a cycle in
+  the parent chain, or a visual the reader could not open gets `visualRefused` with the
+  reader's code. A missing rectangle also has its own diagnostic.
+- Filters on measures and aggregates, cross-column predicates, Top N, comparisons other
+  than Equal, and unsupported literals are refused. A saved selection that another
+  visual type may hold blocks the page's otherwise-ready queries and follows saved
+  sync groups. An otherwise-unplaced member, including the `Tooltips` role, zoom, and
+  anomaly detection, is named rather than ignored.
+- Drawn visuals list the filter pane, conditional formatting, analytics lines, and drill
+  interaction as applicable omissions. A formatting value that is not a literal or a theme
+  colour counts as conditional formatting, including in the visual container. A saved
+  `isDrillDisabled` or `drillFilterOtherVisuals` setting gives `drillInteraction`. A line
+  with a series is drawn without a legend, so its colours are not named on the page.
+- A saved format on a value, category, or series can come from the model or the visual.
+  If either format scales a number (percent, per mille, or a scaling comma), cannot be
+  read, or is chosen by a measure expression, the visual is refused with `formatScale`.
+  A nonempty numeric format with a section that has no digit place cannot be read.
+  A column whose type is undeclared is treated as numeric for this check. A text or
+  Boolean column's model format, or a counted date's model format, is ignored; the
+  format on the visual's projection is still checked. This is the last refusal checked.
+  Of the public visuals, 12 are refused for this alone.
+- A drawn number or date with a saved format names `numberFormat`: the format is not
+  applied. Literal text and currency signs from the format are not shown. A format that
+  hides the minus sign is not applied either: the app shows it. The app writes every
+  number with digit grouping and at most two decimals, so `0.0012` is drawn as `0`.
+  Power BI may shorten a large number to `12.3K` where the app writes all its whole digits.
+- Colours, labels, titles, data reduction, and the report's interactive behavior are not
+  compared. With an applicable row limit, the app draws the first rows in the query's
+  order. **Where the report saves no order, the order drawn is the tool's order and is
+  not checked against Power BI.** Added tie-breakers are unchecked too.
+- Two limits of the app's component library can show with real data. A card draws its
+  number at a size set by the card's height, and cuts a number wider than the card at its
+  edge, without a sign. A column or line chart writes each category name on one line, so
+  long or many names overlap.
+
+On the public samples on 2026-12-22, 30 of 38 project shortcuts opened. The producer
+emitted 76 pages and 377 zones: 20 drawn zones (14 cards, three clustered column charts,
+two clustered bar charts, and one line chart) and 357 placeholders. Fifteen of the 20 drawn
+visuals have a saved format that is not applied. Twelve pages had a drawn zone; every
+non-empty page had a placeholder.
+
+Every produced page has the sole outcome `producedNotCompared`: **produced, not
+compared with Power BI**. No query from a produced app has been run against a model.
+No produced page has been compared with Power BI.
+
 ## Goal
 
 A Power BI report goes in; a full-code Fabric app built on Rayfin comes out, drawn with the same
@@ -587,7 +702,7 @@ recorded reason, or reported as a diagnostic.
 
 ### Which IR it targets, and why
 
-The front end should target the **assembly input**, not the semantic IR or the data plan:
+The offline producer targets the **assembly input**, not the semantic IR or the data plan:
 
 - The **source IR** (`rfm_ir::workbook`) is a Tableau workbook in Tableau's terms, by design.
 - The **semantic IR** (`rfm_ir::semantic`) exists to resolve a calculation language: column
@@ -606,11 +721,10 @@ The front end should target the **assembly input**, not the semantic IR or the d
 So everything below the assembly input stays: the component library, the assembler, the build,
 the gates' comparisons, deployment with the `rayfin` CLI, fleet landing and the catalog.
 
-### What must generalise first
+### What the full migration path still needs
 
-The assembly input is neutral in purpose but still shaped by Tableau, and today only the Tableau
-front end builds it (`rfm-assemble`, from the workbook, its semantic IR, the layout and visual
-plans and the oracle capture). Before a second front end can target it:
+The assembly input can describe pages without a layout plan, as the offline producer does.
+The full migration path retains source-specific assumptions beyond that descriptor:
 
 | Today (Tableau's terms) | Needed |
 |---|---|
@@ -622,11 +736,8 @@ plans and the oracle capture). Before a second front end can target it:
 | Names (components, files, DOM ids) are derived from Tableau's names | Derived from the source's names, by the same deterministic rule |
 | Fixtures and the gates' references are Tableau captures (`rfm_ir::oracle`) | A reference the gates can read whatever the source: a source-neutral capture, or a second capture type the gates accept |
 
-The order matters. Generalising the assembly input with the Tableau front end as its only producer,
-and showing the Tableau results unchanged, comes before any Power BI code
-([roadmap, stage 1](../roadmap.md#power-bi-reports-stages)). Whether the visual plan
-(`rfm_ir::visual`) generalises too, or a Power BI front end goes straight to the chart
-description, is [open question 5](#open-questions).
+The offline producer goes straight to the chart description. Whether the visual plan
+(`rfm_ir::visual`) generalises for the end-to-end migration is still open.
 
 ## How proof would work
 
@@ -681,7 +792,7 @@ experiments at most, under its terms. As with the Tableau census, you supply the
 files outside the repository; publish counts and blocker names only. Whether a public set of useful size exists is
 [open question 8](#open-questions).
 
-## The first slice
+## The first end-to-end slice
 
 One report page of common visuals, end to end, on a semantic model the contributor owns:
 
@@ -738,8 +849,8 @@ are G2, G3 and G4c, in later slices, and the pull request should say that they w
    totals and subtotals, row order, data reduction, blank rows?
 4. Which oracle route works without a paid capacity, and how complete is a visual's exported
    data?
-5. Does the visual plan generalise, or does the Power BI front end go straight to the chart
-   description?
+5. Does the visual plan (`rfm_ir::visual`) generalise for the end-to-end migration?
+   The offline producer does not use it.
 6. Power BI's default theme uses fonts that cannot be bundled, as Tableau's do. Which open
    substitutes, measured how?
 7. What does "wholly migrated" mean for a report: every page, tooltip pages, drill-through

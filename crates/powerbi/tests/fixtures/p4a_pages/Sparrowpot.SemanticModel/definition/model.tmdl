@@ -1,0 +1,5 @@
+model CeramicWorkshop
+	culture: en-US
+	defaultMode: import
+
+ref table 'Stilton''s Porcelain'

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "variance-aggregation",
+  "position": {
+    "x": 640,
+    "y": 748.0,
+    "width": 290,
+    "height": 165,
+    "z": 19
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Aggregation": {
+                  "Function": 8,
+                  "Expression": {
+                    "Column": {
+                      "Property": "Pieces Loaded",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Stilton's Porcelain"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

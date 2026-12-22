@@ -1,9 +1,10 @@
 # Adding a source
 
 **Status: one source works.** Tableau workbooks are the only source the tool migrates.
-Power BI report reading is in progress: an offline command inventories enhanced PBIR reports
-and their local TMDL models. Access databases are in progress: a first
-command reads a database saved as a template, and nothing is migrated yet. This page says what
+Power BI is in progress: offline commands inventory enhanced PBIR reports and their local TMDL
+models and write assembly input for supported pages. No result is compared with Power BI.
+Access databases are in progress: a first command reads a database saved as a template, and
+nothing is migrated yet. This page says what
 adding a source takes, in the order the work goes. Several shared parts of the tool were
 built for the first source and are not yet general; [What is not general
 yet](#what-is-not-general-yet) names each one, so that nobody plans on something that is not there.
@@ -97,7 +98,7 @@ gates it stands for:
 | The command-line contract | [AGENTS.md](../../AGENTS.md), section 8: JSON on stdout, everything for people on stderr, exit codes | Ready. It binds every command of every source |
 | Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The shared bounded reading, `rfm-bounded` ([crates/bounded](../../crates/bounded)): the budget and kept text, the XML guard and parse, the archive preflight and entry reading. The Access reader uses it | Shared for the budget, XML and archives; the Tableau reader does not use it yet. A new reader uses `rfm-bounded`, with the Access reader as the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget |
 | Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. `bounded` (the charged-output walk and the source scan of a budgeted reader) is shared. The builders and the `corpus` helpers are for Tableau workbooks |
-| The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. Only the Tableau front end produces the assembly input. What a second report source needs changed first is in the [Power BI proposal](power-bi.md#what-must-generalise-first). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
+| The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. The Tableau front end produces the assembly input; the offline Power BI producer writes it for supported pages. What the full Power BI path still needs is in the [Power BI page](power-bi.md#what-the-full-migration-path-still-needs). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
 | The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | The value gate compares a plain table (`CandidateTable`) with rows read from Tableau's capture (`rfm_ir::oracle`): the comparison and its rules are general, the reference type is not. The code-health gate (G6) judges a generated project in the shape the assembler writes |
 | The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | They take a Tableau workbook: the steps, the scorecard's identity and the portfolio's counts are in workbooks and worksheets |
 | The census | `cargo xtask census` ([xtask/src/census.rs](../../xtask/src/census.rs)) | It runs the Tableau commands on `.twb` and `.twbx` files. Its method carries over: each stage in a process of its own with a time limit, so that a crash or a hang is a counted outcome; the list and the files outside the repository; counts only. The runner does not take another source's stages |
@@ -338,6 +339,8 @@ the reader now reads a list only where it was measured.
 
 - One command, `rayfin-migrate <source> inventory <path>`, with JSON on stdout and errors on stderr.
   Examples are `rayfin-migrate access inventory` and `rayfin-migrate power-bi inventory`.
+  The separate `rayfin-migrate power-bi app-input` command writes assembly input for supported
+  pages offline; it does not compare a result with its source.
 - `counts` (objects read per kind, `notRead`, the external and undecided counts); one list per
   kind of object, sorted by name, then the unread entries by position; `coverage` with its
   totals and lists; `diagnostics` and `diagnosticCounts`.

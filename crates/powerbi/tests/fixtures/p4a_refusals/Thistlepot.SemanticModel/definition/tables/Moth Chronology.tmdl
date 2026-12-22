@@ -1,0 +1,7 @@
+table 'Moth Chronology'
+	column 'Moth Day'
+		dataType: dateTime
+	hierarchy 'Moth Calendar'
+		level 'Moth Level'
+			column: 'Moth Day'
+	annotation __PBI_LocalDateTable = true

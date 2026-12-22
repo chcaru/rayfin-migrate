@@ -1,0 +1,3 @@
+table 'Mosscup Swatch'
+	column 'Sample Icing'
+		dataType: string

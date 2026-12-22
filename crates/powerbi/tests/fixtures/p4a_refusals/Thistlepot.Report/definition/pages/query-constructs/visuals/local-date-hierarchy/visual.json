@@ -1,0 +1,57 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "local-date-hierarchy",
+  "position": {
+    "x": 20,
+    "y": 384.0,
+    "width": 290,
+    "height": 165,
+    "z": 9
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "HierarchyLevel": {
+                  "Level": "Moth Level",
+                  "Expression": {
+                    "Hierarchy": {
+                      "Hierarchy": "Moth Calendar",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Moth Chronology"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Category1"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Y1"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

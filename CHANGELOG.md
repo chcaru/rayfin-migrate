@@ -8,6 +8,26 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: offline Power BI assembly input
+
+`rayfin-migrate power-bi app-input <path> --out <new-file>` writes format-16 assembly input
+for supported shapes in enhanced PBIR reports with local model definitions. It translates
+supported cards, clustered column and bar charts, and lines (a line with a series has no legend);
+other visible containers get named placeholders. The inventory now blocks otherwise-ready queries
+on a page if an unsupported filter visual carries a saved selection or its selection cannot be
+ruled out, and follows saved sync groups. It also refuses a visual in a group whose own parent
+is missing. No public sample is affected.
+`--summary` prints counts, reason codes, and the outcome without names or query text; the assembly
+input remains as sensitive as the report.
+
+On the public samples on 2026-12-22, the producer emitted 76 pages with 377 zones:
+20 drawn on 12 pages and 357 placeholders. A format that scales a number refuses the
+visual (12); a saved format that is not applied is named on 15 of the 20 drawn visuals.
+Every produced page is **produced, not compared with Power BI**. No query from these
+apps has been run against a model, and no page has been compared with Power BI. The
+closed list and its limits are in the
+[Power BI source page](docs/sources/power-bi.md#current-offline-producer).
+
 ## 2026-12-22: empty pages type-check
 
 Fixed: The assembler no longer imports `Zone` on a page with no zones. TypeScript rejects the

@@ -61,6 +61,7 @@ pub(super) struct Definition {
 pub(super) struct Table {
     pub(super) name: Option<Text>,
     pub(super) hidden: Option<bool>,
+    pub(super) calculation_group: bool,
     pub(super) columns: List<ModelColumn>,
     pub(super) measures: List<ModelMeasure>,
     pub(super) hierarchies: List<ModelHierarchy>,
@@ -166,6 +167,12 @@ pub(super) fn table(
             let mut children = Blocks(root.children);
             while let Some(block) = children.next(d.b)? {
                 match block.row.kind {
+                    Kind::Declaration { key, .. } | Kind::Property { key, .. }
+                        if key.eq_ignore_ascii_case("calculationGroup") =>
+                    {
+                        out.calculation_group = true;
+                        d.unmapped(block, PATH)?;
+                    }
                     Kind::Declaration {
                         key,
                         name: Some(name),
@@ -229,6 +236,8 @@ fn column(
         expression: None,
         data_type: None,
         hidden: None,
+        keep_unique_rows: false,
+        field_parameter: false,
         data_category: None,
         summarize_by: None,
         sort_by_column: None,
@@ -241,6 +250,23 @@ fn column(
     }
     let mut properties = Blocks(root.children);
     while let Some(block) = properties.next(d.b)? {
+        match block.row.kind {
+            Kind::Property { key, value } if key.eq_ignore_ascii_case("keepUniqueRows") => {
+                out.keep_unique_rows |= boolean(d.b, value)? != Some(false);
+            }
+            Kind::Declaration {
+                key,
+                name: Some(name),
+                ..
+            } if key.eq_ignore_ascii_case("extendedProperty")
+                && name
+                    .trim_matches('\'')
+                    .eq_ignore_ascii_case("ParameterMetadata") =>
+            {
+                out.field_parameter = true;
+            }
+            _ => {}
+        }
         let status = &mut out.status;
         if block.has_property("dataType") {
             d.property(
@@ -320,6 +346,7 @@ fn measure(
         data_type: None,
         hidden: None,
         format_string: None,
+        has_dynamic_format: false,
     };
     d.scan.tmdl(Use::Read, 1);
     if let Some(expression) = expression {
@@ -363,6 +390,11 @@ fn measure(
                 expression_text,
             )?;
         } else {
+            if matches!(block.row.kind, Kind::Property { key, .. } | Kind::Declaration { key, .. }
+                if key.eq_ignore_ascii_case("formatStringDefinition"))
+            {
+                out.has_dynamic_format = true;
+            }
             d.unmapped(block, PATH)?;
         }
     }

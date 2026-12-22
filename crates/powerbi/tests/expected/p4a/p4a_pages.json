@@ -1,0 +1,187 @@
+{
+  "format": "pbi-produced-expected/1",
+  "fixture": "p4a_pages",
+  "openingPage": "shelf",
+  "openingFallback": true,
+  "pages": [
+    {
+      "page": "shelf",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "east-tile",
+          "rect": {
+            "x": 111,
+            "y": 11,
+            "width": 110,
+            "height": 86
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "west-tile",
+          "rect": {
+            "x": 10,
+            "y": 11,
+            "width": 101,
+            "height": 86
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane"
+            ]
+          }
+        },
+        {
+          "visual": "bundle",
+          "rect": {
+            "x": 40,
+            "y": 123,
+            "width": 228,
+            "height": 136
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualGroup",
+            "detail": null
+          }
+        }
+      ],
+      "hiddenVisuals": [
+        "concealed-card",
+        "concealed-bundle"
+      ]
+    },
+    {
+      "page": "unstocked",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "orphan-shelf",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "orphan-jar",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0401"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "loop-shelf",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "loop-lid",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0403"
+          }
+        },
+        {
+          "visual": "loop-rim",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0403"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "future-shelf",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "future-jar",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0002"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    }
+  ],
+  "notProduced": [
+    {
+      "page": "reserved",
+      "reason": "hidden"
+    },
+    {
+      "page": "peek",
+      "reason": "tooltip"
+    },
+    {
+      "page": "unknown-revision",
+      "reason": "notRead"
+    }
+  ]
+}

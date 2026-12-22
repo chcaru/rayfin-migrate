@@ -1,0 +1,268 @@
+use super::*;
+use serde_json::{Value, json};
+
+fn project(name: &str) -> Production {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    open(&path, Entry::Project).unwrap()
+}
+
+fn sheet<'a>(app: &'a AppInput, name: &str) -> &'a SheetModule {
+    app.sheets
+        .iter()
+        .find(|s| s.name == name)
+        .unwrap_or_else(|| panic!("no drawn sheet: {name}"))
+}
+
+fn query<'a>(app: &'a AppInput, name: &str) -> &'a str {
+    app.query(&sheet(app, name).query)
+        .unwrap()
+        .dax
+        .as_deref()
+        .unwrap()
+}
+
+fn zone<'a>(record: &'a Value, visual: &str) -> &'a Value {
+    record["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|p| p["zones"].as_array().unwrap())
+        .find(|z| z["visual"] == visual)
+        .unwrap_or_else(|| panic!("no zone: {visual}"))
+}
+
+#[test]
+fn a_ready_measure_with_dynamic_format_is_not_drawn() {
+    use rfm_testkit::powerbi::{MODEL_SALES, base_card_model};
+
+    let tree = base_card_model();
+    let before = open(tree.root(), Entry::Project).unwrap();
+    assert_eq!(before.app_input.sheets.len(), 1);
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tmeasure Total = SUM(Sales[Quantity])\n\t\tformatStringDefinition = \"0.0%\"\n",
+    );
+    let inventory = crate::open_inventory(tree.root(), Entry::Project).unwrap();
+    let measure = &inventory.model.as_ref().unwrap().tables[0].measures[0];
+    assert!(measure.status.read && measure.has_dynamic_format);
+    let visual = &inventory.pages[0].visuals[0];
+    let query = visual.query.as_ref().unwrap();
+    assert!(query.binding.as_ref().unwrap().ready);
+    let output = open(tree.root(), Entry::Project).unwrap();
+    assert!(output.app_input.sheets.is_empty());
+    assert_eq!(
+        serde_json::to_value(&output.record.pages[0].zones[0].content).unwrap(),
+        json!({"kind": "placeholder", "reason": "formatScale", "detail": "'Sales'[Total]"})
+    );
+}
+
+#[test]
+fn each_fixture_page_has_one_descriptor_and_no_passing_outcome() {
+    for name in ["p4a_page", "p4a_refusals", "p4a_pages"] {
+        let output = project(name);
+        assert_eq!(output.app_input.dashboards.len(), output.record.pages.len());
+        for (page, recorded) in output.app_input.dashboards.iter().zip(&output.record.pages) {
+            assert!(page.plan.is_none());
+            assert_eq!(page.page_spec().unwrap().kind, PageKind::Dashboard);
+            assert_eq!(recorded.outcome, Outcome::ProducedNotCompared);
+        }
+        assert!(
+            output
+                .app_input
+                .sheets
+                .iter()
+                .all(|s| s.plan.is_none() && s.chart.is_some())
+        );
+        assert!(
+            output
+                .app_input
+                .queries
+                .iter()
+                .all(|q| q.module.is_none() && q.dax.is_some())
+        );
+    }
+
+    let output = project("p4a_pages");
+    let record = serde_json::to_value(output.record).unwrap();
+    assert_eq!(record["openingPage"], "shelf");
+    assert_eq!(record["openingFallback"], true);
+    assert_eq!(record["pages"][1]["zones"], json!([]));
+    assert_eq!(
+        record["pages"][0]["hiddenVisuals"],
+        json!(["concealed-card", "concealed-bundle"])
+    );
+    let left = &zone(&record, "west-tile")["rect"];
+    let right = &zone(&record, "east-tile")["rect"];
+    assert_eq!(
+        left["x"].as_i64().unwrap() + left["width"].as_i64().unwrap(),
+        right["x"]
+    );
+    assert_eq!(record["pages"][0]["zones"].as_array().unwrap().len(), 3);
+    assert_eq!(zone(&record, "bundle")["content"]["reason"], "visualGroup");
+}
+
+#[test]
+fn pin_stamp_count() {
+    let app = project("p4a_page").app_input;
+    assert!(query(&app, "stamp-count").contains("COUNTA('Stilton''s Porcelain'[Stamp Code])"));
+}
+
+#[test]
+fn pin_stamp_distinct_count() {
+    let app = project("p4a_page").app_input;
+    assert!(
+        query(&app, "stamp-distinct-count")
+            .contains("DISTINCTCOUNT('Stilton''s Porcelain'[Stamp Code])")
+    );
+}
+
+#[test]
+fn an_unread_visual_has_a_diagnostic_for_its_missing_rectangle() {
+    let app = project("p4a_pages").app_input;
+    assert!(app.diagnostics.iter().any(|d| {
+        d.code == VISUAL_RECTANGLE_MISSING
+            && d.location
+                .as_ref()
+                .and_then(|at| at.document.as_ref())
+                .is_some_and(|doc| doc.as_str().ends_with("/future-jar/visual.json"))
+    }));
+}
+
+#[test]
+fn a_card_keeps_one_row_and_grouped_shapes_use_the_saved_sort() {
+    let app = project("p4a_page").app_input;
+    assert_eq!(
+        query(&app, "named-card"),
+        concat!(
+            "DEFINE\n",
+            "VAR __rfm0ZFilter0 = FILTER(ALL('Stilton''s Porcelain'[Shape Band]), ('Stilton''s Porcelain'[Shape Band] IN { \"Chalk\", \"Dusk\", \"Flax\" }))\n",
+            "EVALUATE\nCALCULATETABLE(ROW(\"value0\", 'Stilton''s Porcelain'[Satin Parcels]), __rfm0ZFilter0)\n"
+        )
+    );
+    assert!(query(&app, "blank-card").contains("CALCULATETABLE(ROW("));
+    assert!(query(&app, "maximum-card-drill-setting").contains("MAX('Stilton''s Porcelain'["));
+    assert!(query(&app, "sum-columns").contains("SUM('Stilton''s Porcelain'["));
+    assert!(query(&app, "minimum-columns").contains("MIN('Stilton''s Porcelain'[Score]]Units])"));
+    let bar = query(&app, "average-bars");
+    assert!(bar.contains("AVERAGE('Stilton''s Porcelain'["));
+    assert!(bar.ends_with("ORDER BY [value0] DESC, [group0] ASC\n"));
+    let line = query(&app, "line-series-sort-column");
+    assert!(line.ends_with("ORDER BY [sort0] ASC, [group0] ASC, [group1] ASC\n"));
+    let sheet = app
+        .sheets
+        .iter()
+        .find(|sheet| sheet.name == "line-series-sort-column")
+        .unwrap();
+    assert_eq!(
+        sheet.omissions.last().unwrap().detail,
+        "legend: series labels not produced"
+    );
+}
+
+#[test]
+fn filters_use_one_strict_condition_per_column_in_scope_order() {
+    let output = project("p4a_page");
+    let record = serde_json::to_value(output.record).unwrap();
+    let conditions = zone(&record, "same-column-scopes")["content"]["filters"]
+        .as_array()
+        .unwrap();
+    assert_eq!(conditions.len(), 1);
+    let scopes: Vec<_> = conditions[0]["conditions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["from"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        scopes,
+        [
+            "report",
+            "page",
+            "visual",
+            "slicer:hidden-band-selector",
+            "slicer:visible-band-selector"
+        ]
+    );
+    let q = query(&output.app_input, "same-column-scopes");
+    assert_eq!(q.matches("FILTER(ALL(").count(), 1);
+    assert!(q.contains("NOT(") && q.contains(" && ") && q.contains(" || "));
+    assert!(q.contains("[Shape Band] == \"Chalk\""));
+    for (name, literal) in [
+        ("integer-condition", "== 7"),
+        ("decimal-condition", "== 2.75"),
+        ("boolean-condition", "== TRUE()"),
+        ("date-condition", "== dt\"2042-06-15T00:00:00\""),
+        ("null-membership", "BLANK()"),
+    ] {
+        assert!(query(&output.app_input, name).contains(literal), "{name}");
+    }
+    assert_eq!(
+        zone(&record, "reverse-peer-card")["content"]["kind"],
+        "drawn"
+    );
+    assert_eq!(
+        zone(&record, "conditional-background")["content"]["omissions"],
+        json!(["filterPane", "conditionalFormatting"])
+    );
+    assert_eq!(
+        zone(&record, "analytics-reference-line")["content"]["omissions"],
+        json!(["filterPane", "analyticsLine"])
+    );
+}
+
+#[test]
+fn refused_constructs_become_named_placeholders_not_partial_queries() {
+    let output = project("p4a_refusals");
+    let record = serde_json::to_value(output.record).unwrap();
+    for (visual, reason) in [
+        ("unmapped-gauge", "typeNotMapped"),
+        ("invalid-card-member", "visualRefused"),
+        ("unbound-column-card", "queryBlocked"),
+        ("fieldless-card", "noQuery"),
+        ("inactive-projection", "drillState"),
+        ("multiple-projections-with-flag", "drillState"),
+        ("hierarchy-category", "hierarchyLevel"),
+        ("calculation-group-category", "calculationGroup"),
+        ("field-parameter-category", "visualRefused"),
+        ("native-visual-calculation", "visualRefused"),
+        ("report-local-measure", "reportMeasure"),
+        ("small-multiples", "smallMultiples"),
+        ("secondary-axis", "secondaryAxis"),
+        ("show-items-with-no-data", "itemsWithNoData"),
+        ("median-aggregation", "aggregation"),
+        ("text-measure-card", "valueType"),
+        ("nonnumeric-minimum-card", "valueType"),
+        ("keep-unique-rows", "keepUniqueRows"),
+        ("column-series", "series"),
+        ("two-card-values", "severalValues"),
+        ("groups-across-tables-without-value", "noValue"),
+        ("sort-unprojected-field", "orderField"),
+        ("filter-on-measure", "filterOnMeasure"),
+        ("filter-top-n", "filterForm"),
+        ("filter-cross-column-predicate", "filterForm"),
+        ("equal-zero", "filterLiteral"),
+        ("equal-empty-text", "filterLiteral"),
+        ("equal-false", "filterLiteral"),
+        ("equal-zero-date", "filterLiteral"),
+        ("copper-selector-card", "slicerSelection"),
+        ("disabled-interaction-card", "slicerSelection"),
+        ("tooltips-role", "member"),
+        ("zoom-member", "member"),
+    ] {
+        assert_eq!(
+            zone(&record, visual)["content"]["reason"],
+            reason,
+            "{visual}"
+        );
+        assert!(
+            !output
+                .app_input
+                .sheets
+                .iter()
+                .any(|sheet| sheet.name == visual),
+            "{visual}"
+        );
+    }
+}

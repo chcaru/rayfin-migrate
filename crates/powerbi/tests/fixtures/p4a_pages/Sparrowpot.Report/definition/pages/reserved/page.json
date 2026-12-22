@@ -1,0 +1,9 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "reserved",
+  "displayName": "reserved",
+  "displayOption": "FitToPage",
+  "width": 1280,
+  "height": 820,
+  "visibility": "HiddenInViewMode"
+}

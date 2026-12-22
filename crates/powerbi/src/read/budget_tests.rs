@@ -369,6 +369,7 @@ fn read(root: &Path, limits: Limits) -> Result<(Inventory, (u64, u64)), Error> {
     let mut inspection = Inspection {
         reader: Reader::new(root, limits)?,
         scan: Scan::default(),
+        collect_facts: false,
     };
     let out = inspection.read(Entry::Project)?;
     Ok((out, inspection.reader.budget.spent()))
@@ -493,6 +494,13 @@ fn output_fields_use_only_audited_types() {
                         "pub(crate) advanced_slicer: Option<AdvancedSlicer>,"
                             | "pub(crate) is_group: bool,"
                             | "pub(crate) slicer_objects_read: bool,"
+                            | "pub(crate) facts: crate::facts::VisualFacts,"
+                    )
+                    | ("ModelTable", "pub(crate) calculation_group: bool,")
+                    | ("ModelMeasure", "pub(crate) has_dynamic_format: bool,")
+                    | (
+                        "ModelColumn",
+                        "pub(crate) keep_unique_rows: bool," | "pub(crate) field_parameter: bool,"
                     )
             ) {
                 assert_eq!(

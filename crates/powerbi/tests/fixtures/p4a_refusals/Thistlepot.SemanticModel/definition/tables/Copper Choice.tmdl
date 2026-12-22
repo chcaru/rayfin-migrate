@@ -1,0 +1,19 @@
+table 'Copper Choice'
+	column 'Choice Label'
+		dataType: string
+		sourceColumn: [Value1]
+		sortByColumn: 'Choice Order'
+		groupByColumn: 'Choice Fields'
+	column 'Choice Fields'
+		dataType: string
+		isHidden
+		sourceColumn: [Value2]
+		sortByColumn: 'Choice Order'
+		extendedProperty ParameterMetadata = {"version":3,"kind":2}
+	column 'Choice Order'
+		dataType: int64
+		isHidden
+		sourceColumn: [Value3]
+	partition 'Copper Choice' = calculated
+		mode: import
+		source = { ("Band", NAMEOF('Stilton''s Porcelain'[Shape Band]), 0) }

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "concealed-bundle",
+  "position": {
+    "x": 320,
+    "y": 120,
+    "width": 150,
+    "height": 125,
+    "z": 8
+  },
+  "visualGroup": {
+    "displayName": "Covered Sleeve",
+    "groupMode": "ScaleMode"
+  },
+  "isHidden": true
+}

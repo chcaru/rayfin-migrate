@@ -15,9 +15,10 @@ conversion.
 Tableau workbooks are the first source, and today the only one that works. For a workbook
 (`.twb` or `.twbx`) the tool stages its extract data in a Fabric lakehouse, builds a Direct Lake
 semantic model, plans one DAX query per worksheet, generates an app that reproduces the workbook's
-dashboards, and checks it against Tableau through a series of gates. Power BI report reading is
-in progress. Access databases, the first data application, are in progress: one
-command counts the parts of a database saved as a template, and nothing is migrated yet
+dashboards, and checks it against Tableau through a series of gates. For Power BI, the tool
+writes assembly input for supported report pages offline; it does not compare the result
+with Power BI or migrate reports end to end. Access databases, the first data application, are
+in progress: one command counts the parts of a database saved as a template, and nothing is migrated yet
 ([Sources](#sources)).
 
 rayfin-migrate is a personal, unofficial project by Chris Caruso, who works at Microsoft as the
@@ -54,7 +55,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
-| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL semantic models offline; no migration yet. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
+| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `rayfin-migrate power-bi app-input` writes assembly input for supported pages. Both run offline. No source comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
 | Access databases | In progress: `rayfin-migrate access inventory` counts the parts of a database saved as a template (`.accdt`); nothing is migrated yet. The plan, with what was measured for it: [docs/sources/access.md](docs/sources/access.md) |
 
 The states are proposed, planned, in progress and supported
@@ -177,8 +178,10 @@ workbook next. Then read, in order:
    [reporting a finding](docs/user/reporting.md).
 
 For Power BI, run `rayfin-migrate power-bi inventory <path> [--summary]` on a local project.
-The full JSON is as sensitive as the report; use `--summary` for shareable counts and codes.
-See [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
+Run `rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]` to write assembly
+input for supported pages. The full JSON and the assembly input are as sensitive as the report;
+`--summary` prints shareable counts and codes to stdout. See
+[Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
 
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,

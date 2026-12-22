@@ -1,0 +1,6 @@
+table 'Cerulean Cycle'
+	calculationGroup
+		precedence: 0
+		calculationItem 'Enameled' = SELECTEDMEASURE()
+	column 'Coating Cycle'
+		dataType: string

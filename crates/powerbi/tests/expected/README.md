@@ -1,5 +1,10 @@
 # Expected Power BI inventories
 
+The files in `p4a/` are the producer's expected records. An agent that had not
+written the producer wrote them from the fixtures and the rules, without running
+it. Later changes were made by hand from the rules, the last ones by the
+producer's author before the producer ran on them.
+
 Each `<id>.json` describes the synthetic fixture with the same builder name in
 [`rfm_testkit::powerbi`](../../../testkit/src/powerbi.rs) or
 [`crates/powerbi/tests/support/b4.rs`](../support/b4.rs), which builds the saved-condition

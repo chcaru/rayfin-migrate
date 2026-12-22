@@ -1,0 +1,77 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "date-condition",
+  "position": {
+    "x": 950,
+    "y": 202.0,
+    "width": 290,
+    "height": 165,
+    "z": 8
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Property": "Satin Parcels",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "day-stamp",
+        "type": "Advanced",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Type": 0,
+              "Name": "pot",
+              "Entity": "Stilton's Porcelain"
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "Comparison": {
+                  "Left": {
+                    "Column": {
+                      "Property": "Marked On",
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "pot"
+                        }
+                      }
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "datetime'2042-06-15T00:00:00'"
+                    }
+                  },
+                  "ComparisonKind": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

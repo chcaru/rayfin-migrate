@@ -231,16 +231,25 @@ impl Budget {
     }
 
     pub(crate) fn joined(&self, segments: &[&str]) -> Result<Text, Limit> {
+        self.joined_by(segments, "/")
+    }
+
+    pub(crate) fn joined_by(&self, segments: &[&str], separator: &str) -> Result<Text, Limit> {
         let len = segments
             .iter()
             .map(|s| s.len())
             .sum::<usize>()
-            .saturating_add(segments.len().saturating_sub(1));
+            .saturating_add(
+                segments
+                    .len()
+                    .saturating_sub(1)
+                    .saturating_mul(separator.len()),
+            );
         self.step(segments.len() as u64)?;
         // The join's temporary string needs only a byte buffer; the retained Arc adds a header.
         self.reserve((len as u64).saturating_mul(2).saturating_add(32))?;
         self.work(len)?;
-        Ok(Text(Arc::from(segments.join("/"))))
+        Ok(Text(Arc::from(segments.join(separator))))
     }
 
     fn make_text(&self, len: usize, make: impl FnOnce() -> Arc<str>) -> Result<Text, Limit> {
@@ -346,6 +355,22 @@ impl Budget {
             .with_location(location.clone());
         diagnostic.support = reason.support();
         diagnostics.push(diagnostic);
+        Ok(())
+    }
+
+    pub(crate) fn output_note(
+        &self,
+        diagnostics: &mut Diagnostics,
+        code: rfm_ir::DiagnosticCode,
+        message: &str,
+        location: &SourceLocation,
+    ) -> Result<(), Limit> {
+        let position = self.copy_location(location)?;
+        self.reserve(message.len() as u64 + 512)?;
+        self.step(diagnostics.len() as u64 + 1)?;
+        diagnostics.push(
+            Diagnostic::new(code, rfm_ir::Severity::Warning, message).with_location(position),
+        );
         Ok(())
     }
 }

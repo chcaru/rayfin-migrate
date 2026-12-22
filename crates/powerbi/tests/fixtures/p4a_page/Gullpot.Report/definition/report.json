@@ -1,0 +1,65 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.3.0/schema.json",
+  "themeCollection": {},
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "warehouse-bands",
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Type": 0,
+              "Name": "pot",
+              "Entity": "Stilton's Porcelain"
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Chalk'"
+                        }
+                      }
+                    ],
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Dusk'"
+                        }
+                      }
+                    ],
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Flax'"
+                        }
+                      }
+                    ]
+                  ],
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Property": "Shape Band",
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "pot"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

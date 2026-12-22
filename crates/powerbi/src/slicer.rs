@@ -4,7 +4,7 @@ use crate::budget::{Budget, Index};
 use crate::decode::{Decoder, Parsed, Use};
 use crate::error::Reason;
 use crate::inventory::{AdvancedSlicer, Ignore, Page, SlicerSelection, SyncGroup, Visual};
-use crate::json::Json;
+use crate::json::{Json, Value};
 use crate::{Error, List, Text, predicate};
 
 const GENERAL: &str = "/visual/objects/general";
@@ -14,6 +14,7 @@ const SYNC_GROUP: &str = "/visual/syncGroup";
 
 pub(crate) fn header(
     d: &mut Decoder<'_>,
+    container: &Json,
     node: &Json,
     kind: &Text,
     out: &mut Visual,
@@ -32,7 +33,7 @@ pub(crate) fn header(
             }
         }
         "advancedSlicerVisual" => advanced(d, node, &mut out.advanced_slicer)?,
-        _ => {}
+        _ => other(d, container, node, kind, &mut out.advanced_slicer)?,
     }
     Ok(())
 }
@@ -114,14 +115,14 @@ fn sync_fields(d: &Decoder<'_>, node: &Json) -> Parsed<SyncGroup> {
     })
 }
 
-fn advanced(d: &Decoder<'_>, node: &Json, out: &mut Option<AdvancedSlicer>) -> Parsed<()> {
-    fn readable<T>(value: Parsed<T>) -> Parsed<Option<T>> {
-        match value {
-            Err(failure) if failure.reason == Reason::Invalid => Ok(None),
-            value => value.map(Some),
-        }
+fn readable<T>(value: Parsed<T>) -> Parsed<Option<T>> {
+    match value {
+        Err(failure) if failure.reason == Reason::Invalid => Ok(None),
+        value => value.map(Some),
     }
+}
 
+fn advanced(d: &Decoder<'_>, node: &Json, out: &mut Option<AdvancedSlicer>) -> Parsed<()> {
     // The body is still refused. Inspect only the selection's presence and sync reach.
     let advanced = out.insert(AdvancedSlicer {
         has_selection: None,
@@ -152,6 +153,90 @@ fn has_selection(d: &Decoder<'_>, node: &Json) -> Parsed<bool> {
     Ok(false)
 }
 
+fn other(
+    d: &Decoder<'_>,
+    container: &Json,
+    node: &Json,
+    kind: &Text,
+    out: &mut Option<AdvancedSlicer>,
+) -> Parsed<()> {
+    d.next(d.b.step(kind.len() as u64), node)?;
+    let slicer = kind
+        .as_str()
+        .as_bytes()
+        .windows(b"slicer".len())
+        .any(|part| part.eq_ignore_ascii_case(b"slicer"));
+    let has_selection = readable(other_selection(d, container, node, slicer))?;
+    if slicer || has_selection != Some(false) {
+        let sync = if let Some(group) = d.get(node, "syncGroup")? {
+            readable(sync_fields(d, group))?
+        } else {
+            None
+        };
+        *out = Some(AdvancedSlicer {
+            has_selection,
+            sync,
+        });
+    }
+    Ok(())
+}
+
+fn other_selection(d: &Decoder<'_>, container: &Json, node: &Json, slicer: bool) -> Parsed<bool> {
+    if let Some(objects) = d.get(node, "objects")? {
+        for item in d.b.visits(objects.members()?.iter()) {
+            let (name, value) = d.next(item, objects)?;
+            if object_filter(d, value, name.as_str() == "general", false)? {
+                return Ok(true);
+            }
+        }
+    }
+    if slicer
+        && let Some(config) = d.get(container, "filterConfig")?
+        && let Some(filters) = d.get(config, "filters")?
+    {
+        for entry in d.b.visits(filters.items()?.iter()) {
+            if d.get(d.next(entry, filters)?, "filter")?
+                .is_some_and(Json::present)
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn object_filter(d: &Decoder<'_>, node: &Json, general: bool, under_filter: bool) -> Parsed<bool> {
+    match &node.value {
+        Value::Object(members) => {
+            for entry in d.b.visits(members.iter()) {
+                let (name, value) = d.next(entry, node)?;
+                let key = name.as_str();
+                if (general && key == "filter") || (under_filter && matches!(key, "From" | "Where"))
+                {
+                    return Ok(true);
+                }
+                if object_filter(
+                    d,
+                    value,
+                    general,
+                    under_filter || matches!(key, "filter" | "selfFilter"),
+                )? {
+                    return Ok(true);
+                }
+            }
+        }
+        Value::Array(values) => {
+            for item in d.b.visits(values.iter()) {
+                if object_filter(d, d.next(item, node)?, general, under_filter)? {
+                    return Ok(true);
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(false)
+}
+
 fn group(visual: &Visual) -> Option<&SyncGroup> {
     visual.sync.as_ref().or_else(|| {
         visual
@@ -178,7 +263,17 @@ fn refusal(visual: &Visual) -> Option<DiagnosticCode> {
         }
         Some("slicer") => true,
         None => !visual.is_group,
-        Some(_) => false,
+        Some(_) => {
+            return visual.advanced_slicer.as_ref().and_then(|other| {
+                (other.has_selection != Some(false) || !visual.status.read).then(|| {
+                    visual
+                        .status
+                        .refused_by
+                        .clone()
+                        .unwrap_or_else(|| Reason::Unsupported.code())
+                })
+            });
+        }
     };
     if !visual.slicer_objects_read && visual.selection.is_none() && may_hold_selection {
         visual.status.refused_by.clone()

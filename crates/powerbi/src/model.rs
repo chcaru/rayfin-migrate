@@ -491,6 +491,7 @@ impl Local<'_, '_> {
                 status,
                 name: table.name,
                 hidden: table.hidden,
+                calculation_group: table.calculation_group,
                 columns: table.columns,
                 measures: table.measures,
                 hierarchies: table.hierarchies,

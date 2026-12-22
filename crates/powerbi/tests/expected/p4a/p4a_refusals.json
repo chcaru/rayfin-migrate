@@ -1,0 +1,1204 @@
+{
+  "format": "pbi-produced-expected/1",
+  "fixture": "p4a_refusals",
+  "openingPage": "query-constructs",
+  "openingFallback": false,
+  "pages": [
+    {
+      "page": "query-constructs",
+      "width": 1280,
+      "height": 1680,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "unmapped-gauge",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "gauge"
+          }
+        },
+        {
+          "visual": "invalid-card-member",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0201"
+          }
+        },
+        {
+          "visual": "unbound-column-card",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0401"
+          }
+        },
+        {
+          "visual": "fieldless-card",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "noQuery",
+            "detail": null
+          }
+        },
+        {
+          "visual": "inactive-projection",
+          "rect": {
+            "x": 20,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "drillState",
+            "detail": "Category"
+          }
+        },
+        {
+          "visual": "multiple-projections-with-flag",
+          "rect": {
+            "x": 330,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "drillState",
+            "detail": "Category"
+          }
+        },
+        {
+          "visual": "saved-expansion",
+          "rect": {
+            "x": 640,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0103"
+          }
+        },
+        {
+          "visual": "hierarchy-category",
+          "rect": {
+            "x": 950,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "hierarchyLevel",
+            "detail": "Category"
+          }
+        },
+        {
+          "visual": "local-date-hierarchy",
+          "rect": {
+            "x": 20,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "hierarchyLevel",
+            "detail": "Category"
+          }
+        },
+        {
+          "visual": "calculation-group-category",
+          "rect": {
+            "x": 330,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "calculationGroup",
+            "detail": "'Cerulean Cycle'"
+          }
+        },
+        {
+          "visual": "field-parameter-category",
+          "rect": {
+            "x": 640,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0103"
+          }
+        },
+        {
+          "visual": "native-visual-calculation",
+          "rect": {
+            "x": 950,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "visualRefused",
+            "detail": "PBI0103"
+          }
+        },
+        {
+          "visual": "report-local-measure",
+          "rect": {
+            "x": 20,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "reportMeasure",
+            "detail": "'Stilton''s Porcelain'[Picked Glaze]"
+          }
+        },
+        {
+          "visual": "small-multiples",
+          "rect": {
+            "x": 330,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "smallMultiples",
+            "detail": "SmallMultiples"
+          }
+        },
+        {
+          "visual": "secondary-axis",
+          "rect": {
+            "x": 640,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "secondaryAxis",
+            "detail": "Y2"
+          }
+        },
+        {
+          "visual": "show-items-with-no-data",
+          "rect": {
+            "x": 950,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "itemsWithNoData",
+            "detail": "Category"
+          }
+        },
+        {
+          "visual": "median-aggregation",
+          "rect": {
+            "x": 20,
+            "y": 748,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "aggregation",
+            "detail": "6"
+          }
+        },
+        {
+          "visual": "standard-deviation-aggregation",
+          "rect": {
+            "x": 330,
+            "y": 748,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "aggregation",
+            "detail": "7"
+          }
+        },
+        {
+          "visual": "variance-aggregation",
+          "rect": {
+            "x": 640,
+            "y": 748,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "aggregation",
+            "detail": "8"
+          }
+        },
+        {
+          "visual": "keep-unique-rows",
+          "rect": {
+            "x": 950,
+            "y": 748,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "keepUniqueRows",
+            "detail": "'Stilton''s Porcelain'[Mold Tag]"
+          }
+        },
+        {
+          "visual": "column-series",
+          "rect": {
+            "x": 20,
+            "y": 930,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "series",
+            "detail": "'Stilton''s Porcelain'[Glaze Finish]"
+          }
+        },
+        {
+          "visual": "bar-series",
+          "rect": {
+            "x": 330,
+            "y": 930,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "series",
+            "detail": "'Stilton''s Porcelain'[Glaze Finish]"
+          }
+        },
+        {
+          "visual": "two-card-values",
+          "rect": {
+            "x": 640,
+            "y": 930,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "severalValues",
+            "detail": "2"
+          }
+        },
+        {
+          "visual": "two-chart-values",
+          "rect": {
+            "x": 950,
+            "y": 930,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "severalValues",
+            "detail": "2"
+          }
+        },
+        {
+          "visual": "groups-across-tables-without-value",
+          "rect": {
+            "x": 20,
+            "y": 1112,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "noValue",
+            "detail": null
+          }
+        },
+        {
+          "visual": "sort-unprojected-field",
+          "rect": {
+            "x": 330,
+            "y": 1112,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "orderField",
+            "detail": "'Stilton''s Porcelain'[Firing Tray]"
+          }
+        },
+        {
+          "visual": "series-sort-by-value",
+          "rect": {
+            "x": 640,
+            "y": 1112,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "orderField",
+            "detail": "'Stilton''s Porcelain'[Satin Parcels]"
+          }
+        },
+        {
+          "visual": "nonnumeric-minimum-card",
+          "rect": {
+            "x": 950,
+            "y": 1112,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "valueType",
+            "detail": "'Stilton''s Porcelain'[Stamp Code]"
+          }
+        },
+        {
+          "visual": "percent-axis",
+          "rect": {
+            "x": 20,
+            "y": 1294,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Glaze Depth]"
+          }
+        },
+        {
+          "visual": "zoom-member",
+          "rect": {
+            "x": 330,
+            "y": 1294,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "member",
+            "detail": "objects.zoom"
+          }
+        },
+        {
+          "visual": "tooltips-role",
+          "rect": {
+            "x": 640,
+            "y": 1294,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "member",
+            "detail": "query.queryState.Tooltips"
+          }
+        },
+        {
+          "visual": "anomaly-member",
+          "rect": {
+            "x": 950,
+            "y": 1294,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "member",
+            "detail": "objects.anomalyDetection"
+          }
+        },
+        {
+          "visual": "percent-card",
+          "rect": {
+            "x": 20,
+            "y": 1476,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Fired Share]"
+          }
+        },
+        {
+          "visual": "text-measure-card",
+          "rect": {
+            "x": 330,
+            "y": 1476,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "valueType",
+            "detail": "'Stilton''s Porcelain'[Mottle Color]"
+          }
+        },
+        {
+          "visual": "thousands-card",
+          "rect": {
+            "x": 640,
+            "y": 1476,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Crate Thousands]"
+          }
+        },
+        {
+          "visual": "visual-format-card",
+          "rect": {
+            "x": 950,
+            "y": 1476,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Satin Parcels]"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "filter-constructs",
+      "width": 1280,
+      "height": 1240,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "filter-on-measure",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterOnMeasure",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-on-aggregate",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterOnMeasure",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-top-n",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-greater-than",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-greater-or-equal",
+          "rect": {
+            "x": 20,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-less-than",
+          "rect": {
+            "x": 330,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-less-or-equal",
+          "rect": {
+            "x": 640,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-between",
+          "rect": {
+            "x": 950,
+            "y": 202,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-contains",
+          "rect": {
+            "x": 20,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-starts-with",
+          "rect": {
+            "x": 330,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-empty-membership",
+          "rect": {
+            "x": 640,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-cross-column-predicate",
+          "rect": {
+            "x": 950,
+            "y": 384,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterForm",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "filter-mismatched-literal",
+          "rect": {
+            "x": 20,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterLiteral",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "equal-zero",
+          "rect": {
+            "x": 330,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterLiteral",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "equal-empty-text",
+          "rect": {
+            "x": 640,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterLiteral",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "equal-false",
+          "rect": {
+            "x": 950,
+            "y": 566,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterLiteral",
+            "detail": "visual"
+          }
+        },
+        {
+          "visual": "equal-zero-date",
+          "rect": {
+            "x": 20,
+            "y": 748,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "filterLiteral",
+            "detail": "visual"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "nonmembership-selector",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "equal-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "equal-selector-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "equal-selector"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "excluded-selection",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "exclude-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "exclude-selector-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "exclude-selector"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "authored-interaction",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "interaction-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "data-interaction-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "interaction-selector"
+          }
+        },
+        {
+          "visual": "disabled-interaction-card",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "interaction-selector"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "hierarchy-selection",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "hierarchy-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "hierarchy-selector-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "hierarchy-selector"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "tuple-selection",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "tuple-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "tuple-selector-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0103"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "sync-origin",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "copper-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        },
+        {
+          "visual": "copper-selector-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "slicerSelection",
+            "detail": "copper-selector"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "sync-destination",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "tin-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "slicer"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "opaque-selector",
+      "width": 1280,
+      "height": 820,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "advanced-selected-slicer",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "advancedSlicerVisual"
+          }
+        },
+        {
+          "visual": "advanced-selected-card",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0103"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "format-edges",
+      "width": 1280,
+      "height": 400,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "unmarked-share-card",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Unmarked Share]"
+          }
+        },
+        {
+          "visual": "scaled-stamp-count",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Stamp Code]"
+          }
+        },
+        {
+          "visual": "adorned-stamp-count",
+          "rect": {
+            "x": 640,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "aggregate": "count",
+                "column": "'Stilton''s Porcelain'[Stamp Code]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "numberFormat"
+            ]
+          }
+        },
+        {
+          "visual": "section-without-digit",
+          "rect": {
+            "x": 950,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "formatScale",
+            "detail": "'Stilton''s Porcelain'[Density Gauge]"
+          }
+        },
+        {
+          "visual": "disabled-drill-card",
+          "rect": {
+            "x": 20,
+            "y": 200,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "drawn",
+            "chart": "card",
+            "groupBy": [],
+            "values": [
+              {
+                "measure": "'Stilton''s Porcelain'[Satin Parcels]"
+              }
+            ],
+            "filters": [],
+            "order": [],
+            "omissions": [
+              "filterPane",
+              "drillInteraction"
+            ]
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    },
+    {
+      "page": "list-selection",
+      "width": 641,
+      "height": 361,
+      "outcome": "producedNotCompared",
+      "zones": [
+        {
+          "visual": "list-selector",
+          "rect": {
+            "x": 20,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "typeNotMapped",
+            "detail": "listSlicer"
+          }
+        },
+        {
+          "visual": "beside-list",
+          "rect": {
+            "x": 330,
+            "y": 20,
+            "width": 290,
+            "height": 165
+          },
+          "content": {
+            "kind": "placeholder",
+            "reason": "queryBlocked",
+            "detail": "PBI0102"
+          }
+        }
+      ],
+      "hiddenVisuals": []
+    }
+  ],
+  "notProduced": []
+}

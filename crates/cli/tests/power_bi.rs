@@ -110,6 +110,52 @@ fn help_explains_the_sensitivity_of_the_full_output() {
 }
 
 #[test]
+fn app_input_summary_redacts_the_record_but_writes_the_app() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../powerbi/tests/fixtures/p4a_page");
+    let scratch = tempfile::tempdir().unwrap();
+    let app = scratch.path().join("app-input.json");
+    let run = |summary: bool, out: &Path| {
+        let mut command = cli();
+        command
+            .args(["power-bi", "app-input"])
+            .arg(&project)
+            .arg("--out")
+            .arg(out);
+        if summary {
+            command.arg("--summary");
+        }
+        command.output().unwrap()
+    };
+    let full = run(false, &app);
+    assert!(
+        full.status.success(),
+        "{}",
+        String::from_utf8_lossy(&full.stderr)
+    );
+    assert!(String::from_utf8_lossy(&full.stderr).contains("produced, not compared with Power BI"));
+    let record: Value = serde_json::from_slice(&full.stdout).unwrap();
+    assert_eq!(record["openingPage"], "workshop");
+    assert_eq!(record["pages"][0]["outcome"], "producedNotCompared");
+    let summary_app = scratch.path().join("summary-app-input.json");
+    let summarized = run(true, &summary_app);
+    assert!(summarized.status.success());
+    let summary: Value = serde_json::from_slice(&summarized.stdout).unwrap();
+    assert_eq!(summary["outcome"], "producedNotCompared");
+    assert_eq!(summary["pages"], 3);
+    for name in ["p4a_page", "workshop", "Satin Parcels"] {
+        assert!(!String::from_utf8_lossy(&summarized.stdout).contains(name));
+    }
+    assert_eq!(
+        std::fs::read(&app).unwrap(),
+        std::fs::read(summary_app).unwrap()
+    );
+    assert!(
+        !run(false, &app).status.success(),
+        "must not overwrite an existing file"
+    );
+}
+
+#[test]
 fn summary_prints_the_exact_counts_and_codes() {
     let tree = project();
     assert_eq!(

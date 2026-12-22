@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "inner-bundle",
+  "position": {
+    "x": 153,
+    "y": 135,
+    "width": 100,
+    "height": 105,
+    "z": 6
+  },
+  "parentGroupName": "bundle",
+  "visualGroup": {
+    "displayName": "Inset Sleeve",
+    "groupMode": "ScaleMode"
+  }
+}

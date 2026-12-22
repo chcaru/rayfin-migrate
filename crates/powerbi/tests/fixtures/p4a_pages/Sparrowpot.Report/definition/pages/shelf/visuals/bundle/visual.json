@@ -1,0 +1,15 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "bundle",
+  "position": {
+    "x": 39.5,
+    "y": 122.5,
+    "width": 228,
+    "height": 136.75,
+    "z": 4
+  },
+  "visualGroup": {
+    "displayName": "Firing Bundle",
+    "groupMode": "ScaleMode"
+  }
+}

@@ -86,6 +86,8 @@ pub struct ModelTable {
     /// Declared visibility flag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
+    #[serde(skip)]
+    pub(crate) calculation_group: bool,
     /// Columns in ordinal name order within the table.
     pub columns: List<ModelColumn>,
     /// Measures in ordinal name order within the table.
@@ -116,6 +118,10 @@ pub struct ModelColumn {
     /// Declared visibility flag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
+    #[serde(skip)]
+    pub(crate) keep_unique_rows: bool,
+    #[serde(skip)]
+    pub(crate) field_parameter: bool,
     /// Declared data category.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_category: Option<Text>,
@@ -151,6 +157,9 @@ pub struct ModelMeasure {
     /// Static format string, without interpretation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format_string: Option<Text>,
+    /// The producer cannot read a number format chosen by an expression.
+    #[serde(skip)]
+    pub(crate) has_dynamic_format: bool,
 }
 
 /// A named drill hierarchy within a table.

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "two-values-total",
+  "position": {
+    "x": 330,
+    "y": 202.0,
+    "width": 290,
+    "height": 165,
+    "z": 6
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Property": "Firing Tray",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values1"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Property": "Glaze Finish",
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Stilton's Porcelain"
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values2"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Function": 5,
+                  "Expression": {
+                    "Column": {
+                      "Property": "Stamp Code",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Stilton's Porcelain"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values3",
+              "nativeQueryRef": "Count of Stamp Code"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Function": 2,
+                  "Expression": {
+                    "Column": {
+                      "Property": "Stamp Code",
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Stilton's Porcelain"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "queryRef": "Values4",
+              "nativeQueryRef": "Count of Stamp Code",
+              "displayName": "Different stamp codes"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Aggregation": {
+                "Function": 2,
+                "Expression": {
+                  "Column": {
+                    "Property": "Stamp Code",
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "Stilton's Porcelain"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    }
+  }
+}

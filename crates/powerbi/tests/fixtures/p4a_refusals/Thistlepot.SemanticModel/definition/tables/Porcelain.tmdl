@@ -1,0 +1,48 @@
+table 'Stilton''s Porcelain'
+	column 'Shape Band'
+		dataType: string
+	column 'Firing Tray'
+		dataType: string
+	column 'Glaze Finish'
+		dataType: string
+	column 'Ring Stage'
+		dataType: string
+		sortByColumn: 'Ring Step'
+	column 'Ring Step'
+		dataType: int64
+		isHidden
+	column 'Pieces Loaded'
+		dataType: int64
+	column 'Density Gauge'
+		dataType: decimal
+	column 'Stamp Code'
+		dataType: string
+	column 'Glazed Flag'
+		dataType: boolean
+	column 'Marked On'
+		dataType: dateTime
+	column 'Mold Tag'
+		dataType: string
+		keepUniqueRows
+	column 'Glaze Depth'
+		dataType: decimal
+		formatString: 0%
+	column 'Unmarked Share' = 0.25
+		formatString: 0%
+	column 'Score]Units'
+		dataType: int64
+	measure 'Satin Parcels' = SUM('Stilton''s Porcelain'[Pieces Loaded])
+		dataType: int64
+	measure 'Empty Stack' = BLANK()
+		dataType: int64
+	measure 'Glaze Yield' = SUM('Stilton''s Porcelain'[Score]]Units])
+		dataType: int64
+	measure 'Fired Share' = DIVIDE(1, 2)
+		formatString: 0.0%;-0.0%;0.0%
+	measure 'Crate Thousands' = SUM('Stilton''s Porcelain'[Pieces Loaded])
+		formatString: #,0,
+	measure 'Mottle Color' = "#907FB8"
+		dataType: string
+	hierarchy 'Burn Calendar'
+		level 'Burn Date'
+			column: 'Marked On'

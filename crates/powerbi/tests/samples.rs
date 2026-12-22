@@ -17,8 +17,9 @@ use std::{
 
 use rfm_ir::{DiagnosticCode, SourceLocation, coverage::Counts};
 use rfm_powerbi::inventory::{Disposition, Inventory, ModelContextKind};
-use rfm_powerbi::{Entry, ModelBinding, codes, open_inventory};
+use rfm_powerbi::{Entry, ModelBinding, codes, open_inventory, produce};
 use rfm_testkit::samples;
+use serde::Deserialize;
 
 const REFUSALS: &[DiagnosticCode] = &[
     codes::PART_UNAVAILABLE,
@@ -94,6 +95,99 @@ const EXPECTED_QUERIES: &[(&str, QueryPins)] = &[
     ("ripbi", (45, 32, &[("PBI0103", 13)])),
 ];
 
+// Produced pages, zones, drawn by chart, placeholders by reason.
+type ProducerPins = (usize, usize, RefusalPins, RefusalPins);
+const EXPECTED_PRODUCED: &[(&str, ProducerPins)] = &[
+    (
+        "agentic-mcp",
+        (4, 7, &[], &[("queryBlocked", 4), ("typeNotMapped", 3)]),
+    ),
+    (
+        "deneb",
+        (
+            44,
+            107,
+            &[("clusteredBar", 2), ("clusteredColumn", 3)],
+            &[("typeNotMapped", 102)],
+        ),
+    ),
+    (
+        "fabric-cli-gha",
+        (2, 7, &[], &[("queryBlocked", 4), ("typeNotMapped", 3)]),
+    ),
+    (
+        "oeai",
+        (
+            7,
+            128,
+            &[("card", 14)],
+            &[("formatScale", 11), ("typeNotMapped", 103)],
+        ),
+    ),
+    (
+        "pbinextstep",
+        (2, 15, &[], &[("calculationGroup", 6), ("typeNotMapped", 9)]),
+    ),
+    (
+        "ripbi",
+        (
+            17,
+            113,
+            &[("line", 1)],
+            &[
+                ("drillState", 3),
+                ("formatScale", 1),
+                ("queryBlocked", 5),
+                ("typeNotMapped", 100),
+                ("visualGroup", 1),
+                ("visualRefused", 2),
+            ],
+        ),
+    ),
+];
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Produced {
+    pages: usize,
+    zones: usize,
+    by_chart: BTreeMap<String, usize>,
+    by_reason: BTreeMap<String, usize>,
+}
+
+impl Produced {
+    fn add(&mut self, project: Self) {
+        self.pages += project.pages;
+        self.zones += project.zones;
+        for (chart, count) in project.by_chart {
+            *self.by_chart.entry(chart).or_default() += count;
+        }
+        for (reason, count) in project.by_reason {
+            *self.by_reason.entry(reason).or_default() += count;
+        }
+    }
+
+    fn check(&self, id: &str, (pages, zones, charts, reasons): ProducerPins) {
+        assert_eq!(
+            (self.pages, self.zones),
+            (pages, zones),
+            "{id}: produced pages and zones"
+        );
+        let actual: Vec<_> = self
+            .by_chart
+            .iter()
+            .map(|(key, n)| (key.as_str(), *n))
+            .collect();
+        assert_eq!(actual, charts, "{id}: drawn visuals by chart");
+        let actual: Vec<_> = self
+            .by_reason
+            .iter()
+            .map(|(key, n)| (key.as_str(), *n))
+            .collect();
+        assert_eq!(actual, reasons, "{id}: placeholders by reason");
+    }
+}
+
 #[derive(Default)]
 struct Totals {
     opened: usize,
@@ -107,6 +201,7 @@ struct Totals {
     by_version: usize,
     models: Models,
     bindings: Bindings,
+    produced: Produced,
 }
 
 #[derive(Default)]
@@ -303,7 +398,8 @@ fn inspect_projects(dir: &Path, totals: &mut Totals) {
             let shortcut = shortcut
                 .to_str()
                 .expect("a sample shortcut name is not UTF-8");
-            match open_inventory(dir, Entry::Shortcut(shortcut)) {
+            let entry = Entry::Shortcut(shortcut);
+            match open_inventory(dir, entry) {
                 Ok(inventory) => {
                     check_counts("parts", inventory.coverage.parts);
                     check_counts("JSON", inventory.coverage.json);
@@ -318,10 +414,20 @@ fn inspect_projects(dir: &Path, totals: &mut Totals) {
                     totals.bookmarks_read += inventory.counts.bookmarks;
                     totals.bookmarks_not_read +=
                         inventory.bookmarks.len() as u64 - inventory.counts.bookmarks;
+                    let output = produce::open(dir, entry)
+                        .expect("the producer refused a project the reader opened");
+                    let summary = serde_json::to_value(output.record.summary())
+                        .expect("the producer summary did not serialize");
+                    totals.produced.add(
+                        serde_json::from_value(summary).expect("the producer summary was invalid"),
+                    );
                 }
                 Err(error) => {
                     let code = error.code();
                     assert!(REFUSALS.contains(&code), "unexpected refusal code: {code}");
+                    let refused = produce::open(dir, entry)
+                        .expect_err("the producer opened a project the reader refused");
+                    assert_eq!(refused.code(), code, "project refusal from app input");
                     totals.refused += 1;
                     totals.by_version += usize::from(code == codes::UNSUPPORTED_VERSION);
                 }
@@ -350,6 +456,11 @@ fn every_public_project_opens_or_has_a_named_refusal() {
             .find_map(|&(name, counts)| (id == name).then_some(counts))
             .expect("a sample has no pinned query counts");
         check_query_counts(id, &sample.bindings, expected_queries);
+        let expected_produced = EXPECTED_PRODUCED
+            .iter()
+            .find_map(|&(name, counts)| (id == name).then_some(counts))
+            .expect("a sample has no pinned producer counts");
+        sample.produced.check(id, expected_produced);
         assert_eq!(
             (
                 sample.opened,

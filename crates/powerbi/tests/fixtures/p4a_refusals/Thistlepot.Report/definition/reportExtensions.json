@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/reportExtension/1.0.0/schema.json",
+  "name": "Glazing Bench",
+  "entities": [
+    {
+      "name": "Stilton's Porcelain",
+      "measures": [
+        {
+          "dataType": "Integer",
+          "name": "Picked Glaze",
+          "formatString": "0",
+          "expression": "67"
+        }
+      ]
+    }
+  ]
+}

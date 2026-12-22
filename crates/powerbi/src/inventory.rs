@@ -432,6 +432,8 @@ pub struct Visual {
     pub hidden: Option<bool>,
     #[serde(skip)]
     pub(crate) is_group: bool,
+    #[serde(skip)]
+    pub(crate) facts: crate::facts::VisualFacts,
     /// Group display label when the container is a group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_label: Option<Text>,
