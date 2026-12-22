@@ -139,6 +139,12 @@ on rows multiplies the lines a row draws). The probe reports the rows in view as
 `window: { by: 'headers', first, shown, total }` (row header combinations, in header order), and
 the scroll position is the element marked `data-rfm-scroll`.
 
+Automatic number text and continuous mark colour and size use the whole filtered view, while
+automatic positional axis ranges still follow the visible window.
+A scrolling table with Measure Names as its outermost row header keeps the earlier rule for
+automatic decimals: there a window can hold one measure alone, and its decimals were then that
+measure's own.
+
 Errors: an invalid description (for example a text layer without a label) is not thrown. The chart
 renders an empty container with `data-rfm-error="<message>"` and the probe reports `status: 'error'`.
 Approximations are reported as warnings (probe `warnings`).

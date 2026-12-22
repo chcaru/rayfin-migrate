@@ -75,6 +75,7 @@ import {
   shapeScale,
   sizeScale,
   unpivotedMeasureNames,
+  type AnyScale,
   type ColorScale,
   type Member,
   type ResolvedScale,
@@ -172,6 +173,11 @@ export interface CompileOptions {
   readonly standard?: boolean | undefined;
   /** The rows a computed member order takes its values from. Default the rows compiled. */
   readonly orderRows?: readonly Row[] | undefined;
+  /**
+   * Rows used for automatic number text and continuous mark colour and size ranges (default: the
+   * rows compiled); results are cached by description and row-array identity.
+   */
+  readonly wholeViewRows?: readonly Row[] | undefined;
   /**
    * Rows of grand totals, drawn after the rows compiled ({@link totalRows}): in no scale, selection or
    * order, and in units of their own, named as the layer's with `_total` after them.
@@ -363,6 +369,25 @@ export function compileGrammar(desc: ChartDescription, input: readonly Row[], op
   return new Compiler(desc, input, options).run();
 }
 
+interface WholeView {
+  data?: readonly Row[];
+  formats: Map<string, Formatter | undefined>;
+  scales: Map<string, ResolvedScale>;
+}
+
+// Scroll slices and fit passes reuse both inputs; a new description or filtered row array needs new results.
+const wholeViews = new WeakMap<ChartDescription, WeakMap<readonly Row[], WholeView>>();
+
+function wholeView(desc: ChartDescription, rows: readonly Row[]): WholeView {
+  let views = wholeViews.get(desc);
+  if (!views) wholeViews.set(desc, views = new WeakMap());
+  let view = views.get(rows);
+  if (!view) views.set(rows, view = { formats: new Map(), scales: new Map() });
+  return view;
+}
+
+const isDataRow = (r: Row): boolean => r[PLACEHOLDER_FIELD] !== true && !isTotalRow(r);
+
 class Compiler {
   readonly warnings: string[] = [];
   readonly rows: Record<string, unknown>[];
@@ -383,6 +408,7 @@ class Compiler {
   private headerLevels: { rows: GrammarHeaderLevel[]; columns: GrammarHeaderLevel[] } = { rows: [], columns: [] };
   /** All the rows the chart's member orders take, when the chart compiles only some of them (see {@link CompileOptions.orderRows}). */
   private readonly windowedFrom: readonly Row[] | null;
+  private readonly wholeView: WholeView | undefined;
   /** Each measure's automatic format in mark text ({@link automaticNumberFormat}), by field name. */
   private readonly automaticFormats = new Map<string, Formatter | undefined>();
   /** Domains of dual-axis measures computed over every cell of a facet, so that each cell draws the same axis. */
@@ -405,6 +431,7 @@ class Compiler {
     this.orders = new MemberOrders(desc.headers ?? [], options.orderRows ?? input);
     this.rows = this.fold(options.totals && options.totals.length > 0 ? [...input, ...options.totals] : input);
     this.windowedFrom = options.orderRows !== undefined && options.orderRows !== input ? options.orderRows : null;
+    this.wholeView = options.wholeViewRows === undefined ? undefined : wholeView(desc, options.wholeViewRows);
     this.rowsShelf = this.nestBand(rows, columns);
     this.colsShelf = this.nestBand(columns, rows);
     this.totalLabels = this.labelTotals();
@@ -452,7 +479,13 @@ class Compiler {
 
   /** The rows of data: neither the placeholders of empty headers nor the rows of totals, which are in no scale or computed value. */
   dataRows(): Record<string, unknown>[] {
-    return this.rows.filter((r) => r[PLACEHOLDER_FIELD] !== true && !isTotalRow(r));
+    return this.rows.filter(isDataRow);
+  }
+
+  wholeDataRows(): readonly Row[] {
+    const input = this.options.wholeViewRows;
+    if (input === undefined || !this.wholeView) return this.dataRows();
+    return this.wholeView.data ??= this.fold(input).filter(isDataRow);
   }
 
   /** The columns and their fixed width under Standard fit ({@link CompileOptions.standard}); null where the chart fills its zone. */
@@ -949,9 +982,9 @@ class Compiler {
       // Members of a layer's scales, series and paths come from the rows it draws a mark for.
       const real = this.drawnBy(l, this.dataRows());
       const color = this.colorScaleOf(l);
-      if (color) scales.color = resolveScaleWithKeptMeasureNames(color, real, kept);
+      if (color) scales.color = this.resolveMarkScale(color, l, i, real, kept);
       const size = this.sizeScaleOf(l);
-      if (size) scales.size = resolveScaleWithKeptMeasureNames(size, real, kept);
+      if (size) scales.size = this.resolveMarkScale(size, l, i, real, kept);
       const shape = this.shapeScaleOf(l);
       if (shape) scales.shape = resolveScaleWithKeptMeasureNames(shape, real, kept);
       this.resolved.set(i, scales);
@@ -996,6 +1029,26 @@ class Compiler {
         this.derive(`__rfm_path_${i}`, (_r, k) => k);
       }
     });
+  }
+
+  resolveMarkScale(
+    scale: AnyScale,
+    layer: LayerDescription,
+    index: number,
+    rows: readonly Row[],
+    kept: ReadonlySet<string> | undefined,
+  ): ResolvedScale {
+    const cache = this.wholeView?.scales;
+    if (!cache || (scale.type !== 'sequential' && scale.type !== 'diverging' && scale.type !== 'continuous')) {
+      return resolveScaleWithKeptMeasureNames(scale, rows, kept);
+    }
+    const key = `${index}:${scale.channel}`;
+    let resolved = cache.get(key);
+    if (!resolved) {
+      resolved = resolveScaleWithKeptMeasureNames(scale, this.drawnBy(layer, this.wholeDataRows()), kept);
+      cache.set(key, resolved);
+    }
+    return resolved;
   }
 
   templateOf(v: FieldUse | readonly FieldUse[] | Template | undefined, tooltip: boolean): Template | null {
@@ -2470,12 +2523,18 @@ class Compiler {
   /** A number's automatic format, read from its values in the view; `percent` for a percent quick table calculation's, `real` for a real number's. */
   automaticFormat(f: Field, percent = false, real = f.real === true): Formatter | undefined {
     const key = percent ? `%${f.name}` : f.name;
-    if (!this.automaticFormats.has(key)) {
-      const values = this.dataRows().map((r) => r[f.name]);
+    const outerRow = this.desc.rows?.[0];
+    // Measure Values has no automatic format per measure yet. Keep the window's format when
+    // Measure Names is the outer row header, since that window can contain just one measure.
+    const windowFormat = isFieldUse(outerRow) && outerRow.kind === 'discrete'
+      && outerRow.field.name === outerRow.field.measureValues?.names.name;
+    const formats = (windowFormat ? undefined : this.wholeView?.formats) ?? this.automaticFormats;
+    if (!formats.has(key)) {
+      const values = (windowFormat ? this.dataRows() : this.wholeDataRows()).map((r) => r[f.name]);
       const numbers = values.filter((v): v is number => typeof v === 'number');
-      this.automaticFormats.set(key, percent ? automaticPercentFormat(numbers) : automaticNumberFormat(numbers, real));
+      formats.set(key, percent ? automaticPercentFormat(numbers) : automaticNumberFormat(numbers, real));
     }
-    return this.automaticFormats.get(key);
+    return formats.get(key);
   }
 
   /** The tooltip text of layer `i` as the probe reports it. */

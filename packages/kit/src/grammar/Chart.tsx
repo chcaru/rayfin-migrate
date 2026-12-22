@@ -256,8 +256,10 @@ function sameTuple(a: SelectionTuple, b: SelectionTuple): boolean {
 /** A stable string identifying a description by content (see the use in {@link Chart}). */
 export function descriptionKey(desc: ChartDescription): string {
   return JSON.stringify(desc, (_key, value: unknown) => {
-    const mv = (value as { measureValues?: { measures: readonly { name: string; title: string }[] } } | null)?.measureValues;
-    if (mv && typeof value === 'object') return { ...value, measures: mv.measures.map((m) => [m.name, m.title]) };
+    const mv = (value as {
+      measureValues?: { measures: readonly { name: string; title: string; format?: { id: string } }[] };
+    } | null)?.measureValues;
+    if (mv && typeof value === 'object') return { ...value, measures: mv.measures.map((m) => [m.name, m.title, m.format?.id]) };
     return value;
   });
 }
@@ -353,8 +355,9 @@ export async function compileToFit(
   standard = false,
   orderRows: readonly Row[] = rows,
   totals: readonly Row[] = [],
+  wholeViewRows?: readonly Row[],
 ): Promise<CompiledGrammar> {
-  const options = { width, height, standard, orderRows, totals };
+  const options = { width, height, standard, orderRows, totals, wholeViewRows };
   let compiled = compileGrammar(desc, rows, options);
   for (let pass = 0; ; pass++) {
     const cell = compiled.layout.cell;
@@ -388,8 +391,9 @@ export async function compileScrollTail(
   orderRows: readonly Row[],
   totals: readonly Row[],
   clip: number,
+  wholeViewRows?: readonly Row[],
 ): Promise<CompiledGrammar> {
-  const compiled = await compileToFit(desc, rows, width, height, standard, orderRows, totals);
+  const compiled = await compileToFit(desc, rows, width, height, standard, orderRows, totals, wholeViewRows);
   const cell = compiled.layout.cell;
   const table = rowTable(desc.rows);
   if (!table || table.fields.length < 2 || cell?.height !== 20) return compiled;
@@ -403,7 +407,7 @@ export async function compileScrollTail(
   if (minimum === undefined) return compiled;
   const pitch = Math.floor(cell.height + (clip - size.height) / compiled.layout.rows);
   if (pitch < minimum || pitch >= cell.height) return compiled;
-  const resized = { width, height, standard, orderRows, totals, cell: { ...cell, height: pitch } };
+  const resized = { width, height, standard, orderRows, totals, wholeViewRows, cell: { ...cell, height: pitch } };
   let fitted = compileGrammar(desc, rows, resized);
   let next = await createChartView({ spec: fitted.spec, data: fitted.data });
   const ascent = 'hconcat' in fitted.spec ? rowBandAscent(next.view) : 0;
@@ -468,8 +472,8 @@ export function Chart(props: ChartProps): ReactElement {
   // The description holds formatter objects and field references; its JSON (formatter ids and the
   // folded measures of Measure Values fields included) identifies it.
   const descKey = description ? descriptionKey(description) : '';
-  const descRef = useRef(description);
-  descRef.current = description;
+  const descRef = useRef({ key: descKey, value: description });
+  if (descRef.current.key !== descKey) descRef.current = { key: descKey, value: description };
 
   // A scrolling table passes only the rows in view; any other chart draws what the mark budget allows.
   const scrolling = useContext(RowWindowContext);
@@ -480,13 +484,14 @@ export function Chart(props: ChartProps): ReactElement {
     [data, descKey, scrolling],
   );
   // A computed member order is taken from all the rows, so that the part drawn is ordered as the whole is.
-  const orderRows = useContext(OrderRowsContext) ?? data;
+  const wholeViewRows = useContext(OrderRowsContext) ?? undefined;
+  const orderRows = wholeViewRows ?? data;
   // The totals are compared by content: an app passes new arrays on each render.
   const totalsKey = JSON.stringify(props.totals ?? [], (_key, value: unknown) => (isFieldUse(value) ? value.field.name : value));
   const totalsRef = useRef(props.totals);
   totalsRef.current = props.totals;
   const drawnTotals = useMemo(() => {
-    const rowsShelf = (descRef.current?.rows ?? []).flatMap((item) => (isFieldUse(item) && item.kind === 'discrete' ? [item.field.name] : []));
+    const rowsShelf = (descRef.current.value?.rows ?? []).flatMap((item) => (isFieldUse(item) && item.kind === 'discrete' ? [item.field.name] : []));
     return totalRows(totalsRef.current ?? [], bounded.rows, bounded.window, rowsShelf);
     // descKey stands for the shelves, totalsKey for the totals.
   }, [totalsKey, bounded, descKey]);
@@ -526,7 +531,7 @@ export function Chart(props: ChartProps): ReactElement {
 
   useEffect(() => {
     const el = ref.current;
-    const desc = descRef.current;
+    const desc = descRef.current.value;
     if (!el || plotHeight === null) return undefined;
     let latest: CompiledGrammar | null = null;
     let view: View | null = null;
@@ -550,8 +555,8 @@ export function Chart(props: ChartProps): ReactElement {
     const draw = async (missingFonts: readonly string[]): Promise<void> => {
       if (missingFonts.length > 0) log.warnings.push(fontWarning(missingFonts));
       const c = await (scrollClip === null
-        ? compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals)
-        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0))));
+        ? compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, wholeViewRows)
+        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0)), wholeViewRows));
       latest = c;
       log.warnings.push(...c.warnings);
       if (disposed) return;
@@ -600,7 +605,7 @@ export function Chart(props: ChartProps): ReactElement {
       el.replaceChildren();
     };
     // descKey stands for the description (compared by content, not identity); describeError derives from it.
-  }, [id, zone, descKey, bounded, drawnTotals, orderRows, width, plotHeight, standard, scrollClip, titleHeight]);
+  }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight]);
 
   const onMarkClick = (event: ScenegraphEvent, item: unknown): void => {
     const c = compiledRef.current;
@@ -626,7 +631,7 @@ export function Chart(props: ChartProps): ReactElement {
     const drop = series ? new Set(c.selection.positionFields) : new Set<string>();
     const tuple: Record<string, Member> = {};
     for (const f of c.selection.fields) if (!drop.has(f)) tuple[f] = (row[f] ?? null) as Member;
-    const mark: SelectedMark = { layer: layer ?? layerOfRow(descRef.current, row), values: series ? tuple : rowValues(row) };
+    const mark: SelectedMark = { layer: layer ?? layerOfRow(descRef.current.value, row), values: series ? tuple : rowValues(row) };
     const prev = currentRef.current;
     if (!additive) {
       if (prev.length === 1 && prev[0] && sameTuple(prev[0], tuple)) commitRef.current([], []);

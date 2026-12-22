@@ -841,7 +841,13 @@ export function automaticPercentFormat(values: readonly number[]): Formatter | u
 
 /** The decimals of the automatic rule for finite values: of their range, else of the lone magnitude; `undefined` for all zero. */
 function automaticDecimals(finite: readonly number[]): number | undefined {
-  const range = Math.max(...finite) - Math.min(...finite);
+  let maximum = -Infinity;
+  let minimum = Infinity;
+  for (const n of finite) {
+    maximum = Math.max(maximum, n);
+    minimum = Math.min(minimum, n);
+  }
+  const range = maximum - minimum;
   const span = range > 0 ? range : Math.abs(finite[0]!);
   if (span === 0) return undefined;
   return Math.min(20, Math.max(0, 3 - Math.floor(Math.log10(span))));

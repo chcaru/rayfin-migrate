@@ -2,6 +2,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dualAxis, field, unpivotedMeasures, type Field } from './fields.js';
+import { formats } from './format.js';
 import { Chart, Header, Layer, describeChart, type ChartProps } from './grammar/Chart.js';
 import { colorScale } from './grammar/scales.js';
 import type { ChartDescription } from './grammar/types.js';
@@ -102,6 +103,121 @@ async function scrollNestedTo(first: number): Promise<ProbeChart> {
 }
 
 describe('ScrollingTable', () => {
+  it('keeps automatic number text over the filtered view while scrolling', async () => {
+    const props = nestedRows(true);
+    const amount = field('amount', 'number', { real: true });
+    const fixed = field('fixed', 'number', { format: formats.integer });
+    const data = props.data.map((r) => {
+      const n = r['name'];
+      const value = n === 'n1' ? 404 : n === 'n2' || n === 'n10' ? 6 : n === 'n12' ? 8 : 0;
+      return { ...r, amount: value, fixed: value };
+    });
+    const layer = <Layer mark="text" label={amount.continuous} tooltip={fixed.continuous} />;
+    const strings = (chart: ProbeChart, row: string) => {
+      const value = textValues(chart).find((p) => datum(p, 'name') === row);
+      if (!value) throw new Error(`no value for ${row}`);
+      return [datum(value, '__rfm_label_0'), datum(value, '__rfm_tooltip_0')];
+    };
+    const first = await render(<ScrollingTable {...props} data={data} height={124}>{layer}</ScrollingTable>);
+    const last = await scrollNestedTo(8);
+    expect([strings(first, 'n2'), strings(last, 'n10')]).toEqual([['6.0', 'fixed:\t6'], ['6.0', 'fixed:\t6']]);
+    const filtered = await render(<ScrollingTable {...props} data={data.filter((r) => r.amount < 404)} height={124}>{layer}</ScrollingTable>);
+    expect(strings(filtered, 'n10')[0]).toBe('6.000');
+    const fits = await render(<ScrollingTable {...props} data={data.slice(-4)} height={124}>{layer}</ScrollingTable>);
+    expect(fits.window).toBeNull();
+    expect(strings(fits, 'n12')[0]).toBe('8.000');
+  });
+
+  it('gives a whole-number window decimals when the filtered view has fractional values', async () => {
+    const props = nestedRows(true);
+    const amount = field('amount', 'number');
+    const data = props.data.map((r) => ({ ...r, amount: r.name === 'n12' ? 2.5 : 2 }));
+    const chart = await render(
+      <ScrollingTable {...props} data={data} height={124}>
+        <Layer mark="text" label={amount.continuous} />
+      </ScrollingTable>,
+    );
+    expect(chart.window).toMatchObject({ first: 0 });
+    const labels = textValues(chart);
+    expect(new Set(labels.map((mark) => datum(mark, 'amount')))).toEqual(new Set([2]));
+    expect(new Set(labels.map((mark) => datum(mark, '__rfm_label_0')))).toEqual(new Set(['2.0000']));
+  });
+
+  it.each([
+    { shelf: 'rows', namesInWindow: ['Ratio'], decimals: '0.1250' },
+    { shelf: 'columns', namesInWindow: ['Ratio', 'Amount'], decimals: '0' },
+  ])('uses the right automatic precision with Measure Names outermost on $shelf', async ({ shelf, namesInWindow, decimals }) => {
+    const mv = unpivotedMeasures(field('metric', 'string'), field('value', 'number'), [
+      { key: 'ratio', title: 'Ratio' },
+      { key: 'amount', title: 'Amount' },
+    ]);
+    const data = tableRows(12).flatMap((r) => [
+      { ...r, metric: 'ratio', value: 0.125 },
+      { ...r, metric: 'amount', value: r.name === 'n12' ? 10_000 : 0.5 },
+    ]);
+    const onRows = shelf === 'rows';
+    const chart = await render(
+      <ScrollingTable id="measure-precision" data={data} width={480} height={100}
+        rows={onRows ? [mv.names.discrete, name.discrete] : [name.discrete]} columns={onRows ? [] : [mv.names.discrete]}>
+        <Layer mark="text" label={mv.values.continuous} tooltip={mv.values.continuous} />
+      </ScrollingTable>,
+    );
+    expect(chart.window).toMatchObject({ first: 0 });
+    const labels = textValues(chart);
+    expect(new Set(labels.map((mark) => datum(mark, mv.names.name)))).toEqual(new Set(namesInWindow));
+    expect(labels.some((mark) => datum(mark, mv.values.name) === 10_000)).toBe(false);
+    const ratio = labels.find((mark) => datum(mark, mv.names.name) === 'Ratio');
+    expect(ratio && [datum(ratio, '__rfm_label_0'), datum(ratio, '__rfm_tooltip_0')])
+      .toEqual([decimals, `Measure Values:\t${decimals}`]);
+  });
+
+  it('keeps an authored colour endpoint while taking the other from outside the window', async () => {
+    const props = nestedRows(true);
+    const amount = field('amount', 'number');
+    const data = props.data.map((r) => ({ ...r, amount: r.name === 'n12' ? 80 : 10 }));
+    const chart = await render(
+      <ScrollingTable {...props} data={data} height={124}>
+        <Layer mark="circle" color={colorScale.sequential(amount.continuous, { min: 5 })} />
+      </ScrollingTable>,
+    );
+    expect(chart.window).toMatchObject({ first: 0 });
+    expect(chart.scales.find((s) => /(?:^|_)(?:color|fill)$/.test(s.name))?.domain).toEqual([5, 80]);
+  });
+
+  it('keeps continuous colour and size scales over the filtered view while scrolling', async () => {
+    const props = nestedRows(true);
+    const amount = field('amount', 'number');
+    const data = props.data.map((r) => {
+      const n = r['name'];
+      return { ...r, amount: n === 'n1' ? 404 : n === 'n2' || n === 'n10' ? 6 : n === 'n12' ? 8 : 0 };
+    });
+    const layers = <>
+      <Layer mark="circle" color={amount.continuous} size={amount.continuous} />
+      <Layer mark="text" label={name.discrete} />
+    </>;
+    const domains = (chart: ProbeChart) => [
+      chart.scales.find((s) => /(?:^|_)(?:color|fill)$/.test(s.name))?.domain,
+      chart.scales.find((s) => /(?:^|_)size$/.test(s.name))?.domain,
+    ];
+    const widthOfSix = (chart: ProbeChart, row: string) => {
+      const mark = chart.layers.filter((l) => l.markType === 'symbol').flatMap((l) => l.items)
+        .find((p) => datum(p, 'name') === row);
+      if (!mark) throw new Error(`no symbol for ${row}`);
+      expect(datum(mark, 'amount')).toBe(6);
+      return mark.bounds.width;
+    };
+    const first = await render(<ScrollingTable {...props} data={data} height={124}>{layers}</ScrollingTable>);
+    const last = await scrollNestedTo(8);
+    expect(domains(first)).toEqual([[0, 404], [0, 404]]);
+    expect(domains(last)).toEqual(domains(first));
+    expect(widthOfSix(first, 'n2')).toBeCloseTo(widthOfSix(last, 'n10'));
+    const filtered = await render(<ScrollingTable {...props} data={data.filter((r) => r.amount < 404)} height={124}>{layers}</ScrollingTable>);
+    expect(domains(filtered)).toEqual([[0, 8], [0, 8]]);
+    const fits = await render(<ScrollingTable {...props} data={data.slice(-4)} height={124}>{layers}</ScrollingTable>);
+    expect(fits.window).toBeNull();
+    expect(domains(fits)).toEqual([[0, 8], [0, 8]]);
+  });
+
   it('keeps distinct row labels level enough at a 124 px two-column scroll limit', async () => {
     await render(<ScrollingTable {...nestedRows(true)} height={124} />);
     const chart = await scrollNestedTo(8);

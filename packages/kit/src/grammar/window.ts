@@ -34,7 +34,10 @@ export const RowWindowContext = createContext<RowWindow | null>(null);
 /** The physical clip height, excluding the rows intentionally drawn past the scroll frame. */
 export const ScrollClipContext = createContext<number | null>(null);
 
-/** All the rows of the table a {@link ScrollingTable} draws part of: a computed member order is taken from them. */
+/**
+ * The full filtered rows of a {@link ScrollingTable}, for member order, automatic number text,
+ * and continuous mark colour and size ranges.
+ */
 export const OrderRowsContext = createContext<readonly Row[] | null>(null);
 
 /**

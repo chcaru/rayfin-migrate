@@ -179,6 +179,10 @@
     },
     {
       "bump": "minor",
+      "what": "CompileOptions.wholeViewRows: added"
+    },
+    {
+      "bump": "minor",
       "what": "CompiledMap: added"
     },
     {

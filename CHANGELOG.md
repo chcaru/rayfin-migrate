@@ -8,6 +8,22 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: decimals, colour and size no longer follow a table's scroll; axis ranges still do
+
+In a scrolling table, automatic decimals in number labels and tooltips, and continuous mark colour
+and size ranges, now come from the whole filtered view.
+A scrolling table with Measure Names as its outermost row header keeps the earlier rule for
+automatic decimals: there a window can hold one measure alone, and its decimals were then that
+measure's own.
+**Most tables that changed on scrolling still change:** automatic axis ranges follow the rows in sight,
+so the same bar length can stand for another value. Of 62 sheets seen changing, 52 have such an axis;
+10 should now be steady. **The first screen can
+change too:** on made-up rows, 38 of 495 scrolling tables open differently, 23 with fewer decimals and
+18 with another colour or size range (three both). The fewer decimals agree with Tableau's image on
+five sampled sheets; the colour and size ranges are not verified against Tableau.
+Authored formats, reference values, discrete colour, size and shape, and row and width fitting
+keep their existing rules.
+
 ## 2026-12-22: write Access tables as a SQL database project
 
 `rayfin-migrate access data <BUNDLE> --out <DIR>` writes an offline SQL database project

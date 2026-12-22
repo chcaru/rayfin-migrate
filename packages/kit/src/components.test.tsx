@@ -1470,6 +1470,24 @@ describe('descriptionKey', () => {
     expect(describe(measureValues(f.units, f.target))).not.toBe(describe(measureValues(f.units, f.cost)));
   });
 
+  it('updates folded mark text when only one measure format changes', async () => {
+    const data = [{ amount: 12.5, target: 42 }];
+    const chart = (format: typeof formats.number) => {
+      const inherited = Object.create(format) as typeof format;
+      const measures = measureValues(field('amount', 'number', { format: inherited }), field('target', 'number', { format: formats.integer }));
+      return (
+        <Chart id="folded-format" data={data} columns={[measures.names.discrete]} width={300} height={200}>
+          <Layer mark="text" label={measures.values.continuous} />
+        </Chart>
+      );
+    };
+    const labels = () => Array.from(host.querySelectorAll('g.role-mark text'), (node) => node.textContent);
+    await renderChart(chart(formats.integer));
+    expect(labels()).toEqual(['13', '42']);
+    await renderChart(chart(formats.number));
+    expect(labels()).toEqual(['12.5', '42']);
+  });
+
   it('re-renders a chart when its description changes', async () => {
     function Switch(): ReactElement {
       const [measure, setMeasure] = useState<Field<string, 'number'>>(f.units);

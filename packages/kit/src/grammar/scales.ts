@@ -377,8 +377,12 @@ export function resolveScaleWithKeptMeasureNames(scale: AnyScale, input: readonl
     return { ...resolved, entries: entries.filter(keep), vegaLite: { type: 'ordinal', domain: resolved.vegaLite.domain.filter(keep), range: range.filter(keep) } };
   }
   const values = rows.map((r) => r[f.name]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-  const dataMin = values.length ? Math.min(...values) : 0;
-  const dataMax = values.length ? Math.max(...values) : 0;
+  let dataMin = values[0] ?? 0;
+  let dataMax = dataMin;
+  for (const value of values) {
+    dataMin = Math.min(dataMin, value);
+    dataMax = Math.max(dataMax, value);
+  }
   const zero = scale.channel === 'size' && (scale.zero ?? true);
   const min = scale.min ?? (zero ? Math.min(0, dataMin) : dataMin);
   const max = scale.max ?? (zero ? Math.max(0, dataMax) : dataMax);
