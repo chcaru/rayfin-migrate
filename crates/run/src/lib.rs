@@ -83,6 +83,9 @@ use crate::util::Hasher;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
+    /// A page does not have exactly one source of its kind and size.
+    #[error(transparent)]
+    PageShape(#[from] rfm_ir::app::PageShapeError),
     /// A file could not be read or written.
     #[error("cannot {action} {path}: {source}")]
     Io {

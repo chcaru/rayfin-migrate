@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use rfm_ir::app::AppInput;
+use rfm_ir::app::{AppInput, DashboardModule, PageShapeError, ZoneModule};
 use rfm_ir::catalog::MergeMethod;
 use rfm_ir::gates::{
     Acceptance, AppNotEvaluable, AppSummary, CheckScope, ConflictKind, Coverage, DashboardScore,
@@ -119,24 +119,28 @@ pub fn scorecard(
     let mut omissions: BTreeMap<String, usize> = BTreeMap::new();
     let worksheets = worksheets(results, &mut placeholders, &mut omissions);
     let dashboards = dashboards(results, &mut placeholders);
-    let migrated = results.app_worksheets.as_ref().map(|app| {
-        let emitted = input.map(|_| (&placeholders, &omissions));
-        let pages = tab_pages(input);
-        let mut m = migrated(app, &worksheets, emitted, &pages);
-        if input.is_some() {
-            let tooltips: BTreeMap<String, Option<String>> = worksheets
-                .iter()
-                .filter_map(|w| Some((w.worksheet.clone(), w.tooltips.as_ref()?.cause())))
-                .collect();
-            let held: BTreeSet<String> = worksheets
-                .iter()
-                .filter(|w| !(w.planned && w.dax))
-                .map(|w| w.worksheet.clone())
-                .collect();
-            m.hold_tooltips(&tooltips, &held, &pages);
-        }
-        m
-    });
+    let pages = tab_pages(input);
+    let migrated = results
+        .app_worksheets
+        .as_ref()
+        .zip(pages.as_ref().ok())
+        .map(|(app, pages)| {
+            let emitted = input.map(|_| (&placeholders, &omissions));
+            let mut m = migrated(app, &worksheets, emitted, pages);
+            if input.is_some() {
+                let tooltips: BTreeMap<String, Option<String>> = worksheets
+                    .iter()
+                    .filter_map(|w| Some((w.worksheet.clone(), w.tooltips.as_ref()?.cause())))
+                    .collect();
+                let held: BTreeSet<String> = worksheets
+                    .iter()
+                    .filter(|w| !(w.planned && w.dax))
+                    .map(|w| w.worksheet.clone())
+                    .collect();
+                m.hold_tooltips(&tooltips, &held, pages);
+            }
+            m
+        });
     let mut diagnostics = BTreeMap::new();
     if let Some(input) = input {
         for diagnostic in input.diagnostics.iter() {
@@ -220,7 +224,11 @@ pub fn scorecard(
     card.failed_checks = failed_checks(results);
     card.unevaluated = left_unevaluated(results);
     settle(&mut card, results.accepted.as_ref(), |card| {
-        failures(card, results)
+        let mut failures = failures(card, results);
+        if let Err(error) = &pages {
+            failures.push(error.to_string());
+        }
+        failures
     });
     if let Some(landed) = card.fleet.as_mut().and_then(|f| f.landed.as_mut()) {
         landed.differ = crate::landed::differ(&landed.gates, &card.gates);
@@ -1167,15 +1175,23 @@ pub fn tooltip_evidence(bytes: &[u8]) -> BTreeMap<(String, i64), (u32, u32)> {
 fn tooltips(results: &Results, name: &str) -> Option<SheetTooltips> {
     let input = results.input.as_ref()?;
     let module = input.sheets.iter().find(|s| s.name == name)?;
-    let zones: Vec<(&str, &rfm_ir::app::ZoneModule)> = input
+    let zones: Vec<(&DashboardModule, &ZoneModule)> = input
         .dashboards
         .iter()
-        .flat_map(|d| d.zones.iter().map(move |z| (d.name.as_str(), z)))
+        .flat_map(|d| d.zones.iter().map(move |z| (d, z)))
         .filter(|(_, z)| {
             matches!(&z.content, rfm_ir::app::ZoneRender::Sheet { sheet, .. } if *sheet == module.id)
         })
         .collect();
-    if zones.is_empty() {
+    let missing_plan = |kind, name| {
+        tooltip_unscored(
+            "noLayoutPlan",
+            format!("{kind} {name:?} has no layout plan"),
+            0,
+        )
+    };
+    let planless_sheet = module.plan.is_none();
+    if zones.is_empty() && !planless_sheet {
         return Some(SheetTooltips {
             line: TooltipsLine {
                 status: TooltipsStatus::NotEvaluated,
@@ -1194,28 +1210,48 @@ fn tooltips(results: &Results, name: &str) -> Option<SheetTooltips> {
         });
     }
     // Every layer says it shows none: the workbook switches its tooltips off.
-    let switched_off = !module.plan.layers.is_empty()
-        && module
-            .plan
-            .layers
-            .iter()
-            .all(|l| l.tooltip.as_ref().is_some_and(|t| !t.shown));
+    let switched_off = module.plan.as_ref().is_some_and(|plan| {
+        !plan.layers.is_empty()
+            && plan
+                .layers
+                .iter()
+                .all(|l| l.tooltip.as_ref().is_some_and(|t| !t.shown))
+    });
     let line = |report: Option<&G4cReport>| {
         report.and_then(|report| {
             zones
                 .iter()
                 .map(|(dashboard, zone)| {
-                    zone_tooltips(results, report, dashboard, zone, switched_off)
+                    let planless = if planless_sheet {
+                        Some(missing_plan("worksheet", name))
+                    } else if dashboard.plan.is_none() {
+                        Some(missing_plan("page", &dashboard.name))
+                    } else {
+                        None
+                    };
+                    zone_tooltips(
+                        results,
+                        report,
+                        &dashboard.name,
+                        zone,
+                        switched_off,
+                        planless,
+                    )
                 })
                 .reduce(worse_sum)
+                .or_else(|| planless_sheet.then(|| missing_plan("worksheet", name)))
         })
     };
     let fixture = line(results.fixture_g4c.as_ref());
     let live = line(results.live_g4c.as_ref());
     let line = match (&fixture, &live) {
-        (Some(f), Some(l)) if f.status.rank() > l.status.rank() => f.clone(),
+        (Some(f), Some(l)) if tooltip_priority(f) > tooltip_priority(l) => f.clone(),
         (_, Some(l)) => l.clone(),
         (Some(f), None) => f.clone(),
+        (None, None) if planless_sheet => missing_plan("worksheet", name),
+        (None, None) if let Some((page, _)) = zones.iter().find(|(d, _)| d.plan.is_none()) => {
+            missing_plan("page", &page.name)
+        }
         (None, None) => TooltipsLine {
             status: TooltipsStatus::NotEvaluated,
             compared: 0,
@@ -1235,19 +1271,36 @@ fn tooltips(results: &Results, name: &str) -> Option<SheetTooltips> {
     };
     Some(SheetTooltips {
         line,
-        zones: zones
-            .iter()
-            .map(|(d, z)| format!("{d}/{}", z.dom_id))
-            .collect(),
+        zones: zone_names(&zones),
         fixture,
         live,
     })
 }
 
-/// Two lines of the same worksheet as one: the worse status (the first on a tie, with its
-/// reason and detail), the counts summed.
+fn zone_names(zones: &[(&DashboardModule, &ZoneModule)]) -> Vec<String> {
+    zones
+        .iter()
+        .map(|(d, z)| format!("{}/{}", d.name, z.dom_id))
+        .collect()
+}
+
+fn tooltip_unscored(reason: &str, detail: String, hovered: u32) -> TooltipsLine {
+    TooltipsLine {
+        status: TooltipsStatus::NotEvaluated,
+        compared: 0,
+        agreeing: 0,
+        differing: 0,
+        unpaired: 0,
+        outside_window: 0,
+        hovered,
+        reason: Some(reason.to_owned()),
+        detail: Some(detail),
+    }
+}
+
+/// Two lines of the same worksheet as one: the worse status, the counts summed.
 fn worse_sum(a: TooltipsLine, b: TooltipsLine) -> TooltipsLine {
-    let (mut out, other) = if b.status.rank() > a.status.rank() {
+    let (mut out, other) = if tooltip_priority(&b) > tooltip_priority(&a) {
         (b, a)
     } else {
         (a, b)
@@ -1261,6 +1314,15 @@ fn worse_sum(a: TooltipsLine, b: TooltipsLine) -> TooltipsLine {
     out
 }
 
+/// On a status tie a reported failure or evidence gap takes precedence over a missing plan.
+fn tooltip_priority(line: &TooltipsLine) -> (u8, bool) {
+    (
+        line.status.rank(),
+        line.status == TooltipsStatus::NotEvaluated
+            && line.reason.as_deref() != Some("noLayoutPlan"),
+    )
+}
+
 /// One zone's tooltips in one G4c report.
 fn zone_tooltips(
     results: &Results,
@@ -1268,6 +1330,7 @@ fn zone_tooltips(
     dashboard: &str,
     zone: &rfm_ir::app::ZoneModule,
     switched_off: bool,
+    missing_plan: Option<TooltipsLine>,
 ) -> TooltipsLine {
     let evidence = zone
         .zone_id
@@ -1279,6 +1342,12 @@ fn zone_tooltips(
         .iter()
         .find(|l| l.dashboard == dashboard && l.zone == zone.dom_id)
     {
+        if let Some(missing) = &missing_plan
+            && (line.status != TooltipStatus::NotEvaluated
+                || matches!(line.reason, None | Some(TooltipReason::NoLayoutPlan)))
+        {
+            return missing.clone();
+        }
         return TooltipsLine {
             status: match line.status {
                 TooltipStatus::Agreeing => TooltipsStatus::Agreeing,
@@ -1301,6 +1370,7 @@ fn zone_tooltips(
                     TooltipReason::Unpaired => "unpaired",
                     TooltipReason::NoRender => "noRender",
                     TooltipReason::NotSettled => "notSettled",
+                    TooltipReason::NoLayoutPlan => "noLayoutPlan",
                 }
                 .to_owned()
             }),
@@ -1308,40 +1378,41 @@ fn zone_tooltips(
         };
     }
     // Older reports have checks but no tooltip line.
-    let not_evaluated = |reason: &str, detail: String| TooltipsLine {
-        status: TooltipsStatus::NotEvaluated,
-        compared: 0,
-        agreeing: 0,
-        differing: 0,
-        unpaired: 0,
-        outside_window: 0,
-        hovered,
-        reason: Some(reason.to_owned()),
-        detail: Some(detail),
-    };
+    let not_evaluated = |reason: &str, detail: String| tooltip_unscored(reason, detail, hovered);
     let unmade = |why: &AppNotEvaluable| not_evaluated(tooltip_reason(why), why.message.clone());
     let Some(rd) = report.dashboards.iter().find(|d| d.dashboard == dashboard) else {
         return match &report.not_evaluable {
-            Some(why) => unmade(why),
-            None => not_evaluated(
-                "noEvidence",
-                format!("G4c has no entry for dashboard {dashboard}"),
-            ),
+            Some(why) if missing_plan.is_none() || report.dashboards.is_empty() => unmade(why),
+            _ => missing_plan.unwrap_or_else(|| {
+                not_evaluated(
+                    "noEvidence",
+                    format!("G4c has no entry for dashboard {dashboard}"),
+                )
+            }),
         };
     };
-    if let Some(why) = &rd.not_evaluable {
+    if let Some(why) = &rd.not_evaluable
+        && (missing_plan.is_none() || rd.zones.is_empty())
+    {
         return unmade(why);
     }
     let Some(rz) = rd.zones.iter().find(|z| z.zone == zone.dom_id) else {
-        return not_evaluated(
-            "noEvidence",
-            format!("G4c made no check on zone {}", zone.dom_id),
-        );
+        return missing_plan.unwrap_or_else(|| {
+            not_evaluated(
+                "noEvidence",
+                format!("G4c made no check on zone {}", zone.dom_id),
+            )
+        });
     };
     let check = rz
         .checks
         .iter()
         .find(|c| c.check == rfm_ir::gates::EvidenceCheckKind::Tooltips);
+    if let Some(missing) = missing_plan {
+        return check
+            .and_then(|check| check.not_evaluable.as_ref())
+            .map_or(missing, unmade);
+    }
     match check {
         Some(c) if c.outcome == GateOutcome::Fail => {
             let samples: BTreeSet<&str> = c
@@ -1434,6 +1505,7 @@ fn tooltip_reason(why: &AppNotEvaluable) -> &'static str {
         R::Throttled => "throttled",
         R::Unanswered => "unanswered",
         R::NotPlanned => "notPlanned",
+        R::NoLayoutPlan => "noLayoutPlan",
         R::Calibrating => "calibrating",
     }
 }
@@ -1486,13 +1558,16 @@ fn unserved_causes(checks: &[rfm_plan::template::UnservedCheck]) -> BTreeMap<Str
 type Emitted<'a> = (&'a BTreeMap<String, usize>, &'a BTreeMap<String, usize>);
 
 /// The worksheets the emitted app draws as tabs of their own.
-fn tab_pages(input: Option<&AppInput>) -> BTreeSet<String> {
+fn tab_pages(input: Option<&AppInput>) -> Result<BTreeSet<String>, PageShapeError> {
     input
         .into_iter()
         .flat_map(|input| &input.dashboards)
-        .filter(|page| page.plan.page == rfm_ir::layout::PageKind::Worksheet)
-        .map(|page| page.name.clone())
-        .collect()
+        .try_fold(BTreeSet::new(), |mut tabs, page| {
+            if page.page_spec()?.kind == rfm_ir::layout::PageKind::Worksheet {
+                tabs.insert(page.name.clone());
+            }
+            Ok(tabs)
+        })
 }
 
 /// Whether the workbook is wholly migrated: the app's worksheets against the worksheets the run
@@ -3065,7 +3140,7 @@ mod tests {
         };
         let mut results = Results::default();
         let line = |results: &Results, report: &G4cReport, off: bool| {
-            let l = zone_tooltips(results, report, "D", &zone, off);
+            let l = zone_tooltips(results, report, "D", &zone, off, None);
             (l.status, l.compared, l.agreeing, l.differing, l.reason)
         };
         let passed = report(serde_json::json!([]));
@@ -3181,7 +3256,7 @@ mod tests {
         .unwrap();
         let mut results = Results::default();
         results.tooltip_evidence.insert(("D".into(), 7), (5, 5));
-        let line = zone_tooltips(&results, &report, "D", &tooltip_zone(), false);
+        let line = zone_tooltips(&results, &report, "D", &tooltip_zone(), false, None);
         assert_eq!((line.compared, line.agreeing, line.differing), (3, 3, 0));
         assert_eq!(line.status, TooltipsStatus::Agreeing);
         assert_eq!(serde_json::to_value(line).unwrap()["unpaired"], 2);
@@ -3891,6 +3966,168 @@ mod tests {
             judge(&mut card, None, None),
             (RunResult::Failed, Verdict::NotPassing, 0)
         );
+    }
+
+    #[test]
+    fn planless_tooltips_are_not_evaluated() {
+        let mut input = tooltip_input();
+        let sheet = &input.sheets[0];
+        let name = sheet.name.clone();
+        let (index, page, zone) = input.dashboards.iter().enumerate().find_map(|(index, page)| {
+            let zone = page.zones.iter().find(|zone| {
+                matches!(&zone.content, rfm_ir::app::ZoneRender::Sheet { sheet: id, .. } if id == &sheet.id)
+            })?;
+            Some((index, page, zone))
+        }).expect("a zone draws the worksheet");
+        let report = |status| -> G4cReport {
+            serde_json::from_value(serde_json::json!({
+                "app": input.app.package,
+                "outcome": "pass",
+                "evidence": {"status": "compared"},
+                "dashboards": [],
+                "tooltips": [{
+                    "version": 3, "dashboard": page.name, "zone": zone.dom_id,
+                    "worksheet": name, "tableauShows": "responsive", "status": status,
+                    "compared": 1, "agreeing": 1, "differing": 0, "shapes": 1, "shapesSeen": 1,
+                    "coverage": {"hovered": 1, "of": 1, "rule": "synthetic"}, "appShowsNone": false
+                }]
+            }))
+            .unwrap()
+        };
+        let fixture_g4c = Some(report("agreeing"));
+        let live_g4c = Some(report("switchedOff"));
+        let sheet_plan = input.sheets[0].plan.take();
+        let mut results = Results {
+            input: Some(input),
+            fixture_g4c,
+            live_g4c,
+            ..Results::default()
+        };
+        let assert_unscored = |results: &Results| {
+            let score = tooltips(results, &name).unwrap();
+            for line in [
+                &score.line,
+                score.fixture.as_ref().unwrap(),
+                score.live.as_ref().unwrap(),
+            ] {
+                assert_eq!(line.status, TooltipsStatus::NotEvaluated);
+                assert_eq!(line.reason.as_deref(), Some("noLayoutPlan"));
+            }
+        };
+        assert_unscored(&results);
+
+        let input = results.input.as_mut().unwrap();
+        input.sheets[0].plan = sheet_plan;
+        let page = &mut input.dashboards[index];
+        page.page = Some(page.page_spec().unwrap());
+        page.plan = None;
+        assert_unscored(&results);
+    }
+
+    fn tooltip_input() -> AppInput {
+        let mut input: AppInput =
+            serde_json::from_str(include_str!("../../assemble/tests/golden/app-input.json"))
+                .unwrap();
+        input.sheets.truncate(1);
+        input
+    }
+
+    #[test]
+    fn a_failed_render_keeps_its_reason_on_planless_tooltip_lines() {
+        use rfm_validate::gates::g4::{Render, TableauView, g4c};
+
+        let mut input = tooltip_input();
+        let sheet = &input.sheets[0];
+        let name = sheet.name.clone();
+        input.dashboards.retain(|page| page.zones.iter().any(|zone| {
+            matches!(&zone.content, rfm_ir::app::ZoneRender::Sheet { sheet: id, .. } if id == &sheet.id)
+        }));
+        input.dashboards.truncate(1);
+        let page = &mut input.dashboards[0];
+        page.page = Some(page.page_spec().unwrap());
+        page.plan = None;
+        let render = Render {
+            failure: Some("the browser failed to start".to_owned()),
+            ..Render::default()
+        };
+        let failed = g4c(&input, &render, &TableauView::absent());
+        let missing: G4cReport = serde_json::from_value(serde_json::json!({
+            "app": input.app.package,
+            "outcome": "notEvaluable",
+            "notEvaluable": {"reason": "noLayoutPlan", "message": "the page has no layout plan"},
+            "evidence": {"status": "compared"},
+            "dashboards": []
+        }))
+        .unwrap();
+        let mut results = Results {
+            input: Some(input),
+            fixture_g4c: Some(failed),
+            live_g4c: Some(missing),
+            ..Results::default()
+        };
+
+        let assert_failure = |results: &Results| {
+            let score = tooltips(results, &name).unwrap();
+            assert_eq!(score.line.status, TooltipsStatus::NotEvaluated);
+            assert_eq!(score.line.reason.as_deref(), Some("noRender"));
+            assert_eq!(
+                score.line.detail.as_deref(),
+                Some("the browser failed to start")
+            );
+            assert_eq!(score.live.unwrap().reason.as_deref(), Some("noLayoutPlan"));
+        };
+        assert_failure(&results);
+        results.input.as_mut().unwrap().sheets[0].plan = None;
+        assert_failure(&results);
+    }
+
+    #[test]
+    fn planless_tooltips_are_named_in_the_run_failure_list() {
+        let mut card = scorecard(identity(), &Results::default(), Vec::new(), BTreeMap::new());
+        card.worksheets = vec![
+            serde_json::from_value(serde_json::json!({
+                "worksheet": "S", "planned": true, "dax": true,
+                "tooltips": {"status": "notEvaluated", "compared": 0, "agreeing": 0,
+                             "differing": 0, "hovered": 0, "reason": "noLayoutPlan"}
+            }))
+            .unwrap(),
+        ];
+        card.unevaluated = vec![Unevaluated {
+            gate: GateId::G4c,
+            mode: Some(DataMode::Fixture),
+            cause: "noEvidence".into(),
+            supply: SUPPLY_EVIDENCE.into(),
+        }];
+        let failures = unevaluated(Vec::new(), &card, None);
+        assert!(
+            failures
+                .iter()
+                .any(|line| line.contains("tooltips were not evaluated (noLayoutPlan)")),
+            "{failures:?}"
+        );
+    }
+
+    #[test]
+    fn planless_coverage_counts_no_layout_plan_by_name() {
+        use rfm_validate::gates::g4::{DashboardRender, Render, TableauView, g4b};
+
+        let capture: rfm_ir::oracle::OracleCapture =
+            serde_json::from_str(include_str!("../../assemble/tests/golden/capture.json")).unwrap();
+        let mut input = tooltip_input();
+        input.dashboards.truncate(1);
+        let page = &mut input.dashboards[0];
+        page.page = Some(page.page_spec().unwrap());
+        page.plan = None;
+        let render = Render {
+            dashboards: vec![DashboardRender {
+                dom_id: page.dom_id.clone(),
+                settled: true,
+                ..DashboardRender::default()
+            }],
+            ..Render::default()
+        };
+        let b = g4b(&input, Some(&capture), &TableauView::absent(), &render);
+        assert_eq!(g4b_coverage(&b).not_evaluable.get("noLayoutPlan"), Some(&2));
     }
 
     #[test]

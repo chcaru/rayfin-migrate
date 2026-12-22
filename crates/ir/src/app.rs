@@ -5,7 +5,7 @@
 //! into an app's source tree without looking anything up elsewhere. The document carries:
 //!
 //! - the app's identity ([`AppIdentity`]): its package name, connector and environment prefix;
-//! - per dashboard, its layout plan and, per zone that draws something, what the zone renders
+//! - per dashboard, its layout plan or page descriptor and, per zone that draws something, what the zone renders
 //!   ([`DashboardModule`], [`ZoneModule`]);
 //! - per visible worksheet, its visual plan and the plan lowered to the component library's chart
 //!   grammar ([`SheetModule`], [`ChartSpec`]), or the constructs that block it ([`Blocker`]);
@@ -24,7 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::gates::NotEvaluable;
-use crate::layout::{Border, DashboardPlan, Edges, Rect};
+use crate::layout::{Border, DashboardPlan, Edges, PageKind, PixelSize, Rect};
 use crate::plan::{
     FusedColumn, ModuleInput, ModuleStatus, NamedMember, PlanInput, QueryTemplate, VariantCase,
 };
@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 15;
+pub const APP_INPUT_VERSION: u32 = 16;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -94,6 +94,17 @@ pub struct AppInput {
 }
 
 impl AppInput {
+    /// Checks that every page has exactly one source of its kind and size.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PageShapeError`] for the first page with neither or both.
+    pub fn check_pages(&self) -> Result<(), PageShapeError> {
+        self.dashboards
+            .iter()
+            .try_for_each(|page| page.page_spec().map(|_| ()))
+    }
+
     /// The sheet module of a worksheet.
     #[must_use]
     pub fn sheet(&self, worksheet: &NodeId) -> Option<&SheetModule> {
@@ -147,7 +158,18 @@ pub struct DashboardModule {
     /// The dashboard element's id (`data-rfm-dashboard`).
     pub dom_id: String,
     /// The layout plan of the dashboard.
-    pub plan: DashboardPlan,
+    ///
+    /// Exactly one of `plan` and `page` is present; read the page's kind and size through
+    /// `page_spec`, never from `plan`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "DashboardPlan")]
+    pub plan: Option<DashboardPlan>,
+    /// What the page is and the size it draws at, when it has no layout plan.
+    ///
+    /// Exactly one of `plan` and `page` is present; read the page's kind and size through `page_spec`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "PageSpec")]
+    pub page: Option<PageSpec>,
     /// The zones that draw something, in drawing order. Zones that draw nothing (containers and
     /// blanks without a background or border) are left out; hidden zones are left out with a
     /// diagnostic, unless a show/hide button of the dashboard shows them.
@@ -158,6 +180,71 @@ pub struct DashboardModule {
     /// Groups of selectable chart DOM IDs sharing an unplanned on-select filter action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub co_sources: Vec<Vec<String>>,
+}
+
+impl DashboardModule {
+    /// The kind and size of this page, from its plan or its page descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PageShapeError`] if neither or both sources are present.
+    pub fn page_spec(&self) -> Result<PageSpec, PageShapeError> {
+        match (&self.plan, self.page) {
+            (Some(plan), None) => Ok(PageSpec {
+                kind: plan.page,
+                size: plan.size,
+            }),
+            (None, Some(page)) => Ok(page),
+            (None, None) => Err(PageShapeError::Neither(self.name.clone())),
+            (Some(_), Some(_)) => Err(PageShapeError::Both(self.name.clone())),
+        }
+    }
+}
+
+/// Why a page does not have exactly one source of its kind and size.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PageShapeError {
+    /// The named page has neither a layout plan nor a page descriptor.
+    #[error("PageShapeError: page {0:?} has neither a layout plan nor a page descriptor")]
+    Neither(String),
+    /// The named page has both a layout plan and a page descriptor.
+    #[error("PageShapeError: page {0:?} has both a layout plan and a page descriptor")]
+    Both(String),
+}
+
+/// What a page is and the size it draws at, without a layout plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSpec {
+    /// What the page is.
+    #[serde(default, skip_serializing_if = "PageKind::is_dashboard")]
+    pub kind: PageKind,
+    /// The size of the page, in CSS pixels.
+    pub size: PixelSize,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn planless_page_shape_requires_exactly_one_descriptor() {
+        let mut input: AppInput =
+            serde_json::from_str(include_str!("../../assemble/tests/golden/app-input.json"))
+                .unwrap();
+        let name = input.dashboards[0].name.clone();
+        let page = input.dashboards[0].page_spec().unwrap();
+        input.dashboards[0].page = Some(page);
+        assert_eq!(input.check_pages(), Err(PageShapeError::Both(name.clone())));
+
+        input.dashboards[0].plan = None;
+        assert_eq!(input.check_pages(), Ok(()));
+        assert_eq!(input.dashboards[0].page_spec(), Ok(page));
+
+        input.dashboards[0].page = None;
+        assert_eq!(input.check_pages(), Err(PageShapeError::Neither(name)));
+    }
 }
 
 /// Whether the zones a show/hide button toggles are shown: state of the dashboard component.
@@ -571,7 +658,9 @@ pub struct SheetModule {
     /// The query module the sheet reads.
     pub query: String,
     /// The worksheet's visual plan.
-    pub plan: WorksheetPlan,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "WorksheetPlan")]
+    pub plan: Option<WorksheetPlan>,
     /// The plan in the chart grammar; absent when a construct other than a layout blocks it (a
     /// sheet refused for where its marks go keeps it for the legends that show its scales).
     #[serde(default, skip_serializing_if = "Option::is_none")]

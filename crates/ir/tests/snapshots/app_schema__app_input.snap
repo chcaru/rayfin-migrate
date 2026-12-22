@@ -2509,9 +2509,13 @@ expression: "json_schema::<AppInput>()"
           "description": "Its name in the workbook.",
           "type": "string"
         },
+        "page": {
+          "$ref": "#/$defs/PageSpec",
+          "description": "What the page is and the size it draws at, when it has no layout plan.\n\nExactly one of `plan` and `page` is present; read the page's kind and size through `page_spec`."
+        },
         "plan": {
           "$ref": "#/$defs/DashboardPlan",
-          "description": "The layout plan of the dashboard."
+          "description": "The layout plan of the dashboard.\n\nExactly one of `plan` and `page` is present; read the page's kind and size through\n`page_spec`, never from `plan`."
         },
         "toggles": {
           "description": "The dashboard's show/hide states, one per show/hide button the app draws.",
@@ -2534,7 +2538,6 @@ expression: "json_schema::<AppInput>()"
         "component",
         "file",
         "domId",
-        "plan",
         "zones"
       ],
       "type": "object"
@@ -7005,6 +7008,23 @@ expression: "json_schema::<AppInput>()"
         }
       ]
     },
+    "PageSpec": {
+      "description": "What a page is and the size it draws at, without a layout plan.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/PageKind",
+          "description": "What the page is."
+        },
+        "size": {
+          "$ref": "#/$defs/PixelSize",
+          "description": "The size of the page, in CSS pixels."
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "type": "object"
+    },
     "PaneCell": {
       "description": "One cell of the pane grid.",
       "properties": {
@@ -10091,8 +10111,7 @@ expression: "json_schema::<AppInput>()"
         "component",
         "file",
         "domId",
-        "query",
-        "plan"
+        "query"
       ],
       "type": "object"
     },

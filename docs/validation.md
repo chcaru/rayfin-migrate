@@ -61,6 +61,18 @@ About 5 s per dashboard state. Capture is throttled and schedulable so it does n
 
 The request floor and the speed design behind G5 are in [performance.md](performance.md).
 
+A page with a `page` descriptor and no layout plan is still opened at the descriptor's size,
+and G5 times the page. Any other reason comes before `noLayoutPlan`: a failed render
+(`noRender`), an unsettled page (`notSettled`), missing evidence or a failed reference keeps its
+own reason; a G4b page gives another zone's reason before a zone's `noLayoutPlan`; and a
+scorecard's tooltip line gives any other reason G4c reports for the zone, `notRun` among them.
+In G4b, a missing capture is `noReference`; with a capture, the page is `noLayoutPlan` only if
+the absent plan blocks the comparison. Other G4 checks likewise give `noLayoutPlan` only where
+the missing plan blocks the check, never a pass.
+
+An input with neither or both page shapes is reported by every gate as `noRender` with the
+page-shape message, so its steps never settle and are run again on every run.
+
 **Two modes for the render gates.** G4a, G4b and G4c run on the app twice: in fixture mode, where every query is answered with the rows Tableau showed, and in live mode, where the app's own queries run on the deployed model ([how](architecture.md#assembly)). Fixture mode isolates the visual path; live mode checks the two paths joined. Two further checks belong to the join:
 
 | Check | Compares | Catches |

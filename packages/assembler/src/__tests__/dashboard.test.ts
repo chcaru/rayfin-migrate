@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dashboardModule } from '../dashboard.js';
-import type { AppDomain, AppInput, AppParameter, DashboardModule, FilterShown, SheetModule, ZoneRender } from '../input.js';
+import { pageSpec, type AppDomain, type AppInput, type AppParameter, type DashboardModule, type FilterShown, type SheetModule, type ZoneRender } from '../input.js';
 import { domainModule } from '../query.js';
 
 type FilterControl = Extract<ZoneRender, { kind: 'filterControl' }>;
@@ -30,6 +30,11 @@ function emitted(content: ZoneRender, more: Partial<AppInput> = {}): string {
   };
   return dashboardModule(input, dashboard);
 }
+
+it('draws a named placeholder for an unknown zone kind', () => {
+  const future = { kind: 'futureZone' } as unknown as ZoneRender;
+  expect(emitted(future)).toContain('<Unsupported id="overview-1" label="Unsupported zone kind: futureZone" />');
+});
 
 const unwired = (mode: 'slider' | 'dropdown' | 'list', shown: FilterShown, multiple = false): FilterControl => ({
   kind: 'filterControl',
@@ -139,7 +144,7 @@ describe('a filter control of the store', () => {
       selections: ['a', 'b', 'elsewhere'].map((domId) => ({ sheet: `ws:${domId}`, export: `select_${domId}`, layerPanes: [0], actions: ['h'] })),
     };
     expect(dashboardModule(input, dashboard)).toContain("<SelectionScope sheets={['a', 'b', 'c']} coSources={[['a', 'b']]}>");
-    expect(dashboardModule(input, { ...dashboard, plan: { ...dashboard.plan, page: 'worksheet' }, zones: dashboard.zones.slice(0, 1) })).not.toContain('SelectionScope');
+    expect(dashboardModule(input, { ...dashboard, plan: { size: pageSpec(dashboard).size, page: 'worksheet' }, zones: dashboard.zones.slice(0, 1) })).not.toContain('SelectionScope');
   });
 
   it('emits search only when requested', () => {

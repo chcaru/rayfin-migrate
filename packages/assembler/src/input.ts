@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 15), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 16), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 15;
+export const APP_INPUT_VERSION = 16;
 
 export interface AppInput {
   readonly version: number;
@@ -73,17 +73,41 @@ export interface DashboardModule {
   readonly component: string;
   readonly file: string;
   readonly domId: string;
-  /** What the page is: a dashboard (`page` absent), or a worksheet's own tab. */
-  readonly plan: { readonly page?: 'worksheet'; readonly size: { readonly width: number; readonly height: number } };
+  /** The layout plan, including whether the page is a dashboard or a worksheet's own tab. */
+  readonly plan?: { readonly page?: 'worksheet'; readonly size: { readonly width: number; readonly height: number } };
+  readonly page?: PageSpec;
   readonly zones: readonly ZoneModule[];
   readonly toggles?: readonly ToggleState[];
   /** Selectable chart DOM IDs that share an unplanned on-select filter action. */
   readonly coSources?: readonly (readonly string[])[];
 }
 
+/** What a page is and the size it draws at, without a layout plan. */
+export interface PageSpec {
+  readonly kind?: 'dashboard' | 'worksheet';
+  readonly size: { readonly width: number; readonly height: number };
+}
+
+/** A page has neither or both of the permitted sources of its kind and size. */
+export class PageShapeError extends Error {
+  constructor(page: string, both: boolean) {
+    super(`page ${JSON.stringify(page)} has ${both ? 'both a layout plan and a page descriptor' : 'neither a layout plan nor a page descriptor'}`);
+    this.name = 'PageShapeError';
+  }
+}
+
 /** Whether a page is a worksheet's own tab rather than a dashboard. */
 export function isTab(page: DashboardModule): boolean {
-  return page.plan.page === 'worksheet';
+  return pageSpec(page).kind === 'worksheet';
+}
+
+/** The page's kind and size, from exactly one of its plan and its page descriptor. */
+export function pageSpec(dashboard: DashboardModule): Required<PageSpec> {
+  const plan = dashboard.plan ?? undefined;
+  const page = dashboard.page ?? undefined;
+  if (plan !== undefined && page === undefined) return { kind: plan.page ?? 'dashboard', size: plan.size };
+  if (page !== undefined && plan === undefined) return { kind: page.kind ?? 'dashboard', size: page.size };
+  throw new PageShapeError(dashboard.name, plan !== undefined);
 }
 
 /** Whether the zones a show/hide button toggles are shown: state of the dashboard component. */
@@ -207,7 +231,7 @@ export interface SheetModule {
   readonly file: string;
   readonly domId: string;
   readonly query: string;
-  readonly plan: unknown;
+  readonly plan?: unknown;
   readonly chart?: ChartSpec;
   readonly blockers?: readonly Blocker[];
   /** What the sheet leaves out while drawing the rest. */
@@ -921,7 +945,7 @@ export interface Unknown {
   readonly message: string;
 }
 
-/** Parses and checks the version of an assembly input. */
+/** Parses an assembly input and checks its version and page shapes. */
 export function parseAppInput(json: string): AppInput {
   // An integer that is not a safe `number` is read as a `bigint` from its source text, so that a
   // parameter's 64-bit value keeps every digit (the reviver's third argument is in Node 22 and later).
@@ -936,5 +960,7 @@ export function parseAppInput(json: string): AppInput {
   if (value.version !== APP_INPUT_VERSION) {
     throw new Error(`assembly input version ${String(value.version)} is not supported (expected ${APP_INPUT_VERSION})`);
   }
-  return value as AppInput;
+  const input = value as AppInput;
+  for (const page of input.dashboards) pageSpec(page);
+  return input;
 }

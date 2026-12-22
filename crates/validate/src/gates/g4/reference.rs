@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::app::{
     AppParameter, ChartSpec, Fixture, LinePattern, LineStyleSpec, QueryFieldType, QueryModule,
-    ReferenceSpec, SheetModule,
+    ReferenceSpec,
 };
 use rfm_ir::gates::{
     AppNotEvaluable, AppNotEvaluableReason, G4aDisagreement, G4aDisagreementKind, G4aReferenceData,
@@ -29,7 +29,7 @@ const REFERENCE_MARK: &str = "rfm_ref_";
 
 /// The references the chart declares, against the workbook's and the assembly input's.
 pub(super) fn compare_references(
-    sheet: &SheetModule,
+    sheet: &super::PlannedSheet<'_>,
     query: &QueryModule,
     inputs: &[AppParameter],
     grammar: &Value,
@@ -145,7 +145,7 @@ fn describe(axis: String, scope: &str, values: &[String]) -> String {
 /// minimum, maximum or median, is the parameter's value in the saved state when Tableau opens on
 /// that value: Tableau draws it there.
 fn planned(
-    sheet: &SheetModule,
+    sheet: &super::PlannedSheet<'_>,
     fields: &Fields<'_>,
     inputs: &[AppParameter],
 ) -> Vec<(String, String)> {
@@ -394,7 +394,7 @@ fn same_number(expected: f64, drawn: &Value) -> bool {
 pub(super) fn reference_data(
     fixture: &Fixture,
     query: &QueryModule,
-    sheet: &SheetModule,
+    sheet: &super::PlannedSheet<'_>,
     chart: &Value,
     titles: &BTreeMap<String, String>,
 ) -> Vec<G4aReferenceData> {
@@ -510,7 +510,7 @@ struct ReferenceCheck<'a> {
 /// viewer sees them: line visibility off, or a stroke colour whose alpha is 0. Tableau's line is
 /// as unseen as a transparent one in the app, so a transparent unit of it is drawn as written.
 /// Bands are not listed.
-fn unseen_as_written(sheet: &SheetModule) -> BTreeSet<String> {
+fn unseen_as_written(sheet: &super::PlannedSheet<'_>) -> BTreeSet<String> {
     let lines = &sheet.plan.reference_lines;
     let mut edges = BTreeSet::new();
     let mut out = BTreeSet::new();

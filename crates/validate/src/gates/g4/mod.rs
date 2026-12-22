@@ -45,7 +45,7 @@ use rfm_ir::oracle::{
     SheetType, SpecField, VisualSpecCapture, VisualSpecification,
 };
 use rfm_ir::visual::{
-    FieldUse, HeaderLevel, LabelPlan, MarkType, ShelfPlan, TemplatePart, TextStyle,
+    FieldUse, HeaderLevel, LabelPlan, MarkType, ShelfPlan, TemplatePart, TextStyle, WorksheetPlan,
 };
 use serde_json::Value;
 
@@ -87,15 +87,19 @@ pub fn g4b(
     render: &Render,
 ) -> G4bReport {
     let app = input.app.package.clone();
-    if let Some(failure) = &render.failure {
-        return G4bReport {
-            app,
-            outcome: GateOutcome::NotEvaluable,
-            not_evaluable: Some(no_render(failure)),
-            dashboards: Vec::new(),
-        };
+    let failed = |why| G4bReport {
+        app: app.clone(),
+        outcome: GateOutcome::NotEvaluable,
+        not_evaluable: Some(why),
+        dashboards: Vec::new(),
+    };
+    if let Err(error) = input.check_pages() {
+        return failed(no_render(&error.to_string()));
     }
-    let dashboards: Vec<G4bDashboard> = input
+    if let Some(failure) = &render.failure {
+        return failed(no_render(failure));
+    }
+    let dashboards = input
         .dashboards
         .iter()
         .map(|dashboard| {
@@ -103,7 +107,8 @@ pub fn g4b(
                 .dashboards
                 .iter()
                 .find(|r| r.dom_id == dashboard.dom_id);
-            let tab = tabs::is_tab(dashboard).then(|| {
+            let is_tab = tabs::is_tab(dashboard)?;
+            let tab = is_tab.then(|| {
                 view.page(dashboard)
                     .map(|evidence| tabs::objects(&evidence))
                     .ok()
@@ -112,9 +117,21 @@ pub fn g4b(
                 Some(objects) => objects.as_deref(),
                 None => capture.and_then(|c| dashboard_objects(c, &dashboard.name)),
             };
-            g4b_dashboard(input, capture, &render.sheets, dashboard, rendered, objects)
+            Ok(g4b_dashboard(
+                input,
+                capture,
+                &render.sheets,
+                dashboard,
+                rendered,
+                objects,
+                is_tab,
+            ))
         })
-        .collect();
+        .collect::<Result<Vec<_>, rfm_ir::app::PageShapeError>>();
+    let dashboards = match dashboards {
+        Ok(dashboards) => dashboards,
+        Err(error) => return failed(no_render(&error.to_string())),
+    };
     let (outcome, not_evaluable) = combine(
         dashboards
             .iter()
@@ -136,6 +153,7 @@ fn g4b_dashboard(
     dashboard: &DashboardModule,
     rendered: Option<&DashboardRender>,
     objects: Option<&[DashboardObject]>,
+    is_tab: bool,
 ) -> G4bDashboard {
     let mut out = G4bDashboard {
         dashboard: dashboard.name.clone(),
@@ -156,6 +174,17 @@ fn g4b_dashboard(
     out.console.clone_from(&rendered.console);
     if !rendered.settled {
         out.not_evaluable = Some(not_settled(rendered));
+        return out;
+    }
+    if dashboard.plan.is_none() {
+        out.not_evaluable = Some(if capture.is_none() {
+            AppNotEvaluable {
+                reason: AppNotEvaluableReason::NoReference,
+                message: "no data capture was given".to_owned(),
+            }
+        } else {
+            no_layout_plan("page", &dashboard.name)
+        });
         return out;
     }
     let by_id: BTreeMap<i64, &DashboardObject> = objects
@@ -230,18 +259,29 @@ fn g4b_dashboard(
     let failed = out.threw.is_some()
         || out.zones.iter().any(|z| !z.issues.is_empty())
         || !out.console.is_empty();
-    let unchecked = out.zones.iter().find_map(|z| {
-        z.unchecked.first().map(|u| AppNotEvaluable {
-            reason: u.reason,
-            message: format!("zone {}: {}", z.zone, u.message),
-        })
+    let mut reasons = out
+        .zones
+        .iter()
+        .filter_map(|zone| zone.unchecked.first().map(|why| (zone, why)));
+    let unchecked = reasons.next().map(|first| {
+        let (zone, why) = if first.1.reason == AppNotEvaluableReason::NoLayoutPlan {
+            reasons
+                .find(|(_, why)| why.reason != AppNotEvaluableReason::NoLayoutPlan)
+                .unwrap_or(first)
+        } else {
+            first
+        };
+        AppNotEvaluable {
+            reason: why.reason,
+            message: format!("zone {}: {}", zone.zone, why.message),
+        }
     });
     out.outcome = if failed {
         GateOutcome::Fail
     } else if objects.is_none() {
         out.not_evaluable = Some(AppNotEvaluable {
             reason: AppNotEvaluableReason::NoReference,
-            message: if tabs::is_tab(dashboard) {
+            message: if is_tab {
                 "the evidence capture does not show the worksheet, so its tab's rectangles \
                  cannot be compared"
             } else {
@@ -985,7 +1025,11 @@ fn check_headers(
         );
         return Ok(());
     }
-    let table = &module.plan.table;
+    let Some(plan) = &module.plan else {
+        let why = no_layout_plan("worksheet", &module.name);
+        return Err(unchecked(why.reason, why.message));
+    };
+    let table = &plan.table;
     let levels =
         |shelf: &str, plan| drawn_levels(plan, headers[shelf].as_array().map_or(0, Vec::len));
     let nested =
@@ -1935,11 +1979,16 @@ pub fn g4a_with(
     held: &BTreeMap<String, (String, String)>,
 ) -> G4aReport {
     let app = input.app.package.clone();
-    if let Some(failure) = &render.failure {
+    let failure = input
+        .check_pages()
+        .err()
+        .map(|error| no_render(&error.to_string()))
+        .or_else(|| render.failure.as_deref().map(no_render));
+    if let Some(why) = failure {
         return G4aReport {
             app,
             outcome: GateOutcome::NotEvaluable,
-            not_evaluable: Some(no_render(failure)),
+            not_evaluable: Some(why),
             worksheets: Vec::new(),
         };
     }
@@ -2149,22 +2198,38 @@ fn g4a_worksheet(
             return out;
         }
     };
-    let no_render = |reason: String| match &fallback {
+    let could_not_compare = |reason, message: String| match &fallback {
         Some(failure) => not_evaluable(
             AppNotEvaluableReason::ReferenceFailed,
-            format!("{failure}; nor could the fallback compare the chart: {reason}"),
+            format!("{failure}; nor could the fallback compare the chart: {message}"),
         ),
-        None => not_evaluable(AppNotEvaluableReason::NoRender, reason),
+        None => not_evaluable(reason, message),
     };
     let Some(chart) = chart.filter(|c| c["status"] == "rendered" && c["grammar"].is_object())
     else {
-        out.not_evaluable = no_render(format!("chart {} did not render (see G4b)", sheet.dom_id));
+        out.not_evaluable = could_not_compare(
+            AppNotEvaluableReason::NoRender,
+            format!("chart {} did not render (see G4b)", sheet.dom_id),
+        );
         return out;
     };
     let Some(query) = input.queries.iter().find(|q| q.name == sheet.query) else {
-        out.not_evaluable = no_render(format!("the assembly input has no query {}", sheet.query));
+        out.not_evaluable = could_not_compare(
+            AppNotEvaluableReason::NoRender,
+            format!("the assembly input has no query {}", sheet.query),
+        );
         return out;
     };
+    let Some(plan) = &sheet.plan else {
+        let why = no_layout_plan("worksheet", &sheet.name);
+        out.not_evaluable = could_not_compare(why.reason, why.message);
+        return out;
+    };
+    let planned_sheet = PlannedSheet {
+        module: sheet,
+        plan,
+    };
+    let sheet = &planned_sheet;
     let names = FieldNames::new(query, sheet);
     let planned;
     let spec = match &spec {
@@ -2303,7 +2368,7 @@ fn g4a_worksheet(
 /// comparison to fall back on when Tableau's own description failed. Fields are named as the
 /// chart names them, through the query's fields.
 fn planned_specification(
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     query: &QueryModule,
     names: &FieldNames<'_>,
 ) -> VisualSpecification {
@@ -2351,7 +2416,7 @@ fn planned_specification(
             )
             .collect()
     };
-    let plan = &sheet.plan;
+    let plan = sheet.plan;
     VisualSpecification {
         row_fields: shelf(&plan.table.rows),
         column_fields: shelf(&plan.table.columns),
@@ -2589,14 +2654,14 @@ fn report_channel(channel: &str) -> &str {
 
 fn compare_layers(
     names: &FieldNames<'_>,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     chart: &Value,
     spec: &VisualSpecification,
     plan_layers: &[u32],
     out: &mut Vec<G4aDisagreement>,
 ) {
     let grammar = &chart["grammar"];
-    let planned = &sheet.plan;
+    let planned = sheet.plan;
     if spec.marks.len() != planned.layers.len() {
         out.push(G4aDisagreement {
             kind: G4aDisagreementKind::LayerCount,
@@ -2873,7 +2938,7 @@ fn text_disagreement(
 /// not compared.
 fn compare_tooltip(
     names: &FieldNames<'_>,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     plan: &rfm_ir::visual::Layer,
     layer: &Value,
     out: &mut Vec<G4aDisagreement>,
@@ -2937,12 +3002,12 @@ fn compare_tooltip(
 /// (`packages/assembler/src/geo.ts`), which draws a map layer's tooltip by it: the two change
 /// together.
 fn card_tooltip(
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     card: &rfm_ir::visual::Layer,
     template: &rfm_ir::visual::TextTemplate,
 ) -> rfm_ir::visual::TextTemplate {
     use rfm_ir::visual::{TemplatePart, TextTemplate};
-    let planned = &sheet.plan;
+    let planned = sheet.plan;
     if planned.layers.len() < 2 || !drawn_as_map(sheet) {
         return template.clone();
     }
@@ -3354,7 +3419,7 @@ fn compare_data(
     input: &AppInput,
     fixture: &Fixture,
     query: &QueryModule,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     chart: &Value,
     plan_layers: &[u32],
     titles: &BTreeMap<String, String>,
@@ -3746,7 +3811,7 @@ const HEADER_LINE_HEIGHT: i64 = 20;
 /// reproduce.
 fn window_rows(
     input: &AppInput,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     query: &QueryModule,
     grammar: &Value,
     window: RowWindow,
@@ -3807,7 +3872,7 @@ fn window_rows(
 /// part of them, and each difference is a [`G4aDisagreementKind::RowWindow`] on `shown`.
 fn whole_rows(
     input: &AppInput,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     grammar: &Value,
     rows: &[BTreeMap<String, Value>],
     out: &mut Vec<G4aDisagreement>,
@@ -3888,7 +3953,7 @@ fn to_u64(n: usize) -> u64 {
 /// The sheet orders a field alphabetically or by another field: the rows Tableau shows first
 /// are not known to the gate.
 fn header_order(
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     query: &QueryModule,
     fields: &[&str],
     rows: &[BTreeMap<String, Value>],
@@ -4009,7 +4074,7 @@ fn numeric_members(
 /// title where the zone draws it, at the estimated chrome line height. Counts the partial row
 /// along the bottom, at the workbook's row height or the measured default. Uses the first page
 /// showing the sheet, whose chart the probe reports. `None` when no page shows the sheet.
-fn held_rows(input: &AppInput, sheet: &SheetModule) -> Option<usize> {
+fn held_rows(input: &AppInput, sheet: &PlannedSheet<'_>) -> Option<usize> {
     let zone = input
         .dashboards
         .iter()
@@ -4315,6 +4380,26 @@ fn canonical_date(text: &str) -> Option<String> {
 
 // ---- shared --------------------------------------------------------------------------------------
 
+fn no_layout_plan(kind: &str, name: &str) -> AppNotEvaluable {
+    AppNotEvaluable {
+        reason: AppNotEvaluableReason::NoLayoutPlan,
+        message: format!("{kind} {name:?} has no layout plan"),
+    }
+}
+
+struct PlannedSheet<'a> {
+    module: &'a SheetModule,
+    plan: &'a WorksheetPlan,
+}
+
+impl std::ops::Deref for PlannedSheet<'_> {
+    type Target = SheetModule;
+
+    fn deref(&self) -> &SheetModule {
+        self.module
+    }
+}
+
 fn no_render(message: &str) -> AppNotEvaluable {
     AppNotEvaluable {
         reason: AppNotEvaluableReason::NoRender,
@@ -4399,14 +4484,15 @@ fn not_settled(rendered: &DashboardRender) -> AppNotEvaluable {
 }
 
 /// The outcome over items: fail when any fails, pass when all pass, otherwise not evaluable with
-/// the first reason a not-evaluable item gives; not evaluable with `empty` when there is nothing.
+/// the first reason a not-evaluable item gives, preferring other reasons over a missing plan.
+/// When there are no items, not evaluable with `empty`.
 pub fn combine<'a>(
     items: impl Iterator<Item = (GateOutcome, Option<&'a AppNotEvaluable>)>,
     empty: &str,
 ) -> (GateOutcome, Option<AppNotEvaluable>) {
     let mut any = false;
     let mut failed = false;
-    let mut first_reason: Option<AppNotEvaluable> = None;
+    let mut first_reason: Option<&AppNotEvaluable> = None;
     let mut all_pass = true;
     for (outcome, reason) in items {
         any = true;
@@ -4415,8 +4501,13 @@ pub fn combine<'a>(
             GateOutcome::Pass => {}
             GateOutcome::NotEvaluable => {
                 all_pass = false;
-                if first_reason.is_none() {
-                    first_reason = reason.cloned();
+                if let Some(reason) = reason
+                    && first_reason.is_none_or(|first| {
+                        first.reason == AppNotEvaluableReason::NoLayoutPlan
+                            && reason.reason != AppNotEvaluableReason::NoLayoutPlan
+                    })
+                {
+                    first_reason = Some(reason);
                 }
             }
         }
@@ -4435,7 +4526,7 @@ pub fn combine<'a>(
     } else if all_pass {
         (GateOutcome::Pass, None)
     } else {
-        (GateOutcome::NotEvaluable, first_reason)
+        (GateOutcome::NotEvaluable, first_reason.cloned())
     }
 }
 

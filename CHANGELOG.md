@@ -8,6 +8,39 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-21: pages without a layout plan
+
+**Assembly inputs can carry a page without a layout plan.** A page supplies its kind and pixel
+size in a `page` descriptor when it omits `plan`; the assembler refuses a page with both or
+neither. Checks that need the absent page or worksheet plan say `noLayoutPlan`, not a pass;
+any other reason, such as a failed render, an unsettled page, missing evidence or a failed
+reference, comes first.
+An unrecognized zone kind now draws an unsupported-content placeholder that names the kind.
+In the `AppInput` schema, `plan` is no longer required on a page or a sheet, and a page may
+carry `page` (`PageSpec`: `kind`, `size`). Six of the gate report schemas change. Five gain one
+value, `noLayoutPlan`, in the not-evaluable reason, and nothing else: G3, G4a, G4b, live data
+and module conformance. G4c's gains the same value in the not-evaluable reason and
+`noLayoutPlan` in its tooltip line's reason, because G4c now writes a tooltip line for a
+worksheet without a plan. The other report schemas, G1's, G5's, G6's and the run scorecard's
+among them, do not change.
+
+**Regenerate old assembly input.** The app input format moves from version 15 to 16. This
+assembler accepts only version 16: regenerate an older `app-input.json` from the workbook
+before assembling it again. A regenerated Tableau input differs from the old one only in its
+version line.
+
+Tableau continues to supply its plans. In the census of 300 public workbooks, 0 of 6,190
+worksheets change, and every planner output and assembly input is the same byte for byte
+apart from the format version. The checked-in Tableau example still regenerates byte for byte.
+The census runs no gate. On the eight sample workbooks, the fixture comparison without Fabric
+reports no change, and the run on Fabric keeps 136 of 136 gate verdicts; regenerating the eight
+workbooks of the fleet leaves every verdict, score and fingerprint equal, and gives
+`noLayoutPlan` 0 times. The fixture comparison's summary line is
+`fixture gates: 8 samples compared, 0 worse, 0 better; checks gained 0, lost 0; 0 not compared`.
+
+**What this does not cover.** No new source or zone kind is translated, and a placeholder
+does not make the unsupported content pass validation.
+
 ## 2026-12-21: Power BI saved filters and slicer selections
 
 **No Tableau result changes.** This work only affects the Power BI inventory.

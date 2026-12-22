@@ -91,6 +91,11 @@ expression: "json_schema::<G4cReport>()"
           "type": "string"
         },
         {
+          "const": "noLayoutPlan",
+          "description": "The page or worksheet has no layout or visual plan, so a check that needs it was not run.",
+          "type": "string"
+        },
+        {
           "const": "calibrating",
           "description": "The item was measured, but the tolerance that would judge it has not yet been approved\nfrom a measured distribution of real workbooks: the message states the measured values\nand the proposed tolerance, and the item counts toward no outcome. G4c's map checks\n(scale, extent, mark positions) report this until their tolerances are set.",
           "type": "string"
@@ -1295,6 +1300,11 @@ expression: "json_schema::<G4cReport>()"
         {
           "const": "notSettled",
           "description": "The page was read before it settled ([`AppNotEvaluableReason::NotSettled`]).",
+          "type": "string"
+        },
+        {
+          "const": "noLayoutPlan",
+          "description": "The page or worksheet has no layout or visual plan.",
           "type": "string"
         }
       ]

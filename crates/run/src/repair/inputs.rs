@@ -264,6 +264,9 @@ fn run(dir: &Path) -> Result<Inputs, Error> {
     let artifact = |name: &str| card.artifacts.get(name).map(|p| util::join(dir, p));
     let app_dir = artifact("app").filter(|p| p.is_dir());
     let input: Option<AppInput> = named(dir, &card, "input")?;
+    if let Some(input) = &input {
+        input.check_pages()?;
+    }
     let package = card
         .app
         .as_ref()
@@ -320,6 +323,7 @@ fn assembled(root: &Path, package: &str) -> Result<Inputs, Error> {
     let run = root.join("runs").join(package);
     let reports = run.join("reports");
     let input: AppInput = util::read_json(&run.join("app-input.json"))?;
+    input.check_pages()?;
     let g4a: Option<G4aReport> = optional(&reports.join("g4a.json"));
     let g4b: Option<G4bReport> = optional(&reports.join("g4b.json"));
     let g4c: Option<G4cReport> = optional(&reports.join("g4c.json"));
@@ -394,6 +398,32 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn planless_page_shape_is_refused_when_read_from_disk() {
+        let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let run = dir.path().join("runs/test");
+        std::fs::create_dir_all(&run).unwrap();
+        let mut input: AppInput = serde_json::from_str(include_str!(
+            "../../../assemble/tests/golden/app-input.json"
+        ))
+        .unwrap();
+        let invalid = &mut input.dashboards[0];
+        invalid.plan = None;
+        let name = invalid.name.clone();
+        std::fs::write(
+            run.join("app-input.json"),
+            serde_json::to_vec(&input).unwrap(),
+        )
+        .unwrap();
+
+        let error = assembled(dir.path(), "test")
+            .map(|_| ())
+            .expect_err("invalid page refused");
+        assert!(
+            matches!(error, Error::PageShape(rfm_ir::app::PageShapeError::Neither(page)) if page == name)
+        );
+    }
 
     #[test]
     fn a_control_the_run_judged_after_the_data_path_is_not_listed_as_unjudged() {

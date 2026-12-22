@@ -277,8 +277,10 @@ The reasons for `notEvaluated` that you will meet most:
   took, and how busy the machine was. Not a verdict on the app: the run reads the page again.
 - `unpaired`: no shown tooltip sample could be paired with the app by mark or text.
 
-Others are `noRender`, `dataNotCaptured`, `throttled`, `unanswered`, `notPlanned`, `notRun` and
-`notOnDashboard` (`TooltipsLine` in `crates/ir/src/gates/run.rs`). The portfolio uses `queryNotRun`
+Others are `noRender`, `dataNotCaptured`, `throttled`, `unanswered`, `notPlanned`, `notRun`,
+`notOnDashboard` and `noLayoutPlan` (the worksheet or its page has no plan, so its tooltips are
+not compared; never `switchedOff`, and no Tableau input has it) (`TooltipsLine` in
+`crates/ir/src/gates/run.rs`). The portfolio uses `queryNotRun`
 when the worksheet had no query result to judge, even if it has a fixture tooltip line.
 
 How this reads in the truth table (`verdict` in `crates/run/src/portfolio.rs`), for a worksheet

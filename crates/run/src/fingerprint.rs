@@ -201,7 +201,11 @@ fn sheet(model: &SemanticModel, input: &AppInput, module: &SheetModule) -> Sheet
     let (structural, coarse) = match (&module.chart, query) {
         (Some(chart), Some(query)) if module.blockers.is_empty() => {
             let fields = Fields { model, query };
-            (fields.structural(chart), fields.coarse(chart))
+            let mut structural = fields.structural(chart);
+            if module.plan.is_none() {
+                structural.push_str("; plan=none");
+            }
+            (structural, fields.coarse(chart))
         }
         _ => {
             let constructs: BTreeSet<String> = if module.blockers.is_empty() {
@@ -218,7 +222,13 @@ fn sheet(model: &SemanticModel, input: &AppInput, module: &SheetModule) -> Sheet
                 constructs.into_iter().collect::<Vec<_>>().join(",")
             );
             (
-                format!("{blocked}; plan={}", plan_shape(model, &module.plan)),
+                format!(
+                    "{blocked}; plan={}",
+                    module
+                        .plan
+                        .as_ref()
+                        .map_or_else(|| "none".to_owned(), |plan| plan_shape(model, plan))
+                ),
                 blocked,
             )
         }
@@ -815,7 +825,15 @@ fn tree(
 fn layouts(input: &AppInput, coarse: &BTreeMap<&NodeId, &str>) -> Vec<LevelPrint> {
     let mut out = Vec::new();
     for dashboard in &input.dashboards {
-        let zones = &dashboard.plan.zones;
+        let Some(plan) = &dashboard.plan else {
+            out.push(level(
+                PatternKind::Dashboard,
+                dashboard.name.clone(),
+                "plan=none".to_owned(),
+            ));
+            continue;
+        };
+        let zones = &plan.zones;
         let mut children: BTreeMap<&NodeId, Vec<&ZonePlan>> = BTreeMap::new();
         for zone in zones.iter().filter(|z| !z.floating) {
             if let Some(parent) = &zone.parent {
@@ -1144,6 +1162,29 @@ mod tests {
             }
         }
         lines.join("\n")
+    }
+
+    #[test]
+    fn planless_sheet_and_dashboard_fingerprints_name_the_missing_plan() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../assemble/tests/golden/golden-orders.twb");
+        let prepared = rfm_assemble::stages::prepare(&path, None).unwrap();
+        let mut input = rfm_assemble::build(&prepared.inputs(None));
+        input.sheets.truncate(1);
+        input.sheets[0].plan = None;
+        input.dashboards.truncate(1);
+        let dashboard = &mut input.dashboards[0];
+        dashboard.page = Some(dashboard.page_spec().unwrap());
+        dashboard.plan = None;
+        let sheet = sheet(&prepared.model, &input, &input.sheets[0]);
+        assert!(
+            sheet.structural.contains("plan=none"),
+            "{}",
+            sheet.structural
+        );
+        let layouts = layouts(&input, &BTreeMap::new());
+        assert_eq!(layouts.len(), 1);
+        assert_eq!(layouts[0].text, "plan=none");
     }
 
     #[test]

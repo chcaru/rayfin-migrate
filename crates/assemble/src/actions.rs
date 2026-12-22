@@ -84,6 +84,7 @@ pub struct Built {
 struct Source<'a> {
     index: usize,
     sheet: &'a SheetModule,
+    plan: &'a WorksheetPlan,
     query: &'a QueryModule,
     /// The pane each layer draws; `None` when one does not resolve.
     layer_panes: Option<Vec<usize>>,
@@ -233,6 +234,14 @@ fn caption_of(action: &ActionInfo) -> String {
 pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
     let mut sources: BTreeMap<&NodeId, Source<'_>> = BTreeMap::new();
     for (index, sheet) in cx.sheets.iter().enumerate() {
+        // Only the Tableau builder calls this, and it writes a plan for every worksheet.
+        debug_assert!(
+            sheet.plan.is_some(),
+            "the Tableau builder supplies a layout plan for every worksheet"
+        );
+        let Some(plan) = &sheet.plan else {
+            continue;
+        };
         let Some(chart) = sheet.chart.as_ref().filter(|_| sheet.blockers.is_empty()) else {
             continue;
         };
@@ -249,8 +258,7 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
             .layers
             .iter()
             .map(|layer| {
-                let pane = &sheet
-                    .plan
+                let pane = &plan
                     .layers
                     .iter()
                     .find(|l| l.index == layer.plan_layer)?
@@ -263,6 +271,7 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
             Source {
                 index,
                 sheet,
+                plan,
                 query,
                 layer_panes,
                 undrawn: cx.undrawn.get(&sheet.id).map_or(&[][..], Vec::as_slice),
@@ -446,7 +455,18 @@ pub fn set_co_sources(
                 && !planned.contains(&a.id)
         })
         .collect();
-    for dashboard in dashboards.iter_mut().filter(|d| d.plan.page.is_dashboard()) {
+    for dashboard in dashboards {
+        // Only the Tableau builder calls this, and it writes a plan for every page.
+        debug_assert!(
+            dashboard.plan.is_some() && dashboard.page.is_none(),
+            "the Tableau builder supplies a layout plan for every page"
+        );
+        if !dashboard
+            .page_spec()
+            .is_ok_and(|page| page.kind.is_dashboard())
+        {
+            continue;
+        }
         let drawn: BTreeSet<_> = dashboard
             .zones
             .iter()
@@ -1367,7 +1387,7 @@ fn parameter_action<'s>(
                     source
                         .undrawn
                         .iter()
-                        .filter(|(pane, _)| layer_carries(&source.sheet.plan, pane, action))
+                        .filter(|(pane, _)| layer_carries(source.plan, pane, action))
                         .map(|(_, layer)| Unselectable {
                             source,
                             caption: caption.clone(),
@@ -1512,4 +1532,50 @@ fn refuse_conflicts(
     }
     drafts.retain(|d| !matches!(d, Draft::Parameter { sources, .. } if sources.is_empty()));
     drafts.extend(refusals);
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "test fixtures may panic")]
+
+    use std::path::Path;
+
+    use rfm_ir::app::AppInput;
+
+    use super::*;
+
+    fn golden() -> (crate::stages::Prepared, AppInput) {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/golden-orders.twb");
+        let prepared = crate::stages::prepare(&path, None).unwrap();
+        let input = serde_json::from_str(include_str!("../tests/golden/app-input.json")).unwrap();
+        (prepared, input)
+    }
+
+    #[test]
+    #[should_panic(expected = "the Tableau builder supplies a layout plan for every worksheet")]
+    fn actions_assert_that_tableau_supplies_a_sheet_plan() {
+        let (prepared, mut input) = golden();
+        input.sheets[0].plan = None;
+        build(
+            &Context {
+                model: &prepared.model,
+                workbook: &prepared.workbook,
+                record: &[],
+                highlights: &[],
+                sheets: &input.sheets,
+                queries: &input.queries,
+                inputs: &[],
+                undrawn: &BTreeMap::new(),
+            },
+            &mut Namespace::new(),
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the Tableau builder supplies a layout plan for every page")]
+    fn actions_assert_that_tableau_supplies_a_page_plan() {
+        let (prepared, mut input) = golden();
+        input.dashboards[0].plan = None;
+        set_co_sources(&prepared.model, &[], &[], &[], &mut input.dashboards);
+    }
 }

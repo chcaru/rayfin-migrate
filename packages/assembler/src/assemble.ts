@@ -4,7 +4,7 @@
 
 import { format } from 'prettier';
 
-import { dashboardModule, legendOpacity } from './dashboard.js';
+import { dashboardModule, legendOpacity, ZONE_KINDS } from './dashboard.js';
 import { GEOGRAPHY_LICENCE, isUsCensusOutline, libraryFonts, libraryGeography, namedFamilies, THEME, themeFonts, US_CENSUS_LICENCE, type FontReader } from './fonts.js';
 import { filledAreas, regionIndex, regionsModule, REGIONS_MODULE } from './geo.js';
 import type { AppInput, AppSelection, ChartSpec, Diagnostic, Fixture, QueryModule } from './input.js';
@@ -217,7 +217,7 @@ export async function assemble(
   const waiting: string[] = [];
   for (const dashboard of input.dashboards) {
     for (const zone of dashboard.zones) {
-      if (zone.content.kind === 'placeholder') unsupported = true;
+      if (zone.content.kind === 'placeholder' || !ZONE_KINDS.has(zone.content.kind)) unsupported = true;
       if (zone.content.kind === 'legend' || zone.content.kind === 'fieldLegend') {
         legends[zone.content.kind === 'legend' ? 'color' : zone.content.channel] = true;
         legends.untitled ||= zone.content.untitled === true;

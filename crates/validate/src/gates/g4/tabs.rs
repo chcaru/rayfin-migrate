@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use rfm_ir::app::DashboardModule;
+use rfm_ir::app::{DashboardModule, PageShapeError};
 use rfm_ir::layout::{DashboardPlan, PageKind, ZoneKind};
 use rfm_ir::oracle::{DashboardObject, Evidence, Position, SheetEvidence, Size, Zone};
 
@@ -24,8 +24,8 @@ use rfm_ir::oracle::{DashboardObject, Evidence, Position, SheetEvidence, Size, Z
 pub(super) const UNPAIRED: i64 = 1_000_000;
 
 /// Whether `page` is a worksheet's tab.
-pub(super) fn is_tab(page: &DashboardModule) -> bool {
-    page.plan.page == PageKind::Worksheet
+pub(super) fn is_tab(page: &DashboardModule) -> Result<bool, PageShapeError> {
+    Ok(page.page_spec()?.kind == PageKind::Worksheet)
 }
 
 /// What a zone is, for pairing: the root, the view, a column, or a card of one kind.
@@ -88,8 +88,11 @@ fn left_of(x: f64, view_x: f64) -> bool {
 }
 
 /// Pairs the evidence's zones with the page's: Tableau's zone id to the page's.
-pub(super) fn page_ids(page: &DashboardModule, sheet: &SheetEvidence) -> BTreeMap<i64, i64> {
-    tab_zone_ids(&page.plan, sheet)
+pub(super) fn page_ids(
+    page: &DashboardModule,
+    sheet: &SheetEvidence,
+) -> Option<BTreeMap<i64, i64>> {
+    Some(tab_zone_ids(page.plan.as_ref()?, sheet))
 }
 
 /// Pairs the zones of the evidence of a worksheet's tab with the zones of the page planned for

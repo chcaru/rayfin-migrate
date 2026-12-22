@@ -6,7 +6,7 @@
 
 import { attr, doc, Imports, literal, num, relative, str } from './code.js';
 import { formatCode, formatOf } from './formats.js';
-import { isTab, type AppInput, type Border, type ButtonFace, type DashboardModule, type Edges, type FieldUseSpec, type FilterShown, type LayerSpec, type ScaleModule, type ZoneModule, type ZoneRender } from './input.js';
+import { isTab, pageSpec, type AppInput, type Border, type ButtonFace, type DashboardModule, type Edges, type FieldUseSpec, type FilterShown, type LayerSpec, type ScaleModule, type ZoneModule, type ZoneRender } from './input.js';
 import { measureNamesLegend, measureNamesMembers, type MeasureNamesBinding } from './measureNames.js';
 import { filterInputs, parameterInputs, valueCode } from './module.js';
 import { labelHooks, paragraphs, runStyle } from './text.js';
@@ -28,8 +28,8 @@ export function dashboardModule(input: AppInput, dashboard: DashboardModule, mea
     if (shownBy === undefined) return jsx.join('\n');
     return jsx.length === 1 ? `{${shownBy} && ${jsx.join('')}}` : `{${shownBy} && (\n<>\n${jsx.join('\n')}\n</>\n)}`;
   });
-  const { width, height } = dashboard.plan.size;
-  const summary = isTab(dashboard)
+  const { size: { width, height }, kind } = pageSpec(dashboard);
+  const summary = kind === 'worksheet'
     ? `Worksheet ${literal(dashboard.name)} as a tab of its own: ${width} × ${height} px, its cards where Tableau puts them.`
     : `Dashboard ${literal(dashboard.name)}: ${width} × ${height} px, zones at absolute positions as the workbook lays them out.`;
   const body = selectionScope(input, dashboard, imports, zones.join('\n'));
@@ -101,9 +101,16 @@ function border(value: Border): string {
   return `{ width: ${num(value.width)}, color: ${str(value.color ?? '#000000')}${style} }`;
 }
 
+/** The zone kinds `content` draws; any other kind draws the named placeholder. */
+export const ZONE_KINDS: ReadonlySet<string> = new Set<ZoneRender['kind']>([
+  'frame', 'sheet', 'text', 'image', 'legend', 'fieldLegend', 'navigationButton',
+  'showHideButton', 'parameterControl', 'filterControl', 'placeholder',
+]);
+
 function content(input: AppInput, dashboard: DashboardModule, zone: ZoneModule, imports: Imports, measureNames: ReadonlyMap<string, MeasureNamesBinding>): string | undefined {
   const from = dashboard.file;
   const render = zone.content;
+  const kind: string = render.kind;
   switch (render.kind) {
     case 'frame':
       return undefined;
@@ -229,6 +236,9 @@ function content(input: AppInput, dashboard: DashboardModule, zone: ZoneModule, 
     case 'placeholder':
       imports.value(relative(from, 'components/Unsupported'), 'Unsupported');
       return `<Unsupported${attr('id', zone.domId)}${attr('label', render.label)} />`;
+    default:
+      imports.value(relative(from, 'components/Unsupported'), 'Unsupported');
+      return `<Unsupported${attr('id', zone.domId)}${attr('label', `Unsupported zone kind: ${kind}`)} />`;
   }
 }
 

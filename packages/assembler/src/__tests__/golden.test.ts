@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { assemble } from '../assemble.js';
 import { checkApp } from '../files.js';
-import { parseAppInput, type AppInput, type AppQueryModule, type FilterPredicate, type HeaderSort, type ScaleModule, type SheetTotal, type ZoneModule } from '../input.js';
+import { isTab, PageShapeError, parseAppInput, type AppInput, type AppQueryModule, type FilterPredicate, type HeaderSort, type ScaleModule, type SheetTotal, type ZoneModule } from '../input.js';
 import { appFiles, derivedFiles } from '../project.js';
 import { defaultTemplate, directoryTemplate, SHELL_FILES } from '../template.js';
 
@@ -18,6 +18,62 @@ const input = parseAppInput(readFileSync(join(repo, 'crates', 'assemble', 'tests
 // Each test assembles and formats the whole example: seconds alone, several times that on a
 // machine busy with other builds.
 describe('the golden example', { timeout: 30_000 }, () => {
+  it('refuses a page with neither a layout plan nor a page descriptor', () => {
+    const [page] = input.dashboards;
+    const json = JSON.stringify({ ...input, dashboards: [{ ...page, plan: undefined }] });
+    expect(() => parseAppInput(json)).toThrow(PageShapeError);
+    expect(() => parseAppInput(json)).toThrow(`page ${JSON.stringify(page?.name)} has neither`);
+  });
+
+  it('refuses a page with both a layout plan and a page descriptor', () => {
+    const [page] = input.dashboards;
+    const json = JSON.stringify({ ...input, dashboards: [{ ...page, page: { size: { width: 714, height: 436 } } }] });
+    expect(() => parseAppInput(json)).toThrow(PageShapeError);
+    expect(() => parseAppInput(json)).toThrow(`page ${JSON.stringify(page?.name)} has both`);
+  });
+
+  it('treats a null page descriptor as absent', () => {
+    const [page] = input.dashboards;
+    expect(() => parseAppInput(JSON.stringify({
+      ...input, dashboards: [{ ...page, page: null }],
+    }))).not.toThrow();
+    expect(() => parseAppInput(JSON.stringify({
+      ...input, dashboards: [{ ...page, plan: undefined, page: null }],
+    }))).toThrow(PageShapeError);
+  });
+
+  it('assembles a planless dashboard with planless sheets at the descriptor size', async () => {
+    const [first] = input.dashboards;
+    if (first === undefined) throw new Error('the example has no dashboard');
+    const planless = parseAppInput(JSON.stringify({
+      ...input,
+      dashboards: [{ ...first, plan: undefined, page: { size: { width: 714, height: 436 } } }],
+      sheets: input.sheets.map((sheet) => ({ ...sheet, plan: undefined })),
+    }));
+    const page = planless.dashboards[0];
+    if (page === undefined) throw new Error('the planless input has no dashboard');
+    expect(isTab(page)).toBe(false);
+    expect(isTab({ ...page, page: { kind: 'worksheet', size: { width: 714, height: 436 } } })).toBe(true);
+    const app = await assemble(planless, defaultTemplate());
+    expect(app.files.get(`packages/frontend/src/${page.file}.tsx`)).toMatch(/width=\{714\}\s+height=\{436\}/);
+  });
+
+  it('ships the placeholder component for an unknown zone kind', async () => {
+    const [page] = input.dashboards;
+    const zone = page?.zones[0];
+    if (page === undefined || zone === undefined) throw new Error('the example has no dashboard zone');
+    const future = parseAppInput(JSON.stringify({
+      ...input,
+      dashboards: [{ ...page, zones: [{ ...zone, content: { kind: 'futureZone' } }] }],
+      sheets: [],
+      actions: [],
+      selections: [],
+    }));
+    const app = await assemble(future, defaultTemplate());
+    expect(app.files.has('packages/frontend/src/components/Unsupported.tsx')).toBe(true);
+    expect(app.files.get(`packages/frontend/src/${page.file}.tsx`)).toContain('label="Unsupported zone kind: futureZone"');
+  });
+
   it('is what the assembler writes, byte for byte (regenerate with `npm run golden -w @rayfin-migrate/assembler`)', async () => {
     const app = await assemble(input, defaultTemplate());
     expect(checkApp(join(repo, 'examples', 'generated-app'), app.files)).toEqual({ missing: [], changed: [], extra: [] });

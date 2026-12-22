@@ -370,7 +370,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
         g4a_report.as_ref(),
         timings,
         args.no_gates,
-    );
+    )?;
     crate::print_json(&scorecard)?;
     if !scorecard.passed {
         bail!(
@@ -454,7 +454,7 @@ fn scorecard(
     g4a: Option<&G4aReport>,
     timings: BTreeMap<String, f64>,
     no_gates: bool,
-) -> Scorecard {
+) -> Result<Scorecard, rfm_ir::app::PageShapeError> {
     let mut placeholders = BTreeMap::new();
     let mut layer_counts = BTreeMap::from([("composite", 0), ("grammar", 0), ("placeholder", 0)]);
     let worksheets: Vec<WorksheetCard> = input
@@ -497,7 +497,7 @@ fn scorecard(
             }
         })
         .collect();
-    let dashboards: Vec<DashboardCard> = input
+    let dashboards = input
         .dashboards
         .iter()
         .map(|dashboard| {
@@ -508,10 +508,10 @@ fn scorecard(
                     zone_placeholders.push(label);
                 }
             }
-            DashboardCard {
+            Ok(DashboardCard {
                 dashboard: dashboard.name.clone(),
                 component: dashboard.component.clone(),
-                tab: dashboard.plan.page == rfm_ir::layout::PageKind::Worksheet,
+                tab: dashboard.page_spec()?.kind == rfm_ir::layout::PageKind::Worksheet,
                 zones: dashboard.zones.len(),
                 placeholders: zone_placeholders,
                 g4b: g4b.and_then(|r| {
@@ -520,9 +520,9 @@ fn scorecard(
                         .find(|d| d.dashboard == dashboard.name)
                         .map(|d| d.outcome)
                 }),
-            }
+            })
         })
-        .collect();
+        .collect::<Result<Vec<_>, _>>()?;
     let mut diagnostics = BTreeMap::new();
     for diagnostic in input.diagnostics.iter() {
         *diagnostics
@@ -537,7 +537,7 @@ fn scorecard(
         && [gates.g2, gates.g3, gates.g3_live, gates.g4c]
             .iter()
             .all(|g| *g != Some(GateOutcome::Fail));
-    Scorecard {
+    Ok(Scorecard {
         workbook: workbook
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -552,7 +552,7 @@ fn scorecard(
         worksheets,
         diagnostics,
         timings,
-    }
+    })
 }
 
 fn layer_name(layer: LibraryLayer) -> &'static str {

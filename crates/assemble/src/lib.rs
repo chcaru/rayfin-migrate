@@ -346,19 +346,22 @@ impl<'a> Builder<'a> {
         for (plan, (component, file, dom_id)) in layout.dashboards.iter().zip(headers) {
             let toggles = self.toggles(plan);
             let zones = self.zones(plan, &app.title, &toggles);
-            dashboards.push(DashboardModule {
+            let module = DashboardModule {
                 id: plan.id.clone(),
                 name: plan.name.clone(),
                 component,
                 file,
                 dom_id,
-                plan: plan.clone(),
+                plan: Some(plan.clone()),
+                page: None,
                 zones,
                 toggles: toggles.states(plan),
                 co_sources: Vec::new(),
-            });
+            };
+            dashboards.push((tab_order(workbook, plan), module));
         }
-        dashboards.sort_by_key(|page| tab_order(workbook, &page.plan));
+        dashboards.sort_by_key(|(order, _)| *order);
+        let mut dashboards: Vec<_> = dashboards.into_iter().map(|(_, module)| module).collect();
 
         if self.queries.iter().any(|q| q.module.is_some()) {
             self.report_scenario_states();
@@ -443,7 +446,7 @@ impl<'a> Builder<'a> {
                 s.totals
                     .iter()
                     .filter(|t| t.query.dax.is_some())
-                    .map(|t| ((s.plan.id.clone(), t.kind), t.query.name.clone()))
+                    .map(|t| ((s.id.clone(), t.kind), t.query.name.clone()))
             })
             .collect();
         let mut fused = Vec::new();
@@ -919,7 +922,7 @@ impl<'a> Builder<'a> {
             file,
             dom_id,
             query,
-            plan: plan.clone(),
+            plan: Some(plan.clone()),
             chart,
             blockers: lowered.blockers,
             omissions,

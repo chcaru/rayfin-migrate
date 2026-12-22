@@ -1,10 +1,79 @@
-//! The assembly input is a contract with the TypeScript assembler: any change to its JSON Schema
-//! must be deliberate and reviewed as a snapshot diff.
+//! The assembly input is a contract with the TypeScript assembler.
+//! Any change to the generated schema text, descriptions included, needs a new version and a new
+//! row. Rows are append-only: once landed, a changed row is a review failure. Shape changes the
+//! schema does not express (what a producer writes) still need a bump by hand.
+//! Read a page's kind and size through `page_spec`, never from `plan`.
 
-use rfm_ir::app::AppInput;
+use rfm_ir::app::{APP_INPUT_VERSION, AppInput};
 use rfm_ir::json_schema;
+use sha2::{Digest, Sha256};
+
+const SCHEMA_VERSIONS: &[(u32, &str)] = &[
+    (
+        15,
+        "8087600efd4e6a124edf9511fd3d02009237057473afde2ff18c48f4d3a9dcbb",
+    ),
+    (
+        16,
+        "99a2663ee9835c87235e4481fdaa46557b5dd42bdf03ef0b9101fa8988c94793",
+    ),
+];
 
 #[test]
 fn app_input_schema_is_stable() {
     insta::assert_json_snapshot!("app_input", json_schema::<AppInput>());
+}
+
+#[test]
+fn dashboard_schema_documents_the_two_non_nullable_page_shapes() {
+    let schema = json_schema::<AppInput>();
+    let properties = &schema["$defs"]["DashboardModule"]["properties"];
+    assert_eq!(properties["page"]["$ref"], "#/$defs/PageSpec");
+    let rule = "Exactly one of `plan` and `page` is present; \
+                read the page's kind and size through `page_spec`";
+    for field in ["plan", "page"] {
+        assert!(
+            properties[field]["description"]
+                .as_str()
+                .is_some_and(|text| text.lines().collect::<Vec<_>>().join(" ").contains(rule)),
+            "the schema of {field} must describe the page-shape rule"
+        );
+    }
+}
+
+#[test]
+fn the_typescript_assembler_uses_the_same_app_input_version() {
+    let source = include_str!("../../../packages/assembler/src/input.ts");
+    let export = format!("export const APP_INPUT_VERSION = {APP_INPUT_VERSION};");
+    assert!(
+        source.lines().any(|line| line == export),
+        "the TypeScript assembler must declare `{export}`"
+    );
+}
+
+#[test]
+fn the_app_input_version_is_bumped_when_the_schema_changes() {
+    assert!(SCHEMA_VERSIONS.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    let &(version, recorded) = SCHEMA_VERSIONS
+        .last()
+        .expect("record the app input schema version");
+    assert_eq!(
+        version, APP_INPUT_VERSION,
+        "append a row for APP_INPUT_VERSION {APP_INPUT_VERSION} to SCHEMA_VERSIONS"
+    );
+
+    let schema = serde_json::to_string_pretty(&json_schema::<AppInput>())
+        .expect("serialize the app input schema as snapshot JSON");
+    let digest: String = Sha256::digest(schema.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert_eq!(
+        digest,
+        recorded,
+        "the app input schema changed: bump APP_INPUT_VERSION to {} in Rust and TypeScript and \
+         append ({}, \"{digest}\") to SCHEMA_VERSIONS",
+        APP_INPUT_VERSION + 1,
+        APP_INPUT_VERSION + 1,
+    );
 }

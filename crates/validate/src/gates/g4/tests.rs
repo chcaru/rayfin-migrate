@@ -427,6 +427,8 @@ fn monthly_sales_tab(input: &AppInput) -> DashboardRender {
 /// rectangles.
 fn tab_zones(page: &DashboardModule) -> Vec<Value> {
     page.plan
+        .as_ref()
+        .unwrap()
         .zones
         .iter()
         .filter_map(|z| {
@@ -658,6 +660,237 @@ fn g4b_passes_a_faithful_render() {
         counts.undrawn_objects, 2,
         "the page and the column of cards"
     );
+}
+
+#[test]
+fn planless_pages_and_sheets_are_not_evaluable_in_g4() {
+    let (mut input, capture, render, tableau) = evidence_setup();
+    input.dashboards.truncate(1);
+    let page = &mut input.dashboards[0];
+    page.page = Some(page.page_spec().unwrap());
+    page.plan = None;
+    for sheet in &mut input.sheets {
+        sheet.plan = None;
+    }
+    input.check_pages().unwrap();
+    let view = view(tableau);
+    let a = g4a(&input, Some(&capture), &render);
+    let b = g4b(&input, Some(&capture), &view, &render);
+    let c = g4c(&input, &render, &view);
+    for (outcome, why) in [
+        (a.outcome, a.not_evaluable),
+        (b.outcome, b.not_evaluable),
+        (c.outcome, c.not_evaluable),
+    ] {
+        assert_eq!(outcome, GateOutcome::NotEvaluable);
+        assert_eq!(why.unwrap().reason, AppNotEvaluableReason::NoLayoutPlan);
+    }
+    assert!(
+        a.worksheets
+            .iter()
+            .all(|w| w.outcome == GateOutcome::NotEvaluable)
+    );
+    assert!(a.worksheets.iter().any(|w| {
+        w.not_evaluable
+            .as_ref()
+            .is_some_and(|why| why.reason == AppNotEvaluableReason::NoLayoutPlan)
+    }));
+    assert_eq!(b.dashboards[0].counts.passing, 0);
+    assert!(c.dashboards[0].zones.is_empty());
+}
+
+#[test]
+fn planless_page_without_a_capture_reports_no_reference() {
+    let (mut input, _, render, tableau) = evidence_setup();
+    input.dashboards.truncate(1);
+    let page = &mut input.dashboards[0];
+    page.page = Some(page.page_spec().unwrap());
+    page.plan = None;
+    let report = g4b(&input, None, &view(tableau), &render);
+    assert_eq!(
+        report.dashboards[0].not_evaluable.as_ref().unwrap().reason,
+        AppNotEvaluableReason::NoReference
+    );
+}
+
+#[test]
+fn g4b_prefers_a_later_zones_evidence_gap_to_a_missing_plan() {
+    let (mut input, capture, render) = line_chart_not_captured();
+    input
+        .sheets
+        .iter_mut()
+        .find(|sheet| sheet.name == "Sales by Region")
+        .unwrap()
+        .plan = None;
+    let report = g4b(&input, Some(&capture), &tab_view(&input), &render);
+    let dashboard = &report.dashboards[0];
+    assert_eq!(dashboard.outcome, GateOutcome::NotEvaluable);
+    let reasons: Vec<_> = dashboard
+        .zones
+        .iter()
+        .filter_map(|zone| zone.unchecked.first().map(|why| why.reason))
+        .collect();
+    assert_eq!(
+        reasons,
+        [
+            AppNotEvaluableReason::NoLayoutPlan,
+            AppNotEvaluableReason::DataNotCaptured,
+        ]
+    );
+    assert_eq!(
+        dashboard.not_evaluable.as_ref().unwrap().reason,
+        AppNotEvaluableReason::DataNotCaptured
+    );
+}
+
+#[test]
+fn g4c_names_the_missing_plan_only_for_a_tab_with_evidence() {
+    let (mut input, _, render, mut tableau) = evidence_setup();
+    let index = input
+        .dashboards
+        .iter()
+        .position(|page| tabs::is_tab(page) == Ok(true))
+        .unwrap();
+    let page = &mut input.dashboards[index];
+    page.page = Some(page.page_spec().unwrap());
+    page.plan = None;
+    let name = page.name.clone();
+
+    let report = g4c(&input, &render, &view(tableau.clone()));
+    let why = report.dashboards[index].not_evaluable.as_ref().unwrap();
+    assert_eq!(why.reason, AppNotEvaluableReason::NoLayoutPlan, "{why:?}");
+    assert!(why.message.contains("has no layout plan"));
+
+    tableau.scenarios[0]
+        .sheets
+        .retain(|sheet| sheet.name != name);
+    let report = g4c(&input, &render, &view(tableau));
+    let why = report.dashboards[index].not_evaluable.as_ref().unwrap();
+    assert_eq!(why.reason, AppNotEvaluableReason::EvidenceMissing);
+    assert!(why.message.contains("does not show the worksheet"));
+}
+
+#[test]
+fn planned_dashboard_reports_planless_sheet_checks_and_tooltips() {
+    let (mut input, capture, render, tableau) = evidence_setup();
+    input.dashboards.truncate(1);
+    for sheet in &mut input.sheets {
+        sheet.plan = None;
+    }
+    let view = view(tableau);
+    let b = g4b(&input, Some(&capture), &view, &render);
+    assert!(b.dashboards[0].zones.iter().any(|zone| {
+        zone.zone == "sales-by-region"
+            && zone.unchecked.iter().any(|why| {
+                why.check == G4bIssueKind::Headers
+                    && why.reason == AppNotEvaluableReason::NoLayoutPlan
+            })
+    }));
+
+    let c = g4c(&input, &render, &view);
+    let zone = g4c_zone(&c, "sales-by-region");
+    for kind in [
+        EvidenceCheckKind::Axes,
+        EvidenceCheckKind::Tooltips,
+        EvidenceCheckKind::MarkColours,
+        EvidenceCheckKind::GuideColours,
+        EvidenceCheckKind::MarkGeometry,
+    ] {
+        let check = zone
+            .checks
+            .iter()
+            .find(|check| check.check == kind)
+            .unwrap();
+        assert_eq!(check.outcome, GateOutcome::NotEvaluable, "{kind:?}");
+        assert_eq!(
+            check.not_evaluable.as_ref().unwrap().reason,
+            AppNotEvaluableReason::NoLayoutPlan,
+            "{kind:?}"
+        );
+        let count = c
+            .evidence
+            .checks
+            .iter()
+            .find(|count| count.check == kind)
+            .unwrap();
+        assert_eq!((count.pass, count.fail, count.not_evaluable), (0, 0, 3));
+    }
+    for (zone, worksheet) in [("sales-by-region", "Sales by Region"), ("totals", "Totals")] {
+        let line = c
+            .tooltips
+            .iter()
+            .find(|line| line.zone == zone)
+            .unwrap_or_else(|| panic!("missing tooltip line for {zone}"));
+        assert_eq!(line.worksheet, worksheet);
+        assert_eq!(line.status, TooltipStatus::NotEvaluated);
+        assert_eq!(serde_json::to_value(line.reason).unwrap(), "noLayoutPlan");
+    }
+    assert_eq!(c.tooltips.len(), 3);
+    let tally = c.evidence.tooltips.unwrap();
+    assert_eq!((tally.not_evaluated, tally.marks_compared), (3, 0));
+}
+
+#[test]
+fn a_failed_render_is_reported_even_when_a_plan_is_missing() {
+    let (mut input, capture, mut render, tableau) = evidence_setup();
+    input.dashboards.truncate(2);
+    let page = &mut input.dashboards[0];
+    page.page = Some(page.page_spec().unwrap());
+    page.plan = None;
+    for sheet in &mut input.sheets {
+        sheet.plan = None;
+    }
+    let view = view(tableau);
+    let app_failed = Render {
+        failure: Some("the browser failed to start".to_owned()),
+        ..Render::default()
+    };
+    let a = g4a(&input, Some(&capture), &app_failed);
+    let b = g4b(&input, Some(&capture), &view, &app_failed);
+    let c = g4c(&input, &app_failed, &view);
+
+    render.dashboards[0].failure = Some("the page did not open".to_owned());
+    let page_b = g4b(&input, Some(&capture), &view, &render);
+    let page_c = g4c(&input, &render, &view);
+
+    use AppNotEvaluableReason::NoRender;
+    let why = |reason: Option<&AppNotEvaluable>| {
+        let reason = reason.expect("a render failure makes the result not evaluable");
+        (reason.reason, reason.message.clone())
+    };
+    let app = (NoRender, "the browser failed to start".to_owned());
+    let page = (NoRender, "the page did not open".to_owned());
+    assert_eq!(
+        [
+            ("G4a app", why(a.not_evaluable.as_ref())),
+            ("G4b app", why(b.not_evaluable.as_ref())),
+            ("G4c app", why(c.not_evaluable.as_ref())),
+            ("G4b page", why(page_b.dashboards[0].not_evaluable.as_ref())),
+            ("G4c page", why(page_c.dashboards[0].not_evaluable.as_ref())),
+        ],
+        [
+            ("G4a app", app.clone()),
+            ("G4b app", app.clone()),
+            ("G4c app", app),
+            ("G4b page", page.clone()),
+            ("G4c page", page),
+        ]
+    );
+
+    render.dashboards[0].failure = None;
+    render.dashboards[1].failure = Some("the second page did not open".to_owned());
+    let b = g4b(&input, Some(&capture), &view, &render);
+    let c = g4c(&input, &render, &view);
+    for (report, first) in [
+        (b.not_evaluable, b.dashboards[0].not_evaluable.as_ref()),
+        (c.not_evaluable, c.dashboards[0].not_evaluable.as_ref()),
+    ] {
+        assert_eq!(why(first).0, AppNotEvaluableReason::NoLayoutPlan);
+        assert_eq!(
+            why(report.as_ref()),
+            (NoRender, "the second page did not open".to_owned())
+        );
+    }
 }
 
 #[test]
@@ -1724,7 +1957,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         .unwrap();
     let sales = query.fields.iter().find(|f| f.key == "sales").unwrap();
     let instance = sales.instance.as_str().to_owned();
-    let field = input.sheets[sheet].plan.layers[0]
+    let field = input.sheets[sheet].plan.as_ref().unwrap().layers[0]
         .channels
         .first()
         .map(|c| c.field.clone())
@@ -1746,7 +1979,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
             },
         ],
     };
-    input.sheets[sheet].plan.layers[0].label = LabelPlan {
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].label = LabelPlan {
         shown: true,
         template: Some(total.clone()),
         color: None,
@@ -1799,7 +2032,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
     );
     // The labels of a mark the workbook draws transparent still show in Tableau: drawn
     // transparent, they are still not shown.
-    let color = input.sheets[sheet].plan.layers[0]
+    let color = input.sheets[sheet].plan.as_mut().unwrap().layers[0]
         .color
         .replace(serde_json::from_value(json!({ "opacity": "0" })).unwrap());
     drawn(&mut render, &[json!("transparent")]);
@@ -1812,7 +2045,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
             ),
         "a transparent label of a transparent mark"
     );
-    input.sheets[sheet].plan.layers[0].color = color;
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].color = color;
     // One item seen (or a snapshot that does not say) is a label shown.
     drawn(&mut render, &[json!("covered"), Value::Null]);
     assert_eq!(label(&input, &render), [], "one label item seen");
@@ -1832,7 +2065,7 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         )]
     );
     // A shown label with an empty template: Tableau draws nothing, and neither does the app.
-    let written = input.sheets[sheet].plan.layers[0]
+    let written = input.sheets[sheet].plan.as_mut().unwrap().layers[0]
         .label
         .template
         .replace(TextTemplate { parts: Vec::new() });
@@ -1845,10 +2078,14 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         "an empty template drawn as no text"
     );
     layer(&mut render)["label"] = Value::Null;
-    input.sheets[sheet].plan.layers[0].label.template = written;
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0]
+        .label
+        .template = written;
 
     // A label drawn where the workbook hides it.
-    input.sheets[sheet].plan.layers[0].label.shown = false;
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0]
+        .label
+        .shown = false;
     layer(&mut render)["label"] = json!(["Total: ", { "field": "sales" }]);
     assert_eq!(
         label(&input, &render),
@@ -1860,14 +2097,14 @@ fn g4a_checks_the_label_text_against_the_workbook() {
     );
 
     // Without a template, Tableau shows the label fields, one per line.
-    input.sheets[sheet].plan.layers[0].label = LabelPlan {
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].label = LabelPlan {
         shown: true,
         template: None,
         color: None,
         style: None,
         marks: None,
     };
-    input.sheets[sheet].plan.layers[0]
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0]
         .channels
         .push(ChannelBinding {
             channel: Channel::Label,
@@ -1889,7 +2126,9 @@ fn g4a_checks_the_label_text_against_the_workbook() {
         name: "Sheet Name".to_owned(),
         style: TextStyle::default(),
     });
-    input.sheets[sheet].plan.layers[0].label.template = Some(own);
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0]
+        .label
+        .template = Some(own);
     assert!(
         label(&input, &render)
             .iter()
@@ -1912,7 +2151,7 @@ fn g4a_checks_the_tooltip_text_against_the_workbook() {
         .find(|q| q.name == input.sheets[sheet].query)
         .unwrap();
     let sales = query.fields.iter().find(|f| f.key == "sales").unwrap();
-    let field = input.sheets[sheet].plan.layers[0]
+    let field = input.sheets[sheet].plan.as_ref().unwrap().layers[0]
         .channels
         .first()
         .map(|c| c.field.clone())
@@ -1926,7 +2165,7 @@ fn g4a_checks_the_tooltip_text_against_the_workbook() {
         bold: Some(true),
         ..TextStyle::default()
     };
-    input.sheets[sheet].plan.layers[0].tooltip = Some(TooltipPlan {
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].tooltip = Some(TooltipPlan {
         shown: true,
         template: Some(TextTemplate {
             parts: vec![
@@ -1983,13 +2222,18 @@ fn g4a_checks_the_tooltip_text_against_the_workbook() {
         )]
     );
     // A color the template sets, drawn in another.
-    let mut red = input.sheets[sheet].plan.layers[0].tooltip.clone().unwrap();
+    let mut red = input.sheets[sheet].plan.as_ref().unwrap().layers[0]
+        .tooltip
+        .clone()
+        .unwrap();
     if let Some(TemplatePart::Text { style, .. }) =
         red.template.as_mut().and_then(|t| t.parts.first_mut())
     {
         style.color = Some("#FF0000".to_owned());
     }
-    let styled = input.sheets[sheet].plan.layers[0].tooltip.replace(red);
+    let styled = input.sheets[sheet].plan.as_mut().unwrap().layers[0]
+        .tooltip
+        .replace(red);
     layer(&mut render)["tooltipStyles"] = json!([plain, bold_drawn]);
     let report = g4a(&input, Some(&capture), &render);
     assert_eq!(
@@ -2000,7 +2244,7 @@ fn g4a_checks_the_tooltip_text_against_the_workbook() {
             Some("S: #333333".to_owned())
         )]
     );
-    input.sheets[sheet].plan.layers[0].tooltip = styled;
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].tooltip = styled;
 
     // A field of the template not drawn.
     layer(&mut render)["tooltip"] = json!(["Sales: "]);
@@ -2023,7 +2267,7 @@ fn g4a_checks_the_tooltip_text_against_the_workbook() {
     );
 
     // A tooltip shown where the workbook hides it.
-    input.sheets[sheet].plan.layers[0].tooltip = Some(TooltipPlan {
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].tooltip = Some(TooltipPlan {
         shown: false,
         template: None,
     });
@@ -2049,6 +2293,8 @@ fn label_style_plan(input: &mut AppInput) -> &mut LabelPlan {
         .find(|s| s.name == "Monthly Sales")
         .unwrap()
         .plan
+        .as_mut()
+        .unwrap()
         .layers[0]
         .label
 }
@@ -2229,6 +2475,24 @@ fn without_descriptions(capture: &mut OracleCapture) {
 }
 
 #[test]
+fn g4a_keeps_the_failed_reference_for_a_planless_sheet() {
+    let (mut input, mut capture, render) = setup();
+    without_descriptions(&mut capture);
+    let name = "Sales by Region";
+    input
+        .sheets
+        .iter_mut()
+        .find(|sheet| sheet.name == name)
+        .unwrap()
+        .plan = None;
+    let report = g4a(&input, Some(&capture), &render);
+    let why = worksheet(&report, name).not_evaluable.as_ref().unwrap();
+    assert_eq!(why.reason, AppNotEvaluableReason::ReferenceFailed);
+    assert!(why.message.contains("no description"), "{why:?}");
+    assert!(why.message.contains("has no layout plan"), "{why:?}");
+}
+
+#[test]
 fn g4a_falls_back_to_the_workbook_but_never_passes_on_it() {
     let (input, mut capture, mut render) = setup();
     without_descriptions(&mut capture);
@@ -2406,7 +2670,7 @@ fn g4a_does_not_count_a_mark_no_viewer_sees_as_drawn() {
         .iter()
         .position(|s| s.name == "Sales by Region")
         .unwrap();
-    for card in &mut input.sheets[sheet].plan.layers {
+    for card in &mut input.sheets[sheet].plan.as_mut().unwrap().layers {
         card.color = Some(serde_json::from_value(json!({ "opacity": "0" })).unwrap());
     }
     let report = g4a(&input, Some(&capture), &render);
@@ -2455,7 +2719,7 @@ fn g4a_does_not_count_a_reference_no_viewer_sees_as_drawn() {
         .iter()
         .position(|s| s.name == "Sales by Region")
         .unwrap();
-    for line in &mut input.sheets[sheet].plan.reference_lines {
+    for line in &mut input.sheets[sheet].plan.as_mut().unwrap().reference_lines {
         line.style.stroke_color = Some("#00000000".to_owned());
     }
     let report = g4a(&input, Some(&capture), &render);
@@ -2659,8 +2923,9 @@ fn g4a_does_not_judge_rows_in_view_in_an_order_it_cannot_reproduce() {
             .iter_mut()
             .find(|s| s.name == "Sales by Region")
             .expect("sheet");
-        let sales = sheet.plan.table.columns.slots[0].axes[0].field.clone();
-        sheet.plan.orders[0].order = rfm_ir::visual::Ordering::ByField {
+        let plan = sheet.plan.as_mut().unwrap();
+        let sales = plan.table.columns.slots[0].axes[0].field.clone();
+        plan.orders[0].order = rfm_ir::visual::Ordering::ByField {
             direction: rfm_ir::visual::Direction::Descending,
             using: sales,
             nested: false,
@@ -2993,6 +3258,8 @@ fn check_partial_row_window(height: i64, row_height: Option<u32>, axis: bool, ex
         .unwrap();
     for column_axis in sheet
         .plan
+        .as_mut()
+        .unwrap()
         .table
         .columns
         .slots
@@ -3038,7 +3305,10 @@ fn check_partial_row_window(height: i64, row_height: Option<u32>, axis: bool, ex
         let mut disagreements = Vec::new();
         let visible = window_rows(
             &input,
-            sheet,
+            &PlannedSheet {
+                module: sheet,
+                plan: sheet.plan.as_ref().unwrap(),
+            },
             query,
             grammar,
             window,
@@ -3380,6 +3650,8 @@ fn g4a_judges_a_reference_at_a_date_parameter_at_the_parameter_s_saved_value() {
         .expect("sheet");
     let line = sheet
         .plan
+        .as_mut()
+        .unwrap()
         .reference_lines
         .iter_mut()
         .find(|l| l.band_with.is_none())
@@ -3465,6 +3737,8 @@ fn g4a_does_not_take_the_saved_value_of_a_parameter_that_opens_on_a_field_s_valu
         .expect("sheet");
     let line = sheet
         .plan
+        .as_mut()
+        .unwrap()
         .reference_lines
         .iter_mut()
         .find(|l| l.band_with.is_none())
@@ -3772,10 +4046,10 @@ fn g4a_expects_no_layer_for_a_maps_card_for_all_of_its_layers() {
         .iter_mut()
         .find(|s| s.name == "Monthly Sales")
         .expect("sheet");
-    let mut card = sheet.plan.layers[0].clone();
+    let mut card = sheet.plan.as_ref().unwrap().layers[0].clone();
     card.index = 1;
-    sheet.plan.layers.push(card);
-    for cell in &mut sheet.plan.table.grid.cells {
+    sheet.plan.as_mut().unwrap().layers.push(card);
+    for cell in &mut sheet.plan.as_mut().unwrap().table.grid.cells {
         cell.layers = vec![0, 1];
     }
     sheet.chart.as_mut().expect("chart").layers[0].plan_layer = 1;
@@ -3998,9 +4272,16 @@ fn outer_row_level(input: &mut AppInput, key: &str, title: &str, values: &[&str]
         .iter_mut()
         .find(|s| s.name == "Sales by Region")
         .expect("sheet");
-    let mut outer = sheet.plan.table.rows.headers[0].clone();
+    let mut outer = sheet.plan.as_ref().unwrap().table.rows.headers[0].clone();
     outer.field.instance = instance;
-    sheet.plan.table.rows.headers.insert(0, outer);
+    sheet
+        .plan
+        .as_mut()
+        .unwrap()
+        .table
+        .rows
+        .headers
+        .insert(0, outer);
 }
 
 /// The golden app with two outer header levels on the bar chart's rows (a half and a quarter of
@@ -4145,7 +4426,7 @@ fn g4b_names_a_hidden_header_that_is_shown() {
         .iter_mut()
         .find(|s| s.name == "Sales by Region")
         .expect("sheet");
-    sheet.plan.table.rows.headers[0].visible = false;
+    sheet.plan.as_mut().unwrap().table.rows.headers[0].visible = false;
     let report = g4b(&input, Some(&capture), &tab_view(&input), &render);
     assert_eq!(report.outcome, GateOutcome::Fail);
     let messages = header_issues(&report);
@@ -4256,7 +4537,7 @@ fn g4b_names_a_hidden_band_axis_that_is_shown() {
         .iter_mut()
         .find(|s| s.name == "Sales by Region")
         .expect("sheet");
-    sheet.plan.table.rows.headers[0].visible = false;
+    sheet.plan.as_mut().unwrap().table.rows.headers[0].visible = false;
     let report = g4b(&input, Some(&capture), &tab_view(&input), &render);
     assert_eq!(report.outcome, GateOutcome::Fail);
     let messages = header_issues(&report);
@@ -4653,7 +4934,7 @@ fn mirror(input: &AppInput, render: &Render) -> EvidenceCapture {
         .iter()
         .map(|dashboard| {
             let rendered = render.dashboards.iter().find(|r| r.dom_id == dashboard.dom_id).expect("rendered");
-            let tab = dashboard.plan.page == rfm_ir::layout::PageKind::Worksheet;
+            let tab = dashboard.page_spec().unwrap().kind == rfm_ir::layout::PageKind::Worksheet;
             let id_of = |dom: &str| {
                 let id = dashboard.zones.iter().find(|z| z.dom_id == dom).and_then(|z| z.zone_id).expect("zone id");
                 if tab { id + 10 } else { id }
@@ -4760,7 +5041,7 @@ fn switch_off_bare_tooltips(input: &mut AppInput, render: &Render) {
         .collect();
     for sheet in &mut input.sheets {
         if bare.contains(&sheet.id) {
-            sheet.plan.tooltip_mode = TooltipMode::None;
+            sheet.plan.as_mut().unwrap().tooltip_mode = TooltipMode::None;
         }
     }
 }
@@ -4927,7 +5208,7 @@ fn a_hover_that_showed_no_tooltip_is_judged_only_when_it_landed() {
     let silent: EvidenceCapture = serde_json::from_value(silent).expect("evidence capture");
     for mode in [TooltipMode::None, TooltipMode::Responsive] {
         for sheet in &mut input.sheets {
-            sheet.plan.tooltip_mode = mode;
+            sheet.plan.as_mut().unwrap().tooltip_mode = mode;
         }
         assert_eq!(
             line(&input, &tableau),
@@ -5025,12 +5306,12 @@ fn quiet_hover_on_the_remapped_layer(template: TextTemplate) -> (TooltipLine, Ga
         .iter_mut()
         .find(|s| s.dom_id == "monthly-sales")
         .unwrap();
-    let mut layer = sheet.plan.layers[0].clone();
+    let mut layer = sheet.plan.as_ref().unwrap().layers[0].clone();
     layer.tooltip = Some(TooltipPlan {
         shown: true,
         template: Some(template),
     });
-    sheet.plan.layers.push(layer);
+    sheet.plan.as_mut().unwrap().layers.push(layer);
     let chart = sheet.chart.as_mut().unwrap();
     chart.layers.insert(0, chart.layers[0].clone());
     chart.layers[0].plan_layer = 1;
@@ -5837,7 +6118,7 @@ fn a_bolder_stroke_in_panes_of_text_is_named_its_weight() {
         .iter_mut()
         .find(|s| s.dom_id == "sales-by-region")
         .expect("sheet");
-    for layer in &mut sheet.plan.layers {
+    for layer in &mut sheet.plan.as_mut().unwrap().layers {
         layer.mark = rfm_ir::visual::MarkType::Text;
     }
     // Two strokes, so the thinner side still has the pixels a shape is measured on.
@@ -6149,9 +6430,9 @@ fn tooltip_without_segment() -> (AppInput, OracleCapture, Render, usize) {
         .iter()
         .position(|s| s.name == "Monthly Sales")
         .unwrap();
-    let card = &mut input.sheets[sheet].plan.layers[0];
+    let card = &mut input.sheets[sheet].plan.as_mut().unwrap().layers[0];
     let segment = card.channels.remove(0).field;
-    let sales = input.sheets[sheet].plan.table.rows.slots[0].axes[0]
+    let sales = input.sheets[sheet].plan.as_ref().unwrap().table.rows.slots[0].axes[0]
         .field
         .clone();
     let text = |t: &str| TemplatePart::Text {
@@ -6162,7 +6443,7 @@ fn tooltip_without_segment() -> (AppInput, OracleCapture, Render, usize) {
         field: f.clone(),
         style: TextStyle::default(),
     };
-    input.sheets[sheet].plan.layers[0].tooltip = Some(TooltipPlan {
+    input.sheets[sheet].plan.as_mut().unwrap().layers[0].tooltip = Some(TooltipPlan {
         shown: true,
         template: Some(TextTemplate {
             parts: vec![
@@ -6210,11 +6491,16 @@ fn as_map(sheet: &mut SheetModule) {
 
 /// The golden's sheet with a second card that binds the segment its first card leaves out.
 fn with_segment_card(input: &mut AppInput, sheet: usize) {
-    let segment = setup().0.sheets[sheet].plan.layers[0].channels[0].clone();
-    let mut other = input.sheets[sheet].plan.layers[0].clone();
+    let segment = setup().0.sheets[sheet].plan.as_ref().unwrap().layers[0].channels[0].clone();
+    let mut other = input.sheets[sheet].plan.as_ref().unwrap().layers[0].clone();
     other.index = 1;
     other.channels = vec![segment];
-    input.sheets[sheet].plan.layers.push(other);
+    input.sheets[sheet]
+        .plan
+        .as_mut()
+        .unwrap()
+        .layers
+        .push(other);
 }
 
 #[test]
@@ -6255,18 +6541,25 @@ fn a_layer_of_a_map_keeps_the_lines_of_text_and_parameters_and_of_its_fields() {
         .unwrap()
         .clone();
     as_map(&mut sheet);
-    let template = sheet.plan.layers[0]
+    let template = sheet.plan.as_ref().unwrap().layers[0]
         .tooltip
         .clone()
         .unwrap()
         .template
         .unwrap();
-    let card = sheet.plan.layers[0].clone();
+    let card = sheet.plan.as_ref().unwrap().layers[0].clone();
+    let use_card = |sheet: &SheetModule, template: &TextTemplate| {
+        let sheet = PlannedSheet {
+            module: sheet,
+            plan: sheet.plan.as_ref().unwrap(),
+        };
+        card_tooltip(&sheet, &card, template)
+    };
     // One card: the text as written.
-    assert_eq!(card_tooltip(&sheet, &card, &template), template);
+    assert_eq!(use_card(&sheet, &template), template);
     let mut other = card.clone();
     other.index = 1;
-    sheet.plan.layers.push(other);
+    sheet.plan.as_mut().unwrap().layers.push(other);
     let TemplatePart::Field { field: sales, .. } = &template.parts[1] else {
         panic!("{template:#?}");
     };
@@ -6288,13 +6581,13 @@ fn a_layer_of_a_map_keeps_the_lines_of_text_and_parameters_and_of_its_fields() {
         text("\nTotals"),
     ]);
     let shared = TextTemplate { parts };
-    let shown = card_tooltip(&sheet, &card, &shared);
+    let shown = use_card(&sheet, &shared);
     let mut want = template.parts[..2].to_vec();
     want.extend(shared.parts[4..].iter().cloned());
     assert_eq!(shown.parts, want);
     // The same cards drawn as no map: every line.
     sheet.chart.as_mut().unwrap().map = None;
-    assert_eq!(card_tooltip(&sheet, &card, &shared), shared);
+    assert_eq!(use_card(&sheet, &shared), shared);
 }
 
 /// A grammar of two layers on latitude and longitude, each pane mark binding `fields[j]`.

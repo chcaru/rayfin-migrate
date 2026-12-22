@@ -407,6 +407,18 @@ fn unanswered(running: &BTreeMap<u64, (String, Instant)>) -> Vec<LiveCall> {
 /// evaluable and says so; only a query the app never sent is reported as not sent.
 #[must_use]
 pub fn live_data(input: &AppInput, calls: &[LiveCall]) -> LiveDataReport {
+    if let Err(error) = input.check_pages() {
+        return LiveDataReport {
+            app: input.app.package.clone(),
+            outcome: GateOutcome::NotEvaluable,
+            not_evaluable: Some(AppNotEvaluable {
+                reason: AppNotEvaluableReason::NoRender,
+                message: error.to_string(),
+            }),
+            queries: Vec::new(),
+            calls: Vec::new(),
+        };
+    }
     let queries: Vec<LiveQuery> = input
         .queries
         .iter()

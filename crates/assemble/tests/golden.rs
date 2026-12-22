@@ -328,9 +328,10 @@ fn a_month_year_field_and_control_carry_the_instance_id_for_formatting() {
         .iter()
         .find(|s| s.name == "Monthly Sales")
         .unwrap();
-    let header = &sheet.plan.table.columns.headers[0];
+    let plan = sheet.plan.as_ref().unwrap();
+    let header = &plan.table.columns.headers[0];
     assert_eq!(header.format.as_deref(), Some("*mmm yyyy"));
-    assert!(sheet.plan.table.columns.slots.is_empty());
+    assert!(plan.table.columns.slots.is_empty());
     let month = input
         .queries
         .iter()
@@ -399,8 +400,9 @@ fn a_worksheet_published_as_a_tab_is_a_page_in_tab_order_with_its_legend() {
         (tab.component.as_str(), tab.dom_id.as_str()),
         ("MonthlySalesTab", "monthly-sales-tab")
     );
-    assert_eq!(tab.plan.page, rfm_ir::layout::PageKind::Worksheet);
-    assert_eq!((tab.plan.size.width, tab.plan.size.height), (1000, 673));
+    let page = tab.page_spec().unwrap();
+    assert_eq!(page.kind, rfm_ir::layout::PageKind::Worksheet);
+    assert_eq!((page.size.width, page.size.height), (1000, 673));
     let drawn: Vec<_> = tab
         .zones
         .iter()

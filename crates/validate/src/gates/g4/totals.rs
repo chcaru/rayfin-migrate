@@ -16,8 +16,8 @@ use rfm_ir::gates::{AppNotEvaluable, AppNotEvaluableReason, G4aTotalData, GateOu
 use serde_json::Value;
 
 use super::{
-    LISTED_POINTS, MEASURE_NAMES, MEASURE_VALUES, canonical, fixture_rows, hidden, is_continuous,
-    rfm_layer_prefix, window_rows,
+    LISTED_POINTS, MEASURE_NAMES, MEASURE_VALUES, PlannedSheet, canonical, fixture_rows, hidden,
+    is_continuous, rfm_layer_prefix, window_rows,
 };
 
 type Row = BTreeMap<String, Value>;
@@ -48,7 +48,7 @@ pub(super) fn total_window(
     input: &AppInput,
     fixture: &Fixture,
     query: &QueryModule,
-    sheet: &SheetModule,
+    sheet: &PlannedSheet<'_>,
     chart: &Value,
     titles: &BTreeMap<String, String>,
 ) -> Option<TotalWindow> {

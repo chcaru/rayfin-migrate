@@ -307,6 +307,16 @@ pub fn run(options: &G3Options<'_>) -> G3Report {
         at_saved_state: at_saved_state(options.cases),
         not_scenarios: not_scenarios(options.cases),
     };
+    let pages = options
+        .input
+        .dashboards
+        .iter()
+        .map(|dashboard| dashboard.page_spec().map(|page| (dashboard, page)))
+        .collect::<Result<Vec<_>, _>>();
+    let pages = match pages {
+        Ok(pages) => pages,
+        Err(error) => return not_evaluable(AppNotEvaluableReason::NoRender, error.to_string()),
+    };
     if !options.cases.iter().any(driven) {
         // A scenario whose state is not known changes inputs the gate cannot name: say why.
         let unknown: Vec<G3Scenario> = options
@@ -376,7 +386,7 @@ pub fn run(options: &G3Options<'_>) -> G3Report {
     };
     let origin = server.origin();
     let mut scenarios = Vec::new();
-    for dashboard in &options.input.dashboards {
+    for (dashboard, page) in pages {
         let sheets = dashboard_sheets(options.input, dashboard);
         let charts = dashboard_charts(options.input, dashboard);
         // Drive on dashboards that show the sources, including the captured dashboard so a
@@ -392,7 +402,7 @@ pub fn run(options: &G3Options<'_>) -> G3Report {
             })
             .collect();
         let url = page_url(&origin, &dashboard.dom_id, options.live.is_some());
-        let size = dashboard.plan.size;
+        let size = page.size;
         let viewport = (size.width + 100, size.height + 100);
         let observed = drive(
             browser.cdp(),

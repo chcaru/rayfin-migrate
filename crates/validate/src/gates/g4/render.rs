@@ -210,6 +210,21 @@ pub fn render(options: &RenderOptions<'_>) -> Render {
 /// endpoint, which runs it on the model.
 #[must_use]
 pub fn render_with(options: &RenderOptions<'_>, live: Option<&Arc<LiveEndpoint>>) -> Render {
+    let pages = options
+        .input
+        .dashboards
+        .iter()
+        .map(|dashboard| dashboard.page_spec().map(|page| (dashboard, page)))
+        .collect::<Result<Vec<_>, _>>();
+    let pages = match pages {
+        Ok(pages) => pages,
+        Err(error) => {
+            return Render {
+                failure: Some(error.to_string()),
+                ..Render::default()
+            };
+        }
+    };
     if !options.built {
         return Render {
             failure: Some("the fixture build did not succeed".into()),
@@ -246,12 +261,10 @@ pub fn render_with(options: &RenderOptions<'_>, live: Option<&Arc<LiveEndpoint>>
         }
     };
     let origin = server.origin();
-    let dashboards = options
-        .input
-        .dashboards
-        .iter()
-        .map(|dashboard| {
-            let size = dashboard.plan.size;
+    let dashboards = pages
+        .into_iter()
+        .map(|(dashboard, page)| {
+            let size = page.size;
             let expected = dashboard_charts(dashboard, &charts);
             let fresh = || DashboardRender {
                 dashboard: dashboard.name.clone(),

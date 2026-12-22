@@ -83,6 +83,8 @@ pub enum AppNotEvaluableReason {
     /// for it and shows that the worksheet is not migrated, so there is nothing of the app's to
     /// judge. The worksheet is counted as not ready, not as failing.
     NotPlanned,
+    /// The page or worksheet has no layout or visual plan, so a check that needs it was not run.
+    NoLayoutPlan,
     /// The item was measured, but the tolerance that would judge it has not yet been approved
     /// from a measured distribution of real workbooks: the message states the measured values
     /// and the proposed tolerance, and the item counts toward no outcome. G4c's map checks
@@ -824,6 +826,8 @@ pub enum TooltipReason {
     NoRender,
     /// The page was read before it settled ([`AppNotEvaluableReason::NotSettled`]).
     NotSettled,
+    /// The page or worksheet has no layout or visual plan.
+    NoLayoutPlan,
 }
 
 /// Why the app's evidence lists no tooltip for a chart, as the app's evidence reader states it

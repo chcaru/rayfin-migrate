@@ -254,16 +254,25 @@ impl TableauView {
     /// Tableau's evidence of the page `page` (a dashboard, or a worksheet shown as a tab of its
     /// own, whose zones are then numbered as the page numbers them: see [`tabs`]), or why it is
     /// not there.
-    pub(super) fn page(&self, page: &DashboardModule) -> Result<Cow<'_, SheetEvidence>, String> {
-        if tabs::is_tab(page) {
-            let sheet = self.sheet(SheetType::Worksheet, "worksheet", &page.name)?;
-            Ok(Cow::Owned(tabs::as_page(
-                sheet,
-                &tabs::page_ids(page, sheet),
-            )))
+    pub(super) fn page(
+        &self,
+        page: &DashboardModule,
+    ) -> Result<Cow<'_, SheetEvidence>, AppNotEvaluable> {
+        let missing = |message| AppNotEvaluable {
+            reason: AppNotEvaluableReason::EvidenceMissing,
+            message,
+        };
+        if tabs::is_tab(page).map_err(|error| super::no_render(&error.to_string()))? {
+            let sheet = self
+                .sheet(SheetType::Worksheet, "worksheet", &page.name)
+                .map_err(missing)?;
+            let ids = tabs::page_ids(page, sheet)
+                .ok_or_else(|| super::no_layout_plan("page", &page.name))?;
+            Ok(Cow::Owned(tabs::as_page(sheet, &ids)))
         } else {
             self.sheet(SheetType::Dashboard, "dashboard", &page.name)
                 .map(Cow::Borrowed)
+                .map_err(missing)
         }
     }
 
@@ -323,7 +332,7 @@ impl TableauView {
                             || !input
                                 .dashboards
                                 .iter()
-                                .any(|d| d.name == s.name && tabs::is_tab(d) == page)
+                                .any(|d| d.name == s.name && tabs::is_tab(d) == Ok(page))
                     })
                     .map(|s| match &s.story_point {
                         Some(point) => format!("{} (story point {})", s.name, point.index + 1),
@@ -672,8 +681,11 @@ pub fn g4c_rows(
     rows: Rows<'_>,
 ) -> G4cReport {
     let app = input.app.package.clone();
+    let invalid = input.check_pages().err();
     let mut evidence = view.summary(input);
-    let unmade = if let Some(failure) = &render.failure {
+    let unmade = if let Some(error) = &invalid {
+        Some(super::no_render(&error.to_string()))
+    } else if let Some(failure) = &render.failure {
         Some(super::no_render(failure))
     } else if evidence.status == EvidenceStatus::Compared {
         None
@@ -690,8 +702,10 @@ pub fn g4c_rows(
             TooltipReason::NoEvidence
         };
         let mut tally = Tally::default();
-        for dashboard in &input.dashboards {
-            tally.unscored(input, dashboard, reason, &unmade.message);
+        if invalid.is_none() {
+            for dashboard in &input.dashboards {
+                tally.unscored(input, dashboard, reason, &unmade.message);
+            }
         }
         let tooltips = tally.finish(&mut evidence);
         return G4cReport {
@@ -773,6 +787,24 @@ fn charted<'a>(input: &'a AppInput, render: &super::Render) -> BTreeSet<&'a Node
         .collect()
 }
 
+fn zone_sheet<'a>(input: &'a AppInput, zone: &ZoneModule) -> Option<&'a SheetModule> {
+    match &zone.content {
+        ZoneRender::Sheet { sheet, .. } => input.sheets.iter().find(|s| &s.id == sheet),
+        _ => None,
+    }
+}
+
+fn empty_dashboard(dashboard: &DashboardModule) -> G4cDashboard {
+    G4cDashboard {
+        dashboard: dashboard.name.clone(),
+        dom_id: dashboard.dom_id.clone(),
+        outcome: GateOutcome::NotEvaluable,
+        not_evaluable: None,
+        zones: Vec::new(),
+        similarity: None,
+    }
+}
+
 fn g4c_dashboard(
     input: &AppInput,
     view: &TableauView,
@@ -782,14 +814,7 @@ fn g4c_dashboard(
     tally: &mut Tally,
     rows: Rows<'_>,
 ) -> G4cDashboard {
-    let mut out = G4cDashboard {
-        dashboard: dashboard.name.clone(),
-        dom_id: dashboard.dom_id.clone(),
-        outcome: GateOutcome::NotEvaluable,
-        not_evaluable: None,
-        zones: Vec::new(),
-        similarity: None,
-    };
+    let mut out = empty_dashboard(dashboard);
     let rendered = match rendered {
         Some(rendered) if rendered.failure.is_none() => rendered,
         _ => {
@@ -809,12 +834,19 @@ fn g4c_dashboard(
     }
     let tableau = match view.page(dashboard) {
         Ok(tableau) => tableau,
-        Err(message) => {
-            tally.unscored(input, dashboard, TooltipReason::NoEvidence, &message);
-            out.not_evaluable = Some(AppNotEvaluable {
-                reason: AppNotEvaluableReason::EvidenceMissing,
-                message,
-            });
+        Err(mut why) => {
+            if why.reason == AppNotEvaluableReason::NoLayoutPlan
+                && let Some(failure) = AppView::read(rendered).failure
+            {
+                why = super::no_render(&failure);
+            }
+            let reason = match why.reason {
+                AppNotEvaluableReason::NoLayoutPlan => TooltipReason::NoLayoutPlan,
+                AppNotEvaluableReason::NoRender => TooltipReason::NoRender,
+                _ => TooltipReason::NoEvidence,
+            };
+            tally.unscored(input, dashboard, reason, &why.message);
+            out.not_evaluable = Some(why);
             return out;
         }
     };
@@ -839,22 +871,28 @@ fn g4c_dashboard(
         out.not_evaluable = Some(super::no_render(failure));
         return out;
     }
+    if dashboard.plan.is_none() {
+        let why = super::no_layout_plan("page", &dashboard.name);
+        tally.unscored(input, dashboard, TooltipReason::NoLayoutPlan, &why.message);
+        out.not_evaluable = Some(why);
+        return out;
+    }
     for (index, zone) in dashboard.zones.iter().enumerate() {
-        let sheet = match &zone.content {
-            ZoneRender::Sheet { sheet, .. } => input.sheets.iter().find(|s| &s.id == sheet),
-            _ => None,
-        };
+        let sheet = zone_sheet(input, zone);
         let mut checks = zone_checks(&pair, zone);
         let mut mark_colours = None;
         match sheet {
-            Some(sheet) if charted.contains(&sheet.id) => {
+            Some(sheet)
+                if let Some(plan) = &sheet.plan
+                    && charted.contains(&sheet.id) =>
+            {
                 let over = tooltips_over(&pair, zone, &dashboard.zones[index + 1..]);
                 let (more, colours, line) = chart_checks(
                     &pair,
                     zone,
-                    &line_head(dashboard, zone, sheet),
+                    &line_head(dashboard, zone, sheet, plan),
                     &over,
-                    draws_text(&sheet.plan),
+                    draws_text(plan),
                     pair.rows.for_sheet(input, sheet),
                 );
                 checks.extend(more);
@@ -862,12 +900,39 @@ fn g4c_dashboard(
                 mark_colours = colours;
                 tally.line(line);
             }
+            Some(sheet) if charted.contains(&sheet.id) => {
+                let why = super::no_layout_plan("worksheet", &sheet.name);
+                checks.extend(
+                    CHART_CHECKS
+                        .into_iter()
+                        .map(|kind| unmade(kind, None, why.reason, why.message.clone())),
+                );
+                tally.unscored_sheet(
+                    dashboard,
+                    zone,
+                    sheet,
+                    TooltipReason::NoLayoutPlan,
+                    &why.message,
+                );
+            }
             Some(sheet) => {
-                tally.line(tooltip::unscored(
-                    &line_head(dashboard, zone, sheet),
-                    TooltipReason::NotDrawn,
-                    "the app draws no chart of the grammar",
-                ));
+                if sheet.plan.is_some() {
+                    tally.unscored_sheet(
+                        dashboard,
+                        zone,
+                        sheet,
+                        TooltipReason::NotDrawn,
+                        "the app draws no chart of the grammar",
+                    );
+                } else {
+                    tally.unscored_sheet(
+                        dashboard,
+                        zone,
+                        sheet,
+                        TooltipReason::NoLayoutPlan,
+                        &super::no_layout_plan("worksheet", &sheet.name).message,
+                    );
+                }
                 let order = pair
                     .tableau
                     .order
@@ -942,8 +1007,13 @@ struct Tally {
 }
 
 /// Where a zone's tooltip line belongs, and which of its chart layers the workbook leaves silent.
-fn line_head(dashboard: &DashboardModule, zone: &ZoneModule, sheet: &SheetModule) -> LineHead {
-    let layers = &sheet.plan.layers;
+fn line_head(
+    dashboard: &DashboardModule,
+    zone: &ZoneModule,
+    sheet: &SheetModule,
+    plan: &WorksheetPlan,
+) -> LineHead {
+    let layers = &plan.layers;
     let silent = |tooltip: Option<&TooltipPlan>| {
         tooltip.is_some_and(|t| {
             !t.shown
@@ -977,7 +1047,7 @@ fn line_head(dashboard: &DashboardModule, zone: &ZoneModule, sheet: &SheetModule
         tableau_shows: if off {
             TooltipMode::None
         } else {
-            sheet.plan.tooltip_mode
+            plan.tooltip_mode
         },
         silent_layers,
     }
@@ -989,6 +1059,28 @@ impl Tally {
         self.lines.push(line);
     }
 
+    fn unscored_sheet(
+        &mut self,
+        dashboard: &DashboardModule,
+        zone: &ZoneModule,
+        sheet: &SheetModule,
+        reason: TooltipReason,
+        detail: &str,
+    ) {
+        let head = match &sheet.plan {
+            Some(plan) => line_head(dashboard, zone, sheet, plan),
+            None => LineHead {
+                dashboard: dashboard.name.clone(),
+                zone: zone.dom_id.clone(),
+                zone_id: zone.zone_id,
+                worksheet: sheet.name.clone(),
+                tableau_shows: TooltipMode::default(),
+                silent_layers: BTreeSet::new(),
+            },
+        };
+        self.line(tooltip::unscored(&head, reason, detail));
+    }
+
     /// A line, not evaluated for `reason`, for every zone of `dashboard` that draws a worksheet.
     fn unscored(
         &mut self,
@@ -998,14 +1090,8 @@ impl Tally {
         detail: &str,
     ) {
         for zone in &dashboard.zones {
-            if let ZoneRender::Sheet { sheet, .. } = &zone.content
-                && let Some(sheet) = input.sheets.iter().find(|s| &s.id == sheet)
-            {
-                self.line(tooltip::unscored(
-                    &line_head(dashboard, zone, sheet),
-                    reason,
-                    detail,
-                ));
+            if let Some(sheet) = zone_sheet(input, zone) {
+                self.unscored_sheet(dashboard, zone, sheet, reason, detail);
             }
         }
     }

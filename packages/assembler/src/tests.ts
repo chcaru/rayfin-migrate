@@ -3,7 +3,7 @@
 // marks and channels, and the text, image, KPI and legend components.
 
 import { doc, Imports, relative, str, templateText } from './code.js';
-import { isTab, type AppInput, type ChartSpec, type DashboardModule, type FieldUseSpec, type LayerSpec, type QueryModule, type ShelfItem, type ZoneModule } from './input.js';
+import { isTab, pageSpec, type AppInput, type ChartSpec, type DashboardModule, type FieldUseSpec, type LayerSpec, type QueryModule, type ShelfItem, type ZoneModule } from './input.js';
 import { parameterInputs } from './module.js';
 import { readsUnwritten } from './query.js';
 import { composite, type SheetRendering } from './select.js';
@@ -175,7 +175,7 @@ export function dashboardTest(input: AppInput, dashboard: DashboardModule, rende
     }
   }
   const zoneIds = opening.map((z) => str(z.domId));
-  const { width, height } = dashboard.plan.size;
+  const { width, height } = pageSpec(dashboard).size;
 
   const cases = [
     `  it('places every zone where the workbook does', () => {

@@ -26,7 +26,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use rfm_ir::app::{AppInput, DashboardModule, SheetModule, ZoneRender};
+use rfm_ir::app::{AppInput, DashboardModule, PageShapeError, SheetModule, ZoneRender};
 use rfm_ir::gates::{
     G5_LOAD_CEILING_MS, G5_QUERY_BUDGET_MS, G5_RUNS, G5Check, G5CheckKind, G5Dashboard, G5IdleLoad,
     G5Limit, G5LimitReason, G5Query, G5Reference, G5Report, G5Separate, G5Series, G5Stage,
@@ -223,7 +223,7 @@ struct Plan {
     not_timed: Option<String>,
 }
 
-fn plans(options: &G5Options<'_>) -> Vec<Plan> {
+fn plans(options: &G5Options<'_>) -> Result<Vec<Plan>, PageShapeError> {
     let sheets = read_source_map(&options.app)
         .map(|(_, sheets)| sheets)
         .unwrap_or_default();
@@ -256,9 +256,8 @@ fn address(page: &str, options: &G5Options<'_>, dom_id: &str) -> String {
 #[must_use]
 pub fn idle_load(options: &G5Options<'_>, idle_since: SystemTime) -> G5IdleLoad {
     let plans = plans(options);
-    let timed = plans.iter().find(|p| p.not_timed.is_none());
     let mut out = G5IdleLoad {
-        dashboard: timed.map(|p| p.name.clone()).unwrap_or_default(),
+        dashboard: String::new(),
         idle_seconds: 0.0,
         load_ms: None,
         slowest_query_ms: None,
@@ -266,6 +265,9 @@ pub fn idle_load(options: &G5Options<'_>, idle_since: SystemTime) -> G5IdleLoad 
         failure: None,
     };
     let result = (|| {
+        let plans = plans.map_err(|error| error.to_string())?;
+        let timed = plans.iter().find(|p| p.not_timed.is_none());
+        out.dashboard = timed.map(|p| p.name.clone()).unwrap_or_default();
         let G5Target::Bundle(site) = &options.target else {
             return Err("an idle load is taken only from the production bundle".to_owned());
         };
@@ -342,7 +344,10 @@ fn serve_bundle(site: &BundleSite) -> Result<(Option<StaticServer>, String, Stri
 /// Measures every dashboard of the app.
 #[must_use]
 pub fn measure(options: &G5Options<'_>) -> G5Measurement {
-    let plans = plans(options);
+    let plans = match plans(options) {
+        Ok(plans) => plans,
+        Err(error) => return failed(error.to_string()),
+    };
     match &options.target {
         G5Target::Fixture { built, endpoint } => measure_fixture(options, &plans, *built, endpoint),
         G5Target::Bundle(site) => measure_bundle(options, &plans, site),
@@ -354,7 +359,8 @@ fn plan(
     input: &AppInput,
     dashboard: &DashboardModule,
     charts: &BTreeMap<String, (String, String)>,
-) -> Plan {
+) -> Result<Plan, PageShapeError> {
+    let size = dashboard.page_spec()?.size;
     let sheets: Vec<&SheetModule> = dashboard
         .zones
         .iter()
@@ -386,13 +392,10 @@ fn plan(
         })
         .collect();
     let queries = sheets.iter().map(|s| s.query.clone()).collect();
-    Plan {
+    Ok(Plan {
         name: dashboard.name.clone(),
         dom_id: dashboard.dom_id.clone(),
-        viewport: (
-            dashboard.plan.size.width + 100,
-            dashboard.plan.size.height + 100,
-        ),
+        viewport: (size.width + 100, size.height + 100),
         charts: dashboard_charts(dashboard, charts)
             .into_iter()
             .map(|(chart, query)| (chart.to_owned(), query.to_owned()))
@@ -400,7 +403,7 @@ fn plan(
         queries,
         not_timed: (!undrawable.is_empty())
             .then(|| format!("{}{NOT_TIMED}{}", dashboard.name, undrawable.join(", "))),
-    }
+    })
 }
 
 /// What a dashboard that is not timed says, after its name.
@@ -1734,6 +1737,25 @@ mod tests {
     }
 
     #[test]
+    fn planless_page_supplies_the_g5_viewport() {
+        let mut input: AppInput = serde_json::from_str(include_str!(
+            "../../../assemble/tests/golden/app-input.json"
+        ))
+        .unwrap();
+        let page = &mut input.dashboards[0];
+        page.plan = None;
+        page.page = Some(rfm_ir::app::PageSpec {
+            kind: rfm_ir::layout::PageKind::Dashboard,
+            size: rfm_ir::layout::PixelSize {
+                width: 714,
+                height: 436,
+            },
+        });
+        let measured = super::plan(&input, &input.dashboards[0], &BTreeMap::new()).unwrap();
+        assert_eq!(measured.viewport, (814, 536));
+    }
+
+    #[test]
     fn requests_off_is_a_switch_in_the_query_before_the_fragment() {
         let input: AppInput = serde_json::from_str(include_str!(
             "../../../assemble/tests/golden/app-input.json"
@@ -1772,8 +1794,11 @@ mod tests {
             ))
             .unwrap()
         };
-        let not_timed =
-            |input: &AppInput| super::plan(input, &input.dashboards[0], &BTreeMap::new()).not_timed;
+        let not_timed = |input: &AppInput| {
+            super::plan(input, &input.dashboards[0], &BTreeMap::new())
+                .expect("golden page")
+                .not_timed
+        };
         let mut input = golden();
         input.sheets.iter_mut().for_each(|s| s.blockers.clear());
         assert_eq!(not_timed(&input), None, "every sheet can draw");
