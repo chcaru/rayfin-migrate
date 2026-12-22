@@ -8,6 +8,22 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Measure Values takes its saved cell format
+
+Where the app draws no totals, a Measure Values member shown in the saved view with no number
+format of its own takes the saved cell format of Measure Values. A saved Automatic setting (`N`)
+does not supply a format. If none is saved, the member uses grouped integers only when its value
+labels a mark and every folded source field and result is known to be integer.
+Rerunning changes member formats on 46 sheets from 24 of 300 workbooks: 31 sheets take the saved
+format and 15 take grouped integers. On five of the 31 sheets, 46 members a viewer can switch on
+stay automatic. On three of the 15 sheets, only one of two members labels a mark: the other keeps
+its text, so a whole number can appear without a decimal beside one with a decimal. On saved
+tooltip observations the match rose from 410 to 507 of 542, with none of the earlier matches lost.
+These are tooltips, not labels; only 11 of the 46 sheets have any. The integer rule rests on 14
+gains from one workbook and is not validated on another sample. 28 texts still lack a currency sign.
+Seven more matches on two pairs are left out because the sheet draws totals. Totals, axes, legends,
+queries and the outermost-row scrolling exception for automatic text are unchanged.
+
 ## 2026-12-22: saved Power BI number formats
 
 The offline producer applies supported saved numeric formats, including grouping,

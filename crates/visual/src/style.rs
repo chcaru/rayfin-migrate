@@ -22,6 +22,12 @@ pub fn measure_member_format(
         .or_else(|| crate::context::column_format(workbook, field?))
 }
 
+/// The worksheet's authored cell format on Measure Values itself, excluding Automatic and totals.
+#[must_use]
+pub fn measure_values_cell_format(worksheet: &Worksheet, reference: &str) -> Option<String> {
+    field_format(&worksheet.style, "cell", "text-format", reference).filter(|format| format != "N")
+}
+
 /// Formats of the rules with the given element.
 pub(crate) fn formats<'a>(
     rules: &'a [StyleRule],

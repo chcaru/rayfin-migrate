@@ -93,6 +93,178 @@ fn codes(input: &rfm_ir::app::AppInput) -> Vec<String> {
         .collect()
 }
 
+fn measure_values_sheet(
+    formats: &str,
+    mark: &str,
+    sales_aggregation: &str,
+    profit_type: &str,
+    outer_names: bool,
+    total: bool,
+) -> rfm_ir::app::SheetModule {
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace(
+            " default-format='c&quot;$&quot;#,##0;-&quot;$&quot;#,##0'",
+            "",
+        )
+        .replace(
+            "caption='Sales' datatype='real'",
+            "caption='Sales' datatype='integer'",
+        )
+        .replace(
+            "caption='Profit' datatype='real'",
+            &format!("caption='Profit' datatype='{profit_type}'"),
+        );
+    let start = twb.find("<worksheet name='Segment Summary'>").unwrap();
+    let end = start + twb[start..].find("</worksheet>").unwrap();
+    let mut worksheet = twb[start..end]
+        .replace(
+            "<style />",
+            &format!("<style><style-rule element='cell'>{formats}</style-rule></style>"),
+        )
+        .replace(
+            "<mark class='Automatic' />",
+            &format!("<mark class='{mark}' />"),
+        );
+    if sales_aggregation == "Avg" {
+        worksheet = worksheet
+            .replace(
+                "derivation='Sum' name='[sum:Sales:qk]'",
+                "derivation='Avg' name='[sum:Sales:qk]'",
+            )
+            .replace("[sum:Sales:qk]", "[avg:Sales:qk]");
+    }
+    if outer_names {
+        worksheet = worksheet
+            .replace(
+                "<rows>[federated.golden].[none:Segment:nk]</rows>",
+                "<rows>([federated.golden].[:Measure Names] / [federated.golden].[none:Segment:nk])</rows>",
+            )
+            .replace("<cols>[federated.golden].[:Measure Names]</cols>", "<cols />");
+    }
+    let (mut prepared, capture) =
+        prepare_twb(format!("{}{worksheet}{}", &twb[..start], &twb[end..]));
+    let ws = prepared
+        .model
+        .worksheets
+        .iter_mut()
+        .find(|ws| ws.name == "Segment Summary")
+        .unwrap();
+    ws.grand_totals.rows = total;
+    let data = data(&prepared);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let sheet = input
+        .sheets
+        .into_iter()
+        .find(|s| s.name == "Segment Summary")
+        .unwrap();
+    assert!(sheet.blockers.is_empty(), "{:?}", sheet.blockers);
+    sheet
+}
+
+const SHARED_VALUE_FORMAT: &str =
+    "<format attr='text-format' field='[federated.golden].[Multiple Values]' value='n0.00'/>";
+
+const SHARED_AUTOMATIC_FORMAT: &str =
+    "<format attr='text-format' field='[federated.golden].[Multiple Values]' value='N'/>";
+
+fn measure_value_formats(sheet: &rfm_ir::app::SheetModule) -> Vec<Option<&str>> {
+    sheet
+        .chart
+        .as_ref()
+        .unwrap()
+        .measure_values
+        .as_ref()
+        .unwrap()
+        .members
+        .iter()
+        .map(|m| m.tableau_format.as_deref())
+        .collect()
+}
+
+#[test]
+fn measure_values_detail_inherits_the_saved_cell_format() {
+    let sheet = measure_values_sheet(
+        SHARED_VALUE_FORMAT,
+        "Automatic",
+        "Sum",
+        "real",
+        false,
+        false,
+    );
+    assert_eq!(measure_value_formats(&sheet), [Some("n0.00"); 2]);
+}
+
+#[test]
+fn measure_values_detail_keeps_a_members_authored_override() {
+    let cell = format!(
+        "{SHARED_VALUE_FORMAT}<format attr='text-format' field='[federated.golden].[sum:Profit:qk]' value='n0.000'/>"
+    );
+    let sheet = measure_values_sheet(&cell, "Automatic", "Sum", "real", false, false);
+    assert_eq!(
+        measure_value_formats(&sheet),
+        [Some("n0.00"), Some("n0.000")]
+    );
+}
+
+#[test]
+fn measure_values_detail_uses_grouped_integers_for_an_all_whole_fold() {
+    for formats in ["", SHARED_AUTOMATIC_FORMAT] {
+        let sheet = measure_values_sheet(formats, "Automatic", "Sum", "integer", false, false);
+        assert_eq!(measure_value_formats(&sheet), [Some("n#,##0;-#,##0"); 2]);
+    }
+}
+
+#[test]
+fn measure_values_detail_leaves_unlabelled_whole_folds_automatic() {
+    let sheet = measure_values_sheet("", "Square", "Sum", "integer", false, false);
+    let chart = sheet.chart.as_ref().unwrap();
+    assert!(chart.layers.iter().all(|layer| layer.labels_hidden));
+    assert_eq!(measure_value_formats(&sheet), [None; 2]);
+}
+
+#[test]
+fn measure_values_detail_keeps_mixed_or_average_folds_automatic() {
+    for (agg, ty, formats) in [
+        ("Sum", "real", ""),
+        ("Avg", "integer", ""),
+        ("Sum", "real", SHARED_AUTOMATIC_FORMAT),
+    ] {
+        let sheet = measure_values_sheet(formats, "Automatic", agg, ty, false, false);
+        assert_eq!(
+            measure_value_formats(&sheet),
+            [None; 2],
+            "{agg}/{ty}/{formats}"
+        );
+    }
+}
+
+#[test]
+fn measure_values_detail_leaves_sheets_that_draw_totals_alone() {
+    for formats in [SHARED_VALUE_FORMAT, ""] {
+        let sheet = measure_values_sheet(formats, "Automatic", "Sum", "integer", false, true);
+        assert_eq!(sheet.totals.len(), 1);
+        assert_eq!(measure_value_formats(&sheet), [None; 2]);
+    }
+}
+
+#[test]
+fn measure_values_detail_with_outer_row_names_preserves_the_automatic_fallback() {
+    let fixed = measure_values_sheet(SHARED_VALUE_FORMAT, "Automatic", "Sum", "real", true, false);
+    let automatic = measure_values_sheet("", "Automatic", "Sum", "real", true, false);
+    for sheet in [&fixed, &automatic] {
+        let chart = sheet.chart.as_ref().unwrap();
+        let mv = chart.measure_values.as_ref().unwrap();
+        assert!(sheet.scrolls_rows);
+        assert!(matches!(
+            &chart.rows[0],
+            rfm_ir::app::ShelfItem::Discrete { field, .. } if field == &mv.names
+        ));
+    }
+    assert_eq!(measure_value_formats(&fixed), [Some("n0.00"); 2]);
+    assert_eq!(measure_value_formats(&automatic), [None; 2]);
+}
+
 #[test]
 fn golden_input_is_current() {
     let json = assemble();

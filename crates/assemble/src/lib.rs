@@ -882,6 +882,13 @@ impl<'a> Builder<'a> {
             }
             _ => Vec::new(),
         };
+        // The library applies a member's format to its total cells as well as detail marks.
+        if drawn
+            && totals.is_empty()
+            && let Some(chart) = &mut chart
+        {
+            chart::fill_measure_value_formats(self.inputs.workbook, model, plan, &fields, chart);
+        }
         self.queries.push(QueryModule {
             name: query.clone(),
             export,

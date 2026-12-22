@@ -25,7 +25,7 @@ use rfm_ir::visual::{
     TemplatePart, ValueFormat, WorksheetPlan,
 };
 use rfm_ir::workbook::style::ColorPalette;
-use rfm_ir::workbook::{ConnectionClass, FieldRef, Workbook};
+use rfm_ir::workbook::{ConnectionClass, DataType, FieldRef, Workbook};
 use rfm_ir::{Diagnostic, NodeId, SupportLevel};
 
 use crate::codes;
@@ -42,6 +42,84 @@ const DEFAULT_MARK_COLOR: &str = "#4e79a7";
 /// The color of the field labels in Tableau's default tooltip (its rendered views: `#757575` on
 /// most, `#787878` on some, within the gates' color tolerance of each other).
 const DEFAULT_TOOLTIP_LABEL_COLOR: &str = "#757575";
+
+/// Fills existing format slots for saved Measure Values members on a sheet with no drawn totals.
+pub(super) fn fill_measure_value_formats(
+    workbook: &Workbook,
+    model: &SemanticModel,
+    plan: &WorksheetPlan,
+    fields: &QueryFields,
+    chart: &mut ChartSpec,
+) {
+    let Some(fold) = &plan.table.measure_fold else {
+        return;
+    };
+    let (Some(value), Some(spec)) = (&fold.values, &mut chart.measure_values) else {
+        return;
+    };
+    let shared = workbook
+        .worksheets
+        .iter()
+        .find(|ws| ws.id == plan.id)
+        .and_then(|ws| rfm_visual::measure_values_cell_format(ws, &tableau_id(model, value)));
+    let all_whole =
+        shared.is_none() && fold.measures.iter().all(|m| whole_measure_result(model, m));
+    if shared.is_none() && !all_whole {
+        return;
+    }
+
+    // The automatic rule is only established where the value also labels a mark.
+    let layers = &chart.layers;
+    let labelled = |key: &str| {
+        layers.iter().any(|layer| {
+            !layer.labels_hidden
+                && layer.label_text.as_ref().map_or_else(
+                    || layer.label.iter().any(|field| field.field == key),
+                    |parts| {
+                        parts.iter().any(|part| {
+                            matches!(part, MarkTextPart::Field { field, .. } if field.field == key)
+                        })
+                    },
+                )
+        })
+    };
+    let shared_labelled = spec.values.as_deref().is_some_and(labelled);
+    for measure in &fold.measures {
+        let Some(member) = spec
+            .members
+            .iter_mut()
+            .find(|m| m.instance == measure.instance && m.tableau_format.is_none())
+        else {
+            continue;
+        };
+        if let Some(format) = &shared {
+            member.tableau_format = Some(format.clone());
+        } else if shared_labelled || fields.key(&measure.instance).is_some_and(labelled) {
+            member.tableau_format = Some("n#,##0;-#,##0".to_owned());
+        }
+    }
+}
+
+fn whole_measure_result(model: &SemanticModel, measure: &FieldUse) -> bool {
+    model
+        .field(&measure.field)
+        .is_some_and(|field| field.datatype == Some(DataType::Integer))
+        && model.instance(&measure.instance).is_some_and(|instance| {
+            !instance.has_quick_table_calc()
+                && matches!(
+                    instance.derivation,
+                    InstanceDerivation::None
+                        | InstanceDerivation::UserAggregate
+                        | InstanceDerivation::Aggregate {
+                            function: AggregateFunction::Sum
+                                | AggregateFunction::Min
+                                | AggregateFunction::Max
+                                | AggregateFunction::Count
+                                | AggregateFunction::CountD,
+                        }
+                )
+        })
+}
 
 /// What lowering needs about one sheet.
 pub struct Sheet<'a> {

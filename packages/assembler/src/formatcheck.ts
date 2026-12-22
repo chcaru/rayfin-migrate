@@ -22,8 +22,8 @@
 //
 // A value of Measure Values is checked by its member of Measure Names, which the hovered mark holds
 // beside it (one entry of the report per member): in the format the sheet's tooltip or label gives
-// Measure Values, else the member's own (the worksheet's cell format of the measure, else its
-// column's), else the number default, as the app's chart writes it.
+// Measure Values, else the assembled member's format (authored, inherited from the saved Measure
+// Values cell format, or grouped integer), else the query module's format or the automatic format.
 //
 // A known false difference: a value hovered on a field that neither Tableau nor the app writes
 // anywhere (a measure on a hidden axis, say, with no label and no tooltip line) is compared in the
@@ -369,8 +369,8 @@ function markFormatterOf(
 
 /**
  * Checks the hovered values of Measure Values, one entry per member of Measure Names: each value
- * with the format the sheet's tooltip or label gives Measure Values, else its member's (the
- * worksheet's cell format of the measure, else its column's), else the query module's format of
+ * with the format the sheet's tooltip or label gives Measure Values, else the assembled member's
+ * format (its own, the saved shared cell format, or grouped integer), else the query module's format of
  * Measure Values (the worksheet's format set on Measure Values itself), else the automatic format of
  * all the values of Measure Values in the summary data as real numbers, as the app's chart writes it.
  */

@@ -1125,6 +1125,8 @@ pub struct MeasureMemberSpec {
     pub instance: NodeId,
     /// The name Tableau shows for the member.
     pub title: String,
+    // Assembly also uses this slot for the saved Measure Values cell format or the grouped integer
+    // format for a labelled, all-whole fold.
     /// Tableau's number format for the member's values, when the worksheet sets one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tableau_format: Option<String>,
