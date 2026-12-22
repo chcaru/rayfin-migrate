@@ -55,6 +55,18 @@ Two kinds of change show more:
    hold the worksheet, apart from the workbook's other captures (a capture belongs to the
    workbook whose census entry has the `repo` its view URL names, whatever its file is called).
    Each such worksheet is judged against a capture before the change lands, or the change waits.
+   A worksheet that the build with the change cannot judge is listed as not judged, with the
+   reason and both builds' results, and does not make the change wait, in four cases only, in
+   runs of both builds on Fabric made the same way. Both builds refuse to plan it, with the
+   same blocker and the same message. Or both refuse it with different blockers or messages:
+   each build's refusal is stated. Or both plan it, and every check that compares the rows its
+   queries return, or what the app draws from them, with the capture is not evaluable or gives
+   it no verdict, on both builds, for the same reasons. Or the build without the change refuses
+   it and the build with the change plans it with every such check not evaluable or giving no
+   verdict: it is not counted under `Frees:`. In all four its changed text is unproven, and the
+   description says so. Any other worksheet that the build with the change cannot judge makes
+   the change wait. In particular, one that the build without the change planned and judged
+   right, and that the build with the change refuses, is a loss that item 2 does not allow.
    Attach the table to the pull request as a comment, with each workbook and worksheet numbered
    rather than named wherever the table names them, the two capture columns left out (their
    paths can name a workbook and show your machine), and each worksheet's judgement beside it;

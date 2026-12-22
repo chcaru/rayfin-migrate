@@ -26,7 +26,7 @@ has it: give the command, the counts and the engine's version. -->
 - [ ] The checks pass locally (CONTRIBUTING.md, "Run the checks locally").
 - [ ] `CHANGELOG.md` has an entry if a result can change for someone who reruns a workbook or another source's file.
 - [ ] `fingerprint::VOCABULARY` and the kit's surface are updated if this changes them (AGENTS.md, section 2).
-- [ ] For a change that alters the query text of any worksheet, the numbered table of CONTRIBUTING.md item 5 is attached as a comment with every worksheet judged (or a count of zero if empty); for a change to how marks are drawn, the summary line of item 6's fixture comparison is quoted in Evidence.
+- [ ] For a change that alters the query text of any worksheet, the numbered table of CONTRIBUTING.md item 5 is attached as a comment (with a count of zero if empty), with every worksheet judged or, where item 5 allows it, listed as not judged; for a change to how marks are drawn, the summary line of item 6's fixture comparison is quoted in Evidence.
 - [ ] Nothing from a file of a source that is not mine to publish: no data, names, formulas, query or code text, or screenshots.
 
 ## Authorship
