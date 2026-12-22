@@ -952,6 +952,41 @@ describe('rendered-view evidence', () => {
     expect(labels.every((t) => t.matches(GUIDE_TEXT))).toBe(true);
   });
 
+  it.each(['titled', 'untitled', 'hidden'])('aligns nested row labels with their values under a %s column heading', async (heading) => {
+    const group = field('group', 'string');
+    const item = field('item', 'string');
+    const column = field('column', 'string');
+    const amount = field('amount', 'number');
+    const data = [['A', 'Pear'], ['A', 'Plum'], ['B', 'Pear'], ['B', 'Lime']].flatMap(([group, item], i) =>
+      ['Count', 'Weight'].map((column, j) => ({ group, item, column, amount: 10 * i + j })),
+    );
+    const chart = await renderChart(
+      <Chart id="row-label-alignment" data={data} width={480} height={200} rows={[group.discrete, item.discrete]} columns={[column.discrete]}>
+        <Header field={column} title={heading === 'titled' ? 'Measures' : null} visible={heading !== 'hidden'} />
+        <Layer mark="text" label={amount.continuous} />
+      </Chart>,
+    );
+    expect(chart.status).toBe('rendered');
+    const outer = chart.layers.find((l) => l.name === 'rfm_header_rows_group_marks')?.items ?? [];
+    const inner = chart.layers.find((l) => l.name === 'rfm_header_rows_item_marks')?.items ?? [];
+    expect(inner).toHaveLength(4);
+    const centre = (p: ProbeItem): number => p.bounds.y + p.bounds.height / 2;
+    const labels = new Map(inner.map((p) => {
+      const cell = Number(datumOf(p, 'start'));
+      const parent = outer.find((g) => Number(datumOf(g, 'start')) <= cell && cell <= Number(datumOf(g, 'end')));
+      if (!parent) throw new Error('row label has no outer header');
+      return [JSON.stringify([datumOf(parent, 'label'), datumOf(p, 'label')]), centre(p)];
+    }));
+    const marks = chart.layers.filter((l) => l.markType === 'text' && l.name?.startsWith('rfm_layer_0_')).flatMap((l) => l.items);
+    expect(marks).toHaveLength(data.length);
+    for (const mark of marks) {
+      const tuple = JSON.stringify([datumOf(mark, 'group'), datumOf(mark, 'item')]);
+      const label = labels.get(tuple);
+      if (label === undefined) throw new Error(`no row label for ${tuple}`);
+      expect(Math.abs(centre(mark) - label), tuple).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('draws a pane\'s reference line under nested headers as pieces end to end, one per cell, at the pane\'s value', async () => {
     const group = field('group', 'string');
     const item = field('item', 'string');

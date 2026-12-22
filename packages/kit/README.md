@@ -132,8 +132,9 @@ A `Chart` whose rows scroll as Tableau scrolls a sheet sized standard or to its 
 props, plus `rowHeight` (default `DEFAULT_ROW_HEIGHT`, 21 px: assumed, not measured against
 Tableau). When every row fits it renders exactly a `Chart`. Otherwise it shows the rows that fit
 the height (less the column headers, axes and title), each row header combination at the fixed
-row height, with a vertical scroll bar, and draws only the rows in view, so what it draws does not grow
-with the rows. The rows shelf must be discrete fields only (a folded Measure Names
+row height (it can be lower in the last window, down to one line of text), with a vertical scroll bar,
+and draws only the rows in view, so what it draws does not grow with the rows. The rows shelf must
+be discrete fields only (a folded Measure Names
 on rows multiplies the lines a row draws). The probe reports the rows in view as
 `window: { by: 'headers', first, shown, total }` (row header combinations, in header order), and
 the scroll position is the element marked `data-rfm-scroll`.

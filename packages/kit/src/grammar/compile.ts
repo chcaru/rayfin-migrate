@@ -161,6 +161,8 @@ export interface CompileOptions {
    * the total size; the `Chart` component measures the first render and compiles again (two-pass fit).
    */
   readonly cell?: { readonly width: number; readonly height: number } | undefined;
+  /** Downward shift of the row header bands to align with the fitted facet body. */
+  readonly rowBandAscent?: number | undefined;
   /**
    * The view is placed with Tableau's Standard fit (a worksheet's own tab, or a dashboard zone,
    * with no fit chosen). Columns that are one discrete field over continuous rows then take
@@ -1443,10 +1445,11 @@ class Compiler {
     if (rowLevels.length > 0) {
       const height = (row?.members ?? 1) * cell.height;
       const offset = bandsHeight(colLevels) + strip;
+      const ascent = this.options.rowBandAscent ?? 0;
       const labelRow = colLevels.at(-1)?.height ?? BAND_HEIGHT;
       const units = rowLevels.map((band) => {
         const { level, label } = band;
-        const unit = headerBandUnit('rows', level, rowBandWidth(band), height, cell.height, offset);
+        const unit = headerBandUnit('rows', level, rowBandWidth(band), height + ascent, cell.height, offset + ascent);
         if (label === null) return unit;
         const labelUnit = {
           name: `${HEADER_MARK}label_rows_${markSafe(level.field)}`,
@@ -2821,7 +2824,7 @@ function bandsHeight(levels: readonly GrammarHeaderLevel[]): number {
 
 function headerBandUnit(shelf: 'rows' | 'columns', level: GrammarHeaderLevel, width: number, height: number, step: number, offset: number): Json {
   const across = shelf === 'columns';
-  const length = across ? width : height - offset;
+  const length = across ? width : Math.max(1, height - offset);
   const values = level.members.map((m) => {
     const from = m.start * step;
     const to = (m.end + 1) * step;

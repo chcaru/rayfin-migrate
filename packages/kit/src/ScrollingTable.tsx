@@ -1,7 +1,7 @@
 import { useMemo, type ReactElement } from 'react';
 import { Chart, DEFAULT_CHART_SIZE, describeChartWithKeptMeasureNames, descriptionKey, type ChartProps } from './grammar/Chart.js';
 import type { ChartDescription } from './grammar/types.js';
-import { OrderRowsContext, RowWindowContext, chromeLines, rowHeaders, rowTable, type RowWindow } from './grammar/window.js';
+import { OrderRowsContext, RowWindowContext, ScrollClipContext, chromeLines, rowHeaders, rowTable, type RowWindow } from './grammar/window.js';
 import { useZoneSize } from './layout.js';
 import { ScrollFrame, useScrollWindow } from './scrollWindow.js';
 
@@ -18,8 +18,9 @@ export interface ScrollingTableProps extends ChartProps {
 
 /**
  * A table whose rows scroll, as Tableau draws a sheet with a discrete rows shelf at its standard
- * size or fitted to width: the rows keep their height, the zone shows as many as fit, and a scroll
- * bar reaches the rest. A composite of the chart grammar: it takes a `Chart`'s props and children,
+ * size or fitted to width: rows normally keep their height, but the last window can fit text rows
+ * more closely. The zone shows as many as fit and a scroll bar reaches the rest. A composite of
+ * the chart grammar: it takes a `Chart`'s props and children,
  * and draws a `Chart` of only the rows in view, so it renders, reports to the probe (with its
  * window: which rows of how many) and is checked like any chart. When every row fits it is exactly
  * that `Chart`.
@@ -52,6 +53,7 @@ export function ScrollingTable(props: ScrollingTableProps): ReactElement {
   const { first: start, scrolls, gutter } = window;
   const shown = Math.max(1, Math.ceil((height - chromeHeight) / lineHeight));
   const drawn = Math.min(shown, total - start);
+  const tailClip = start > 0 && start + drawn === total && drawn <= window.shown ? height : null;
   const inView = useMemo<RowWindow>(() => ({ by: 'headers', first: start, shown: drawn, total }), [start, drawn, total]);
   const rows = useMemo(() => {
     if (!table || !scrolls) return chart.data;
@@ -64,7 +66,9 @@ export function ScrollingTable(props: ScrollingTableProps): ReactElement {
     <ScrollFrame id={chart.id} width={width} height={height} window={window} clip>
       <RowWindowContext.Provider value={inView}>
         <OrderRowsContext.Provider value={chart.data}>
-          <Chart {...chart} data={rows} width={width - gutter} height={chromeHeight + drawn * lineHeight} />
+          <ScrollClipContext.Provider value={tailClip}>
+            <Chart {...chart} data={rows} width={width - gutter} height={chromeHeight + drawn * lineHeight} />
+          </ScrollClipContext.Provider>
         </OrderRowsContext.Provider>
       </RowWindowContext.Provider>
     </ScrollFrame>

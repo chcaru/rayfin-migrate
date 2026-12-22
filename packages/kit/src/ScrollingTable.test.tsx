@@ -2,7 +2,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dualAxis, field, unpivotedMeasures, type Field } from './fields.js';
-import { Chart, Layer, describeChart, type ChartProps } from './grammar/Chart.js';
+import { Chart, Header, Layer, describeChart, type ChartProps } from './grammar/Chart.js';
 import { colorScale } from './grammar/scales.js';
 import type { ChartDescription } from './grammar/types.js';
 import { MARK_BUDGET, chromeLines, withinBudget } from './grammar/window.js';
@@ -56,7 +56,162 @@ const tableRows = (n: number): Row[] =>
   Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, ...Object.fromEntries(zeros.map((z) => [z.name, 0])) }));
 const layers = zeros.map((z) => <Layer key={z.name} mark="shape" measure={z} label={name.discrete} />);
 
+function nestedRows(twoColumns = false, fixedShape = false): ChartProps {
+  const region = field('region', 'string');
+  const group = field('group', 'string');
+  const section = field('section', 'string');
+  const metric = field('metric', 'string');
+  const amount = field('amount', 'number');
+  const columns = twoColumns ? [['A', 'Count'], ['A', 'Weight'], ['B', 'Count']] : [['A', 'Count'], ['A', 'Weight']];
+  return {
+    id: 'nested-rows', width: 480,
+    data: tableRows(12).flatMap((row, i) => columns.map(([section, metric]) => ({
+      ...row, region: `r${Math.floor(i / 4)}`, group: `g${Math.floor(i / 2)}`, section, metric, amount: i,
+    }))),
+    rows: [region.discrete, group.discrete, name.discrete],
+    columns: twoColumns ? [section.discrete, metric.discrete] : [metric.discrete],
+    children: <>{fixedShape && <Layer mark="shape" size={324} />}<Layer mark="text" label={amount.continuous} /></>,
+  };
+}
+
+type TestMark = ProbeChart['layers'][number]['items'][number];
+const datum = (p: TestMark, k: string) => p.datum !== null && typeof p.datum === 'object' && !Array.isArray(p.datum)
+  ? p.datum[k] : undefined;
+const centre = (p: TestMark) => p.bounds.y + p.bounds.height / 2;
+const textValues = (chart: ProbeChart) => chart.layers.filter((l) => l.markType === 'text' && l.name?.startsWith('rfm_layer_'))
+  .flatMap((l) => l.items);
+const rowCentre = (chart: ProbeChart, row: string) => {
+  const value = textValues(chart).find((p) => datum(p, 'name') === row);
+  if (!value) throw new Error(`no value for ${row}`);
+  return centre(value);
+};
+
+async function scrollNestedTo(first: number): Promise<ProbeChart> {
+  const scroller = host.querySelector<HTMLDivElement>('[data-rfm-scroll="nested-rows"]');
+  if (!scroller) throw new Error('test data did not scroll');
+  scroller.scrollTop = first * DEFAULT_ROW_HEIGHT;
+  act(() => {
+    scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+  });
+  return vi.waitFor(() => {
+    const chart = snap().charts[0];
+    if (chart?.status !== 'rendered' || chart.window?.first !== first) throw new Error('window not drawn');
+    rowCentre(chart, `n${first + 1}`);
+    return chart;
+  });
+}
+
 describe('ScrollingTable', () => {
+  it('keeps distinct row labels level enough at a 124 px two-column scroll limit', async () => {
+    await render(<ScrollingTable {...nestedRows(true)} height={124} />);
+    const chart = await scrollNestedTo(8);
+    const labels = new Map((chart.layers.find((l) => l.name === 'rfm_header_rows_name_marks')?.items ?? [])
+      .map((p) => [datum(p, 'label'), centre(p)]));
+    const values = textValues(chart);
+    expect(labels.size).toBe(4);
+    expect(values).toHaveLength(12);
+    for (const value of values) {
+      const row = datum(value, 'name');
+      if (typeof row !== 'string') throw new Error('value has no string row name');
+      const label = labels.get(row);
+      if (label === undefined) throw new Error(`no row label for ${row}`);
+      expect(Math.abs(label - centre(value)), row).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('does not tighten a terminal window containing fixed-size shapes', async () => {
+    await render(<ScrollingTable {...nestedRows(false, true)} height={184} />);
+    const chart = await scrollNestedTo(4);
+    expect(chart.layers.some((l) => l.markType === 'symbol' && l.items.length > 0)).toBe(true);
+    expect(rowCentre(chart, 'n12') - rowCentre(chart, 'n11')).toBeCloseTo(20);
+  });
+
+  it('keeps normal row spacing in an earlier scrolling window', async () => {
+    await render(<ScrollingTable {...nestedRows()} height={184} />);
+    const chart = await scrollNestedTo(3);
+    expect(rowCentre(chart, 'n5') - rowCentre(chart, 'n4')).toBeCloseTo(20);
+  });
+
+  it('uses the ordinary layout when the terminal window cannot be tightened', async () => {
+    const props = nestedRows();
+    await render(<ScrollingTable {...props} height={64} />);
+    const tail = await scrollNestedTo(10);
+    const ordinary = await render(<Chart {...props} data={props.data.slice(-4)} height={60} />);
+    expect(['n11', 'n12'].map((row) => rowCentre(tail, row)))
+      .toEqual(['n11', 'n12'].map((row) => rowCentre(ordinary, row)));
+  });
+
+  it.each([false, true])('keeps the last nested row in the clip (two column levels: %s)', async (twoColumns) => {
+    const region = field('region', 'string');
+    const group = field('group', 'string');
+    const section = field('section', 'string');
+    const metric = field('metric', 'string');
+    const amount = field('amount', 'number');
+    const columns = twoColumns ? [['A', 'Count'], ['A', 'Weight'], ['B', 'Count']] : [['A', 'Count'], ['A', 'Weight']];
+    const data = tableRows(12).flatMap((row, i) => columns.map(([section, metric]) => ({
+      ...row, region: `r${Math.floor(i / 4)}`, group: `g${Math.floor(i / 2)}`, section, metric, amount: i,
+    })));
+    const clip = 184;
+    await render(
+      <ScrollingTable id="clipped-tail" data={data} width={480} height={clip} rows={[region.discrete, group.discrete, name.discrete]}
+        columns={twoColumns ? [section.discrete, metric.discrete] : [metric.discrete]}>
+        <Header field={metric} visible={twoColumns} />
+        <Layer mark="text" label={amount.continuous} />
+      </ScrollingTable>,
+    );
+    const scroller = host.querySelector<HTMLDivElement>('[data-rfm-scroll="clipped-tail"]');
+    if (!scroller) throw new Error('test data did not scroll');
+    scroller.scrollTop = (twoColumns ? 5 : 3) * DEFAULT_ROW_HEIGHT;
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+    await vi.waitFor(() => {
+      const chart = snap().charts[0];
+      expect(chart?.status).toBe('rendered');
+      expect(chart?.window?.first).toBe(twoColumns ? 5 : 3);
+      const text = chart?.layers.filter((l) => l.markType === 'text').flatMap((l) => l.items) ?? [];
+      const last = text.filter(({ datum }) => datum !== null && typeof datum === 'object' && !Array.isArray(datum) &&
+        (datum['label'] === 'n12' || datum['name'] === 'n12'));
+      expect(last).toHaveLength(1 + columns.length);
+      expect(Math.max(...last.map(({ bounds }) => bounds.y + bounds.height))).toBeLessThanOrEqual(clip);
+    }, { timeout: 1000 });
+  });
+
+  it('keeps the last nested label and its values whole and level at the scroll limit', async () => {
+    const region = field('region', 'string');
+    const group = field('group', 'string');
+    const metric = field('metric', 'string');
+    const amount = field('amount', 'number');
+    const data = tableRows(12).flatMap((row, i) => ['Count', 'Weight'].map((m) => ({
+      ...row, region: `r${Math.floor(i / 4)}`, group: `g${Math.floor(i / 2)}`, metric: m, amount: i,
+    })));
+    const clip = 184;
+    await render(
+      <ScrollingTable id="aligned-tail" data={data} width={480} height={clip}
+        rows={[region.discrete, group.discrete, name.discrete]} columns={[metric.discrete]}>
+        <Layer mark="text" label={amount.continuous} />
+      </ScrollingTable>,
+    );
+    const scroller = host.querySelector<HTMLDivElement>('[data-rfm-scroll="aligned-tail"]');
+    if (!scroller) throw new Error('test data did not scroll');
+    scroller.scrollTop = 4 * DEFAULT_ROW_HEIGHT;
+    act(() => {
+      scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+    await vi.waitFor(() => {
+      const chart = snap().charts[0];
+      expect(chart?.status).toBe('rendered');
+      expect(chart?.window?.first).toBe(4);
+      const text = chart?.layers.filter((l) => l.markType === 'text').flatMap((l) => l.items) ?? [];
+      const last = text.filter(({ datum }) => datum !== null && typeof datum === 'object' && !Array.isArray(datum) &&
+        (datum['label'] === 'n12' || datum['name'] === 'n12'));
+      expect(last).toHaveLength(3);
+      expect(last.every(({ bounds }) => bounds.y >= 0 && bounds.y + bounds.height <= clip)).toBe(true);
+      const centres = last.map(({ bounds }) => bounds.y + bounds.height / 2);
+      expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(2);
+    }, { timeout: 1000 });
+  });
+
   it('reports only kept Measure Names members, including one outside the scrolling window', async () => {
     const mv = unpivotedMeasures(field('measureNames', 'string'), field('measureValues', 'number'), [
       { key: 'z', title: 'Zulu' },

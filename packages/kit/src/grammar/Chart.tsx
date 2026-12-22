@@ -19,7 +19,7 @@ import { TABLE_FILL } from '../evidence.js';
 import { isFieldUse, type Field, type ShelfItem } from '../fields.js';
 import { drawWithFonts, fontWarning } from '../fonts.js';
 import { useZoneId, useZoneSize } from '../layout.js';
-import { errorMessage, LAYER_MARK, registerChart, type ChartRegistration } from '../probe.js';
+import { errorMessage, HEADER_MARK, LAYER_MARK, registerChart, type ChartRegistration } from '../probe.js';
 import { CollectingLogger, createChartView, type Row } from '../render.js';
 import { dropHighlight, noteHighlight } from '../state/probe.js';
 import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph } from '../text.js';
@@ -37,7 +37,7 @@ import type {
   ReferenceBandDescription,
   ReferenceLineDescription,
 } from './types.js';
-import { OrderRowsContext, RowWindowContext, withinBudget, type RowWindow } from './window.js';
+import { OrderRowsContext, RowWindowContext, ScrollClipContext, rowHeaders, rowTable, withinBudget, type RowWindow } from './window.js';
 
 /** The field values of one selected mark (or legend entry), by field name. */
 export type SelectionTuple = Readonly<Record<string, Member>>;
@@ -274,10 +274,76 @@ function measure(view: View): { width: number; height: number } {
 
 const FIT_PASSES = 3;
 
+interface FitSceneMark {
+  readonly name?: string;
+  readonly role?: string;
+  readonly marktype?: string;
+  readonly bounds: { readonly y1: number };
+  readonly items?: readonly {
+    readonly y?: number;
+    readonly y2?: number;
+    readonly orient?: string;
+    readonly text?: unknown;
+    readonly fontSize?: number;
+    readonly bounds: { readonly y1: number; readonly y2: number };
+    readonly datum?: { readonly start?: number };
+    readonly items?: readonly FitSceneMark[];
+  }[];
+}
+
+function unfittedRows(view: View, clipHeight: number, pitch = Infinity): number | undefined {
+  const { root } = view.scenegraph() as unknown as { root: FitSceneMark };
+  let minimum = 0;
+  let belowClip = false;
+  const visit = (mark: FitSceneMark, y: number, orient?: string): void => {
+    for (const item of mark.items ?? []) {
+      if (mark.marktype === 'group') {
+        for (const child of item.items ?? []) visit(child, y + (item.y ?? 0), item.orient ?? orient);
+      } else if (mark.marktype === 'text' && item.text && item.fontSize &&
+        (mark.name?.startsWith(LAYER_MARK) || mark.name?.startsWith(`${HEADER_MARK}rows_`) ||
+          (mark.role === 'axis-label' && (orient === 'left' || orient === 'right')))) {
+        minimum = Math.max(minimum, item.fontSize, item.bounds.y2 - item.bounds.y1);
+        belowClip ||= y + item.bounds.y2 > clipHeight;
+      } else if (mark.marktype !== 'text' && mark.name?.startsWith(LAYER_MARK)) {
+        const height = item.bounds.y2 - item.bounds.y1;
+        if (height > pitch) {
+          minimum = Math.max(minimum, height);
+          belowClip = true;
+        }
+      }
+    }
+  };
+  const padding = view.padding();
+  visit(root, (typeof padding === 'number' ? padding : padding.top ?? 0) - Math.floor(Math.min(0, root.bounds.y1)));
+  return belowClip && minimum > 0 ? Math.ceil(minimum) : undefined;
+}
+
+/** Unshared ascent, measured from facet and band origins rather than estimating axis text geometry. */
+function rowBandAscent(view: View): number {
+  let band = Infinity;
+  let body = Infinity;
+  let topAxis = false;
+  const visit = (mark: FitSceneMark, y: number): void => {
+    for (const item of mark.items ?? []) {
+      const iy = y + (item.y ?? 0);
+      if (mark.marktype === 'group') {
+        if (mark.role === 'scope' && /(?:^|_)cell$/.test(mark.name ?? '')) body = Math.min(body, iy);
+        if (mark.role === 'axis' && item.orient === 'top' &&
+            item.items?.some((part) => (part.role === 'axis-label' || part.role === 'axis-title') && part.items?.length)) topAxis = true;
+        for (const child of item.items ?? []) visit(child, iy);
+      } else if (mark.marktype === 'rect' && /^rfm_header_rows_.*_box_marks$/.test(mark.name ?? '') && item.datum?.start === 0) {
+        band = Math.min(band, iy, y + (item.y2 ?? item.y ?? 0));
+      }
+    }
+  };
+  visit((view.scenegraph() as unknown as { root: FitSceneMark }).root, 0);
+  return topAxis && Number.isFinite(body) && Number.isFinite(band) ? Math.max(0, body - band) : 0;
+}
+
 /**
  * Compiles, then for composite layouts (facets, several panes) renders headless, measures, and
- * compiles again with the pane cells resized so the whole fills the target size, up to three times
- * until it fits. Deterministic: the same inputs give the same passes and the same spec.
+ * compiles again with resized pane cells until it fits or reaches the resize limit. The final
+ * measurement can also align the row header bands. Deterministic for the same inputs.
  */
 export async function compileToFit(
   desc: ChartDescription,
@@ -288,25 +354,67 @@ export async function compileToFit(
   orderRows: readonly Row[] = rows,
   totals: readonly Row[] = [],
 ): Promise<CompiledGrammar> {
-  let compiled = compileGrammar(desc, rows, { width, height, standard, orderRows, totals });
-  for (let pass = 0; pass < FIT_PASSES; pass++) {
+  const options = { width, height, standard, orderRows, totals };
+  let compiled = compileGrammar(desc, rows, options);
+  for (let pass = 0; ; pass++) {
     const cell = compiled.layout.cell;
     if (!compiled.layout.composite || !cell) return compiled;
+    const mayHaveRowBands = 'hconcat' in compiled.spec;
+    if (pass === FIT_PASSES && !mayHaveRowBands) return compiled;
     const probe = await createChartView({ spec: compiled.spec, data: compiled.data });
     const size = measure(probe.view);
-    probe.view.finalize();
     const dw = width - size.width;
     const dh = height - size.height;
-    // Fits, and within one pixel per cell of filling the target: done.
-    if (dw >= 0 && dh >= 0 && dw < compiled.layout.columns && dh < compiled.layout.rows) return compiled;
     const next = {
       width: Math.max(20, Math.floor(cell.width + dw / compiled.layout.columns)),
       height: Math.max(20, Math.floor(cell.height + dh / compiled.layout.rows)),
     };
-    if (next.width === cell.width && next.height === cell.height) return compiled;
-    compiled = compileGrammar(desc, rows, { width, height, cell: next, standard, orderRows, totals });
+    const fits = dw >= 0 && dh >= 0 && dw < compiled.layout.columns && dh < compiled.layout.rows;
+    const done = pass === FIT_PASSES || fits || (next.width === cell.width && next.height === cell.height);
+    const ascent = done && mayHaveRowBands ? rowBandAscent(probe.view) : 0;
+    probe.view.finalize();
+    if (done) return ascent > 0 ? compileGrammar(desc, rows, { ...options, cell, rowBandAscent: ascent }) : compiled;
+    compiled = compileGrammar(desc, rows, { ...options, cell: next });
   }
-  return compiled;
+}
+
+/** Refit only a clipped terminal window whose facet cells each hold at most one logical row. */
+export async function compileScrollTail(
+  desc: ChartDescription,
+  rows: readonly Row[],
+  width: number,
+  height: number,
+  standard: boolean,
+  orderRows: readonly Row[],
+  totals: readonly Row[],
+  clip: number,
+): Promise<CompiledGrammar> {
+  const compiled = await compileToFit(desc, rows, width, height, standard, orderRows, totals);
+  const cell = compiled.layout.cell;
+  const table = rowTable(desc.rows);
+  if (!table || table.fields.length < 2 || cell?.height !== 20) return compiled;
+  const lines = rowHeaders(rows, table.fields, desc).total * table.lines;
+  // When the innermost shelf stays a band, several logical rows share one facet cell.
+  if (compiled.layout.rows !== lines) return compiled;
+  const probe = await createChartView({ spec: compiled.spec, data: compiled.data });
+  const minimum = unfittedRows(probe.view, clip);
+  const size = measure(probe.view);
+  probe.view.finalize();
+  if (minimum === undefined) return compiled;
+  const pitch = Math.floor(cell.height + (clip - size.height) / compiled.layout.rows);
+  if (pitch < minimum || pitch >= cell.height) return compiled;
+  const resized = { width, height, standard, orderRows, totals, cell: { ...cell, height: pitch } };
+  let fitted = compileGrammar(desc, rows, resized);
+  let next = await createChartView({ spec: fitted.spec, data: fitted.data });
+  const ascent = 'hconcat' in fitted.spec ? rowBandAscent(next.view) : 0;
+  if (ascent > 0) {
+    next.view.finalize();
+    fitted = compileGrammar(desc, rows, { ...resized, rowBandAscent: ascent });
+    next = await createChartView({ spec: fitted.spec, data: fitted.data });
+  }
+  const stillClipped = unfittedRows(next.view, clip, pitch);
+  next.view.finalize();
+  return stillClipped === undefined ? fitted : compiled;
 }
 
 /**
@@ -365,6 +473,7 @@ export function Chart(props: ChartProps): ReactElement {
 
   // A scrolling table passes only the rows in view; any other chart draws what the mark budget allows.
   const scrolling = useContext(RowWindowContext);
+  const scrollClip = useContext(ScrollClipContext);
   const bounded = useMemo(
     () => (scrolling || !description ? { rows: data, window: scrolling } : withinBudget(data, description)),
     // descKey stands for the description, as in the render effect below.
@@ -440,7 +549,9 @@ export function Chart(props: ChartProps): ReactElement {
     }
     const draw = async (missingFonts: readonly string[]): Promise<void> => {
       if (missingFonts.length > 0) log.warnings.push(fontWarning(missingFonts));
-      const c = await compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals);
+      const c = await (scrollClip === null
+        ? compileToFit(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals)
+        : compileScrollTail(desc, bounded.rows, width, plotHeight, standard, orderRows, drawnTotals, Math.max(0, scrollClip - (titleHeight ?? 0))));
       latest = c;
       log.warnings.push(...c.warnings);
       if (disposed) return;
@@ -489,7 +600,7 @@ export function Chart(props: ChartProps): ReactElement {
       el.replaceChildren();
     };
     // descKey stands for the description (compared by content, not identity); describeError derives from it.
-  }, [id, zone, descKey, bounded, drawnTotals, orderRows, width, plotHeight, standard]);
+  }, [id, zone, descKey, bounded, drawnTotals, orderRows, width, plotHeight, standard, scrollClip, titleHeight]);
 
   const onMarkClick = (event: ScenegraphEvent, item: unknown): void => {
     const c = compiledRef.current;

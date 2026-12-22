@@ -167,6 +167,10 @@
     },
     {
       "bump": "minor",
+      "what": "CompileOptions.rowBandAscent: added"
+    },
+    {
+      "bump": "minor",
       "what": "CompileOptions.standard: added"
     },
     {

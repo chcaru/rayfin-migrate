@@ -8,6 +8,16 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: nested row labels, and the end of a table's scroll
+
+With nested row headers under a visible column axis, values were drawn below their row label:
+14 to 16 px on three captured public worksheets. They are now level; with two levels of column
+headings, still 4 px off in test tables.
+At the end of a scroll, where the last row was cut, rows are drawn closer, down to one line of
+their text. On made-up rows, of 371 measured tables from 300 public workbooks, 97 cut the last
+row before and 19 do now; one of those is a table of bordered marks, which is not yet drawn
+closer. Elsewhere, a label whose values are below the edge is now out of view with them.
+
 ## 2026-12-22: offline Power BI assembly input
 
 `rayfin-migrate power-bi app-input <path> --out <new-file>` writes format-16 assembly input
