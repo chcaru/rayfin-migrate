@@ -1,0 +1,825 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0008",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/colour-slicer/visual.json",
+      "pointer": "/$schema",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0008",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/colour-tiles/visual.json",
+      "pointer": "/$schema",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/colour-tiles/visual.json",
+      "pointer": "/visual/visualType",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0008",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/desk-group/visual.json",
+      "pointer": "/$schema",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0008",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/grouped-card/visual.json",
+      "pointer": "/$schema",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0008",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/jar-columns/visual.json",
+      "pointer": "/$schema",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/jar-columns/visual.json",
+      "pointer": "/inkMargin",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0002",
+      "part": "Inkdesk.Report/definition/pages/desk/visuals/later-card/visual.json",
+      "pointer": "/$schema",
+      "severity": "error"
+    }
+  ],
+  "fixture": "unpublished_revision",
+  "format": "pbi-reference-expected/4",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Inkdesk.Report",
+      "order": 0,
+      "pages": {
+        "active": "desk",
+        "explicitOrder": [
+          "desk"
+        ],
+        "landing": null,
+        "opening": "desk"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Inkdesk.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Inkdesk.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": "en-US",
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Inkdesk"
+      },
+      "defaultMode": "import",
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Inkdesk.SemanticModel",
+      "name": "Inkdesk",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "Ink Jar"
+      ],
+      "kind": "table",
+      "location": "Inkdesk.SemanticModel/definition/tables/Ink Jar.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Ink Jar",
+        "column",
+        "Drops Held"
+      ],
+      "kind": "column",
+      "location": "Inkdesk.SemanticModel/definition/tables/Ink Jar.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Ink Jar"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Ink Jar",
+        "column",
+        "Jar Colour"
+      ],
+      "kind": "column",
+      "location": "Inkdesk.SemanticModel/definition/tables/Ink Jar.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "Ink Jar"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "SUM('Ink Jar'[Drops Held])",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Ink Jar",
+        "measure",
+        "Full Jars"
+      ],
+      "kind": "modelMeasure",
+      "location": "Inkdesk.SemanticModel/definition/tables/Ink Jar.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Ink Jar"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "desk",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "desk"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Inkdesk.Report/definition/pages/desk/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [
+        "PBI0002"
+      ],
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        null
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/later-card/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "read": false,
+      "refusedBy": "PBI0002"
+    },
+    {
+      "codes": [
+        "PBI0008"
+      ],
+      "displayName": "Desk group",
+      "groupMode": "ScaleMode",
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "desk-group"
+      ],
+      "kind": "group",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/desk-group/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Ink Jar",
+              "kind": "measure",
+              "name": "Full Jars"
+            },
+            "queryRef": "full-jars"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0008"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "grouped-card"
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/grouped-card/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "desk",
+        "visual",
+        "desk-group"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0002"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Ink Jar",
+              "kind": "column",
+              "name": "Jar Colour"
+            },
+            "queryRef": "jar-colour"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0008"
+      ],
+      "content": {
+        "slicer": {
+          "mode": null,
+          "selection": {
+            "predicate": {
+              "field": {
+                "entity": "Ink Jar",
+                "kind": "column",
+                "name": "Jar Colour"
+              },
+              "kind": "in",
+              "values": [
+                {
+                  "type": "string",
+                  "value": "indigo"
+                }
+              ]
+            },
+            "refusedBy": null
+          },
+          "sync": null
+        }
+      },
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "colour-slicer"
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/colour-slicer/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0002"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "slicer"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Ink Jar",
+              "kind": "column",
+              "name": "Jar Colour"
+            },
+            "queryRef": "jar-colour"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Ink Jar",
+              "kind": "measure",
+              "name": "Full Jars"
+            },
+            "queryRef": "full-jars"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0008",
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "jar-columns"
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/jar-columns/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0002"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "visualType": "clusteredColumnChart"
+    },
+    {
+      "codes": [
+        "PBI0008",
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "colour-tiles"
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/colour-tiles/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "read": false,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 205,
+        "z": 5
+      },
+      "refusedBy": "PBI0103",
+      "visualType": "advancedSlicerVisual"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Ink Jar",
+              "kind": "measure",
+              "name": "Full Jars"
+            },
+            "queryRef": "full-jars"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "desk",
+        "visual",
+        "published-card"
+      ],
+      "kind": "visual",
+      "location": "Inkdesk.Report/definition/pages/desk/visuals/published-card/visual.json",
+      "order": 5,
+      "parent": [
+        "page",
+        "desk"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0002"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 205,
+        "z": 6
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/colour-slicer/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 50
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/colour-tiles/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual",
+          "units": 14
+        }
+      ],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/desk-group/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 11
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/grouped-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/jar-columns/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/inkMargin",
+          "units": 2
+        }
+      ],
+      "units": 34
+    },
+    {
+      "disposition": "refused",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/later-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": null
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/desk/visuals/published-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/pages/pages.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 4
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 4
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Inkdesk.SemanticModel/definition/tables/Ink Jar.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 8
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "unpublished_revision.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "group": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "unpublishedRevisionFiles": 5,
+      "visual": {
+        "notRead": 2,
+        "read": 4,
+        "total": 6
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0002": 1,
+        "PBI0008": 5,
+        "PBI0101": 1,
+        "PBI0103": 1
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 173,
+      "ignored": 0,
+      "total": 189,
+      "unhandled": 16
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 16,
+      "refused": 1,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 14,
+      "generic": 1,
+      "ignored": 0,
+      "total": 14,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

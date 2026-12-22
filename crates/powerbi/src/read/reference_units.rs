@@ -13,11 +13,20 @@ use serde_json::Value;
 
 use super::{Entry, Inspection, Limits, Reader, Scan};
 
+#[path = "../../tests/support/reference_files.rs"]
+mod reference_files;
+
 #[test]
 fn every_fixture_part_matches_independent_unit_counts() {
-    let expectations = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let expectations = tests.join("expected");
     let mut differences = Vec::new();
-    for &(id, build) in FIXTURES.iter().chain(MODEL_FIXTURES) {
+    let builders = FIXTURES
+        .iter()
+        .chain(MODEL_FIXTURES)
+        .map(|&(id, build)| (id, Some(build)))
+        .chain(reference_files::FILE_FIXTURES.iter().map(|&id| (id, None)));
+    for (id, build) in builders {
         let bytes = std::fs::read(expectations.join(format!("{id}.json"))).unwrap();
         let value: Value = serde_json::from_slice(&bytes).unwrap();
         let mut expected = BTreeMap::new();
@@ -28,10 +37,14 @@ fn every_fixture_part_matches_independent_unit_counts() {
                 assert!(expected.insert(path, units.as_u64().unwrap()).is_none());
             }
         }
-        let fixture = build();
+        let fixture = build.map(|make| make());
+        let fixture_path = tests.join("fixtures").join(id);
+        let root = fixture
+            .as_ref()
+            .map_or(fixture_path.as_path(), |tree| tree.root());
         let mut inspection = Inspection {
             collect_facts: false,
-            reader: Reader::new(fixture.root(), Limits::default()).unwrap(),
+            reader: Reader::new(root, Limits::default()).unwrap(),
             scan: Scan {
                 part_units: Some(BTreeMap::new()),
                 ..Scan::default()

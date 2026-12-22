@@ -8,6 +8,19 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Power BI visual and group files labelled 2.14.0
+
+Visual and group files labelled `visualContainer` 2.14.0 were refused with `PBI0002`,
+so their visuals were not read. They are now read as 2.13.0, assuming nothing the
+reader reads changed, with `PBI0008` at `/$schema`, including files later refused
+for another reason. Few are drawn: most are on pages that are not produced, and most
+of the others become placeholders. The inventory, full producer record and summary
+count those files. Affected reports and their produced pages are
+`producedFromUnpublishedRevision`, not compared with Power BI. A visual with an
+unknown root or `/position` member is not drawn, whatever its revision. Other unlisted
+revisions, including 2.15.0, stay refused. The public sample inventories, producer
+records and app inputs are byte-identical.
+
 ## 2026-12-22: check generated Access SQL over a Fabric SQL connection
 
 Six synthetic SQL projects published to Fabric with 13 table counts and 25 row hashes matching

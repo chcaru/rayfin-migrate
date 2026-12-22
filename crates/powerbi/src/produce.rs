@@ -29,7 +29,9 @@ use crate::inventory::{Inventory, Page, Rectangle, Visual};
 use crate::{Entry, Error, Limits};
 
 use self::query::{Context, Ready};
-use self::record::{Content, Drawn, NotProduced, PageRefusal, ProducedPage, Zone};
+use self::record::{
+    Content, Drawn, NotProduced, PageRefusal, ProducedPage, UnpublishedRevision, Zone,
+};
 pub use self::record::{OUTCOME_MESSAGE, Outcome, Record, Summary};
 
 const WORKBOOK: NodeKind = NodeKind::new("wb");
@@ -76,6 +78,8 @@ fn produce(inv: &Inventory, limits: Limits) -> Result<Production, Error> {
         .unwrap_or(&inv.source.report);
     let title = title.strip_suffix(".Report").unwrap_or(title);
     let fingerprint = format!("{}", inv.source.content_key);
+    let unpublished_revision =
+        UnpublishedRevision::from_count(inv.counts.unpublished_revision_files);
     let mut out = Projection {
         app: AppInput {
             version: APP_INPUT_VERSION,
@@ -107,6 +111,7 @@ fn produce(inv: &Inventory, limits: Limits) -> Result<Production, Error> {
             opening_fallback: false,
             pages: vec![],
             not_produced: vec![],
+            unpublished_revision,
         },
         b: &b,
     };
@@ -214,7 +219,7 @@ impl Projection<'_> {
             page: owned(name),
             width,
             height,
-            outcome: Outcome::ProducedNotCompared,
+            outcome: self.record.outcome(),
             zones: vec![],
             hidden_visuals: vec![],
         };

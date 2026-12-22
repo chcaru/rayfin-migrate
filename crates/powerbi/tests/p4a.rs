@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use rfm_powerbi::{Entry, produce};
+use rfm_powerbi::{Entry, codes, open_inventory, produce};
+use rfm_testkit::powerbi::{base_card_model, card, put_visual, schema};
+use serde_json::json;
 
 fn assert_record(fixture: &str, expected: &str) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -55,4 +57,66 @@ fn element_formats_and_log_scales_match_the_expected_record() {
 #[test]
 fn saved_axes_and_scaled_column_count_match_the_expected_record() {
     assert_record("p4a_axes", include_str!("expected/p4a/p4a_axes.json"));
+}
+
+#[test]
+fn unknown_container_and_position_members_are_named_instead_of_drawn() {
+    let tree = base_card_model();
+    let cases = [
+        ("extra-at-root", "", "futureVisibility"),
+        (
+            "extra-in-position",
+            "/position",
+            "position.futureVisibility",
+        ),
+    ];
+    for (name, owner, _) in cases {
+        let mut visual = card();
+        visual["name"] = json!(name);
+        visual["$schema"] = json!(schema("visualContainer", "2.14.0"));
+        let node = if owner == "/position" {
+            &mut visual["position"]
+        } else {
+            &mut visual
+        };
+        node["futureVisibility"] = json!(false);
+        put_visual(&tree, "first", name, &visual);
+    }
+
+    let inventory = open_inventory(tree.root(), Entry::Project)
+        .unwrap_or_else(|error| panic!("inventory: {error}"));
+    let production =
+        produce::open(tree.root(), Entry::Project).unwrap_or_else(|error| panic!("app: {error}"));
+    let record =
+        serde_json::to_value(production.record).unwrap_or_else(|error| panic!("record: {error}"));
+    let zones = record["pages"][0]["zones"]
+        .as_array()
+        .unwrap_or_else(|| panic!("missing zones"));
+    let actual = cases.map(|(name, owner, _)| {
+        let file = format!("/{name}/visual.json");
+        assert!(inventory.diagnostics.iter().any(|d| {
+            d.code == codes::UNHANDLED_ELEMENT
+                && d.location.as_ref().is_some_and(|at| {
+                    at.path == owner
+                        && at
+                            .document
+                            .as_ref()
+                            .is_some_and(|doc| doc.as_str().ends_with(file.as_str()))
+                })
+        }));
+        let zone = zones
+            .iter()
+            .find(|zone| zone["visual"] == name)
+            .unwrap_or_else(|| panic!("missing zone: {name}"));
+        let content = &zone["content"];
+        [
+            content["kind"].as_str(),
+            content["reason"].as_str(),
+            content["detail"].as_str(),
+        ]
+    });
+    assert_eq!(
+        actual,
+        cases.map(|(_, _, detail)| [Some("placeholder"), Some("member"), Some(detail)])
+    );
 }

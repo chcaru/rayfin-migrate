@@ -1,0 +1,5 @@
+model Inkdesk
+	culture: en-US
+	defaultMode: import
+
+ref table 'Ink Jar'

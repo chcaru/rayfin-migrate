@@ -248,6 +248,13 @@ impl Scan {
     }
 }
 
+pub(crate) fn is_authoring_metadata(key: &str) -> bool {
+    matches!(
+        key,
+        "annotations" | "Annotations" | "howCreated" | "reportSource"
+    )
+}
+
 pub(crate) fn location(b: &Budget, path: &str) -> Result<SourceLocation, Error> {
     let doc = b.document(path)?.ok_or(Reason::UnsafePath)?;
     Ok(b.location(&doc, At::START, "")?)
@@ -592,10 +599,7 @@ impl Decoder<'_> {
                 continue;
             } else if let Some((_, rule)) = ignore.iter().find(|(name, _)| name == &key) {
                 Use::Ignore(*rule)
-            } else if matches!(
-                key,
-                "annotations" | "Annotations" | "howCreated" | "reportSource"
-            ) {
+            } else if is_authoring_metadata(key) {
                 Use::Ignore(Ignore::AuthoringMetadata)
             } else {
                 let (reason, blocks, location) = unsupported(key).map_or(

@@ -3,8 +3,10 @@
 use crate::Limit;
 use crate::budget::Budget;
 use crate::budget::Text;
+use crate::decode::is_authoring_metadata;
 use crate::json::{Json, Value};
 use crate::produce::number_format::adorns_only;
+use crate::visual::{POSITION_MEMBERS, ROOT_MEMBERS};
 
 #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum ElementFormat {
@@ -85,6 +87,17 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
                 objects(b, value, "visualContainerObjects", card, &mut facts)?;
             }
             _ => bad_member(b, &mut facts, &[name])?,
+        }
+    }
+    for (name, value) in members(b, container)? {
+        if !ROOT_MEMBERS.contains(&name.as_str()) && !is_authoring_metadata(name) {
+            bad_member(b, &mut facts, &[name])?;
+        } else if name.as_str() == "position" {
+            for (key, _) in members(b, value)? {
+                if !POSITION_MEMBERS.contains(&key.as_str()) && !is_authoring_metadata(key) {
+                    bad_member(b, &mut facts, &["position", key])?;
+                }
+            }
         }
     }
     Ok(facts)

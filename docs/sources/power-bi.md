@@ -44,6 +44,9 @@ The summary counts unread objects, external model bindings and undecided values 
 `counts.external` counts model bindings without a local definition. Excluded model parts are also
 recorded in coverage.
 `counts.undecided` counts values marked undecided, not diagnostic occurrences.
+`counts.unpublishedRevisionFiles` counts visual or group files with `PBI0008`, including
+files later refused for another reason. The count survives a diagnostic detail limit and
+is omitted at zero.
 
 [`rfm-powerbi`](../../crates/powerbi) takes a local project root and either its only `.pbip`
 shortcut, an explicit shortcut, or an explicit `definition.pbir`. It opens only the selected
@@ -51,8 +54,9 @@ report and inspects the local TMDL model named by its `byPath` binding. A `byCon
 pointer leaves the model unavailable; its connection string is not decoded, retained, or
 included in the content key. No queries or actions are run.
 
-The reader accepts only the revisions below from the
-[public Power BI schema catalog](https://github.com/microsoft/json-schemas/tree/9466033818aa238128c918ea1082d5421a2d92d8/fabric/item/report/definition).
+The reader accepts only the published revisions below from the
+[public Power BI schema catalog](https://github.com/microsoft/json-schemas/tree/9466033818aa238128c918ea1082d5421a2d92d8/fabric/item/report/definition),
+plus the single `visualContainer` 2.14.0 exception described below.
 The reader does not look up schemas at runtime. Other revisions receive `PBI0002`, among them
 `visualContainer` 2.15.0 and `report` 3.4.0, which a public sample declares and the catalog above
 does not contain.
@@ -66,7 +70,7 @@ does not contain.
 | Report | `report` 3.3.0, 3.0.0 |
 | Page index | `pagesMetadata` 1.1.0, 1.0.0 |
 | Page | `page` 2.1.0, 2.0.0, 1.4.0 |
-| Desktop visual | `visualContainer` 2.13.0, 2.12.0, 2.11.0, 2.10.0, 2.9.0, 2.8.0, 2.4.0, 2.3.0, 2.2.0, 2.1.0 |
+| Desktop visual or group | `visualContainer` 2.13.0, 2.12.0, 2.11.0, 2.10.0, 2.9.0, 2.8.0, 2.4.0, 2.3.0, 2.2.0, 2.1.0; exactly 2.14.0 read as 2.13.0 with `PBI0008` |
 | Bookmark | `bookmark` 2.1.0, 1.4.0 |
 | Bookmark index and report extension | `bookmarksMetadata` 1.0.0 and `reportExtension` 1.0.0 |
 | Embedded visual, filter, field and formatting objects | `visualConfiguration` 2.8.0, `filterConfiguration` 1.3.0, `semanticQuery` 1.4.0 and `formattingObjectDefinitions` 1.5.0 |
@@ -80,6 +84,22 @@ to 1 or 2. The reader handles subquery sorts only within supported saved Top N c
 and reads the separate visual sort direction only as `Ascending` or `Descending`.
 Acceptance assumes a property whose schema did not change kept its meaning.
 
+As of 2026-12-22 Microsoft had not published the `visualContainer` 2.14.0 schema. The reader accepts
+only that exact schema address as a temporary exception and reads those visual and group
+files as 2.13.0. It reports `PBI0008` at `/$schema`, once per file, even if a later
+check refuses the file. The warning itself blocks no query and changes no JSON coverage.
+A file that fails before its label is read has only its original reason. On 189 visual
+and group files from three Microsoft sample reports kept outside this repository, changing
+only the label to 2.13.0 was enough to validate against the published 2.13.0 schemas.
+That checks the shape, not whether a member kept its meaning. The exception assumes that
+2.14.0 changes nothing the reader reads; nothing published shows it. An unknown member
+gets `PBI0101` and the inventory refuses its owner only where it carries data. Where it would
+otherwise draw the visual, the producer names an unknown member at the file root or in
+`/position` and shows a placeholder instead.
+A known member with a new meaning would be read by the 2.13.0 rule, with `PBI0008` as the
+only sign. No live Power BI comparison has been made. Thirteen visuals in seven of the
+38 public projects declare 2.15.0; that revision stays refused.
+
 ### Sources for reader vocabulary
 
 The schemas describe more than the reader handles. A listed but unmapped construct receives
@@ -87,6 +107,8 @@ The schemas describe more than the reader handles. A listed but unmapped constru
 permission to interpret an arbitrary property. The paths below refer to the linked schemas.
 An unknown member blocks its owner only in a data-bearing scope, such as a query, filter,
 field binding, or model binding. Elsewhere its subtree is unhandled without refusing the owner.
+The same rules apply to files declared as 2.14.0: the warning does not relax a refusal
+in a data-bearing scope or turn an unhandled presentation member into a refusal.
 
 | Reader vocabulary | Public source and schema paths |
 |---|---|
@@ -442,6 +464,7 @@ order for the same portable relative paths and file bytes.
 | `PBI0005` | Error | Unsupported or ambiguous project layout |
 | `PBI0006` | Error | Unsafe or nonportable part path |
 | `PBI0007` | Error | Internal coverage accounting failure; stops the read rather than diagnosing input |
+| `PBI0008` | Warning | `visualContainer` revision was newer than Microsoft's latest published schema; the file was read as 2.13.0 |
 | `PBI0101` | Warning | No rule for an element or part |
 | `PBI0102` | Warning | Unrecognized visual type |
 | `PBI0103` | Warning | Known construct without a reader mapping |
@@ -610,6 +633,8 @@ than displaying a coerced value.
   its objects can be read and no linked slicer blocks the group. The list slicer itself
   is still a placeholder with `PBI0102`. An otherwise-unplaced member, including
   the `Tooltips` role, zoom, and anomaly detection, is named rather than ignored.
+  An unknown field at the visual file root or in `/position` also makes an otherwise
+  drawable visual a `member` placeholder, with the member's path in the record.
 - Drawn visuals list the filter pane, conditional formatting, analytics lines, and drill
   interaction as applicable omissions. A formatting value that is not a literal or a theme
   colour counts as conditional formatting, including in the visual container. A saved
@@ -740,9 +765,17 @@ formats are now drawn. In all, 25 of the 32 apply a saved format, two name `numb
 without applying one, and five have no format. Twenty-four cards name `displayUnits`.
 Both lines name `legend`; the one already drawn before also names `logarithmicAxis`.
 
-Every produced page has the sole outcome `producedNotCompared`: **produced, not
-compared with Power BI**. No query from a produced app has been run against a model.
-No produced page has been compared with Power BI.
+The usual page outcome is `producedNotCompared`: **produced, not compared with Power BI**.
+If any visual or group file in the report received `PBI0008`, every produced page of that
+report instead has `producedFromUnpublishedRevision`: **produced, not compared with Power BI;
+visual files of this report declare a schema revision Microsoft had not published and were read
+as 2.13.0**. A slicer or sync group on one page can affect another, so the outcome is
+report-wide. It is also printed on stderr and appears in `app-input --summary`. When
+`unpublishedRevisionFiles` is nonzero, both the full record and summary include the count
+and report-wide outcome, even if no page is produced. The full record omits the two
+top-level fields at zero. The app-input file does not carry them. Record and app-input
+format versions are unchanged. No query from a produced app has been run against a
+model. No produced page has been compared with Power BI.
 
 ## Goal
 

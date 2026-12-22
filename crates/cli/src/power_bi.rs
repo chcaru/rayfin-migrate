@@ -125,7 +125,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             let output = with_entry(&args.path, produce::open)?;
             write_app_input(&args.out, &output.app_input)
                 .context("Cannot write app input. Use a new, writable output file.")?;
-            eprintln!("{}", produce::OUTCOME_MESSAGE);
+            eprintln!("{}", output.record.outcome().message());
             if args.summary {
                 crate::print_json(&output.record.summary())
             } else {

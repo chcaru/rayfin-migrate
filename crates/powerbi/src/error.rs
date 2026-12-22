@@ -8,6 +8,10 @@ pub(crate) enum Reason {
     Unavailable,
     #[error("The input format version is not supported.")]
     Version,
+    #[error(
+        "The visualContainer revision is newer than the newest schema Microsoft had published when this was built. The file was read as 2.13.0."
+    )]
+    UnpublishedRevision,
     #[error("The reader exceeded an input limit.")]
     Limit(Limit),
     #[error("Save the report in enhanced PBIR format.")]
@@ -55,6 +59,7 @@ impl Reason {
         match self {
             Self::Unavailable => codes::PART_UNAVAILABLE,
             Self::Version => codes::UNSUPPORTED_VERSION,
+            Self::UnpublishedRevision => codes::UNPUBLISHED_REVISION,
             Self::Limit(_) => codes::READ_LIMIT,
             Self::Legacy => codes::LEGACY_LAYOUT,
             Self::Layout => codes::UNSUPPORTED_LAYOUT,
@@ -76,16 +81,20 @@ impl Reason {
 
     pub(crate) const fn severity(self) -> Severity {
         match self {
-            Self::Unhandled | Self::UnknownVisual | Self::Unsupported | Self::External => {
-                Severity::Warning
-            }
+            Self::Unhandled
+            | Self::UnknownVisual
+            | Self::Unsupported
+            | Self::External
+            | Self::UnpublishedRevision => Severity::Warning,
             _ => Severity::Error,
         }
     }
 
     pub(crate) const fn support(self) -> Option<SupportLevel> {
-        match self.severity() {
-            Severity::Warning => Some(SupportLevel::Unsupported),
+        match self {
+            Self::Unhandled | Self::UnknownVisual | Self::Unsupported | Self::External => {
+                Some(SupportLevel::Unsupported)
+            }
             _ => None,
         }
     }
@@ -110,11 +119,12 @@ impl Reason {
             Self::Cycle => 15,
             Self::ModelDependency => 16,
             Self::CoverageInvariant => 17,
+            Self::UnpublishedRevision => 18,
         }
     }
 }
 
-pub(crate) const REASONS: [Reason; 18] = [
+pub(crate) const REASONS: [Reason; 19] = [
     Reason::Unavailable,
     Reason::Version,
     Reason::Limit(Limit {
@@ -136,6 +146,7 @@ pub(crate) const REASONS: [Reason; 18] = [
     Reason::Cycle,
     Reason::ModelDependency,
     Reason::CoverageInvariant,
+    Reason::UnpublishedRevision,
 ];
 
 /// Failure to open a usable report root.

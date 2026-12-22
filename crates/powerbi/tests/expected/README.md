@@ -29,7 +29,7 @@ The tests compare each complete file byte for byte.
 Each `<id>.json` describes the synthetic fixture with the same builder name in
 [`rfm_testkit::powerbi`](../../../testkit/src/powerbi.rs) or
 [`crates/powerbi/tests/support/b4.rs`](../support/b4.rs), which builds the saved-condition
-and slicer fixtures.
+and slicer fixtures, or the checked-in project with the same name in [`../fixtures/`](../fixtures/).
 These files were written by another agent, from the fixture files and the
 published documentation. That agent did not run the reader or read its code,
 tests or output; it had the reader's word lists and diagnostic codes. Each
@@ -39,6 +39,11 @@ rulings changed the reader, others these files. The format 4 files were
 written the same way, from the fixture files, the saved query schemas and the rules that
 [saved filter conditions and slicer selections](../../../../docs/sources/power-bi.md#saved-filter-conditions-and-slicer-selections)
 now states.
+
+Another agent generated the `unpublished_revision` and
+`unpublished_revision_ready` fixture projects and expected files with separate
+scripts from the schema, reader rules and revision exception, without running
+the reader.
 
 `pbi-reference-expected/4` is a closed JSON format. Files are UTF-8 with sorted
 keys, two-space indents, LF line endings and one final newline. The top level
@@ -65,7 +70,8 @@ is a tree, and a `slicer` container's content carries its saved selection.
   or a TMDL declaration, reference, property, attached default or description.
 - `summary` counts object dispositions by kind, external bindings, undecided
   values, diagnostics by code, part dispositions, JSON coverage and TMDL
-  coverage. `tmdlUnits.generic` is included in `tmdlUnits.consumed`.
+  coverage. `summary.counts.unpublishedRevisionFiles` counts `PBI0008` files
+  and is omitted at zero. `tmdlUnits.generic` is included in `tmdlUnits.consumed`.
 
 Paths use `/`; ranges, content keys, raster digests and connection text are
 not included. Raster metadata is limited to byte length and media type.

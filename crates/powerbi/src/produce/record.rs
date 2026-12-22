@@ -10,16 +10,32 @@ use super::filters::{Literal, Scope, Test};
 use super::query::{Aggregate, By, Ready, Value};
 use super::{Omission, Refusal, RefusalKind, Shape, owned};
 
-/// Every produced page has the same outcome, whether it contains charts or placeholders.
+/// A report's outcome applies to every produced page, including pages with placeholders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
     /// Produced, not compared with Power BI.
     ProducedNotCompared,
+    /// Produced without comparison, reading unpublished visual revisions as 2.13.0.
+    ProducedFromUnpublishedRevision,
 }
 
 /// Human-readable explanation of [`Outcome::ProducedNotCompared`].
 pub const OUTCOME_MESSAGE: &str = "produced, not compared with Power BI";
+
+impl Outcome {
+    /// Human-readable outcome for the report.
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::ProducedNotCompared => OUTCOME_MESSAGE,
+            Self::ProducedFromUnpublishedRevision => {
+                "produced, not compared with Power BI; visual files of this report declare a schema \
+                 revision Microsoft had not published and were read as 2.13.0"
+            }
+        }
+    }
+}
 
 /// Page and query decisions made while producing the app input. As sensitive as the report.
 #[derive(Debug, Serialize)]
@@ -30,6 +46,24 @@ pub struct Record {
     pub(super) opening_fallback: bool,
     pub(super) pages: Vec<ProducedPage>,
     pub(super) not_produced: Vec<NotProduced>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub(super) unpublished_revision: Option<UnpublishedRevision>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct UnpublishedRevision {
+    unpublished_revision_files: u64,
+    outcome: Outcome,
+}
+
+impl UnpublishedRevision {
+    pub(super) fn from_count(count: u64) -> Option<Self> {
+        (count != 0).then_some(Self {
+            unpublished_revision_files: count,
+            outcome: Outcome::ProducedFromUnpublishedRevision,
+        })
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -286,6 +320,8 @@ pub struct Summary {
     opening_fallback: bool,
     outcome: Outcome,
     message: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unpublished_revision_files: Option<u64>,
     by_chart: BTreeMap<Shape, usize>,
     by_reason: BTreeMap<RefusalKind, usize>,
     by_code: BTreeMap<String, usize>,
@@ -293,6 +329,15 @@ pub struct Summary {
 }
 
 impl Record {
+    /// The outcome applies to the whole report, even if no page was produced.
+    #[must_use]
+    pub const fn outcome(&self) -> Outcome {
+        match &self.unpublished_revision {
+            Some(revision) => revision.outcome,
+            None => Outcome::ProducedNotCompared,
+        }
+    }
+
     /// Redact the record to the counts, outcomes and reader codes.
     #[must_use]
     pub fn summary(&self) -> Summary {
@@ -305,8 +350,12 @@ impl Record {
             pages_with_drawn: 0,
             non_empty_pages_without_placeholder: 0,
             opening_fallback: self.opening_fallback,
-            outcome: Outcome::ProducedNotCompared,
-            message: OUTCOME_MESSAGE,
+            outcome: self.outcome(),
+            message: self.outcome().message(),
+            unpublished_revision_files: self
+                .unpublished_revision
+                .as_ref()
+                .map(|revision| revision.unpublished_revision_files),
             by_chart: BTreeMap::new(),
             by_reason: BTreeMap::new(),
             by_code: BTreeMap::new(),

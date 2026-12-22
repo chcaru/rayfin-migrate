@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "name": "colour-tiles",
+  "position": {
+    "x": 20,
+    "y": 205,
+    "width": 290,
+    "height": 165,
+    "z": 5
+  },
+  "visual": {
+    "visualType": "advancedSlicerVisual",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Ink Jar"
+                    }
+                  },
+                  "Property": "Jar Colour"
+                }
+              },
+              "queryRef": "jar-colour"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -39,6 +39,7 @@ const VISUAL: &[&str] = schema_revisions!(
     "2.11.0",
     "2.12.0",
 );
+const UNPUBLISHED_VISUAL: &str = schema_revisions!("visualContainer", "2.14.0")[0];
 const BOOKMARKS: &[&str] = schema_revisions!("bookmarksMetadata", "1.0.0");
 const BOOKMARK: &[&str] = schema_revisions!("bookmark", "2.1.0", "1.4.0");
 const EXTENSION: &[&str] = schema_revisions!("reportExtension", "1.0.0");
@@ -299,6 +300,8 @@ impl Inspection<'_> {
             #[cfg(test)]
             part_units,
         } = std::mem::take(&mut self.scan);
+        counts.unpublished_revision_files =
+            diagnostic_counts.0[Reason::UnpublishedRevision.index()];
         #[cfg(test)]
         {
             self.scan.part_units = part_units;
@@ -504,8 +507,18 @@ impl Inspection<'_> {
             let mut v = empty_visual(&self.reader.budget, &path)?;
             match self.reader.meta(&folder) {
                 Ok(Some(meta)) if meta.is_dir() => {
-                    match self.reader.read_pinned(path.clone(), VISUAL, None) {
-                        Ok(document) => {
+                    match self
+                        .reader
+                        .read_visual_pinned(path.clone(), VISUAL, UNPUBLISHED_VISUAL)
+                    {
+                        Ok((document, unpublished)) => {
+                            if let Some(at) = unpublished {
+                                let b = &self.reader.budget;
+                                let part = b.document(&path)?.ok_or(Reason::UnsafePath)?;
+                                let pos = b.location(&part, at, "/$schema")?;
+                                self.scan
+                                    .issue(b, Reason::UnpublishedRevision, &pos, false)?;
+                            }
                             v.status = self
                                 .scan(&document, |d, node| visual::decode(d, node, &mut v, custom))?
                                 .1;

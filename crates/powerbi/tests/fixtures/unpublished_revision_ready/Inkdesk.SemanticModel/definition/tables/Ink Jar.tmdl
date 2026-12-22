@@ -1,0 +1,7 @@
+table 'Ink Jar'
+	column 'Jar Colour'
+		dataType: string
+	column 'Drops Held'
+		dataType: int64
+	measure 'Full Jars' = SUM('Ink Jar'[Drops Held])
+		dataType: int64

@@ -17,6 +17,8 @@ pub const UNSUPPORTED_LAYOUT: DiagnosticCode = DiagnosticCode::from_static("PBI0
 pub const UNSAFE_PATH: DiagnosticCode = DiagnosticCode::from_static("PBI0006");
 /// The reader could not reconcile its own coverage counts.
 pub const INTERNAL_ERROR: DiagnosticCode = DiagnosticCode::from_static("PBI0007");
+/// A visual container declares an unpublished revision and was read as an older revision.
+pub const UNPUBLISHED_REVISION: DiagnosticCode = DiagnosticCode::from_static("PBI0008");
 /// An input element has no rule in this reader.
 pub const UNHANDLED_ELEMENT: DiagnosticCode = DiagnosticCode::from_static("PBI0101");
 /// A visual type is not recognized.

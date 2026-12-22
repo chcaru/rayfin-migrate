@@ -9,6 +9,8 @@
 
 #[path = "support/b4.rs"]
 mod b4;
+#[path = "support/reference_files.rs"]
+mod reference_files;
 mod reference_projection;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -272,7 +274,11 @@ fn expected_inventory(bytes: &[u8]) -> Value {
         *count = json!(count.as_u64().unwrap() + parsed_roots);
     }
     let summary = summary.as_object_mut().unwrap();
-    let kinds = summary.remove("counts").unwrap();
+    let mut kinds = summary.remove("counts").unwrap();
+    let unpublished = kinds
+        .as_object_mut()
+        .unwrap()
+        .remove("unpublishedRevisionFiles");
     let model_counts: serde_json::Map<_, _> = MODEL_KINDS
         .iter()
         .map(|&kind| (kind.to_owned(), kinds[kind].clone()))
@@ -293,6 +299,9 @@ fn expected_inventory(bytes: &[u8]) -> Value {
         "measures":kinds["measure"]["total"], "notRead":not_read,
         "external":external, "undecided":undecided
     });
+    if let Some(count) = unpublished {
+        counts["unpublishedRevisionFiles"] = count;
+    }
     let read = |kind: &str| kinds[kind]["read"].as_u64().unwrap();
     let read_context: u64 = [
         "role",
@@ -375,13 +384,19 @@ fn b4_projection_changes(id: &str) -> bool {
 }
 
 fn compare_fixtures(b4_projection: bool) {
-    let expectations = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let expectations = tests.join("expected");
     let json_files: BTreeSet<_> = std::fs::read_dir(&expectations)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
         .collect();
-    let builders = FIXTURES.iter().chain(MODEL_FIXTURES).chain(b4::CASES);
+    let builders = FIXTURES
+        .iter()
+        .chain(MODEL_FIXTURES)
+        .chain(b4::CASES)
+        .map(|&(id, build)| (id, Some(build)))
+        .chain(reference_files::FILE_FIXTURES.iter().map(|&id| (id, None)));
     let named: BTreeSet<_> = builders
         .clone()
         .map(|(id, _)| expectations.join(format!("{id}.json")))
@@ -403,15 +418,16 @@ fn compare_fixtures(b4_projection: bool) {
             ));
         }
     }
-    for &(id, build) in builders {
+    for (id, build) in builders {
         let path = expectations.join(format!("{id}.json"));
         if b4_projection_changes(id) != b4_projection || !json_files.contains(&path) {
             continue;
         }
         let expected = expected_inventory(&std::fs::read(path).unwrap());
-        let result = {
-            let fixture = build();
-            open_inventory(fixture.root(), Entry::Project)
+        let result = if let Some(build) = build {
+            open_inventory(build().root(), Entry::Project)
+        } else {
+            open_inventory(&tests.join("fixtures").join(id), Entry::Project)
         };
         match result {
             Ok(inventory) => {

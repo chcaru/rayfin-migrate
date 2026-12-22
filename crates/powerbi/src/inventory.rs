@@ -150,6 +150,9 @@ pub struct InventoryCounts {
     pub visuals: u64,
     /// Groups read.
     pub groups: u64,
+    /// Visual container files read under the unpublished-revision exception, including refusals.
+    #[serde(skip_serializing_if = "zero")]
+    pub unpublished_revision_files: u64,
     /// Bookmarks read.
     pub bookmarks: u64,
     /// Report-local measures read.

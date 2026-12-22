@@ -282,9 +282,15 @@ fn published_predecessors_keep_the_same_objects_and_diagnostics() {
 fn unlisted_revisions_are_refused_at_the_schema_member() {
     let tree = seed();
     let path = format!("{PAGES}/first/visuals/card-folder/visual.json");
-    for version in ["2.99.0", "2.15.0"] {
+    for label in [
+        schema("visualContainer", "2.13.1"),
+        schema("visualContainer", "2.14.1"),
+        schema("visualContainer", "2.99.0"),
+        schema("visualContainer", "2.15.0"),
+        schema("visualContainer", "2.14.0").replacen("https://", "http://", 1),
+    ] {
         let mut visual = card();
-        visual["$schema"] = json!(schema("visualContainer", version));
+        visual["$schema"] = json!(label);
         put_visual(&tree, "first", "card-folder", &visual);
         let out = inspect(&tree);
         assert_eq!(
@@ -304,6 +310,12 @@ fn unlisted_revisions_are_refused_at_the_schema_member() {
             Some(path.as_str())
         );
         assert_eq!(entry.path, "/$schema");
+        assert_eq!(out.counts.unpublished_revision_files, 0);
+        assert!(
+            !out.diagnostics
+                .iter()
+                .any(|d| d.code == codes::UNPUBLISHED_REVISION)
+        );
     }
     tree.json(
         REPORT,
@@ -312,6 +324,127 @@ fn unlisted_revisions_are_refused_at_the_schema_member() {
     let refused = open_inventory(tree.root(), Entry::Project).unwrap_err();
     assert_eq!(refused.code(), codes::UNSUPPORTED_VERSION);
     assert_eq!(refused.location.unwrap().path, "/$schema");
+}
+
+#[test]
+fn visual_schema_member_must_exist_and_be_text() {
+    let tree = seed();
+    for label in [None, Some(json!(2140))] {
+        let mut visual = card();
+        if let Some(label) = label {
+            visual["$schema"] = label;
+        } else {
+            visual.as_object_mut().unwrap().remove("$schema");
+        }
+        put_visual(&tree, "first", "card-folder", &visual);
+        let out = inspect(&tree);
+        assert_eq!(
+            out.pages[0].visuals[0].status.refused_by,
+            Some(codes::INVALID_VALUE)
+        );
+        assert_eq!(out.counts.unpublished_revision_files, 0);
+        assert!(out.diagnostics.iter().any(|d| {
+            d.code == codes::INVALID_VALUE
+                && d.location
+                    .as_ref()
+                    .is_some_and(|location| location.path == "/$schema")
+        }));
+    }
+}
+
+#[test]
+fn unpublished_visual_revision_keeps_the_213_dispositions_and_counts_its_warnings() {
+    let tree = seed();
+    let containers = [
+        ("card-folder", card()),
+        ("group", group("one-group", None)),
+        (
+            "gauge",
+            visual("sample-gauge", json!({"visualType": "gauge"})),
+        ),
+    ];
+    for (folder, doc) in &containers {
+        put_visual(&tree, "first", folder, doc);
+    }
+    let label = schema("visualContainer", "2.14.0");
+    let bad = format!("{PAGES}/first/visuals/bad/visual.json");
+    tree.bytes(&bad, format!(r#"{{"$schema":"{label}","#).as_bytes());
+    let published = inspect(&tree);
+    for (folder, mut doc) in containers {
+        doc["$schema"] = json!(&label);
+        put_visual(&tree, "first", folder, &doc);
+    }
+    let read = inspect(&tree);
+    assert_eq!(read.counts.visuals, 1);
+    assert_eq!(read.counts.groups, 1);
+    assert_eq!(read.counts.unpublished_revision_files, 3);
+    assert_eq!(read.coverage.json, published.coverage.json);
+    assert_eq!(read.coverage.parts, published.coverage.parts);
+    let warnings: Vec<_> = read
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == codes::UNPUBLISHED_REVISION)
+        .collect();
+    assert_eq!(warnings.len(), 3);
+    for folder in ["card-folder", "group", "gauge"] {
+        let path = format!("{PAGES}/first/visuals/{folder}/visual.json");
+        let warning = warnings
+            .iter()
+            .find(|d| {
+                d.location
+                    .as_ref()
+                    .unwrap()
+                    .document
+                    .as_ref()
+                    .unwrap()
+                    .as_str()
+                    == path
+            })
+            .unwrap();
+        assert_eq!(warning.severity, rfm_ir::Severity::Warning);
+        assert_eq!(warning.location.as_ref().unwrap().path, "/$schema");
+    }
+    let refused = read.pages[0]
+        .visuals
+        .iter()
+        .find(|v| v.name.as_deref() == Some("sample-gauge"))
+        .unwrap();
+    assert_eq!(
+        refused.status.refused_by,
+        Some(codes::UNSUPPORTED_CONSTRUCT)
+    );
+    assert!(read.diagnostics.iter().any(|d| {
+        d.code == codes::MALFORMED_JSON
+            && d.location
+                .as_ref()
+                .unwrap()
+                .document
+                .as_ref()
+                .unwrap()
+                .as_str()
+                == bad
+    }));
+
+    let clipped = open_inventory_with(
+        tree.root(),
+        Entry::Project,
+        Limits {
+            max_diagnostic_details: 0,
+            ..Limits::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !clipped
+            .diagnostics
+            .iter()
+            .any(|d| d.code == codes::UNPUBLISHED_REVISION)
+    );
+    assert_eq!(clipped.counts.unpublished_revision_files, 3);
+    assert_eq!(
+        serde_json::to_value(clipped.diagnostic_counts).unwrap()["PBI0008"],
+        3
+    );
 }
 
 #[test]

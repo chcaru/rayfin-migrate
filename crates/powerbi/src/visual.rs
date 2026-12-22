@@ -6,28 +6,26 @@ use crate::inventory::{
 use crate::json::Json;
 use crate::{List, Text, budget::Index, query, slicer};
 
+pub(crate) const ROOT_MEMBERS: &[&str] = &[
+    "$schema",
+    "name",
+    "position",
+    "parentGroupName",
+    "isHidden",
+    "visual",
+    "visualGroup",
+    "filterConfig",
+];
+pub(crate) const POSITION_MEMBERS: &[&str] =
+    &["x", "y", "width", "height", "z", "tabOrder", "angle"];
+
 pub(crate) fn decode(
     d: &mut Decoder<'_>,
     root: &Json,
     out: &mut Visual,
     custom: &Index<()>,
 ) -> Parsed<()> {
-    d.classify(
-        root,
-        "",
-        &[
-            "$schema",
-            "name",
-            "position",
-            "parentGroupName",
-            "isHidden",
-            "visual",
-            "visualGroup",
-            "filterConfig",
-        ],
-        &[],
-        &[],
-    )?;
+    d.classify(root, "", ROOT_MEMBERS, &[], &[])?;
     let visual = d.get(root, "visual")?;
     let group = d.get(root, "visualGroup")?;
     out.is_group = visual.is_none() && group.is_some();
@@ -51,13 +49,7 @@ pub(crate) fn decode(
     out.parent = d.opt_text(root, "parentGroupName")?;
     out.hidden = d.opt_bool(root, "isHidden")?;
     let pos = d.req(root, "position")?;
-    d.classify(
-        pos,
-        "/position",
-        &["x", "y", "width", "height", "z", "tabOrder", "angle"],
-        &[],
-        &[],
-    )?;
+    d.classify(pos, "/position", POSITION_MEMBERS, &[], &[])?;
     let (width, height) = (
         dimension(d, pos, "width", "/position/width")?,
         dimension(d, pos, "height", "/position/height")?,

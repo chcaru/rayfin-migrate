@@ -11,13 +11,14 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use rfm_testkit::powerbi::{
-    ENTRY, FIXTURES, MODEL_SALES, PAGES, REPORT, WRAPPER, base_card_model, cli_page as project,
-    cli_refused_visual as project_with_refusal,
+    ENTRY, FIXTURES, MODEL_SALES, PAGES, REPORT, WRAPPER, base_card_model, card,
+    cli_page as project, cli_refused_visual as project_with_refusal,
     cli_sentinels::{
         ANNOTATION_NAME, ANNOTATION_VALUE, EXPRESSION, LITERAL, OPTION, PAGE_FOLDER, PAGE_LABEL,
         PAGE_NAME, REFUSED_FOLDER, REFUSED_KIND, REFUSED_NAME, UNKNOWN_PROPERTY, UNKNOWN_VALUE,
         VISUAL_FOLDER, VISUAL_NAME,
     },
+    page, put_page, put_visual, schema,
 };
 use serde_json::{Value, json};
 
@@ -165,6 +166,71 @@ fn app_input_summary_redacts_the_record_but_writes_the_app() {
     );
     assert_eq!(std::fs::read(&app).unwrap(), original);
     assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn unpublished_revision_outcome_and_count_are_for_the_whole_report() {
+    let tree = base_card_model();
+    let mut visual = card();
+    visual["$schema"] = json!(schema("visualContainer", "2.14.0"));
+    put_visual(&tree, "first", "card-folder", &visual);
+    put_page(&tree, "second", &page("second", "Another page"));
+    let message = "produced, not compared with Power BI; visual files of this report declare a schema \
+                   revision Microsoft had not published and were read as 2.13.0";
+    let outcome = "producedFromUnpublishedRevision";
+    for (name, summary) in [("full.json", false), ("summary.json", true)] {
+        let mut command = cli();
+        command
+            .args(["power-bi", "app-input"])
+            .arg(tree.root())
+            .arg("--out")
+            .arg(tree.root().join(name));
+        if summary {
+            command.arg("--summary");
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stderr).trim_end(), message);
+        let data: Value = serde_json::from_slice(&output.stdout).unwrap();
+        if summary {
+            assert_eq!(data["unpublishedRevisionFiles"], 1);
+            assert_eq!(data["outcome"], outcome);
+            assert_eq!(data["message"], message);
+        } else {
+            assert_eq!(data["unpublishedRevisionFiles"], 1);
+            assert_eq!(data["outcome"], outcome);
+            let pages = data["pages"].as_array().unwrap();
+            assert_eq!(pages.len(), 2);
+            assert!(pages.iter().all(|page| page["outcome"] == outcome));
+        }
+    }
+    assert_eq!(
+        report(&inventory(tree.root(), true, None))["counts"]["unpublishedRevisionFiles"],
+        1
+    );
+}
+
+#[test]
+fn app_input_record_names_unpublished_revision_even_without_produced_pages() {
+    let tree = base_card_model();
+    let mut hidden = page("first", "Hidden");
+    hidden["visibility"] = json!("HiddenInViewMode");
+    put_page(&tree, "first", &hidden);
+    let mut visual = card();
+    visual["$schema"] = json!(schema("visualContainer", "2.14.0"));
+    put_visual(&tree, "first", "card-folder", &visual);
+    let output = cli()
+        .args(["power-bi", "app-input"])
+        .arg(tree.root())
+        .arg("--out")
+        .arg(tree.root().join("app.json"))
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let data: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(data["pages"], json!([]));
+    assert_eq!(data["unpublishedRevisionFiles"], 1);
+    assert_eq!(data["outcome"], "producedFromUnpublishedRevision");
 }
 
 #[test]

@@ -401,16 +401,30 @@ impl<'a> Reader<'a> {
         schema: &[&str],
         payload: Option<&str>,
     ) -> Result<Document, Error> {
-        let bytes = self.read_bytes(&path)?;
-        self.record(&path, &bytes)?;
-        let json = json::read(&bytes, &self.budget, self.limits, false)
-            .map_err(|f| self.json_error(&path, f))?;
-        self.pin(&json, schema, payload)
-            .map_err(|f| self.json_error(&path, f))?;
-        Ok(Document { path, json })
+        let part = self.read_json_part(path)?;
+        self.pin(&part.json, schema, payload)
+            .map_err(|f| self.json_error(&part.path, f))?;
+        Ok(part)
+    }
+
+    pub(crate) fn read_visual_pinned(
+        &mut self,
+        path: Text,
+        schema: &[&str],
+        unpublished: &str,
+    ) -> Result<(Document, Option<At>), Error> {
+        let part = self.read_json_part(path)?;
+        let label = self
+            .pin_member(&part.json, "$schema", "/$schema", schema, Some(unpublished))
+            .map_err(|f| self.json_error(&part.path, f))?;
+        Ok((part, label))
     }
 
     pub(crate) fn read_theme(&mut self, path: Text) -> Result<Document, Error> {
+        self.read_json_part(path)
+    }
+
+    fn read_json_part(&mut self, path: Text) -> Result<Document, Error> {
         let bytes = self.read_bytes(&path)?;
         self.record(&path, &bytes)?;
         let json = json::read(&bytes, &self.budget, self.limits, false)
@@ -423,27 +437,43 @@ impl<'a> Reader<'a> {
     }
 
     fn pin(&self, json: &Json, schema: &[&str], payload: Option<&str>) -> Result<(), Failure> {
-        let listed = |key, accepted: &[&str], path| {
-            let check = || {
-                let value = json.required(&self.budget, key)?;
-                let text = value.text()?;
-                for expected in accepted {
-                    self.budget
-                        .work(text.len().min(expected.len()))
-                        .map_err(|limit| value.fail(limit.into()))?;
-                    if text.as_str() == *expected {
-                        return Ok(());
-                    }
-                }
-                Err(value.fail(Reason::Version))
-            };
-            check().map_err(|f: Failure| f.at_path(path))
-        };
-        listed("$schema", schema, "/$schema")?;
+        self.pin_member(json, "$schema", "/$schema", schema, None)?;
         if let Some(payload) = payload {
-            listed("version", &[payload], "/version")?;
+            self.pin_member(json, "version", "/version", &[payload], None)?;
         }
         Ok(())
+    }
+
+    fn pin_member(
+        &self,
+        json: &Json,
+        key: &str,
+        path: &'static str,
+        accepted: &[&str],
+        unpublished: Option<&str>,
+    ) -> Result<Option<At>, Failure> {
+        let check = || {
+            let value = json.required(&self.budget, key)?;
+            let text = value.text()?;
+            let is = |expected: &str| -> Result<bool, Failure> {
+                self.budget
+                    .work(text.len().min(expected.len()))
+                    .map_err(|limit| value.fail(limit.into()))?;
+                Ok(text.as_str() == expected)
+            };
+            for expected in accepted {
+                if is(expected)? {
+                    return Ok(None);
+                }
+            }
+            if let Some(expected) = unpublished
+                && is(expected)?
+            {
+                return Ok(Some(value.at));
+            }
+            Err(value.fail(Reason::Version))
+        };
+        check().map_err(|f: Failure| f.at_path(path))
     }
 
     pub(crate) fn json_error(&self, path: &str, failure: Failure) -> Error {
