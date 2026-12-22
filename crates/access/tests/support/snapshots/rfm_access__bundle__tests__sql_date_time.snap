@@ -1,0 +1,8 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+[c] datetime2(3)
+'0100-01-01T00:00:00.001'
+CASE WHEN [c] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(19), [c], 126) + N'.' + RIGHT(N'000' + CONVERT(nvarchar(3), DATEPART(millisecond, [c])), 3)))) + CONVERT(varbinary(max), CONVERT(nvarchar(19), [c], 126) + N'.' + RIGHT(N'000' + CONVERT(nvarchar(3), DATEPART(millisecond, [c])), 3)) END
+'9999-12-31T23:59:59.999'

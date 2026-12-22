@@ -1,0 +1,106 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+=== database.sqlproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build">
+  <Sdk Name="Microsoft.Build.Sql" Version="2.1" />
+  <PropertyGroup>
+    <Name>database</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.SqlDbFabricDatabaseSchemaProvider</DSP>
+    <ModelCollation>1033, CI</ModelCollation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PostDeploy Include="Script.PostDeployment.sql" />
+  </ItemGroup>
+</Project>
+=== Tables/t0001.sql
+CREATE TABLE [dbo].[Item] (
+    [ItemId] int IDENTITY(1,1) NOT NULL,
+    [ShelfId] int NOT NULL,
+    [Title] nvarchar(80) NOT NULL,
+    [Price] decimal(19,4) NULL,
+    [Weight] float NULL,
+    [Added] datetime2(3) NULL,
+    [Active] bit NOT NULL,
+    CONSTRAINT [pk_t0001] PRIMARY KEY ([ItemId] ASC)
+);
+=== Tables/t0002.sql
+CREATE TABLE [dbo].[ItemTag] (
+    [ItemId] int NOT NULL,
+    [Tag] nvarchar(20) NOT NULL,
+    CONSTRAINT [pk_t0002] PRIMARY KEY ([ItemId] ASC, [Tag] ASC)
+);
+=== Tables/t0003.sql
+CREATE TABLE [dbo].[Shelf] (
+    [ShelfId] int IDENTITY(1,1) NOT NULL,
+    [Label] nvarchar(40) NOT NULL,
+    [Capacity] int NULL,
+    [Notes] nvarchar(max) NULL,
+    CONSTRAINT [pk_t0003] PRIMARY KEY ([ShelfId] ASC)
+);
+=== Check/schema.sql
+CREATE SCHEMA [rfm_check];
+=== Check/t0001.sql
+CREATE VIEW [rfm_check].[t0001] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [ItemId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [ItemId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [ItemId])) END
+        + CASE WHEN [ShelfId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [ShelfId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [ShelfId])) END
+        + CASE WHEN [Title] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Title]))) + CONVERT(varbinary(max), [Title]) END
+        + CASE WHEN [Price] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(41), [Price])))) + CONVERT(varbinary(max), CONVERT(nvarchar(41), [Price])) END
+        + CASE WHEN [Weight] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(16), CONVERT(binary(8), [Weight]), 2)))) + CONVERT(varbinary(max), CONVERT(nvarchar(16), CONVERT(binary(8), [Weight]), 2)) END
+        + CASE WHEN [Added] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(19), [Added], 126) + N'.' + RIGHT(N'000' + CONVERT(nvarchar(3), DATEPART(millisecond, [Added])), 3)))) + CONVERT(varbinary(max), CONVERT(nvarchar(19), [Added], 126) + N'.' + RIGHT(N'000' + CONVERT(nvarchar(3), DATEPART(millisecond, [Added])), 3)) END
+        + CASE WHEN [Active] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(1), [Active])))) + CONVERT(varbinary(max), CONVERT(nvarchar(1), [Active])) END), 2)) AS [h]
+    FROM [dbo].[Item]
+) AS [x];
+=== Check/t0002.sql
+CREATE VIEW [rfm_check].[t0002] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [ItemId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [ItemId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [ItemId])) END
+        + CASE WHEN [Tag] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Tag]))) + CONVERT(varbinary(max), [Tag]) END), 2)) AS [h]
+    FROM [dbo].[ItemTag]
+) AS [x];
+=== Check/t0003.sql
+CREATE VIEW [rfm_check].[t0003] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [ShelfId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [ShelfId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [ShelfId])) END
+        + CASE WHEN [Label] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Label]))) + CONVERT(varbinary(max), [Label]) END
+        + CASE WHEN [Capacity] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [Capacity])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [Capacity])) END
+        + CASE WHEN [Notes] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Notes]))) + CONVERT(varbinary(max), [Notes]) END), 2)) AS [h]
+    FROM [dbo].[Shelf]
+) AS [x];
+=== Script.PostDeployment.sql
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF NOT EXISTS (SELECT 1 FROM [dbo].[Item])
+BEGIN
+    SET IDENTITY_INSERT [dbo].[Item] ON;
+    INSERT INTO [dbo].[Item] ([ItemId], [ShelfId], [Title], [Price], [Weight], [Added], [Active]) VALUES (3, 2, N'Vase', 30.2500, NULL, NULL, 1);
+    INSERT INTO [dbo].[Item] ([ItemId], [ShelfId], [Title], [Price], [Weight], [Added], [Active]) VALUES (2, 1, N'Chair', 80.0000, 7.5000000000000000E+000, '2026-02-01T00:00:00.000', 0);
+    INSERT INTO [dbo].[Item] ([ItemId], [ShelfId], [Title], [Price], [Weight], [Added], [Active]) VALUES (1, 1, N'Lamp', 12.5000, 1.2500000000000000E+000, '2026-01-15T10:30:00.000', 1);
+    SET IDENTITY_INSERT [dbo].[Item] OFF;
+END;
+IF NOT EXISTS (SELECT 1 FROM [dbo].[ItemTag])
+BEGIN
+    INSERT INTO [dbo].[ItemTag] ([ItemId], [Tag]) VALUES (1, N'light');
+    INSERT INTO [dbo].[ItemTag] ([ItemId], [Tag]) VALUES (1, N'home');
+END;
+IF NOT EXISTS (SELECT 1 FROM [dbo].[Shelf])
+BEGIN
+    SET IDENTITY_INSERT [dbo].[Shelf] ON;
+    INSERT INTO [dbo].[Shelf] ([ShelfId], [Label], [Capacity], [Notes]) VALUES (1, N'North', 10, N'first');
+    INSERT INTO [dbo].[Shelf] ([ShelfId], [Label], [Capacity], [Notes]) VALUES (2, N'South', 4, NULL);
+    SET IDENTITY_INSERT [dbo].[Shelf] OFF;
+END;
+COMMIT TRANSACTION;

@@ -66,7 +66,7 @@ impl ColumnType {
         Some(Cell::Text(units))
     }
 
-    fn valid_text(&self, value: &str) -> bool {
+    pub(super) fn valid_text(&self, value: &str) -> bool {
         match self.kind {
             ValueType::YesNo => matches!(value, "0" | "1"),
             ValueType::Byte => digits(value) && parse_integer::<u8>(value).is_some(),

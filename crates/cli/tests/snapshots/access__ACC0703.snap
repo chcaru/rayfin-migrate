@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/access.rs
+expression: "reasons.join(\"\\n\")"
+---
+synthetic2 Item.Exact
+synthetic2 Item.AddedExact
+synthetic5 ImplicitDecimal.Dec

@@ -7,7 +7,7 @@
     reason = "test helpers may panic"
 )]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -23,6 +23,252 @@ use sha2::{Digest as _, Sha256};
 const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
 const SYNTHETIC_2: &str = include_str!("../../access/tests/expected/synthetic2.json");
 const FORMS_ENGINE: &[u8] = include_bytes!("../../testkit/fixtures/access/forms/engine.json");
+
+fn data(bundle: &Path, out: &Path, summary: bool) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"));
+    command
+        .args(["access", "data"])
+        .arg(bundle)
+        .arg("--out")
+        .arg(out);
+    if summary {
+        command.arg("--summary");
+    }
+    command.output().unwrap()
+}
+
+#[test]
+fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
+    let fixtures: [&[(&str, u64, bool)]; 6] = [
+        &[("Item", 3, true), ("ItemTag", 2, true), ("Shelf", 2, true)],
+        &[
+            ("Item", 0, false),
+            ("ItemTag", 2, true),
+            ("Kind", 1, true),
+            ("Shelf", 2, true),
+        ],
+        &[("Order Details", 2, true), ("Tbl_x0020_Odd", 0, true)],
+        &[("Crate", 2, true), ("Parcel", 3, true)],
+        &[
+            ("Edge", 28, false),
+            ("ImplicitDecimal", 0, false),
+            ("Loose", 3, true),
+            ("NonFinite", 3, false),
+            ("Pair", 3, true),
+        ],
+        &[("Thing", 0, true)],
+    ];
+    let mut totals = [0; 9];
+    let mut refusals = BTreeMap::<String, Vec<String>>::new();
+    for (i, expected) in fixtures.iter().enumerate() {
+        let name = format!("synthetic{}", i + 1);
+        let source = bundle(&name);
+        let workspace = Fixture::new("sentinel", b"");
+        let out = workspace.dir().join("project");
+        let output = data(source.dir(), &out, false);
+        let shown = report(&output);
+        assert!(output.stderr.is_empty());
+        assert_eq!(shown["published"], true);
+        let tables = shown["tables"].as_array().unwrap();
+        assert_eq!(tables.len(), expected.len(), "{name}");
+        for (i, (table, &(table_name, rows, carried))) in tables.iter().zip(*expected).enumerate() {
+            let id = format!("t{:04}", i + 1);
+            assert_eq!(table["id"], id);
+            assert_eq!(table["name"], table_name);
+            assert_eq!(table["carried"], carried);
+            assert_eq!(table["rows"], rows);
+            assert_eq!(table["rowsProved"], if carried { rows } else { 0 });
+            let actual = table["reasons"].as_array().unwrap();
+            assert_eq!(actual.is_empty(), carried);
+            for reason in actual {
+                let code = reason["code"].as_str().unwrap();
+                let field = reason["field"].as_str().unwrap_or("-");
+                refusals
+                    .entry(code.to_owned())
+                    .or_default()
+                    .push(format!("{name} {table_name}.{field}"));
+            }
+            assert_eq!(
+                out.join("Tables").join(format!("{id}.sql")).exists(),
+                carried
+            );
+            assert_eq!(
+                out.join("Check").join(format!("{id}.sql")).exists(),
+                carried
+            );
+            println!(
+                "{name} {table_name}: carried={carried} rows={rows} proved={} reasons={actual:?}",
+                table["rowsProved"]
+            );
+        }
+        let counts = &shown["counts"];
+        assert_eq!(
+            counts["files"].as_u64().unwrap(),
+            3 + counts["carried"].as_u64().unwrap() * 2
+        );
+        for (total, key) in totals.iter_mut().zip([
+            "carried",
+            "refused",
+            "rowsProved",
+            "indexes",
+            "relationshipIndexes",
+            "textDisallowingEmpty",
+            "validationRules",
+            "relationships",
+            "links",
+        ]) {
+            *total += counts[key].as_u64().unwrap();
+        }
+        assert_eq!(counts["defaults"], 0);
+        assert!(counts["bytes"].as_u64().unwrap() > 0);
+        println!("{name}: {counts}");
+    }
+    let codes = refusals.keys().map(String::as_str).collect::<Vec<_>>();
+    assert_eq!(
+        codes,
+        ["ACC0701", "ACC0702", "ACC0703", "ACC0705", "ACC0706"]
+    );
+    for (code, reasons) in refusals {
+        insta::assert_snapshot!(code, reasons.join("\n"));
+    }
+    assert_eq!(totals, [13, 4, 25, 8, 7, 16, 0, 9, 1]);
+    println!(
+        "carried, refused, rows proved, indexes, relationship indexes, text disallowing empty, validation rules, relationships, links: {totals:?}"
+    );
+}
+
+#[test]
+fn data_summary_omits_paths_names_values_and_keys() {
+    let source = bundle("synthetic2");
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("PrivateProjectName");
+    fs::create_dir(&out).unwrap();
+    let output = data(source.dir(), &out, true);
+    let counts = report(&output);
+    assert!(output.stderr.is_empty());
+    assert_eq!(counts["published"], true);
+    assert_eq!(counts["carried"], 3);
+    assert_eq!(counts["byCode"]["ACC0702"], 3);
+    let text = String::from_utf8(output.stdout).unwrap();
+    for secret in [
+        "PrivateProjectName",
+        "Item",
+        "AddedExact",
+        "Colours",
+        "t0001",
+        "package.accdt",
+        "key",
+    ] {
+        assert!(!text.contains(secret), "summary exposed {secret}");
+    }
+    assert!(out.join("database.sqlproj").is_file());
+}
+
+#[test]
+fn data_failures_do_not_publish_or_overwrite() {
+    let source = bundle("synthetic1");
+    let root = Fixture::new("sentinel", b"");
+    let out = root.dir().join("project");
+    fs::create_dir(&out).unwrap();
+    let existing = out.join("keep.txt");
+    fs::write(&existing, b"keep").unwrap();
+    let refused = data(source.dir(), &out, false);
+    assert_eq!(refused.status.code(), Some(1));
+    assert_eq!(fs::read(&existing).unwrap(), b"keep");
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
+    fs::remove_dir_all(&out).unwrap();
+
+    let oracle = rfm_access::bundle::open(source.dir()).unwrap().oracle;
+    let last = oracle
+        .queries
+        .iter()
+        .rev()
+        .find_map(|q| q.result.as_ref())
+        .unwrap();
+    fs::write(source.dir().join("oracle").join(&last.file), b"corrupt\n").unwrap();
+    let refused = data(source.dir(), &out, false);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(!out.exists());
+    assert_eq!(fs::read_dir(root.dir()).unwrap().count(), 1);
+}
+
+#[test]
+fn data_refuses_failed_proof_disagreement_and_no_carried_table() {
+    use rfm_access::bundle::{Sha256Digest, open};
+
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let check = |source: &Path, summary: bool| {
+        let output = data(source, &out, summary);
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert!(!out.exists());
+        let contents: Vec<_> = fs::read_dir(workspace.dir())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(contents, ["sentinel"]);
+        serde_json::from_slice::<Value>(&output.stdout)
+            .unwrap_or_else(|error| panic!("{error}: {}", stderr(&output)))
+    };
+    let save = |root: &Path, oracle: &Oracle| {
+        fs::write(
+            root.join("oracle/oracle.json"),
+            serde_json::to_string_pretty(oracle).unwrap() + "\n",
+        )
+        .unwrap();
+    };
+
+    let disagreement = bundle("synthetic1");
+    let mut oracle = open(disagreement.dir()).unwrap().oracle;
+    oracle.tables[0]
+        .fields
+        .iter_mut()
+        .find(|f| f.type_code == 10 && f.required)
+        .unwrap()
+        .required = false;
+    save(disagreement.dir(), &oracle);
+    assert_eq!(check(disagreement.dir(), true)["byCode"]["ACC0806"], 1);
+
+    let withheld = bundle("synthetic6");
+    let mut oracle = open(withheld.dir()).unwrap().oracle;
+    let index = oracle.tables[0].rows.take().unwrap();
+    let rows = withheld.dir().join("oracle").join(index.file);
+    fs::remove_file(rows.with_extension("hashes")).unwrap();
+    fs::remove_file(&rows).unwrap();
+    fs::remove_dir(rows.parent().unwrap()).unwrap();
+    save(withheld.dir(), &oracle);
+    let report = check(withheld.dir(), false);
+    assert_eq!(report["published"], false);
+    assert_eq!(report["counts"]["byCode"]["ACC0704"], 1);
+
+    let proof = bundle("synthetic1");
+    let mut oracle = open(proof.dir()).unwrap().oracle;
+    let index = oracle.tables[2].rows.as_mut().unwrap();
+    let rows_path = proof.dir().join("oracle").join(&index.file);
+    let hashes_path = rows_path.with_extension("hashes");
+    // The bundle hashes the text `-0`, but reading it back as an `int` gives `0`.
+    let rows = fs::read_to_string(&rows_path)
+        .unwrap()
+        .replace("1\tNorth\t10\tfirst", "1\tNorth\t-0\tfirst");
+    let hashes = fs::read_to_string(&hashes_path).unwrap();
+    let (_, second) = hashes.split_once('\n').unwrap();
+    let hashes =
+        format!("b1a9f20da75c754c74c2202e74ff17513badc2fe6c89f669e63237efa2ec39d5\n{second}");
+    fs::write(rows_path, &rows).unwrap();
+    fs::write(hashes_path, &hashes).unwrap();
+    index.sha256 = Sha256Digest::of(rows.as_bytes());
+    index.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
+    save(proof.dir(), &oracle);
+    let report = check(proof.dir(), false);
+    assert_eq!(report["published"], false);
+    assert_eq!(report["counts"]["byCode"]["ACC0710"], 1);
+    assert_eq!(report["differences"][0]["key"], json!(["1"]));
+    assert_eq!(report["differences"][0]["changed"], 1);
+    let summary = check(proof.dir(), true);
+    assert_eq!(summary["published"], false);
+    assert_eq!(summary["byCode"]["ACC0710"], 1);
+    assert!(!summary.to_string().contains("\"1\""));
+}
 
 #[test]
 fn forms_prints_a_data_app_input_for_the_requested_hosts() {

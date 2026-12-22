@@ -16,6 +16,7 @@ roxmltree = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = { workspace = true }
+tempfile = { workspace = true }
 thiserror = { workspace = true }
 unicode-case-mapping = { workspace = true }
 zip = { workspace = true }

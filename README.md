@@ -18,7 +18,8 @@ semantic model, plans one DAX query per worksheet, generates an app that reprodu
 dashboards, and checks it against Tableau through a series of gates. For Power BI, the tool
 writes assembly input for supported report pages offline; it does not compare the result
 with Power BI or migrate reports end to end. Access databases, the first data application, are
-in progress: one command counts the parts of a database saved as a template, and nothing is migrated yet
+in progress: offline commands read a database's parts and forms and write its tables and rows as a
+SQL database project from an export; nothing is deployed to Fabric yet
 ([Sources](#sources)).
 
 rayfin-migrate is a personal, unofficial project by Chris Caruso, who works at Microsoft as the
@@ -56,7 +57,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
 | Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `rayfin-migrate power-bi app-input` writes assembly input for supported pages. Both run offline. No source comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
-| Access databases | In progress: `rayfin-migrate access inventory` counts the parts of a database saved as a template (`.accdt`); nothing is migrated yet. The plan, with what was measured for it: [docs/sources/access.md](docs/sources/access.md) |
+| Access databases | In progress: `rayfin-migrate access inventory` reports what's in a template or export bundle; `rayfin-migrate access data` writes and checks a SQL database project offline. Nothing is deployed to Fabric. See [Microsoft Access databases](docs/sources/access.md). |
 
 The states are proposed, planned, in progress and supported
 ([what each means](docs/sources/README.md#status-words)). The status, limits and quick start below
@@ -187,6 +188,10 @@ For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a databa
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,
 coverage and diagnostics, plus engine counts and findings for a bundle. Use `--summary` for
 counts and codes without the file's name, object names or SQL.
+Run `rayfin-migrate access data <BUNDLE> --out <DIR> [--summary]` to write the bundle's
+tables and primary keys as a SQL database project. It checks its written rows against the
+exporter's hashes, names any refused tables and what it leaves behind, and does not apply
+the project to Fabric. The project and full JSON are as sensitive as the database.
 
 ## Repository layout
 
@@ -195,7 +200,7 @@ counts and codes without the file's name, object names or SQL.
 | `crates/cli` | `rayfin-migrate` | The command-line tool |
 | `crates/tableau` | `rfm-tableau` | Reader for `.twb` and `.twbx` files |
 | `crates/powerbi` | `rfm-powerbi` | Offline enhanced PBIR inventory, coverage and diagnostics; a source in progress |
-| `crates/access` | `rfm-access` | Inventory, coverage and diagnostics for Microsoft Access template packages (`.accdt`); a source in progress |
+| `crates/access` | `rfm-access` | Inventory, coverage and diagnostics for Access packages and bundles; offline SQL database project writer and row proof; a source in progress |
 | `crates/calc` | `rfm-calc` | Lexer and parser for the Tableau calculation language |
 | `crates/ir` | `rfm-ir` | Shared contracts: the workbook and semantic IR, plans, gate reports, scorecard |
 | `crates/resolve` | `rfm-resolve` | Source IR to semantic IR (fields, calculations, filters, reach) |

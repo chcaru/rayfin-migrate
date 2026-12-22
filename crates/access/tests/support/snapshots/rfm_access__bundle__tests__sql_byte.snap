@@ -1,0 +1,7 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+[c] tinyint
+255
+CASE WHEN [c] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [c])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [c])) END

@@ -2,7 +2,7 @@
 //!
 //! `00xx`: package and parts; `01xx`: coverage; `02xx`: tables; `03xx`: queries;
 //! `04xx`: relationships; `05xx`: objects and their metadata; `06xx`: forms and their assembly;
-//! `08xx`: comparison of a package with the engine's inventory.
+//! `07xx`: the target database; `08xx`: comparison of a package with the engine's inventory.
 
 use rfm_ir::DiagnosticCode;
 
@@ -76,6 +76,26 @@ pub const REFUSED_FORM_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC
 pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0609");
 /// An engine metadata entry was skipped.
 pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
+/// Calculated fields are not written to the target database.
+pub const SQL_CALCULATED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0701");
+/// An attachment or multi-value field has no target column.
+pub const SQL_COMPLEX_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0702");
+/// A field has no target column or no canonical representation.
+pub const SQL_UNMAPPED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0703");
+/// The exporter supplied no rows file for an otherwise admissible table.
+pub const SQL_NO_ROWS: DiagnosticCode = DiagnosticCode::from_static("ACC0704");
+/// The target database cannot store a non-finite value.
+pub const SQL_NON_FINITE: DiagnosticCode = DiagnosticCode::from_static("ACC0705");
+/// The exporter rounded a date value the target cannot carry exactly.
+pub const SQL_SUBMILLISECOND: DiagnosticCode = DiagnosticCode::from_static("ACC0706");
+/// The target database cannot keep the name.
+pub const SQL_NAME: DiagnosticCode = DiagnosticCode::from_static("ACC0707");
+/// The primary key is not admissible in the target database.
+pub const SQL_PRIMARY_KEY: DiagnosticCode = DiagnosticCode::from_static("ACC0708");
+/// A row contains a value its column cannot hold.
+pub const SQL_COLUMN_VALUE: DiagnosticCode = DiagnosticCode::from_static("ACC0709");
+/// The written rows could not be proved against the bundle.
+pub const SQL_ROW_PROOF: DiagnosticCode = DiagnosticCode::from_static("ACC0710");
 /// The engine lists a hidden object absent from the package.
 pub const HIDDEN_ENGINE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC0801");
 /// The engine supplies a field type the package does not state.

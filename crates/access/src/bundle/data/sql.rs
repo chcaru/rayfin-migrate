@@ -1,0 +1,109 @@
+use std::io::{self, Write};
+
+use super::{SqlType, plan::TablePlan};
+
+pub(super) const PROJECT: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build">
+  <Sdk Name="Microsoft.Build.Sql" Version="2.1" />
+  <PropertyGroup>
+    <Name>database</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.SqlDbFabricDatabaseSchemaProvider</DSP>
+    <ModelCollation>1033, CI</ModelCollation>
+  </PropertyGroup>
+  <ItemGroup>
+    <PostDeploy Include="Script.PostDeployment.sql" />
+  </ItemGroup>
+</Project>
+"#;
+
+pub(super) fn identifier(name: &str) -> String {
+    format!("[{}]", name.replace(']', "]]"))
+}
+
+pub(in super::super) fn definition(out: &mut impl Write, plan: &TablePlan<'_>) -> io::Result<()> {
+    writeln!(out, "CREATE TABLE [dbo].{} (", identifier(&plan.table.name))?;
+    for (i, field) in plan.table.fields.iter().enumerate() {
+        let kind = plan.kinds[i].ok_or(io::ErrorKind::InvalidData)?;
+        let null = if plan.not_null[i] { "NOT NULL" } else { "NULL" };
+        let comma = if i + 1 == plan.kinds.len() && plan.key.is_empty() {
+            ""
+        } else {
+            ","
+        };
+        writeln!(out, "    {} {kind} {null}{comma}", identifier(&field.name))?;
+    }
+    if !plan.key.is_empty() {
+        let names = plan
+            .key
+            .iter()
+            .map(|&(i, descending)| {
+                let order = if descending { "DESC" } else { "ASC" };
+                format!("{} {order}", identifier(&plan.table.fields[i].name))
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        writeln!(
+            out,
+            "    CONSTRAINT {} PRIMARY KEY ({names})",
+            identifier(&plan.constraint)
+        )?;
+    }
+    writeln!(out, ");")
+}
+
+pub(in super::super) fn hash_term(kind: SqlType, column: &str) -> String {
+    let c = identifier(column);
+    if kind == SqlType::Ole {
+        return format!(
+            "CASE WHEN {c} IS NULL THEN 0x00 ELSE 0x01 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH({c}))) + {c} END"
+        );
+    }
+    let text = match kind {
+        SqlType::ShortText(_) | SqlType::LongText => c.clone(),
+        SqlType::Bit => format!("CONVERT(nvarchar(1), {c})"),
+        SqlType::Real => format!("CONVERT(nvarchar(8), CONVERT(binary(4), {c}), 2)"),
+        SqlType::Float => format!("CONVERT(nvarchar(16), CONVERT(binary(8), {c}), 2)"),
+        SqlType::Decimal { .. } => format!("CONVERT(nvarchar(41), {c})"),
+        SqlType::Date => format!(
+            "CONVERT(nvarchar(19), {c}, 126) + N'.' + RIGHT(N'000' + CONVERT(nvarchar(3), DATEPART(millisecond, {c})), 3)"
+        ),
+        SqlType::Guid => format!("LOWER(CONVERT(nvarchar(36), {c}))"),
+        _ => format!("CONVERT(nvarchar(20), {c})"),
+    };
+    format!(
+        "CASE WHEN {c} IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH({text}))) + CONVERT(varbinary(max), {text}) END"
+    )
+}
+
+pub(super) fn view(out: &mut impl Write, plan: &TablePlan<'_>) -> io::Result<()> {
+    writeln!(out, "CREATE VIEW [rfm_check].[{}] AS", plan.table.id)?;
+    writeln!(out, "SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]")?;
+    writeln!(
+        out,
+        "FROM (\n    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',"
+    )?;
+    write!(out, "        CONVERT(varbinary(max), 0x)")?;
+    for (kind, field) in plan.kinds.iter().zip(&plan.table.fields) {
+        let term = hash_term(kind.ok_or(io::ErrorKind::InvalidData)?, &field.name);
+        write!(out, "\n        + {term}")?;
+    }
+    writeln!(
+        out,
+        "), 2)) AS [h]\n    FROM [dbo].{}\n) AS [x];",
+        identifier(&plan.table.name)
+    )
+}
+
+pub(in super::super) fn insert_prefix(plan: &TablePlan<'_>) -> String {
+    let names = plan
+        .table
+        .fields
+        .iter()
+        .map(|f| identifier(&f.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "    INSERT INTO [dbo].{} ({names}) VALUES (",
+        identifier(&plan.table.name)
+    )
+}

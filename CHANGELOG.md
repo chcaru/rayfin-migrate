@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: write Access tables as a SQL database project
+
+`rayfin-migrate access data <BUNDLE> --out <DIR>` writes an offline SQL database project
+and checks its written rows against the exporter's hashes before publishing. It names
+tables it cannot carry and reports what it leaves behind, including relationships and every
+index except the primary key. A table the exporter could not describe is named and prevents
+publication. `--summary` prints counts and codes only. The command does not deploy to Fabric
+or prove the rows as stored by SQL. No Tableau result changes.
+
 ## 2026-12-22: nested row labels, and the end of a table's scroll
 
 With nested row headers under a visible column axis, values were drawn below their row label:

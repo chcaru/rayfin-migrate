@@ -1,0 +1,12 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: "receipt.join(\"\\n\")"
+---
+integer lowered: [{"changed":1,"extra":0,"key":["1"],"missing":0,"table":"t0003"}]
+space added: [{"changed":1,"extra":0,"key":["1"],"missing":0,"table":"t0003"}]
+negative zero lost: [{"changed":1,"extra":0,"key":["1","two"],"missing":0,"table":"t0005"}]
+last digit changed: [{"changed":1,"extra":0,"key":["1","one"],"missing":0,"table":"t0005"}]
+null made empty: [{"changed":1,"extra":0,"key":["2"],"missing":0,"table":"t0003"}]
+columns swapped: [{"changed":1,"extra":0,"key":["1"],"missing":0,"table":"t0003"}]
+duplicate deleted: [{"changed":0,"extra":0,"hash":"47eefa1995dab9bcbe610d6c1296de1d03274eb92bcf32f751c8972d0857689b","missing":1,"table":"t0003"}]
+row added: [{"changed":0,"extra":1,"hash":"81cdfff71e4a2fa0dd0b191a8995a5142da762dc8cd0dedba539a6ee7a28aac9","missing":0,"table":"t0003"}]

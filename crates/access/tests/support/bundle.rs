@@ -716,6 +716,740 @@ fn synthetic5_fixture_round_trip() {
 }
 
 #[test]
+fn sql_literals_round_trip_exported_table_rows() {
+    let mut proved = 0;
+    let mut non_finite = [(0, 0), (0, 0)];
+    for (number, name) in (1..=6).map(|n| (n, format!("synthetic{n}"))) {
+        let fixture = access::bundle(&name);
+        visit_rows(fixture.dir(), &Limits::default(), |source, row| {
+            let RowSource::Table { table, hash } = source else {
+                return;
+            };
+            if number == 5 && table.name == "Edge" {
+                return; // The edge-type proof is counted separately.
+            }
+            if number == 5 && table.name == "NonFinite" {
+                for (i, (field, cell)) in table.fields.iter().zip(row).skip(1).enumerate() {
+                    use super::data::{SqlType, encode_literal};
+                    match encode_literal(SqlType::for_field(field).unwrap(), cell) {
+                        Err(super::data::ValueError::NonFinite) => non_finite[i].0 += 1,
+                        value => {
+                            assert_eq!(value.unwrap(), "NULL");
+                            non_finite[i].1 += 1;
+                        }
+                    }
+                }
+            } else {
+                assert_eq!(
+                    super::rows::hash_row(&sql_literal_round_trip(table, row)),
+                    hash,
+                    "{name}: {}",
+                    table.name
+                );
+                proved += 1;
+            }
+        })
+        .unwrap();
+    }
+    assert_eq!(proved, 25);
+    assert_eq!(non_finite, [(1, 2), (2, 1)]);
+}
+
+#[test]
+fn sql_literals_prove_edge_types_without_carrying_the_table() {
+    let fixture = access::bundle("synthetic5");
+    let mut proved = 0;
+    visit_rows(fixture.dir(), &Limits::default(), |source, row| {
+        if let RowSource::Table { table, hash } = source
+            && table.name == "Edge"
+        {
+            assert_eq!(
+                super::rows::hash_row(&sql_literal_round_trip(table, row)),
+                hash
+            );
+            proved += 1;
+        }
+    })
+    .unwrap();
+    assert_eq!(proved, 28);
+}
+
+fn sql_literal_round_trip(table: &super::Table, row: &[Cell]) -> super::Row {
+    use super::data::{SqlType, decode_literal, encode_literal};
+    table
+        .fields
+        .iter()
+        .filter(|field| field.in_row)
+        .zip(row)
+        .map(|(field, cell)| {
+            let kind = SqlType::for_field(field).unwrap();
+            let literal = encode_literal(kind, cell).unwrap();
+            let mut input = literal.as_str();
+            let loaded = decode_literal(kind, &mut input).unwrap();
+            assert!(input.is_empty());
+            loaded
+        })
+        .collect()
+}
+
+#[test]
+fn sql_type_forms() {
+    use super::ValueType;
+    use super::data::{SqlType, encode_literal, sql::hash_term};
+    let rows = [
+        ("yes_no", ValueType::YesNo, "1"),
+        ("byte", ValueType::Byte, "255"),
+        ("integer", ValueType::Integer, "-32768"),
+        ("long_integer", ValueType::LongInteger, "-2147483648"),
+        ("auto_number", ValueType::LongInteger, "42"),
+        (
+            "large_number",
+            ValueType::LargeNumber,
+            "9223372036854775807",
+        ),
+        ("single", ValueType::Single, "80000000"),
+        ("double", ValueType::Double, "0000000000000001"),
+        ("currency", ValueType::Currency, "922337203685477.5807"),
+        (
+            "decimal",
+            ValueType::Decimal,
+            "999999999999999999.9999999999",
+        ),
+        ("date_time", ValueType::DateTime, "0100-01-01T00:00:00.001"),
+        ("short_text", ValueType::Text, "'"),
+        ("long_text", ValueType::LongText, "a\nGO\nb"),
+        ("hyperlink", ValueType::LongText, "a#$(x)#"),
+        (
+            "replication_id",
+            ValueType::Guid,
+            "00000000-0000-0000-0000-000000000001",
+        ),
+        ("ole_object", ValueType::OleObject, ""),
+    ];
+    let bundle = TestBundle::new();
+    let oracle: Oracle = serde_json::from_value(bundle.oracle.clone()).unwrap();
+    for (name, value_type, value) in rows {
+        let mut field = oracle.tables[0].fields[0].clone();
+        field.value_type = Some(value_type);
+        field.size = 12;
+        field.auto_number = name == "auto_number";
+        field.precision = Some(28);
+        field.scale = Some(10);
+        let kind = SqlType::for_field(&field).unwrap();
+        let cell = if value_type == ValueType::OleObject {
+            Cell::Binary(vec![0, 0xFE])
+        } else {
+            Cell::Text(value.encode_utf16().collect())
+        };
+        let mut snapshot = format!(
+            "[c] {kind}\n{}\n{}",
+            encode_literal(kind, &cell).unwrap(),
+            hash_term(kind, "c")
+        );
+        let more = match name {
+            "date_time" => Some(Cell::Text(
+                "9999-12-31T23:59:59.999".encode_utf16().collect(),
+            )),
+            "long_text" => Some(text(&[0x0, 0xD800])),
+            _ => None,
+        };
+        if let Some(cell) = more {
+            snapshot.push('\n');
+            snapshot.push_str(&encode_literal(kind, &cell).unwrap());
+        }
+        insta::assert_snapshot!(format!("sql_{name}"), snapshot);
+    }
+}
+
+#[test]
+fn sql_names_are_quoted_and_constraint_names_are_disjoint() {
+    use super::data::{plan::plan, sql};
+    let bundle = TestBundle::new();
+    let mut oracle: Oracle = serde_json::from_value(bundle.oracle.clone()).unwrap();
+    let table = &mut oracle.tables[0];
+    table.name = r"C:\folder\..\t %/?ñ]".to_owned();
+    table.fields.truncate(1);
+    table.fields[0].name = "Field %/?ñ]".into();
+    table.fields[0].size = 20;
+    table.indexes = vec![
+        serde_json::from_value(json!({
+            "name":"key", "fields":[{"name":"Field %/?ñ]", "descending":true}],
+            "primary":true, "unique":true, "ignoreNulls":false, "required":true, "foreign":false
+        }))
+        .unwrap(),
+    ];
+    let id = table.id;
+    let mut collision = table.clone();
+    collision.name = "PK_T0001".into();
+    collision.id = serde_json::from_value(json!("t0002")).unwrap();
+    oracle.tables.push(collision);
+    let plans = plan(&oracle);
+    let chosen = &plans[&id];
+    assert!(chosen.reasons.is_empty());
+    #[expect(clippy::disallowed_types, reason = "a synthetic SQL definition")]
+    let mut definition = Vec::new();
+    sql::definition(&mut definition, chosen).unwrap();
+    insta::assert_snapshot!(String::from_utf8(definition).unwrap(), @r"
+    CREATE TABLE [dbo].[C:\folder\..\t %/?ñ]]] (
+        [Field %/?ñ]]] nvarchar(20) NOT NULL,
+        CONSTRAINT [pk_t0001_1] PRIMARY KEY ([Field %/?ñ]]] DESC)
+    );
+    ");
+}
+
+#[test]
+fn sql_refuses_temporary_table_names_but_not_field_names() {
+    let bundle = TestBundle::new();
+    let mut oracle: Oracle = serde_json::from_value(bundle.oracle.clone()).unwrap();
+    let table = &mut oracle.tables[0];
+    table.fields.truncate(1);
+    table.fields[0].name = "#Column".into();
+    table.fields[0].size = 20;
+    let id = table.id;
+    assert!(super::data::plan::plan(&oracle)[&id].reasons.is_empty());
+    oracle.tables[0].name = "#Table".into();
+    let plans = super::data::plan::plan(&oracle);
+    assert_eq!(plans[&id].reasons, [(crate::codes::SQL_NAME, None)].into());
+}
+
+#[test]
+fn sql_plan_lists_multiple_schema_and_value_refusals() {
+    use super::data::plan::plan;
+    let bundle = TestBundle::new();
+    let mut oracle: Oracle = serde_json::from_value(bundle.oracle.clone()).unwrap();
+    let table = &mut oracle.tables[0];
+    table.name = "Too $(long)".into();
+    table.indexes = vec![
+        serde_json::from_value(json!({
+            "name":"key", "fields":[{"name":"Units", "descending":false}],
+            "primary":true, "unique":true, "ignoreNulls":false, "required":true, "foreign":false
+        }))
+        .unwrap(),
+    ];
+    table.fields[0].size = 2;
+    table.fields[0].required = true;
+    table.fields[0].expression = Some("1+1".into());
+    let mut withheld = table.clone();
+    withheld.id = serde_json::from_value(json!("t0002")).unwrap();
+    withheld.name = "Withheld".into();
+    withheld.indexes.clear();
+    withheld.fields.truncate(1);
+    withheld.fields[0].expression = None;
+    withheld.rows = None;
+    let id = table.id;
+    let other = withheld.id;
+    oracle.tables.push(withheld);
+    let mut plans = plan(&oracle);
+    let chosen = plans.get_mut(&id).unwrap();
+    chosen.literals(&[
+        Cell::Null,
+        Cell::Binary(vec![0xAB]),
+        Cell::Null,
+        text(&[]),
+        text(&[]),
+        text(&[]),
+    ]);
+    let shown = |p: &super::data::plan::TablePlan<'_>| {
+        p.reasons
+            .iter()
+            .map(|(code, i)| {
+                format!(
+                    "{code} {}",
+                    i.map_or("-", |i| p.table.fields[i].name.as_str())
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    insta::assert_snapshot!(shown(chosen), @r"
+    ACC0701 Leading
+    ACC0702 Photo
+    ACC0703 Bytes
+    ACC0703 Nullable
+    ACC0703 Empty
+    ACC0703 NotNull
+    ACC0707 -
+    ACC0708 Units
+    ACC0709 Leading
+    ");
+    insta::assert_snapshot!(shown(&plans[&other]), @"ACC0704 -");
+}
+
+#[test]
+fn sql_refusal_for_overlong_short_text() {
+    use super::data::{SqlType, ValueError, encode_literal};
+    let encode = |s: &str| {
+        encode_literal(
+            SqlType::ShortText(2),
+            &Cell::Text(s.encode_utf16().collect()),
+        )
+    };
+    assert!(encode("🧪").is_ok());
+    assert_eq!(encode("a🧪"), Err(ValueError::OutsideColumn));
+}
+
+#[test]
+fn sql_refusal_for_decimal_outside_column() {
+    use super::data::{SqlType, ValueError, encode_literal};
+    let encode = |s: &str| {
+        encode_literal(
+            SqlType::Decimal {
+                precision: 3,
+                scale: 1,
+            },
+            &Cell::Text(s.encode_utf16().collect()),
+        )
+    };
+    assert!(encode("99.9").is_ok());
+    assert_eq!(
+        [encode("100.0"), encode("0.01")],
+        [
+            Err(ValueError::OutsideColumn),
+            Err(ValueError::OutsideColumn)
+        ]
+    );
+}
+
+fn sql_single_field_oracle() -> Oracle {
+    let mut oracle: Oracle = serde_json::from_value(TestBundle::new().oracle.clone()).unwrap();
+    let table = &mut oracle.tables[0];
+    table.fields.truncate(1);
+    table.fields[0].size = 20;
+    table.indexes.clear();
+    oracle
+}
+
+#[test]
+fn sql_refusal_for_primary_key_over_900_bytes() {
+    use super::data::plan::plan;
+    let mut oracle = sql_single_field_oracle();
+    let table = &mut oracle.tables[0];
+    table.fields[0].size = 225;
+    let mut other = table.fields[0].clone();
+    other.name = "Other".into();
+    table.fields.push(other);
+    let first = &table.fields[0].name;
+    table.indexes.push(
+        serde_json::from_value(json!({
+            "name": "key",
+            "fields": [{"name": first, "descending": false}, {"name": "Other", "descending": false}],
+            "primary": true, "unique": true, "ignoreNulls": false, "required": true, "foreign": false
+        }))
+        .unwrap(),
+    );
+    let id = table.id;
+    assert!(plan(&oracle)[&id].reasons.is_empty());
+    oracle.tables[0].fields[1].size = 226;
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [(crate::codes::SQL_PRIMARY_KEY, None)].into()
+    );
+}
+
+#[test]
+fn sql_refusal_for_blank_long_or_control_names() {
+    use super::data::plan::plan;
+    let mut oracle = sql_single_field_oracle();
+    let id = oracle.tables[0].id;
+    oracle.tables[0].name = "🧪".repeat(64);
+    assert!(plan(&oracle)[&id].reasons.is_empty());
+    let reasons = ["   ".into(), "🧪".repeat(65), "a\u{1}b".into()].map(|name| {
+        oracle.tables[0].name = name;
+        plan(&oracle).remove(&id).unwrap().reasons
+    });
+    assert_eq!(
+        reasons,
+        std::array::from_fn(|_| [(crate::codes::SQL_NAME, None)].into())
+    );
+}
+
+#[test]
+fn sql_refusal_for_case_and_trailing_space_collisions() {
+    use super::data::plan::plan;
+    let mut oracle = sql_single_field_oracle();
+    let id = oracle.tables[0].id;
+    oracle.tables[0].name = "Shared".into();
+    let mut second = oracle.tables[0].clone();
+    second.id = serde_json::from_value(json!("t0002")).unwrap();
+    second.name = "sHARED ".into();
+    oracle.tables.push(second);
+    for candidate in plan(&oracle).values() {
+        assert_eq!(candidate.reasons, [(crate::codes::SQL_NAME, None)].into());
+    }
+
+    oracle.tables.pop();
+    oracle.tables[0].fields[0].name = "Shared".into();
+    let mut duplicate = oracle.tables[0].fields[0].clone();
+    duplicate.name = "sHARED ".into();
+    oracle.tables[0].fields.push(duplicate);
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [
+            (crate::codes::SQL_NAME, Some(0)),
+            (crate::codes::SQL_NAME, Some(1))
+        ]
+        .into()
+    );
+}
+
+#[test]
+fn sql_refusal_for_a_second_autonumber() {
+    use super::{ValueType, data::plan::plan};
+    let mut oracle = sql_single_field_oracle();
+    let table = &mut oracle.tables[0];
+    let id = table.id;
+    table.fields[0].value_type = Some(ValueType::LongInteger);
+    table.fields[0].auto_number = true;
+    assert!(plan(&oracle)[&id].reasons.is_empty());
+    let mut second = oracle.tables[0].fields[0].clone();
+    second.name = "Other".into();
+    oracle.tables[0].fields.push(second);
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [(crate::codes::SQL_UNMAPPED_FIELD, Some(1))].into()
+    );
+}
+
+#[test]
+fn sql_reports_an_undescribed_table_and_does_not_publish() {
+    use super::{Finding, FindingDetail, ObjectKind, ReadFailure, ReadFailureObject};
+
+    let fixture = access::bundle("synthetic3");
+    let mut oracle = open(fixture.dir()).unwrap().oracle;
+    let missing = oracle.tables.pop().unwrap();
+    let name = missing.name;
+    let rows = fixture
+        .dir()
+        .join("oracle")
+        .join(missing.rows.unwrap().file);
+    fs::remove_file(rows.with_extension("hashes")).unwrap();
+    fs::remove_file(rows).unwrap();
+    oracle.findings.push(Finding {
+        exporter: oracle.exporter.clone(),
+        detail: FindingDetail::ReadFailed {
+            object: ReadFailureObject::Description {
+                name: name.clone(),
+                object_kind: ObjectKind::Table,
+            },
+            failure: ReadFailure::EngineError { error: 3167 },
+        },
+    });
+    oracle.findings.sort_by_key(|f| f.detail.order_key().0);
+    write_oracle(fixture.dir(), &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let report = super::data::write_project(fixture.dir(), &out).unwrap();
+    assert!(
+        !report.published,
+        "an undescribed table must block publication"
+    );
+    assert!(!out.exists());
+    let shown = serde_json::to_value(report).unwrap();
+    assert_eq!(
+        shown["undescribedTables"],
+        json!([{"name": name, "code": "ACC0815", "severity": "warning"}])
+    );
+    let counts = &shown["counts"];
+    assert_eq!(counts["undescribedTables"], 1);
+    assert_eq!(counts["byCode"]["ACC0815"], 1);
+    assert_eq!(counts["carried"], 1);
+    assert_eq!(counts["refused"], 0);
+    assert_eq!(counts["rowsProved"], 2);
+    assert_eq!(counts["files"], 0);
+    assert!(!counts.to_string().contains(&name));
+}
+
+#[test]
+fn sql_report_omits_unknown_hidden_flag() {
+    let fixture = access::bundle("synthetic1");
+    let mut oracle = open(fixture.dir()).unwrap().oracle;
+    oracle.tables[0].hidden = None;
+    write_oracle(fixture.dir(), &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let report = super::data::write_project(fixture.dir(), &out).unwrap();
+    assert!(report.published);
+    let json = serde_json::to_value(report).unwrap();
+    assert!(json["tables"][0].get("hidden").is_none());
+}
+
+#[test]
+fn sql_refuses_withheld_table_rows_even_when_a_payload_exists() {
+    use super::{
+        Finding, FindingDetail, ObjectId, ReadFailure, ReadFailureObject, data::write_project,
+    };
+
+    let fixture = access::bundle("synthetic1");
+    let original = open(fixture.dir()).unwrap().oracle;
+    let table = original.tables[0].id;
+    let object = ObjectId::Table { table };
+    for (detail, field) in [
+        (
+            FindingDetail::TableTooLarge {
+                table,
+                count: 3,
+                limit: 2,
+            },
+            None,
+        ),
+        (
+            FindingDetail::ValueTooLarge {
+                object,
+                column: std::num::NonZeroU32::MIN,
+                count: 1,
+                bytes: 11,
+                limit: 10,
+            },
+            Some(original.tables[0].fields[0].name.as_str()),
+        ),
+        (
+            FindingDetail::RowTooLarge {
+                object,
+                count: 1,
+                bytes: 11,
+                limit: 10,
+            },
+            None,
+        ),
+        (
+            FindingDetail::ReadFailed {
+                object: ReadFailureObject::TableRows { table },
+                failure: ReadFailure::EngineError { error: 3167 },
+            },
+            None,
+        ),
+    ] {
+        let mut oracle = original.clone();
+        oracle.findings.push(Finding {
+            exporter: oracle.exporter.clone(),
+            detail,
+        });
+        oracle
+            .findings
+            .sort_by_key(|finding| finding.detail.order_key().0);
+        write_oracle(fixture.dir(), &oracle);
+        let output = Fixture::new("sentinel", b"");
+        let out = output.dir().join("project");
+        let report = serde_json::to_value(write_project(fixture.dir(), &out).unwrap()).unwrap();
+        assert_eq!(report["tables"][0]["carried"], false);
+        let reason = &report["tables"][0]["reasons"][0];
+        assert_eq!(reason["code"], "ACC0704");
+        assert_eq!(
+            reason.get("field").and_then(serde_json::Value::as_str),
+            field
+        );
+        assert!(!out.join("Tables/t0001.sql").exists());
+    }
+}
+
+#[test]
+fn sql_project_snapshot_includes_every_file_and_repeats_byte_for_byte() {
+    let fixture = access::bundle("synthetic1");
+    let output = Fixture::new("sentinel", b"");
+    let first = output.dir().join("first");
+    let second = output.dir().join("second");
+    let report = super::data::write_project(fixture.dir(), &first).unwrap();
+    assert!(report.published);
+    assert!(
+        super::data::write_project(fixture.dir(), &second)
+            .unwrap()
+            .published
+    );
+    let paths = [
+        "database.sqlproj",
+        "Tables/t0001.sql",
+        "Tables/t0002.sql",
+        "Tables/t0003.sql",
+        "Check/schema.sql",
+        "Check/t0001.sql",
+        "Check/t0002.sql",
+        "Check/t0003.sql",
+        "Script.PostDeployment.sql",
+    ];
+    assert_eq!(
+        serde_json::to_value(report.counts).unwrap()["files"],
+        paths.len()
+    );
+    let mut snapshot = String::new();
+    for path in paths {
+        let bytes = fs::read(first.join(path)).unwrap();
+        assert_eq!(bytes, fs::read(second.join(path)).unwrap(), "{path}");
+        snapshot.push_str(&format!("=== {path}\n"));
+        snapshot.push_str(std::str::from_utf8(&bytes).unwrap());
+    }
+    assert!(snapshot.contains("SET IDENTITY_INSERT [dbo]."));
+    insta::assert_snapshot!("sql_project", snapshot);
+}
+
+#[test]
+fn sql_project_proof_names_changed_keys_and_counts_duplicate_rows() {
+    use super::data::{verify_project, write_project};
+    let fixture = access::bundle("synthetic5");
+    let mut oracle = open(fixture.dir()).unwrap().oracle;
+    let pair = oracle.tables.iter_mut().find(|t| t.name == "Pair").unwrap();
+    let index = pair.rows.as_mut().unwrap();
+    let input = fixture.dir().join("oracle").join(&index.file);
+    let first = fs::read_to_string(&input).unwrap();
+    let changed = first.replace("1\ttwo\t\\N", "1\ttwo\t8000000000000000");
+    #[expect(clippy::disallowed_types, reason = "three synthetic fixture rows")]
+    let mut lines: Vec<_> = changed
+        .lines()
+        .map(|line| {
+            let mut row = super::Row::new();
+            let cols = [
+                super::rows::ColumnType::new(super::ValueType::LongInteger, None).unwrap(),
+                super::rows::ColumnType::new(super::ValueType::Text, None).unwrap(),
+                super::rows::ColumnType::new(super::ValueType::Double, None).unwrap(),
+            ];
+            let encoded = format!("{line}\n");
+            super::rows::parse_row(encoded.as_bytes(), &cols, &mut row).unwrap();
+            (super::rows::hash_row(&row), encoded)
+        })
+        .collect();
+    lines.sort();
+    let rows: String = lines.iter().map(|(_, line)| line.as_str()).collect();
+    let hashes: String = lines.iter().map(|(hash, _)| format!("{hash}\n")).collect();
+    fs::write(input, &rows).unwrap();
+    fs::write(fixture.dir().join("oracle/tables/t0005.hashes"), &hashes).unwrap();
+    index.sha256 = Sha256Digest::of(rows.as_bytes());
+    index.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
+    write_oracle(fixture.dir(), &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let pairs = workspace.dir().join("pairs");
+    let shelf = workspace.dir().join("shelf");
+    let shelf_fixture = access::bundle("synthetic1");
+    assert!(write_project(fixture.dir(), &pairs).unwrap().published);
+    assert!(
+        write_project(shelf_fixture.dir(), &shelf)
+            .unwrap()
+            .published
+    );
+    let handles = [(&shelf, &shelf_fixture), (&pairs, &fixture)];
+    let scripts = handles
+        .each_ref()
+        .map(|(p, _)| fs::read_to_string(p.join("Script.PostDeployment.sql")).unwrap());
+    let mut receipt = Vec::new();
+    for (fixture, label, from, to, table, key, changed, missing, extra) in [
+        (
+            0,
+            "integer lowered",
+            "(1, N'North', 10, N'first');",
+            "(1, N'North', 9, N'first');",
+            "t0003",
+            Some(json!(["1"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            0,
+            "space added",
+            "(1, N'North', 10, N'first');",
+            "(1, N'North ', 10, N'first');",
+            "t0003",
+            Some(json!(["1"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            1,
+            "negative zero lost",
+            "-0E0",
+            "0.0000000000000000E+000",
+            "t0005",
+            Some(json!(["1", "two"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            1,
+            "last digit changed",
+            "1.5000000000000000E+000",
+            "1.5000000000000002E+000",
+            "t0005",
+            Some(json!(["1", "one"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            0,
+            "null made empty",
+            "(2, N'South', 4, NULL);",
+            "(2, N'South', 4, N'');",
+            "t0003",
+            Some(json!(["2"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            0,
+            "columns swapped",
+            "(1, N'North', 10, N'first');",
+            "(1, N'first', 10, N'North');",
+            "t0003",
+            Some(json!(["1"])),
+            1,
+            0,
+            0,
+        ),
+        (
+            1,
+            "duplicate deleted",
+            "    INSERT INTO [dbo].[Loose] ([N], [S]) VALUES (7, N'same');\n",
+            "",
+            "t0003",
+            None,
+            0,
+            1,
+            0,
+        ),
+        (
+            1,
+            "row added",
+            "    INSERT INTO [dbo].[Loose] ([N], [S]) VALUES (7, N'same');\n",
+            "    INSERT INTO [dbo].[Loose] ([N], [S]) VALUES (7, N'same');\n    INSERT INTO [dbo].[Loose] ([N], [S]) VALUES (99, N'new');\n",
+            "t0003",
+            None,
+            0,
+            0,
+            1,
+        ),
+    ] {
+        let (project, source) = handles[fixture];
+        let script = &scripts[fixture];
+        let altered = script.replacen(from, to, 1);
+        assert_ne!(script, &altered, "must mutate {from:?}");
+        fs::write(project.join("Script.PostDeployment.sql"), altered).unwrap();
+        let proof = verify_project(source.dir(), project).unwrap();
+        let differences = serde_json::to_value(proof.differences).unwrap();
+        assert_eq!(differences.as_array().unwrap().len(), 1);
+        assert!(
+            differences
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|d| d["table"] == table
+                    && d.get("key") == key.as_ref()
+                    && (key.is_some() || d["hash"].as_str().is_some())
+                    && d["changed"] == changed
+                    && d["missing"] == missing
+                    && d["extra"] == extra),
+            "{from:?}: {differences}"
+        );
+        println!("ACC0710 {label}: {differences}");
+        receipt.push(format!("{label}: {differences}"));
+    }
+    insta::assert_snapshot!("ACC0710", receipt.join("\n"));
+}
+
+#[test]
 fn the_manifest_must_publish_completion_before_any_payload_is_checked() {
     let mut bundle = TestBundle::new();
     bundle.remove("package.accdt");

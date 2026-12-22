@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/access.rs
+expression: "reasons.join(\"\\n\")"
+---
+synthetic2 Item.Files
+synthetic2 Item.Colours
+synthetic2 Item.Numbers

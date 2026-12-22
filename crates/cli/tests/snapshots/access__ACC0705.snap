@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/access.rs
+expression: "reasons.join(\"\\n\")"
+---
+synthetic5 NonFinite.R4
+synthetic5 NonFinite.R8

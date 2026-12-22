@@ -1,0 +1,8 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+[c] nvarchar(max)
+CONVERT(nvarchar(max), 0x61000A0047004F000A006200)
+CASE WHEN [c] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([c]))) + CONVERT(varbinary(max), [c]) END
+CONVERT(nvarchar(max), 0x000000D8)

@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/access.rs
+expression: "reasons.join(\"\\n\")"
+---
+synthetic2 Item.LineTotal
+synthetic5 Edge.NextByte

@@ -1,0 +1,7 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+[c] varbinary(max)
+0x00FE
+CASE WHEN [c] IS NULL THEN 0x00 ELSE 0x01 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([c]))) + [c] END

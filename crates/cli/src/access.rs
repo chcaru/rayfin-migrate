@@ -32,6 +32,11 @@ enum Command {
     /// The complete output is as sensitive as the database. Use --summary to share counts
     /// and codes without the database's text.
     Inventory(InventoryArgs),
+    /// Write an exported bundle's tables to a SQL database project without connecting to Fabric.
+    ///
+    /// The project and complete JSON output are as sensitive as the database.
+    /// Use --summary to print counts and codes only, without names, values, or keys.
+    Data(DataArgs),
     /// Assemble the forms reached from one or more named hosts and print the input as JSON.
     ///
     /// The output is as sensitive as the database it describes.
@@ -49,6 +54,18 @@ struct InventoryArgs {
     path: PathBuf,
     /// Print shareable counts and diagnostic codes, without the file's name, object names,
     /// SQL or diagnostic details.
+    #[arg(long)]
+    summary: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct DataArgs {
+    /// Folder produced by the Access exporter.
+    bundle: PathBuf,
+    /// Project destination; must be absent or an empty directory.
+    #[arg(long)]
+    out: PathBuf,
+    /// Print only counts and codes on stdout.
     #[arg(long)]
     summary: bool,
 }
@@ -285,6 +302,33 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 })?,
             };
             crate::print_json(&report(&result, args.summary, None))
+        }
+        Command::Data(args) => {
+            let report = match bundle::data::write_project(&args.bundle, &args.out) {
+                Ok(report) => report,
+                Err(error) => {
+                    let code = match error {
+                        bundle::data::Error::DifferentInventory => {
+                            Some(codes::INVENTORY_DIFFERENCE)
+                        }
+                        bundle::data::Error::Script { .. } => Some(codes::SQL_ROW_PROOF),
+                        _ => None,
+                    };
+                    if let Some(code) = code {
+                        crate::print_json(&serde_json::json!({ "byCode": { code.as_str(): 1 } }))?;
+                    }
+                    return Err(error.into());
+                }
+            };
+            if args.summary {
+                crate::print_json(&report.counts)?;
+            } else {
+                crate::print_json(&report)?;
+            }
+            if !report.published {
+                anyhow::bail!("no verified project was published");
+            }
+            Ok(())
         }
         Command::Forms(args) => {
             const MAX_ENGINE_METADATA_BYTES: usize = 8 * 1024 * 1024;

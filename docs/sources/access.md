@@ -1,9 +1,11 @@
 # Microsoft Access databases as a source
 
-**Status: in progress.** Nothing is migrated yet. What exists: `rayfin-migrate access inventory`
-reads a database saved as a template (`.accdt`) or the exporter's bundle folder and reports its
-inventory, coverage and diagnostics. This document says what reading and migrating an Access
-database takes and what the result would be, slice by slice. A statement marked "checked" or
+**Status: in progress.** `rayfin-migrate access inventory` reads a database saved as a template
+(`.accdt`) or the exporter's bundle folder and reports its inventory, coverage and diagnostics.
+[`rayfin-migrate access data`](#the-tools-output-for-the-data) writes and checks an offline SQL
+database project for an export bundle. It does not deploy to Fabric.
+This document says what reading and migrating an Access database takes and what the result
+would be, slice by slice. A statement marked "checked" or
 "measured" was tried by hand or with a prototype: with Access 16.0 (build 20729) and its engine
 on synthetic databases made for the purpose, on the first sample in counts only, or against a
 SQL database in a Fabric workspace, as each says. A statement about Access that was not tried
@@ -371,7 +373,7 @@ did under the newer shell these measurements were made with.
 
 Its diagnostics have a code area of their own, `ACC`, with a band of numbers per subject: the
 file and opening it, coverage, types, queries, keys and relationships, application objects,
-forms and their assembly, and the comparison of a package with the engine's inventory.
+forms and their assembly, the SQL database project, and the comparison of a package with the engine's inventory.
 A code, once published, keeps its meaning. A diagnostic is of the tool's shared kind. It names
 the part of the package it concerns and the object: a kind and the object's own name, a field
 under its table. Such a name is one the database's author chose and can be a person's or an
@@ -435,8 +437,8 @@ What Rayfin's public documentation says about that connector
   date and time types to a date; `uniqueidentifier` to a string; the character types to a
   string. Any other type is read as text, with a warning.
 
-What was measured on top of that, on one table and one view made for the purpose
-([record](../spikes/access-sql-connector.md)):
+What was measured on top of that, on one table and one view made for the purpose, follows.
+The experimental record is not in this repository; the live step, once built, is to measure this again:
 
 - **Through the connector a page shows exactly text, booleans, dates as text, whole numbers up
   to 2^53 and decimals of up to fifteen significant digits.** The service writes a
@@ -482,16 +484,45 @@ whose name collides with a name the generated API reserves is renamed by a state
 
 ### The tool's output for the data
 
-The front end writes the data plan as text, offline and deterministically: a SQL database
-project, which is one project file and one `.sql` file per object (a table with its keys,
-relationships and constraints; a view), and the rows in a form a bulk load reads. Applying them
-is a separate, live step. So the continuous integration can check every character of what would
-be run, with snapshot tests, and a run against Fabric adds only the application and the gates.
-This is how the tool already treats a semantic model: a folder of text, then a deployment.
+Run `rayfin-migrate access data <BUNDLE> --out <DIR> [--summary]` on an exported bundle
+folder. The destination must be absent or an empty directory. `--out .` in an empty folder
+fails because staging makes that folder nonempty; use a named destination instead. A killed
+run may leave a `.access-data-*` staging directory beside the output that contains rows.
+The command writes a
+deterministic `database.sqlproj`, a table definition and a hash view per carried table, the
+`rfm_check` schema, and `Script.PostDeployment.sql`. The load uses a transaction and inserts
+rows only into empty tables, keeping any integer AutoNumber values. The SQL filenames use
+table IDs, not names. Primary key names start with `pk_` and the table ID; the tool takes the
+first available numeric suffix if that name would collide with a table.
+
+A table's columns, primary key and rows are written as the export holds them, or it is refused
+with every applicable reason and field named. This
+includes unsupported types, calculated or complex fields, unavailable rows, non-finite
+numbers, dates finer than milliseconds, and names, keys or values the target cannot hold.
+Only a table name beginning with `#` is refused on account of that character.
+If the exporter could not describe a table, the report lists it separately in
+`undescribedTables` with an `ACC0815` warning. It counts these tables separately from refusals,
+and it does not publish an incomplete project.
+Only columns and primary keys are carried. The JSON names and counts the other indexes,
+defaults, validation rules, restrictions on empty text, automatic Replication ID values,
+relationships and links left behind. The project and full JSON are as sensitive as the
+database; `--summary` prints only counts and codes.
+
+Before publishing anything, the command reads the entire bundle and independently parses
+its written `INSERT` statements. It compares row hashes with the exporter's as a multiset,
+including duplicates. A difference is reported by primary key, or by hash for an unkeyed
+table. This proves the offline script against the export, not that SQL parses it the same
+way or that the hash views compute the same hashes. Only a live run proves that.
+Nor does it show that the export equals the database, or check the table definitions.
+The command exits 1 without publishing if proof fails, the inventories disagree, a table
+could not be described, or no table can be carried. Named table refusals otherwise do not
+make the command fail.
 
 Fabric's public REST API creates and updates a SQL database item from exactly such a project
 ([SQL database definition](https://learn.microsoft.com/en-us/rest/api/fabric/articles/item-management/definitions/sql-database-definition)):
-the service builds it and deploys it. Measured ([record](../spikes/access-sql-connector.md)):
+the service builds it and deploys it. The offline command does not call this API. A
+prototype measured the following; its record is not in this repository; the live step,
+once built, is to measure this again:
 
 - A project file of five lines and one `.sql` file per object created a database in one call,
   and updated it, with a project file that names version 2.1 of the SQL projects SDK.
@@ -499,49 +530,55 @@ the service builds it and deploys it. Measured ([record](../spikes/access-sql-co
   database are loaded through the same call, as text the tool wrote offline.
 - Deploying an app with the connector creates a GraphQL item beside it. In a test on 2026-12-19, decimals and 64-bit integers written to it as literals kept every digit.
 - **The data gate needs no app.** A GraphQL item of the tool's own, over views that the tool
-  wrote, is created through the public REST API and read with the tool's token
-  ([record](../spikes/access-data-gate.md)). The whole database (tables, indexes, the gate's
-  views and the load) was created in one call to the general item endpoint.
+  wrote, was created through the public REST API and read with the tool's token. The whole
+  prototype database (tables, indexes, the gate's views and the load) was created in one call
+  to the general item endpoint. The experimental record is not in this repository; the
+  live step, once built, is to measure this again.
 
 None of these needs a SQL client in the tool. What a large table needs is
 [open question 4](#open-questions).
 
 ### Types
 
-Proposed. "Access states" is the SQL type in the package (checked for every row that has one).
-The notes give the documented behaviour of Access and of SQL Server's types, not yet tried here:
-each row needs a test that compares the engine's values with the target's, on a synthetic table
-that holds the edge cases, and that test is what establishes the row.
+"Access states" is the SQL type in the package (checked for every row that has one).
+The column is what `access data` writes; a field of a type marked refused makes the tool refuse its whole table. Notes
+marked measured refer to prototype runs, not to the command's offline proof.
 
-| Access type | Access states | Proposed column | Notes |
+| Access type | Access states | Project column | Notes |
 |---|---|---|---|
 | Yes/No | `bit` | `bit not null` | Access stores -1 and 0; the target holds 1 and 0. A Yes/No in a table is never null; one that comes out of an outer join in a query can be |
 | Byte | `tinyint` | `tinyint` | |
 | Integer | `smallint` | `smallint` | |
 | Long Integer | `int` | `int` | |
-| AutoNumber | `int` | `int identity`, with the original values kept on load | An AutoNumber that is a Replication ID becomes `uniqueidentifier` |
+| AutoNumber | `int` | `int IDENTITY(1,1)`, with the original values kept on load | An AutoNumber that is a Replication ID becomes `uniqueidentifier`; its automatic value is left behind |
 | Large Number | none | `bigint` | The type comes from the oracle file. Exact in the database and in the connector's response; a page shows a value above 2^53 rounded (measured) |
 | Single | `real` | `real` | The bits are stored as held, the smallest subnormal and negative zero among them (measured) |
 | Double | `float` | `float` | The bits are stored as held, the largest double and negative zero among them (measured). A double below the smallest normal one is stored as zero when it is written as a literal and exactly when it is made by arithmetic, so the load writes such a value as an expression (measured). The connector's response gives 16 significant digits, so the data gate does not read values back through it ([The gates](#the-gates)). Access accepts NaN and the infinities (measured) and the target does not: a field that holds one blocks its table by name |
 | Currency | `money` | `decimal(19,4)` | The same range and scale as `money`, and exact in the database and in the connector's response; a page shows more than fifteen significant digits rounded (measured) |
-| Decimal | `decimal` when the field was declared with a precision; none for one made through the engine's object model without one (measured) | `decimal(p,s)` with the field's own precision and scale | From the oracle file, which takes them from the engine's field properties (measured: 28 and 10 as declared, and its values are stored as held). A field whose stated precision is above the engine's 28 is not exported: the engine itself does not read it back as written (measured) |
-| Date/Time | `datetime` | `datetime2(3)` | `datetime` cannot hold a date before 1753; Access can. A zero date in Access is 30 December 1899. A date has no time zone, in Access or in the target. The engine hands a date over to the millisecond; values finer than that are counted per field and listed as a loss (measured: such a value can be made) |
-| Date/Time Extended | none | Blocked by name until it is mapped and tested | |
+| Decimal | `decimal` when the field was declared with a precision; none for one made through the engine's object model without one (measured) | `decimal(p,s)` with the field's own precision and scale | From the oracle file, which takes them from the engine's field properties (measured: 28 and 10 as declared, and its values are stored as held). A field without a stated precision or scale makes the tool refuse its table. A field whose stated precision is above the engine's 28 is not exported: the engine itself does not read it back as written (measured) |
+| Date/Time | `datetime` | `datetime2(3)` | `datetime` cannot hold a date before 1753; Access can. A zero date in Access is 30 December 1899. A date has no time zone, in Access or in the target. The engine hands a date over to the millisecond; a field with a finer value makes the tool refuse its table |
+| Date/Time Extended, Binary or unknown type | none | Refused by name | No mapped column |
 | Short Text | `nvarchar(n)` | `nvarchar(n)` | |
-| Long Text | `ntext` | `nvarchar(max)` | Known as Long Text by its type, never guessed from a size. Rich text is flagged |
+| Long Text | `ntext` | `nvarchar(max)` | Known as Long Text by its type, never guessed from a size. `access data` does not flag rich text. |
 | Hyperlink | `ntext` | `nvarchar(max)` | Holds display text, address and sub-address in one value, separated by `#`. The page plan parses it |
 | Replication ID | `uniqueidentifier` | `uniqueidentifier` | |
 | OLE Object | `image` | `varbinary(max)` | The bytes are stored as held (measured on a short value). What a page does with them is another matter: they are the object as Access wraps it, not a picture |
-| Attachment | none (a complex type) | Not a column: a hidden child table, blocked by name at first | The parent's value columns migrate and are gated whole. The table's verdict is then "migrated, with named fields not migrated", with the count of entries, and nothing printed for the database reads as complete while that count is above zero. Later a child table keyed by the parent's key |
-| Multi-valued field | none (a complex type) | Not a column: a hidden child table, blocked by name at first | As for an attachment. Later a child table |
-| Calculated field | the result's type | A computed column, when its expression translates | Otherwise blocked by name. Never a stored copy of Access's value |
+| Attachment | none (a complex type) | Refused by name | A later implementation could write a child table keyed by the parent's key |
+| Multi-valued field | none (a complex type) | Refused by name | As for an attachment |
+| Calculated field | the result's type | Refused by name | A later implementation could translate the expression, not store a copy of Access's value |
 
 ### Keys, relationships and constraints
 
-- A primary key, single or composite, stays the primary key. A unique index stays unique.
+- In the offline project, a primary key stays the primary key, in field order and direction.
+  Required and key fields, Yes/No, and AutoNumber are `NOT NULL`. Secondary indexes,
+  relationships, defaults and validation rules are reported but not written.
+
+The fuller design, not yet implemented:
+
+- A unique index stays unique.
 - A relationship that enforces integrity becomes a foreign key with the same cascade rules. One
   that does not enforce it is recorded and reported, and is not made a constraint.
-- A required field is `not null`. A default value and a validation rule become a default and a
+- A default value and a validation rule become a default and a
   check constraint when their expression translates, and are reported by name when it does not.
 - An index that is neither primary nor unique is carried as an index. Its settings that the
   target has no equal for are reported.
@@ -743,7 +780,7 @@ field by the exporter and never changed in silence:
   target's floating-point type holds none of them: such a field blocks its table by name;
 - **a time finer than a millisecond.** A date is a number of days, and one computed from a
   number can be finer than the millisecond the engine hands over. The row holds the
-  millisecond, and the count of such values is a named loss;
+  millisecond. The exporter reports the count by field, and `access data` refuses the table;
 - a negative zero, a text that holds a NUL, and a surrogate with no partner are kept as they
   are.
 
@@ -770,8 +807,9 @@ reason. The numbering is the tool's ([validation.md](../validation.md#gates)).
 
 ### The data gate, as measured
 
-On a synthetic database of edge values, against a SQL database in a Fabric workspace
-([record](../spikes/access-data-gate.md)):
+The following was measured on a synthetic database of edge values, against a SQL database in
+a Fabric workspace. The experimental record is not in this repository; the live step,
+once built, is to measure this again:
 
 - **The row hashes computed in the target equalled the engine's for every row**, read through a
   SQL connection and through the gate's own GraphQL item: the limits of every numeric type,
@@ -920,6 +958,16 @@ if none.
 | `ACC0508` | warning | A shared picture name or relationship could not be resolved. |
 | `ACC0509` | warning | The navigation pane part is absent, so the reader could not look for modules without parts. |
 | `ACC0510` | warning | The navigation pane shape was not fully read, or diagnostic caps left findings for possible module rows unlisted. The message names each reason that applies. |
+| `ACC0701` | refusal | A calculated field. |
+| `ACC0702` | refusal | An attachment or multi-valued field. |
+| `ACC0703` | refusal | A field has no mapped column or canonical value form. |
+| `ACC0704` | refusal | Rows were withheld because a table, row or value exceeded a limit or could not be read, or rows were not exported and no other reason explains it. |
+| `ACC0705` | refusal | A field holds a non-finite value. |
+| `ACC0706` | refusal | A field holds a time finer than a millisecond. |
+| `ACC0707` | refusal | A table or field name cannot be used in the project: it is blank, longer than 128 UTF-16 units, contains a control character or `$(`, or collides when case and trailing spaces are ignored. A table name beginning with `#` is also refused; SQL treats it as temporary. |
+| `ACC0708` | refusal | The primary key is invalid, contains a field without a bounded key size, or exceeds 900 declared bytes. |
+| `ACC0709` | refusal | A null, text or number cannot be held by its target column. |
+| `ACC0710` | error | The written rows could not be read or their hashes differ from the exporter's. No project is published. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |
@@ -1485,6 +1533,11 @@ A pull request says which gates it did not run.
   count of nulls is checked against the engine's own; and the exporter's proof compares its
   rows with the rows Access wrote into the package, a second witness that shares none of the
   code. Measured: the second witness showed a cell the first had lost.
+- `access data` writes and checks a project offline; it does not deploy it or prove the live
+  database. It cannot carry a table that would lose a row value, and it does not recreate
+  relationships, secondary indexes, defaults, validation rules or linked tables.
+  The offline check does not compare key values under the target's collation; two keys that
+  collation treats as equal make the load fail.
 - The complete output of the inventory command prints each query's SQL whole, and SQL can hold
   a literal. Its summary prints counts and codes only.
 - A page shows a 64-bit integer above 2^53 and a decimal of more than fifteen significant

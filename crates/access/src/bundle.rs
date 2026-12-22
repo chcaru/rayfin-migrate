@@ -9,6 +9,7 @@
 )]
 
 mod compare;
+pub mod data;
 mod double;
 mod finding;
 mod input;

@@ -1,0 +1,7 @@
+---
+source: crates/access/src/../tests/support/bundle.rs
+expression: snapshot
+---
+[c] uniqueidentifier
+'00000000-0000-0000-0000-000000000001'
+CASE WHEN [c] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(LOWER(CONVERT(nvarchar(36), [c]))))) + CONVERT(varbinary(max), LOWER(CONVERT(nvarchar(36), [c]))) END
