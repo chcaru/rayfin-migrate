@@ -82,9 +82,9 @@ impl Judged {
                 .unwrap_or_else(|| UNKNOWN.to_owned()),
             drawn: sheet.layer.clone().unwrap_or_else(|| NONE.to_owned()),
             capture: card
-                .workbook
-                .capture_sha256
-                .clone()
+                .source
+                .workbook()
+                .and_then(|workbook| workbook.capture_sha256.clone())
                 .unwrap_or_else(|| UNKNOWN.to_owned()),
             rules: crate::rules::print(&card.rules).unwrap_or_else(unknown),
         }

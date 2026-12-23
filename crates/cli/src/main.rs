@@ -4,7 +4,8 @@
 //! and errors on stderr, and a non-zero exit code on failure (1 for a failed command, 2 for a
 //! usage error; `run` and `fleet run` exit with 3 when they passed only with accepted
 //! deviations and with 5 when they passed but a gate lacked an input the user can give
-//! ("passed, not fully evaluated"); `oracle capture`
+//! ("passed, not fully evaluated"). The shared report dispatch also uses 5 when the report
+//! was not fully compared or all visuals matched but other gates were not run. `oracle capture`
 //! and `oracle evidence` exit with 4 when they ran out of time).
 
 mod access;

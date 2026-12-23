@@ -261,6 +261,10 @@ fn run(dir: &Path) -> Result<Inputs, Error> {
              be read ({e}); run it again"
         ))
     })?;
+    let workbook = card
+        .source
+        .workbook()
+        .ok_or_else(|| Error::Usage("repair of a report comparison is not supported".to_owned()))?;
     let artifact = |name: &str| card.artifacts.get(name).map(|p| util::join(dir, p));
     let app_dir = artifact("app").filter(|p| p.is_dir());
     let input: Option<AppInput> = named(dir, &card, "input")?;
@@ -273,7 +277,7 @@ fn run(dir: &Path) -> Result<Inputs, Error> {
         .map(|a| a.package.clone())
         .or_else(|| input.as_ref().map(|i| i.app.package.clone()))
         .or_else(|| app_dir.as_deref().map(util::file_name))
-        .unwrap_or_else(|| card.workbook.file.clone());
+        .unwrap_or_else(|| workbook.file.clone());
     let mut g4b = Vec::new();
     let mut g4c = Vec::new();
     for mode in [DataMode::Fixture, DataMode::Live] {
@@ -303,9 +307,9 @@ fn run(dir: &Path) -> Result<Inputs, Error> {
         dir: dir.to_path_buf(),
         app_dir,
         tool: Some(format!("{} ({})", card.tool.version, card.tool.commit)),
-        workbook_sha256: Some(card.workbook.sha256.clone()).filter(|s| !s.is_empty()),
-        capture_sha256: card.workbook.capture_sha256.clone(),
-        evidence_sha256: card.workbook.evidence_sha256.clone(),
+        workbook_sha256: Some(workbook.sha256.clone()).filter(|s| !s.is_empty()),
+        capture_sha256: workbook.capture_sha256.clone(),
+        evidence_sha256: workbook.evidence_sha256.clone(),
         model: card.app.as_ref().map(|a| a.model.clone()),
         plan,
         design,

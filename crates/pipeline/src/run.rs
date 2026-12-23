@@ -35,6 +35,8 @@
 //! become readable; the model step retries it on exactly that error, within a bound, and records
 //! the wait as the step `tables readable` (see `readiness`).
 
+pub mod source;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

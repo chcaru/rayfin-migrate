@@ -17,6 +17,7 @@ use rfm_ir::gates::{
     TooltipReason, TooltipStatus, TooltipsLine, TooltipsStatus, Unevaluated, UnheldDates,
     WorkbookIdentity, WorksheetScore, WorkspaceItems,
 };
+use rfm_ir::gates::{ReportEvidenceStatus, ReportScore, ReportVisualOutcome, ScorecardSource};
 
 use crate::accepted;
 use crate::data::DataOutcome;
@@ -176,7 +177,9 @@ pub fn scorecard(
         version: RUN_SCORECARD_VERSION,
         tool: identity.tool,
         packages: identity.packages,
-        workbook: identity.workbook,
+        source: ScorecardSource::Tableau {
+            workbook: Box::new(identity.workbook),
+        },
         captured_at: results.captured_at.clone(),
         app,
         passed: false,
@@ -239,6 +242,107 @@ pub fn scorecard(
         }
     }
     card
+}
+
+pub(crate) fn report_scorecard(
+    file: String,
+    tool: ToolIdentity,
+    comparison: crate::ReportComparison,
+) -> RunScorecard {
+    let crate::ReportComparison {
+        evidence_status,
+        mut visuals,
+    } = comparison;
+    if evidence_status != Some(ReportEvidenceStatus::Available) {
+        for visual in &mut visuals {
+            if visual.outcome == ReportVisualOutcome::ProducedValuesMatched {
+                visual.outcome = ReportVisualOutcome::ProducedNotCompared;
+                visual.reason = Some("noUsableEvidence".to_owned());
+            }
+        }
+    }
+    let failures: Vec<String> = visuals
+        .iter()
+        .filter(|visual| visual.outcome == ReportVisualOutcome::ProducedValuesFailed)
+        .map(|visual| {
+            format!(
+                "{}: {}",
+                visual.id,
+                visual.reason.as_deref().unwrap_or("values failed")
+            )
+        })
+        .collect();
+    let result = if !failures.is_empty() {
+        RunResult::Failed
+    } else if !visuals.is_empty()
+        && visuals
+            .iter()
+            .all(|visual| visual.outcome == ReportVisualOutcome::ProducedValuesMatched)
+    {
+        RunResult::PassedNotFullyEvaluated
+    } else {
+        RunResult::NotFullyCompared
+    };
+    let unevaluated = [
+        GateId::G0,
+        GateId::G2,
+        GateId::G3,
+        GateId::G4a,
+        GateId::G4b,
+        GateId::G4c,
+        GateId::G5,
+        GateId::G6,
+        GateId::LiveData,
+        GateId::Connector,
+        GateId::Modules,
+        GateId::Domains,
+    ]
+    .map(|gate| Unevaluated {
+        gate,
+        mode: None,
+        cause: "notRun".to_owned(),
+        supply: "a run that evaluates this gate".to_owned(),
+    })
+    .into();
+    RunScorecard {
+        version: RUN_SCORECARD_VERSION,
+        tool,
+        packages: None,
+        source: ScorecardSource::Report {
+            report: ReportScore {
+                file,
+                evidence_status,
+                visuals,
+            },
+        },
+        captured_at: None,
+        app: None,
+        passed: false,
+        result,
+        fixture_only: false,
+        fixture_plan: None,
+        unevaluated,
+        failures,
+        failed_checks: Vec::new(),
+        accepted_deviations: None,
+        tokens: 0,
+        gates: Vec::new(),
+        dashboards: Vec::new(),
+        worksheets: Vec::new(),
+        model_print: None,
+        rules: crate::rules::digests(),
+        unheld_dates: Vec::new(),
+        speed: None,
+        deploy: None,
+        fleet: None,
+        items: Default::default(),
+        steps: Vec::new(),
+        placeholders: BTreeMap::new(),
+        omissions: BTreeMap::new(),
+        migrated: None,
+        diagnostics: BTreeMap::new(),
+        artifacts: BTreeMap::new(),
+    }
 }
 
 /// Applies the accepted deviations to the card's failed checks and settles the run's result:
@@ -2584,12 +2688,13 @@ fn outcome(outcome: Option<GateOutcome>) -> &'static str {
 }
 
 /// The run's verdict in words: `pass`, `passed with accepted deviations`, `passed, not fully
-/// evaluated` or `not passing`.
+/// evaluated`, `not fully compared` or `not passing`.
 pub fn verdict(card: &RunScorecard) -> &'static str {
     match card.result {
         RunResult::Passed => "pass",
         RunResult::PassedWithAcceptedDeviations => "passed with accepted deviations",
         RunResult::PassedNotFullyEvaluated => "passed, not fully evaluated",
+        RunResult::NotFullyCompared => "not fully compared",
         RunResult::Failed => "not passing",
     }
 }
@@ -2684,7 +2789,7 @@ pub fn check_gate(check: &FailedCheck) -> String {
 pub fn pull_request(card: &RunScorecard) -> String {
     let mut md = String::new();
     let title = card.app.as_ref().map_or("the app", |a| a.title.as_str());
-    let _ = writeln!(md, "Migrates **{title}** from `{}`.\n", card.workbook.file);
+    let _ = writeln!(md, "Migrates **{title}** from `{}`.\n", card.source.file());
     let _ = writeln!(
         md,
         "Verdict: **{}**{}\n",
@@ -2700,6 +2805,7 @@ pub fn pull_request(card: &RunScorecard) -> String {
                 " ({} gates not evaluated for want of an input, listed below; not a pass)",
                 card.unevaluated.len()
             ),
+            RunResult::NotFullyCompared => " (not a pass)".to_owned(),
             RunResult::Failed => format!(" ({} problems, listed below)", card.failures.len()),
         }
     );
@@ -2997,12 +3103,14 @@ pub fn commit_message(card: &RunScorecard, slug: &str) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "Migrate {title} ({slug})\n\nGenerated by rayfin-migrate {} at {} from {} (sha256 {}).\n\
+        "Migrate {title} ({slug})\n\nGenerated by rayfin-migrate {} at {} from {}{}.\n\
          Verdict: {}. Gates passing: {}.\n\n{}: {slug}\n",
         card.tool.version,
         card.tool.commit,
-        card.workbook.file,
-        card.workbook.sha256,
+        card.source.file(),
+        card.source
+            .workbook()
+            .map_or_else(String::new, |w| format!(" (sha256 {})", w.sha256)),
         verdict(card),
         if pass.is_empty() {
             "none".to_owned()

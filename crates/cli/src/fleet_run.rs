@@ -497,7 +497,7 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
             );
             Ok(ExitCode::from(crate::run::NOT_FULLY_EVALUATED_EXIT))
         }
-        RunResult::Failed => bail!(
+        RunResult::NotFullyCompared | RunResult::Failed => bail!(
             "{} of {} workbooks failed, and {} did not finish (not judged: run them again){}; see {}",
             r.failed,
             judged.rows.len(),

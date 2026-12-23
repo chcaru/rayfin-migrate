@@ -79,10 +79,14 @@ pub fn entry(
         },
         verdict,
         source: CatalogSource {
-            workbook: scorecard.workbook.file.clone(),
+            workbook: scorecard.source.file().to_owned(),
             content_sha256: Some(content_sha256.to_owned()),
             file_sha256: None,
-            view: Some(scorecard.workbook.view_url.clone()).filter(|v| !v.is_empty()),
+            view: scorecard
+                .source
+                .workbook()
+                .map(|w| w.view_url.clone())
+                .filter(|v| !v.is_empty()),
         },
         generation: Generation {
             tool: scorecard.tool.clone(),
@@ -159,6 +163,7 @@ fn verdict(scorecard: &RunScorecard, previous: Option<&CatalogEntry>) -> Verdict
         RunResult::Passed => Verdict::Pass,
         RunResult::PassedWithAcceptedDeviations => Verdict::PassWithAcceptedDeviations,
         RunResult::PassedNotFullyEvaluated => Verdict::NotFullyEvaluated,
+        RunResult::NotFullyCompared => Verdict::NotPassing,
         RunResult::Failed if only_gaps && scorecard.failed_checks.is_empty() => Verdict::Pass,
         RunResult::Failed if only_gaps => Verdict::PassWithAcceptedDeviations,
         RunResult::Failed if ran || !scorecard.failures.is_empty() => Verdict::NotPassing,

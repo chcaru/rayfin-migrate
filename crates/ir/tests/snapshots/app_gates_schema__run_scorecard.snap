@@ -1344,6 +1344,108 @@ expression: "json_schema::<RunScorecard>()"
       ],
       "type": "object"
     },
+    "ReportEvidenceStatus": {
+      "description": "The status of a report's reference evidence, not the result of its app query.",
+      "oneOf": [
+        {
+          "const": "available",
+          "description": "The comparison had a usable capture record.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "No record was given.",
+          "type": "string"
+        },
+        {
+          "const": "invalid",
+          "description": "The given record could not be used.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReportScore": {
+      "description": "A report's comparison evidence, without captured values or query text.",
+      "properties": {
+        "evidenceStatus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReportEvidenceStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether there was a usable capture record."
+        },
+        "file": {
+          "description": "The source file name.",
+          "type": "string"
+        },
+        "visuals": {
+          "description": "One outcome per in-scope visual, including visuals that were not produced.",
+          "items": {
+            "$ref": "#/$defs/ReportVisual"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "visuals"
+      ],
+      "type": "object"
+    },
+    "ReportVisual": {
+      "description": "A comparison result for one in-scope visual.",
+      "properties": {
+        "id": {
+          "description": "The source comparator's visual identifier, qualified within the report.",
+          "type": "string"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ReportVisualOutcome",
+          "description": "The visual's value-comparison outcome."
+        },
+        "reason": {
+          "description": "A reason code, never source values or query text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "ReportVisualOutcome": {
+      "description": "The value-comparison outcome of one visual.",
+      "oneOf": [
+        {
+          "const": "notProduced",
+          "description": "The visual was not produced.",
+          "type": "string"
+        },
+        {
+          "const": "producedNotCompared",
+          "description": "The produced visual's values were not compared.",
+          "type": "string"
+        },
+        {
+          "const": "producedValuesMatched",
+          "description": "The produced visual's values were matched.",
+          "type": "string"
+        },
+        {
+          "const": "producedValuesFailed",
+          "description": "The produced visual's values differed, or its app query failed.",
+          "type": "string"
+        }
+      ]
+    },
     "RunResult": {
       "description": "The run's result.",
       "oneOf": [
@@ -1360,6 +1462,11 @@ expression: "json_schema::<RunScorecard>()"
         {
           "const": "passedNotFullyEvaluated",
           "description": "Nothing failed (or every failure was accepted), but a gate on how the app looks or\nbehaves was not evaluated for want of an input the user can give\n([`RunScorecard::unevaluated`] names each and what to supply). Not a pass.",
+          "type": "string"
+        },
+        {
+          "const": "notFullyCompared",
+          "description": "A report had no failure, but had no in-scope visuals or did not match all of them.",
           "type": "string"
         },
         {
@@ -2552,6 +2659,34 @@ expression: "json_schema::<RunScorecard>()"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "description": "The Tableau workbook and its published view.",
+      "properties": {
+        "workbook": {
+          "$ref": "#/$defs/WorkbookIdentity",
+          "description": "Identity and provenance of the workbook."
+        }
+      },
+      "required": [
+        "workbook"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "A report comparison, with no Tableau view.",
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/ReportScore",
+          "description": "Identity and comparison coverage of the report."
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "type": "object"
+    }
+  ],
   "description": "The scorecard of one run.",
   "properties": {
     "acceptedDeviations": {
@@ -2722,7 +2857,7 @@ expression: "json_schema::<RunScorecard>()"
     },
     "result": {
       "$ref": "#/$defs/RunResult",
-      "description": "The run's result: passed, passed with accepted deviations, passed but not fully\nevaluated, or failed."
+      "description": "The run's result: passed, passed with accepted deviations, passed but not fully\nevaluated, not fully compared, or failed."
     },
     "rules": {
       "additionalProperties": {
@@ -2760,7 +2895,7 @@ expression: "json_schema::<RunScorecard>()"
       "description": "The tool that ran."
     },
     "unevaluated": {
-      "description": "The gates on how the app looks or behaves that this run could not evaluate for want of an\ninput the user can give, each with what to supply. Recorded whatever the result; when\nnothing failed, they make the result [`RunResult::PassedNotFullyEvaluated`].",
+      "description": "The gates on how the app looks or behaves that this run could not evaluate for want of an\ninput the user can give, each with what to supply. Recorded whatever the result; when\nnothing failed in a Tableau run, they make the result [`RunResult::PassedNotFullyEvaluated`].\nA report also lists the gates not run when it is [`RunResult::NotFullyCompared`].",
       "items": {
         "$ref": "#/$defs/Unevaluated"
       },
@@ -2779,10 +2914,6 @@ expression: "json_schema::<RunScorecard>()"
       "minimum": 0,
       "type": "integer"
     },
-    "workbook": {
-      "$ref": "#/$defs/WorkbookIdentity",
-      "description": "The source workbook."
-    },
     "worksheets": {
       "description": "Per visible worksheet, in the workbook's order.",
       "items": {
@@ -2794,7 +2925,6 @@ expression: "json_schema::<RunScorecard>()"
   "required": [
     "version",
     "tool",
-    "workbook",
     "passed",
     "result",
     "tokens",

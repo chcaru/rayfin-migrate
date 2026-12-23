@@ -248,7 +248,7 @@ else in the tree names a sample, and nothing anywhere states a name or a value f
 
 - stdout carries machine-readable JSON only (pretty-printed, one document, trailing newline).
 - stderr carries everything for humans: progress, warnings, errors (`error: ...`).
-- The exit code is non-zero on failure: 1 for a failed command, 2 for invalid usage. `run` and `fleet run` alone also exit 3 when they passed only with accepted deviations, and 5 when they passed but left a gate on how the app looks or behaves unevaluated for want of an input the user can give (Tableau's rendered view for G4c, scenarios for G3), so that no script mistakes either for a pass.
+- The exit code is non-zero on failure: 1 for a failed command, 2 for invalid usage. `run` and `fleet run` also exit 3 when they passed only with accepted deviations, and 5 when they passed but left a gate on how the app looks or behaves unevaluated for want of an input the user can give (Tableau's rendered view for G4c, scenarios for G3). The shared report dispatch exits 5 both for `notFullyCompared` (nothing failed, but an in-scope visual did not match or none were in scope) and for `passedNotFullyEvaluated` (every in-scope visual matched, but other gates were not run). These outcomes are not passes. The oracle's timeout remains exit 4.
 - JSON field names are `camelCase`. Absent optional fields are omitted, not `null`.
 
 ## 9. Serialization conventions

@@ -107,7 +107,8 @@ Definitions: `GateId` in `crates/ir/src/gates/run.rs`. G3, G4a, G4b and G4c each
 
 ## Why a workbook reads "failed" while its numbers are right
 
-A run's `result` has one of four values (`RunResult` in `crates/ir/src/gates/run.rs`):
+A scorecard's `result` has one of five values (`RunResult` in `crates/ir/src/gates/run.rs`).
+The `run` command accepts Tableau workbooks and uses the first four:
 
 - `passed`: no check failed, no step failed, and every gate on how the app looks and behaves was
   evaluated. Exit code 0.
@@ -132,6 +133,11 @@ A run's `result` has one of four values (`RunResult` in `crates/ir/src/gates/run
   with what to supply, and the first line of the page, stderr and the portfolio name them. This
   is not a pass either. Exit code 5.
 - `failed`: anything else. Exit code 1.
+
+The fifth, `notFullyCompared`, is for the shared report branch only. It means nothing failed but
+at least one in-scope visual did not match, or none were in scope. It is not a pass and exits 5.
+A report with every in-scope visual matched still exits 5 as `passedNotFullyEvaluated` because
+the other gates were not run. No report source uses this branch yet.
 
 When nothing failed, `passed, not fully evaluated` wins over `passed with accepted deviations`.
 

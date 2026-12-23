@@ -324,7 +324,9 @@ const UNRECORDED: &str = "\u{0}unrecorded";
 
 /// Whether two runs had the same inputs, and the inputs that differ or one does not record.
 fn inputs(a: &RunScorecard, b: &RunScorecard) -> (Option<bool>, Vec<String>) {
-    let (x, y) = (&a.workbook, &b.workbook);
+    let (Some(x), Some(y)) = (a.source.workbook(), b.source.workbook()) else {
+        return (None, Vec::new());
+    };
     let mut differ = Vec::new();
     let mut unknown = Vec::new();
     if x.sha256 != y.sha256 {
@@ -991,6 +993,26 @@ mod tests {
         );
         let text = lines(&c).join("\n");
         assert!(text.contains("class moves: "), "{text}");
+    }
+
+    #[test]
+    fn tableau_batches_read_scorecard_eight_and_nine_together() {
+        let mut v8 = card(
+            r#"{"version":8,"tool":{"version":"0","commit":"test"},
+                "workbook":{"file":"toy.twbx","sha256":"s","viewUrl":"view"},
+                "passed":false,"result":"failed","tokens":0,"gates":[],"dashboards":[],
+                "worksheets":[{"worksheet":"S","planned":true,"dax":true,"g1":"fail"}],
+                "steps":[],"placeholders":{},"diagnostics":{},"artifacts":{}}"#,
+        );
+        let before = tempfile::tempdir().unwrap();
+        let after = tempfile::tempdir().unwrap();
+        batch(before.path(), &[("toy", v8.clone())]);
+        v8.version = 9;
+        let now = batch(after.path(), &[("toy", v8)]);
+        let compared = compare(&before.path().join("portfolio.json"), &now, after.path()).unwrap();
+        assert_eq!(compared.compared, 1);
+        assert!(compared.workbooks.is_empty());
+        assert!(compared.class_moves.is_empty());
     }
 
     #[test]

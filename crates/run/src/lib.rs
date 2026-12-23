@@ -68,6 +68,7 @@ use rfm_ir::gates::{
 };
 use rfm_ir::oracle::OracleCapture;
 use rfm_ir::pins::{PinKind, PinStatus};
+use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
 use rfm_validate::gates::toolchain::NodeToolchain;
 use rfm_validate::gates::{g2, g4, g5, g6};
 use rfm_validate::oracle;
@@ -274,6 +275,47 @@ pub struct Finished {
     /// The deployed site's address, when this run deployed it: for the person running the tool,
     /// never written to a file.
     pub url: Option<String>,
+}
+
+/// A source comparator's report evidence and the outcomes of every in-scope visual.
+pub struct ReportComparison {
+    /// Whether a supplied record could be used. Unrecorded evidence cannot establish a match.
+    pub evidence_status: Option<rfm_ir::gates::ReportEvidenceStatus>,
+    /// The outcomes, including each unmatched visual and each visual not produced.
+    pub visuals: Vec<rfm_ir::gates::ReportVisual>,
+}
+
+/// Dispatches a Tableau run on its existing path or calls a registered report comparator.
+///
+/// The comparator reports missing or invalid evidence in its result, not as a run error.
+///
+/// # Errors
+///
+/// If the selected run cannot be carried out or its scorecard cannot be written.
+pub fn run_source(
+    input: SourceRun<'_, &RunOptions>,
+    compare_report: impl FnOnce(&ReportInput<'_>) -> Result<ReportComparison, Error>,
+    progress: &mut dyn FnMut(&str),
+) -> Result<Finished, Error> {
+    let input = match input {
+        SourceRun::Tableau(options) => return run(options, progress),
+        SourceRun::Report(input) => input,
+    };
+    let marker = input.out.join(UNFINISHED);
+    util::write(&marker, "Report comparison not finished.\n")?;
+    util::remove_file(&input.out.join(PROVISIONAL))?;
+    let mut comparison = compare_report(&input)?;
+    if input.capture == ReportCapture::Missing {
+        comparison.evidence_status = Some(rfm_ir::gates::ReportEvidenceStatus::Missing);
+    }
+    let card = score::report_scorecard(util::file_name(input.file), input.tool, comparison);
+    util::write(&input.out.join("scorecard.html"), page::render(&card))?;
+    util::write_json_whole(&input.out.join("scorecard.json"), &card)?;
+    std::fs::remove_file(&marker).map_err(Error::io("remove", &marker))?;
+    Ok(Finished {
+        scorecard: card,
+        url: None,
+    })
 }
 
 /// The steps of a run, in order.

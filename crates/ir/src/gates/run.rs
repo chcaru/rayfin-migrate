@@ -26,7 +26,8 @@ use super::{DataMode, Evidence, G5IdleLoad, G5Series, GateOutcome};
 /// 7: the digest of each gate's rules the run judged with ([`RunScorecard::rules`]); an earlier
 /// scorecard has them unrecorded, and a verdict read from it is judged under unknown rules.
 /// 8: unpaired tooltip samples are counted separately and no longer counted as compared.
-pub const RUN_SCORECARD_VERSION: u32 = 8;
+/// 9: a report source and its evidence status, with a result for an incomplete comparison.
+pub const RUN_SCORECARD_VERSION: u32 = 9;
 
 /// The scorecard of one run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -40,8 +41,9 @@ pub struct RunScorecard {
     /// written before they were recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub packages: Option<PackagesIdentity>,
-    /// The source workbook.
-    pub workbook: WorkbookIdentity,
+    /// The source, tagged by its `workbook` or `report` field.
+    #[serde(flatten)]
+    pub source: ScorecardSource,
     /// When the oracle's data capture the run gated against was taken (RFC 3339), when it had
     /// one: the instant a worksheet that reads the clock is planned at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,7 +57,7 @@ pub struct RunScorecard {
     /// accepted as a deviation or a gate is in [`Self::unevaluated`]: see [`Self::result`].
     pub passed: bool,
     /// The run's result: passed, passed with accepted deviations, passed but not fully
-    /// evaluated, or failed.
+    /// evaluated, not fully compared, or failed.
     pub result: RunResult,
     /// Whether the run was fixture-only: the data planned offline, no Fabric reached, and G0,
     /// G1, the domains and every live gate not run. Such a run's result is always failed; only
@@ -69,7 +71,8 @@ pub struct RunScorecard {
     pub fixture_plan: Option<FixturePlan>,
     /// The gates on how the app looks or behaves that this run could not evaluate for want of an
     /// input the user can give, each with what to supply. Recorded whatever the result; when
-    /// nothing failed, they make the result [`RunResult::PassedNotFullyEvaluated`].
+    /// nothing failed in a Tableau run, they make the result [`RunResult::PassedNotFullyEvaluated`].
+    /// A report also lists the gates not run when it is [`RunResult::NotFullyCompared`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unevaluated: Vec<Unevaluated>,
     /// Why it did not pass, in plain sentences, without the failures accepted as deviations;
@@ -224,6 +227,131 @@ pub struct WorkbookIdentity {
     pub sample: Option<crate::pins::SamplePins>,
 }
 
+/// Exactly one source identity. The Tableau variant retains the legacy JSON shape.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(untagged)]
+pub enum ScorecardSource {
+    /// The Tableau workbook and its published view.
+    Tableau {
+        /// Identity and provenance of the workbook.
+        workbook: Box<WorkbookIdentity>,
+    },
+    /// A report comparison, with no Tableau view.
+    Report {
+        /// Identity and comparison coverage of the report.
+        report: ReportScore,
+    },
+}
+
+impl<'de> Deserialize<'de> for ScorecardSource {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error as _;
+
+        fn present<'de, D: serde::Deserializer<'de>>(
+            deserializer: D,
+        ) -> Result<Option<serde_json::Value>, D::Error> {
+            serde_json::Value::deserialize(deserializer).map(Some)
+        }
+
+        #[derive(Deserialize)]
+        struct SourceFields {
+            #[serde(default, deserialize_with = "present")]
+            workbook: Option<serde_json::Value>,
+            #[serde(default, deserialize_with = "present")]
+            report: Option<serde_json::Value>,
+        }
+
+        // Check key presence before decoding either payload, even when a value is null.
+        let fields = SourceFields::deserialize(deserializer)?;
+        match (fields.workbook, fields.report) {
+            (Some(workbook), None) => serde_json::from_value(workbook)
+                .map(|workbook| Self::Tableau { workbook })
+                .map_err(D::Error::custom),
+            (None, Some(report)) => serde_json::from_value(report)
+                .map(|report| Self::Report { report })
+                .map_err(D::Error::custom),
+            (Some(_), Some(_)) => Err(D::Error::custom(
+                "scorecard has both `workbook` and `report`",
+            )),
+            (None, None) => Err(D::Error::custom(
+                "scorecard has neither `workbook` nor `report`",
+            )),
+        }
+    }
+}
+
+impl ScorecardSource {
+    /// The source's file name.
+    #[must_use]
+    pub fn file(&self) -> &str {
+        match self {
+            Self::Tableau { workbook } => &workbook.file,
+            Self::Report { report } => &report.file,
+        }
+    }
+
+    /// The Tableau identity, if this is a workbook.
+    #[must_use]
+    pub fn workbook(&self) -> Option<&WorkbookIdentity> {
+        match self {
+            Self::Tableau { workbook } => Some(workbook),
+            Self::Report { .. } => None,
+        }
+    }
+}
+
+/// A report's comparison evidence, without captured values or query text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportScore {
+    /// The source file name.
+    pub file: String,
+    /// Whether there was a usable capture record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_status: Option<ReportEvidenceStatus>,
+    /// One outcome per in-scope visual, including visuals that were not produced.
+    pub visuals: Vec<ReportVisual>,
+}
+
+/// The status of a report's reference evidence, not the result of its app query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ReportEvidenceStatus {
+    /// The comparison had a usable capture record.
+    Available,
+    /// No record was given.
+    Missing,
+    /// The given record could not be used.
+    Invalid,
+}
+
+/// A comparison result for one in-scope visual.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportVisual {
+    /// The source comparator's visual identifier, qualified within the report.
+    pub id: String,
+    /// The visual's value-comparison outcome.
+    pub outcome: ReportVisualOutcome,
+    /// A reason code, never source values or query text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// The value-comparison outcome of one visual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ReportVisualOutcome {
+    /// The visual was not produced.
+    NotProduced,
+    /// The produced visual's values were not compared.
+    ProducedNotCompared,
+    /// The produced visual's values were matched.
+    ProducedValuesMatched,
+    /// The produced visual's values differed, or its app query failed.
+    ProducedValuesFailed,
+}
+
 /// The run's result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -237,6 +365,8 @@ pub enum RunResult {
     /// behaves was not evaluated for want of an input the user can give
     /// ([`RunScorecard::unevaluated`] names each and what to supply). Not a pass.
     PassedNotFullyEvaluated,
+    /// A report had no failure, but had no in-scope visuals or did not match all of them.
+    NotFullyCompared,
     /// Something failed that nobody accepted, or a step failed.
     Failed,
 }
@@ -249,6 +379,7 @@ impl RunResult {
             Self::Passed => "passed",
             Self::PassedWithAcceptedDeviations => "passed with accepted deviations",
             Self::PassedNotFullyEvaluated => "passed, not fully evaluated",
+            Self::NotFullyCompared => "not fully compared",
             Self::Failed => "failed",
         }
     }

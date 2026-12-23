@@ -7,7 +7,8 @@ use std::fmt::Write as _;
 
 use base64_sha::style_hash;
 use rfm_ir::gates::{
-    Coverage, GateCard, GateOutcome, RunResult, RunScorecard, SpeedTail, StepStatus,
+    Coverage, GateCard, GateOutcome, RunResult, RunScorecard, ScorecardSource, SpeedTail,
+    StepStatus,
 };
 
 pub(crate) const STYLE: &str = "\
@@ -35,7 +36,7 @@ pub fn render_provisional(card: &RunScorecard, after: &str, pending: &[String]) 
 
 fn render_with(card: &RunScorecard, provisional: Option<(&str, &[String])>) -> String {
     let mut h = String::new();
-    let title = format!("Migration scorecard: {}", card.workbook.file);
+    let title = format!("Migration scorecard: {}", card.source.file());
     let _ = write!(
         h,
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
@@ -72,6 +73,10 @@ fn render_with(card: &RunScorecard, provisional: Option<(&str, &[String])>) -> S
         None => verdict(&mut h, card),
     }
     overview(&mut h, card);
+    if matches!(card.source, ScorecardSource::Report { .. }) {
+        h.push_str("</body>\n</html>\n");
+        return h;
+    }
     gates(&mut h, card);
     failed_checks(&mut h, card);
     worksheets(&mut h, card);
@@ -128,6 +133,20 @@ fn verdict(h: &mut String, card: &RunScorecard) {
             );
         }
         RunResult::PassedNotFullyEvaluated => {
+            if matches!(card.source, ScorecardSource::Report { .. }) {
+                let labels = card
+                    .unevaluated
+                    .iter()
+                    .map(|u| u.gate.label())
+                    .collect::<Vec<_>>();
+                let _ = writeln!(
+                    h,
+                    "<div class=\"verdict ne\">All in-scope visuals matched. Not a pass: \
+                     gates not run: {}.</div>",
+                    esc(&labels.join(", "))
+                );
+                return;
+            }
             let _ = writeln!(
                 h,
                 "<div class=\"verdict acc\">Passed, not fully evaluated: not a pass. Nothing \
@@ -153,6 +172,12 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                 );
             }
             let _ = writeln!(h, "</ul></div>");
+        }
+        RunResult::NotFullyCompared => {
+            let _ = writeln!(
+                h,
+                "<div class=\"verdict ne\">Not fully compared: not a pass.</div>"
+            );
         }
         RunResult::Failed => {
             let _ = writeln!(h, "<div class=\"verdict fail\">Not passed.<ul>");
@@ -188,16 +213,45 @@ fn verdict(h: &mut String, card: &RunScorecard) {
 }
 
 fn overview(h: &mut String, card: &RunScorecard) {
-    let _ = writeln!(h, "<h2>Workbook</h2>\n<dl>");
+    let kind = if card.source.workbook().is_some() {
+        "Workbook"
+    } else {
+        "Report"
+    };
+    let _ = writeln!(h, "<h2>{kind}</h2>\n<dl>");
     let mut row = |k: &str, v: &str| {
         let _ = writeln!(h, "<dt>{}</dt><dd>{}</dd>", esc(k), v);
     };
-    row("File", &esc(&card.workbook.file));
-    row(
-        "SHA-256",
-        &format!("<code>{}</code>", esc(&card.workbook.sha256)),
-    );
-    row("Tableau view", &esc(&card.workbook.view_url));
+    row("File", &esc(card.source.file()));
+    if let Some(workbook) = card.source.workbook() {
+        row(
+            "SHA-256",
+            &format!("<code>{}</code>", esc(&workbook.sha256)),
+        );
+        row("Tableau view", &esc(&workbook.view_url));
+    }
+    if let ScorecardSource::Report { report } = &card.source {
+        if let Some(status) = report.evidence_status {
+            row("Capture evidence", &format!("{status:?}"));
+        }
+        let matched = report
+            .visuals
+            .iter()
+            .filter(|v| v.outcome == rfm_ir::gates::ReportVisualOutcome::ProducedValuesMatched)
+            .count();
+        row(
+            "Visuals matched",
+            &format!("{matched} of {}", report.visuals.len()),
+        );
+        for visual in &report.visuals {
+            let status = format!("{:?}", visual.outcome);
+            let status = visual
+                .reason
+                .as_ref()
+                .map_or_else(|| status.clone(), |reason| format!("{status} ({reason})"));
+            row(&visual.id, &esc(&status));
+        }
+    }
     row(
         "Tool",
         &format!(
@@ -1169,15 +1223,17 @@ mod tests {
                 commit: "abc".into(),
             },
             packages: None,
-            workbook: WorkbookIdentity {
-                file: "<demo>.twbx".into(),
-                sha256: "00".into(),
-                view_url: "https://example.test/views/demo?a=1&b=2".into(),
-                capture_sha256: None,
-                evidence_sha256: None,
-                capture: None,
-                evidence: None,
-                sample: None,
+            source: ScorecardSource::Tableau {
+                workbook: Box::new(WorkbookIdentity {
+                    file: "<demo>.twbx".into(),
+                    sha256: "00".into(),
+                    view_url: "https://example.test/views/demo?a=1&b=2".into(),
+                    capture_sha256: None,
+                    evidence_sha256: None,
+                    capture: None,
+                    evidence: None,
+                    sample: None,
+                }),
             },
             app: None,
             passed: false,

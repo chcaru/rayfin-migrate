@@ -100,10 +100,10 @@ gates it stands for:
 | Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The shared bounded reading, `rfm-bounded` ([crates/bounded](../../crates/bounded)): the budget and kept text, the XML guard and parse, the archive preflight and entry reading. The Access reader uses it | Shared for the budget, XML and archives; the Tableau reader does not use it yet. A new reader uses `rfm-bounded`, with the Access reader as the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget |
 | Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. `bounded` (the charged-output walk and the source scan of a budgeted reader) is shared. The builders and the `corpus` helpers are for Tableau workbooks |
 | The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. The Tableau front end produces the assembly input; the offline Power BI producer writes it for supported pages. What the full Power BI path still needs is in the [Power BI page](power-bi.md#what-the-full-migration-path-still-needs). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
-| The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | The value gate compares a plain table (`CandidateTable`) with rows read from Tableau's capture (`rfm_ir::oracle`): the comparison and its rules are general, the reference type is not. The code-health gate (G6) judges a generated project in the shape the assembler writes |
-| The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | They take a Tableau workbook: the steps, the scorecard's identity and the portfolio's counts are in workbooks and worksheets |
+| The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | Tableau's value gate reads its capture (`rfm_ir::oracle`). The shared `ReferenceTable` accepts typed tables from another source and reuses the value matcher; no source uses it yet. The code-health gate (G6) judges a generated project in the shape the assembler writes |
+| The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | The library can dispatch a report comparison and write a scorecard without a workbook identity. No report comparator is registered; the command and batch still take Tableau workbooks |
 | The census | `cargo xtask census` ([xtask/src/census.rs](../../xtask/src/census.rs)) | It runs the Tableau commands on `.twb` and `.twbx` files. Its method carries over: each stage in a process of its own with a time limit, so that a crash or a hang is a counted outcome; the list and the files outside the repository; counts only. The runner does not take another source's stages |
-| The repair briefs | `rayfin-migrate repair` ([repair-and-learning.md](../repair-and-learning.md)) | They read a run's scorecard and its app, so they follow whatever writes a scorecard in that format |
+| The repair briefs | `rayfin-migrate repair` ([repair-and-learning.md](../repair-and-learning.md)) | They read a run's scorecard and its app, so they follow any run whose scorecard names a Tableau workbook. A report's scorecard has the same format, but `repair` refuses it: repair of a report comparison is not supported |
 | Deployment, fleet landing, the catalog | `rfm-run`, `rfm_ir::catalog` | They deploy and land a generated Rayfin app. A catalog entry identifies its source by a Tableau workbook's content digest and fingerprints worksheets and calculations |
 
 ### What is not general yet
@@ -116,8 +116,8 @@ existing source unchanged. Stage 1 of the
 [Power BI plan](../roadmap.md#power-bi-reports-stages) is such a change.
 
 Known today, from the table above: the coverage types for a part that is not XML, the bounds on
-reading a file, the reference type of the value gate, the assembly input and the component
-library, the run and its scorecard, the census runner and the catalog entry. None of them stops
+reading a file, the assembly input and the component library, the full run and batch for a
+non-Tableau source, the census runner and the catalog entry. None of them stops
 the first stages: a reader, its inventory and its census need only the parts marked ready, and
 bounds of the reader's own.
 
@@ -425,7 +425,8 @@ request for it shows:
 5. **Determinism**: two runs on the same input give byte-identical output.
 6. **Every other source unchanged** ([below](#how-its-pull-requests-are-judged)).
 7. **Nothing private in the repository**: fixtures are synthetic; the input and the capture stay
-   outside it; the scorecard is attached with counts and names of checks only.
+   outside it except for the invented capture fixture described below; the scorecard is
+   attached with counts and names of checks only.
 
 It also says which gates were not run.
 
@@ -585,6 +586,9 @@ source to "in progress". When that pull request lands, the maintainer adds its c
   test shows that a structured connection string or path never leaves the reader may hold an invented one
   that resolves to nothing, named as invented in the README beside it
   ([AGENTS.md](../../AGENTS.md), section 7).
+  A capture record from a report made wholly from invented definitions and data may be a
+  fixture: replace all live IDs with invented IDs, state that replacement in the record, and omit live paths,
+  hosts, principals, query text and raw payloads.
 - **A fixture built in code holds nothing from the machine.** An archive built in a test states
   every field its writer would otherwise take from the machine: build it with the test kit's
   builder, `rfm_testkit::TwbxBuilder`, which states a fixed system and a fixed time; a test that

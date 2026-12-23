@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: shared report value comparison
+
+The run library can take a source-supplied report comparison without a Tableau workbook or view URL.
+Scorecard version 9 records report comparison evidence separately. A report that did not fail
+exits 5, whether some visuals were not compared or all matched but other gates were not run.
+No source registers a report comparator yet; the `run` command still takes Tableau workbooks.
+Tableau keeps the same fields and comparison rules, and batch comparisons read versions 8
+and 9 together.
+
 ## 2026-12-22: Power BI producer binding view
 
 The offline producer exposes exact PBIR page and visual names alongside the emitted

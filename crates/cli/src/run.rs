@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, bail};
 use rfm_fabric::stage;
 use rfm_ir::gates::RunResult;
+use rfm_pipeline::run::source::SourceRun;
 use rfm_plan::FinishingColumns;
 use rfm_run::{G5_RUNS, RunOptions, SignedInSite};
 
@@ -13,7 +14,8 @@ use rfm_run::{G5_RUNS, RunOptions, SignedInSite};
 pub const ACCEPTED_EXIT: u8 = 3;
 
 /// The exit code of a run that passed but was not fully evaluated: a gate on how the app looks or
-/// behaves lacked an input the user can give. 4 is the oracle's "timed out".
+/// behaves lacked an input the user can give, or a report was not fully compared.
+/// 4 is the oracle's "timed out".
 pub const NOT_FULLY_EVALUATED_EXIT: u8 = 5;
 
 /// The commit this binary was built from (`build.rs`), with `-dirty` when its sources differed.
@@ -357,7 +359,20 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
         carry_from: args.carry_from.clone(),
         capture_override: args.capture_override,
     };
-    let finished = rfm_run::run(&options, &mut |line| eprintln!("{line}"))?;
+    dispatch(SourceRun::Tableau(&options), |_| {
+        Err(rfm_run::Error::Usage(
+            "no report comparator registered".to_owned(),
+        ))
+    })
+}
+
+fn dispatch(
+    input: SourceRun<'_, &RunOptions>,
+    compare: impl FnOnce(
+        &rfm_pipeline::run::source::ReportInput<'_>,
+    ) -> Result<rfm_run::ReportComparison, rfm_run::Error>,
+) -> anyhow::Result<ExitCode> {
+    let finished = rfm_run::run_source(input, compare, &mut |line| eprintln!("{line}"))?;
     crate::print_json(&finished.scorecard)?;
     if let Some(url) = &finished.url {
         eprintln!("deployed app: {url}");
@@ -366,16 +381,38 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
 }
 
 /// The exit code for a run's result: 0 passed, [`ACCEPTED_EXIT`] passed with accepted
-/// deviations, [`NOT_FULLY_EVALUATED_EXIT`] passed but not fully evaluated, an error (1) failed.
+/// deviations, [`NOT_FULLY_EVALUATED_EXIT`] not fully evaluated or compared, an error (1) failed.
 fn exit_code(card: &rfm_ir::gates::RunScorecard) -> anyhow::Result<ExitCode> {
     let unevaluated = rfm_run::score::unevaluated_line(&card.unevaluated);
     match card.result {
         RunResult::Passed => Ok(ExitCode::SUCCESS),
         RunResult::PassedNotFullyEvaluated => {
+            if matches!(card.source, rfm_ir::gates::ScorecardSource::Report { .. }) {
+                eprintln!("all report visuals matched; other gates were not run");
+                return Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT));
+            }
             eprintln!(
                 "the run passed, {}",
                 unevaluated.as_deref().unwrap_or("not fully evaluated")
             );
+            Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT))
+        }
+        RunResult::NotFullyCompared => {
+            if let rfm_ir::gates::ScorecardSource::Report { report } = &card.source {
+                let matched = report
+                    .visuals
+                    .iter()
+                    .filter(|visual| {
+                        visual.outcome == rfm_ir::gates::ReportVisualOutcome::ProducedValuesMatched
+                    })
+                    .count();
+                eprintln!(
+                    "the report was not fully compared: {matched} of {} visuals matched",
+                    report.visuals.len()
+                );
+            } else {
+                eprintln!("the report was not fully compared");
+            }
             Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT))
         }
         RunResult::PassedWithAcceptedDeviations => {
@@ -445,6 +482,72 @@ fn home() -> anyhow::Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unobserved_report_uses_exit_five() {
+        let out = tempfile::tempdir().unwrap();
+        let code = super::dispatch(
+            rfm_pipeline::run::source::SourceRun::Report(rfm_pipeline::run::source::ReportInput {
+                file: std::path::Path::new("toy.report"),
+                capture: rfm_pipeline::run::source::ReportCapture::Missing,
+                out: out.path(),
+                tool: rfm_ir::gates::ToolIdentity {
+                    version: "0".into(),
+                    commit: "test".into(),
+                },
+            }),
+            |_| {
+                Ok(rfm_run::ReportComparison {
+                    evidence_status: None,
+                    visuals: vec![],
+                })
+            },
+        )
+        .unwrap();
+        assert_eq!(code, std::process::ExitCode::from(5));
+    }
+
+    #[test]
+    fn failed_and_all_matched_reports_use_the_cli_exit_contract() {
+        use rfm_ir::gates::{
+            ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, ToolIdentity,
+        };
+        use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
+        use std::{path::Path, process::ExitCode};
+
+        for (outcome, expected) in [
+            (ReportVisualOutcome::ProducedValuesFailed, ExitCode::FAILURE),
+            (
+                ReportVisualOutcome::ProducedValuesMatched,
+                ExitCode::from(5),
+            ),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let code = super::dispatch(
+                SourceRun::Report(ReportInput {
+                    file: Path::new("toy.report"),
+                    capture: ReportCapture::File(Path::new("toy.capture")),
+                    out: dir.path(),
+                    tool: ToolIdentity {
+                        version: "0".into(),
+                        commit: "test".into(),
+                    },
+                }),
+                |_| {
+                    Ok(rfm_run::ReportComparison {
+                        evidence_status: Some(ReportEvidenceStatus::Available),
+                        visuals: vec![ReportVisual {
+                            id: "visual".into(),
+                            outcome,
+                            reason: None,
+                        }],
+                    })
+                },
+            )
+            .unwrap_or(ExitCode::FAILURE);
+            assert_eq!(code, expected, "{outcome:?}");
+        }
+    }
+
     use super::*;
     use clap::Parser as _;
 

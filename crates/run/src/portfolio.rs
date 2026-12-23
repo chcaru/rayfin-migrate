@@ -1949,6 +1949,9 @@ pub fn row(job: &Job, record: &Record, card: Option<&RunScorecard>, scorecard: &
         | (RunResult::PassedNotFullyEvaluated, Some(0 | ACCEPTED_EXIT)) => {
             RunResult::PassedNotFullyEvaluated
         }
+        (RunResult::NotFullyCompared, Some(NOT_FULLY_EVALUATED_EXIT)) => {
+            RunResult::NotFullyCompared
+        }
         _ => RunResult::Failed,
     };
     row.unevaluated = crate::score::unevaluated_of(card);
@@ -2108,7 +2111,7 @@ pub fn summarize(tool: ToolIdentity, manifest: &str, rows: Vec<Row>) -> Portfoli
                 results.passed_with_accepted_deviations += 1;
             }
             RunResult::PassedNotFullyEvaluated => results.passed_not_fully_evaluated += 1,
-            RunResult::Failed => results.failed += 1,
+            RunResult::NotFullyCompared | RunResult::Failed => results.failed += 1,
         }
         add(&mut total, &row.worksheets);
         for (construct, n) in &row.blockers {
@@ -2975,7 +2978,7 @@ fn rows(h: &mut String, rows: &[Row], blockers: &[ConstructCount]) {
          <th>Failed checks</th><th>Time</th></tr></thead><tbody>"
     );
     let order = |r: &Row| match r.result {
-        RunResult::Failed => 0,
+        RunResult::NotFullyCompared | RunResult::Failed => 0,
         RunResult::PassedNotFullyEvaluated => 1,
         RunResult::PassedWithAcceptedDeviations => 2,
         RunResult::Passed => 3,
@@ -2990,6 +2993,7 @@ fn rows(h: &mut String, rows: &[Row], blockers: &[ConstructCount]) {
             RunResult::PassedNotFullyEvaluated => {
                 "<span class=\"o acc\">not fully evaluated</span>"
             }
+            RunResult::NotFullyCompared => "<span class=\"o nfe\">not fully compared</span>",
             RunResult::Failed => "<span class=\"o fail\">failed</span>",
         };
         let joined = |map: &BTreeMap<String, usize>| {
@@ -3100,6 +3104,7 @@ fn row_classes(r: &Row, filtered: &[String]) -> String {
         RunResult::Passed => "passed".to_owned(),
         RunResult::PassedWithAcceptedDeviations => "acc".to_owned(),
         RunResult::PassedNotFullyEvaluated => "nfe".to_owned(),
+        RunResult::NotFullyCompared => "nfc".to_owned(),
         RunResult::Failed => "failed".to_owned(),
     };
     for (i, key) in filtered.iter().enumerate() {
@@ -4844,7 +4849,9 @@ mod tests {
                     exit: (!unfinished).then_some(match result {
                         RunResult::Passed => 0,
                         RunResult::PassedWithAcceptedDeviations => ACCEPTED_EXIT,
-                        RunResult::PassedNotFullyEvaluated => NOT_FULLY_EVALUATED_EXIT,
+                        RunResult::PassedNotFullyEvaluated | RunResult::NotFullyCompared => {
+                            NOT_FULLY_EVALUATED_EXIT
+                        }
                         RunResult::Failed => 1,
                     }),
                     error: unfinished
