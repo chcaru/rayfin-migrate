@@ -50,6 +50,30 @@ fn page_selection_and_layout_match_the_expected_record() {
 }
 
 #[test]
+fn invented_comparison_project_produces_both_charts() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/invented_comparison");
+    let inventory = open_inventory(&path, Entry::Project).unwrap();
+    assert!(inventory.model.unwrap().status.read);
+    assert_eq!(
+        inventory.pages[0].display_name.as_deref(),
+        Some("Invented page")
+    );
+    assert_eq!(inventory.pages[0].visuals.len(), 4);
+    let production = produce::open(&path, Entry::Project).unwrap();
+    for chart in ["e2000000000000000002", "e2000000000000000003"] {
+        assert!(
+            production
+                .app_input
+                .sheets
+                .iter()
+                .any(|sheet| sheet.name == chart),
+            "{chart} not produced: {:?}",
+            production.record
+        );
+    }
+}
+
+#[test]
 fn element_formats_and_log_scales_match_the_expected_record() {
     assert_record("p4a_formats", include_str!("expected/p4a/p4a_formats.json"));
 }

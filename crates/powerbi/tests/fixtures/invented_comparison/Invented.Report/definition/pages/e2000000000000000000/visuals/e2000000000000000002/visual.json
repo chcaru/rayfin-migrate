@@ -1,0 +1,56 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "e2000000000000000002",
+  "position": {
+    "x": 280,
+    "y": 0,
+    "z": 0,
+    "width": 480,
+    "height": 240,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "Bucket"
+                }
+              },
+              "queryRef": "Invented.Bucket",
+              "nativeQueryRef": "Bucket"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "Amount Total"
+                }
+              },
+              "queryRef": "Invented.Amount Total",
+              "nativeQueryRef": "Amount Total"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": false
+  }
+}

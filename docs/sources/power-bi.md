@@ -625,6 +625,17 @@ Use `--summary` for counts, reason and diagnostic codes, and the outcome. The fu
 and the assembly input are as sensitive as the report; `--summary` does not redact the
 assembly input.
 
+The Power BI library also returns a binding view beside the assembly input and record.
+It uses the exact case-sensitive PBIR page and visual `name` to identify a produced
+sheet, its query module, and the model fields or aggregates of its result columns.
+It does not use a title, rectangle, ordinal, query hash, or folder name. A duplicate
+name is ambiguous at its scope; a placeholder has no query binding. Neither serialized
+output of `app-input` changes. No values are compared.
+
+`crates/powerbi/tests/fixtures/invented_comparison` is a readable, wholly invented
+PBIP project: enhanced PBIR with a `byPath` model reference, and a TMDL model with
+an inline refresh expression. The producer tests read it without needing Fabric.
+
 The producer makes one dashboard descriptor without a layout plan for each readable,
 visible, non-tooltip page with desktop dimensions, including empty pages. The record lists
 excluded pages with reasons. The app opens the saved opening page when produced, or the

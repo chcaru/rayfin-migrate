@@ -8,6 +8,13 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Power BI producer binding view
+
+The offline producer exposes exact PBIR page and visual names alongside the emitted
+sheets, query modules and semantic result columns. Duplicate names do not bind.
+The assembly input format and bytes are unchanged. An invented PBIR and TMDL
+project exercises the binding without comparing values.
+
 ## 2026-12-22: stacked Power BI bars and the new Card
 
 The Power BI inventory reads `barChart` and `cardVisual`, including their saved

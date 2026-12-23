@@ -6,6 +6,7 @@
     reason = "This is the bounded output stage, not the inventory reader; app IR uses owned collections"
 )]
 
+mod binding;
 mod dax;
 mod filters;
 mod grammar;
@@ -28,6 +29,7 @@ use crate::error::Reason;
 use crate::inventory::{Inventory, Page, Rectangle, Visual};
 use crate::{Entry, Error, Limits};
 
+pub use self::binding::{BindingRefusal, BindingView, ColumnBinding, VisualBinding};
 use self::query::{Context, Ready};
 use self::record::{
     Content, Drawn, NotProduced, PageRefusal, ProducedPage, UnpublishedRevision, Zone,
@@ -54,6 +56,8 @@ pub struct Production {
     pub app_input: AppInput,
     /// The matching offline record, in report page order.
     pub record: Record,
+    /// Technical PBIR identity and query projection outside the assembly input and record.
+    pub bindings: BindingView,
 }
 
 /// Produce an app input for a locally saved project without executing or comparing any query.
@@ -81,6 +85,7 @@ fn produce(inv: &Inventory, limits: Limits) -> Result<Production, Error> {
     let unpublished_revision =
         UnpublishedRevision::from_count(inv.counts.unpublished_revision_files);
     let mut out = Projection {
+        bindings: BindingView::from_inventory(inv, &b)?,
         app: AppInput {
             version: APP_INPUT_VERSION,
             workbook: id(&b, WORKBOOK, &[title])?,
@@ -149,6 +154,7 @@ fn produce(inv: &Inventory, limits: Limits) -> Result<Production, Error> {
     Ok(Production {
         app_input: out.app,
         record: out.record,
+        bindings: out.bindings,
     })
 }
 
@@ -156,6 +162,7 @@ struct Projection<'a> {
     b: &'a Budget,
     app: AppInput,
     record: Record,
+    bindings: BindingView,
 }
 
 impl Projection<'_> {
@@ -333,6 +340,22 @@ impl Projection<'_> {
             location,
             (page_index, visual_index),
         )?;
+        if let (Some(page), Some(visual_name), Some(visual_type)) =
+            (&page.name, &visual.name, &visual.visual_type)
+        {
+            self.bindings.bind(
+                VisualBinding {
+                    page: page.clone(),
+                    visual: visual_name.clone(),
+                    visual_type: visual_type.clone(),
+                    sheet: sheet.clone(),
+                    query: main.name.clone(),
+                    columns: vec![],
+                },
+                &ready,
+                self.b,
+            )?;
+        }
         let component = format!("PbiSheet{page_index}V{visual_index}");
         self.app.sheets.push(SheetModule {
             id: sheet.clone(),

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "e2000000000000000004",
+  "position": {
+    "x": 0,
+    "y": 260,
+    "z": 0,
+    "width": 1280,
+    "height": 450,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "RowKey"
+                }
+              },
+              "queryRef": "Invented.RowKey",
+              "nativeQueryRef": "RowKey"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "Amount Total"
+                }
+              },
+              "queryRef": "Invented.Amount Total",
+              "nativeQueryRef": "Amount Total"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "Amount Parentheses"
+                }
+              },
+              "queryRef": "Invented.Amount Parentheses",
+              "nativeQueryRef": "Amount Parentheses"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Invented"
+                    }
+                  },
+                  "Property": "Amount Percent"
+                }
+              },
+              "queryRef": "Invented.Amount Percent",
+              "nativeQueryRef": "Amount Percent"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Invented"
+                  }
+                },
+                "Property": "RowKey"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    },
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": false
+  }
+}
