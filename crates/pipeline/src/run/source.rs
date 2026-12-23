@@ -16,7 +16,7 @@ pub enum SourceRun<'a, Tableau> {
 pub struct ReportInput<'a> {
     /// The report's file or project.
     pub file: &'a Path,
-    /// Where the comparator may read its source evidence.
+    /// The runner reads this input; the comparator must use the bytes it is supplied.
     pub capture: ReportCapture<'a>,
     /// Where the report scorecard is written.
     pub out: &'a Path,
@@ -29,6 +29,6 @@ pub struct ReportInput<'a> {
 pub enum ReportCapture<'a> {
     /// No capture supplied.
     Missing,
-    /// Read and validate a source-specific record from this file.
+    /// The runner reads this file once and supplies its bytes to the comparator for validation.
     File(&'a Path),
 }

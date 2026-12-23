@@ -17,6 +17,12 @@ report, a run's scorecard and a batch's portfolio. The blocker and omission name
   the bundled country or state outline and containment, not equality with Tableau's boundary.
   A wrong fixture outline can still fail the run. See
   [Why a workbook reads "failed"](#why-a-workbook-reads-failed-while-its-numbers-are-right).
+- **A single report comparison.** No report source is registered yet. A failure is exit 1.
+  Substantive matches for every in-scope visual, with at least one visual and no missing page,
+  give `passedNotFullyEvaluated` (exit 5):
+  other gates were not run. Otherwise a report with no failure gives `notFullyCompared`
+  (also exit 5). An all-null match counts as compared, not as substantive. The scorecard and
+  its page name coverage and exclusions; an unreadable card is not a finished result.
 - **Are the numbers right?** That is gate G1 (the value gate) alone. Per worksheet, read the G1
   column of the scorecard's worksheet table (`worksheets[].g1` in `scorecard.json`, `g1` in a
   batch's `truth.json`). Over a batch, see [The value gate's own count](#the-value-gates-own-count).
@@ -141,8 +147,9 @@ The `run` command accepts Tableau workbooks and uses the first four:
 - `failed`: anything else. Exit code 1.
 
 The fifth, `notFullyCompared`, is for the shared report branch only. It means nothing failed but
-at least one in-scope visual did not match, or none were in scope. It is not a pass and exits 5.
-A report with every in-scope visual matched still exits 5 as `passedNotFullyEvaluated` because
+a page is missing, an in-scope visual has no substantive match, or no visual is in scope. It
+is not a pass and exits 5. A report with at least one visual in scope, a substantive match for
+every in-scope visual, and no missing page still exits 5 as `passedNotFullyEvaluated` because
 the other gates were not run. No report source uses this branch yet.
 
 When nothing failed, `passed, not fully evaluated` wins over `passed with accepted deviations`.

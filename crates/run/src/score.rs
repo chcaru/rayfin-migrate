@@ -18,7 +18,7 @@ use rfm_ir::gates::{
     WorkbookIdentity, WorksheetScore, WorkspaceItems,
 };
 use rfm_ir::gates::{
-    ReportEvidenceStatus, ReportScore, ReportVisualOutcome, ReportVisualReason, ScorecardSource,
+    ReportEvidenceStatus, ReportOutcome, ReportPage, ReportScore, ScorecardSource,
 };
 
 use crate::accepted;
@@ -250,56 +250,19 @@ pub(crate) fn report_scorecard(
     file: String,
     tool: ToolIdentity,
     comparison: crate::ReportComparison,
-    capture_missing: bool,
+    capture_digest: Option<String>,
     rules_print: String,
-) -> RunScorecard {
+) -> Result<RunScorecard, rfm_ir::gates::ReportCardError> {
     let crate::ReportComparison {
+        kind,
+        source_digest,
         evidence_status,
-        mut visuals,
+        captured_at,
+        page_scope,
+        pages,
+        excluded_pages,
+        visuals,
     } = comparison;
-    let evidence_status = if capture_missing {
-        Some(ReportEvidenceStatus::Missing)
-    } else {
-        evidence_status
-    };
-    for visual in &mut visuals {
-        if evidence_status != Some(ReportEvidenceStatus::Available)
-            && visual.outcome == ReportVisualOutcome::ProducedValuesMatched
-        {
-            visual.outcome = ReportVisualOutcome::ProducedNotCompared;
-            visual.reasons.push(ReportVisualReason::NoUsableEvidence);
-        }
-        visual.reasons.sort_unstable();
-        visual.reasons.dedup();
-    }
-    let failures: Vec<String> = visuals
-        .iter()
-        .filter(|visual| visual.outcome == ReportVisualOutcome::ProducedValuesFailed)
-        .map(|visual| {
-            let reasons = if visual.reasons.is_empty() {
-                "values failed".to_owned()
-            } else {
-                visual
-                    .reasons
-                    .iter()
-                    .map(|reason| reason.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            };
-            format!("{}: {reasons}", visual.id)
-        })
-        .collect();
-    let result = if !failures.is_empty() {
-        RunResult::Failed
-    } else if !visuals.is_empty()
-        && visuals
-            .iter()
-            .all(|visual| visual.outcome == ReportVisualOutcome::ProducedValuesMatched)
-    {
-        RunResult::PassedNotFullyEvaluated
-    } else {
-        RunResult::NotFullyCompared
-    };
     let unevaluated = [
         GateId::G0,
         GateId::G2,
@@ -321,26 +284,43 @@ pub(crate) fn report_scorecard(
         supply: "a run that evaluates this gate".to_owned(),
     })
     .into();
-    RunScorecard {
+    let mut card = RunScorecard {
         version: RUN_SCORECARD_VERSION,
         tool,
         packages: None,
         source: ScorecardSource::Report {
-            report: ReportScore {
+            report: Box::new(ReportScore {
                 file,
-                evidence_status,
+                kind,
+                source_digest,
+                evidence_status: if capture_digest.is_none() {
+                    ReportEvidenceStatus::Missing
+                } else {
+                    evidence_status
+                },
+                capture_digest,
                 rules_print,
+                page_scope,
+                pages: pages
+                    .into_iter()
+                    .map(|input| ReportPage {
+                        input,
+                        rollup: Default::default(),
+                    })
+                    .collect(),
+                excluded_pages,
                 visuals,
-            },
+                rollup: Default::default(),
+            }),
         },
-        captured_at: None,
+        captured_at,
         app: None,
         passed: false,
-        result,
+        result: RunResult::NotFullyCompared,
         fixture_only: false,
         fixture_plan: None,
         unevaluated,
-        failures,
+        failures: Vec::new(),
         failed_checks: Vec::new(),
         accepted_deviations: None,
         tokens: 0,
@@ -360,7 +340,66 @@ pub(crate) fn report_scorecard(
         migrated: None,
         diagnostics: BTreeMap::new(),
         artifacts: BTreeMap::new(),
+    };
+    card.settle_report()?;
+    Ok(card)
+}
+
+/// The report verdict shared by the page and CLI. Lists every exclusion whatever the outcome.
+#[must_use]
+pub fn report_verdict(card: &RunScorecard, report: &ReportScore) -> String {
+    let tally = &report.rollup.visuals;
+    let mut line = match tally.outcome {
+        ReportOutcome::ProducedValuesFailed => {
+            format!("The report did not pass: {}", card.failures.join("; "))
+        }
+        ReportOutcome::ProducedValuesMatched => format!(
+            "All {} in-scope visuals matched substantively; not a pass",
+            tally.expected_visuals
+        ),
+        _ => format!(
+            "The report was not fully compared: {} of {} visuals matched substantively, {} all-null; {} missing pages; not a pass",
+            tally.substantive_matches,
+            tally.expected_visuals,
+            tally.all_null_matches,
+            report.rollup.missing_pages
+        ),
+    };
+    let gates = card
+        .unevaluated
+        .iter()
+        .map(|u| u.gate.label())
+        .collect::<Vec<_>>();
+    let _ = write!(line, "; gates not run: {}", gates.join(", "));
+    for (heading, ids) in [
+        (
+            "excluded pages",
+            report
+                .excluded_pages
+                .iter()
+                .map(|e| &e.id)
+                .collect::<Vec<_>>(),
+        ),
+        (
+            "excluded visuals",
+            report
+                .pages
+                .iter()
+                .flat_map(|p| &p.input.exclusions)
+                .map(|e| &e.id)
+                .collect(),
+        ),
+    ] {
+        if !ids.is_empty() {
+            let names = ids
+                .iter()
+                .map(|id| format!("{id:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let _ = write!(line, "; {heading}: {names}");
+        }
     }
+    line
 }
 
 /// Applies the accepted deviations to the card's failed checks and settles the run's result:

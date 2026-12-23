@@ -104,9 +104,10 @@ pub enum ReferenceOutcome {
 
 impl ReferenceOutcome {
     /// Classify a nonpassing match from its classes. A spent budget, alone or with only
-    /// `cellType` (which alone proves no difference), holds the visual. A mismatch the matcher
-    /// established still fails. Once the budget is spent, later groups with several real measures
-    /// are not decided, so a plain difference there is held too.
+    /// `cellType` (which beside a spent budget does not show an established difference), holds
+    /// the visual. A mismatch the matcher established still fails. Once the budget is spent,
+    /// later groups with several real measures are not decided, so a plain difference there is
+    /// held too.
     #[must_use]
     pub fn classify_mismatches(classes: &[G1Class]) -> (Self, Vec<ReportVisualReason>) {
         let outcome = Self::mismatch_outcome(classes);
@@ -114,11 +115,7 @@ impl ReferenceOutcome {
     }
 
     fn mismatch_outcome(classes: &[G1Class]) -> Self {
-        if classes.contains(&G1Class::UnresolvedMatching)
-            && classes
-                .iter()
-                .all(|class| matches!(class, G1Class::UnresolvedMatching | G1Class::CellType))
-        {
+        if rfm_ir::gates::report_matching_undecided(classes) {
             Self::MatchingUndecided
         } else {
             Self::Failed

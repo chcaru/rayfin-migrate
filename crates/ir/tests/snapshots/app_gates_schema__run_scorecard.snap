@@ -1484,6 +1484,21 @@ expression: "json_schema::<RunScorecard>()"
       ],
       "type": "object"
     },
+    "ReportCoverage": {
+      "description": "Capture coverage of an in-scope page.",
+      "oneOf": [
+        {
+          "const": "present",
+          "description": "Page evidence is present, even when the page is empty.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "No usable evidence for this page.",
+          "type": "string"
+        }
+      ]
+    },
     "ReportEvidenceStatus": {
       "description": "The status of a report's reference evidence, not the result of its app query.",
       "oneOf": [
@@ -1504,33 +1519,376 @@ expression: "json_schema::<RunScorecard>()"
         }
       ]
     },
-    "ReportScore": {
-      "description": "A report's comparison evidence, without captured values or query text.",
+    "ReportExclusion": {
+      "description": "A page or visual intentionally out of scope.",
       "properties": {
-        "evidenceStatus": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ReportEvidenceStatus"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Whether there was a usable capture record."
-        },
-        "file": {
-          "description": "The source file name.",
+        "id": {
+          "description": "The source-declared ID.",
           "type": "string"
         },
+        "kind": {
+          "description": "The type name in the source.",
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/ReportExclusionReason",
+          "description": "Why the item is out of scope."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ReportExclusionReason": {
+      "description": "Why an item is not expected to be compared.",
+      "oneOf": [
+        {
+          "const": "hidden",
+          "description": "A hidden page or visual.",
+          "type": "string"
+        },
+        {
+          "const": "nonData",
+          "description": "A visual with no data, such as a label.",
+          "type": "string"
+        },
+        {
+          "const": "container",
+          "description": "A container whose children are declared separately.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReportMatchEvidence": {
+      "description": "The evidence a visual's match establishes.",
+      "oneOf": [
+        {
+          "const": "substantive",
+          "description": "At least one compared cell was non-null on either side; does not prove variation.",
+          "type": "string"
+        },
+        {
+          "const": "allNull",
+          "description": "All compared cells were null on both sides.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReportMeasure": {
+      "description": "Aggregate comparison counts for one non-key column. Only established one-to-one pairs\nwith the same key and detail or total role count, never unresolved or unpaired rows.\nOne row per side at a key is a pair even if the values differ; with several, only the\nmatcher's pairs count.",
+      "properties": {
+        "column": {
+          "description": "Column ID.",
+          "type": "string"
+        },
+        "comparedCells": {
+          "description": "Compared pairs, including certified totals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comparedDetailCells": {
+          "description": "Compared detail pairs only.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "identicalCells": {
+          "description": "Exactly equal pairs, without tolerance.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxAbsoluteDifference": {
+          "description": "Largest measured absolute difference, finite and nonnegative.",
+          "format": "double",
+          "minimum": 0,
+          "type": "number"
+        },
+        "mixedTypeCells": {
+          "description": "Pairs with two non-null cells of different native types.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nonNullCells": {
+          "description": "Pairs with at least one non-null cell.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "column",
+        "comparedCells",
+        "comparedDetailCells",
+        "identicalCells",
+        "nonNullCells",
+        "mixedTypeCells"
+      ],
+      "type": "object"
+    },
+    "ReportMissingReason": {
+      "description": "Why an in-scope page lacks usable evidence.",
+      "oneOf": [
+        {
+          "const": "noRecord",
+          "description": "No capture record.",
+          "type": "string"
+        },
+        {
+          "const": "captureFailed",
+          "description": "The page could not be captured.",
+          "type": "string"
+        },
+        {
+          "const": "unbound",
+          "description": "Evidence could not be bound to the page.",
+          "type": "string"
+        },
+        {
+          "const": "noUsableEvidence",
+          "description": "The capture was unusable.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReportOutcome": {
+      "description": "Derived value verdict for a page or report.",
+      "oneOf": [
+        {
+          "const": "producedNotCompared",
+          "description": "No visual matched and none failed.",
+          "type": "string"
+        },
+        {
+          "const": "producedValuesPartiallyCompared",
+          "description": "At least one visual matched, but the result is incomplete.",
+          "type": "string"
+        },
+        {
+          "const": "producedValuesMatched",
+          "description": "Nonempty scope, every in-scope visual matched substantively, and no missing page.",
+          "type": "string"
+        },
+        {
+          "const": "producedValuesFailed",
+          "description": "At least one value or app-query failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "ReportPage": {
+      "description": "An in-scope page and its derived verdict.",
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/ReportCoverage",
+          "description": "Whether the page has usable capture coverage."
+        },
+        "exclusions": {
+          "description": "Out-of-scope visuals, in bytewise ID order.",
+          "items": {
+            "$ref": "#/$defs/ReportExclusion"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The source-declared page ID.",
+          "type": "string"
+        },
+        "missingReason": {
+          "$ref": "#/$defs/ReportMissingReason",
+          "description": "Required exactly when coverage is missing."
+        },
+        "rollup": {
+          "$ref": "#/$defs/ReportVisualRollup",
+          "description": "Counts and verdict of this page's in-scope visuals."
+        },
+        "visualScope": {
+          "description": "All the page's visual declarations, in bytewise ID order.",
+          "items": {
+            "$ref": "#/$defs/ReportScope"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "coverage",
+        "visualScope",
+        "exclusions",
+        "rollup"
+      ],
+      "type": "object"
+    },
+    "ReportRollup": {
+      "description": "Report-wide visual and page counts and verdict.",
+      "properties": {
+        "allNullMatches": {
+          "description": "Matches of exclusively null values.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comparedPages": {
+          "description": "Pages with at least one compared visual.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comparedVisuals": {
+          "description": "Visuals matched or failed by the matcher; excludes app-query failures.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excludedPages": {
+          "description": "Out-of-scope pages.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excludedVisuals": {
+          "description": "Out-of-scope visuals on in-scope pages.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expectedPages": {
+          "description": "In-scope pages, including empty and missing ones.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expectedVisuals": {
+          "description": "In-scope visuals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failedVisuals": {
+          "description": "Matcher or app-query failures.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "missingPages": {
+          "description": "In-scope pages missing evidence.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notProducedVisuals": {
+          "description": "Conversion refusals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ReportOutcome",
+          "description": "Value verdict."
+        },
+        "substantiveMatches": {
+          "description": "Matches with any non-null evidence.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "outcome",
+        "expectedVisuals",
+        "comparedVisuals",
+        "substantiveMatches",
+        "allNullMatches",
+        "failedVisuals",
+        "notProducedVisuals",
+        "excludedVisuals",
+        "expectedPages",
+        "comparedPages",
+        "missingPages",
+        "excludedPages"
+      ],
+      "type": "object"
+    },
+    "ReportScope": {
+      "description": "A source-declared page or visual, independently of captured evidence.",
+      "properties": {
+        "id": {
+          "description": "A nonempty ID unique in its report's page or visual namespace.",
+          "type": "string"
+        },
+        "inScope": {
+          "description": "Whether this item is expected to be compared.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "inScope"
+      ],
+      "type": "object"
+    },
+    "ReportScore": {
+      "description": "A report's comparison evidence, without captured values or query text.\nA report card requires version 9, `passed: false`, nonempty `unevaluated` and empty `gates`,\n`worksheets` and `dashboards`. The derived `failedChecks` is empty and `acceptedDeviations`\nis absent.",
+      "properties": {
+        "captureDigest": {
+          "description": "SHA-256 of the supplied capture, even when it is invalid.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "evidenceStatus": {
+          "$ref": "#/$defs/ReportEvidenceStatus",
+          "description": "Whether usable evidence was supplied."
+        },
+        "excludedPages": {
+          "description": "Excluded pages in bytewise ID order; their only allowed reason is `hidden`.",
+          "items": {
+            "$ref": "#/$defs/ReportExclusion"
+          },
+          "type": "array"
+        },
+        "file": {
+          "description": "The source file or project name.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Stable source kind.",
+          "type": "string"
+        },
+        "pageScope": {
+          "description": "Source-declared pages, including exclusions, in bytewise ID order.",
+          "items": {
+            "$ref": "#/$defs/ReportScope"
+          },
+          "type": "array"
+        },
+        "pages": {
+          "description": "In-scope pages in bytewise ID order.",
+          "items": {
+            "$ref": "#/$defs/ReportPage"
+          },
+          "type": "array"
+        },
+        "rollup": {
+          "$ref": "#/$defs/ReportRollup",
+          "description": "The verdict and counts derived from the declarations and outcomes."
+        },
         "rulesPrint": {
-          "description": "SHA-256 of the report comparison's own rules, including the registered source rules,\nin 64 lowercase hexadecimal digits.",
-          "maxLength": 64,
-          "minLength": 64,
+          "description": "SHA-256 of the rules used to compare and judge this report.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sourceDigest": {
+          "description": "SHA-256 of the source definition.",
           "pattern": "^[0-9a-f]{64}$",
           "type": "string"
         },
         "visuals": {
-          "description": "One outcome per in-scope visual, including visuals that were not produced.",
+          "description": "One outcome per in-scope visual, in bytewise ID order.",
           "items": {
             "$ref": "#/$defs/ReportVisual"
           },
@@ -1539,35 +1897,94 @@ expression: "json_schema::<RunScorecard>()"
       },
       "required": [
         "file",
+        "kind",
+        "sourceDigest",
+        "evidenceStatus",
         "rulesPrint",
-        "visuals"
+        "pageScope",
+        "pages",
+        "excludedPages",
+        "visuals",
+        "rollup"
       ],
       "type": "object"
     },
     "ReportVisual": {
-      "description": "A comparison result for one in-scope visual.",
+      "description": "One in-scope visual's comparison result and aggregate evidence.",
       "properties": {
+        "candidateRows": {
+          "description": "Detail rows in the candidate; excludes totals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "captureRows": {
+          "description": "Detail rows in the capture; excludes totals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ReportMatchEvidence",
+          "description": "Whether a match establishes agreement on any non-null cells; present exactly on matches."
+        },
         "id": {
-          "description": "The source comparator's visual identifier, qualified within the report.",
+          "description": "The visual's report-wide source ID.",
           "type": "string"
+        },
+        "independentCount": {
+          "description": "Full group count measured independently, where known.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "measureIds": {
+          "description": "Source-declared compared non-key columns, including text, in bytewise ID order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "measures": {
+          "description": "Evidence or a zero-count stub per declared measure, in bytewise column order.",
+          "items": {
+            "$ref": "#/$defs/ReportMeasure"
+          },
+          "type": "array"
         },
         "outcome": {
           "$ref": "#/$defs/ReportVisualOutcome",
           "description": "The visual's value-comparison outcome."
         },
+        "pageId": {
+          "description": "Its in-scope page.",
+          "type": "string"
+        },
         "reasons": {
-          "description": "Reason codes, never source values or query text. Always present, even when empty.\nCodes are unique and in [`ReportVisualReason`] declaration order, with every matcher\nclass after the other reasons, in [`G1Class`] declaration order.",
+          "description": "Always present, even when empty. Codes are unique and in [`ReportVisualReason`]\ndeclaration order, with matcher classes last, in [`G1Class`] declaration order.",
           "items": {
             "$ref": "#/$defs/ReportVisualReason"
           },
           "type": "array",
           "uniqueItems": true
+        },
+        "refusalCode": {
+          "description": "Original source refusal code, present exactly on `notProduced`.",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "type": "string"
+        },
+        "windowCheck": {
+          "$ref": "#/$defs/ReportWindowCheck",
+          "description": "Window diagnostic, present exactly with the `windowed` hold; not a value verdict."
         }
       },
       "required": [
         "id",
+        "pageId",
         "outcome",
-        "reasons"
+        "reasons",
+        "measureIds",
+        "measures"
       ],
       "type": "object"
     },
@@ -1710,12 +2127,12 @@ expression: "json_schema::<RunScorecard>()"
         },
         {
           "const": "noUsableEvidence",
-          "description": "The shared runner withheld a reported match because capture evidence was unusable.",
+          "description": "The shared runner withheld a match, or replaced a `windowed` hold, because capture evidence was unusable.",
           "type": "string"
         },
         {
           "const": "matchingUndecided",
-          "description": "The matching budget was spent without a decisive mismatch.",
+          "description": "Matching did not establish a verdict within budget, or match counts were incomplete.",
           "type": "string"
         },
         {
@@ -1724,6 +2141,88 @@ expression: "json_schema::<RunScorecard>()"
         }
       ],
       "description": "Why a report visual was not produced, not compared or failed its value comparison."
+    },
+    "ReportVisualRollup": {
+      "description": "Counts and verdict over the visuals of a page or report.",
+      "properties": {
+        "allNullMatches": {
+          "description": "Matches of exclusively null values.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "comparedVisuals": {
+          "description": "Visuals matched or failed by the matcher; excludes app-query failures.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "excludedVisuals": {
+          "description": "Out-of-scope visuals on in-scope pages.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expectedVisuals": {
+          "description": "In-scope visuals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failedVisuals": {
+          "description": "Matcher or app-query failures.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notProducedVisuals": {
+          "description": "Conversion refusals.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ReportOutcome",
+          "description": "Value verdict."
+        },
+        "substantiveMatches": {
+          "description": "Matches with any non-null evidence.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "outcome",
+        "expectedVisuals",
+        "comparedVisuals",
+        "substantiveMatches",
+        "allNullMatches",
+        "failedVisuals",
+        "notProducedVisuals",
+        "excludedVisuals"
+      ],
+      "type": "object"
+    },
+    "ReportWindowCheck": {
+      "description": "The outcome of checking a captured window, independent of the value verdict.",
+      "oneOf": [
+        {
+          "const": "matched",
+          "description": "The window agreed.",
+          "type": "string"
+        },
+        {
+          "const": "mismatched",
+          "description": "The window differed.",
+          "type": "string"
+        },
+        {
+          "const": "notCompared",
+          "description": "The window was not compared.",
+          "type": "string"
+        }
+      ]
     },
     "RunResult": {
       "description": "The run's result.",
@@ -1745,7 +2244,7 @@ expression: "json_schema::<RunScorecard>()"
         },
         {
           "const": "notFullyCompared",
-          "description": "A report had no failure, but had no in-scope visuals or did not match all of them.",
+          "description": "A report had no failure, but had empty scope, missing pages or a visual without a\nsubstantive match.",
           "type": "string"
         },
         {
@@ -3018,7 +3517,7 @@ expression: "json_schema::<RunScorecard>()"
       "type": "object"
     },
     "capturedAt": {
-      "description": "When the oracle's data capture the run gated against was taken (RFC 3339), when it had\none: the instant a worksheet that reads the clock is planned at.",
+      "description": "When the oracle's data capture the run gated against was taken (RFC 3339), when it had\none: the instant a worksheet that reads the clock is planned at. A report's RFC 3339\ncapture time is required with available evidence and absent with missing evidence.",
       "type": [
         "string",
         "null"
@@ -3194,7 +3693,7 @@ expression: "json_schema::<RunScorecard>()"
       "description": "The tool that ran."
     },
     "unevaluated": {
-      "description": "The gates on how the app looks or behaves that this run could not evaluate for want of an\ninput the user can give, each with what to supply. Recorded whatever the result; when\nnothing failed in a Tableau run, they make the result [`RunResult::PassedNotFullyEvaluated`].\nA report also lists the gates not run when it is [`RunResult::NotFullyCompared`].",
+      "description": "The gates on how the app looks or behaves that this run could not evaluate for want of an\ninput the user can give, each with what to supply. Recorded whatever the result; when\nnothing failed in a Tableau run, they make the result [`RunResult::PassedNotFullyEvaluated`].\nEvery report lists the gates not run here; the list must not be empty.",
       "items": {
         "$ref": "#/$defs/Unevaluated"
       },

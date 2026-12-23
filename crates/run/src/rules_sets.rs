@@ -66,6 +66,10 @@ pub fn rules_digest(root: &std::path::Path, files: &[&str]) -> std::io::Result<S
 #[must_use]
 pub fn report_rules_print(source: &[(&str, &[u8])]) -> String {
     let shared = [
+        (
+            "crates/ir/src/gates/report.rs",
+            include_bytes!("../../ir/src/gates/report.rs").as_slice(),
+        ),
         ("crates/run/src/score.rs", include_bytes!("score.rs").as_slice()),
         (
             "crates/validate/src/reference.rs",

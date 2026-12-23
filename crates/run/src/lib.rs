@@ -88,6 +88,9 @@ pub enum Error {
     /// A page does not have exactly one source of its kind and size.
     #[error(transparent)]
     PageShape(#[from] rfm_ir::app::PageShapeError),
+    /// The report comparison did not satisfy the shared scorecard contract.
+    #[error(transparent)]
+    ReportCard(#[from] rfm_ir::gates::ReportCardError),
     /// A file could not be read or written.
     #[error("cannot {action} {path}: {source}")]
     Io {
@@ -278,28 +281,46 @@ pub struct Finished {
     pub url: Option<String>,
 }
 
-/// A source comparator's report evidence and the outcomes of every in-scope visual.
+/// A source comparator's independently declared inventory and comparison evidence.
+///
+/// Page and visual declarations, page and visual outcomes, exclusions and measure IDs must be in
+/// bytewise ID order. Visual reasons must be in declaration order.
 pub struct ReportComparison {
-    /// Whether a supplied record could be used. Unrecorded evidence cannot establish a match.
-    pub evidence_status: Option<rfm_ir::gates::ReportEvidenceStatus>,
+    /// Stable source kind.
+    pub kind: String,
+    /// The definition's digest, computed with [`rfm_ir::gates::report_source_digest`].
+    pub source_digest: String,
+    /// Whether the supplied record could be used.
+    pub evidence_status: rfm_ir::gates::ReportEvidenceStatus,
+    /// The capture's RFC 3339 timestamp. Required with available evidence, absent with missing
+    /// evidence, and optional with invalid evidence.
+    pub captured_at: Option<String>,
+    /// All source-declared pages, including exclusions.
+    pub page_scope: Vec<rfm_ir::gates::ReportScope>,
+    /// Each in-scope page's declared visuals and coverage.
+    pub pages: Vec<rfm_ir::gates::ReportPageInput>,
+    /// Every out-of-scope page.
+    pub excluded_pages: Vec<rfm_ir::gates::ReportExclusion>,
     /// The outcomes, including each unmatched visual and each visual not produced.
     pub visuals: Vec<rfm_ir::gates::ReportVisual>,
 }
 
 /// Dispatches a Tableau run on its existing path or calls a registered report comparator.
 ///
-/// The comparator reports missing or invalid evidence in its result, not as a run error.
+/// The comparator receives the exact hashed capture bytes, or `None` when none was supplied.
+/// It reports invalid evidence in its result, not as a run error.
 /// `report_rule_files` names the source's own comparison rules (workspace-relative paths and
 /// their `include_bytes!` contents). The shared rules are included automatically. A report
 /// comparator must provide at least one source rule file.
 ///
 /// # Errors
 ///
-/// A usage error if the report comparator provides no source rule files; otherwise an error if
-/// the selected run cannot be carried out or its scorecard cannot be written.
+/// A usage error if the report comparator provides no source rule files. An error if a supplied
+/// capture cannot be read, the report card is refused, or the selected run cannot be carried out
+/// or its scorecard cannot be written.
 pub fn run_source(
     input: SourceRun<'_, &RunOptions>,
-    compare_report: impl FnOnce(&ReportInput<'_>) -> Result<ReportComparison, Error>,
+    compare_report: impl FnOnce(&ReportInput<'_>, Option<&[u8]>) -> Result<ReportComparison, Error>,
     report_rule_files: &[(&str, &[u8])],
     progress: &mut dyn FnMut(&str),
 ) -> Result<Finished, Error> {
@@ -315,14 +336,21 @@ pub fn run_source(
     let marker = input.out.join(UNFINISHED);
     util::write(&marker, "Report comparison not finished.\n")?;
     util::remove_file(&input.out.join(PROVISIONAL))?;
-    let comparison = compare_report(&input)?;
+    let capture = match input.capture {
+        ReportCapture::Missing => None,
+        ReportCapture::File(path) => Some(
+            std::fs::read(path)
+                .map_err(|error| Error::Step(format!("cannot read report capture: {error}")))?,
+        ),
+    };
+    let comparison = compare_report(&input, capture.as_deref())?;
     let card = score::report_scorecard(
         util::file_name(input.file),
         input.tool,
         comparison,
-        input.capture == ReportCapture::Missing,
+        capture.as_deref().map(util::sha256),
         rules::report_rules_print(report_rule_files),
-    );
+    )?;
     util::write(&input.out.join("scorecard.html"), page::render(&card))?;
     util::write_json_whole(&input.out.join("scorecard.json"), &card)?;
     std::fs::remove_file(&marker).map_err(Error::io("remove", &marker))?;

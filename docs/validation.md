@@ -186,19 +186,19 @@ The outcome is one of three: **pass**, **fail**, or **not evaluable**. A workshe
 
 **A workbook that G1 judged nowhere fails.** When no visible worksheet of a run has a G1 outcome of pass or fail (a workbook published only as a story, or a capture that holds no worksheet's data), the run's G1 is a failure with the check `G1` / `workbook` / `noneJudged` and a message saying why each worksheet was not judged. A named person may accept it as a deviation, like any failed check; the entry becomes stale, and fails the run, as soon as a later run judges any worksheet.
 
-**A report without a complete value comparison does not pass.** The shared report branch writes
-`notFullyCompared` (`passed: false`, exit 5) when nothing failed but any in-scope visual did not
-match, including when there are no in-scope visuals. Missing or invalid capture evidence is
-incomplete, not a failed app query. If the matching budget runs out without a decisive mismatch
+**A report comparison is not a pass.** The shared report branch writes `notFullyCompared`
+(`passed: false`, exit 5) when nothing failed but there is no in-scope visual, a page is missing,
+or a visual lacks a substantive match. An all-null match is not substantive. Missing or invalid
+capture evidence is incomplete, not a failed app query. If the matching budget runs out without a decisive mismatch
 (`unresolvedMatching` alone or with only `cellType`), the report holds the visual as
 `producedNotCompared` with the single reason `matchingUndecided`. A mismatch the matcher
 established still fails. Once the budget is spent, later groups with several real measures are
 not decided, so a plain difference there is held too. Tableau's value gate still fails a
 worksheet whose matching cannot finish; whether it should is a separate decision.
-A genuine report failure exits 1. Only a nonempty scope where every
-visual matched can be `passedNotFullyEvaluated` (`passed: false`, exit 5); the scorecard lists the
-gates not run. This branch has no registered source yet. Tableau continues to use the workbook
-rule above.
+A genuine report failure exits 1. With nonzero scope, substantive matches for every visual
+and no missing page, the result is `passedNotFullyEvaluated` (`passed: false`, exit 5); the
+scorecard lists the gates not run. This branch has no registered source yet. Tableau continues
+to use the workbook rule above.
 
 **A column the summary data leaves Null on one marks layer.** On a chart with several marks layers, Tableau's summary data can hold Null in a field on the card for all layers on every row of one layer, while a hover on that layer's mark shows a value (observed on the kpi sample: 24 of 24 hovers on that layer show the other layer's value for the same mark; the capture lists such columns per layer in `layerNullFields`). The hover is what the viewer sees, so a query that carries the value on both layers is right there and the summary data is not. G1 accepts a candidate value against such a Null only on that evidence: the column must be listed for the row's layer **and** a hover on that layer in the evidence capture must show the value. Where no hover on the layer shows anything, the column is not judged on that layer: it never passes on equality with the listing layer's value alone, because the plan fills it from that layer by construction. A candidate that copies the summary data's Null passes as before. The report's `layerNull` names each such column with its verdict (`copiedNull`, `acceptedOnHover`, `notJudged`, `contradicted`, `unmatched`) and the cells concerned; a worksheet that passes only with a column not judged is *not evaluable* (`layerNullUnconfirmed`), never a pass. A run reads the hovers from the evidence capture beside the data capture; `gate g1 --evidence` takes them explicitly. Record: [the oracle evidence spike](spikes/oracle-evidence.md#a-column-null-on-one-marks-layer).
 
@@ -247,17 +247,67 @@ One JSON file per run plus a self-contained HTML report: every worksheet and sce
 
 `rayfin-migrate run` writes both today (`RunScorecard`, version 9): one card per gate and mode with its outcome, tally and report file; per worksheet whether it is planned, has a generated query and how it is drawn; per dashboard its zones and placeholders; the speed measurement with its stated limits; every step with its status and time; the deploy and the landing. A run passes only when every visible worksheet is planned, is emitted without a placeholder and passes every gate that can be evaluated; gates that cannot be evaluated are listed with the reason and never count as passes. Each gate's card says how much of a pass was checked: zones G4b left unchecked, worksheets G4a could not evaluate by reason, and issues by kind. The page is one HTML file with no script and no external resource. Scenarios beyond the default state, support levels per construct and diffs of failing items are not on it yet.
 
-Version 9 requires exactly one of `workbook` and `report`. Its report form adds optional
-`report.evidenceStatus`, required `report.rulesPrint` (a SHA-256 digest in 64 lowercase hexadecimal
-digits), and the result `notFullyCompared`. Each visual has a `reasons` list, which may be empty
-but cannot be absent or null. It holds distinct codes in declaration order: other reasons first,
-then every matcher class in its own declaration order. `matchingUndecided` follows the existing
-non-matcher reasons, so older lists keep their order. The reader refuses an earlier report
-card without `rulesPrint` because its rules are unknown. Main's previous version 9 reader accepts
-this form but drops `reasons` and `rulesPrint`. No comparator is registered and no report card was
-published, so this has no effect and the version stays at 9. Adding a reason later does not raise
-the version: a reader of this form that does not know the new code refuses the whole card.
+Version 9 requires exactly one of `workbook` and `report`. The previous reader ignored the added
+fields and did not check an upper version. The report reader accepts only complete version 9
+cards; it rejects earlier skeletal cards and unknown report versions. No report comparator is
+registered and no report command has shipped. Tableau retains its version handling, including
+no upper check. Adding a reason does not raise the version: a reader that does not know the code
+refuses the whole card.
 The Tableau scorecard keeps the version 8 fields; the batch comparison reads both versions together.
+
+**Scope and provenance.** The source declares pages and visuals independently of the capture.
+`pageScope` and each expected page's `visualScope` partition exactly into in-scope records and
+named exclusions (`hidden`, `nonData`, `container`; pages can only be `hidden`). IDs sort
+bytewise; visual IDs are unique across the report, including excluded visuals. A visible
+unsupported data visual is in scope, and container children are listed separately. A reader
+can check the declarations, not whether the source left something out.
+
+The report records `file`, source `kind`, `rulesPrint`, `sourceDigest` and, for a supplied capture,
+`captureDigest`. Digests are lowercase SHA-256 (64 hexadecimal digits). For a single-file
+definition, hash its exact bytes. For several files, hash the tag line `rfm-report-definition 1\n`,
+then for each `/`-separated relative path in bytewise order hash its byte length as a big-endian
+64-bit integer, the path's bytes, the body's byte length in the same format, and the exact body.
+No line endings or other bytes are normalized. Repeated paths, absolute paths, empty, `.` or `..`
+segments, backslashes, and a colon as the second byte are refused. Hash the capture's exact
+supplied bytes; an unreadable supplied capture is an input error, not missing evidence.
+`capturedAt` is the capture's RFC 3339 time: required for available evidence, absent for missing
+evidence, and optional for invalid evidence. With no capture all expected pages are `missing/noRecord`;
+with unusable supplied bytes they are `missing/noUsableEvidence`.
+
+**Comparison and verdict.** Reasons are unique and in declaration order: other reasons first,
+then matcher classes in their own declaration order. A match has none; a conversion refusal
+keeps its source refusal code. A value failure needs a decisive matcher class or one attested
+query failure. A spent matching budget with no established difference, or match statistics
+that did not cover all detail rows, leaves `matchingUndecided`. A key-only match is held, but
+on usable evidence a claimed key-only match with conflicting known row counts is refused.
+The `windowCheck` is a diagnostic on a `windowed` hold, not a value verdict. No match or matcher
+class can stand on missing or invalid evidence; attested query failures and refusals still stand.
+On an unusable page the writer clears `captureRows`, `candidateRows`, `independentCount`,
+`windowCheck` and all measure statistics. It withholds a claimed match (clearing its `evidence`
+label) or replaces a `windowed` reason with `noUsableEvidence`. The reader rejects any retained row
+count or window check there.
+
+Each measure records counts only for established, same-key, same-role pairs. Certified totals
+count in compared cells but not in compared detail cells. A match accounts for every row of
+each measure with equal positive detail row counts (and the same independent count, if known).
+Non-identical cells cannot outnumber non-null cells, and a positive `maxAbsoluteDifference`
+cannot accompany all identical cells. These are count consistency checks, not evidence about
+tolerance. An all-null match is counted apart from a substantive match; the latter does not
+prove variation. No raw cells or queries are stored.
+
+The writer and reader derive the same page and report totals, result and `failures`. Failures
+win (exit 1). The `producedValuesMatched` verdict requires nonempty scope, a substantive match
+for every in-scope visual, and no missing page. Its result is `passedNotFullyEvaluated` (exit 5,
+with other gates listed). With no failure, missing pages, missing or non-substantive matches,
+or empty scope give `notFullyCompared` (exit 5). A present empty page or an exclusion does not
+block substantive matches elsewhere. Neither exit-5 result is a pass.
+
+The whole-card check covers the report's provenance, inventory, evidence and counts, derived
+roll-ups, `result` and `failures`, exact version 9, `passed: false`, nonempty `unevaluated`,
+empty `gates`, `worksheets`, `dashboards` and `failedChecks` (a report runs no app gate checks),
+and absent `acceptedDeviations` (a report accepts no deviations). Run metadata such as
+`migrated`, `app`, `deploy` and `steps` is outside this check. A malformed report card is
+unreadable, not a finished result.
 
 **Passed, not fully evaluated (Tableau).** A Tableau run with no unaccepted failure is still not a pass when a gate on how the app looks or behaves was left unevaluated. With experimental maps, the live data and mark checks omit generated coordinate numbers on eligible outline-only fills by rule; there is no missing input to supply. Other gates may be left unevaluated for lack of an input: G4c in a mode it ran in without Tableau's rendered view (`noEvidence`) or with one it could not read (`evidenceUnreadable`), and G3 in a mode it ran in when the app reads a filter or parameter and the capture records no scenario that changes one (`noScenario`), or records scenarios of which G3 could judge none (`noScenarioJudged`: what to supply lists each scenario once with its cause, and asks for a retaken capture only of the scenarios whose capture reports no mark selected, the one cause a retake can settle), and the domain gate when a filter control was compared neither with its page nor with the API's domain because the capture holds no domains (`domainsNotCaptured`: taken with `--no-domains`, or before `oracle capture` read them by default; a capture without domains on a workbook whose controls all show on their pages is not in this class), or because the capture holds no filters of the control's worksheet, Tableau's API reading only those of the sheet a scenario shows (`filtersNotCaptured`: what to supply names the worksheets and asks for a scenario that opens each one's dashboard). The portfolio counts the controls left so apart from those compared, per workbook and in total (`filter controls J judged / N not captured`), so that a batch on older captures, which reads 5 where it read 0, is not read as a regression. G3 fails a run only by failing: a run with at least one scenario judged and passing is not in this class. Its result is *passed, not fully evaluated*, exit code 5, and the scorecard (since version 5) lists each such gate under `unevaluated` with its cause and what to supply or verify separately; the first line of the page, the pull request, stderr and the portfolio's row name the same gates and actions. The order of Tableau results is *failed* over *passed, not fully evaluated* over *passed with accepted deviations* over *passed*: a run that passed only with accepted deviations and left G4c unevaluated is not fully evaluated. One Tableau definition serves `run`, `fleet run` and the portfolio: the portfolio counts the result apart, takes a row's result as the stricter of its exit code and its scorecard, reads a scorecard written before version 5 by its G4c cards (a pass whose G4c had no readable view is not fully evaluated), and counts a workbook *wholly migrated and proven* only when nothing was left unevaluated so. The catalog entry's verdict is `notFullyEvaluated` with those gates in `notEvaluated`. Gates the tool itself must evaluate for Tableau (G0, G1, G6, G4b and G4a on fixtures, and what the entry on `main` evaluated) are not inputs the user gives: one left unevaluated fails the workbook run. G5 and the connector need a deployment, and the modules gate needs nothing from the user; neither makes a workbook run not fully evaluated. The report branch lists gates it did not run instead of applying the workbook rule.
 

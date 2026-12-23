@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{DataMode, Evidence, G1Class, G5IdleLoad, G5Series, GateOutcome};
+use super::{DataMode, Evidence, G1Class, G5IdleLoad, G5Series, GateOutcome, ReportScore};
 
 /// Version of the [`RunScorecard`] format. 2: the run's [`RunResult`], its failed checks and the
 /// accepted deviations that matched them. 3: a stale accepted deviation (its check passed) fails
@@ -26,19 +26,31 @@ use super::{DataMode, Evidence, G1Class, G5IdleLoad, G5Series, GateOutcome};
 /// 7: the digest of each gate's rules the run judged with ([`RunScorecard::rules`]); an earlier
 /// scorecard has them unrecorded, and a verdict read from it is judged under unknown rules.
 /// 8: unpaired tooltip samples are counted separately and no longer counted as compared.
-/// 9: a report source, its evidence status, `rulesPrint` and a result for an incomplete
-/// comparison. An earlier report card without `rulesPrint` is refused: its rules are unknown.
-/// Main's previous version 9 reader accepts this form but drops `reasons` and `rulesPrint`.
-/// No comparator is registered and no report card was published, so this has no effect.
-/// Adding a reason does not raise the version: a reader of this form that does not know the
-/// new code refuses the whole card.
+/// 9: a report's declared scope, coverage, provenance, comparisons and derived verdict.
+/// The previous reader ignored the added fields and did not check an upper version. The
+/// report reader now accepts only version 9 with the full contract, not skeletal version 9
+/// cards. No report command has shipped. Tableau retains its existing version handling,
+/// including no upper check. Adding a reason does not raise the version: readers without
+/// the new code refuse the card.
 pub const RUN_SCORECARD_VERSION: u32 = 9;
 
-/// The scorecard of one run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-#[schemars(transform = refuse_both_sources)]
-pub struct RunScorecard {
+macro_rules! run_scorecard {
+    ($($fields:tt)*) => {
+        /// The scorecard of one run.
+        #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+        #[serde(rename_all = "camelCase")]
+        #[schemars(transform = refuse_both_sources)]
+        pub struct RunScorecard { $($fields)* }
+
+        #[derive(Deserialize)]
+        #[serde(remote = "RunScorecard", rename_all = "camelCase")]
+        #[allow(dead_code, reason = "the remote derive decodes directly into RunScorecard")]
+        struct RunScorecardWire { $($fields)* }
+    };
+}
+
+// Rustfmt does not format the fields inside this braced macro call.
+run_scorecard! {
     /// Version of this format: [`RUN_SCORECARD_VERSION`].
     pub version: u32,
     /// The tool that ran.
@@ -51,7 +63,8 @@ pub struct RunScorecard {
     #[serde(flatten)]
     pub source: ScorecardSource,
     /// When the oracle's data capture the run gated against was taken (RFC 3339), when it had
-    /// one: the instant a worksheet that reads the clock is planned at.
+    /// one: the instant a worksheet that reads the clock is planned at. A report's RFC 3339
+    /// capture time is required with available evidence and absent with missing evidence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub captured_at: Option<String>,
     /// The generated app, when the run got that far.
@@ -78,7 +91,7 @@ pub struct RunScorecard {
     /// The gates on how the app looks or behaves that this run could not evaluate for want of an
     /// input the user can give, each with what to supply. Recorded whatever the result; when
     /// nothing failed in a Tableau run, they make the result [`RunResult::PassedNotFullyEvaluated`].
-    /// A report also lists the gates not run when it is [`RunResult::NotFullyCompared`].
+    /// Every report lists the gates not run here; the list must not be empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unevaluated: Vec<Unevaluated>,
     /// Why it did not pass, in plain sentences, without the failures accepted as deviations;
@@ -145,6 +158,16 @@ pub struct RunScorecard {
     pub diagnostics: BTreeMap<String, usize>,
     /// Artifacts by name, as paths relative to the output directory with `/` separators.
     pub artifacts: BTreeMap<String, String>,
+}
+
+impl<'de> Deserialize<'de> for RunScorecard {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let scorecard = RunScorecardWire::deserialize(deserializer)?;
+        scorecard
+            .validate_report()
+            .map_err(serde::de::Error::custom)?;
+        Ok(scorecard)
+    }
 }
 
 /// What a fixture-only run's data was planned on.
@@ -242,7 +265,7 @@ fn refuse_both_sources(schema: &mut schemars::Schema) {
 }
 
 /// Exactly one source identity. The Tableau variant retains the legacy JSON shape.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ScorecardSource {
     /// The Tableau workbook and its published view.
@@ -253,7 +276,7 @@ pub enum ScorecardSource {
     /// A report comparison, with no Tableau view.
     Report {
         /// Identity and comparison coverage of the report.
-        report: ReportScore,
+        report: Box<ReportScore>,
     },
 }
 
@@ -314,41 +337,6 @@ impl ScorecardSource {
     }
 }
 
-/// A report's comparison evidence, without captured values or query text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ReportScore {
-    /// The source file name.
-    pub file: String,
-    /// Whether there was a usable capture record.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub evidence_status: Option<ReportEvidenceStatus>,
-    /// SHA-256 of the report comparison's own rules, including the registered source rules,
-    /// in 64 lowercase hexadecimal digits.
-    #[serde(deserialize_with = "read_report_rules_print")]
-    #[schemars(length(min = 64, max = 64), regex(pattern = "^[0-9a-f]{64}$"))]
-    pub rules_print: String,
-    /// One outcome per in-scope visual, including visuals that were not produced.
-    pub visuals: Vec<ReportVisual>,
-}
-
-fn read_report_rules_print<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<String, D::Error> {
-    let print = String::deserialize(deserializer)?;
-    if print.len() == 64
-        && print
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    {
-        Ok(print)
-    } else {
-        Err(serde::de::Error::custom(
-            "`rulesPrint` must be 64 lowercase hexadecimal digits",
-        ))
-    }
-}
-
 /// The status of a report's reference evidence, not the result of its app query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -359,34 +347,6 @@ pub enum ReportEvidenceStatus {
     Missing,
     /// The given record could not be used.
     Invalid,
-}
-
-/// A comparison result for one in-scope visual.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ReportVisual {
-    /// The source comparator's visual identifier, qualified within the report.
-    pub id: String,
-    /// The visual's value-comparison outcome.
-    pub outcome: ReportVisualOutcome,
-    /// Reason codes, never source values or query text. Always present, even when empty.
-    /// Codes are unique and in [`ReportVisualReason`] declaration order, with every matcher
-    /// class after the other reasons, in [`G1Class`] declaration order.
-    #[serde(deserialize_with = "read_report_visual_reasons")]
-    #[schemars(with = "std::collections::BTreeSet<ReportVisualReason>")]
-    pub reasons: Vec<ReportVisualReason>,
-}
-
-fn read_report_visual_reasons<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Vec<ReportVisualReason>, D::Error> {
-    let reasons = Vec::deserialize(deserializer)?;
-    if reasons.windows(2).any(|pair| pair[0] >= pair[1]) {
-        return Err(serde::de::Error::custom(
-            "visual reasons must be unique and in declaration order",
-        ));
-    }
-    Ok(reasons)
 }
 
 /// Why a report visual was not produced, not compared or failed its value comparison.
@@ -437,9 +397,9 @@ pub enum ReportVisualReason {
     BothTablesEmpty,
     /// No measure cell was compared.
     NoCellCompared,
-    /// The shared runner withheld a reported match because capture evidence was unusable.
+    /// The shared runner withheld a match, or replaced a `windowed` hold, because capture evidence was unusable.
     NoUsableEvidence,
-    /// The matching budget was spent without a decisive mismatch.
+    /// Matching did not establish a verdict within budget, or match counts were incomplete.
     MatchingUndecided,
     /// The shared table matcher classified a mismatch.
     #[serde(untagged)]
@@ -536,7 +496,8 @@ pub enum RunResult {
     /// behaves was not evaluated for want of an input the user can give
     /// ([`RunScorecard::unevaluated`] names each and what to supply). Not a pass.
     PassedNotFullyEvaluated,
-    /// A report had no failure, but had no in-scope visuals or did not match all of them.
+    /// A report had no failure, but had empty scope, missing pages or a visual without a
+    /// substantive match.
     NotFullyCompared,
     /// Something failed that nobody accepted, or a step failed.
     Failed,

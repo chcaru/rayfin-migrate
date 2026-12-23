@@ -361,7 +361,7 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
     };
     dispatch(
         SourceRun::Tableau(&options),
-        |_| {
+        |_, _| {
             Err(rfm_run::Error::Usage(
                 "no report comparator registered".to_owned(),
             ))
@@ -374,6 +374,7 @@ fn dispatch(
     input: SourceRun<'_, &RunOptions>,
     compare: impl FnOnce(
         &rfm_pipeline::run::source::ReportInput<'_>,
+        Option<&[u8]>,
     ) -> Result<rfm_run::ReportComparison, rfm_run::Error>,
     report_rule_files: &[(&str, &[u8])],
 ) -> anyhow::Result<ExitCode> {
@@ -390,14 +391,18 @@ fn dispatch(
 /// The exit code for a run's result: 0 passed, [`ACCEPTED_EXIT`] passed with accepted
 /// deviations, [`NOT_FULLY_EVALUATED_EXIT`] not fully evaluated or compared, an error (1) failed.
 fn exit_code(card: &rfm_ir::gates::RunScorecard) -> anyhow::Result<ExitCode> {
+    if let rfm_ir::gates::ScorecardSource::Report { report } = &card.source {
+        let line = rfm_run::score::report_verdict(card, report);
+        if card.result == RunResult::Failed {
+            bail!("{line}");
+        }
+        eprintln!("{line}");
+        return Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT));
+    }
     let unevaluated = rfm_run::score::unevaluated_line(&card.unevaluated);
     match card.result {
         RunResult::Passed => Ok(ExitCode::SUCCESS),
         RunResult::PassedNotFullyEvaluated => {
-            if matches!(card.source, rfm_ir::gates::ScorecardSource::Report { .. }) {
-                eprintln!("all report visuals matched; other gates were not run");
-                return Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT));
-            }
             eprintln!(
                 "the run passed, {}",
                 unevaluated.as_deref().unwrap_or("not fully evaluated")
@@ -405,21 +410,7 @@ fn exit_code(card: &rfm_ir::gates::RunScorecard) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT))
         }
         RunResult::NotFullyCompared => {
-            if let rfm_ir::gates::ScorecardSource::Report { report } = &card.source {
-                let matched = report
-                    .visuals
-                    .iter()
-                    .filter(|visual| {
-                        visual.outcome == rfm_ir::gates::ReportVisualOutcome::ProducedValuesMatched
-                    })
-                    .count();
-                eprintln!(
-                    "the report was not fully compared: {matched} of {} visuals matched",
-                    report.visuals.len()
-                );
-            } else {
-                eprintln!("the report was not fully compared");
-            }
+            eprintln!("the report was not fully compared");
             Ok(ExitCode::from(NOT_FULLY_EVALUATED_EXIT))
         }
         RunResult::PassedWithAcceptedDeviations => {
@@ -489,90 +480,331 @@ fn home() -> anyhow::Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use rfm_ir::gates::{
+        ReportCoverage, ReportEvidenceStatus, ReportExclusion, ReportExclusionReason,
+        ReportMatchEvidence, ReportMeasure, ReportPageInput, ReportScope, ReportVisual,
+        ReportVisualOutcome, ReportVisualReason, ScorecardSource, ToolIdentity,
+        report_source_digest,
+    };
+    use rfm_pipeline::run::source::{ReportCapture, ReportInput};
+
     const REPORT_RULES: &[(&str, &[u8])] = &[("crates/cli/src/run.rs", include_bytes!("run.rs"))];
 
-    #[test]
-    fn unobserved_report_uses_exit_five() {
-        let out = tempfile::tempdir().unwrap();
-        let code = super::dispatch(
-            rfm_pipeline::run::source::SourceRun::Report(rfm_pipeline::run::source::ReportInput {
-                file: std::path::Path::new("toy.report"),
-                capture: rfm_pipeline::run::source::ReportCapture::Missing,
-                out: out.path(),
-                tool: rfm_ir::gates::ToolIdentity {
-                    version: "0".into(),
-                    commit: "test".into(),
-                },
-            }),
-            |_| {
-                Ok(rfm_run::ReportComparison {
-                    evidence_status: None,
-                    visuals: vec![],
-                })
+    fn report_input<'a>(out: &'a Path, capture: ReportCapture<'a>) -> ReportInput<'a> {
+        ReportInput {
+            file: Path::new("toy.report"),
+            capture,
+            out,
+            tool: ToolIdentity {
+                version: "0".into(),
+                commit: "test".into(),
             },
-            REPORT_RULES,
-        )
-        .unwrap();
-        assert_eq!(code, std::process::ExitCode::from(5));
+        }
     }
 
-    #[test]
-    fn failed_and_all_matched_reports_use_the_cli_exit_contract() {
-        use rfm_ir::gates::{
-            ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, ToolIdentity,
-        };
-        use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
-        use std::{path::Path, process::ExitCode};
-
-        for outcome in [
-            ReportVisualOutcome::ProducedValuesFailed,
-            ReportVisualOutcome::ProducedValuesMatched,
-        ] {
-            let dir = tempfile::tempdir().unwrap();
-            let code = super::dispatch(
-                SourceRun::Report(ReportInput {
-                    file: Path::new("toy.report"),
-                    capture: ReportCapture::File(Path::new("toy.capture")),
-                    out: dir.path(),
-                    tool: ToolIdentity {
-                        version: "0".into(),
-                        commit: "test".into(),
-                    },
-                }),
-                |_| {
-                    Ok(rfm_run::ReportComparison {
-                        evidence_status: Some(ReportEvidenceStatus::Available),
-                        visuals: vec![ReportVisual {
-                            id: "visual".into(),
-                            outcome,
-                            reasons: vec![],
-                        }],
-                    })
+    #[allow(clippy::unwrap_used, reason = "synthetic report fixture")]
+    fn report_comparison(
+        outcome: ReportVisualOutcome,
+        reasons: Vec<ReportVisualReason>,
+    ) -> rfm_run::ReportComparison {
+        let matched = outcome == ReportVisualOutcome::ProducedValuesMatched;
+        rfm_run::ReportComparison {
+            kind: "toy".into(),
+            source_digest: report_source_digest(&[(
+                "toy.report",
+                b"hidden: hidden page\npage: visual with x and y",
+            )])
+            .unwrap(),
+            evidence_status: ReportEvidenceStatus::Available,
+            captured_at: Some("2026-01-15T12:00:00Z".into()),
+            page_scope: vec![
+                ReportScope {
+                    id: "hidden".into(),
+                    in_scope: false,
                 },
-                REPORT_RULES,
-            );
-            if outcome == ReportVisualOutcome::ProducedValuesFailed {
-                let error =
-                    code.expect_err("the failed comparison must reach the CLI failure path");
-                assert!(
-                    error
-                        .to_string()
-                        .starts_with("the run did not pass: visual: values failed"),
-                    "expected a failed visual verdict, not an unrelated error: {error:#}"
-                );
-            } else {
-                assert_eq!(code.unwrap(), ExitCode::from(5));
-            }
+                ReportScope {
+                    id: "page".into(),
+                    in_scope: true,
+                },
+            ],
+            pages: vec![ReportPageInput {
+                id: "page".into(),
+                coverage: ReportCoverage::Present,
+                missing_reason: None,
+                visual_scope: vec![
+                    ReportScope {
+                        id: "title".into(),
+                        in_scope: false,
+                    },
+                    ReportScope {
+                        id: "visual".into(),
+                        in_scope: true,
+                    },
+                ],
+                exclusions: vec![ReportExclusion {
+                    id: "title".into(),
+                    kind: "label".into(),
+                    reason: ReportExclusionReason::NonData,
+                }],
+            }],
+            excluded_pages: vec![ReportExclusion {
+                id: "hidden".into(),
+                kind: "page".into(),
+                reason: ReportExclusionReason::Hidden,
+            }],
+            visuals: vec![ReportVisual {
+                id: "visual".into(),
+                page_id: "page".into(),
+                outcome,
+                reasons,
+                refusal_code: None,
+                window_check: None,
+                evidence: matched.then_some(ReportMatchEvidence::Substantive),
+                capture_rows: matched.then_some(1),
+                candidate_rows: matched.then_some(1),
+                independent_count: None,
+                measure_ids: vec!["x".into(), "y".into()],
+                measures: ["x", "y"]
+                    .into_iter()
+                    .map(|column| ReportMeasure {
+                        column: column.into(),
+                        compared_cells: u64::from(matched),
+                        compared_detail_cells: u64::from(matched),
+                        identical_cells: u64::from(matched),
+                        non_null_cells: u64::from(matched),
+                        ..ReportMeasure::default()
+                    })
+                    .collect(),
+            }],
         }
     }
 
     #[test]
-    fn spent_report_budget_round_trips_and_exits_five() {
-        use rfm_ir::gates::{
-            Cell, ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, RunScorecard,
-            ToolIdentity,
+    fn fixed_tool_tableau_card_bytes_and_exit() {
+        let fixture = serde_json::json!({
+            "version":9,"tool":{"version":"0","commit":"test"},
+            "workbook":{"file":"toy.twbx","sha256":"abc","viewUrl":"synthetic-view"},
+            "passed":false,"result":"passedNotFullyEvaluated","tokens":0,
+            "unevaluated":[{"gate":"g0","cause":"example","supply":"example input"}],
+            "gates":[],"worksheets":[],"dashboards":[],"steps":[],
+            "placeholders":{},"diagnostics":{},"artifacts":{}
+        });
+        let mut observed = Vec::new();
+        for result in ["passed", "passedNotFullyEvaluated", "failed"] {
+            let mut input = fixture.clone();
+            input["result"] = result.into();
+            input["passed"] = (result == "passed").into();
+            if result == "failed" {
+                input["failures"] = serde_json::json!(["synthetic failure"]);
+            }
+            let card = serde_json::from_value(input).unwrap();
+            let exit = super::exit_code(&card);
+            match result {
+                "passed" => assert_eq!(exit.unwrap(), ExitCode::SUCCESS),
+                "failed" => assert!(
+                    exit.as_ref()
+                        .unwrap_err()
+                        .to_string()
+                        .contains("synthetic failure")
+                ),
+                _ => assert_eq!(exit.unwrap(), ExitCode::from(5)),
+            }
+            observed.push(format!(
+                "FIXED JSON {result} {}",
+                serde_json::to_string(&card).unwrap()
+            ));
+            observed.push(format!(
+                "FIXED HTML {result} {:?}",
+                rfm_run::page::render(&card)
+            ));
+        }
+        // For an intentional baseline update, the assertion's `left` is the fixture in line order.
+        let pinned = include_str!("../tests/fixtures/fixed-tool-tableau.txt");
+        assert_eq!(observed, pinned.lines().collect::<Vec<_>>());
+        println!("{}", observed.join("\n"));
+    }
+
+    #[test]
+    fn report_command_stderr_and_exit() {
+        const MODE: &str = "RFM_TEST_REPORT_COMMAND_CASE";
+        const OUT: &str = "RFM_TEST_REPORT_COMMAND_OUT";
+        if let Ok(case) = std::env::var(MODE) {
+            let out = PathBuf::from(std::env::var_os(OUT).unwrap());
+            let code = match dispatch_report_fixture(&case, &out) {
+                Ok(code) if code == ExitCode::from(5) => 5,
+                Ok(code) if code == ExitCode::SUCCESS => 0,
+                Ok(code) => panic!("unexpected exit: {code:?}"),
+                Err(error) => {
+                    eprintln!("error: {error:#}");
+                    1
+                }
+            };
+            std::process::exit(code);
+        }
+
+        for (case, expected_exit, result, verdict, reason) in [
+            (
+                "appQueryRefused",
+                1,
+                RunResult::Failed,
+                "The report did not pass",
+                "appQueryRefused",
+            ),
+            (
+                "queryMemoryLimit",
+                1,
+                RunResult::Failed,
+                "The report did not pass",
+                "queryMemoryLimit",
+            ),
+            (
+                "queryTimedOut",
+                1,
+                RunResult::Failed,
+                "The report did not pass",
+                "queryTimedOut",
+            ),
+            (
+                "queryNotRun",
+                5,
+                RunResult::NotFullyCompared,
+                "The report was not fully compared",
+                "queryNotRun",
+            ),
+            (
+                "matched",
+                5,
+                RunResult::PassedNotFullyEvaluated,
+                "All 1 in-scope visuals matched substantively",
+                "",
+            ),
+            (
+                "key-matched",
+                5,
+                RunResult::NotFullyCompared,
+                "The report was not fully compared",
+                "noCellCompared",
+            ),
+            (
+                "key-failed",
+                1,
+                RunResult::Failed,
+                "The report did not pass",
+                "missingGroups",
+            ),
+            (
+                "escaped-id",
+                1,
+                RunResult::Failed,
+                "The report did not pass",
+                "appQueryRefused",
+            ),
+        ] {
+            let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "run::tests::report_command_stderr_and_exit",
+                    "--nocapture",
+                ])
+                .env(MODE, case)
+                .env(OUT, dir.path())
+                .output()
+                .unwrap();
+            let stderr = std::str::from_utf8(&output.stderr).unwrap();
+            assert_eq!(
+                output.status.code(),
+                Some(expected_exit),
+                "{case}: {stderr}"
+            );
+            let verdict = if expected_exit == 1 {
+                format!("error: {verdict}")
+            } else {
+                verdict.to_owned()
+            };
+            let line = stderr
+                .lines()
+                .find(|line| line.starts_with(&verdict))
+                .unwrap_or_else(|| panic!("{case}: missing verdict in {stderr:?}"));
+            assert!(line.contains("excluded pages: \"hidden\""), "{line}");
+            assert!(line.contains("excluded visuals: \"title\""), "{line}");
+            if case == "escaped-id" {
+                assert!(
+                    line.contains(r#""visual\nsecond": appQueryRefused"#),
+                    "{stderr:?}"
+                );
+                assert!(!stderr.lines().any(|line| line.starts_with("second")));
+            }
+            let card = serde_json::from_slice::<rfm_ir::gates::RunScorecard>(
+                &std::fs::read(dir.path().join("scorecard.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(card.result, result, "{case}");
+            if !reason.is_empty() {
+                let ScorecardSource::Report { report } = &card.source else {
+                    panic!("expected report")
+                };
+                assert_eq!(
+                    report.visuals[0]
+                        .reasons
+                        .iter()
+                        .map(|r| r.as_str())
+                        .collect::<Vec<_>>(),
+                    [reason],
+                    "{case}"
+                );
+                if expected_exit == 1 {
+                    assert!(line.contains(reason), "{line}");
+                }
+            }
+        }
+    }
+
+    fn dispatch_report_fixture(case: &str, out: &Path) -> anyhow::Result<ExitCode> {
+        use ReportVisualOutcome::{
+            ProducedNotCompared, ProducedValuesFailed, ProducedValuesMatched,
         };
-        use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
+        use ReportVisualReason::{AppQueryRefused, QueryMemoryLimit, QueryNotRun, QueryTimedOut};
+        let (outcome, reason) = match case {
+            "appQueryRefused" | "escaped-id" => (ProducedValuesFailed, Some(AppQueryRefused)),
+            "queryMemoryLimit" => (ProducedValuesFailed, Some(QueryMemoryLimit)),
+            "queryTimedOut" => (ProducedValuesFailed, Some(QueryTimedOut)),
+            "queryNotRun" => (ProducedNotCompared, Some(QueryNotRun)),
+            "matched" | "key-matched" => (ProducedValuesMatched, None),
+            "key-failed" => (
+                ProducedValuesFailed,
+                Some(ReportVisualReason::Mismatch(
+                    rfm_ir::gates::G1Class::MissingGroups,
+                )),
+            ),
+            _ => panic!("unknown report test case: {case}"),
+        };
+        let file = out.join("toy.capture");
+        let capture = if outcome == ProducedValuesMatched || case == "key-failed" {
+            std::fs::write(&file, b"capture").unwrap();
+            ReportCapture::File(&file)
+        } else {
+            ReportCapture::Missing
+        };
+        let mut report = report_comparison(outcome, reason.into_iter().collect());
+        if case == "escaped-id" {
+            report.visuals[0].id = "visual\nsecond".into();
+            report.pages[0].visual_scope[1].id = report.visuals[0].id.clone();
+        }
+        if case.starts_with("key-") {
+            report.visuals[0].measure_ids.clear();
+            report.visuals[0].measures.clear();
+        }
+        super::dispatch(
+            SourceRun::Report(report_input(out, capture)),
+            |_, _| Ok(report),
+            REPORT_RULES,
+        )
+    }
+
+    #[test]
+    fn spent_report_budget_round_trips_and_exits_five() {
+        use rfm_ir::gates::{Cell, RunScorecard};
         use rfm_validate::gates::g1::G1Options;
         use rfm_validate::reference::{
             ReferenceColumn, ReferenceOutcome, ReferenceTable, ReferenceType,
@@ -592,17 +824,11 @@ mod tests {
                 .collect(),
         };
         let dir = tempfile::tempdir().unwrap();
+        let capture = dir.path().join("toy.capture");
+        std::fs::write(&capture, b"capture").unwrap();
         let code = super::dispatch(
-            SourceRun::Report(ReportInput {
-                file: Path::new("toy.report"),
-                capture: ReportCapture::File(Path::new("toy.capture")),
-                out: dir.path(),
-                tool: ToolIdentity {
-                    version: "0".into(),
-                    commit: "test".into(),
-                },
-            }),
-            |_| {
+            SourceRun::Report(report_input(dir.path(), ReportCapture::File(&capture))),
+            |_, _| {
                 let (outcome, report) = table([[0.0, 0.0], [0.1, 1.8]]).compare(
                     "saved",
                     "visual",
@@ -612,20 +838,16 @@ mod tests {
                         ..G1Options::default()
                     },
                 );
-                Ok(rfm_run::ReportComparison {
-                    evidence_status: Some(ReportEvidenceStatus::Available),
-                    visuals: vec![ReportVisual {
-                        id: "visual".into(),
-                        outcome: match outcome {
-                            ReferenceOutcome::Failed => ReportVisualOutcome::ProducedValuesFailed,
-                            ReferenceOutcome::Matched { .. } => {
-                                ReportVisualOutcome::ProducedValuesMatched
-                            }
-                            _ => ReportVisualOutcome::ProducedNotCompared,
-                        },
-                        reasons: outcome.visual_reasons(&report),
-                    }],
-                })
+                Ok(report_comparison(
+                    match outcome {
+                        ReferenceOutcome::Failed => ReportVisualOutcome::ProducedValuesFailed,
+                        ReferenceOutcome::Matched { .. } => {
+                            ReportVisualOutcome::ProducedValuesMatched
+                        }
+                        _ => ReportVisualOutcome::ProducedNotCompared,
+                    },
+                    outcome.visual_reasons(&report),
+                ))
             },
             REPORT_RULES,
         );

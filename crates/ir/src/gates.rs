@@ -18,7 +18,7 @@
 //! - [`ModuleConformanceReport`], conformance in the app gates: the app's query modules against the
 //!   plan's in every conformance state;
 //! - [`G5Report`], the report of gate G5 (speed);
-//! - [`RunScorecard`], the scorecard of a whole run, from workbook to deployed app.
+//! - [`RunScorecard`], the scorecard of a whole run, including [`ReportScore`] for reports.
 //!
 //! [`temporal`] parses and formats the ISO 8601 dates and date-times that cells carry.
 
@@ -33,6 +33,7 @@ mod g6;
 mod live;
 mod mapping;
 mod modules;
+mod report;
 mod run;
 pub mod temporal;
 
@@ -85,16 +86,21 @@ pub use modules::{
     LeftOut, MODULE_CONFORMANCE_CHECK, ModuleAnswer, ModuleConformance, ModuleConformanceReport,
     StateDifference,
 };
+pub use report::{
+    ReportCardError, ReportCoverage, ReportExclusion, ReportExclusionReason, ReportMatchEvidence,
+    ReportMeasure, ReportMissingReason, ReportOutcome, ReportPage, ReportPageInput, ReportRollup,
+    ReportScope, ReportScore, ReportVisual, ReportVisualRollup, ReportWindowCheck,
+    report_matching_undecided, report_source_digest,
+};
 pub use run::{
     Acceptance, AcceptedDeviations, AppSummary, CarriedStep, CheckScope, ConflictKind, Coverage,
     CpuLoad, DashboardScore, DeploySummary, DeviationEntry, DomainCounts, FailedCheck, FixturePlan,
     FleetSummary, GateCard, GateId, InvalidDeviation, LandedGates, LibraryChange, MergeConflict,
     PackagesIdentity, PageTime, RUN_SCORECARD_VERSION, Regeneration, ReportEvidenceStatus,
-    ReportScore, ReportVisual, ReportVisualOutcome, ReportVisualReason, RunResult, RunScorecard,
-    ScorecardSource, SheetDomains, SheetTooltips, SpeedDashboard, SpeedPath, SpeedQuery,
-    SpeedSeparate, SpeedSummary, SpeedTail, StepScore, StepStatus, Tally, ToolIdentity,
-    TooltipsLine, TooltipsStatus, Unevaluated, UnheldDates, WorkbookIdentity, WorksheetScore,
-    WorkspaceItems,
+    ReportVisualOutcome, ReportVisualReason, RunResult, RunScorecard, ScorecardSource,
+    SheetDomains, SheetTooltips, SpeedDashboard, SpeedPath, SpeedQuery, SpeedSeparate,
+    SpeedSummary, SpeedTail, StepScore, StepStatus, Tally, ToolIdentity, TooltipsLine,
+    TooltipsStatus, Unevaluated, UnheldDates, WorkbookIdentity, WorksheetScore, WorkspaceItems,
 };
 
 /// The result of a gate for one item.

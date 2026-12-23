@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 
 use base64_sha::style_hash;
 use rfm_ir::gates::{
-    Coverage, GateCard, GateOutcome, RunResult, RunScorecard, ScorecardSource, SpeedTail,
-    StepStatus,
+    Coverage, GateCard, GateOutcome, ReportExclusion, ReportScore, ReportVisualRollup, RunResult,
+    RunScorecard, ScorecardSource, SpeedTail, StepStatus,
 };
 
 pub(crate) const STYLE: &str = "\
@@ -73,7 +73,8 @@ fn render_with(card: &RunScorecard, provisional: Option<(&str, &[String])>) -> S
         None => verdict(&mut h, card),
     }
     overview(&mut h, card);
-    if matches!(card.source, ScorecardSource::Report { .. }) {
+    if let ScorecardSource::Report { report } = &card.source {
+        report_sections(&mut h, report);
         h.push_str("</body>\n</html>\n");
         return h;
     }
@@ -111,6 +112,19 @@ fn render_with(card: &RunScorecard, provisional: Option<(&str, &[String])>) -> S
 }
 
 fn verdict(h: &mut String, card: &RunScorecard) {
+    if let ScorecardSource::Report { report } = &card.source {
+        let class = if card.result == RunResult::Failed {
+            "fail"
+        } else {
+            "ne"
+        };
+        let _ = writeln!(
+            h,
+            "<div class=\"verdict {class}\">{}</div>",
+            esc(&crate::score::report_verdict(card, report))
+        );
+        return;
+    }
     match card.result {
         RunResult::Passed => {
             let _ = writeln!(
@@ -133,20 +147,6 @@ fn verdict(h: &mut String, card: &RunScorecard) {
             );
         }
         RunResult::PassedNotFullyEvaluated => {
-            if matches!(card.source, ScorecardSource::Report { .. }) {
-                let labels = card
-                    .unevaluated
-                    .iter()
-                    .map(|u| u.gate.label())
-                    .collect::<Vec<_>>();
-                let _ = writeln!(
-                    h,
-                    "<div class=\"verdict ne\">All in-scope visuals matched. Not a pass: \
-                     gates not run: {}.</div>",
-                    esc(&labels.join(", "))
-                );
-                return;
-            }
             let all_missing_inputs = card
                 .unevaluated
                 .iter()
@@ -244,33 +244,8 @@ fn overview(h: &mut String, card: &RunScorecard) {
         row("Tableau view", &esc(&workbook.view_url));
     }
     if let ScorecardSource::Report { report } = &card.source {
-        if let Some(status) = report.evidence_status {
-            row("Capture evidence", &format!("{status:?}"));
-        }
-        let matched = report
-            .visuals
-            .iter()
-            .filter(|v| v.outcome == rfm_ir::gates::ReportVisualOutcome::ProducedValuesMatched)
-            .count();
-        row(
-            "Visuals matched",
-            &format!("{matched} of {}", report.visuals.len()),
-        );
-        for visual in &report.visuals {
-            let status = format!("{:?}", visual.outcome);
-            let status = if visual.reasons.is_empty() {
-                status
-            } else {
-                let reasons = visual
-                    .reasons
-                    .iter()
-                    .map(|reason| reason.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                format!("{status} ({reasons})")
-            };
-            row(&visual.id, &esc(&status));
-        }
+        row("Source kind", &esc(&report.kind));
+        row("Capture evidence", &format!("{:?}", report.evidence_status));
     }
     row(
         "Tool",
@@ -342,6 +317,115 @@ fn overview(h: &mut String, card: &RunScorecard) {
     let total: f64 = card.steps.iter().map(|s| s.seconds).sum();
     row("Total time", &format!("{total:.1} s"));
     let _ = writeln!(h, "</dl>");
+}
+
+fn report_sections(h: &mut String, report: &ReportScore) {
+    let r = &report.rollup;
+    let _ = writeln!(
+        h,
+        "<h2>Page coverage</h2><p>{} expected, {} compared, {} missing, {} excluded.</p>",
+        r.expected_pages, r.compared_pages, r.missing_pages, r.excluded_pages
+    );
+    report_rollup(h, &r.visuals);
+    exclusions(h, "Excluded page", &report.excluded_pages);
+    for page in &report.pages {
+        let p = &page.input;
+        let reason = p
+            .missing_reason
+            .map_or_else(String::new, |why| format!(" ({why:?})"));
+        let _ = writeln!(h, "<h3>{}</h3><p>{:?}{reason}</p>", esc(&p.id), p.coverage);
+        report_rollup(h, &page.rollup);
+        exclusions(h, "Excluded visual", &p.exclusions);
+    }
+    h.push_str("<h2>Visual outcomes</h2>\n");
+    for visual in &report.visuals {
+        let reasons = visual
+            .reasons
+            .iter()
+            .map(|r| r.as_str())
+            .collect::<Vec<_>>();
+        let _ = writeln!(
+            h,
+            "<h3>{} (page {})</h3><p>{:?}{}{}</p>",
+            esc(&visual.id),
+            esc(&visual.page_id),
+            visual.outcome,
+            if reasons.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", reasons.join(", "))
+            },
+            visual
+                .evidence
+                .map_or_else(String::new, |e| format!(": {e:?}"))
+        );
+        if let Some(code) = &visual.refusal_code {
+            let _ = writeln!(h, "<p>Refusal: {}</p>", esc(code));
+        }
+        if let Some(check) = visual.window_check {
+            let _ = writeln!(h, "<p>Window check (not a value verdict): {check:?}</p>");
+        }
+        let _ = writeln!(
+            h,
+            "<p>Detail rows: capture {}, candidate {}; independent group count {}.</p>",
+            report_count(visual.capture_rows),
+            report_count(visual.candidate_rows),
+            report_count(visual.independent_count)
+        );
+        if !visual.measures.is_empty() {
+            h.push_str(
+                "<table><thead><tr><th>Measure</th><th>Compared</th><th>Detail</th>\
+                <th>Identical</th><th>Non-null</th><th>Mixed type</th>\
+                <th>Maximum absolute difference</th></tr></thead><tbody>\n",
+            );
+            for m in &visual.measures {
+                let _ = writeln!(
+                    h,
+                    "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                    esc(&m.column),
+                    m.compared_cells,
+                    m.compared_detail_cells,
+                    m.identical_cells,
+                    m.non_null_cells,
+                    m.mixed_type_cells,
+                    report_count(m.max_absolute_difference)
+                );
+            }
+            h.push_str("</tbody></table>\n");
+        }
+    }
+}
+
+fn report_count(value: Option<impl ToString>) -> String {
+    value.map_or_else(|| "not measured".to_owned(), |n| n.to_string())
+}
+
+fn report_rollup(h: &mut String, tally: &ReportVisualRollup) {
+    let _ = writeln!(
+        h,
+        "<p>{:?}: {} expected visuals, {} compared, {} substantive matches, {} all-null \
+         matches, {} failed, {} not produced, {} excluded.</p>",
+        tally.outcome,
+        tally.expected_visuals,
+        tally.compared_visuals,
+        tally.substantive_matches,
+        tally.all_null_matches,
+        tally.failed_visuals,
+        tally.not_produced_visuals,
+        tally.excluded_visuals
+    );
+}
+
+fn exclusions(h: &mut String, label: &str, exclusions: &[ReportExclusion]) {
+    for entry in exclusions {
+        let _ = writeln!(
+            h,
+            "<p>{label}: {} ({}, {:?})</p>",
+            esc(&entry.id),
+            esc(&entry.kind),
+            entry.reason
+        );
+    }
 }
 
 fn gates(h: &mut String, card: &RunScorecard) {

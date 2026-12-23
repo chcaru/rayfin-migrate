@@ -8,6 +8,19 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Record scope and evidence on report scorecards
+
+The shared report scorecard records the declared pages and visuals, exclusions, capture coverage
+and aggregate comparison counts. All-null matches count as compared, not substantive. The page
+and stderr distinguish complete substantive comparison from incomplete coverage; neither is a
+pass because other gates did not run. On unusable pages the writer clears row counts, measure
+statistics and window checks. The reader rejects cards that retain row counts or window checks
+there, whose counts contradict each other, or that carry app-gate failures or accepted deviations.
+A claimed key-only match with conflicting row counts is refused on usable evidence and withheld
+on unusable evidence. Errors name the offending page, visual or measure, and failed visual IDs
+are quoted. The version stays at 9 and the Tableau card is unchanged. No report comparator is
+registered yet.
+
 ## 2026-12-23: Bind Power BI project visuals for offline comparison
 
 The Power BI library joins exact technical visual names to the emitted static
