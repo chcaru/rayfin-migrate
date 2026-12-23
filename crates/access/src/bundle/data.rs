@@ -190,7 +190,20 @@ impl LeftBehind {
 /// reported in the result. A project with no carried table, an undescribed table, or a failed
 /// proof is not published.
 pub fn write_project(bundle: impl AsRef<Path>, out: impl AsRef<Path>) -> Result<Report, Error> {
-    let (bundle, out) = (bundle.as_ref(), out.as_ref());
+    write_project_with(bundle.as_ref(), out.as_ref(), |_| {})
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadBoundary {
+    Spool,
+    Proof,
+}
+
+fn write_project_with(
+    bundle: &Path,
+    out: &Path,
+    mut before_read: impl FnMut(ReadBoundary),
+) -> Result<Report, Error> {
     check_out(out)?;
     let inspected = inspect(bundle)?;
     if inspected.differs {
@@ -232,6 +245,7 @@ pub fn write_project(bundle: impl AsRef<Path>, out: impl AsRef<Path>) -> Result<
         current: None,
     };
     let mut result = Ok(());
+    before_read(ReadBoundary::Spool);
     let visited = visit_rows(bundle, &Limits::default(), |source, row| {
         if result.is_ok()
             && let RowSource::Table { table, .. } = source
@@ -260,6 +274,7 @@ pub fn write_project(bundle: impl AsRef<Path>, out: impl AsRef<Path>) -> Result<
     }
     let (published, proof) = if plans.values().any(|plan| plan.reasons.is_empty()) {
         emit(&project, stage.path(), &plans, &mut counts)?;
+        before_read(ReadBoundary::Proof);
         let proof = proof::prove(bundle, &project.join(SCRIPT), oracle, &plans)?;
         if proof.differences.is_empty() && undescribed_tables.is_empty() {
             publish(&project, out)?;
@@ -330,6 +345,46 @@ pub fn write_project(bundle: impl AsRef<Path>, out: impl AsRef<Path>) -> Result<
         relationships: oracle.relationships.clone(),
         links: oracle.links.iter().map(|link| link.name.clone()).collect(),
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test setup must succeed")]
+mod boundary_tests {
+    use super::super::Oracle;
+    use super::*;
+    use rfm_testkit::Fixture;
+    use rfm_testkit::access::bundle;
+
+    fn changed_bundle_is_not_published(boundary: ReadBoundary) {
+        let source = bundle("synthetic1");
+        let workspace = Fixture::new("sentinel", b"");
+        let out = workspace.dir().join("project");
+        let report = write_project_with(source.dir(), &out, |current| {
+            if current == boundary {
+                let path = source.dir().join("oracle").join("oracle.json");
+                let mut oracle: Oracle = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+                oracle.database.bytes += 1;
+                fs::write(&path, serde_json::to_string_pretty(&oracle).unwrap() + "\n").unwrap();
+                assert!(!inspect(source.dir()).unwrap().differs);
+            }
+        });
+        assert!(
+            matches!(report, Err(Error::ChangedBundle)),
+            "changed bundle must be refused"
+        );
+        assert!(!out.exists());
+        assert_eq!(fs::read_dir(workspace.dir()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn data_refuses_bundle_changed_before_spooling() {
+        changed_bundle_is_not_published(ReadBoundary::Spool);
+    }
+
+    #[test]
+    fn data_refuses_bundle_changed_before_proving() {
+        changed_bundle_is_not_published(ReadBoundary::Proof);
+    }
 }
 
 /// Proves an existing SQL project's written rows against a bundle's exported table hashes.

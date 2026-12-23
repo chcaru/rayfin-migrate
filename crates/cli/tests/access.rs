@@ -69,6 +69,11 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
         let shown = report(&output);
         assert!(output.stderr.is_empty());
         assert_eq!(shown["published"], true);
+        assert_eq!(
+            fs::read_dir(workspace.dir()).unwrap().count(),
+            2,
+            "{name}: staging remains"
+        );
         let tables = shown["tables"].as_array().unwrap();
         assert_eq!(tables.len(), expected.len(), "{name}");
         for (i, (table, &(table_name, rows, carried))) in tables.iter().zip(*expected).enumerate() {

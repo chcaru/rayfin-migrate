@@ -1,0 +1,180 @@
+# Verify Access table rows in Fabric
+
+The opt-in `verify-fabric.ps1` in the parent folder publishes generated DACPACs to disposable SQL database
+items and compares table counts and every row-hash occurrence over SQL. It checks for
+missing and extra tables or hash views and confirms that refused tables are absent.
+It does not compare the SQL types or constraints, exercise the app or connector,
+check Access relationships, or test Fabric REST deployment of a database definition.
+The `access data` command remains offline.
+
+## Prepare inputs offline
+
+Use licensed 64-bit Access and matching DAO in an interactive Windows profile, and
+Windows PowerShell 5.1 for generation and export. Use 64-bit PowerShell 7.6 or newer
+for the readback. Install .NET SDK 11.0.101: `global.json` pins that SDK with no
+roll-forward. The generated project uses Microsoft.Build.Sql SDK 2.1, and the
+publisher uses DacFx 170.6.60. From the repository root in PowerShell:
+
+```powershell
+Push-Location .\crates\access\export\fabric
+try { dotnet build DacHost.csproj --artifacts-path ..\..\..\..\target\access-fabric }
+finally { Pop-Location }
+$dacHost = '.\target\access-fabric\bin\DacHost\debug_win-x64\DacHost.dll'
+```
+
+The DACPAC publisher and SQL client run in the PowerShell process. Azure CLI's
+tokens are held in memory: they never appear on a command line or in runner
+diagnostics, including with `-Debug` or `-Verbose`.
+PowerShell parameter tracing such as `Trace-Command`, or module logging that
+records command parameter values, can record a token. Do not run on a host that
+records those values.
+
+Build the six inputs using `synthetic1.ps1` through `synthetic6.ps1`, as described in
+the `synthetic/README.md` in the parent folder. From that same parent folder, build `zero.accdb` and `wide.accdb` with
+`synthetic/readback-edges.ps1 -Directory <new-folder>`. Export each database with
+`export.ps1`, run `rayfin-migrate access data <bundle> --out <project>` without
+`--summary` (save stdout as the private report), and run
+`dotnet build <project>\database.sqlproj`. Specify each bundle, report and resulting
+`database.dacpac` in a JSON array, with paths relative to that file or absolute:
+
+```json
+[
+  {
+    "name": "synthetic1",
+    "bundle": "synthetic1-bundle",
+    "report": "synthetic1-data.json",
+    "dacpac": "synthetic1-project/bin/Debug/database.dacpac"
+  }
+]
+```
+
+For the full set of invented checks, use names `synthetic1` through `synthetic6`, `zero`
+and `wide`, and pass `-SyntheticChecks`. This also requires the committed synthetic
+rows for the six fixtures. It runs eight rollback mutations in the disposable copies,
+republishes Synthetic 2 through 6, checks the next AutoNumber and counts the wide
+table's columns. Only these invented cases are mutated. Other sources, including the
+public sample described in the Access guide, use readback only.
+
+For the pinned template, download the Starter edition and verify its size and
+SHA-256 against the [Access sample](../../../../docs/sources/access.md#samples).
+In an interactive Windows PowerShell 5.1 session, start an owned `Access.Application`
+COM instance, set `AutomationSecurity = 3` and verify it reads back as `3`.
+Use `NewCurrentDatabase($databasePath, 12, $templatePath)` with absolute private paths
+and a new `.accdb` destination. Close the two startup forms without saving, then close
+the database and quit that instance. Stop on any extra object, prompt or failure to close.
+If `Quit()` leaves Access running, end only that instance after confirming its
+process ID. If you cannot identify it, stop without exporting.
+The default export refuses `AutoExec`; use `export.ps1 -Database $databasePath -Out
+<new-bundle-folder> -AllowAutoExec` only for this verified pin. `-EngineOnly`
+retains rows and hashes but does not produce the complete bundle for `access data`.
+Add its project, report and bundle to the cases array.
+
+Preflight from the repository root (adjust the paths to your private files):
+
+```powershell
+$runner = '.\crates\access\export\verify-fabric.ps1'
+$cases = 'C:\readback\cases.json'
+& $runner -CasesFile $cases -DacHost $dacHost -ReceiptDirectory 'C:\readback\preflight'
+```
+
+Without `-Live`, it loads DACPACs and validates report counts
+and exporter hash files without a sign-in or a Fabric call. It does not construct
+an endpoint connection string, authenticate, publish, or read SQL.
+
+## Run on a scratch workspace
+
+Use an active Fabric capacity that supports SQL database items. Sign the Azure CLI
+into the workspace's tenant (`az login --tenant <tenant-id>`). Use the
+[Contributor workspace role](https://learn.microsoft.com/en-us/fabric/database/sql/create)
+or higher and verify Fabric create/list/delete and SQL connect, DDL, DML and read
+rights, including mutation rights for the invented checks. Port 1433 must allow
+encrypted SQL connections. Supply a private workspace JSON file of this form:
+
+```json
+{"workspaceId":"00000000-0000-0000-0000-000000000000"}
+```
+
+From the same PowerShell session, run all nine prepared cases:
+
+```powershell
+& $runner -Live -SyntheticChecks -CasesFile $cases -DacHost $dacHost `
+    -WorkspaceFile 'C:\readback\workspace.json' -ReceiptDirectory 'C:\readback\live' -WorkSeconds 1200
+```
+
+`-WorkSeconds` accepts 60 to 1200 seconds (default 900); use 1200 for all nine
+cases. It does not increase the 90-second limit per publish, 60-second limit per
+DacFx command, or 10-second SQL connect and read-command timeouts.
+Relative workspace and receipt paths start from the caller's PowerShell location.
+The runner does not resume or pause capacity. Active capacity time is billed:
+budget about 25 minutes for nine cases, including cleanup. Verify cleanup and
+pause the capacity afterwards, even after a failure, if you resumed it for
+this run. Never pause a capacity others are using.
+
+The [complete nine-project run](../../../../docs/sources/access-sql-evidence.md#complete-readback-with-the-repository-runner-2026-12-22)
+took 13.20 capacity minutes, including removal and verification of all nine database items.
+
+Keep the ownership journal,
+per-table receipts, configuration, reports, bundles and projects outside version
+control. Reports and receipts can contain names, ids and row hashes.
+
+The runner creates uniquely named items with one POST each, polls Fabric only at
+validated operation URLs and correlates by exact name. It does not follow redirects.
+Operation URLs must be HTTPS operation state or result routes. Continuation URLs
+must be HTTPS list routes in the same workspace. The API host is
+`api.fabric.microsoft.com`; subdomains of `fabric.microsoft.com` and
+`analysis.windows.net` are accepted only for URLs returned by a request directly
+to that API host in the current run. If a link is refused, `fabric-urls.json`
+records its call site, failed check, scheme, host and masked path, never its query.
+
+Failed requests produce a private `request-failures.json` with the call site,
+method, masked destination, HTTP status when available, exception type, scrubbed
+message and attempt number, including recognized Fabric error codes and SQL
+error numbers when available. Unrecognized codes are marked, and arbitrary
+provider text is redacted. Tokens are renewed before expiry; a first Fabric
+HTTP 401 triggers one renewal and can
+retry a read, not a create or publish. Fabric reads and SQL reads outside a transaction may retry transient
+timeouts and connection resets up to three times. Fabric reads also retry HTTP
+429 and 5xx with growing waits that honor `Retry-After` within the run deadline.
+On an ambiguous create the runner looks for the exact scratch name, without
+posting again. A failed publish checks for the recorded target but is not
+replayed: the target's existence does not prove what the publish applied.
+A transient delete failure permits at most one repeat, only after a list still
+shows its recorded id. SQL writes and transaction-bound reads are not retried.
+
+To observe just the create response and any list continuations, use
+`verify-fabric.ps1 -Observe -WorkspaceFile <json> -ReceiptDirectory <new-private-folder>`.
+This creates one database, records scrubbed URL shapes and correlates by name
+without polling the operation, loading a DACPAC or opening a SQL connection.
+
+Both modes delete recorded owned ids in a `finally` block and check that none
+remain. The live cleanup reserve of four minutes starts when cleanup starts.
+Press Ctrl+C once to stop the work, then allow cleanup to finish. The private
+`cleanup.json` records whether the run was stopped, its original failure if
+any, and whether the owned databases were verified absent. Requests already
+sent to Fabric can still take time to settle.
+Live verification stops on mismatches and reads the rollback state before
+continuing. Sign-in, permissions, timeouts, missing items and failed cleanup
+are failures, not skipped passes.
+
+If interrupted or cleanup fails, use `ownership.json` and `cleanup.json` in the
+private receipt directory. Verify the workspace and recorded item id before
+deleting the individual SQL database in the Fabric portal; alternatively use
+`DELETE https://api.fabric.microsoft.com/v1/workspaces/{workspaceId}/sqlDatabases/{itemId}`
+and verify absence by listing. For an unresolved pending create, first reconcile
+the exact journaled name (prefix `rfm_access_readback_`) to one item and record its
+id. Never delete by prefix or blindly repeat the DELETE.
+
+## What is not proven
+
+Live hash evidence covers Yes/No, Byte, Integer, Long, Double, Currency, Date,
+Text and Long Text. BigInt, Single, Decimal, GUID and OLE have SQL snapshots
+only, not live hash evidence. Coverage on private databases is not measurable on
+the public samples.
+
+CI does not run the PowerShell scripts. Run `proofs/fabric-readback.ps1` and
+`proofs/fabric-runner.ps1` from the parent folder with PowerShell 7.6. Retries,
+token expiry and renewal, failure redaction, cancellation, destination refusals,
+ambiguous create responses and failed-delete reconciliation were exercised with
+stand-ins, not observed in the complete run. The connection-string proof parses
+an invented connection string without connecting; offline proofs do not exercise
+DacFx deployment.

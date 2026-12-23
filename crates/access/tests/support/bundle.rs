@@ -335,10 +335,8 @@ fn sample_bundle_counts_match_its_input_package() {
     println!("tables, fields, rows, relationships, queries: {actual:?}");
     assert_eq!(expected, (9, 87, 233, 5, 30));
     assert_eq!(actual, expected);
-    assert!(
-        checked.differs,
-        "the comparison must still report the difference"
-    );
+    assert_eq!(oracle.macros.len(), 4, "exclude the temporary engine macro");
+    assert!(!checked.differs, "the sample inventories must agree");
     check_sample_comparison(&checked.bundle);
     check_sample_findings(oracle);
     check_sample_queries(&path, oracle);
@@ -346,33 +344,13 @@ fn sample_bundle_counts_match_its_input_package() {
 
 fn check_sample_comparison(bundle: &Bundle) {
     let counts = &bundle.package.diagnostic_counts_by_code;
-    assert_eq!(counts.len(), 3);
-    assert_eq!(counts.get(&codes::UNHANDLED_TEXT), Some(&71));
-    assert_eq!(counts.get(&codes::INVENTORY_DIFFERENCE), Some(&1));
+    assert_eq!(counts.len(), 2);
+    assert_eq!(counts.get(&codes::UNHANDLED_TEXT), Some(&77));
     assert_eq!(counts.get(&codes::QUERY_NOT_RUN), Some(&9));
-    let mut differences = bundle
-        .package
-        .diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.code == codes::INVENTORY_DIFFERENCE);
-    let difference = differences.next().expect("one sample inventory difference");
-    assert!(differences.next().is_none());
-    assert_eq!(difference.message, "object");
-    let node = difference.node.as_ref().expect("sample difference node");
-    assert_eq!(node.kind(), "macro");
-    let mut segments = node.segments();
-    let segment = segments.next().expect("sample macro node segment");
-    assert!(segments.next().is_none());
-    assert_eq!(bundle.oracle.macros.len(), 5);
-    assert!(
-        segment.as_ref() == bundle.oracle.macros[4],
-        "expected engine macro row 5"
-    );
     println!(concat!(
         "| Diagnostic | Count | Outcome |\n",
         "|---|---:|---|\n",
-        "| ACC0104 | 71 | Package text coverage warnings |\n",
-        "| ACC0806 | 1 | The engine lists one macro absent from the package |\n",
+        "| ACC0104 | 77 | Package text coverage warnings |\n",
         "| ACC0814 | 9 | Explained by the query outcome ledger |",
     ));
 }
@@ -416,7 +394,7 @@ fn check_sample_findings(oracle: &Oracle) {
                 r#macro: true,
                 form: false,
             } => 5,
-            F::SystemObjectsSkipped { count: 15 } => 6,
+            F::SystemObjectsSkipped { count: 16 } => 6,
             F::UnknownType {
                 object: ObjectId::Query { query: id },
                 type_code: 101,

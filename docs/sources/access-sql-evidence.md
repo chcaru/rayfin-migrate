@@ -1,6 +1,6 @@
 # Access data: generated SQL project checks
 
-2026-12-22. All data and names in these checks were made for the tests.
+The early checks on 2026-12-22 used invented data and names.
 
 ## Field names in Access and in the offline project
 
@@ -30,7 +30,7 @@ still carried and was not tried live. No other Access collating order was tested
 Both name tests failed when the corresponding guard was disabled: the measured pair lost
 both `ACC0707` reasons, and the column containing `$(` lost its reason.
 
-## Builds and live evidence
+## Earlier builds and live evidence (2026-12-22)
 
 | Fixture | Local SQL project build | Carried / refused tables | Rows proved offline | SQL row counts / hashes matched live |
 |---|---|---:|---:|---:|
@@ -58,13 +58,13 @@ couldn't be confirmed. The cause isn't known: the error's message wasn't kept. T
 second published the other five and both supplemental projects. Every database was
 deleted.
 
-The tree does not contain the script that publishes the projects, compares the results,
-changes rows and names the differences. It also does not contain the two supplemental
-databases, the name probes or the raw record. Repeating the checks requires those inputs,
-a Fabric workspace with a running capacity, and permission to create and delete SQL
-databases there.
+Those sessions used an external script. The repository now includes
+`crates/access/export/verify-fabric.ps1` and `crates/access/export/synthetic/readback-edges.ps1`,
+which generates the two supplemental databases. Repeat the checks using the
+[Fabric readback guide](../../crates/access/export/fabric/README.md).
+The databases, name probes and raw records from the earlier sessions are not in the tree.
 
-## Deliberate changes and repeat deployment
+## Earlier deliberate changes and repeat deployment (2026-12-22)
 
 | Deliberate change | Synthetic table | How the check identified the differing row |
 |---|---|---|
@@ -85,7 +85,33 @@ Synthetic 1 was not republished. An insert without an AutoNumber
 into Order Details returned 3; the highest loaded key was 2. The wide project deployed
 with all 255 columns and its one row hash matched the export.
 
-A script outside this repository compared row counts and hashes, and counted one table's
-columns; it did not compare column types, keys, relationships, the connector or REST
-deployment. No table has more than three rows; the 25 rows hold seven of the 14 mapped
-types. No real database was tried.
+The earlier script compared row counts and hashes and counted one table's columns; it
+did not compare column types, keys, relationships, the connector or REST deployment.
+No table in those projects had more than three rows; the 25 fixture rows held seven of
+the 14 mapped types. Those sessions did not include the public template.
+
+## Complete readback with the repository runner (2026-12-22)
+
+One run of `verify-fabric.ps1 -Live -SyntheticChecks -WorkSeconds 1200` published
+all nine projects to disposable Fabric SQL databases, then compared table counts
+and full hash multisets over SQL:
+
+| Inputs | Matching table counts | Matching hash occurrences | Refused tables and hash views absent |
+|---|---:|---:|---:|
+| Six synthetic fixtures | 13/13 | 25/25 | 4 |
+| Negative-zero supplement | 1/1 | 1/1 | 0 |
+| Wide-table supplement | 1/1 | 1/1 | 0 |
+| Pinned Starter template | 8/8 | 223/223 | 1 |
+
+All eight invented changes were detected and rolled back. Republishing five
+synthetic projects preserved counts and hashes; the next AutoNumber was 3.
+The wide table had 255 columns. The runner removed all nine owned databases by
+recorded id, verified none remained, and the capacity was paused after 13.20 minutes.
+No failed request or refused URL was observed in this run. Cancellation and the
+stopped cleanup receipt were exercised separately with stand-ins, not live.
+
+The template's seven system-name tables (876 rows) were not exported. The refused
+table (10 rows) was not loaded. This run did not compare SQL data types, keys,
+relationships, a connector or app, or deployment through the Fabric REST API. See
+the [Fabric readback guide](../../crates/access/export/fabric/README.md) for the
+exact inputs and limits of live type coverage.

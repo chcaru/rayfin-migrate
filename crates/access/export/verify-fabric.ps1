@@ -1,0 +1,567 @@
+#requires -Version 7.6
+[CmdletBinding(DefaultParameterSetName='Verify')]
+param(
+    [Parameter(Mandatory, ParameterSetName='Verify')][string]$CasesFile,
+    [Parameter(Mandatory, ParameterSetName='Verify')][string]$DacHost,
+    [Parameter(Mandatory, ParameterSetName='Verify')]
+    [Parameter(Mandatory, ParameterSetName='Observe')][string]$ReceiptDirectory,
+    [Parameter(ParameterSetName='Verify')]
+    [Parameter(Mandatory, ParameterSetName='Observe')][string]$WorkspaceFile,
+    [string]$AzProgram = 'az',
+    [string[]]$AzPrefix = @(),
+    [Parameter(ParameterSetName='Verify')][ValidateRange(60, 1200)][int]$WorkSeconds = 900,
+    [Parameter(ParameterSetName='Verify')][switch]$Live,
+    [Parameter(ParameterSetName='Verify')][switch]$SyntheticChecks,
+    [Parameter(Mandatory, ParameterSetName='Observe')][switch]$Observe,
+    [Parameter(Mandatory, ParameterSetName='Library')][switch]$Library
+)
+
+. (Join-Path $PSScriptRoot 'fabric\requests.ps1')
+
+$script:ScratchPrefix = 'rfm_access_readback_'
+
+function Read-Json([string]$Path) { Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json }
+
+function Write-Receipt([string]$Path, $Value) {
+    $next = "$Path.new"
+    ConvertTo-Json -InputObject $Value -Depth 20 | Set-Content -LiteralPath $next -Encoding utf8NoBOM
+    [IO.File]::Move($next, $Path, $true)
+}
+
+function Read-Case($Entry, [string]$Root) {
+    if ($Entry.name -cnotmatch '^[a-z][a-z0-9-]{0,30}$') { throw 'Invalid case label.' }
+    $bundle = [IO.Path]::GetFullPath($Entry.bundle, $Root)
+    $oracle = Read-Json (Join-Path $bundle 'oracle\oracle.json')
+    $report = Read-Json ([IO.Path]::GetFullPath($Entry.report, $Root))
+    $dacpac = [IO.Path]::GetFullPath($Entry.dacpac, $Root)
+    if (!$oracle.complete -or !$report.published -or $report.counts.undescribedTables -ne 0 -or
+        @($report.tables).Count -ne @($oracle.tables).Count -or !(Test-Path -LiteralPath $dacpac -PathType Leaf)) {
+        throw "Incomplete readback inputs for $($Entry.name)."
+    }
+    $tables = [Collections.Generic.List[object]]::new()
+    $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($t in $report.tables) {
+        if ($t.id -cnotmatch '^t[0-9]{4,}$' -or !$ids.Add($t.id)) { throw 'Invalid or duplicate table id.' }
+        $src = @($oracle.tables | Where-Object { $_.id -ceq $t.id -and $_.name -ceq $t.name })
+        if ($src.Count -ne 1) { throw 'Report table is not uniquely bound to the export.' }
+        $hashes = @()
+        if ($t.carried) {
+            $file = Join-Path $bundle "oracle\tables\$($t.id).hashes"
+            if ($null -eq $src[0].rows -or (Get-FileHash -LiteralPath $file).Hash -ine $src[0].rows.hashesSha256) {
+                throw 'Exporter hash file does not match the manifest.'
+            }
+            $hashes = @(Get-Content -LiteralPath $file)
+            if ($hashes.Count -ne $src[0].rows.count -or $hashes.Count -ne $t.rowsProved -or
+                @($hashes | Where-Object { $_ -cnotmatch '^[0-9a-f]{64}$' }).Count) {
+                throw 'Export and report disagree on the carried rows.'
+            }
+        }
+        $tables.Add([pscustomobject]@{
+            name=$t.name; id=$t.id; carried=$t.carried; hashes=$hashes
+            sourceRows=$src[0].rows.count; reasons=$t.reasons
+        })
+    }
+    [pscustomobject]@{ name=$Entry.name; tables=$tables.ToArray(); dacpac=$dacpac }
+}
+
+function Compare-Hashes([string[]]$Expected, [string[]]$Actual) {
+    $delta = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
+    foreach ($h in $Expected) {
+        if (!$delta.ContainsKey($h)) { $delta[$h] = 0 }
+        $delta[$h]++
+    }
+    foreach ($h in $Actual) {
+        if ($h -cnotmatch '^[0-9a-f]{64}$') { throw 'SQL returned an invalid row hash.' }
+        if (!$delta.ContainsKey($h)) { $delta[$h] = 0 }
+        $delta[$h]--
+    }
+    @(foreach ($h in ($delta.Keys | Sort-Object -CaseSensitive)) {
+        if ($delta[$h]) { [pscustomobject]@{ hash=$h; missing=$delta[$h] } }
+    })
+}
+
+function Sql-Name([string]$Name) { '[' + $Name.Replace(']', ']]') + ']' }
+
+function Read-Sql($Connection, $Transaction, [string]$Sql, [Threading.CancellationToken]$Cancellation) {
+    $cmd = $Connection.CreateCommand()
+    try {
+        $cmd.Transaction = $Transaction
+        $cmd.CommandTimeout = 10
+        $cmd.CommandText = $Sql
+        $reader = $cmd.ExecuteReaderAsync($Cancellation).GetAwaiter().GetResult()
+        try { while ($reader.ReadAsync($Cancellation).GetAwaiter().GetResult()) { $reader.GetValue(0) } }
+        finally { $reader.Dispose() }
+    } finally { $cmd.Dispose() }
+}
+
+function Read-SqlChecked($Run, $Connection, $Transaction, [string]$Site, [string]$Sql, [switch]$Mutation) {
+    $method = if ($Mutation) { 'EXECUTE' } else { 'READ' }
+    Invoke-SqlRequest $Run $Site $method $Connection.DataSource {
+        param($attempt)
+        if ($attempt -gt 1) {
+            $Connection.Close()
+            Open-ReadbackConnection $Run $Connection
+        }
+        Read-Sql $Connection $Transaction $Sql $Run.Cancellation
+    } -RetryRead:(!$Mutation -and !$Transaction)
+}
+
+function Compare-Tables($Case, [scriptblock]$Read) {
+    $catalog = @(& $Read "SELECT CASE WHEN schema_id=SCHEMA_ID('dbo') THEN name END FROM sys.tables WHERE is_ms_shipped=0")
+    $views = @(& $Read "SELECT name FROM sys.views WHERE schema_id=SCHEMA_ID('rfm_check')")
+    $wanted = @($Case.tables | Where-Object carried)
+    $names = @($wanted | ForEach-Object name)
+    $ids = @($wanted | ForEach-Object id)
+    $extra = @($catalog | Where-Object { $_ -cnotin $names })
+    $extraViews = @($views | Where-Object { $_ -cnotin $ids })
+    $checks = @(foreach ($t in $Case.tables) {
+        $present = $t.name -cin $catalog
+        $view = $t.id -cin $views
+        if (!$t.carried -or !$present -or !$view) {
+            [pscustomobject]@{
+                name=$t.name; id=$t.id; carried=$t.carried; sourceRows=$t.sourceRows; reasons=$t.reasons
+                present=$present; view=$view; matched=(!$t.carried -and !$present -and !$view)
+            }
+            continue
+        }
+        $sqlCount = @(& $Read ('SELECT COUNT(*) FROM [dbo].' + (Sql-Name $t.name)))
+        if ($sqlCount.Count -ne 1 -or $sqlCount[0] -is [DBNull]) { throw 'SQL did not return a row count.' }
+        $hashes = @(& $Read ('SELECT [h] FROM [rfm_check].' + (Sql-Name $t.id)))
+        $diff = @(Compare-Hashes $t.hashes $hashes)
+        $missing = [int]($diff | Where-Object missing -gt 0 | Measure-Object missing -Sum).Sum
+        [pscustomobject]@{
+            name=$t.name; id=$t.id; carried=$true; sourceRows=$t.sourceRows; sqlRows=$sqlCount[0]
+            matchedHashes=($t.hashes.Count - $missing); differences=$diff
+            matched=($sqlCount[0] -eq $t.hashes.Count -and $diff.Count -eq 0)
+        }
+    })
+    [pscustomobject]@{
+        matched=(!$extra.Count -and !$extraViews.Count -and !@($checks | Where-Object { !$_.matched }).Count)
+        tables=$checks; unexpectedTables=$extra; unexpectedViews=$extraViews
+    }
+}
+
+function Assert-FabricUrl($Run, [string]$Value, [string]$CallSite, [uri]$From) {
+    $uri = $null
+    $absolute = [uri]::TryCreate($Value, [UriKind]::Absolute, [ref]$uri)
+    $parts = [regex]::Match($Value, '\A(?:(?<scheme>[A-Za-z][A-Za-z0-9+.-]*):)?//(?<authority>[^/?#]*)(?<path>/[^?#]*)?')
+    $path = if ($parts.Success) { $parts.Groups['path'].Value } else { ($Value -split '[?#]', 2)[0] }
+    $hostName = if ($absolute) { $uri.IdnHost }
+    $apiHost = 'api.fabric.microsoft.com'
+    $guid = $script:RequestGuid
+    $operation = $CallSite -ceq 'operationLocation'
+    $expectedList = ([uri]$Run.Base).AbsolutePath + '/sqlDatabases'
+    $failed = if (!$absolute -or !$parts.Groups['scheme'].Success -or $Value -match '[\x00-\x20\x7f\\]') { 'absoluteUrl' }
+        elseif ($uri.Scheme -cne 'https') { 'scheme' }
+        elseif ($hostName -cne $apiHost -and $hostName -cnotmatch
+            '^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:fabric\.microsoft\.com|analysis\.windows\.net)$') { 'host' }
+        # A regional response cannot authorize another regional destination, even itself.
+        elseif ($hostName -cne $apiHost -and (!$From -or $From.IdnHost -cne $apiHost)) { 'origin' }
+        elseif (!$uri.IsDefaultPort) { 'port' }
+        elseif ($uri.UserInfo -or $parts.Groups['authority'].Value.Contains('@')) { 'userInfo' }
+        elseif ($Value.Contains('#')) { 'fragment' }
+        elseif ($path -cne $uri.AbsolutePath -or
+            ($operation -and $path -cnotmatch "\A/(?:v1/)?operations/$guid(?:/result)?\z") -or
+            (!$operation -and $path -cne $expectedList)) { 'path' }
+        elseif ($operation -and $Value.Contains('?')) { 'query' }
+    if ($failed -or $Run.Observe) {
+        $shape = Get-RequestPath $path
+        $observedHost = if ($absolute -and $parts.Groups['scheme'].Success) { $hostName }
+            elseif ($parts.Groups['authority'].Value -match '(?:\A|@)([a-zA-Z0-9.-]+)(?::[0-9]+)?\z') { $Matches[1] }
+        $safeHost = Get-RequestHost $observedHost
+        $receipt = & $Run.UrlJournal ([ordered]@{
+            callSite=$CallSite; failedTest=$failed
+            scheme=$parts.Groups['scheme'].Value.ToLowerInvariant(); host=$safeHost; path=$shape
+        })
+        if ($failed) { throw "Fabric URL refused. See private receipt: $receipt" }
+    }
+    $Uri.AbsoluteUri
+}
+
+function Get-Items($Run) {
+    $uri = "$($Run.Base)/sqlDatabases"
+    for ($page = 0; $uri -and $page -lt 100; $page++) {
+        $site = if ($page) { 'listContinuation' } else { 'listItems' }
+        $body = (Invoke-FabricRequest $Run $site GET $uri @(200) -JsonStatus @(200)).Json
+        if ($body.value -isnot [array]) { throw 'Fabric listing did not return an item array.' }
+        $body.value | Where-Object { $null -ne $_ }
+        $uri = if ($body.continuationUri) { Assert-FabricUrl $Run $body.continuationUri listContinuation $uri }
+    }
+    if ($uri) { throw 'Fabric listing exceeded the page bound.' }
+}
+
+function Resolve-Item($Run, [string]$Name) {
+    $matches = @(Get-Items $Run | Where-Object displayName -ceq $Name)
+    if ($matches.Count -gt 1) { throw 'Fabric create correlation is ambiguous.' }
+    if ($matches.Count) {
+        $id = [guid]::Parse($matches[0].id).ToString()
+        $Run.Owned[$Name] = $id
+        & $Run.Journal $Run
+        return $id
+    }
+}
+
+function New-ScratchItem($Run, [string]$Name) {
+    if (@(Get-Items $Run | Where-Object displayName -ceq $Name).Count) { throw 'Scratch name already exists.' }
+    $Run.Pending.Add($Name)
+    & $Run.Journal $Run
+    $create = "$($Run.Base)/sqlDatabases"
+    try { $response = Invoke-FabricRequest $Run createItem POST $create @(201,202) @{ displayName=$Name } -JsonStatus @(201) }
+    catch {
+        $createError = $_
+        if ($createError.Exception.Data['status'] -in 400,401,403,404,409,429) {
+            [void]$Run.Pending.Remove($Name)
+            & $Run.Journal $Run
+        }
+        # Reconcile a lost create response without sending a second POST.
+        if ($createError.Exception.Data['ambiguous'] -and $createError.Exception.Data['retryDelay']) {
+            try {
+                for ($poll = 0; $poll -lt 12; $poll++) {
+                    $id = Resolve-Item $Run $Name
+                    if ($id) { return $id }
+                    & $Run.Delay
+                }
+            } catch { throw $createError }
+        }
+        throw $createError
+    }
+    if ($Run.Observe) { & $Run.CreateJournal $response.StatusCode }
+    $operation = $null
+    if ($response.StatusCode -eq 202) {
+        $location = Assert-FabricUrl $Run ($response.Headers.Location | Select-Object -First 1) operationLocation $create
+        # List correlation supplies the owned ID; observation needs no operation request.
+        if (!$Run.Observe -and $location -cnotmatch '/result$') { $operation = $location }
+    } else {
+        $body = $response.Json
+        if ($body.displayName -ceq $Name -and $body.id) {
+            $Run.Owned[$Name] = [guid]::Parse($body.id).ToString()
+            & $Run.Journal $Run
+            return $Run.Owned[$Name]
+        }
+    }
+    for ($poll = 0; $poll -lt 30; $poll++) {
+        if ($operation) {
+            $op = Invoke-FabricRequest $Run pollOperation GET $operation @(200,202,404) -JsonStatus @(200)
+            if ($op.StatusCode -eq 200) {
+                $state = $op.Json.status
+                if ($state -in 'Failed','Canceled','Cancelled') { throw "Fabric create operation $state." }
+                if ($state -eq 'Succeeded') { $operation = $null }
+            }
+        }
+        if (!$operation) {
+            $id = Resolve-Item $Run $Name
+            if ($id) { return $id }
+        }
+        & $Run.Delay
+    }
+    throw 'Fabric create did not settle within the polling bound.'
+}
+
+function Remove-OwnedItems($Run) {
+    $faults = [Collections.Generic.List[string]]::new()
+    foreach ($name in $Run.Pending) {
+        if (!$Run.Owned.Contains($name)) {
+            try {
+                for ($i = 0; $i -lt 12; $i++) {
+                    if (Resolve-Item $Run $name) { break }
+                    & $Run.Delay
+                }
+                if (!$Run.Owned.Contains($name)) { $faults.Add('Unconfirmed create; consult ownership receipt.') }
+            } catch { $faults.Add('Could not reconcile an ambiguous create.') }
+        }
+    }
+    foreach ($id in $Run.Owned.Values) {
+        $uri = "$($Run.Base)/sqlDatabases/$id"
+        try {
+            $null = Invoke-FabricRequest $Run deleteItem DELETE $uri @(200,202,204,404)
+        } catch {
+            if (!$_.Exception.Data['retryDelay']) { $faults.Add("Delete request failed for $id."); continue }
+            $delay = $_.Exception.Data['retryDelay']
+            try {
+                & $Run.RetryDelay $delay
+                if (@(Get-Items $Run | Where-Object id -eq $id).Count) {
+                    $null = Invoke-FabricRequest $Run deleteItem DELETE $uri @(200,202,204,404) -FirstAttempt 2
+                }
+            } catch { $faults.Add("Delete could not be reconciled or failed again for $id.") }
+        }
+    }
+    $left = @()
+    $verified = $true
+    if ($Run.Pending.Count -or $Run.Owned.Count) {
+        try {
+            for ($i = 0; $i -lt 12; $i++) {
+                $left = @(Get-Items $Run | Where-Object { $_.id -in $Run.Owned.Values -or $_.displayName -cin $Run.Pending })
+                if (!$left.Count) { break }
+                & $Run.Delay
+            }
+            if ($left.Count) { $faults.Add('Owned items remain after cleanup.') }
+        } catch {
+            $verified = $false
+            $faults.Add('Cleanup listing failed; absence is unverified.')
+        }
+    }
+    $remainingIds = @(if ($verified) {
+        $left | Where-Object { $_.id -in $Run.Owned.Values } | ForEach-Object id
+    } else { $Run.Owned.Values })
+    $cleanup = @{
+        owned=$Run.Owned.Count; verified=$verified; remaining=if ($verified) { $left.Count }
+        remainingIds=$remainingIds; faults=$faults.ToArray()
+    }
+    if ($faults.Count) {
+        $ids = if ($remainingIds.Count) { ' Remaining or unverified recorded IDs: ' + ($remainingIds -join ', ') + '.' }
+        $failure = [InvalidOperationException]::new(($faults -join ' ') + $ids)
+        $failure.Data['cleanup'] = $cleanup
+        throw $failure
+    }
+    $cleanup
+}
+
+function Get-Token([string]$Resource) {
+    try {
+        $raw = & $AzProgram @AzPrefix account get-access-token --resource $Resource --only-show-errors `
+            --query '{value:accessToken,expires:expires_on}' -o json 2>$null
+        if ($LASTEXITCODE -ne 0 -or !$raw) { throw 'No token response.' }
+        $response = ($raw -join "`n") | ConvertFrom-Json
+        $expires = [DateTimeOffset]::FromUnixTimeSeconds([long]$response.expires)
+        if ($response.value -isnot [string] -or !$response.value -or $expires -le [DateTimeOffset]::UtcNow) {
+            throw 'Invalid token response.'
+        }
+        @{ value=$response.value; expires=$expires }
+    } catch { throw 'Required Azure CLI sign-in or token request failed.' }
+}
+
+function Get-UsableToken($State, [int]$MinimumSeconds = 30) {
+    $required = [DateTimeOffset]::UtcNow.AddSeconds($MinimumSeconds)
+    if (!$State.current -or $State.current.expires -le $required) {
+        $State.current = Get-Token $State.resource
+        if ($State.current.expires -le $required) { throw 'Required Azure CLI sign-in or token request failed.' }
+    }
+    $State.current.value
+}
+
+function Open-ReadbackConnection($Run, $Connection) {
+    $Connection.AccessToken = Get-UsableToken $Run.SqlToken
+    [void]$Connection.OpenAsync($Run.Cancellation).GetAwaiter().GetResult()
+}
+
+function New-SqlConnectionString([string]$Server, [string]$Database) {
+    $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
+    # PowerShell sets members on this dictionary through its SQL keyword indexer.
+    $builder['Data Source'] = $Server
+    $builder['Initial Catalog'] = $Database
+    $builder['Connect Timeout'] = 10
+    $builder['Encrypt'] = $true
+    $builder['TrustServerCertificate'] = $false
+    $builder.ToString()
+}
+
+function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartNew(), $Control) {
+    if (!$WorkspaceFile) { throw 'Live verification needs a private workspace configuration file.' }
+    $workspace = Read-Json $WorkspaceFile
+    $base = 'https://api.fabric.microsoft.com/v1/workspaces/' + [guid]::Parse($workspace.workspaceId).ToString()
+    $receipts = (New-Item -ItemType Directory -Path $ReceiptDirectory).FullName
+    $fabric = @{ resource='https://api.fabric.microsoft.com' }
+    $sqlToken = @{ resource='https://database.windows.net/' }
+    $limit = @{ seconds=if ($Observe) { 75 } else { $WorkSeconds } }
+    $urlReceipts = [Collections.Generic.List[object]]::new()
+    $requestReceipts = [Collections.Generic.List[object]]::new()
+    $run = @{
+        Base=$base; Pending=[Collections.Generic.List[string]]::new(); Owned=[ordered]@{}; Observe=$Observe; SqlToken=$sqlToken
+        Cancellation=if ($Control) { $Control.Cancellation.Token } else { [Threading.CancellationToken]::None }
+        RenewFabric={ $fabric.current = Get-Token $fabric.resource }
+        Api={ param($method,$uri,$body)
+            $token = Get-UsableToken $fabric
+            $remaining = [int]($limit.seconds - $clock.Elapsed.TotalSeconds)
+            if ($remaining -lt 1) { throw 'Fabric deadline exceeded.' }
+            $call = @{
+                Method=$method; Uri=$uri; Authentication='Bearer'
+                SkipHttpErrorCheck=$true; MaximumRedirection=0; MaximumRetryCount=0
+                ConnectionTimeoutSeconds=[Math]::Min(10,$remaining); OperationTimeoutSeconds=[Math]::Min(10,$remaining)
+                Debug=$false; Verbose=$false; ErrorAction='Stop'
+            }
+            if ($method -eq 'POST') { $call.ContentType='application/json'; $call.Body=ConvertTo-Json -InputObject $body -Compress }
+            $call.Token = ConvertTo-SecureString $token -AsPlainText
+            try { Invoke-WebRequest @call }
+            finally { $call.Token.Dispose() }
+        }
+        Delay={ Start-Sleep -Seconds 2 }
+        RetryDelay={
+            param($seconds)
+            if ($clock.Elapsed.TotalSeconds + $seconds -ge $limit.seconds) { throw 'Request retry exceeds the run deadline. See private request receipt.' }
+            Start-Sleep -Seconds $seconds
+        }
+        Journal={ param($state) Write-Receipt (Join-Path $receipts 'ownership.json') @{pending=$state.Pending; owned=$state.Owned} }
+        CreateJournal={ param($status) Write-Receipt (Join-Path $receipts 'create-response.json') @{status=$status} }
+        FailureJournal={ param($entry)
+            $requestReceipts.Add($entry)
+            Write-Receipt (Join-Path $receipts 'request-failures.json') ($requestReceipts.ToArray())
+        }
+        PublishJournal={ param($site,$presence)
+            Write-Receipt (Join-Path $receipts 'failed-publish.json') @{callSite=$site; itemPresence=$presence; repeated=$false}
+        }
+        UrlJournal={ param($entry)
+            $urlReceipts.Add($entry)
+            $path = Join-Path $receipts 'fabric-urls.json'
+            Write-Receipt $path ($urlReceipts.ToArray())
+            $path
+        }
+    }
+    $primary = $cleanupError = $null
+    try {
+        $fabric.current = Get-Token $fabric.resource
+        if (!$Observe) { $sqlToken.current = Get-Token $sqlToken.resource }
+        $nonce = [guid]::NewGuid().ToString('N')
+        if ($Observe) {
+            $null = New-ScratchItem $run "${script:ScratchPrefix}${nonce}_observe"
+            'Observation: one scratch database created; no SQL or DACPAC.'
+        }
+        foreach ($case in $cases) {
+            $id = New-ScratchItem $run "${script:ScratchPrefix}${nonce}_$($case.name)"
+            $properties = (Invoke-FabricRequest $run getItem GET "$base/sqlDatabases/$id" @(200) -JsonStatus @(200)).Json.properties
+            if ($properties.serverFqdn -cnotmatch '^[a-z0-9.-]+\.fabric\.microsoft\.com,1433$' -or !$properties.databaseName) {
+                throw 'Fabric did not supply an expected SQL endpoint.'
+            }
+            $connectionString = Invoke-SqlRequest $run connectionString CONFIGURE $properties.serverFqdn {
+                New-SqlConnectionString $properties.serverFqdn $properties.databaseName
+            }
+            $publish = {
+                param([string]$site)
+                Invoke-OwnedPublish $run $id $properties.serverFqdn $site {
+                    $remaining = [int]($limit.seconds - $clock.Elapsed.TotalSeconds)
+                    if ($remaining -lt 1) { throw 'Publish deadline exceeded.' }
+                    $dac.GetMethod('Publish').Invoke($null, @($case.dacpac, $connectionString,
+                        $properties.databaseName, (Get-UsableToken $sqlToken 120), [int][Math]::Min(90,$remaining),
+                        $run.Cancellation))
+                }
+            }
+            & $publish publish
+            $conn = [System.Data.SqlClient.SqlConnection]::new($connectionString)
+            try {
+                Invoke-SqlRequest $run openConnection CONNECT $conn.DataSource { Open-ReadbackConnection $run $conn } -RetryRead
+                $read = { param($sql) Read-SqlChecked $run $conn $null compareTables $sql }
+                $result = Compare-Tables $case $read
+                Write-Receipt (Join-Path $receipts "$($case.name).json") $result
+                if (!$result.matched) { throw "G0 failed for $($case.name). See private receipt." }
+                if ($SyntheticChecks) { Invoke-SyntheticChecks $run $case $conn $publish $receipts }
+                $matches = @($result.tables | Where-Object carried)
+                $hashCount = ($matches | Measure-Object matchedHashes -Sum).Sum
+                "$($case.name): $($matches.Count) matching counts, $hashCount matching hashes."
+            } finally { $conn.Dispose() }
+        }
+    } catch { $primary = $_ }
+    finally {
+        if ($Control) {
+            # A caller stop must not interrupt cleanup that already started.
+            [Threading.Monitor]::Enter($Control)
+            try { $Control.Cleaning = $true }
+            finally { [Threading.Monitor]::Exit($Control) }
+        }
+        $limit.seconds = $clock.Elapsed.TotalSeconds + $(if ($Observe) { 60 } else { 240 })
+        try { $cleanup = Remove-OwnedItems $run }
+        catch {
+            $cleanupError = $_
+            $cleanup = $_.Exception.Data['cleanup']
+        }
+        if ($Control) { [Threading.Monitor]::Enter($Control) }
+        try {
+            if ($cleanup) {
+                $cleanup.stopped = [bool]($Control -and $Control.Stopped)
+                if ($primary) { $cleanup.primaryError = $primary.Exception.Message }
+                try { Write-Receipt (Join-Path $receipts 'cleanup.json') $cleanup }
+                catch { if (!$cleanupError) { $cleanupError = $_ } }
+            }
+        } finally {
+            if ($Control) {
+                $Control.Finished = $true
+                [Threading.Monitor]::Exit($Control)
+            }
+        }
+        if (!$cleanupError) { "Cleanup: $($run.Owned.Count) owned items, zero remaining." }
+    }
+    if ($primary -and $cleanupError) { throw "$($primary.Exception.Message) Cleanup: $($cleanupError.Exception.Message)" }
+    if ($primary) { throw $primary }
+    if ($cleanupError) { throw $cleanupError }
+}
+
+function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments) {
+    # Caught provider errors can still populate a caller's -ErrorVariable in the same runspace.
+    $worker = [powershell]::Create()
+    $control = @{ Cancellation=[Threading.CancellationTokenSource]::new(); Cleaning=$false; Stopped=$false; Finished=$false }
+    $output = [System.Management.Automation.PSDataCollection[psobject]]::new()
+    $invocation = $null
+    try {
+        $null = $worker.AddScript({
+            param($Command, $Options, $Control)
+            $ErrorActionPreference = 'Stop'
+            try { & ([scriptblock]::Create($Command)) @Options -Control $Control }
+            catch { @{ readbackFailure=$_.Exception.Message } }
+        }.ToString()).AddArgument($Action.ToString()).AddArgument($Arguments).AddArgument($control)
+        $invocation = $worker.BeginInvoke[psobject,psobject]($null,$output)
+        do {
+            $finished = $invocation.IsCompleted
+            foreach ($result in $output.ReadAll()) {
+                if ($result.readbackFailure) { throw [InvalidOperationException]::new($result.readbackFailure) }
+                $result
+            }
+            if (!$finished) { Start-Sleep -Milliseconds 100 }
+        } until ($finished)
+        $null = $worker.EndInvoke($invocation)
+    } finally {
+        try {
+            if ($invocation -and !$invocation.IsCompleted) {
+                $stop = $null
+                [Threading.Monitor]::Enter($control)
+                try {
+                    if (!$control.Finished) { $control.Stopped = $true }
+                    if (!$control.Cleaning) { $stop = $worker.BeginStop($null,$null) }
+                } finally { [Threading.Monitor]::Exit($control) }
+                if ($stop) {
+                    try { $control.Cancellation.Cancel() }
+                    finally { $worker.EndStop($stop) }
+                } else { [void]$invocation.AsyncWaitHandle.WaitOne() }
+            }
+        } finally {
+            $worker.Dispose()
+            $output.Dispose()
+            $control.Cancellation.Dispose()
+        }
+    }
+}
+
+function Invoke-LiveReadback($Inputs, $Dac) {
+    $receiptPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReceiptDirectory)
+    $workspacePath = if ($WorkspaceFile) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($WorkspaceFile) }
+    Invoke-ReadbackRunspace {
+        param($Path, $Cases, $Publisher, $Settings, $Control)
+        . $Path -Library
+        . (Join-Path (Split-Path -Parent $Path) 'fabric\checks.ps1')
+        foreach ($entry in $Settings.GetEnumerator()) { Set-Variable -Name $entry.Key -Value $entry.Value }
+        Invoke-FabricRun $Cases $Publisher -Control $Control
+    } @{
+        Path=$PSCommandPath; Cases=$Inputs; Publisher=$Dac
+        Settings=@{
+            WorkspaceFile=$workspacePath; ReceiptDirectory=$receiptPath
+            WorkSeconds=$WorkSeconds; Observe=$Observe; SyntheticChecks=$SyntheticChecks
+            AzProgram=$AzProgram; AzPrefix=$AzPrefix
+        }
+    }
+}
+
+if ($Library) { return }
+$ErrorActionPreference = 'Stop'
+if (!$IsWindows -or ![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell 7 on Windows.' }
+if ($Observe) { Invoke-LiveReadback; return }
+. (Join-Path $PSScriptRoot 'fabric\checks.ps1')
+$root = Split-Path -Parent (Resolve-Path -LiteralPath $CasesFile).Path
+$cases = @(Read-Json $CasesFile | ForEach-Object { Read-Case $_ $root })
+if (!$cases.Count -or @($cases.name | Sort-Object -Unique).Count -ne $cases.Count) { throw 'Provide unique readback cases.' }
+if ($SyntheticChecks) { Assert-SyntheticCases $cases }
+$entry = (Resolve-Path -LiteralPath $DacHost).Path
+if (!('AccessDacLoadContext' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'fabric\LoadContext.cs') }
+$loader = [AccessDacLoadContext]::new($entry)
+try {
+    $dac = $loader.LoadFromAssemblyPath($entry).GetType('AccessDacHost')
+    $versions = @($cases | ForEach-Object { $dac.GetMethod('Check').Invoke($null, @($_.dacpac)) } | Sort-Object -Unique)
+    if (!$Live) { "Preflight: $($cases.Count) verified inputs, DacFx $versions; no sign-in or Fabric calls."; return }
+    Invoke-LiveReadback $cases $dac
+} finally { $loader.Unload() }

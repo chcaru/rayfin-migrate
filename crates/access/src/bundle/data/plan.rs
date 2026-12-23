@@ -249,3 +249,71 @@ impl<'a> TablePlan<'a> {
         self.reasons.is_empty().then_some(literals)
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "the synthetic fixture must be valid")]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_plan_refuses_local_link_name_collision() {
+        let source = rfm_testkit::access::bundle("synthetic2");
+        let mut oracle = super::super::inspect(source.dir()).unwrap().bundle.oracle;
+        let id = oracle.tables[1].id;
+        assert!(plan(&oracle)[&id].reasons.is_empty());
+        oracle.links[0].name = oracle.tables[1].name.to_uppercase();
+        assert!(
+            plan(&oracle)[&id]
+                .reasons
+                .contains(&(codes::SQL_NAME, None))
+        );
+    }
+
+    #[test]
+    fn data_plan_refuses_invalid_primary_keys_and_no_columns() {
+        let source = rfm_testkit::access::bundle("synthetic1");
+        let oracle = super::super::inspect(source.dir()).unwrap().bundle.oracle;
+        let original = &oracle.tables[0];
+        let id = original.id;
+        assert!(plan(&oracle)[&id].reasons.is_empty());
+        let pk = original.indexes.iter().position(|i| i.primary).unwrap();
+        let first = original.indexes[pk].fields[0].clone();
+        let position = original
+            .fields
+            .iter()
+            .position(|f| f.name == first.name)
+            .unwrap();
+        let mut empty = oracle.clone();
+        empty.tables[0].indexes[pk].fields.clear();
+        assert!(
+            plan(&empty)[&id]
+                .reasons
+                .contains(&(codes::SQL_PRIMARY_KEY, None)),
+            "empty PK"
+        );
+        let mut second = oracle.clone();
+        second.tables[0].indexes.push(original.indexes[pk].clone());
+        assert!(
+            plan(&second)[&id]
+                .reasons
+                .contains(&(codes::SQL_PRIMARY_KEY, None)),
+            "second PK"
+        );
+        let mut repeated = oracle.clone();
+        repeated.tables[0].indexes[pk].fields.push(first);
+        assert!(
+            plan(&repeated)[&id]
+                .reasons
+                .contains(&(codes::SQL_PRIMARY_KEY, Some(position))),
+            "repeated column"
+        );
+        let mut no_fields = oracle;
+        no_fields.tables[0].fields.clear();
+        assert!(
+            plan(&no_fields)[&id]
+                .reasons
+                .contains(&(codes::SQL_UNMAPPED_FIELD, None)),
+            "columnless table"
+        );
+    }
+}

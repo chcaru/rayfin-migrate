@@ -8,6 +8,30 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Verify Access table rows in Fabric
+
+The Access exporter now skips temporary macro names beginning with `~`, as it
+already does for tables and queries. The pinned Northwind Starter sample can
+now pass the inventory check and produce a project with eight tables and 223
+proved rows. One table with ten rows is still refused for unsupported fields.
+The default export refuses this sample because it contains `AutoExec`; the
+documented full export of the pinned sample requires `-AllowAutoExec`. The
+inventory comparison is unchanged, and engine-only exports still cannot feed
+`access data`.
+
+The standalone Fabric readback script publishes a generated project to a scratch
+workspace and checks counts and every row-hash occurrence over SQL. It records
+scrubbed request failures, bounds transient read retries and removes database
+items by recorded id. Press Ctrl+C to stop the readback and let the runner verify
+cleanup; its receipt records the stop and any earlier failure. It never blindly
+repeats a write. Follow-up URLs must be
+documented HTTPS routes at the Fabric API host or at a host under
+`fabric.microsoft.com` or `analysis.windows.net` returned by the API to this run.
+`-Observe` creates and removes one scratch database without publishing or opening
+a SQL connection. The complete run matched 13 counts and 25 hash occurrences
+across six fixtures, plus eight counts and 223 hash occurrences for the pinned
+sample. `access data` itself stays offline.
+
 ## 2026-12-22: shared report value comparison
 
 The run library can take a source-supplied report comparison without a Tableau workbook or view URL.

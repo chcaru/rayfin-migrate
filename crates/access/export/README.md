@@ -73,6 +73,9 @@ powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database .\sy
 If the PowerShell host's policy is `Restricted`, allow scripts for that one process.
 
 To regenerate the test fixtures, see [synthetic Access databases](synthetic/README.md).
+To publish generated SQL projects to an isolated scratch workspace and compare their
+rows over SQL, see [Fabric SQL readback](fabric/README.md). The exporter and
+`access data` themselves do not deploy anything.
 
 The exporter runs on Windows PowerShell in the engine's bitness. Add `-EngineOnly` to
 inspect only a private database copy without starting Access. That mode leaves
@@ -443,7 +446,7 @@ trust.
 
 ### Bundle verification example
 
-Measured on 2026-12-19 on the first sample ([Samples](../../../docs/sources/access.md#samples)),
+Measured again on 2026-12-22 on the first sample ([Samples](../../../docs/sources/access.md#samples)),
 counts only, the verified bundle and its input package agree on 9 tables, 87 fields, 233 rows,
 5 relationships and 30 queries.
 The exporter retains SQL for all 30 queries.
@@ -462,18 +465,18 @@ The attempted query with an unsupported result column has no published result.
 
 | Diagnostic or finding | Count | Outcome |
 |---|---:|---|
-| `ACC0104` | 71 | Package text coverage warnings |
-| `ACC0806` | 1 | The engine lists one macro absent from the package |
+| `ACC0104` | 77 | Package text coverage warnings, both before and after the filter; the difference from the earlier published 71 is unexplained |
 | `ACC0814` | 9 | Eight preflight refusals and one unsupported result column |
 | `complexField` | 1 | Attachment |
 | `openedAtStart` | 1 | Two forms and no reports |
 | `packageCleaned` | 2 | Timestamps and printer blocks |
 | `queryNotRun` | 9 | The query outcomes above |
 | `startsWith` | 1 | Startup macro and no startup form |
-| `systemObjectsSkipped` | 1 | 15 objects |
+| `systemObjectsSkipped` | 1 | 16 objects, including one macro whose name starts with `~` |
 | `unknownType` | 1 | The unsupported result column |
 
-The proof checks these outcomes and confirms that no other differences are present.
+The proof checks these outcomes and confirms that the inventories agree. The exporter
+skips engine macro names beginning with `~` and includes them in `systemObjectsSkipped`.
 All five `notExactInDouble` counts are zero.
 The proof prints no object names, values or SQL. This sample contains an `AutoExec`
 macro; repeating its full export requires `-AllowAutoExec`.
@@ -494,10 +497,14 @@ checks cleanup with a trailing-dot `-Out` without starting Access.
 using the database from `synthetic/synthetic1.ps1` as `-Database`. It checks exit
 0, a published bundle and `export.log` in the normalized folder, no `.work`,
 and that stderr holds only lines of `export.log` and the Access process summary.
+`-Proof TemporaryMacros` checks that temporary macro names are skipped and counted
+without dropping ordinary or startup macros.
 `proofs/startup.ps1` checks a synthetic startup form and icon together (`-Proof Startup`)
 and separately (`-Proof StartupForm` and `-Proof AppIcon`), using `-Cli` to name the
 inventory executable. It also checks copy isolation (`-Proof Copy`) and repeatability
 (`-Proof Repeat`).
+`proofs/fabric-readback.ps1` and `proofs/fabric-runner.ps1` exercise the readback
+runner with invented inputs and stand-ins; see the [Fabric guide](fabric/README.md).
 
 ## Rows and hashes
 

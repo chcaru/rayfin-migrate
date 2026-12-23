@@ -35,3 +35,7 @@ No display setting or registry entry is changed.
 The `Sources` proof uses a disposable copy with `InventedBoundaryDsn` and `InventedBoundaryPassword` as redaction canaries.
 They do not name a real data source or credential.
 The proof checks that neither string, the backing path, nor the generation directory or its digests appear in the export.
+
+`readback-edges.ps1 -Directory <new-folder>` creates `zero.accdb` and `wide.accdb`
+for the Fabric readback: one invented row with negative zero and one with 255 fields.
+Use the [Fabric readback guide](../fabric/README.md) to build the SQL projects.

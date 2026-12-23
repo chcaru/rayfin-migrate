@@ -204,7 +204,7 @@ pub struct Oracle {
     pub forms: Vec<String>,
     /// Names of reports, including hidden ones.
     pub reports: Vec<String>,
-    /// Names of macros, including hidden ones.
+    /// Names of macros, including hidden ones but excluding temporary `~` names.
     pub macros: Vec<String>,
     /// Names of modules, including hidden ones.
     pub modules: Vec<String>,

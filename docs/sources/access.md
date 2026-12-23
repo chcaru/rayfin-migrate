@@ -488,7 +488,7 @@ whose name collides with a name the generated API reserves is renamed by a state
 Run `rayfin-migrate access data <BUNDLE> --out <DIR> [--summary]` on an exported bundle
 folder. The destination must be absent or an empty directory. `--out .` in an empty folder
 fails because staging makes that folder nonempty; use a named destination instead. A killed
-run may leave a `.access-data-*` staging directory beside the output that contains rows.
+run may leave a `.access-data-*` staging directory, which contains rows, beside the output.
 The command writes a
 deterministic `database.sqlproj`, a table definition and a hash view per carried table, the
 `rfm_check` schema, and `Script.PostDeployment.sql`. The load uses a transaction and inserts
@@ -550,15 +550,19 @@ There was no project to build or deploy.
 This tests the offline refusal, not whether SQL accepts both identifiers. No other Access
 collating order was measured.
 
-All six synthetic projects built locally and deployed with DacFx to SQL databases in
+In the earlier checks on 2026-12-22, all six synthetic projects built locally and deployed with DacFx to SQL databases in
 Fabric. Over SQL, all 13 table counts and 25 row hashes matched the Access exports,
 including two empty tables and the multiplicity of duplicate rows. Eight deliberate
 changes were reported: six by key, two by row hash. Publishing five of the six projects
 again added no rows and changed no hashes. Synthetic 1 was not republished.
 The next AutoNumber was 3 after a highest loaded
 key of 2. A supplemental 255-field table deployed with all its columns and its row
-hash matched. These checks do not cover the Fabric connector or real databases.
-See the [receipt](access-sql-evidence.md) for counts and limits.
+hash matched. Those sessions did not cover the Fabric connector or the public template.
+The complete run with the repository runner matched 13 table counts and 25 hash
+occurrences in the six fixtures, and eight counts and 223 hash occurrences in
+the pinned Starter template. It checked the two supplements separately.
+See the [evidence](access-sql-evidence.md) for counts and limits and the
+[Fabric readback guide](../../crates/access/export/fabric/README.md) to repeat the checks.
 
 ### Types
 
@@ -886,9 +890,11 @@ are exported from are built by a script, never copied from a real one. One ignor
 
 The first sample is Northwind, the sample Microsoft publishes for Access, in the edition the page
 above calls the Starter Edition. The page states no licence, so the file is never committed and
-is not yet listed in a manifest: a developer downloads it from that page. Counts of its objects
-by kind may be published. No value from it appears anywhere in the repository; a few table and
-field names in one synthetic fixture are also names in it, and that fixture's values are invented.
+is not yet listed in a manifest: a developer downloads it from that page.
+The pinned download is 4,333,970 bytes, SHA-256 `fbb8c6761491b62965f961fbcafbd8a1e4004e01e4ed79f6fa2d91b48cf8e865`.
+Counts of its objects by kind may be published. No value from it appears anywhere in the repository;
+a few table and field names in one synthetic fixture are also names in it, and that fixture's values
+are invented.
 
 Read as it is downloaded, with no Access involved, the package holds 417 parts, each of a kind the
 reader knows: 9 tables, all with rows (87 fields, 34 indexes, 233 rows), 5 relationships, 30
@@ -908,6 +914,8 @@ machine with Access, to write its oracle file. Measured on the first sample, in 
 - Access made a database from the package in 49 seconds. The engine then stated the same 9
   tables, 87 fields, 233 rows, 5 relationships and 30 queries as the package's inventory. All 9
   tables have a primary key; 2 fields are calculated.
+- The engine listed one extra macro whose name starts with `~`. The exporter skips such
+  macro names and counts them with the other skipped objects. The permanent macro inventories agree.
 - **The engine states the SQL of all 30 queries.** All are select queries; 2 take parameters, so
   28 can have a result in the bundle without anyone recording values.
 - One field is an attachment: 9 rows hold 9 files.

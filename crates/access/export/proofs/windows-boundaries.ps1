@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'CleanupPath', 'CleanupPathExport', 'Links', 'LinkHelper', 'LinkCheckUnavailable')]
+    [ValidateSet('Sources', 'Watchdog', 'Launcher', 'Cleanup', 'CleanupPath', 'CleanupPathExport', 'Links', 'LinkHelper', 'LinkCheckUnavailable', 'TemporaryMacros')]
     [string]$Proof,
     [Parameter(Mandatory)][string]$Directory,
     [string]$Database,
@@ -74,6 +74,20 @@ function Confirm-BundleRedaction([string]$Path, [string[]]$Values) {
             }
         } finally { $zip.Dispose() }
     } finally { $file.Dispose() }
+}
+
+if ($Proof -eq 'TemporaryMacros') {
+    $documents = @('User~Macro', '~TemporaryMacro', 'AutoExec' | ForEach-Object {
+        [pscustomobject]@{ Name = $_ }
+    })
+    $db = @{ Containers = @{ Scripts = @{ Documents = $documents } } }
+    $skipped = 0L
+    $names = Read-Documents $db 'Scripts' @{ value = '' } ([ref]$skipped)
+    if (($names -join ',') -cne 'AutoExec,User~Macro' -or $skipped -ne 1) {
+        throw 'TemporaryMacros: omit and count the temporary macro, retaining ordinary and startup macros.'
+    }
+    'TemporaryMacros: omitted and counted one temporary macro; retained both permanent macros.'
+    return
 }
 
 if ($Proof -eq 'Sources') {

@@ -779,7 +779,7 @@ function Read-Relationships($Db, $Locus) {
     return ,$relationships.ToArray()
 }
 
-function Read-Documents($Db, [string]$Container, $Locus) {
+function Read-Documents($Db, [string]$Container, $Locus, [ref]$SkippedTemporary) {
     $Locus.value = "$Container container"
     try { $documents = $Db.Containers.Item($Container).Documents }
     catch {
@@ -788,11 +788,17 @@ function Read-Documents($Db, [string]$Container, $Locus) {
         throw
     }
     $names = Get-SortedNames $documents 'MaxDocuments'
+    $kept = [Collections.Generic.List[string]]::new()
     for ($i = 0; $i -lt $names.Length; $i++) {
         $Locus.value = "$Container entry " + ($i + 1)
-        [void](Read-Name $names[$i])
+        $name = $names[$i]
+        if ($null -ne $SkippedTemporary -and $name.StartsWith('~', [StringComparison]::Ordinal)) {
+            $SkippedTemporary.Value++
+            continue
+        }
+        $kept.Add((Read-Name $name))
     }
-    return ,$names
+    return ,$kept.ToArray()
 }
 
 function Test-EngineSandbox($Engine, [string]$Work) {
@@ -1346,7 +1352,8 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
     $external = [Collections.Generic.HashSet[string]]::new($script:OrdinalIgnoreCase)
     $budget = @{ remaining = [long]$script:MaxBundleBytes }
     try {
-        $macros = Read-Documents $db 'Scripts' $Locus
+        $skippedMacros = 0L
+        $macros = Read-Documents $db 'Scripts' $Locus ([ref]$skippedMacros)
         $hasAutoExec = 'AutoExec' -iin $macros
         if ($hasAutoExec -and -not $AllowAutoExec -and -not $EngineOnly) {
             $Locus.value = 'input'
@@ -1366,7 +1373,7 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
         })))
     } finally { $db.Close() }
 
-    $skipped = $objects.skipped + $saved.skipped
+    $skipped = $objects.skipped + $saved.skipped + $skippedMacros
     if ($skipped -gt 0) {
         $findings.Add((New-Finding 'systemObjectsSkipped' ([ordered]@{ count = $skipped })))
     }
