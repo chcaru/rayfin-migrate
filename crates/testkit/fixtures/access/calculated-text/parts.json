@@ -1,0 +1,121 @@
+[
+    {
+        "name":  "[Content_Types].xml",
+        "bytes":  458,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "_rels/.rels",
+        "bytes":  435,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "docProps/core.xml",
+        "bytes":  518,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/_rels/template.xml.rels",
+        "bytes":  1079,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/databaseProperties.xml",
+        "bytes":  1456,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/navpane.xml",
+        "bytes":  22476,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableTextSamples.xsd.rels",
+        "bytes":  500,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableUnsupportedText.xsd.rels",
+        "bytes":  516,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/properties/tableTextSamples_Metadata.xml",
+        "bytes":  210,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableUnsupportedText_Metadata.xml",
+        "bytes":  214,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableTextSamples.xml",
+        "bytes":  4262,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableUnsupportedText.xml",
+        "bytes":  1790,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableTextSamples.xsd",
+        "bytes":  4146,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableUnsupportedText.xsd",
+        "bytes":  1577,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/relationships.xml",
+        "bytes":  110,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/vbaReferences.xml",
+        "bytes":  549,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/template.xml",
+        "bytes":  496,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    }
+]

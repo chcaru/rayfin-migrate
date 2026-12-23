@@ -58,7 +58,7 @@ fn decimal(value: &str, precision: u32, scale: u32) -> bool {
         && whole.trim_start_matches('0').len() <= (precision - scale) as usize
 }
 
-fn quoted_text(text: &[u16]) -> String {
+pub(super) fn quoted_text(text: &[u16]) -> String {
     if text
         .iter()
         .all(|&unit| (32..=126).contains(&unit) && unit != u16::from(b'$'))

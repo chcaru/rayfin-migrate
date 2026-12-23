@@ -76,7 +76,7 @@ pub const REFUSED_FORM_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC
 pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0609");
 /// An engine metadata entry was skipped.
 pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
-/// Calculated fields are not written to the target database.
+/// A calculation falls outside the supported Short Text subset or disagrees with the exported value.
 pub const SQL_CALCULATED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0701");
 /// An attachment or multi-value field has no target column.
 pub const SQL_COMPLEX_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0702");

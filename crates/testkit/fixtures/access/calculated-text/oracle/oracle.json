@@ -1,0 +1,241 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 1,
+  "exporter": "1.0.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 204800,
+    "sha256": "908c662bb19fb7e3af33d074623c72d78baedfcb0efabea88fd09e94a967e3f4"
+  },
+  "package": {
+    "bytes": 9616,
+    "sha256": "a37daa036516bec65fe91dc5a3a0cc440837b864dd57c9c37e4eeaad019e1d30"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "TextSamples",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Id",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "InputA",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "InputB",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "SameText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[InputA]",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "EmptyLiteral",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "\"\"",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Joined",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[InputA] & [InputB]",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Labelled",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[InputA] & \"'文🧪\" & [InputB]",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PrimaryKey",
+          "fields": [
+            {
+              "name": "Id",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 7,
+        "file": "tables/t0001.rows",
+        "sha256": "1952e44cd797b6a12fea8113967e395e8aaf25f27873990b9c031afe0859a686",
+        "hashesSha256": "2dab62f1b29635d7ca5c4376105721615f20fa3855cfe8bb9abab2a227ac57b0"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "UnsupportedText",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "InputA",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "UpperText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "UCase([InputA])",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 1,
+        "file": "tables/t0002.rows",
+        "sha256": "59e2c52767bbdc8ffbdd8fe4859f42cd707caea80aaa609a2b111839a966b30d",
+        "hashesSha256": "6cc3a3c20c92dfe60712156343873de8f80fa59a878ab56e28a3c7236817c432"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [],
+  "queries": [],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.0.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.0.0",
+      "what": "savedAt",
+      "count": 3
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.0.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.0.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

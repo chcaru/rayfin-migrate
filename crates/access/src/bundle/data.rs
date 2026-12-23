@@ -1,5 +1,6 @@
 //! Write and verify a SQL database project for the tables of an Access export.
 
+mod calculated;
 mod literals;
 pub(super) mod plan;
 mod proof;
@@ -164,6 +165,7 @@ impl LeftBehind {
             text_disallowing_empty: fields(|f| {
                 matches!(f.value_type, Some(ValueType::Text | ValueType::LongText))
                     && !f.allow_zero_length
+                    && f.expression.is_none()
             }),
             automatic_guids: fields(|f| f.value_type == Some(ValueType::Guid) && f.auto_number),
         }

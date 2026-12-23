@@ -498,7 +498,7 @@ first available numeric suffix if that name would collide with a table.
 
 A table's columns, primary key and rows are written as the export holds them, or it is refused
 with every applicable reason and field named. This
-includes unsupported types, calculated or complex fields, unavailable rows, non-finite
+includes unsupported types and calculations, all complex fields, unavailable rows, non-finite
 numbers, dates finer than milliseconds, and names, keys or values the target cannot hold.
 Only a table name beginning with `#` is refused on account of that character.
 If the exporter could not describe a table, the report lists it separately in
@@ -509,8 +509,22 @@ defaults, validation rules, restrictions on empty text, automatic Replication ID
 relationships and links left behind. The project and full JSON are as sensitive as the
 database; `--summary` prints only counts and codes.
 
+The tool translates a small subset of calculated Short Text fields into SQL computed
+columns. A formula can use up to 16 terms separated by `&`: exact bracketed names of
+ordinary Short Text fields in the same row, or double-quoted text literals without embedded
+double quotes. The result must be nullable and unindexed, with `AllowZeroLength` disabled,
+and the table must have at least one stored column. The sum of the input sizes Access
+reports and the literal UTF-16 lengths must fit the result size Access reports. The generated SQL treats Null operands
+in the concatenation as empty; the computed field returns Null for a zero-byte result
+but preserves spaces. The `nvarchar` size is the size Access reports. The loader never
+inserts the exported result. An unsupported formula or a disagreement with its exported
+value is `ACC0701` on the field and refuses the entire table.
+Fabric SQL mirroring [skips computed columns](https://learn.microsoft.com/en-us/fabric/database/sql/mirroring-limitations);
+these fields are not available in OneLake or through the SQL analytics endpoint.
+
 Before publishing anything, the command reads the entire bundle and independently parses
-its written `INSERT` statements. It compares row hashes with the exporter's as a multiset,
+its written `INSERT` statements, evaluating supported calculated fields from the parsed inputs.
+It compares row hashes with the exporter's as a multiset,
 including duplicates. A difference is reported by primary key, or by hash for an unkeyed
 table. This proves the offline script against the export, not that SQL parses it the same
 way or that the hash views compute the same hashes. Those were checked on six synthetic projects in the
@@ -591,7 +605,7 @@ marked measured refer to prototype runs, not to the command's offline proof.
 | OLE Object | `image` | `varbinary(max)` | The bytes are stored as held (measured on a short value). What a page does with them is another matter: they are the object as Access wraps it, not a picture |
 | Attachment | none (a complex type) | Refused by name | A later implementation could write a child table keyed by the parent's key |
 | Multi-valued field | none (a complex type) | Refused by name | As for an attachment |
-| Calculated field | the result's type | Refused by name | A later implementation could translate the expression, not store a copy of Access's value |
+| Calculated field | the result's type | SQL computed `nvarchar(n)` for the supported Short Text subset | Exact same-row Short Text references and double-quoted literals, alone or joined with `&`, subject to the limits above; all other forms are refused by name |
 
 ### Keys, relationships and constraints
 
@@ -989,7 +1003,7 @@ if none.
 | `ACC0508` | warning | A shared picture name or relationship could not be resolved. |
 | `ACC0509` | warning | The navigation pane part is absent, so the reader could not look for modules without parts. |
 | `ACC0510` | warning | The navigation pane shape was not fully read, or diagnostic caps left findings for possible module rows unlisted. The message names each reason that applies. |
-| `ACC0701` | refusal | A calculated field. |
+| `ACC0701` | refusal | A calculated field outside the supported subset or differing from the export. |
 | `ACC0702` | refusal | An attachment or multi-valued field. |
 | `ACC0703` | refusal | A field has no mapped column or canonical value form. |
 | `ACC0704` | refusal | Rows were withheld because a table, row or value exceeded a limit or could not be read, or rows were not exported and no other reason explains it. |

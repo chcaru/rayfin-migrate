@@ -263,20 +263,32 @@ fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
     if !consume(input, " (") {
         return None;
     }
-    for (i, field) in plan.table.fields.iter().enumerate() {
-        if (i > 0 && !consume(input, ", ")) || identifier(input)? != field.name {
+    let stored = || {
+        plan.calculations
+            .iter()
+            .enumerate()
+            .filter(|(_, calc)| calc.is_none())
+            .map(|(i, _)| i)
+    };
+    for (n, i) in stored().enumerate() {
+        if (n > 0 && !consume(input, ", ")) || identifier(input)? != plan.table.fields[i].name {
             return None;
         }
     }
     if !consume(input, ") VALUES (") {
         return None;
     }
-    let mut row = Row::new();
-    for (i, kind) in plan.kinds.iter().enumerate() {
-        if i > 0 && !consume(input, ", ") {
+    let mut row = vec![Cell::Null; plan.kinds.len()];
+    for (n, i) in stored().enumerate() {
+        if n > 0 && !consume(input, ", ") {
             return None;
         }
-        row.push(decode_literal((*kind)?, input)?);
+        row[i] = decode_literal(plan.kinds[i]?, input)?;
+    }
+    for (i, calc) in plan.calculations.iter().enumerate() {
+        if let Some(calc) = calc {
+            row[i] = calc.evaluate(&row)?;
+        }
     }
     (*input == ");").then_some(row)
 }

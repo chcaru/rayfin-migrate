@@ -8,6 +8,13 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Short Text calculations in Access SQL projects
+
+`access data` writes supported Short Text calculations as SQL computed columns, not
+stored export values. It supports simple text literals and same-row Short Text
+references, alone or joined with `&`, when the result fits the size Access reports.
+Other calculations still refuse the table by field with `ACC0701`.
+
 ## 2026-12-23: Stop Access readback without interrupting cleanup
 
 The opt-in runner stops in-flight work and finishes cleanup by recorded database

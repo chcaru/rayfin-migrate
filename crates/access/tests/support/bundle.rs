@@ -1026,6 +1026,131 @@ fn sql_single_field_oracle() -> Oracle {
     oracle
 }
 
+fn sql_calculated_oracle() -> Oracle {
+    let mut oracle = sql_single_field_oracle();
+    let table = &mut oracle.tables[0];
+    let mut field = table.fields[0].clone();
+    field.name = "Calculated".into();
+    field.size = 23;
+    field.expression = Some(r#"[Leading] & "🧪'""#.into());
+    table.fields.push(field);
+    oracle
+}
+
+#[test]
+fn sql_calculated_text_is_computed_not_inserted() {
+    use super::data::{plan::plan, sql};
+    let oracle = sql_calculated_oracle();
+    let id = oracle.tables[0].id;
+    let mut plan = plan(&oracle).remove(&id).unwrap();
+    assert!(
+        plan.reasons.is_empty(),
+        "proved text calculation must carry"
+    );
+    let text = |s: &str| Cell::Text(s.encode_utf16().collect());
+    assert_eq!(
+        plan.literals(&[Cell::Null, text("🧪'")]),
+        Some(vec!["NULL".into()]),
+        "DAO's computed value must not be inserted"
+    );
+    assert!(!sql::insert_prefix(&plan).contains("Calculated"));
+    let mut definition = Vec::new();
+    sql::definition(&mut definition, &plan).unwrap();
+    let definition = String::from_utf8(definition).unwrap();
+    assert!(definition.contains("[Calculated] AS (CONVERT(nvarchar(23), CASE WHEN DATALENGTH("));
+    assert!(
+        definition.contains("COALESCE([Leading], N'') + CONVERT(nvarchar(max), 0x3ED8EADD2700)")
+    );
+}
+
+#[test]
+fn sql_calculated_refuses_oracle_disagreement_by_field() {
+    use super::data::plan::plan;
+    let oracle = sql_calculated_oracle();
+    let id = oracle.tables[0].id;
+    let mut plan = plan(&oracle).remove(&id).unwrap();
+    assert!(
+        plan.reasons.is_empty(),
+        "the expression must be planned before row proof"
+    );
+    assert!(plan.literals(&[Cell::Null, Cell::Null]).is_none());
+    assert_eq!(
+        plan.reasons,
+        [(crate::codes::SQL_CALCULATED_FIELD, Some(1))].into()
+    );
+}
+
+#[test]
+fn sql_calculated_refuses_other_constructs_or_truncation() {
+    use super::data::plan::plan;
+    let mut oracle = sql_calculated_oracle();
+    let id = oracle.tables[0].id;
+    let seventeen_terms = [r#""""#; 17].join(" & ");
+    for expression in [
+        "Now()",
+        r#"DLookup("a", "b")"#,
+        "[Leading].[Leading]",
+        "[Calculated]",
+        r#"[Leading] + "a""#,
+        r#"[Leading] & "🧪'x""#,
+        r#""a""b""#,
+        &seventeen_terms,
+    ] {
+        oracle.tables[0].fields[1].expression = Some(expression.into());
+        assert_eq!(
+            plan(&oracle)[&id].reasons,
+            [(crate::codes::SQL_CALCULATED_FIELD, Some(1))].into(),
+            "unexpected acceptance: {expression}"
+        );
+    }
+}
+
+#[test]
+fn sql_calculated_refuses_ineligible_inputs_and_results() {
+    use super::data::plan::plan;
+    for (condition, mutate) in [
+        (
+            "non-text input",
+            (|table: &mut super::Table| {
+                table.fields[0].value_type = Some(super::ValueType::LongInteger);
+            }) as fn(&mut super::Table),
+        ),
+        ("required result", |table| table.fields[1].required = true),
+        ("empty result allowed", |table| {
+            table.fields[1].allow_zero_length = true
+        }),
+        ("indexed result", |table| {
+            table.indexes.push(
+                serde_json::from_value(json!({
+                    "name": "idx", "fields": [{"name": "Calculated", "descending": false}],
+                    "primary": false, "unique": false, "ignoreNulls": false, "required": false,
+                    "foreign": false
+                }))
+                .unwrap(),
+            );
+        }),
+    ] {
+        let mut oracle = sql_calculated_oracle();
+        let id = oracle.tables[0].id;
+        mutate(&mut oracle.tables[0]);
+        assert_eq!(
+            plan(&oracle)[&id].reasons,
+            [(codes::SQL_CALCULATED_FIELD, Some(1))].into(),
+            "{condition}"
+        );
+    }
+
+    let mut oracle = sql_calculated_oracle();
+    let table = &mut oracle.tables[0];
+    let id = table.id;
+    table.fields.remove(0);
+    table.fields[0].expression = Some(r#""not stored""#.into());
+    assert_eq!(
+        plan(&oracle)[&id].reasons,
+        [(codes::SQL_CALCULATED_FIELD, Some(0))].into()
+    );
+}
+
 #[test]
 fn sql_refusal_for_primary_key_over_900_bytes() {
     use super::data::plan::plan;
@@ -1249,6 +1374,56 @@ fn sql_refuses_withheld_table_rows_even_when_a_payload_exists() {
         );
         assert!(!out.join("Tables/t0001.sql").exists());
     }
+}
+
+#[test]
+fn sql_project_proves_calculations_against_dao_rows() {
+    use super::data::{verify_project, write_project};
+    let fixture = access::bundle("calculated-text");
+    let output = Fixture::new("sentinel", b"");
+    let project = output.dir().join("project");
+    let report = write_project(fixture.dir(), &project).unwrap();
+    assert!(
+        report.published,
+        "the SQL load must prove against DAO: {report:?}"
+    );
+    let report = serde_json::to_value(report).unwrap();
+    assert_eq!(report["counts"]["carried"], 1);
+    assert_eq!(report["counts"]["refused"], 1);
+    assert_eq!(report["tables"][0]["rowsProved"], 7);
+    assert_eq!(
+        report["tables"][1]["reasons"],
+        json!([{"code": "ACC0701", "field": "UpperText"}])
+    );
+    assert!(!project.join("Tables/t0002.sql").exists());
+    insta::assert_snapshot!(fs::read_to_string(project.join("Tables/t0001.sql")).unwrap(), @r"
+    CREATE TABLE [dbo].[TextSamples] (
+        [Id] int NOT NULL,
+        [InputA] nvarchar(20) NULL,
+        [InputB] nvarchar(20) NULL,
+        [SameText] AS (CONVERT(nvarchar(243), CASE WHEN DATALENGTH([InputA]) = 0 THEN NULL ELSE [InputA] END)),
+        [EmptyLiteral] AS (CONVERT(nvarchar(243), CASE WHEN DATALENGTH(N'') = 0 THEN NULL ELSE N'' END)),
+        [Joined] AS (CONVERT(nvarchar(243), CASE WHEN DATALENGTH(COALESCE([InputA], N'') + COALESCE([InputB], N'')) = 0 THEN NULL ELSE COALESCE([InputA], N'') + COALESCE([InputB], N'') END)),
+        [Labelled] AS (CONVERT(nvarchar(243), CASE WHEN DATALENGTH(COALESCE([InputA], N'') + CONVERT(nvarchar(max), 0x270087653ED8EADD) + COALESCE([InputB], N'')) = 0 THEN NULL ELSE COALESCE([InputA], N'') + CONVERT(nvarchar(max), 0x270087653ED8EADD) + COALESCE([InputB], N'') END)),
+        CONSTRAINT [pk_t0001] PRIMARY KEY ([Id] ASC)
+    );
+    ");
+
+    let script_path = project.join("Script.PostDeployment.sql");
+    let script = fs::read_to_string(&script_path).unwrap();
+    let changed = script.replace("N'plain'", "N'changed'");
+    assert_ne!(script, changed, "edit a stored input in the generated load");
+    fs::write(script_path, changed).unwrap();
+    let proof = verify_project(fixture.dir(), &project).unwrap();
+    let differences = serde_json::to_value(proof.differences).unwrap();
+    assert_eq!(
+        differences,
+        json!([{"table": "t0001", "key": ["7"], "missing": 0, "extra": 0, "changed": 1}])
+    );
+    assert_eq!(
+        report["counts"]["textDisallowingEmpty"], 0,
+        "computed fields do not lose their empty-text restriction"
+    );
 }
 
 #[test]

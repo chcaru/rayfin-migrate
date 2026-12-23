@@ -19,6 +19,10 @@ database, template archive or export log. Tests rebuild the archive from the
 text and placeholder binary resources and update its length and digest in
 the test copy of the oracle.
 
+`calculated-text.ps1 -Directory <new-folder>` creates `calculated-text.accdb`
+and an edited copy. Export and unpack the first database as above to refresh
+the `calculated-text` fixture used by the offline SQL project and row proof test.
+
 The second database uses the invented connection `ODBC;DSN=NoSuchSource` for its pass-through query.
 It names no real host, account, share or file, contains no credential, and resolves to nothing.
 A separate link points to the invented backing database that the same builder makes at `C:\synthetic\synthetic2-back.accdb`.

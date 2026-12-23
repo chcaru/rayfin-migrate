@@ -30,7 +30,12 @@ pub(in super::super) fn definition(out: &mut impl Write, plan: &TablePlan<'_>) -
         } else {
             ","
         };
-        writeln!(out, "    {} {kind} {null}{comma}", identifier(&field.name))?;
+        let column = identifier(&field.name);
+        if let Some(calc) = &plan.calculations[i] {
+            writeln!(out, "    {column} AS ({}){comma}", calc.sql(plan.table))?;
+        } else {
+            writeln!(out, "    {column} {kind} {null}{comma}")?;
+        }
     }
     if !plan.key.is_empty() {
         let names = plan
@@ -99,7 +104,9 @@ pub(in super::super) fn insert_prefix(plan: &TablePlan<'_>) -> String {
         .table
         .fields
         .iter()
-        .map(|f| identifier(&f.name))
+        .zip(&plan.calculations)
+        .filter(|(_, calc)| calc.is_none())
+        .map(|(f, _)| identifier(&f.name))
         .collect::<Vec<_>>()
         .join(", ");
     format!(

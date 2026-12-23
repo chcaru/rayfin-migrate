@@ -5,12 +5,13 @@ use rfm_ir::DiagnosticCode;
 use super::super::{
     Cell, FindingDetail as F, ObjectId, Oracle, ReadFailureObject, Table, TableId, ValueType,
 };
-use super::{SqlType, ValueError, encode_literal};
+use super::{SqlType, ValueError, calculated::Calculation, encode_literal};
 use crate::codes;
 
 pub(in super::super) struct TablePlan<'a> {
     pub table: &'a Table,
     pub kinds: Vec<Option<SqlType>>,
+    pub(super) calculations: Vec<Option<Calculation>>,
     pub key: Vec<(usize, bool)>,
     pub not_null: Vec<bool>,
     pub constraint: String,
@@ -147,6 +148,7 @@ impl<'a> TablePlan<'a> {
         }
         let fields = name_counts(table.fields.iter().map(|f| f.name.as_str()));
         let mut kinds = Vec::new();
+        let mut calculations = Vec::new();
         let mut identity_seen = false;
         for (i, field) in table.fields.iter().enumerate() {
             let kind = SqlType::for_field(field);
@@ -159,7 +161,8 @@ impl<'a> TablePlan<'a> {
             {
                 reasons.insert((codes::SQL_NAME, Some(i)));
             }
-            if field.expression.is_some() {
+            let calculation = Calculation::plan(table, i);
+            if field.expression.is_some() && calculation.is_none() {
                 reasons.insert((codes::SQL_CALCULATED_FIELD, Some(i)));
             }
             if field.complex.is_some() {
@@ -171,9 +174,12 @@ impl<'a> TablePlan<'a> {
                 reasons.insert((codes::SQL_UNMAPPED_FIELD, Some(i)));
             }
             kinds.push(kind);
+            calculations.push(calculation);
         }
         if kinds.is_empty() {
             reasons.insert((codes::SQL_UNMAPPED_FIELD, None));
+        } else if calculations.iter().all(Option::is_some) {
+            reasons.extend((0..kinds.len()).map(|i| (codes::SQL_CALCULATED_FIELD, Some(i))));
         }
         let mut key = Vec::new();
         let mut key_bytes = 0;
@@ -215,6 +221,7 @@ impl<'a> TablePlan<'a> {
         Self {
             table,
             kinds,
+            calculations,
             key,
             not_null,
             constraint,
@@ -232,6 +239,15 @@ impl<'a> TablePlan<'a> {
             .filter(|(_, f)| f.in_row)
             .zip(row)
         {
+            if let Some(calculation) = &self.calculations[i] {
+                // Missing fields in a refused table can shift the DAO row positions.
+                if row.len() == self.table.fields.len()
+                    && calculation.evaluate(row).as_ref() != Some(cell)
+                {
+                    self.reasons.insert((codes::SQL_CALCULATED_FIELD, Some(i)));
+                }
+                continue;
+            }
             if *cell == Cell::Null && self.not_null[i] {
                 self.reasons.insert((codes::SQL_COLUMN_VALUE, Some(i)));
             }

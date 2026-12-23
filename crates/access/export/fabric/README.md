@@ -55,6 +55,11 @@ republishes Synthetic 2 through 6, checks the next AutoNumber and counts the wid
 table's columns. Only these invented cases are mutated. Other sources, including the
 public sample described in the Access guide, use readback only.
 
+For calculated text, generate the two invented databases with
+`synthetic/calculated-text.ps1 -Directory <new-folder>`. Export, build and run
+readback for each separately, without `-SyntheticChecks`. This compares full
+row hashes, including computed values, not individual cells or an in-place edit.
+
 For the pinned template, download the Starter edition and verify its size and
 SHA-256 against the [Access sample](../../../../docs/sources/access.md#samples).
 In an interactive Windows PowerShell 5.1 session, start an owned `Access.Application`
