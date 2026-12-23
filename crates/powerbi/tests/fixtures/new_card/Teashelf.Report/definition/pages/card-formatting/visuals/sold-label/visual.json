@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "sold-label",
+  "position": {
+    "x": 330,
+    "y": 20,
+    "width": 290,
+    "height": 165,
+    "z": 2
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tea Tins"
+                    }
+                  },
+                  "Property": "Steeped Cups"
+                }
+              },
+              "queryRef": "steeped-cups"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "referenceLabel": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Tea Tins"
+                        }
+                      },
+                      "Property": "Sold Tins"
+                    }
+                  },
+                  "Function": 0
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

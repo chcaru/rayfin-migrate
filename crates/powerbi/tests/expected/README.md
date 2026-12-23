@@ -45,6 +45,12 @@ Another agent generated the `unpublished_revision` and
 scripts from the schema, reader rules and revision exception, without running
 the reader.
 
+An independent reference author also wrote `stacked_bar` and `new_card` and their
+expected inventories from the synthetic projects, the published schemas and the
+rules for formatting findings, without running the reader. They were copied unchanged.
+The inactive hierarchy and saved expansion case in `report/stacked_bar_expansion.json`
+was written with its test, not by the independent author.
+
 `pbi-reference-expected/4` is a closed JSON format. Files are UTF-8 with sorted
 keys, two-space indents, LF line endings and one final newline. The top level
 contains `format`, `fixture`, `objects`, `diagnostics`, `parts` and `summary`.
@@ -81,8 +87,9 @@ The comparison keys objects by parent and identity, or by part if the
 identity was not decoded. It uses the reader output without reopening the
 fixture. Diagnostics use the reported path; reference pointers are reduced
 to schema paths by omitting array indices and using the owning object's
-path for an unknown JSON member. TMDL diagnostic paths are compared as
-reported, without removing declaration names from the reference paths.
+path for an unknown JSON member, except that an unhandled formatting object
+of a non-slicer query visual keeps its exact object pointer. TMDL diagnostic paths
+are compared as reported, without removing declaration names from the reference paths.
 Report counts come from `counts`; model kind counts come from the projected
 inventory entries and their statuses. Aggregate JSON coverage includes one
 more consumed unit per parsed root than the reference counts. Reference

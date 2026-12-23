@@ -42,9 +42,9 @@ const EXPECTED: &[(&str, SampleCounts)] = &[
     ("agentic-mcp", (3, 3, (4, 0), 7, (0, 0), 0, 0)),
     ("deneb", (15, 15, (44, 0), 59, (0, 0), 8, 7)),
     ("fabric-cli-gha", (1, 1, (2, 0), 7, (0, 0), 0, 0)),
-    ("oeai", (1, 1, (7, 0), 90, (0, 5), 0, 0)),
-    ("pbinextstep", (1, 1, (3, 2), 36, (0, 2), 0, 0)),
-    ("ripbi", (9, 9, (27, 7), 372, (0, 19), 0, 0)),
+    ("oeai", (1, 1, (7, 0), 98, (0, 5), 0, 0)),
+    ("pbinextstep", (1, 1, (3, 2), 38, (0, 2), 0, 0)),
+    ("ripbi", (9, 9, (27, 7), 418, (0, 19), 0, 0)),
 ];
 
 // Models (read, not read, external) and read objects (tables, columns, measures,
@@ -90,9 +90,9 @@ const EXPECTED_QUERIES: &[(&str, QueryPins)] = &[
     ("agentic-mcp", (6, 0, &[("PBI0103", 6)])),
     ("deneb", (27, 27, &[])),
     ("fabric-cli-gha", (6, 0, &[("PBI0103", 6)])),
-    ("oeai", (55, 55, &[])),
-    ("pbinextstep", (26, 23, &[("PBI0103", 2), ("PBI0401", 1)])),
-    ("ripbi", (45, 32, &[("PBI0103", 13)])),
+    ("oeai", (63, 63, &[])),
+    ("pbinextstep", (28, 25, &[("PBI0103", 2), ("PBI0401", 1)])),
+    ("ripbi", (91, 70, &[("PBI0103", 21)])),
 ];
 
 // Produced pages, zones, drawn by chart, placeholders by reason.
@@ -486,7 +486,7 @@ fn every_public_project_opens_or_has_a_named_refusal() {
     check_query_counts(
         "total",
         &totals.bindings,
-        (165, 137, &[("PBI0103", 27), ("PBI0401", 1)]),
+        (221, 185, &[("PBI0103", 35), ("PBI0401", 1)]),
     );
     assert_eq!(
         totals.models.objects[7..],

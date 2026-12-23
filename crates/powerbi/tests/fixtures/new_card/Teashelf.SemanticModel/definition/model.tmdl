@@ -1,0 +1,5 @@
+model Teashelf
+	culture: en-US
+	defaultMode: import
+
+ref table 'Tea Tins'

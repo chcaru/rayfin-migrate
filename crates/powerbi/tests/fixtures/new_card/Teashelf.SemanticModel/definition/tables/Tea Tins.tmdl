@@ -1,0 +1,15 @@
+table 'Tea Tins'
+	column 'Blend Name'
+		dataType: string
+	column 'Tin Colour'
+		dataType: string
+	column 'Leaf Grams'
+		dataType: int64
+	column 'Sold Tins'
+		dataType: int64
+	measure 'Steeped Cups' = SUM('Tea Tins'[Leaf Grams])
+		dataType: int64
+	measure 'Cup Goal' = 120
+		dataType: int64
+	measure 'Steam Gauge' = MAX('Tea Tins'[Leaf Grams])
+		dataType: int64

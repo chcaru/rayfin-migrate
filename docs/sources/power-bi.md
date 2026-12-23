@@ -117,6 +117,7 @@ in a data-bearing scope or turn an unhandled presentation member into a refusal.
 | Page order, canvas, visibility, binding and interactions | [pagesMetadata 1.1.0] and [page 2.1.0]: root `/properties`; page `/definitions/PageBinding`, `/definitions/BindingParameter`, `/definitions/VisualInteraction` and referenced types |
 | Visual identity, rectangle and group layout | [visualContainer 2.13.0]: root `/properties`; `/definitions/VisualContainerPosition`, `/definitions/VisualGroupConfig`, `/definitions/GroupLayoutMode` and `/definitions/VisualGroupFormattingObjects` |
 | Visual kinds, including recognized kinds with no reader | [Desktop theme schema 2.149]: `/properties/visualStyles/properties`; [available built-in visuals] |
+| Stacked bar and new Card object names | [Desktop theme schema 2.149]: `/definitions/visual-barChart/allOf/1/properties` and `/definitions/visual-cardVisual/allOf/1/properties`; [Power BI visualizations] and [Card visual] describe the visuals, not the saved role keys |
 | Visual-level configuration, sync, projection roles, fields and sort | [visualConfiguration 2.8.0]: root `/properties`; `/definitions/VisualSyncGroup`, `/definitions/Query`, `/definitions/ProjectionState`, `/definitions/RoleProjection`, `/definitions/SortDefinition`, `/definitions/QuerySort`, `/definitions/SortDirection` |
 | Format entries, selectors, expressions, asset references and literals | [formattingObjectDefinitions 1.5.0]: `/definitions/DataViewObjectDefinitions`, `/definitions/Selector`; [semanticQuery 1.4.0]: `/definitions/QueryExpressionContainer` and its literal and resource package item definitions |
 | Visual formatting and action properties | [visualConfiguration 2.8.0]: `/definitions/VisualContainerFormattingObjects`, `/definitions/Title`, `/definitions/SubTitle`, `/definitions/Background`, `/definitions/VisualLink` and `/definitions/VisualTooltip`; [Desktop theme schema 2.149]: `/definitions/commonCards/properties`, including the `type/oneOf` choice lists for `visualLink` and `visualTooltip` under `items/properties` |
@@ -146,6 +147,8 @@ in a data-bearing scope or turn an unhandled presentation member into a refusal.
 [reportExtension 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/report/definition/reportExtension/1.0.0/schema.json
 [Desktop theme schema 2.149]: https://github.com/microsoft/powerbi-desktop-samples/blob/1130d5bb8e58da13136028e9896d8d5a8ec9d887/Report%20Theme%20JSON%20Schema/reportThemeSchema-2.149.json
 [available built-in visuals]: https://learn.microsoft.com/en-us/javascript/api/overview/powerbi/create-add-visual#available-out-of-the-box-visual-types
+[Power BI visualizations]: https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualizations-overview#bar-and-column-charts
+[Card visual]: https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-card
 [PBIR folder and metadata]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-report
 [semantic model folder]: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-dataset
 [semantic model `definitionProperties` 1.0.0]: https://developer.microsoft.com/json-schemas/fabric/item/semanticModel/definitionProperties/1.0.0/schema.json
@@ -176,6 +179,8 @@ undecided without retaining its spelling.
 Action types in `visualLink.type` are matched after decoding the quoted string in their
 literal expression. The two quote characters `''` encode one apostrophe; a backslash has
 no escape meaning in a PBIR literal. A `visualTooltip` of type `Canvas` names a tooltip page.
+A missing tooltip `type` is valid and does not make an action or a missing-member finding.
+If `show` or `section` is saved without `type`, the reader names it as unhandled.
 These are descriptions of what was saved, not evidence that an app renders or produces the
 same results. Mobile files, editor state and unused resource bodies are skipped by named rules.
 Known but unmapped cosmetic formatting in report, page, visual and theme files receives a
@@ -187,6 +192,52 @@ whether viewers can change visual fields. Unread page binding parameters also re
 A query with an unread field well or sort is not emitted as a partial query. Unread saved filters
 still refuse their scope; other filters and visual layout remain available. In a refused saved
 condition, only the breaking member's subtree counts as unhandled; the rest counts as read.
+
+#### Stacked bars and the new Card
+
+The inventory reads `barChart` (stacked, not `clusteredBarChart`) and `cardVisual`
+(new Card, not `card`). Neither is drawn. It keeps every role name as saved in `/visual/query/queryState`,
+including ones not listed here, and uses the same field, sort and filter rules as for
+other queries. The keys below are observations from saved files; Microsoft documents
+the corresponding concepts, not these wire spellings.
+
+| Type | Observed role | What is documented |
+|---|---|---|
+| `barChart` | `Category`, `Y` | Categories and their values in [Power BI visualizations]. `Y` is the saved value role even for this horizontal chart. |
+| `barChart` | `Series` | Legend grouping in [chart wells](https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-column-charts#create-a-column-chart). |
+| `barChart` | `Rows` | Seen in saved files; [Small multiples](https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-small-multiples#create-small-multiples) documents the chart feature, not a mapping for this role. |
+| `barChart` | `Tooltips` | The [Tooltip well](https://learn.microsoft.com/en-us/power-bi/visuals/power-bi-visualization-tooltips-overview#visual-tooltips). |
+| `cardVisual` | `Data`, `Rows` | [Card visual] describes Values and categories. Multiple `Data` projections stay separate; this is not the legacy card's `Values` role. |
+
+The following rule covers every query visual other than `slicer`, not just these two types.
+In `/visual/objects` the reader reads the usual properties of
+`title`, `subTitle`, `background` and `section`. An unsupported selector on one of those
+objects gets `PBI0103` at `/visual/objects`, with the selector's own span. Every other
+object gets one finding at `/visual/objects/<name>` (with JSON Pointer escaping), and
+its whole value is unhandled. The code is `PBI0103` for `general`, `lockAspect` and
+`referenceLabel`, or `PBI0101` for any other name. There are no separate findings for
+the entries, properties or selectors under such an object.
+
+For stacked bars, `/visual/objects/dataPoint` may hold colour-rule inputs and
+`/visual/objects/error` may hold an error bound. For the new Card, measures and
+aggregates under `/visual/objects/referenceLabel` are not read and are not `Data`
+projections. `/visual/objects/accentBar`, `/visual/objects/fillCustom` and
+`/visual/objects/referenceLabelValue` may hold colour-rule inputs. These fields and
+any fields in their formatting selectors are covered by the object finding, not bound.
+By contrast, `/visual/visualContainerObjects/visualTooltip` is read by property; a
+`sentenceTemplate` gets `PBI0103` at
+`/visual/visualContainerObjects/visualTooltip/properties/sentenceTemplate` without
+preventing a `Canvas` tooltip from yielding its action.
+
+Ready means fields and filters are bound, not that the query can run. The formatting
+finding does not block a query by itself. A saved filter in one of these objects still
+blocks otherwise-ready queries on its page and synced pages with `PBI0103`,
+even if the object's own finding is `PBI0101`. A selector comparison is not a
+saved filter. Ordinary visual filters still apply only to their own visual.
+
+The reader refuses saved `expansionStates` but retains the query it can read.
+An unreachable producer check for saved expansion was removed; the visual is
+already refused before that check.
 
 #### Saved filter conditions and slicer selections
 
@@ -549,9 +600,10 @@ Model parts and declarations refused are counted by code and source position, no
 occurrence.
 Missing samples are skipped locally; CI sets `RFM_REQUIRE_CORPUS=1` to require them.
 
-With these pins, on 2026-12-21 the reader opened 30 reports out of 38 shortcuts and
-marked all 30 reports, 87 of 96 pages and 571 visuals read. Eight projects were refused, seven for
-revisions. A read report can still contain recoverable refusals.
+With these pins, on 2026-12-22 the reader opened 30 reports out of 38 shortcuts and
+marked all 30 reports, 87 of 96 pages and 627 visuals read (571 before stacked bars
+and the new Card). Eight projects were refused, seven for revisions. A read report
+can still contain recoverable refusals.
 
 On 2026-12-21, the reader opened and read all 29 local model catalogs without a TMDL syntax
 refusal. One report had an external model. The test counts 200 tables, 1,729 columns,
@@ -585,6 +637,8 @@ record. A hidden slicer's saved selection may still apply.
 ### The closed list of translated queries
 
 Only `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lineChart` are drawn.
+Stacked bars (`barChart`) and the new Card (`cardVisual`) are read for inventory only
+and still get placeholders for a type without a producer mapping.
 A card has one value, a chart one category and one value, and a line may also have
 a series. Tables are a later slice because the app's component library does not yet
 keep a long table's values in line with its row labels. The citations below document
@@ -622,6 +676,7 @@ than displaying a coerced value.
   a series in a clustered bar or column chart, several values in a card or chart, and
   unsupported ordering. A projection's
   `active` flag is allowed only when it is true and that role contains just one projection.
+  The shape refusal for a missing chart category names `query.queryState.Category`.
   Native visual calculations that the reader refuses are reported with the reader's code.
   A chart that repeats a grouped column is also refused. A missing parent, a cycle in
   the parent chain, or a visual the reader could not open gets `visualRefused` with the

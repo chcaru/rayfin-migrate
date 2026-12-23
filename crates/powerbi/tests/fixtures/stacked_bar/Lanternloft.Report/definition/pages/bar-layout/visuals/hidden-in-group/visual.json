@@ -1,0 +1,56 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "hidden-in-group",
+  "position": {
+    "x": 330,
+    "y": 20,
+    "width": 290,
+    "height": 165,
+    "z": 2,
+    "tabOrder": 7
+  },
+  "visual": {
+    "visualType": "barChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Lantern Shelf"
+                    }
+                  },
+                  "Property": "Shelf Row"
+                }
+              },
+              "queryRef": "shelf-row",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Lantern Shelf"
+                    }
+                  },
+                  "Property": "Lit Lanterns"
+                }
+              },
+              "queryRef": "lit-lanterns"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "parentGroupName": "lantern-group",
+  "isHidden": true
+}

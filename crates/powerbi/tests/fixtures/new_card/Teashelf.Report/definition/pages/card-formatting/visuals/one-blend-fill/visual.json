@@ -1,0 +1,68 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "one-blend-fill",
+  "position": {
+    "x": 20,
+    "y": 205,
+    "width": 290,
+    "height": 165,
+    "z": 5
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tea Tins"
+                    }
+                  },
+                  "Property": "Steeped Cups"
+                }
+              },
+              "queryRef": "steeped-cups"
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "fillCustom": [
+        {
+          "selector": {
+            "data": [
+              {
+                "scopeId": {
+                  "Comparison": {
+                    "ComparisonKind": 0,
+                    "Left": {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Entity": "Tea Tins"
+                          }
+                        },
+                        "Property": "Blend Name"
+                      }
+                    },
+                    "Right": {
+                      "Literal": {
+                        "Value": "'smoked'"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "properties": {}
+        }
+      ]
+    }
+  }
+}

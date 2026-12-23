@@ -1,0 +1,2089 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0101",
+      "part": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measure-colour/visual.json",
+      "pointer": "/visual/objects/dataPoint",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measured-error/visual.json",
+      "pointer": "/visual/objects/error",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Lanternloft.Report/definition/pages/bar-formatting/visuals/plain-labels/visual.json",
+      "pointer": "/visual/objects/labels",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Lanternloft.Report/definition/pages/bar-formatting/visuals/point-selector/visual.json",
+      "pointer": "/visual/objects/dataPoint",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Lanternloft.Report/definition/pages/bar-formatting/visuals/tooltip-sentence/visual.json",
+      "pointer": "/visual/visualContainerObjects/visualTooltip/0/properties/sentenceTemplate",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Lanternloft.Report/definition/pages/bar-saved-pick/visuals/picked-bar/visual.json",
+      "pointer": "/visual/objects/general",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "stacked_bar",
+  "format": "pbi-reference-expected/4",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Lanternloft.Report",
+      "order": 0,
+      "pages": {
+        "active": "bar-roles",
+        "explicitOrder": [
+          "bar-roles",
+          "bar-filters",
+          "bar-formatting",
+          "bar-layout",
+          "bar-saved-pick"
+        ],
+        "landing": null,
+        "opening": "bar-roles"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Lanternloft.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Lanternloft.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": "en-US",
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Lanternloft"
+      },
+      "defaultMode": "import",
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Lanternloft.SemanticModel",
+      "name": "Lanternloft",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "kind": "table",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "column",
+        "Burn Hours"
+      ],
+      "kind": "column",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "column",
+        "Glow Hue"
+      ],
+      "kind": "column",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "column",
+        "Loft Floor"
+      ],
+      "kind": "column",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "column",
+        "Shelf Row"
+      ],
+      "kind": "column",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 3,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "column",
+        "Wick Band"
+      ],
+      "kind": "column",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 4,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "MAX('Lantern Shelf'[Burn Hours])",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "measure",
+        "Burn Ceiling"
+      ],
+      "kind": "modelMeasure",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "string",
+      "expression": "\"#6F8F5A\"",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "measure",
+        "Hue Rule"
+      ],
+      "kind": "modelMeasure",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "SUM('Lantern Shelf'[Burn Hours])",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Lantern Shelf",
+        "measure",
+        "Lit Lanterns"
+      ],
+      "kind": "modelMeasure",
+      "location": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "Lantern Shelf"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "bar-roles",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-roles"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Lanternloft.Report/definition/pages/bar-roles/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          },
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Wick Band"
+            },
+            "queryRef": "wick-band"
+          }
+        ],
+        "Rows": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Loft Floor"
+            },
+            "queryRef": "loft-floor"
+          }
+        ],
+        "Series": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Glow Hue"
+            },
+            "queryRef": "glow-hue"
+          }
+        ],
+        "Tooltips": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Burn Ceiling"
+            },
+            "queryRef": "burn-ceiling"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          },
+          {
+            "active": null,
+            "field": {
+              "function": 0,
+              "kind": "aggregation",
+              "of": {
+                "entity": "Lantern Shelf",
+                "kind": "column",
+                "name": "Burn Hours"
+              }
+            },
+            "queryRef": "burn-hours"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-roles",
+        "visual",
+        "every-role"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-roles/visuals/every-role/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "UnexpectedRole": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Glow Hue"
+            },
+            "queryRef": "glow-hue"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-roles",
+        "visual",
+        "invented-role"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-roles/visuals/invented-role/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bar-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-roles",
+        "visual",
+        "two-sorts"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-roles/visuals/two-sorts/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "bar-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "sort": [
+        {
+          "direction": "Descending",
+          "field": {
+            "entity": "Lantern Shelf",
+            "kind": "measure",
+            "name": "Lit Lanterns"
+          }
+        },
+        {
+          "direction": "Ascending",
+          "field": {
+            "entity": "Lantern Shelf",
+            "kind": "column",
+            "name": "Shelf Row"
+          }
+        }
+      ],
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-roles",
+        "visual",
+        "clustered-neighbour"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-roles/visuals/clustered-neighbour/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "bar-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "visualType": "clusteredBarChart"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "bar-filters",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-filters"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/page.json",
+      "order": 1,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "empty-slot"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/empty-slot/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Lantern Shelf",
+        "kind": "column",
+        "name": "Glow Hue"
+      },
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "empty-slot",
+        "filter",
+        "slot-only"
+      ],
+      "kind": "filter",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/empty-slot/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-filters",
+        "visual",
+        "empty-slot"
+      ],
+      "predicate": null,
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "two-hues"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/two-hues/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bar-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Lantern Shelf",
+        "kind": "column",
+        "name": "Glow Hue"
+      },
+      "filterType": "Categorical",
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "two-hues",
+        "filter",
+        "hues"
+      ],
+      "kind": "filter",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/two-hues/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-filters",
+        "visual",
+        "two-hues"
+      ],
+      "predicate": {
+        "field": {
+          "entity": "Lantern Shelf",
+          "kind": "column",
+          "name": "Glow Hue"
+        },
+        "kind": "in",
+        "values": [
+          {
+            "type": "string",
+            "value": "amber"
+          },
+          {
+            "type": "string",
+            "value": "moss"
+          }
+        ]
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "top-rows"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/top-rows/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "bar-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Lantern Shelf",
+        "kind": "column",
+        "name": "Shelf Row"
+      },
+      "filterType": "TopN",
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "top-rows",
+        "filter",
+        "rows-ranked"
+      ],
+      "kind": "filter",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/top-rows/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-filters",
+        "visual",
+        "top-rows"
+      ],
+      "predicate": {
+        "direction": "descending",
+        "field": {
+          "entity": "Lantern Shelf",
+          "kind": "column",
+          "name": "Shelf Row"
+        },
+        "kind": "topN",
+        "orderBy": {
+          "entity": "Lantern Shelf",
+          "kind": "measure",
+          "name": "Lit Lanterns"
+        },
+        "top": 3
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-filters",
+        "visual",
+        "beside-filters"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-filters/visuals/beside-filters/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "bar-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "bar-formatting",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/page.json",
+      "order": 2,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "measure-colour"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measure-colour/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "point-selector"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/point-selector/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "measured-error"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measured-error/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "tooltip-sentence"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/tooltip-sentence/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "title": "Shelf's lanterns",
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "plain-labels"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/plain-labels/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 205,
+        "z": 5
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-formatting",
+        "visual",
+        "beside-formatting"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-formatting/visuals/beside-formatting/visual.json",
+      "order": 5,
+      "parent": [
+        "page",
+        "bar-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 205,
+        "z": 6
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "bar-layout",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-layout"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Lanternloft.Report/definition/pages/bar-layout/page.json",
+      "order": 3,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "displayName": "Lantern group",
+      "groupMode": "ScaleMode",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-layout",
+        "visual",
+        "lantern-group"
+      ],
+      "kind": "group",
+      "location": "Lanternloft.Report/definition/pages/bar-layout/visuals/lantern-group/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-layout"
+      ],
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": true,
+      "id": [
+        "page",
+        "bar-layout",
+        "visual",
+        "hidden-in-group"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-layout/visuals/hidden-in-group/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-layout",
+        "visual",
+        "lantern-group"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "tabOrder": 7,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-layout",
+        "visual",
+        "drill-bar"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-layout/visuals/drill-bar/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bar-layout"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "bar-saved-pick",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-saved-pick"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Lanternloft.Report/definition/pages/bar-saved-pick/page.json",
+      "order": 4,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Category": [
+          {
+            "active": true,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "column",
+              "name": "Shelf Row"
+            },
+            "queryRef": "shelf-row"
+          }
+        ],
+        "Y": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "lit-lanterns"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-saved-pick",
+        "visual",
+        "picked-bar"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-saved-pick/visuals/picked-bar/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "bar-saved-pick"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0103"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "barChart"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Lantern Shelf",
+              "kind": "measure",
+              "name": "Lit Lanterns"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "bar-saved-pick",
+        "visual",
+        "beside-pick"
+      ],
+      "kind": "visual",
+      "location": "Lanternloft.Report/definition/pages/bar-saved-pick/visuals/beside-pick/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "bar-saved-pick"
+      ],
+      "queryBinding": {
+        "ready": false,
+        "refusedBy": "PBI0103"
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-filters/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-filters/visuals/beside-filters/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-filters/visuals/empty-slot/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 44
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-filters/visuals/top-rows/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 95
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-filters/visuals/two-hues/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 71
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/beside-formatting/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measure-colour/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/dataPoint",
+          "units": 12
+        }
+      ],
+      "units": 46
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/measured-error/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/error",
+          "units": 17
+        }
+      ],
+      "units": 51
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/plain-labels/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/labels",
+          "units": 7
+        }
+      ],
+      "units": 41
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/point-selector/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/dataPoint",
+          "units": 18
+        }
+      ],
+      "units": 52
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-formatting/visuals/tooltip-sentence/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual/visualContainerObjects/visualTooltip/0/properties/sentenceTemplate",
+          "units": 4
+        }
+      ],
+      "units": 48
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-layout/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-layout/visuals/drill-bar/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 34
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-layout/visuals/hidden-in-group/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 36
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-layout/visuals/lantern-group/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 11
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-roles/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-roles/visuals/clustered-neighbour/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 33
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-roles/visuals/every-role/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 82
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-roles/visuals/invented-role/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 43
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-roles/visuals/two-sorts/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 52
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-saved-pick/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-saved-pick/visuals/beside-pick/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/bar-saved-pick/visuals/picked-bar/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual/objects/general",
+          "units": 27
+        }
+      ],
+      "units": 61
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/pages/pages.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 8
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 4
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Lanternloft.SemanticModel/definition/tables/Lantern Shelf.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 20
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "stacked_bar.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 5,
+        "total": 5
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 3,
+        "total": 3
+      },
+      "group": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 3,
+        "total": 3
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 0,
+        "read": 5,
+        "total": 5
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 18,
+        "total": 18
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0101": 4,
+        "PBI0103": 2
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 836,
+      "ignored": 0,
+      "total": 921,
+      "unhandled": 85
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 33,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 26,
+      "generic": 3,
+      "ignored": 0,
+      "total": 26,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

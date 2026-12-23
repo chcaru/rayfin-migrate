@@ -193,6 +193,27 @@ fn expected_inventory(bytes: &[u8]) -> Value {
                 .is_some_and(|suffix| suffix.starts_with('/'))
         })
     };
+    let query_visuals: BTreeSet<_> = expected["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|object| {
+            matches!(
+                object["visualType"].as_str(),
+                Some(
+                    "barChart"
+                        | "card"
+                        | "cardVisual"
+                        | "clusteredBarChart"
+                        | "clusteredColumnChart"
+                        | "lineChart"
+                        | "pivotTable"
+                        | "tableEx"
+                )
+            )
+        })
+        .map(|object| object["location"].as_str().unwrap().to_owned())
+        .collect();
     let diagnostics = expected["diagnostics"].as_array_mut().unwrap();
     for d in &mut *diagnostics {
         let part = d["part"].as_str().unwrap();
@@ -214,9 +235,12 @@ fn expected_inventory(bytes: &[u8]) -> Value {
         if d["code"] == "PBI0401" && pointer.starts_with("/visual/query/queryState/") {
             continue;
         }
-        // Other findings can use schema paths, with unknown members identified by their
-        // containing object and array indices omitted.
-        let pointer = if d["code"] == "PBI0101" {
+        let query_object = query_visuals.contains(part)
+            && pointer
+                .strip_prefix("/visual/objects/")
+                .is_some_and(|name| !name.contains('/'));
+        // Other unknown JSON members use the containing object's schema path.
+        let pointer = if d["code"] == "PBI0101" && !query_object {
             pointer.rsplit_once('/').map_or("", |(parent, _)| parent)
         } else {
             pointer

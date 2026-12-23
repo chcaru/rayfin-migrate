@@ -120,3 +120,24 @@ fn unknown_container_and_position_members_are_named_instead_of_drawn() {
         cases.map(|(_, _, detail)| [Some("placeholder"), Some("member"), Some(detail)])
     );
 }
+
+#[test]
+fn a_chart_without_a_category_names_the_missing_well() {
+    let tree = base_card_model();
+    let mut chart = card();
+    chart["name"] = json!("categoryless");
+    chart["visual"]["visualType"] = json!("clusteredBarChart");
+    let query = &mut chart["visual"]["query"]["queryState"];
+    *query = json!({"Y":query["Values"]});
+    put_visual(&tree, "first", "categoryless", &chart);
+    let production = produce::open(tree.root(), Entry::Project).unwrap();
+    let record = serde_json::to_value(production.record).unwrap();
+    let zone = record["pages"][0]["zones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|zone| zone["visual"] == "categoryless")
+        .unwrap();
+    assert_eq!(zone["content"]["reason"], "member");
+    assert_eq!(zone["content"]["detail"], "query.queryState.Category");
+}

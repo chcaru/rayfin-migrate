@@ -38,8 +38,6 @@ impl ElementFormat {
 #[derive(Debug, Default)]
 pub(crate) struct VisualFacts {
     pub(crate) has_root_group: bool,
-    pub(crate) expansion: bool,
-    pub(crate) expansion_role: Option<Text>,
     pub(crate) conditional_formatting: bool,
     pub(crate) analytics_line: bool,
     pub(crate) drill_disabled: bool,
@@ -67,20 +65,6 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
     for (name, value) in members(b, body)? {
         match name.as_str() {
             "visualType" | "drillFilterOtherVisuals" | "dataReduction" => {}
-            "expansionStates" => {
-                let states = value.items().ok();
-                facts.expansion = !states.is_some_and(|x| x.is_empty());
-                if let Some(first) = states.and_then(|x| x.first())
-                    && let Some(roles) = get(b, first, "roles")?
-                {
-                    facts.expansion_role = roles
-                        .items()
-                        .ok()
-                        .and_then(|x| x.first())
-                        .and_then(|x| x.text().ok())
-                        .cloned();
-                }
-            }
             "query" => query(b, value, &mut facts)?,
             "objects" => objects(b, value, "objects", card, &mut facts)?,
             "visualContainerObjects" => {

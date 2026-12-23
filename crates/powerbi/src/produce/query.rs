@@ -289,17 +289,6 @@ pub(super) fn compile<'a>(
     let project_count = projections.clone().count() as u64;
     ctx.b.reserve(project_count * 512)?;
     ctx.b.step(project_count)?;
-    if visual.facts.expansion {
-        let role = visual
-            .facts
-            .expansion_role
-            .as_deref()
-            .or_else(|| query.roles.first().map(|role| role.name.as_str()));
-        return Ok(Err(role.map_or_else(
-            || R::DrillState.bare(),
-            |name| R::DrillState.detail(name),
-        )));
-    }
     for (role, p) in projections.clone() {
         if p.active.is_some_and(|a| !a || role.projections.len() != 1) {
             return Ok(Err(R::DrillState.detail(&role.name)));
@@ -449,7 +438,18 @@ pub(super) fn compile<'a>(
         return Ok(Err(failure));
     }
     if !shape_roles(shape, &query.roles, &groups) {
-        bad_role.get_or_insert_with(|| owned("query.queryState"));
+        bad_role.get_or_insert_with(|| {
+            if shape != Shape::Card
+                && !query
+                    .roles
+                    .iter()
+                    .any(|role| role.name.as_str() == "Category" && !role.projections.is_empty())
+            {
+                owned("query.queryState.Category")
+            } else {
+                owned("query.queryState")
+            }
+        });
     }
     if let Some(path) = bad_role {
         return Ok(Err(R::Member.detail(&path)));

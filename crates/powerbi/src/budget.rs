@@ -76,6 +76,20 @@ impl Budget {
         self.make_text(text.len(), || Arc::from(text))
     }
 
+    pub(crate) fn member_pointer(&self, parent: &str, member: &str) -> Result<Text, Limit> {
+        let max = member
+            .len()
+            .saturating_mul(2)
+            .saturating_add(parent.len() + 1);
+        self.work(member.len())?;
+        self.reserve(max as u64)?;
+        let mut path = String::with_capacity(max);
+        path.push_str(parent);
+        path.push('/');
+        pointer_segment(&mut path, member);
+        self.make_text(path.len(), || Arc::from(path))
+    }
+
     pub(crate) fn projection_pointer(&self, role: &str, index: usize) -> Result<Text, Limit> {
         const PREFIX: &str = "/visual/query/queryState/";
         const ARRAY: &str = "/projections/";
@@ -87,13 +101,7 @@ impl Budget {
         self.reserve(max as u64)?;
         let mut path = String::with_capacity(max);
         path.push_str(PREFIX);
-        for character in role.chars() {
-            match character {
-                '~' => path.push_str("~0"),
-                '/' => path.push_str("~1"),
-                _ => path.push(character),
-            }
-        }
+        pointer_segment(&mut path, role);
         let _ = write!(path, "{ARRAY}{index}{FIELD}");
         self.make_text(path.len(), || Arc::from(path))
     }
@@ -378,6 +386,16 @@ impl Budget {
 pub(crate) enum NumericLiteral {
     Integer(i64),
     Decimal(Text),
+}
+
+fn pointer_segment(path: &mut String, segment: &str) {
+    for character in segment.chars() {
+        match character {
+            '~' => path.push_str("~0"),
+            '/' => path.push_str("~1"),
+            _ => path.push(character),
+        }
+    }
 }
 
 fn take(counter: &Cell<u64>, amount: u64, bound: Bound, max: u64) -> Result<(), Limit> {

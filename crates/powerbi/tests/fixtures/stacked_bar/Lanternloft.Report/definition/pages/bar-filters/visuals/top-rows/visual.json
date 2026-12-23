@@ -1,0 +1,153 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "top-rows",
+  "position": {
+    "x": 640,
+    "y": 20,
+    "width": 290,
+    "height": 165,
+    "z": 3
+  },
+  "visual": {
+    "visualType": "barChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Lantern Shelf"
+                    }
+                  },
+                  "Property": "Shelf Row"
+                }
+              },
+              "queryRef": "shelf-row",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Lantern Shelf"
+                    }
+                  },
+                  "Property": "Lit Lanterns"
+                }
+              },
+              "queryRef": "lit-lanterns"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "rows-ranked",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Lantern Shelf"
+              }
+            },
+            "Property": "Shelf Row"
+          }
+        },
+        "type": "TopN",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "src",
+              "Entity": "Lantern Shelf",
+              "Type": 0
+            },
+            {
+              "Name": "ranked",
+              "Type": 2,
+              "Expression": {
+                "Subquery": {
+                  "Query": {
+                    "Version": 2,
+                    "From": [
+                      {
+                        "Name": "src",
+                        "Entity": "Lantern Shelf",
+                        "Type": 0
+                      }
+                    ],
+                    "Select": [
+                      {
+                        "Column": {
+                          "Expression": {
+                            "SourceRef": {
+                              "Source": "src"
+                            }
+                          },
+                          "Property": "Shelf Row"
+                        },
+                        "Name": "ranked-column"
+                      }
+                    ],
+                    "OrderBy": [
+                      {
+                        "Direction": 2,
+                        "Expression": {
+                          "Measure": {
+                            "Expression": {
+                              "SourceRef": {
+                                "Source": "src"
+                              }
+                            },
+                            "Property": "Lit Lanterns"
+                          }
+                        }
+                      }
+                    ],
+                    "Top": 3
+                  }
+                }
+              }
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "src"
+                          }
+                        },
+                        "Property": "Shelf Row"
+                      }
+                    }
+                  ],
+                  "Table": {
+                    "SourceRef": {
+                      "Source": "ranked"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -16,10 +16,11 @@ use rfm_powerbi::{
     open_inventory, open_inventory_with,
 };
 use rfm_testkit::powerbi::{
-    BOOKMARKS, INVENTED_CONNECTION, PAGES, REPORT, STATIC, Tree, WRAPPER, base_card as seed, card,
-    column, external_model, field_bindings, filter_scopes, group, grouped_layout, leaf_refusals,
-    literal, literal_visuals, navigation_bookmarks, ordered_pages, page, put_ordered_pages,
-    put_page, put_visual, report_extensions, saved_filter, schema, selector_sync, visual, wrapper,
+    BOOKMARKS, INVENTED_CONNECTION, MODEL_SALES, PAGES, REPORT, STATIC, Tree, WRAPPER,
+    base_card as seed, card, column, external_model, field_bindings, filter_scopes, group,
+    grouped_layout, leaf_refusals, literal, literal_visuals, navigation_bookmarks, ordered_pages,
+    page, put_ordered_pages, put_page, put_visual, report_extensions, saved_filter, schema,
+    selector_sync, visual, wrapper,
 };
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
@@ -30,6 +31,113 @@ fn inspect(tree: &Tree) -> Inventory {
 
 fn strings(items: &List<Text>) -> Vec<&str> {
     items.iter().map(Text::as_str).collect()
+}
+
+#[test]
+fn stacked_bar_keeps_authored_roles_and_names_the_whole_unhandled_object() {
+    let tree = rfm_testkit::powerbi::base_card_model();
+    put_visual(
+        &tree,
+        "first",
+        "stacked-bar",
+        &visual(
+            "stacked-bar",
+            json!({
+                "visualType": "barChart",
+                "query": {"queryState": {
+                    "FutureRole": {"projections": [{"field": column("Quantity"), "queryRef": "quantity"}]}
+                }},
+                "objects": {"style/~": [
+                    {"properties": {"color": literal("'red'")}},
+                    {"properties": {"color": literal("'blue'")}}
+                ]}
+            }),
+        ),
+    );
+    let out = inspect(&tree);
+    let v = out.pages[0]
+        .visuals
+        .iter()
+        .find(|v| v.visual_type.as_deref() == Some("barChart"))
+        .unwrap();
+    assert!(v.status.read);
+    let query = v.query.as_ref().unwrap();
+    assert_eq!(query.roles[0].name.as_str(), "FutureRole");
+    assert!(query.binding.as_ref().unwrap().ready);
+    let diagnostic = out.diagnostics.iter().collect::<Vec<_>>();
+    assert_eq!(diagnostic.len(), 1);
+    assert_eq!(diagnostic[0].code, codes::UNHANDLED_ELEMENT);
+    assert_eq!(
+        diagnostic[0].location.as_ref().unwrap().path,
+        "/visual/objects/style~1~0"
+    );
+}
+
+#[test]
+fn stacked_bar_keeps_inactive_hierarchy_when_saved_expansion_is_refused() {
+    let tree = rfm_testkit::powerbi::base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\
+          \tmeasure Total = SUM(Sales[Quantity])\n\
+          \thierarchy Lines\n\t\tlevel Units\n\t\t\tcolumn: Quantity\n",
+    );
+    let level = json!({"HierarchyLevel": {
+        "Expression": {"Hierarchy": {
+            "Expression": {"SourceRef": {"Entity": "Sales"}},
+            "Hierarchy": "Lines"
+        }},
+        "Level": "Units"
+    }});
+    let mut bar = visual(
+        "expanded-bar",
+        json!({
+            "visualType": "barChart",
+            "query": {"queryState": {
+                "Category": {"projections": [{"field": level, "queryRef": "units", "active": false}]},
+                "Y": card()["visual"]["query"]["queryState"]["Values"]
+            }}
+        }),
+    );
+    let expected: Value =
+        serde_json::from_str(include_str!("expected/report/stacked_bar_expansion.json")).unwrap();
+    for expanded in [false, true] {
+        if expanded {
+            bar["visual"]["expansionStates"] = json!([]);
+        }
+        put_visual(&tree, "first", "expanded-bar", &bar);
+        let out = inspect(&tree);
+        let bar = out.pages[0]
+            .visuals
+            .iter()
+            .find(|v| v.name.as_deref() == Some("expanded-bar"))
+            .unwrap();
+        let query = bar.query.as_ref().unwrap();
+        let diagnostic: Vec<_> = out
+            .diagnostics
+            .iter()
+            .map(|d| (&d.code, &d.location.as_ref().unwrap().path))
+            .collect();
+        let actual = json!({
+            "read": bar.status.read,
+            "refusedBy": bar.status.refused_by,
+            "binding": query.binding,
+            "category": query.roles[0],
+            "diagnostics": diagnostic,
+        });
+        let status = if expanded { "expanded" } else { "collapsed" };
+        assert_eq!(
+            actual,
+            json!({
+                "read": expected[status]["read"],
+                "refusedBy": expected[status]["refusedBy"],
+                "binding": expected["binding"],
+                "category": expected["category"],
+                "diagnostics": expected[status]["diagnostics"],
+            }),
+            "{status}",
+        );
+    }
 }
 
 fn counts_add_up(counts: Counts) {
@@ -525,11 +633,14 @@ fn an_unread_visual_formatting_property_does_not_hide_a_card_query() {
     assert_eq!(visual.formatting.len(), 1);
     assert_eq!(visual.formatting[0].property, "text");
     assert_eq!(out.counts.visuals, 1);
-    for code in [codes::UNHANDLED_ELEMENT, codes::UNSUPPORTED_CONSTRUCT] {
+    for (code, path) in [
+        (codes::UNHANDLED_ELEMENT, "/visual/objects/inventedFormat"),
+        (codes::UNSUPPORTED_CONSTRUCT, "/visual/objects"),
+    ] {
         assert!(
-            out.diagnostics.iter().any(|d| {
-                d.code == code && d.location.as_ref().unwrap().path == "/visual/objects"
-            })
+            out.diagnostics
+                .iter()
+                .any(|d| { d.code == code && d.location.as_ref().unwrap().path == path })
         );
     }
     assert_eq!(out.coverage.json.unhandled, before.unhandled + 11);
@@ -1479,6 +1590,49 @@ fn a_visual_link_type_must_be_a_direct_quoted_literal() {
             .count(),
         2
     );
+}
+
+#[test]
+fn a_visual_tooltip_does_not_require_a_type() {
+    let tree = seed();
+    put_visual(
+        &tree,
+        "first",
+        "tooltip-without-type",
+        &visual(
+            "tooltip-without-type",
+            json!({"visualType":"card", "visualContainerObjects":{"visualTooltip":[
+                {"properties":{"show":literal("false"), "section":literal("'details'")}}
+            ]}}),
+        ),
+    );
+    let out = inspect(&tree);
+    let visual = out.pages[0]
+        .visuals
+        .iter()
+        .find(|v| v.name.as_deref() == Some("tooltip-without-type"))
+        .unwrap();
+    assert!(visual.status.read);
+    assert!(visual.action.is_none());
+    let findings: Vec<_> = out
+        .diagnostics
+        .iter()
+        .filter_map(|d| {
+            let loc = d.location.as_ref()?;
+            (loc.document == visual.status.position.document)
+                .then_some((&d.code, loc.path.as_str()))
+        })
+        .collect();
+    assert_eq!(findings.len(), 2, "{findings:?}");
+    for path in [
+        "/visual/visualContainerObjects/visualTooltip/properties/show",
+        "/visual/visualContainerObjects/visualTooltip/properties/section",
+    ] {
+        assert!(
+            findings.contains(&(&codes::UNSUPPORTED_CONSTRUCT, path)),
+            "{findings:?}"
+        );
+    }
 }
 
 #[test]

@@ -1,0 +1,17 @@
+table 'Lantern Shelf'
+	column 'Shelf Row'
+		dataType: string
+	column 'Wick Band'
+		dataType: string
+	column 'Glow Hue'
+		dataType: string
+	column 'Loft Floor'
+		dataType: string
+	column 'Burn Hours'
+		dataType: int64
+	measure 'Lit Lanterns' = SUM('Lantern Shelf'[Burn Hours])
+		dataType: int64
+	measure 'Burn Ceiling' = MAX('Lantern Shelf'[Burn Hours])
+		dataType: int64
+	measure 'Hue Rule' = "#6F8F5A"
+		dataType: string

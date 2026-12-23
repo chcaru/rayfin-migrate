@@ -159,8 +159,10 @@ fn read_leaf(
     let query_based = matches!(
         kind.as_str(),
         "card"
+            | "cardVisual"
             | "clusteredColumnChart"
             | "clusteredBarChart"
+            | "barChart"
             | "lineChart"
             | "tableEx"
             | "pivotTable"
@@ -176,8 +178,7 @@ fn read_leaf(
         let known = d.next(custom.get(d.b, kind), node)?.is_some()
             || matches!(
                 kind.as_str(),
-                "barChart"
-                    | "columnChart"
+                "columnChart"
                     | "pieChart"
                     | "donutChart"
                     | "scatterChart"
@@ -190,7 +191,6 @@ fn read_leaf(
                     | "treemap"
                     | "waterfallChart"
                     | "funnel"
-                    | "cardVisual"
                     | "advancedSlicerVisual"
                     | "aiNarratives"
                     | "azureMap"
@@ -256,7 +256,11 @@ fn read_leaf(
         _ => None,
     };
     if let Some(objects) = d.get(node, "objects")? {
-        objects_for_visual(d, objects, kind, out)?;
+        if query_based && kind.as_str() != "slicer" {
+            query_objects(d, objects, &mut out.formatting)?;
+        } else {
+            objects_for_visual(d, objects, kind, out)?;
+        }
     }
     out.slicer_objects_read = kind.as_str() == "slicer";
     if let Some(objects) = d.get(node, "visualContainerObjects")? {
@@ -323,10 +327,36 @@ fn container_objects(d: &mut Decoder<'_>, objects: &Json, out: &mut Visual) -> P
             },
         )?;
         if !conflict {
-            out.action = parsed;
+            out.action = parsed.flatten();
         }
     }
     Ok(())
+}
+
+fn query_objects(d: &mut Decoder<'_>, objects: &Json, out: &mut List<Formatting>) -> Parsed<()> {
+    const PATH: &str = "/visual/objects";
+    let Some(members) = d.recover_child(objects, PATH, |_| objects.members())? else {
+        return Ok(());
+    };
+    for member in d.b.visits(members.iter()) {
+        let (key, value) = d.next(member, objects)?;
+        if LITERAL_FORMATTING_OBJECTS.contains(&key.as_str()) {
+            d.s.json(Use::Read, 1);
+            continue;
+        }
+        let reason = match key.as_str() {
+            "general" | "lockAspect" | "referenceLabel" => Reason::Unsupported,
+            _ => Reason::Unhandled,
+        };
+        let path = d.next(d.b.member_pointer(PATH, key), value)?;
+        d.independent(|d| {
+            d.find(reason, value.at, &path)
+                .map_err(|limit| value.fail(limit.into()).at_path(PATH))
+        })?;
+        d.note(value, PATH, Use::Unhandled)
+            .map_err(|limit| value.fail(limit.into()).at_path(PATH))?;
+    }
+    format_objects(d, objects, out, PATH, true, FormatScope::NonBlocking)
 }
 
 fn objects_for_visual(
@@ -838,37 +868,57 @@ fn action(d: &mut Decoder<'_>, node: &Json) -> Parsed<Action> {
     })
 }
 
-fn tooltip_action(d: &mut Decoder<'_>, node: &Json) -> Parsed<Action> {
+fn tooltip_action(d: &mut Decoder<'_>, node: &Json) -> Parsed<Option<Action>> {
     const PATH: &str = "/visual/visualContainerObjects/visualTooltip";
     const TYPE: &str = "/visual/visualContainerObjects/visualTooltip/type";
     let props = single_properties(d, node, PATH)?;
-    d.classify(
+    d.classify_by(
         props,
         PATH,
         &["show", "type", "section"],
         &[],
-        &[
-            "background",
-            "sentenceTemplate",
-            "showSentenceFormat",
-            "showTooltipFieldsOnly",
-            "titleFontColor",
-            "valueFontColor",
-        ],
+        |key| match key {
+            "sentenceTemplate" => Some((
+                false,
+                "/visual/visualContainerObjects/visualTooltip/properties/sentenceTemplate",
+            )),
+            "background"
+            | "showSentenceFormat"
+            | "showTooltipFieldsOnly"
+            | "titleFontColor"
+            | "valueFontColor" => Some((true, PATH)),
+            _ => None,
+        },
     )?;
+    let Some(kind) = d.get(props, "type")? else {
+        for (key, path) in [
+            (
+                "show",
+                "/visual/visualContainerObjects/visualTooltip/properties/show",
+            ),
+            (
+                "section",
+                "/visual/visualContainerObjects/visualTooltip/properties/section",
+            ),
+        ] {
+            if let Some(value) = d.get(props, key)? {
+                d.diagnose_child(value, path, Reason::Unsupported)?;
+            }
+        }
+        return Ok(None);
+    };
     let enabled = d
         .get(props, "show")?
         .map(|n| bool_literal(d, n, PATH))
         .transpose()?;
-    let kind = d.req(props, "type")?;
     match text_literal(d, kind, TYPE)?.as_str() {
         "Canvas" => {}
         "Default" => return Err(kind.fail(Reason::Unsupported).at_path(TYPE)),
         _ => return Err(kind.fail(Reason::Unhandled).at_path(TYPE)),
     }
-    Ok(Action {
+    Ok(Some(Action {
         kind: ActionKind::Tooltip,
         enabled,
         target: Some(text_literal(d, d.req(props, "section")?, PATH)?),
-    })
+    }))
 }

@@ -8,6 +8,24 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: stacked Power BI bars and the new Card
+
+The Power BI inventory reads `barChart` and `cardVisual`, including their saved
+query roles. Neither is drawn. For non-slicer query visuals, an unhandled formatting
+object is named once at its own pointer; fields inside it are not bound. On existing
+visual types in the public projects, 320 findings move from `/visual/objects` to the
+object's own pointer, including 250 on visuals already read. None is lost. A tooltip
+without a type no longer reports a missing member; saved `show` and `section` are
+named as unhandled. A `Canvas` tooltip still yields its action when `sentenceTemplate`
+is named as unhandled. A chart missing its category names `query.queryState.Category`
+in the producer's shape refusal.
+
+On the 38 public projects, 56 more visuals are read and 48 more saved queries are
+ready: their fields and filters are bound, but that does not mean the query can run.
+Nothing more is drawn or run. Eight are blocked by a slicer whose saved selection
+the reader cannot read or rule out. The 32 drawings, 345 placeholders and 32
+generated DAX queries are unchanged.
+
 ## 2026-12-22: Power BI visual and group files labelled 2.14.0
 
 Visual and group files labelled `visualContainer` 2.14.0 were refused with `PBI0002`,

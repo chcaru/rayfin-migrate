@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "beside-formatting",
+  "position": {
+    "x": 330,
+    "y": 205,
+    "width": 290,
+    "height": 165,
+    "z": 6
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Lantern Shelf"
+                    }
+                  },
+                  "Property": "Lit Lanterns"
+                }
+              },
+              "queryRef": "shown-value"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

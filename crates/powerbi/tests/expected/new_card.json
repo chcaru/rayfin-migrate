@@ -1,0 +1,1581 @@
+{
+  "diagnostics": [
+    {
+      "code": "PBI0101",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/fieldless-selector/visual.json",
+      "pointer": "/visual/objects/fillCustom",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/goal-label/visual.json",
+      "pointer": "/visual/objects/referenceLabel",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/graded-accent/visual.json",
+      "pointer": "/visual/objects/accentBar",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0101",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/one-blend-fill/visual.json",
+      "pointer": "/visual/objects/fillCustom",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/sold-label/visual.json",
+      "pointer": "/visual/objects/referenceLabel",
+      "severity": "warning"
+    },
+    {
+      "code": "PBI0103",
+      "part": "Teashelf.Report/definition/pages/card-formatting/visuals/two-labels/visual.json",
+      "pointer": "/visual/objects/referenceLabel",
+      "severity": "warning"
+    }
+  ],
+  "fixture": "new_card",
+  "format": "pbi-reference-expected/4",
+  "objects": [
+    {
+      "codes": [],
+      "id": [
+        "report"
+      ],
+      "kind": "report",
+      "location": "Teashelf.Report",
+      "order": 0,
+      "pages": {
+        "active": "card-roles",
+        "explicitOrder": [
+          "card-roles",
+          "card-filters",
+          "card-formatting"
+        ],
+        "landing": null,
+        "opening": "card-roles"
+      },
+      "parent": null,
+      "read": true,
+      "refusedBy": null,
+      "theme": {
+        "base": null,
+        "custom": null
+      }
+    },
+    {
+      "codes": [],
+      "external": false,
+      "id": [
+        "modelBinding"
+      ],
+      "kind": "modelBinding",
+      "location": "Teashelf.Report/definition.pbir",
+      "mode": "byPath",
+      "order": 0,
+      "parent": [
+        "report"
+      ],
+      "path": "Teashelf.SemanticModel",
+      "read": true,
+      "refusedBy": null,
+      "scanned": true
+    },
+    {
+      "codes": [],
+      "culture": "en-US",
+      "database": {
+        "compatibilityLevel": 1600,
+        "name": "Teashelf"
+      },
+      "defaultMode": "import",
+      "id": [
+        "model"
+      ],
+      "kind": "model",
+      "location": "Teashelf.SemanticModel",
+      "name": "Teashelf",
+      "order": 0,
+      "parent": [
+        "modelBinding"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins"
+      ],
+      "kind": "table",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 0,
+      "parent": [
+        "model"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "column",
+        "Blend Name"
+      ],
+      "kind": "column",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "column",
+        "Leaf Grams"
+      ],
+      "kind": "column",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "int64",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "column",
+        "Sold Tins"
+      ],
+      "kind": "column",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataCategory": null,
+      "dataType": "string",
+      "expression": null,
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "column",
+        "Tin Colour"
+      ],
+      "kind": "column",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 3,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null,
+      "sortByColumn": null,
+      "summarizeBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "120",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "measure",
+        "Cup Goal"
+      ],
+      "kind": "modelMeasure",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 0,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "MAX('Tea Tins'[Leaf Grams])",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "measure",
+        "Steam Gauge"
+      ],
+      "kind": "modelMeasure",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 1,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "codes": [],
+      "dataType": "int64",
+      "expression": "SUM('Tea Tins'[Leaf Grams])",
+      "formatString": null,
+      "hidden": false,
+      "id": [
+        "table",
+        "Tea Tins",
+        "measure",
+        "Steeped Cups"
+      ],
+      "kind": "modelMeasure",
+      "location": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "order": 2,
+      "parent": [
+        "table",
+        "Tea Tins"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "card-roles",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Teashelf.Report/definition/pages/card-roles/page.json",
+      "order": 0,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          },
+          {
+            "active": null,
+            "field": {
+              "function": 0,
+              "kind": "aggregation",
+              "of": {
+                "entity": "Tea Tins",
+                "kind": "column",
+                "name": "Leaf Grams"
+              }
+            },
+            "queryRef": "leaf-grams"
+          }
+        ],
+        "Rows": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "column",
+              "name": "Blend Name"
+            },
+            "queryRef": "blend-name"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles",
+        "visual",
+        "data-and-rows"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-roles/visuals/data-and-rows/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "card-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ],
+        "UnexpectedRole": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "column",
+              "name": "Tin Colour"
+            },
+            "queryRef": "tin-colour"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles",
+        "visual",
+        "invented-card-role"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-roles/visuals/invented-card-role/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "card-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "function": 0,
+              "kind": "aggregation",
+              "of": {
+                "entity": "Tea Tins",
+                "kind": "column",
+                "name": "Leaf Grams"
+              }
+            },
+            "queryRef": "leaf-grams"
+          }
+        ],
+        "Rows": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "column",
+              "name": "Blend Name"
+            },
+            "queryRef": "blend-name"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles",
+        "visual",
+        "sorted-card"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-roles/visuals/sorted-card/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "card-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "sort": [
+        {
+          "direction": "Ascending",
+          "field": {
+            "function": 0,
+            "kind": "aggregation",
+            "of": {
+              "entity": "Tea Tins",
+              "kind": "column",
+              "name": "Leaf Grams"
+            }
+          }
+        }
+      ],
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles",
+        "visual",
+        "drill-card"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-roles/visuals/drill-card/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "card-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-roles",
+        "visual",
+        "old-card"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-roles/visuals/old-card/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "card-roles"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 205,
+        "z": 5
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "card-filters",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "card-filters"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Teashelf.Report/definition/pages/card-filters/page.json",
+      "order": 1,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-filters",
+        "visual",
+        "heavy-tins"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-filters/visuals/heavy-tins/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "card-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Tea Tins",
+        "kind": "column",
+        "name": "Leaf Grams"
+      },
+      "filterType": "Advanced",
+      "id": [
+        "page",
+        "card-filters",
+        "visual",
+        "heavy-tins",
+        "filter",
+        "grams-over"
+      ],
+      "kind": "filter",
+      "location": "Teashelf.Report/definition/pages/card-filters/visuals/heavy-tins/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "card-filters",
+        "visual",
+        "heavy-tins"
+      ],
+      "predicate": {
+        "comparison": "greaterThanOrEqual",
+        "field": {
+          "entity": "Tea Tins",
+          "kind": "column",
+          "name": "Leaf Grams"
+        },
+        "kind": "comparison",
+        "value": {
+          "type": "integer",
+          "value": 50
+        }
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-filters",
+        "visual",
+        "top-blends"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-filters/visuals/top-blends/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "card-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "codes": [],
+      "field": {
+        "entity": "Tea Tins",
+        "kind": "column",
+        "name": "Blend Name"
+      },
+      "filterType": "TopN",
+      "id": [
+        "page",
+        "card-filters",
+        "visual",
+        "top-blends",
+        "filter",
+        "blends-ranked"
+      ],
+      "kind": "filter",
+      "location": "Teashelf.Report/definition/pages/card-filters/visuals/top-blends/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "card-filters",
+        "visual",
+        "top-blends"
+      ],
+      "predicate": {
+        "direction": "descending",
+        "field": {
+          "entity": "Tea Tins",
+          "kind": "column",
+          "name": "Blend Name"
+        },
+        "kind": "topN",
+        "orderBy": {
+          "entity": "Tea Tins",
+          "kind": "measure",
+          "name": "Steeped Cups"
+        },
+        "top": 2
+      },
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-filters",
+        "visual",
+        "beside-card-filters"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-filters/visuals/beside-card-filters/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "card-filters"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    },
+    {
+      "binding": null,
+      "canvas": {
+        "height": 720,
+        "width": 1280
+      },
+      "codes": [],
+      "displayName": "card-formatting",
+      "displayOption": "FitToPage",
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting"
+      ],
+      "interactions": null,
+      "kind": "page",
+      "location": "Teashelf.Report/definition/pages/card-formatting/page.json",
+      "order": 2,
+      "pageType": null,
+      "parent": [
+        "report"
+      ],
+      "read": true,
+      "refusedBy": null
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "goal-label"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/goal-label/visual.json",
+      "order": 0,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 20,
+        "z": 1
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "sold-label"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/sold-label/visual.json",
+      "order": 1,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 20,
+        "z": 2
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0103"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "two-labels"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/two-labels/visual.json",
+      "order": 2,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 20,
+        "z": 3
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "fieldless-selector"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/fieldless-selector/visual.json",
+      "order": 3,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 950,
+        "y": 20,
+        "z": 4
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "one-blend-fill"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/one-blend-fill/visual.json",
+      "order": 4,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 20,
+        "y": 205,
+        "z": 5
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Data": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "steeped-cups"
+          }
+        ]
+      },
+      "codes": [
+        "PBI0101"
+      ],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "graded-accent"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/graded-accent/visual.json",
+      "order": 5,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 330,
+        "y": 205,
+        "z": 6
+      },
+      "refusedBy": null,
+      "visualType": "cardVisual"
+    },
+    {
+      "bindings": {
+        "Values": [
+          {
+            "active": null,
+            "field": {
+              "entity": "Tea Tins",
+              "kind": "measure",
+              "name": "Steeped Cups"
+            },
+            "queryRef": "shown-value"
+          }
+        ]
+      },
+      "codes": [],
+      "hidden": false,
+      "id": [
+        "page",
+        "card-formatting",
+        "visual",
+        "beside-card-formatting"
+      ],
+      "kind": "visual",
+      "location": "Teashelf.Report/definition/pages/card-formatting/visuals/beside-card-formatting/visual.json",
+      "order": 6,
+      "parent": [
+        "page",
+        "card-formatting"
+      ],
+      "queryBinding": {
+        "ready": true,
+        "refusedBy": null
+      },
+      "read": true,
+      "rect": {
+        "height": 165,
+        "width": 290,
+        "x": 640,
+        "y": 205,
+        "z": 7
+      },
+      "refusedBy": null,
+      "visualType": "card"
+    }
+  ],
+  "parts": [
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition.pbir",
+      "rule": null,
+      "unhandled": [],
+      "units": 5
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-filters/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-filters/visuals/beside-card-filters/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-filters/visuals/heavy-tins/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 54
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-filters/visuals/top-blends/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 84
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/beside-card-formatting/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/fieldless-selector/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/fillCustom",
+          "units": 9
+        }
+      ],
+      "units": 32
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/goal-label/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual/objects/referenceLabel",
+          "units": 10
+        }
+      ],
+      "units": 33
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/graded-accent/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/accentBar",
+          "units": 24
+        }
+      ],
+      "units": 47
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/one-blend-fill/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0101",
+          "pointer": "/visual/objects/fillCustom",
+          "units": 18
+        }
+      ],
+      "units": 41
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/sold-label/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual/objects/referenceLabel",
+          "units": 13
+        }
+      ],
+      "units": 36
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-formatting/visuals/two-labels/visual.json",
+      "rule": null,
+      "unhandled": [
+        {
+          "code": "PBI0103",
+          "pointer": "/visual/objects/referenceLabel",
+          "units": 35
+        }
+      ],
+      "units": 58
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/page.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/visuals/data-and-rows/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 43
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/visuals/drill-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 23
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/visuals/invented-card-role/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 32
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/visuals/old-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 22
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/card-roles/visuals/sorted-card/visual.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 49
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/pages/pages.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/report.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.Report/definition/version.json",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.SemanticModel/definition.pbism",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.SemanticModel/definition/database.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 2
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.SemanticModel/definition/model.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 4
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "Teashelf.SemanticModel/definition/tables/Tea Tins.tmdl",
+      "rule": null,
+      "unhandled": [],
+      "units": 18
+    },
+    {
+      "disposition": "read",
+      "ignored": [],
+      "path": "new_card.pbip",
+      "rule": null,
+      "unhandled": [],
+      "units": 6
+    }
+  ],
+  "summary": {
+    "counts": {
+      "bookmark": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "bookmarkGroup": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "column": {
+        "notRead": 0,
+        "read": 4,
+        "total": 4
+      },
+      "culture": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "dataSource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "filter": {
+        "notRead": 0,
+        "read": 2,
+        "total": 2
+      },
+      "group": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "hierarchy": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "measure": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "model": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelBinding": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "modelMeasure": {
+        "notRead": 0,
+        "read": 3,
+        "total": 3
+      },
+      "namedExpression": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "page": {
+        "notRead": 0,
+        "read": 3,
+        "total": 3
+      },
+      "partition": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "perspective": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "relationship": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "report": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "resource": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "role": {
+        "notRead": 0,
+        "read": 0,
+        "total": 0
+      },
+      "table": {
+        "notRead": 0,
+        "read": 1,
+        "total": 1
+      },
+      "visual": {
+        "notRead": 0,
+        "read": 15,
+        "total": 15
+      }
+    },
+    "diagnostics": {
+      "byCode": {
+        "PBI0101": 3,
+        "PBI0103": 3
+      }
+    },
+    "external": 0,
+    "jsonUnits": {
+      "consumed": 530,
+      "ignored": 0,
+      "total": 639,
+      "unhandled": 109
+    },
+    "parts": {
+      "ignored": 0,
+      "read": 27,
+      "refused": 0,
+      "unhandled": 0
+    },
+    "tmdlUnits": {
+      "consumed": 24,
+      "generic": 3,
+      "ignored": 0,
+      "total": 24,
+      "unhandled": 0
+    },
+    "undecided": 0
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "binding": {
+    "ready": true
+  },
+  "category": {
+    "name": "Category",
+    "projections": [
+      {
+        "active": false,
+        "field": {
+          "binding": {
+            "entity": "Sales",
+            "level": "Units",
+            "name": "Lines",
+            "scope": "model"
+          },
+          "entity": "Sales",
+          "kind": "hierarchy",
+          "level": "Units",
+          "name": "Lines"
+        },
+        "queryRef": "units"
+      }
+    ]
+  },
+  "collapsed": {
+    "diagnostics": [],
+    "read": true,
+    "refusedBy": null
+  },
+  "expanded": {
+    "diagnostics": [
+      [
+        "PBI0103",
+        "/visual"
+      ]
+    ],
+    "read": false,
+    "refusedBy": "PBI0103"
+  }
+}
