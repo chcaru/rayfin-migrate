@@ -3,11 +3,16 @@
 use std::path::Path;
 
 use rfm_ir::gates::{
-    ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, RunResult, ScorecardSource,
-    ToolIdentity,
+    G1Class, ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, ReportVisualReason,
+    RunResult, ScorecardSource, ToolIdentity,
 };
 use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
 use rfm_run::{ReportComparison, run_source};
+
+const SOURCE_RULES: &[(&str, &[u8])] = &[(
+    "crates/run/tests/report_source.rs",
+    include_bytes!("report_source.rs"),
+)];
 
 #[test]
 fn report_callback_distinguishes_uncompared_failed_and_g1_only() {
@@ -52,6 +57,11 @@ fn report_callback_distinguishes_uncompared_failed_and_g1_only() {
                 commit: "test".into(),
             },
         };
+        let expected_files = [
+            "crates/run/src/score.rs",
+            "crates/validate/src/reference.rs",
+            SOURCE_RULES[0].0,
+        ];
         let finished = run_source(
             SourceRun::Report(input),
             |input| {
@@ -65,11 +75,20 @@ fn report_callback_distinguishes_uncompared_failed_and_g1_only() {
                         .map(|(i, outcome)| ReportVisual {
                             id: format!("toy-{i}"),
                             outcome,
-                            reason: None,
+                            reasons: if outcome == ProducedValuesFailed {
+                                vec![
+                                    ReportVisualReason::Mismatch(G1Class::MeasureValues),
+                                    ReportVisualReason::Mismatch(G1Class::MissingGroups),
+                                    ReportVisualReason::Mismatch(G1Class::MeasureValues),
+                                ]
+                            } else {
+                                vec![]
+                            },
                         })
                         .collect(),
                 })
             },
+            SOURCE_RULES,
             &mut |_| {},
         )
         .unwrap();
@@ -80,9 +99,51 @@ fn report_callback_distinguishes_uncompared_failed_and_g1_only() {
         let json = std::fs::read_to_string(dir.path().join("scorecard.json")).unwrap();
         assert!(!json.contains("\"workbook\""));
         assert!(!json.contains("\"viewUrl\""));
+        let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+        if result == RunResult::Failed {
+            assert_eq!(
+                json["report"]["visuals"][0]["reasons"],
+                serde_json::json!(["missingGroups", "measureValues"])
+            );
+            assert_eq!(card.failures, ["toy-0: missingGroups, measureValues"]);
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        assert_eq!(
+            json["report"]["rulesPrint"],
+            rfm_run::rules::rules_digest(&root, &expected_files).unwrap(),
+            "a report card must record its own comparison and verdict settlement rules"
+        );
+        assert!(json.get("rulesPrint").is_none());
         let html = std::fs::read_to_string(dir.path().join("scorecard.html")).unwrap();
         assert!(!html.contains("Tableau view"));
+        if result == RunResult::Failed {
+            assert!(html.contains("ProducedValuesFailed (missingGroups, measureValues)"));
+        }
     }
+}
+
+#[test]
+fn report_without_own_rule_files_is_a_usage_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut called = false;
+    let result = run_source(
+        SourceRun::Report(report_input(dir.path(), ReportCapture::Missing)),
+        |_| {
+            called = true;
+            Ok(ReportComparison {
+                evidence_status: None,
+                visuals: vec![],
+            })
+        },
+        &[],
+        &mut |_| {},
+    );
+    assert!(
+        matches!(&result, Err(rfm_run::Error::Usage(message)) if message.contains("rule files")),
+        "a report comparator without its own rule files must be refused with a usage error"
+    );
+    assert!(!called);
+    assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
 }
 
 #[test]
@@ -129,6 +190,10 @@ fn report_without_capture_overrides_available_and_does_not_match() {
         report.visuals[0].outcome,
         ReportVisualOutcome::ProducedNotCompared
     );
+    assert_eq!(
+        report.visuals[0].reasons,
+        [ReportVisualReason::NoUsableEvidence]
+    );
     assert_eq!(card.result, RunResult::NotFullyCompared);
     assert!(!card.passed);
 }
@@ -171,6 +236,7 @@ fn failed_callback_leaves_marker_and_does_not_publish_scorecards() {
             );
             Err(rfm_run::Error::Step("synthetic comparison failure".into()))
         },
+        SOURCE_RULES,
         &mut |_| {},
     );
     assert!(
@@ -225,11 +291,12 @@ fn run_report(
                     .map(|(i, &outcome)| ReportVisual {
                         id: format!("toy-{i}"),
                         outcome,
-                        reason: None,
+                        reasons: vec![],
                     })
                     .collect(),
             })
         },
+        SOURCE_RULES,
         &mut |_| {},
     )
     .map(|finished| finished.scorecard)

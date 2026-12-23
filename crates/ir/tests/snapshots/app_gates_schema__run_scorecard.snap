@@ -758,6 +758,81 @@ expression: "json_schema::<RunScorecard>()"
       ],
       "type": "object"
     },
+    "G1Class": {
+      "description": "The classes of a G1 failure. Recurring classes are what the project turns into transpiler\nrules.",
+      "oneOf": [
+        {
+          "const": "columnMapping",
+          "description": "The mapping does not account for every column on both sides, or is invalid.",
+          "type": "string"
+        },
+        {
+          "const": "invalidCandidate",
+          "description": "The candidate table is malformed.",
+          "type": "string"
+        },
+        {
+          "const": "rowCount",
+          "description": "The two sides have different numbers of rows.",
+          "type": "string"
+        },
+        {
+          "const": "missingGroups",
+          "description": "Key combinations that only the oracle has.",
+          "type": "string"
+        },
+        {
+          "const": "extraGroups",
+          "description": "Key combinations that only the candidate has.",
+          "type": "string"
+        },
+        {
+          "const": "missingRows",
+          "description": "Within a shared key combination, oracle rows without a partner that are not explained as\nmeasure differences or multiplicity.",
+          "type": "string"
+        },
+        {
+          "const": "extraRows",
+          "description": "Within a shared key combination, candidate rows without a partner that are not explained\nas measure differences or multiplicity.",
+          "type": "string"
+        },
+        {
+          "const": "multiplicity",
+          "description": "The same row appears a different number of times on the two sides.",
+          "type": "string"
+        },
+        {
+          "const": "measureValues",
+          "description": "Rows that agree on their keys differ in a measure beyond its tolerance.",
+          "type": "string"
+        },
+        {
+          "const": "nullHandling",
+          "description": "A missing value on one side faces a value on the other (including blank-like values such\nas zero, the empty string or the text `Null`).",
+          "type": "string"
+        },
+        {
+          "const": "textNormalization",
+          "description": "Keys that differ only in letter case or surrounding white space.",
+          "type": "string"
+        },
+        {
+          "const": "cellType",
+          "description": "Cells did not fit their column's type and the gate failed.",
+          "type": "string"
+        },
+        {
+          "const": "unresolvedMatching",
+          "description": "The matching did not finish within its budget, so the gate cannot prove equality.",
+          "type": "string"
+        },
+        {
+          "const": "geographicPosition",
+          "description": "A generated coordinate fails the geographic rule (experimental, behind the maps switch):\none side places a member the other leaves unknown, or Tableau's point lies beyond the\nmargin of the app's outline or point.",
+          "type": "string"
+        }
+      ]
+    },
     "G5IdleLoad": {
       "description": "The first load after the deployed connector has been idle: one sample per run.",
       "properties": {
@@ -1382,6 +1457,13 @@ expression: "json_schema::<RunScorecard>()"
           "description": "The source file name.",
           "type": "string"
         },
+        "rulesPrint": {
+          "description": "SHA-256 of the report comparison's own rules, including the registered source rules,\nin 64 lowercase hexadecimal digits.",
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
         "visuals": {
           "description": "One outcome per in-scope visual, including visuals that were not produced.",
           "items": {
@@ -1392,6 +1474,7 @@ expression: "json_schema::<RunScorecard>()"
       },
       "required": [
         "file",
+        "rulesPrint",
         "visuals"
       ],
       "type": "object"
@@ -1407,17 +1490,19 @@ expression: "json_schema::<RunScorecard>()"
           "$ref": "#/$defs/ReportVisualOutcome",
           "description": "The visual's value-comparison outcome."
         },
-        "reason": {
-          "description": "A reason code, never source values or query text.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "reasons": {
+          "description": "Reason codes, never source values or query text. Always present, even when empty.\nCodes are unique and in [`ReportVisualReason`] declaration order, with every matcher\nclass after the other reasons, in [`G1Class`] declaration order.",
+          "items": {
+            "$ref": "#/$defs/ReportVisualReason"
+          },
+          "type": "array",
+          "uniqueItems": true
         }
       },
       "required": [
         "id",
-        "outcome"
+        "outcome",
+        "reasons"
       ],
       "type": "object"
     },
@@ -1445,6 +1530,130 @@ expression: "json_schema::<RunScorecard>()"
           "type": "string"
         }
       ]
+    },
+    "ReportVisualReason": {
+      "anyOf": [
+        {
+          "const": "refused",
+          "description": "Conversion refused the visual and emitted a placeholder.",
+          "type": "string"
+        },
+        {
+          "const": "appQueryRefused",
+          "description": "The model refused the app's query.",
+          "type": "string"
+        },
+        {
+          "const": "queryTimedOut",
+          "description": "The app's query exceeded its time limit.",
+          "type": "string"
+        },
+        {
+          "const": "queryMemoryLimit",
+          "description": "The app's query exceeded its memory limit.",
+          "type": "string"
+        },
+        {
+          "const": "queryNotRun",
+          "description": "Sign-in, throttling or network conditions prevented running the query.",
+          "type": "string"
+        },
+        {
+          "const": "noRecord",
+          "description": "No capture record was supplied for the visual.",
+          "type": "string"
+        },
+        {
+          "const": "captureFailed",
+          "description": "The visual's reference capture failed.",
+          "type": "string"
+        },
+        {
+          "const": "invalidReference",
+          "description": "The reference table was malformed or contained invalid native cells.",
+          "type": "string"
+        },
+        {
+          "const": "unbound",
+          "description": "The visual lacks a binding to the reference.",
+          "type": "string"
+        },
+        {
+          "const": "ambiguousResult",
+          "description": "The reference result cannot be identified uniquely.",
+          "type": "string"
+        },
+        {
+          "const": "unknownShape",
+          "description": "The result shape cannot be established.",
+          "type": "string"
+        },
+        {
+          "const": "unsupportedState",
+          "description": "The visual's state cannot be compared.",
+          "type": "string"
+        },
+        {
+          "const": "unsupportedType",
+          "description": "The comparison does not support a required native type.",
+          "type": "string"
+        },
+        {
+          "const": "clockDependent",
+          "description": "The visual depends on the clock.",
+          "type": "string"
+        },
+        {
+          "const": "revisionMismatch",
+          "description": "The result and the app do not refer to the same model revision.",
+          "type": "string"
+        },
+        {
+          "const": "unpublishedRevision",
+          "description": "The expected model revision has not been published.",
+          "type": "string"
+        },
+        {
+          "const": "windowed",
+          "description": "The result is a window of the rows, not a complete result.",
+          "type": "string"
+        },
+        {
+          "const": "reductionPossible",
+          "description": "Reduction may have removed rows.",
+          "type": "string"
+        },
+        {
+          "const": "differsUnderReduction",
+          "description": "The results differ under reduction, without a proof of a genuine mismatch.",
+          "type": "string"
+        },
+        {
+          "const": "completenessUndecided",
+          "description": "The completeness of the result cannot be established.",
+          "type": "string"
+        },
+        {
+          "const": "bothTablesEmpty",
+          "description": "Neither the reference table nor the candidate table had any rows.",
+          "type": "string"
+        },
+        {
+          "const": "noCellCompared",
+          "description": "No measure cell was compared.",
+          "type": "string"
+        },
+        {
+          "const": "noUsableEvidence",
+          "description": "The shared runner withheld a reported match because capture evidence was unusable.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/G1Class",
+          "description": "The shared table matcher classified a mismatch."
+        }
+      ],
+      "description": "Why a report visual was not produced, not compared or failed its value comparison."
     },
     "RunResult": {
       "description": "The run's result.",
@@ -2688,6 +2897,12 @@ expression: "json_schema::<RunScorecard>()"
     }
   ],
   "description": "The scorecard of one run.",
+  "not": {
+    "required": [
+      "workbook",
+      "report"
+    ]
+  },
   "properties": {
     "acceptedDeviations": {
       "anyOf": [

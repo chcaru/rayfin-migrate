@@ -1,10 +1,17 @@
 //! A synthetic source-neutral reference through the shared G1 matcher.
 
-use rfm_ir::gates::{Cell, G1Report};
+use rfm_ir::gates::ReportVisualReason::{
+    BothTablesEmpty, InvalidReference, Mismatch, NoCellCompared,
+};
+use rfm_ir::gates::{Cell, G1Class, G1Report, IssueKind};
 use rfm_validate::gates::g1::G1Options;
 use rfm_validate::reference::{ReferenceColumn, ReferenceOutcome, ReferenceTable, ReferenceType};
 
-fn amount(reference: Vec<Cell>, candidate: Vec<Cell>, measure: bool) -> ReferenceOutcome {
+fn amount(
+    reference: Vec<Cell>,
+    candidate: Vec<Cell>,
+    measure: bool,
+) -> (ReferenceOutcome, G1Report) {
     let table = |cells: Vec<Cell>| ReferenceTable {
         columns: vec![ReferenceColumn {
             id: "amount".into(),
@@ -13,9 +20,7 @@ fn amount(reference: Vec<Cell>, candidate: Vec<Cell>, measure: bool) -> Referenc
         }],
         rows: cells.into_iter().map(|value| vec![value]).collect(),
     };
-    table(reference)
-        .compare("saved", "toy", &table(candidate), &G1Options::default())
-        .0
+    table(reference).compare("saved", "toy", &table(candidate), &G1Options::default())
 }
 
 #[test]
@@ -23,25 +28,26 @@ fn decimal4_scaled_units_are_exact_and_unordered() {
     let a = Cell::Integer(9_007_199_254_740_992);
     let b = Cell::Integer(9_007_199_254_740_993);
     assert_eq!(
-        amount(vec![a.clone(), b.clone()], vec![b.clone(), a.clone()], true),
+        amount(vec![a.clone(), b.clone()], vec![b.clone(), a.clone()], true).0,
         ReferenceOutcome::Matched { trivial: false }
     );
-    assert_eq!(amount(vec![a], vec![b], true), ReferenceOutcome::Failed);
+    assert_eq!(amount(vec![a], vec![b], true).0, ReferenceOutcome::Failed);
 }
 
 #[test]
 fn no_evidence_does_not_match_and_null_evidence_is_trivial() {
-    assert_eq!(amount(vec![], vec![], true), ReferenceOutcome::Empty);
+    let (outcome, report) = amount(vec![], vec![], true);
+    assert_eq!(outcome, ReferenceOutcome::Empty);
+    assert_eq!(outcome.visual_reasons(&report), [BothTablesEmpty]);
     assert_eq!(
-        amount(vec![Cell::Integer(1)], vec![], true),
+        amount(vec![Cell::Integer(1)], vec![], true).0,
         ReferenceOutcome::Failed
     );
+    let (outcome, report) = amount(vec![Cell::Integer(1)], vec![Cell::Integer(1)], false);
+    assert_eq!(outcome, ReferenceOutcome::NoCellCompared);
+    assert_eq!(outcome.visual_reasons(&report), [NoCellCompared]);
     assert_eq!(
-        amount(vec![Cell::Integer(1)], vec![Cell::Integer(1)], false),
-        ReferenceOutcome::NoCellCompared
-    );
-    assert_eq!(
-        amount(vec![Cell::Null], vec![Cell::Null], true),
+        amount(vec![Cell::Null], vec![Cell::Null], true).0,
         ReferenceOutcome::Matched { trivial: true }
     );
 }
@@ -223,6 +229,173 @@ fn a_non_finite_reference_is_invalid_evidence() {
     );
     assert_eq!(outcome, ReferenceOutcome::NotEvaluable);
     assert_eq!(report.issues[0].column.as_deref(), Some("subject"));
+}
+
+#[test]
+fn unreadable_calendar_values_do_not_match() {
+    for (ty, invalid, valid) in [
+        (
+            ReferenceType::Date,
+            Cell::Date {
+                date: "2024-02-30".into(),
+            },
+            Cell::Date {
+                date: "2024-02-29".into(),
+            },
+        ),
+        (
+            ReferenceType::DateTime,
+            Cell::DateTime {
+                date_time: "2024-02-29T24:00:00".into(),
+            },
+            Cell::DateTime {
+                date_time: "2024-02-29T00:00:00".into(),
+            },
+        ),
+    ] {
+        for (left, right, expected) in [
+            (
+                invalid.clone(),
+                invalid.clone(),
+                ReferenceOutcome::NotEvaluable,
+            ),
+            (valid, invalid, ReferenceOutcome::Failed),
+        ] {
+            let (outcome, report) = compare_with_details(ty, ty, false, Some((left, right)), true);
+            assert_eq!(outcome, expected, "{ty:?}");
+            assert_eq!(report.issues[0].kind, IssueKind::TypeConflict);
+            assert_eq!(report.issues[0].column.as_deref(), Some("subject"));
+            if expected == ReferenceOutcome::NotEvaluable {
+                assert_eq!(outcome.visual_reasons(&report), [InvalidReference]);
+            }
+        }
+    }
+}
+
+#[test]
+fn duplicate_rows_compare_with_their_multiplicity() {
+    let table = |values: &[i64]| ReferenceTable {
+        columns: vec![ReferenceColumn {
+            id: "amount".into(),
+            value_type: ReferenceType::I64,
+            measure: true,
+        }],
+        rows: values.iter().map(|&v| vec![Cell::Integer(v)]).collect(),
+    };
+    let reference = table(&[1, 1, 2]);
+    let compare =
+        |values: &[i64]| reference.compare("saved", "toy", &table(values), &G1Options::default());
+    assert_eq!(
+        compare(&[2, 1, 1]).0,
+        ReferenceOutcome::Matched { trivial: false }
+    );
+    let (outcome, report) = compare(&[1, 2, 2]);
+    assert_eq!(outcome, ReferenceOutcome::Failed);
+    assert!(report.classes.contains(&G1Class::Multiplicity));
+    let mut report = report;
+    report.classes = vec![
+        G1Class::MeasureValues,
+        G1Class::RowCount,
+        G1Class::MeasureValues,
+        G1Class::Multiplicity,
+    ];
+    assert_eq!(
+        outcome.visual_reasons(&report),
+        [
+            Mismatch(G1Class::RowCount),
+            Mismatch(G1Class::Multiplicity),
+            Mismatch(G1Class::MeasureValues),
+        ]
+    );
+}
+
+#[test]
+fn null_does_not_match_zero_or_empty_text() {
+    for (ty, value) in [
+        (ReferenceType::I64, Cell::Integer(0)),
+        (ReferenceType::Text, Cell::Text(String::new())),
+    ] {
+        let (outcome, report) = compare_with_details(ty, ty, true, Some((Cell::Null, value)), true);
+        assert_eq!(outcome, ReferenceOutcome::Failed, "{ty:?}");
+        assert!(report.classes.contains(&G1Class::NullHandling), "{ty:?}");
+    }
+}
+
+#[test]
+fn duplicate_extra_and_wrong_role_columns_are_diagnosed() {
+    let column = |id: &str, measure| ReferenceColumn {
+        id: id.into(),
+        value_type: ReferenceType::I64,
+        measure,
+    };
+    let compare = |columns, candidate| {
+        ReferenceTable {
+            columns,
+            rows: vec![],
+        }
+        .compare(
+            "saved",
+            "toy",
+            &ReferenceTable {
+                columns: candidate,
+                rows: vec![],
+            },
+            &G1Options::default(),
+        )
+    };
+    let amount = column("amount", true);
+    for (columns, candidate, outcome, kind, id) in [
+        (
+            vec![amount.clone(), amount.clone()],
+            vec![amount.clone()],
+            ReferenceOutcome::NotEvaluable,
+            IssueKind::AmbiguousOracleColumn,
+            "amount",
+        ),
+        (
+            vec![amount.clone()],
+            vec![amount.clone(), amount.clone()],
+            ReferenceOutcome::Failed,
+            IssueKind::DuplicateCandidateColumn,
+            "amount",
+        ),
+        (
+            vec![amount.clone()],
+            vec![amount.clone(), column("extra", false)],
+            ReferenceOutcome::Failed,
+            IssueKind::UnmappedCandidateColumn,
+            "extra",
+        ),
+        (
+            vec![amount],
+            vec![column("amount", false)],
+            ReferenceOutcome::Failed,
+            IssueKind::TypeConflict,
+            "amount",
+        ),
+    ] {
+        let (actual, report) = compare(columns, candidate);
+        assert_eq!(actual, outcome, "{kind:?}");
+        assert_eq!(report.issues[0].kind, kind);
+        assert_eq!(report.issues[0].column.as_deref(), Some(id));
+        if kind == IssueKind::DuplicateCandidateColumn {
+            assert_eq!(report.classes, [G1Class::ColumnMapping]);
+        }
+    }
+}
+
+#[test]
+fn a_fixed_decimal_and_a_real_are_not_directly_comparable() {
+    let (outcome, report) = compare_with_details(
+        ReferenceType::Decimal4,
+        ReferenceType::F64,
+        true,
+        Some((Cell::Integer(10_000), Cell::Real(1.0))),
+        true,
+    );
+    assert_eq!(outcome, ReferenceOutcome::Failed);
+    assert_eq!(report.classes, [G1Class::ColumnMapping]);
+    assert_eq!(report.issues[0].kind, IssueKind::TypeConflict);
 }
 
 #[test]

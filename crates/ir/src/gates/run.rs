@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{DataMode, Evidence, G5IdleLoad, G5Series, GateOutcome};
+use super::{DataMode, Evidence, G1Class, G5IdleLoad, G5Series, GateOutcome};
 
 /// Version of the [`RunScorecard`] format. 2: the run's [`RunResult`], its failed checks and the
 /// accepted deviations that matched them. 3: a stale accepted deviation (its check passed) fails
@@ -26,12 +26,18 @@ use super::{DataMode, Evidence, G5IdleLoad, G5Series, GateOutcome};
 /// 7: the digest of each gate's rules the run judged with ([`RunScorecard::rules`]); an earlier
 /// scorecard has them unrecorded, and a verdict read from it is judged under unknown rules.
 /// 8: unpaired tooltip samples are counted separately and no longer counted as compared.
-/// 9: a report source and its evidence status, with a result for an incomplete comparison.
+/// 9: a report source, its evidence status, `rulesPrint` and a result for an incomplete
+/// comparison. An earlier report card without `rulesPrint` is refused: its rules are unknown.
+/// Main's previous version 9 reader accepts this form but drops `reasons` and `rulesPrint`.
+/// No comparator is registered and no report card was published, so this has no effect.
+/// Adding a reason does not raise the version: a reader of this form that does not know the
+/// new code refuses the whole card.
 pub const RUN_SCORECARD_VERSION: u32 = 9;
 
 /// The scorecard of one run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(transform = refuse_both_sources)]
 pub struct RunScorecard {
     /// Version of this format: [`RUN_SCORECARD_VERSION`].
     pub version: u32,
@@ -227,6 +233,14 @@ pub struct WorkbookIdentity {
     pub sample: Option<crate::pins::SamplePins>,
 }
 
+fn refuse_both_sources(schema: &mut schemars::Schema) {
+    // The source is flattened; test key presence without constraining the other card fields.
+    schema.insert(
+        "not".to_owned(),
+        serde_json::json!({"required": ["workbook", "report"]}),
+    );
+}
+
 /// Exactly one source identity. The Tableau variant retains the legacy JSON shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
@@ -309,8 +323,30 @@ pub struct ReportScore {
     /// Whether there was a usable capture record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence_status: Option<ReportEvidenceStatus>,
+    /// SHA-256 of the report comparison's own rules, including the registered source rules,
+    /// in 64 lowercase hexadecimal digits.
+    #[serde(deserialize_with = "read_report_rules_print")]
+    #[schemars(length(min = 64, max = 64), regex(pattern = "^[0-9a-f]{64}$"))]
+    pub rules_print: String,
     /// One outcome per in-scope visual, including visuals that were not produced.
     pub visuals: Vec<ReportVisual>,
+}
+
+fn read_report_rules_print<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<String, D::Error> {
+    let print = String::deserialize(deserializer)?;
+    if print.len() == 64
+        && print
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        Ok(print)
+    } else {
+        Err(serde::de::Error::custom(
+            "`rulesPrint` must be 64 lowercase hexadecimal digits",
+        ))
+    }
 }
 
 /// The status of a report's reference evidence, not the result of its app query.
@@ -333,9 +369,141 @@ pub struct ReportVisual {
     pub id: String,
     /// The visual's value-comparison outcome.
     pub outcome: ReportVisualOutcome,
-    /// A reason code, never source values or query text.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
+    /// Reason codes, never source values or query text. Always present, even when empty.
+    /// Codes are unique and in [`ReportVisualReason`] declaration order, with every matcher
+    /// class after the other reasons, in [`G1Class`] declaration order.
+    #[serde(deserialize_with = "read_report_visual_reasons")]
+    #[schemars(with = "std::collections::BTreeSet<ReportVisualReason>")]
+    pub reasons: Vec<ReportVisualReason>,
+}
+
+fn read_report_visual_reasons<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<ReportVisualReason>, D::Error> {
+    let reasons = Vec::deserialize(deserializer)?;
+    if reasons.windows(2).any(|pair| pair[0] >= pair[1]) {
+        return Err(serde::de::Error::custom(
+            "visual reasons must be unique and in declaration order",
+        ));
+    }
+    Ok(reasons)
+}
+
+/// Why a report visual was not produced, not compared or failed its value comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ReportVisualReason {
+    /// Conversion refused the visual and emitted a placeholder.
+    Refused,
+    /// The model refused the app's query.
+    AppQueryRefused,
+    /// The app's query exceeded its time limit.
+    QueryTimedOut,
+    /// The app's query exceeded its memory limit.
+    QueryMemoryLimit,
+    /// Sign-in, throttling or network conditions prevented running the query.
+    QueryNotRun,
+    /// No capture record was supplied for the visual.
+    NoRecord,
+    /// The visual's reference capture failed.
+    CaptureFailed,
+    /// The reference table was malformed or contained invalid native cells.
+    InvalidReference,
+    /// The visual lacks a binding to the reference.
+    Unbound,
+    /// The reference result cannot be identified uniquely.
+    AmbiguousResult,
+    /// The result shape cannot be established.
+    UnknownShape,
+    /// The visual's state cannot be compared.
+    UnsupportedState,
+    /// The comparison does not support a required native type.
+    UnsupportedType,
+    /// The visual depends on the clock.
+    ClockDependent,
+    /// The result and the app do not refer to the same model revision.
+    RevisionMismatch,
+    /// The expected model revision has not been published.
+    UnpublishedRevision,
+    /// The result is a window of the rows, not a complete result.
+    Windowed,
+    /// Reduction may have removed rows.
+    ReductionPossible,
+    /// The results differ under reduction, without a proof of a genuine mismatch.
+    DiffersUnderReduction,
+    /// The completeness of the result cannot be established.
+    CompletenessUndecided,
+    /// Neither the reference table nor the candidate table had any rows.
+    BothTablesEmpty,
+    /// No measure cell was compared.
+    NoCellCompared,
+    /// The shared runner withheld a reported match because capture evidence was unusable.
+    NoUsableEvidence,
+    /// The shared table matcher classified a mismatch.
+    #[serde(untagged)]
+    Mismatch(G1Class),
+}
+
+impl<'de> Deserialize<'de> for ReportVisualReason {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::from_code(&String::deserialize(deserializer)?)
+    }
+}
+
+macro_rules! report_reason_codes {
+    ($($variant:ident => $code:literal),+ $(,)?) => {
+        impl ReportVisualReason {
+            /// The reason's wire code, without any native values or query text.
+            #[must_use]
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $code,)+
+                    Self::Mismatch(class) => class.as_str(),
+                }
+            }
+
+            fn from_code<E: serde::de::Error>(code: &str) -> Result<Self, E> {
+                match code {
+                    $($code => Ok(Self::$variant),)+
+                    _ => G1Class::deserialize(serde::de::value::StrDeserializer::<E>::new(code))
+                        .map(Self::Mismatch)
+                        .map_err(|_| E::custom(format_args!("unknown visual reason code {code:?}"))),
+                }
+            }
+        }
+    };
+}
+
+report_reason_codes! {
+    Refused => "refused",
+    AppQueryRefused => "appQueryRefused",
+    QueryTimedOut => "queryTimedOut",
+    QueryMemoryLimit => "queryMemoryLimit",
+    QueryNotRun => "queryNotRun",
+    NoRecord => "noRecord",
+    CaptureFailed => "captureFailed",
+    InvalidReference => "invalidReference",
+    Unbound => "unbound",
+    AmbiguousResult => "ambiguousResult",
+    UnknownShape => "unknownShape",
+    UnsupportedState => "unsupportedState",
+    UnsupportedType => "unsupportedType",
+    ClockDependent => "clockDependent",
+    RevisionMismatch => "revisionMismatch",
+    UnpublishedRevision => "unpublishedRevision",
+    Windowed => "windowed",
+    ReductionPossible => "reductionPossible",
+    DiffersUnderReduction => "differsUnderReduction",
+    CompletenessUndecided => "completenessUndecided",
+    BothTablesEmpty => "bothTablesEmpty",
+    NoCellCompared => "noCellCompared",
+    NoUsableEvidence => "noUsableEvidence",
+}
+
+impl std::fmt::Display for ReportVisualReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 /// The value-comparison outcome of one visual.

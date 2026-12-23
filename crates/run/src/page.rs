@@ -258,10 +258,17 @@ fn overview(h: &mut String, card: &RunScorecard) {
         );
         for visual in &report.visuals {
             let status = format!("{:?}", visual.outcome);
-            let status = visual
-                .reason
-                .as_ref()
-                .map_or_else(|| status.clone(), |reason| format!("{status} ({reason})"));
+            let status = if visual.reasons.is_empty() {
+                status
+            } else {
+                let reasons = visual
+                    .reasons
+                    .iter()
+                    .map(|reason| reason.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("{status} ({reasons})")
+            };
             row(&visual.id, &esc(&status));
         }
     }

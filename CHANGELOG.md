@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: report comparison evidence
+
+Report scorecards keep all visual mismatch classes as fixed reason codes and record a separate
+digest of their comparison and verdict rules. The published scorecard schema rejects files naming
+both a report and a workbook, as the reader does. The report matcher refuses unreadable dates rather
+than matching identical invalid values. The scorecard stays at version 9 because no report scorecard
+was published. No Tableau result changes.
+
 ## 2026-12-22: Generated coordinates on outline-only fills
 
 With the experimental maps switch, the live data and mark checks report generated

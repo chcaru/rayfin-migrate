@@ -52,29 +52,51 @@ pub const RULE_SETS: &[(&str, &[&str])] = &[
 ///
 /// When a listed file cannot be read: a rule file renamed or removed must be listed anew.
 pub fn rules_digest(root: &std::path::Path, files: &[&str]) -> std::io::Result<String> {
-    use sha2::Digest as _;
     let mut sorted: Vec<&str> = files.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
+    digest(sorted.into_iter().map(|file| {
+        std::fs::read(root.join(file)).map(|bytes| (file, bytes))
+    }))
+}
+
+/// The report's separate digest of the reference comparison, verdict settlement and source
+/// rules, alongside the existing G1 digest. The source supplies workspace-relative names and
+/// embedded bytes; no checkout is required to run it.
+#[must_use]
+pub fn report_rules_print(source: &[(&str, &[u8])]) -> String {
+    let shared = [
+        ("crates/run/src/score.rs", include_bytes!("score.rs").as_slice()),
+        (
+            "crates/validate/src/reference.rs",
+            include_bytes!("../../validate/src/reference.rs").as_slice(),
+        ),
+    ];
+    let mut files = Vec::with_capacity(source.len() + shared.len());
+    files.extend(shared);
+    files.extend_from_slice(source);
+    files.sort_unstable();
+    files.dedup();
+    let Ok(print) = digest(files.into_iter().map(Ok::<_, std::convert::Infallible>));
+    print
+}
+
+fn digest<'a, B: AsRef<[u8]>, E>(
+    files: impl IntoIterator<Item = Result<(&'a str, B), E>>,
+) -> Result<String, E> {
+    use sha2::Digest as _;
     let mut hash = sha2::Sha256::new();
     hash.update(b"rfm-rules 1\n");
-    for file in sorted {
-        let bytes = std::fs::read(root.join(file))?;
-        let text: Vec<u8> = {
-            let mut out = Vec::with_capacity(bytes.len());
-            let mut i = 0;
-            while i < bytes.len() {
-                if bytes[i] == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
-                    i += 1;
-                    continue;
-                }
-                out.push(bytes[i]);
-                i += 1;
-            }
-            out
-        };
-        hash.update((file.len() as u64).to_le_bytes());
-        hash.update(file.as_bytes());
+    for file in files {
+        let (path, bytes) = file?;
+        let bytes = bytes.as_ref();
+        let text: Vec<_> = bytes
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &b)| (b != b'\r' || bytes.get(i + 1) != Some(&b'\n')).then_some(b))
+            .collect();
+        hash.update((path.len() as u64).to_le_bytes());
+        hash.update(path.as_bytes());
         hash.update((text.len() as u64).to_le_bytes());
         hash.update(&text);
     }

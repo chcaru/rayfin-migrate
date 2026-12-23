@@ -289,27 +289,40 @@ pub struct ReportComparison {
 /// Dispatches a Tableau run on its existing path or calls a registered report comparator.
 ///
 /// The comparator reports missing or invalid evidence in its result, not as a run error.
+/// `report_rule_files` names the source's own comparison rules (workspace-relative paths and
+/// their `include_bytes!` contents). The shared rules are included automatically. A report
+/// comparator must provide at least one source rule file.
 ///
 /// # Errors
 ///
-/// If the selected run cannot be carried out or its scorecard cannot be written.
+/// A usage error if the report comparator provides no source rule files; otherwise an error if
+/// the selected run cannot be carried out or its scorecard cannot be written.
 pub fn run_source(
     input: SourceRun<'_, &RunOptions>,
     compare_report: impl FnOnce(&ReportInput<'_>) -> Result<ReportComparison, Error>,
+    report_rule_files: &[(&str, &[u8])],
     progress: &mut dyn FnMut(&str),
 ) -> Result<Finished, Error> {
     let input = match input {
         SourceRun::Tableau(options) => return run(options, progress),
         SourceRun::Report(input) => input,
     };
+    if report_rule_files.is_empty() {
+        return Err(Error::Usage(
+            "report comparator must supply its own rule files".to_owned(),
+        ));
+    }
     let marker = input.out.join(UNFINISHED);
     util::write(&marker, "Report comparison not finished.\n")?;
     util::remove_file(&input.out.join(PROVISIONAL))?;
-    let mut comparison = compare_report(&input)?;
-    if input.capture == ReportCapture::Missing {
-        comparison.evidence_status = Some(rfm_ir::gates::ReportEvidenceStatus::Missing);
-    }
-    let card = score::report_scorecard(util::file_name(input.file), input.tool, comparison);
+    let comparison = compare_report(&input)?;
+    let card = score::report_scorecard(
+        util::file_name(input.file),
+        input.tool,
+        comparison,
+        input.capture == ReportCapture::Missing,
+        rules::report_rules_print(report_rule_files),
+    );
     util::write(&input.out.join("scorecard.html"), page::render(&card))?;
     util::write_json_whole(&input.out.join("scorecard.json"), &card)?;
     std::fs::remove_file(&marker).map_err(Error::io("remove", &marker))?;

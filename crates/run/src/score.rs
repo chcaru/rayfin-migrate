@@ -17,7 +17,9 @@ use rfm_ir::gates::{
     TooltipReason, TooltipStatus, TooltipsLine, TooltipsStatus, Unevaluated, UnheldDates,
     WorkbookIdentity, WorksheetScore, WorkspaceItems,
 };
-use rfm_ir::gates::{ReportEvidenceStatus, ReportScore, ReportVisualOutcome, ScorecardSource};
+use rfm_ir::gates::{
+    ReportEvidenceStatus, ReportScore, ReportVisualOutcome, ReportVisualReason, ScorecardSource,
+};
 
 use crate::accepted;
 use crate::data::DataOutcome;
@@ -248,28 +250,43 @@ pub(crate) fn report_scorecard(
     file: String,
     tool: ToolIdentity,
     comparison: crate::ReportComparison,
+    capture_missing: bool,
+    rules_print: String,
 ) -> RunScorecard {
     let crate::ReportComparison {
         evidence_status,
         mut visuals,
     } = comparison;
-    if evidence_status != Some(ReportEvidenceStatus::Available) {
-        for visual in &mut visuals {
-            if visual.outcome == ReportVisualOutcome::ProducedValuesMatched {
-                visual.outcome = ReportVisualOutcome::ProducedNotCompared;
-                visual.reason = Some("noUsableEvidence".to_owned());
-            }
+    let evidence_status = if capture_missing {
+        Some(ReportEvidenceStatus::Missing)
+    } else {
+        evidence_status
+    };
+    for visual in &mut visuals {
+        if evidence_status != Some(ReportEvidenceStatus::Available)
+            && visual.outcome == ReportVisualOutcome::ProducedValuesMatched
+        {
+            visual.outcome = ReportVisualOutcome::ProducedNotCompared;
+            visual.reasons.push(ReportVisualReason::NoUsableEvidence);
         }
+        visual.reasons.sort_unstable();
+        visual.reasons.dedup();
     }
     let failures: Vec<String> = visuals
         .iter()
         .filter(|visual| visual.outcome == ReportVisualOutcome::ProducedValuesFailed)
         .map(|visual| {
-            format!(
-                "{}: {}",
-                visual.id,
-                visual.reason.as_deref().unwrap_or("values failed")
-            )
+            let reasons = if visual.reasons.is_empty() {
+                "values failed".to_owned()
+            } else {
+                visual
+                    .reasons
+                    .iter()
+                    .map(|reason| reason.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            format!("{}: {reasons}", visual.id)
         })
         .collect();
     let result = if !failures.is_empty() {
@@ -312,6 +329,7 @@ pub(crate) fn report_scorecard(
             report: ReportScore {
                 file,
                 evidence_status,
+                rules_print,
                 visuals,
             },
         },

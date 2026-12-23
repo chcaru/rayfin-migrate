@@ -90,10 +90,11 @@ pub use run::{
     CpuLoad, DashboardScore, DeploySummary, DeviationEntry, DomainCounts, FailedCheck, FixturePlan,
     FleetSummary, GateCard, GateId, InvalidDeviation, LandedGates, LibraryChange, MergeConflict,
     PackagesIdentity, PageTime, RUN_SCORECARD_VERSION, Regeneration, ReportEvidenceStatus,
-    ReportScore, ReportVisual, ReportVisualOutcome, RunResult, RunScorecard, ScorecardSource,
-    SheetDomains, SheetTooltips, SpeedDashboard, SpeedPath, SpeedQuery, SpeedSeparate,
-    SpeedSummary, SpeedTail, StepScore, StepStatus, Tally, ToolIdentity, TooltipsLine,
-    TooltipsStatus, Unevaluated, UnheldDates, WorkbookIdentity, WorksheetScore, WorkspaceItems,
+    ReportScore, ReportVisual, ReportVisualOutcome, ReportVisualReason, RunResult, RunScorecard,
+    ScorecardSource, SheetDomains, SheetTooltips, SpeedDashboard, SpeedPath, SpeedQuery,
+    SpeedSeparate, SpeedSummary, SpeedTail, StepScore, StepStatus, Tally, ToolIdentity,
+    TooltipsLine, TooltipsStatus, Unevaluated, UnheldDates, WorkbookIdentity, WorksheetScore,
+    WorkspaceItems,
 };
 
 /// The result of a gate for one item.

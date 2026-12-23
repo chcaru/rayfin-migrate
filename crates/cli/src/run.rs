@@ -359,11 +359,15 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
         carry_from: args.carry_from.clone(),
         capture_override: args.capture_override,
     };
-    dispatch(SourceRun::Tableau(&options), |_| {
-        Err(rfm_run::Error::Usage(
-            "no report comparator registered".to_owned(),
-        ))
-    })
+    dispatch(
+        SourceRun::Tableau(&options),
+        |_| {
+            Err(rfm_run::Error::Usage(
+                "no report comparator registered".to_owned(),
+            ))
+        },
+        &[],
+    )
 }
 
 fn dispatch(
@@ -371,8 +375,11 @@ fn dispatch(
     compare: impl FnOnce(
         &rfm_pipeline::run::source::ReportInput<'_>,
     ) -> Result<rfm_run::ReportComparison, rfm_run::Error>,
+    report_rule_files: &[(&str, &[u8])],
 ) -> anyhow::Result<ExitCode> {
-    let finished = rfm_run::run_source(input, compare, &mut |line| eprintln!("{line}"))?;
+    let finished = rfm_run::run_source(input, compare, report_rule_files, &mut |line| {
+        eprintln!("{line}")
+    })?;
     crate::print_json(&finished.scorecard)?;
     if let Some(url) = &finished.url {
         eprintln!("deployed app: {url}");
@@ -482,6 +489,8 @@ fn home() -> anyhow::Result<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    const REPORT_RULES: &[(&str, &[u8])] = &[("crates/cli/src/run.rs", include_bytes!("run.rs"))];
+
     #[test]
     fn unobserved_report_uses_exit_five() {
         let out = tempfile::tempdir().unwrap();
@@ -501,6 +510,7 @@ mod tests {
                     visuals: vec![],
                 })
             },
+            REPORT_RULES,
         )
         .unwrap();
         assert_eq!(code, std::process::ExitCode::from(5));
@@ -514,12 +524,9 @@ mod tests {
         use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
         use std::{path::Path, process::ExitCode};
 
-        for (outcome, expected) in [
-            (ReportVisualOutcome::ProducedValuesFailed, ExitCode::FAILURE),
-            (
-                ReportVisualOutcome::ProducedValuesMatched,
-                ExitCode::from(5),
-            ),
+        for outcome in [
+            ReportVisualOutcome::ProducedValuesFailed,
+            ReportVisualOutcome::ProducedValuesMatched,
         ] {
             let dir = tempfile::tempdir().unwrap();
             let code = super::dispatch(
@@ -538,13 +545,24 @@ mod tests {
                         visuals: vec![ReportVisual {
                             id: "visual".into(),
                             outcome,
-                            reason: None,
+                            reasons: vec![],
                         }],
                     })
                 },
-            )
-            .unwrap_or(ExitCode::FAILURE);
-            assert_eq!(code, expected, "{outcome:?}");
+                REPORT_RULES,
+            );
+            if outcome == ReportVisualOutcome::ProducedValuesFailed {
+                let error =
+                    code.expect_err("the failed comparison must reach the CLI failure path");
+                assert!(
+                    error
+                        .to_string()
+                        .starts_with("the run did not pass: visual: values failed"),
+                    "expected a failed visual verdict, not an unrelated error: {error:#}"
+                );
+            } else {
+                assert_eq!(code.unwrap(), ExitCode::from(5));
+            }
         }
     }
 

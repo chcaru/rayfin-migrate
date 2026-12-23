@@ -128,6 +128,10 @@ mod tests {
             std::fs::write(dir.join("b.rs"), format!("const T: f64 = 1e-9;{eol}")).unwrap();
         }
         let digest = rules_digest(one.path(), &files).unwrap();
+        assert_eq!(
+            digest,
+            "89b81f36e5a0b8a8f30feb13de78e7e940091559392adf5e15c1af5bcd8dbe9e"
+        );
         // Another place, other line endings, another order: the same digest.
         assert_eq!(
             rules_digest(two.path(), &["b.rs", "a/x.rs"]).unwrap(),

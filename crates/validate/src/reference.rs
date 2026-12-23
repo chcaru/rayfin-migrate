@@ -8,9 +8,10 @@
 
 use std::collections::BTreeMap;
 
+use rfm_ir::gates::temporal::{parse_date, parse_date_time};
 use rfm_ir::gates::{
     CandidateColumn, CandidateTable, Cell, ColumnMapping, ColumnRule, G1Class, G1Report,
-    GateOutcome, Issue, IssueKind, NotEvaluable, NotEvaluableReason, RowCounts,
+    GateOutcome, Issue, IssueKind, NotEvaluable, NotEvaluableReason, ReportVisualReason, RowCounts,
 };
 use rfm_ir::oracle::Column;
 
@@ -52,9 +53,9 @@ impl ReferenceType {
             (_, Cell::Null)
             | (Self::Bool, Cell::Boolean(_))
             | (Self::Text, Cell::Text(_))
-            | (Self::I64 | Self::Decimal4, Cell::Integer(_))
-            | (Self::Date, Cell::Date { .. })
-            | (Self::DateTime, Cell::DateTime { .. }) => true,
+            | (Self::I64 | Self::Decimal4, Cell::Integer(_)) => true,
+            (Self::Date, Cell::Date { date }) => parse_date(date).is_some(),
+            (Self::DateTime, Cell::DateTime { date_time }) => parse_date_time(date_time).is_some(),
             (Self::F64, Cell::Real(value)) => value.is_finite(),
             _ => false,
         }
@@ -97,6 +98,38 @@ pub enum ReferenceOutcome {
     Empty,
     /// The tables matched, but no measure cell was compared.
     NoCellCompared,
+}
+
+impl ReferenceOutcome {
+    /// The reason codes for this outcome and its accompanying matcher report, without any
+    /// diagnostic text. All distinct mismatch classes are retained in declaration order.
+    #[must_use]
+    pub fn visual_reasons(self, report: &G1Report) -> Vec<ReportVisualReason> {
+        let mut classes = report.classes.clone();
+        classes.sort_unstable();
+        classes.dedup();
+        let mut reasons: Vec<_> = classes
+            .into_iter()
+            .map(ReportVisualReason::Mismatch)
+            .collect();
+        let other = match self {
+            Self::Empty => Some(ReportVisualReason::BothTablesEmpty),
+            Self::NoCellCompared => Some(ReportVisualReason::NoCellCompared),
+            Self::NotEvaluable
+                if report
+                    .not_evaluable
+                    .as_ref()
+                    .is_some_and(|why| why.reason == NotEvaluableReason::InvalidOracleData) =>
+            {
+                Some(ReportVisualReason::InvalidReference)
+            }
+            _ => None,
+        };
+        if let Some(reason) = other {
+            reasons.insert(0, reason);
+        }
+        reasons
+    }
 }
 
 impl ReferenceTable {
