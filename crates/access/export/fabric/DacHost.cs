@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.SqlServer.Dac;
 
@@ -19,9 +20,35 @@ public static class AccessDacHost
     public static void Publish(string path, string connection, string database, string token, int seconds,
         CancellationToken cancellation)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
+        var ct = timeout.Token;
+        // DacFx may not return promptly on cancellation. Bound the caller's wait independently.
+        var publish = Task.Run(() => Deploy(path, connection, database, token, seconds, ct), ct);
+        try { publish.WaitAsync(ct).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            if (cancellation.IsCancellationRequested)
+                throw new OperationCanceledException("Publish stopped.", cancellation);
+            throw new TimeoutException("Publish deadline exceeded.");
+        }
+        finally
+        {
+            // The abandoned call still owns the package and token source until it really exits.
+            _ = publish.ContinueWith(finished =>
+            {
+                _ = finished.Exception;
+                timeout.Dispose();
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+    }
+
+    private static void Deploy(string path, string connection, string database, string token, int seconds,
+        CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
         using var package = DacPackage.Load(path);
+        cancellation.ThrowIfCancellationRequested();
         try
         {
             new DacServices(connection, new Token(token)).Deploy(package, database, true, new DacDeployOptions
@@ -30,7 +57,7 @@ public static class AccessDacHost
                 LongRunningCommandTimeout = Math.Min(60, seconds),
                 ScriptDatabaseOptions = false,
                 CreateNewDatabase = false
-            }, timeout.Token);
+            }, cancellation);
         }
         catch (DacServicesException error)
         {

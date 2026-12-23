@@ -102,8 +102,11 @@ From the same PowerShell session, run all nine prepared cases:
 ```
 
 `-WorkSeconds` accepts 60 to 1200 seconds (default 900); use 1200 for all nine
-cases. It does not increase the 90-second limit per publish, 60-second limit per
-DacFx command, or 10-second SQL connect and read-command timeouts.
+cases. The runner waits at most 90 seconds per publish, or the remaining work
+time if shorter; the DacFx command limit is at most 60 seconds. A blocked DacFx
+connection may outlast the wait. The runner requests cancellation, does not replay
+the publish, and cleans up the recorded item without waiting for DacFx to return.
+SQL connect and read-command timeouts are 10 seconds.
 Relative workspace and receipt paths start from the caller's PowerShell location.
 The runner does not resume or pause capacity. Active capacity time is billed:
 budget about 25 minutes for nine cases, including cleanup. Verify cleanup and
@@ -148,12 +151,16 @@ without polling the operation, loading a DACPAC or opening a SQL connection.
 
 Both modes delete recorded owned ids in a `finally` block and check that none
 remain. The live cleanup reserve of four minutes starts when cleanup starts.
-Press Ctrl+C once to stop the work, then allow cleanup to finish. The private
+Press Ctrl+C once to stop the work, then allow cleanup to finish. The console
+reports the stop and whether cleanup is verified or requires follow-up. The private
 `cleanup.json` records whether the run was stopped, its original failure if
-any, and whether the owned databases were verified absent. Requests already
-sent to Fabric can still take time to settle.
+any, and whether the owned databases were verified absent. Both the console
+and receipt identify a create request in flight at stop and count any creates
+still unconfirmed after cleanup, even when no item ID was recorded.
+Requests already sent to Fabric can still take time to settle.
 Live verification stops on mismatches and reads the rollback state before
-continuing. Sign-in, permissions, timeouts, missing items and failed cleanup
+continuing. If a synthetic check and its rollback both fail, the original error
+is reported first. Sign-in, permissions, timeouts, missing items and failed cleanup
 are failures, not skipped passes.
 
 If interrupted or cleanup fails, use `ownership.json` and `cleanup.json` in the
@@ -176,5 +183,6 @@ CI does not run the PowerShell scripts. Run `proofs/fabric-readback.ps1` and
 token expiry and renewal, failure redaction, cancellation, destination refusals,
 ambiguous create responses and failed-delete reconciliation were exercised with
 stand-ins, not observed in the complete run. The connection-string proof parses
-an invented connection string without connecting; offline proofs do not exercise
-DacFx deployment.
+an invented connection string without connecting. The publish deadline proof
+compiles the host against a stand-in that ignores cancellation; it does not
+exercise DacFx deployment. No live stop or rollback failure was observed.

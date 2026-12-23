@@ -1,5 +1,7 @@
 #requires -Version 7.6
-param([ValidateSet('All','TokenOutput','Codes','Expiry','Unauthorized','Cleanup','Stop','Paths')][string]$Proof = 'All')
+param([ValidateSet('All','TokenOutput','Codes','Expiry','Unauthorized','Cleanup','Stop','Paths',
+    'StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate','Rollback','PublishDeadline')][string]$Proof = 'All',
+    [switch]$InjectMissingCancellation, [switch]$InjectWrongStopTarget)
 
 $ErrorActionPreference = 'Stop'
 $runnerPath = Join-Path $PSScriptRoot '..\verify-fabric.ps1'
@@ -15,7 +17,7 @@ $fakeToken = 'invented-bearer-not-a-credential'
 if ($Proof -in 'All','Codes') {
     $failures = [Collections.Generic.List[object]]::new()
     $run = @{ FailureJournal={ param($entry) $failures.Add($entry) } }
-    foreach ($message in 'Fabric deadline exceeded.', 'Publish deadline exceeded.', 'DacFx publish failed: DAC:123 SQL:-2') {
+    foreach ($message in 'Fabric deadline exceeded.', 'Publish deadline exceeded.', 'Publish stopped.', 'DacFx publish failed: DAC:123 SQL:-2') {
         $run.Api = { throw [InvalidOperationException]::new($message) }
         try { $null = Invoke-FabricRequest $run pollOperation GET "https://api.fabric.microsoft.com/v1/operations/$owned" @(200) }
         catch { }
@@ -62,12 +64,32 @@ if ($Proof -in 'All','Paths') {
 }
 if ($Proof -eq 'Paths') { return }
 
-if ($Proof -in 'All','Stop') {
-    foreach ($phase in 'Work','Cleanup') {
+if ($Proof -in 'All','Stop','StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate') {
+    $phases = switch ($Proof) {
+        StopBoundary { 'Boundary' }
+        InFlight { 'InFlight' }
+        StopConsole { 'Console' }
+        StopCancelFault { 'CancelFault' }
+        StopCreate { 'Create' }
+        Stop { 'Work'; 'Cleanup' }
+        All { 'Work'; 'Cleanup'; 'Boundary'; 'InFlight'; 'Console'; 'CancelFault'; 'Create' }
+    }
+    if ('CancelFault' -in $phases -and !('RunnerProofCancellation' -as [type])) {
+        Add-Type @'
+public static class RunnerProofCancellation {
+    public static void Register(System.Threading.CancellationToken token) =>
+        token.Register(() => throw new System.InvalidOperationException("stand-in cancellation fault"));
+}
+'@
+    }
+    foreach ($phase in $phases) {
         $state = @{
             started=[Threading.ManualResetEventSlim]::new()
             items=[ordered]@{}; deletes=[Collections.Generic.List[string]]::new()
-            receipt=$null; workspace=$workspace; token=$fakeToken; phase=$phase
+            warnings=[Collections.Generic.List[string]]::new()
+            journal=$null; receipt=$null; workspace=$workspace; token=$fakeToken; phase=$phase
+            omitCancel=$InjectMissingCancellation -and $phase -eq 'InFlight'
+            wrongTarget=$InjectWrongStopTarget -and $phase -eq 'Boundary'
         }
         $outer = [powershell]::Create()
         $output = [System.Management.Automation.PSDataCollection[psobject]]::new()
@@ -76,7 +98,26 @@ if ($Proof -in 'All','Stop') {
                 param($Path, $State)
                 $ErrorActionPreference = 'Stop'
                 . $Path -Library
-                Invoke-ReadbackRunspace {
+                if ($State.omitCancel) {
+                    $source = ${function:Invoke-ReadbackRunspace}.ToString()
+                    $mutant = $source.Replace('$control.Cancellation.Cancel()', '$null = $control.Cancellation')
+                    if ($mutant -ceq $source) { throw 'Cancellation injection did not match.' }
+                    ${function:Invoke-ReadbackRunspace} = [scriptblock]::Create($mutant)
+                }
+                if ($State.phase -eq 'Boundary') {
+                    $source = ${function:Invoke-ReadbackRunspace}.ToString()
+                    $probe = $source.Replace('$workToStop.BeginStop($null,$null)',
+                        '$($State.stopsWork = [object]::ReferenceEquals($workToStop, $control.Worker); $workToStop.BeginStop($null,$null))')
+                    if ($probe -ceq $source) { throw 'Stop target probe did not match.' }
+                    if ($State.wrongTarget) {
+                        $mutant = $probe.Replace('$workToStop = $control.Worker', '$workToStop = $worker')
+                        if ($mutant -ceq $probe) { throw 'Wrong stop target injection did not match.' }
+                        $probe = $mutant
+                    }
+                    ${function:Invoke-ReadbackRunspace} = [scriptblock]::Create($probe)
+                }
+                function Write-ReadbackStop([string]$Message) { $State.warnings.Add($Message) }
+                $action = {
                     param($Path, $State, $Control)
                     . $Path -Library
                     $WorkspaceFile = 'invented-workspace.json'
@@ -84,28 +125,52 @@ if ($Proof -in 'All','Stop') {
                     $Observe = $true
                     function Read-Json($Path) { @{ workspaceId=$State.workspace } }
                     function New-Item($ItemType, $Path) { @{ FullName=$Path } }
+                    $fixture = $State
                     function Write-Receipt($Path, $Value) {
-                        if ((Split-Path -Leaf $Path) -ceq 'cleanup.json') { $State.receipt = $Value }
+                        switch ((Split-Path -Leaf $Path)) {
+                            'ownership.json' {
+                                $fixture.journal = @($Value.owned.Values)
+                                $fixture.pending = @($Value.pending)
+                            }
+                            'cleanup.json' { $fixture.receipt = $Value }
+                        }
                     }
                     function Get-Token($Resource) { @{ value=$State.token; expires=[DateTimeOffset]::UtcNow.AddHours(1) } }
-                    $create = ${function:New-ScratchItem}
+                    $createItem = ${function:New-ScratchItem}
                     function New-ScratchItem($Run, $Name) {
-                        $null = & $create $Run $Name
-                        $null = & $create $Run "${Name}_second"
-                        if ($State.phase -eq 'Work') {
+                        $null = & $createItem $Run $Name
+                        $null = & $createItem $Run "${Name}_second"
+                        if ($State.phase -eq 'CancelFault') { [RunnerProofCancellation]::Register($Run.Cancellation) }
+                        if ($State.phase -in 'Work','Console','Boundary','CancelFault') {
                             $State.started.Set()
                             Start-Sleep -Seconds 8
                         }
+                        if ($State.phase -eq 'InFlight') {
+                            $State.inFlight = [Threading.Tasks.Task]::Delay(8000, $Run.Cancellation)
+                            $State.started.Set()
+                            $State.inFlight.GetAwaiter().GetResult()
+                        }
                         throw 'stand-in first failure'
+                    }
+                    function Start-Sleep($Seconds, $Milliseconds) {
+                        if ($State.phase -eq 'Create' -and $Seconds -eq 2) { return }
+                        if ($Seconds) { Microsoft.PowerShell.Utility\Start-Sleep -Seconds $Seconds }
+                        else { Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds $Milliseconds }
                     }
                     function Invoke-WebRequest {
                         param($Method,$Uri,$Body)
                         if ($Method -ceq 'POST') {
                             $item = @{ id=[guid]::NewGuid().ToString(); displayName=($Body | ConvertFrom-Json).displayName }
                             $State.items.Add($item.id, $item)
+                            if ($State.phase -eq 'Create') {
+                                $State.started.Set()
+                                Start-Sleep -Seconds 8
+                            }
                             return @{ StatusCode=201; Content=($item | ConvertTo-Json -Compress) }
                         }
                         if ($Method -ceq 'DELETE') {
+                            if ($State.phase -eq 'Console') { $State.deleteFailed = $true; return @{ StatusCode=403 } }
+                            if ($State.phase -in 'Boundary','CancelFault') { Start-Sleep -Milliseconds 400 }
                             if ($State.phase -eq 'Cleanup' -and !$State.deletes.Count) {
                                 $State.started.Set()
                                 Start-Sleep -Milliseconds 800
@@ -116,34 +181,122 @@ if ($Proof -in 'All','Stop') {
                             $State.items.Remove($id)
                             return @{ StatusCode=204 }
                         }
-                        @{ StatusCode=200; Content=(ConvertTo-Json -InputObject @{ value=@($State.items.Values) } -Compress) }
+                        if ($State.deleteFailed) { return @{ StatusCode=403 } }
+                        $visible = if ($State.phase -ne 'Create') { $State.items.Values }
+                        @{ StatusCode=200; Content=(ConvertTo-Json -InputObject @{ value=@($visible | Where-Object { $_ }) } -Compress) }
                     }
                     $arguments = if ($Control) { @{ Control=$Control } } else { @{} }
                     'stand-in progress'
                     Invoke-FabricRun @arguments
-                } @{ Path=$Path; State=$State }
+                }
+                Invoke-ReadbackRunspace $action @{ Path=$Path; State=$State }
             }.ToString()).AddArgument($runnerPath).AddArgument($state)
             $running = $outer.BeginInvoke[psobject,psobject]($null,$output)
-            Assert-Proof ($state.started.Wait(5000)) "Stop stand-in did not reach $phase."
+            Assert-Proof ($state.started.Wait(5000)) "Stop stand-in did not reach ${phase}: $($outer.InvocationStateInfo.Reason.Message)"
             $progress = [Diagnostics.Stopwatch]::StartNew()
             while (!$output.Count -and $progress.ElapsedMilliseconds -lt 400) { Start-Sleep -Milliseconds 20 }
             $beforeStop = $output.Count
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $outer.Stop()
             $clock.Stop()
+            $text = $state.warnings -join "`n"
+            if ($phase -eq 'Create') {
+                Assert-Proof ($state.pending.Count -eq 1 -and !$state.journal.Count -and $state.items.Count -eq 1 -and
+                    !$state.deletes.Count -and $state.receipt.createInFlightAtStop -and $state.receipt.unconfirmedCreates -eq 1 -and
+                    $text -match 'Create was in flight at stop' -and $text -match '1 unconfirmed create') `
+                    'An interrupted create with no recorded ID must be visible in the stop console and cleanup receipt.'
+                'Stop Create: one in-flight create and no recorded ID; the possible leftover was reported without deleting by name.'
+                continue
+            }
+            Assert-Proof ($state.journal.Count -eq 2) 'The two recorded ownership IDs must survive the stop.'
+            if ($phase -eq 'Boundary') {
+                Assert-Proof $state.stopsWork 'The caller must stop the nested work pipeline, not the cleanup runspace.'
+            }
+            if ($phase -eq 'InFlight') {
+                Assert-Proof $state.inFlight.IsCanceled 'Stop must cancel the in-flight task, not just stop its PowerShell pipeline.'
+            }
             Assert-Proof ($clock.Elapsed.TotalSeconds -lt 3 -and $beforeStop -gt 0) `
                 "Stopping $phase took $($clock.Elapsed.TotalSeconds.ToString('0.00'))s, with $beforeStop progress lines before stop."
-            Assert-Proof ($state.receipt.stopped -and $state.receipt.verified -and $state.receipt.remaining -eq 0 -and
-                $state.receipt.owned -eq 2 -and $state.deletes.Count -eq 2 -and !$state.items.Count) `
-                "Stopping $phase must verify cleanup and delete each recorded item exactly once."
+            if ($phase -eq 'Console') {
+                Assert-Proof ($text -match 'Stop requested' -and $text -match 'cleanup\.json' -and
+                    $text -match '2 recorded (item|ID)' -and $state.receipt.remainingIds.Count -eq 2 -and
+                    !@($state.journal | Where-Object { $_ -notin $state.receipt.remainingIds }).Count -and
+                    $text -notmatch $fakeToken) 'The stop console must report both the request and two outstanding IDs by receipt.'
+            } else {
+                Assert-Proof ($state.receipt.stopped -and $state.receipt.verified -and $state.receipt.remaining -eq 0 -and
+                    $state.receipt.owned -eq 2 -and $state.deletes.Count -eq 2 -and !$state.items.Count -and
+                    !@($state.journal | Where-Object { $_ -notin $state.deletes }).Count) `
+                    "Stopping $phase must verify cleanup and delete each recorded item exactly once."
+            }
+            if ($phase -eq 'CancelFault') {
+                Assert-Proof ($text -match 'Stop signaling failed' -and $text -match 'Cleanup verified' -and
+                    $text -notmatch 'stand-in cancellation fault') 'A cancellation fault must not suppress the final cleanup status or leak provider text.'
+            }
             if ($phase -eq 'Cleanup') {
                 Assert-Proof ($state.receipt.primaryError -ceq 'stand-in first failure') 'Stopping cleanup must preserve the first failure.'
             }
-            "Stop during ${phase}: $($clock.Elapsed.TotalSeconds.ToString('0.00'))s, $beforeStop earlier progress line(s), two recorded deletes and zero remaining."
-        } finally { $outer.Dispose(); $state.started.Dispose() }
+            $remaining = if ($state.receipt.verified) { $state.receipt.remaining } else { 'unverified' }
+            "Stop ${phase}: $($clock.Elapsed.TotalSeconds.ToString('0.00'))s, two journaled IDs, remaining: $remaining."
+        } finally {
+            $outer.Dispose()
+            $output.Dispose()
+            $state.started.Dispose()
+        }
     }
 }
-if ($Proof -eq 'Stop') { return }
+if ($Proof -in 'Stop','StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate') { return }
+
+if ($Proof -in 'All','Rollback') {
+    & {
+        . (Join-Path (Split-Path -Parent $runnerPath) 'fabric\checks.ps1')
+        $receiptPath = 'invented-receipts'
+        $txState = @{}
+        $connection = [pscustomobject]@{ DataSource='invented' }
+        $connection | Add-Member ScriptMethod Close {}
+        function Open-ReadbackConnection($Run,$Connection) {}
+        function Get-Token($Resource) { throw 'Unexpected real token path in rollback proof.' }
+        function Invoke-SqlRequest($Run,$Site,$Method,$Server,$Action) {
+            if ($Method -ne 'BEGIN') { return (& $Action) }
+            $txState.comparingMutation = $false
+            $tx = [pscustomobject]@{ State=$txState; Site=$Site }
+            $tx | Add-Member ScriptMethod Rollback {
+                $this.State.rollback++
+                $this.State.comparingMutation = $false
+                if ($this.Site -eq 'beginAutoNumber' -or $this.State.mutationFails) { throw 'stand-in rollback failure' }
+            }
+            $tx | Add-Member ScriptMethod Dispose { $this.State.disposals++ }
+            $tx
+        }
+        function Write-Receipt($Path,$Value) {}
+        function Compare-Tables($Case,$Read) {
+            if (!$txState.comparingMutation) { return @{ matched=$true } }
+            @{ matched=$false; tables=@(@{ name='Order Details'; differences=@(@{ missing=1 },@{ missing=-1 }) }) }
+        }
+        function Read-SqlChecked($Run,$Connection,$Tx,$Site,$Sql,[switch]$Mutation) {
+            if ($Site -eq 'insertAutoNumber' -or ($Site -eq 'mutateRow' -and $txState.mutationFails)) {
+                throw "stand-in first failure at $Site"
+            }
+            if ($Site -eq 'mutateRow') { $txState.comparingMutation = $true }
+            1
+        }
+        foreach ($site in 'mutateRow','insertAutoNumber') {
+            $txState = @{ rollback=0; disposals=0; mutationFails=$site -eq 'mutateRow' }
+            $caught = try { Invoke-SyntheticChecks @{} @{ name='synthetic3' } $connection {} $receiptPath }
+                catch { $_.Exception.Message }
+            $expectedCount = if ($txState.mutationFails) { 1 } else { 4 }
+            Assert-Proof ($caught -like "*stand-in first failure at $site*stand-in rollback failure*" -and
+                $txState.rollback -eq $expectedCount -and $txState.disposals -eq $expectedCount) `
+                "The first error at $site must precede rollback failure; all transactions must be disposed. Got: $caught"
+        }
+    }
+    'Rollback: original mutation and AutoNumber failures both precede the rollback failure.'
+}
+if ($Proof -eq 'Rollback') { return }
+
+if ($Proof -in 'All','PublishDeadline') {
+    & (Join-Path $PSScriptRoot 'fabric-publish-deadline.ps1')
+}
+if ($Proof -eq 'PublishDeadline') { return }
 
 if ($Proof -in 'All','TokenOutput') {
     $capturedErrors = @()

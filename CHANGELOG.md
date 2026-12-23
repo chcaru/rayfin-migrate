@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Stop Access readback without interrupting cleanup
+
+The opt-in runner stops in-flight work and finishes cleanup by recorded database
+id even if stop signaling fails. It reports creates that were in flight at stop
+and any still unconfirmed after cleanup. It bounds the wait for a blocked DACPAC
+publish without replaying it. Synthetic checks retain the first error if rollback
+also fails. The exporter and offline `access data` are unchanged.
+
 ## 2026-12-23: Preserve Fabric's form of the invented Power BI model
 
 The invented comparison fixture keeps Fabric's returned PBISM and TMDL. Its source

@@ -25,7 +25,7 @@ function Get-RequestFault([Exception]$Exception) {
     $message = $cause.Message -replace $script:RequestGuid, '<id>'
     # An arbitrary provider message can contain a bearer value, SQL text or a connection string.
     # Retain vetted transport sentences; do not try to find every possible secret in free text.
-    if ($message -cnotmatch '\A(?:(?:The request|Operation <id>|The operation) (?:has )?timed out\.?|Unable to read data from the transport connection\.?|An existing connection was forcibly closed by the remote host\.?|Connection reset by peer\.?|The response ended prematurely\.?|The response did not contain JSON\.?|(?:Fabric|Publish) deadline exceeded\.|Required Azure CLI sign-in or token request failed\.|DacFx publish failed: (?:(?:DAC|SQL):-?[0-9]{1,10}(?: (?:DAC|SQL):-?[0-9]{1,10})*)?)\z') {
+    if ($message -cnotmatch '\A(?:(?:The request|Operation <id>|The operation) (?:has )?timed out\.?|Unable to read data from the transport connection\.?|An existing connection was forcibly closed by the remote host\.?|Connection reset by peer\.?|The response ended prematurely\.?|The response did not contain JSON\.?|(?:Fabric|Publish) deadline exceeded\.|Publish stopped\.|Required Azure CLI sign-in or token request failed\.|DacFx publish failed: (?:(?:DAC|SQL):-?[0-9]{1,10}(?: (?:DAC|SQL):-?[0-9]{1,10})*)?)\z') {
         $message = '<redacted provider message>'
     }
     @{ type=$cause.GetType().FullName; message=$message; transient=$transient; sqlNumber=$number }

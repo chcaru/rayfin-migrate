@@ -206,7 +206,11 @@ function New-ScratchItem($Run, [string]$Name) {
     $Run.Pending.Add($Name)
     & $Run.Journal $Run
     $create = "$($Run.Base)/sqlDatabases"
-    try { $response = Invoke-FabricRequest $Run createItem POST $create @(201,202) @{ displayName=$Name } -JsonStatus @(201) }
+    try {
+        if ($Run.Control) { $Run.Control.CreateInFlight = $true }
+        try { $response = Invoke-FabricRequest $Run createItem POST $create @(201,202) @{ displayName=$Name } -JsonStatus @(201) }
+        finally { if ($Run.Control) { $Run.Control.CreateInFlight = $false } }
+    }
     catch {
         $createError = $_
         if ($createError.Exception.Data['status'] -in 400,401,403,404,409,429) {
@@ -306,6 +310,7 @@ function Remove-OwnedItems($Run) {
     $cleanup = @{
         owned=$Run.Owned.Count; verified=$verified; remaining=if ($verified) { $left.Count }
         remainingIds=$remainingIds; faults=$faults.ToArray()
+        unconfirmedCreates=@($Run.Pending | Where-Object { !$Run.Owned.Contains($_) }).Count
     }
     if ($faults.Count) {
         $ids = if ($remainingIds.Count) { ' Remaining or unverified recorded IDs: ' + ($remainingIds -join ', ') + '.' }
@@ -367,6 +372,7 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
     $requestReceipts = [Collections.Generic.List[object]]::new()
     $run = @{
         Base=$base; Pending=[Collections.Generic.List[string]]::new(); Owned=[ordered]@{}; Observe=$Observe; SqlToken=$sqlToken
+        Control=$Control
         Cancellation=if ($Control) { $Control.Cancellation.Token } else { [Threading.CancellationToken]::None }
         RenewFabric={ $fabric.current = Get-Token $fabric.resource }
         Api={ param($method,$uri,$body)
@@ -406,8 +412,17 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
             $path
         }
     }
-    $primary = $cleanupError = $null
-    try {
+    $failure = @{ primary=$null }
+    $cleanupError = $null
+    $work = {
+        if ($Control) {
+            [Threading.Monitor]::Enter($Control)
+            try {
+                if ($Control.Stopped) { return }
+                $Control.Worker = $pipeline
+            } finally { [Threading.Monitor]::Exit($Control) }
+        }
+        try {
         $fabric.current = Get-Token $fabric.resource
         if (!$Observe) { $sqlToken.current = Get-Token $sqlToken.resource }
         $nonce = [guid]::NewGuid().ToString('N')
@@ -448,14 +463,24 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
                 "$($case.name): $($matches.Count) matching counts, $hashCount matching hashes."
             } finally { $conn.Dispose() }
         }
-    } catch { $primary = $_ }
+        } catch { $failure.primary = $_ }
+    }
+    try {
+        if ($Control) {
+            # Stop only the nested work pipeline, even if delivery is delayed until cleanup.
+            $Control.Pipeline = $pipeline = [powershell]::Create([System.Management.Automation.RunspaceMode]::CurrentRunspace)
+            $null = $pipeline.AddScript($work.ToString(), $true)
+            if ($null -ne $Control.Output) { $pipeline.Invoke[psobject,psobject]($null,$Control.Output,$null) }
+            else { $pipeline.Invoke() }
+        } else { & $work }
+    } catch { if (!$failure.primary) { $failure.primary = $_ } }
     finally {
         if ($Control) {
-            # A caller stop must not interrupt cleanup that already started.
             [Threading.Monitor]::Enter($Control)
             try { $Control.Cleaning = $true }
             finally { [Threading.Monitor]::Exit($Control) }
         }
+        $run.Cancellation = [Threading.CancellationToken]::None
         $limit.seconds = $clock.Elapsed.TotalSeconds + $(if ($Observe) { 60 } else { 240 })
         try { $cleanup = Remove-OwnedItems $run }
         catch {
@@ -466,28 +491,40 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
         try {
             if ($cleanup) {
                 $cleanup.stopped = [bool]($Control -and $Control.Stopped)
-                if ($primary) { $cleanup.primaryError = $primary.Exception.Message }
+                $cleanup.createInFlightAtStop = [bool]($Control -and $Control.CreateInFlightAtStop)
+                if ($failure.primary) { $cleanup.primaryError = $failure.primary.Exception.Message }
                 try { Write-Receipt (Join-Path $receipts 'cleanup.json') $cleanup }
                 catch { if (!$cleanupError) { $cleanupError = $_ } }
             }
         } finally {
             if ($Control) {
+                $Control.Cleanup = $cleanup
+                $Control.CleanupFailed = [bool]$cleanupError
                 $Control.Finished = $true
                 [Threading.Monitor]::Exit($Control)
             }
         }
         if (!$cleanupError) { "Cleanup: $($run.Owned.Count) owned items, zero remaining." }
     }
-    if ($primary -and $cleanupError) { throw "$($primary.Exception.Message) Cleanup: $($cleanupError.Exception.Message)" }
-    if ($primary) { throw $primary }
+    if ($failure.primary -and $cleanupError) { throw "$($failure.primary.Exception.Message) Cleanup: $($cleanupError.Exception.Message)" }
+    if ($failure.primary) { throw $failure.primary }
     if ($cleanupError) { throw $cleanupError }
 }
 
-function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments) {
+function Write-ReadbackStop([string]$Message) {
+    # The caller's warning stream can already be stopped.
+    if ($Host.UI) { $Host.UI.WriteWarningLine($Message) }
+}
+
+function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments, [string]$ReceiptPath) {
     # Caught provider errors can still populate a caller's -ErrorVariable in the same runspace.
     $worker = [powershell]::Create()
-    $control = @{ Cancellation=[Threading.CancellationTokenSource]::new(); Cleaning=$false; Stopped=$false; Finished=$false }
     $output = [System.Management.Automation.PSDataCollection[psobject]]::new()
+    $control = [hashtable]::Synchronized(@{
+        Cancellation=[Threading.CancellationTokenSource]::new(); Cleaning=$false; Stopped=$false; Finished=$false
+        CreateInFlight=$false; CreateInFlightAtStop=$false
+        Output=$output
+    })
     $invocation = $null
     try {
         $null = $worker.AddScript({
@@ -509,19 +546,37 @@ function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments) {
     } finally {
         try {
             if ($invocation -and !$invocation.IsCompleted) {
-                $stop = $null
+                $workToStop = $null
                 [Threading.Monitor]::Enter($control)
                 try {
-                    if (!$control.Finished) { $control.Stopped = $true }
-                    if (!$control.Cleaning) { $stop = $worker.BeginStop($null,$null) }
+                    if (!$control.Finished) {
+                        $control.Stopped = $true
+                        $control.CreateInFlightAtStop = $control.CreateInFlight
+                    }
+                    if (!$control.Cleaning) { $workToStop = $control.Worker }
                 } finally { [Threading.Monitor]::Exit($control) }
-                if ($stop) {
-                    try { $control.Cancellation.Cancel() }
-                    finally { $worker.EndStop($stop) }
-                } else { [void]$invocation.AsyncWaitHandle.WaitOne() }
+                Write-ReadbackStop 'Stop requested. Waiting for owned-item cleanup.'
+                try {
+                    try { $stop = if ($workToStop) { $workToStop.BeginStop($null,$null) } }
+                    finally {
+                        try { $control.Cancellation.Cancel() }
+                        finally { if ($stop) { $workToStop.EndStop($stop) } }
+                    }
+                } catch { Write-ReadbackStop 'Stop signaling failed. Cleanup still runs.' }
+                finally { [void]$invocation.AsyncWaitHandle.WaitOne() }
+                if ($control.CreateInFlightAtStop) { Write-ReadbackStop 'Create was in flight at stop; check the cleanup result.' }
+                if ($control.CleanupFailed -or !$control.Cleanup.verified) {
+                    $counts = if ($control.Cleanup) {
+                        " ($($control.Cleanup.remainingIds.Count) recorded IDs outstanding or unverified; $($control.Cleanup.unconfirmedCreates) unconfirmed create(s))"
+                    }
+                    Write-ReadbackStop "Cleanup incomplete or unverified$counts. Check ownership.json and cleanup.json in '$ReceiptPath'."
+                } else {
+                    Write-ReadbackStop 'Cleanup verified: no owned items remain.'
+                }
             }
         } finally {
             $worker.Dispose()
+            if ($control.Pipeline) { $control.Pipeline.Dispose() }
             $output.Dispose()
             $control.Cancellation.Dispose()
         }
@@ -544,7 +599,7 @@ function Invoke-LiveReadback($Inputs, $Dac) {
             WorkSeconds=$WorkSeconds; Observe=$Observe; SyntheticChecks=$SyntheticChecks
             AzProgram=$AzProgram; AzPrefix=$AzPrefix
         }
-    }
+    } $receiptPath
 }
 
 if ($Library) { return }

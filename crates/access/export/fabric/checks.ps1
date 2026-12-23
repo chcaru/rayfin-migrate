@@ -21,6 +21,27 @@ function Assert-SyntheticCases($Cases) {
     }
 }
 
+function Invoke-SyntheticTransaction($Run, $Connection, [string]$Kind, [scriptblock]$Action) {
+    $server = $Connection.DataSource
+    $tx = Invoke-SqlRequest $Run "begin$Kind" BEGIN $server { $Connection.BeginTransaction() }
+    $first = $cleanup = $null
+    try { & $Action $tx }
+    catch { $first = $_ }
+    finally {
+        try { Invoke-SqlRequest $Run "rollback$Kind" ROLLBACK $server { $tx.Rollback() } }
+        catch { $cleanup = $_ }
+        finally {
+            try { Invoke-SqlRequest $Run "dispose$Kind" DISPOSE $server { $tx.Dispose() } }
+            catch { if (!$cleanup) { $cleanup = $_ } }
+        }
+    }
+    if ($first -and $cleanup) {
+        throw "$($first.Exception.Message) Transaction cleanup: $($cleanup.Exception.Message)"
+    }
+    if ($first) { throw $first }
+    if ($cleanup) { throw $cleanup }
+}
+
 function Invoke-SyntheticChecks($Run, $Case, $Connection, [scriptblock]$Publish, [string]$Receipts) {
     $tests = switch -CaseSensitive ($Case.name) {
         'synthetic2' {
@@ -50,8 +71,8 @@ function Invoke-SyntheticChecks($Run, $Case, $Connection, [scriptblock]$Publish,
     }
     $receipt = [ordered]@{ mutations=@(); republished=$false }
     foreach ($test in $tests) {
-        $tx = Invoke-SqlRequest $Run beginMutation BEGIN $Connection.DataSource { $Connection.BeginTransaction() }
-        try {
+        $delta = @(Invoke-SyntheticTransaction $Run $Connection Mutation {
+            param($tx)
             $rows = @(Read-SqlChecked $Run $Connection $tx mutateRow ($test.sql + ' SELECT @@ROWCOUNT;') -Mutation)
             if ($rows.Count -ne 1 -or $rows[0] -ne 1) { throw 'Expected to mutate exactly one invented row.' }
             $changed = Compare-Tables $Case { param($sql) Read-SqlChecked $Run $Connection $tx compareMutation $sql }
@@ -63,10 +84,8 @@ function Invoke-SyntheticChecks($Run, $Case, $Connection, [scriptblock]$Publish,
             $missing = [int]($delta | Where-Object missing -gt 0 | Measure-Object missing -Sum).Sum
             $extra = -[int]($delta | Where-Object missing -lt 0 | Measure-Object missing -Sum).Sum
             if ($missing -ne $test.missing -or $extra -ne $test.extra) { throw 'Unexpected mutation hash occurrences.' }
-        } finally {
-            try { Invoke-SqlRequest $Run rollbackMutation ROLLBACK $Connection.DataSource { $tx.Rollback() } }
-            finally { $tx.Dispose() }
-        }
+            $delta
+        })
         if (!(Compare-Tables $Case { param($sql) Read-SqlChecked $Run $Connection $null compareRollback $sql }).matched) {
             throw 'G0 did not match after rollback.'
         }
@@ -83,16 +102,14 @@ function Invoke-SyntheticChecks($Run, $Case, $Connection, [scriptblock]$Publish,
         $receipt.republished = $true
     }
     if ($Case.name -ceq 'synthetic3') {
-        $tx = Invoke-SqlRequest $Run beginAutoNumber BEGIN $Connection.DataSource { $Connection.BeginTransaction() }
-        try {
-            $receipt.nextAutoNumber = @(Read-SqlChecked $Run $Connection $tx insertAutoNumber @'
+        $receipt.nextAutoNumber = Invoke-SyntheticTransaction $Run $Connection AutoNumber {
+            param($tx)
+            $next = @(Read-SqlChecked $Run $Connection $tx insertAutoNumber @'
 INSERT INTO [dbo].[Order Details] ([Unit Price],[100% Done?])
 OUTPUT inserted.[Order ID] VALUES (3.25,0);
 '@ -Mutation)[0]
-            if ($receipt.nextAutoNumber -ne 3) { throw 'Unexpected next AutoNumber.' }
-        } finally {
-            try { Invoke-SqlRequest $Run rollbackAutoNumber ROLLBACK $Connection.DataSource { $tx.Rollback() } }
-            finally { $tx.Dispose() }
+            if ($next -ne 3) { throw 'Unexpected next AutoNumber.' }
+            $next
         }
     }
     if ($Case.name -ceq 'wide') {

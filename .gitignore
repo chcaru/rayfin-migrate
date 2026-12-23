@@ -11,6 +11,8 @@
 /.access-format-oracle/
 /.access-forms-oracle/
 /.synthetic7-record/
+/crates/access/export/fabric/bin/
+/crates/access/export/fabric/obj/
 
 # Samples of a source other than Tableau workbooks are fetched by
 # `cargo xtask corpus fetch --source <id>` into corpus/<id>/files and never committed
