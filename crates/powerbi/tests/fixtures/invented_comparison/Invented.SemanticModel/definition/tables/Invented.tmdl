@@ -32,8 +32,9 @@ table Invented
 	partition Invented = m
 		mode: import
 		source =
-			let Special = {-0.004, 1.005, 2.675, -1.005, -0.005, 1.015},
-			    Rows = List.Transform({0..5200}, each {_, Number.Mod(_, 3), if _ < 5200 then "Keep" else "Omit",
-			        if _ = 5200 then 1000000 else if _ < 6 then Special{_} else 1}),
-			    Invented = Table.FromRows(Rows, type table [RowKey=Int64.Type, Bucket=Int64.Type, Cohort=text, Amount=number])
-			in Invented
+				let Special = {-0.004, 1.005, 2.675, -1.005, -0.005, 1.015},
+				    Rows = List.Transform({0..5200}, each {_, Number.Mod(_, 3), if _ < 5200 then "Keep" else "Omit",
+				        if _ = 5200 then 1000000 else if _ < 6 then Special{_} else 1}),
+				    Invented = Table.FromRows(Rows, type table [RowKey=Int64.Type, Bucket=Int64.Type, Cohort=text, Amount=number])
+				in Invented
+

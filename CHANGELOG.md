@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Preserve Fabric's form of the invented Power BI model
+
+The invented comparison fixture keeps Fabric's returned PBISM and TMDL. Its source
+content key and generated app package suffix change; all other generated app input
+bytes stay the same. No reader, report definition, or comparison rule changes.
+
 ## 2026-12-22: report comparison evidence
 
 Report scorecards keep all visual mismatch classes as fixed reason codes and record a separate
