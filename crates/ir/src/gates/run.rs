@@ -439,6 +439,8 @@ pub enum ReportVisualReason {
     NoCellCompared,
     /// The shared runner withheld a reported match because capture evidence was unusable.
     NoUsableEvidence,
+    /// The matching budget was spent without a decisive mismatch.
+    MatchingUndecided,
     /// The shared table matcher classified a mismatch.
     #[serde(untagged)]
     Mismatch(G1Class),
@@ -498,6 +500,7 @@ report_reason_codes! {
     BothTablesEmpty => "bothTablesEmpty",
     NoCellCompared => "noCellCompared",
     NoUsableEvidence => "noUsableEvidence",
+    MatchingUndecided => "matchingUndecided",
 }
 
 impl std::fmt::Display for ReportVisualReason {

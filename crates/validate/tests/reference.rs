@@ -3,8 +3,12 @@
 use rfm_ir::gates::ReportVisualReason::{
     BothTablesEmpty, InvalidReference, Mismatch, NoCellCompared,
 };
-use rfm_ir::gates::{Cell, G1Class, G1Report, IssueKind};
-use rfm_validate::gates::g1::G1Options;
+use rfm_ir::gates::{
+    CandidateColumn, CandidateTable, Cell, ColumnMapping, ColumnRule, G1Class, G1Report,
+    GateOutcome, IssueKind,
+};
+use rfm_ir::oracle::Column;
+use rfm_validate::gates::g1::{G1Options, OracleTable, compare_tables};
 use rfm_validate::reference::{ReferenceColumn, ReferenceOutcome, ReferenceTable, ReferenceType};
 
 fn amount(
@@ -32,6 +36,109 @@ fn decimal4_scaled_units_are_exact_and_unordered() {
         ReferenceOutcome::Matched { trivial: false }
     );
     assert_eq!(amount(vec![a], vec![b], true).0, ReferenceOutcome::Failed);
+}
+
+#[test]
+fn spent_budget_holds_report_but_still_fails_tableau_g1() {
+    let rows = |pairs: [[f64; 2]; 2]| {
+        pairs
+            .into_iter()
+            .map(|pair| pair.into_iter().map(|x| Cell::Real(x * 1e-9)).collect())
+            .collect::<Vec<_>>()
+    };
+    // The first candidate can pair with either row, the second only with the first.
+    let expected = rows([[0.0, 0.0], [0.1, 1.8]]);
+    let actual = rows([[0.05, 0.9], [0.5, -0.5]]);
+    let ids = ["x", "y"];
+    let options = G1Options {
+        matching_budget: 1,
+        ..G1Options::default()
+    };
+    let tableau = compare_tables(
+        "saved",
+        "toy",
+        &OracleTable {
+            columns: ids
+                .map(|id| Column {
+                    field_name: id.into(),
+                    field_id: Some(id.into()),
+                    data_type: "float".into(),
+                })
+                .to_vec(),
+            rows: expected.clone(),
+        },
+        &CandidateTable {
+            columns: ids.map(CandidateColumn::new).to_vec(),
+            rows: actual.clone(),
+        },
+        &ColumnMapping::new(ids.map(|id| ColumnRule::new(id, id)).to_vec()),
+        &options,
+    );
+    assert_eq!(tableau.outcome, GateOutcome::Fail);
+    assert_eq!(tableau.classes, [G1Class::UnresolvedMatching]);
+
+    let table = |rows| ReferenceTable {
+        columns: ids
+            .map(|id| ReferenceColumn {
+                id: id.into(),
+                value_type: ReferenceType::F64,
+                measure: true,
+            })
+            .to_vec(),
+        rows,
+    };
+    let reference = table(expected);
+    let candidate = table(actual);
+    assert_eq!(
+        reference
+            .compare("saved", "toy", &candidate, &G1Options::default())
+            .0,
+        ReferenceOutcome::Matched { trivial: false }
+    );
+    let (outcome, report) = reference.compare("saved", "toy", &candidate, &options);
+    assert!(
+        !matches!(
+            outcome,
+            ReferenceOutcome::Failed | ReferenceOutcome::Matched { .. }
+        ),
+        "a report with only budget exhaustion must be held, got {outcome:?}"
+    );
+    assert_eq!(
+        outcome
+            .visual_reasons(&report)
+            .iter()
+            .map(|reason| reason.as_str())
+            .collect::<Vec<_>>(),
+        ["matchingUndecided"]
+    );
+}
+
+#[test]
+fn report_mismatch_classes_distinguish_inconclusive_and_decisive_results() {
+    use G1Class::{CellType, RowCount, UnresolvedMatching};
+    use rfm_ir::gates::ReportVisualReason::MatchingUndecided;
+
+    for classes in [vec![UnresolvedMatching], vec![UnresolvedMatching, CellType]] {
+        assert_eq!(
+            ReferenceOutcome::classify_mismatches(&classes),
+            (ReferenceOutcome::MatchingUndecided, vec![MatchingUndecided])
+        );
+    }
+    assert_eq!(
+        ReferenceOutcome::classify_mismatches(&[UnresolvedMatching, RowCount, CellType]),
+        (
+            ReferenceOutcome::Failed,
+            vec![
+                Mismatch(RowCount),
+                Mismatch(CellType),
+                Mismatch(UnresolvedMatching)
+            ]
+        )
+    );
+    assert_eq!(
+        ReferenceOutcome::classify_mismatches(&[CellType]),
+        (ReferenceOutcome::Failed, vec![Mismatch(CellType)])
+    );
 }
 
 #[test]

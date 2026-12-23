@@ -566,6 +566,96 @@ mod tests {
         }
     }
 
+    #[test]
+    fn spent_report_budget_round_trips_and_exits_five() {
+        use rfm_ir::gates::{
+            Cell, ReportEvidenceStatus, ReportVisual, ReportVisualOutcome, RunScorecard,
+            ToolIdentity,
+        };
+        use rfm_pipeline::run::source::{ReportCapture, ReportInput, SourceRun};
+        use rfm_validate::gates::g1::G1Options;
+        use rfm_validate::reference::{
+            ReferenceColumn, ReferenceOutcome, ReferenceTable, ReferenceType,
+        };
+
+        let table = |pairs: [[f64; 2]; 2]| ReferenceTable {
+            columns: ["x", "y"]
+                .map(|id| ReferenceColumn {
+                    id: id.into(),
+                    value_type: ReferenceType::F64,
+                    measure: true,
+                })
+                .to_vec(),
+            rows: pairs
+                .into_iter()
+                .map(|pair| pair.into_iter().map(|x| Cell::Real(x * 1e-9)).collect())
+                .collect(),
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let code = super::dispatch(
+            SourceRun::Report(ReportInput {
+                file: Path::new("toy.report"),
+                capture: ReportCapture::File(Path::new("toy.capture")),
+                out: dir.path(),
+                tool: ToolIdentity {
+                    version: "0".into(),
+                    commit: "test".into(),
+                },
+            }),
+            |_| {
+                let (outcome, report) = table([[0.0, 0.0], [0.1, 1.8]]).compare(
+                    "saved",
+                    "visual",
+                    &table([[0.05, 0.9], [0.5, -0.5]]),
+                    &G1Options {
+                        matching_budget: 1,
+                        ..G1Options::default()
+                    },
+                );
+                Ok(rfm_run::ReportComparison {
+                    evidence_status: Some(ReportEvidenceStatus::Available),
+                    visuals: vec![ReportVisual {
+                        id: "visual".into(),
+                        outcome: match outcome {
+                            ReferenceOutcome::Failed => ReportVisualOutcome::ProducedValuesFailed,
+                            ReferenceOutcome::Matched { .. } => {
+                                ReportVisualOutcome::ProducedValuesMatched
+                            }
+                            _ => ReportVisualOutcome::ProducedNotCompared,
+                        },
+                        reasons: outcome.visual_reasons(&report),
+                    }],
+                })
+            },
+            REPORT_RULES,
+        );
+        assert_eq!(
+            code.expect("budget exhaustion must not enter the exit-1 path"),
+            ExitCode::from(5)
+        );
+        let bytes = std::fs::read(dir.path().join("scorecard.json")).unwrap();
+        let card: RunScorecard = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(card.result, RunResult::NotFullyCompared);
+        assert!(!card.passed);
+        assert!(card.failures.is_empty());
+        let json = serde_json::to_value(card).unwrap();
+        assert_eq!(
+            json,
+            serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+        );
+        assert_eq!(json["version"], 9);
+        assert_eq!(
+            json["report"]["visuals"][0]["outcome"],
+            "producedNotCompared"
+        );
+        assert_eq!(
+            json["report"]["visuals"][0]["reasons"],
+            serde_json::json!(["matchingUndecided"])
+        );
+        let html = std::fs::read_to_string(dir.path().join("scorecard.html")).unwrap();
+        assert!(html.contains("ProducedNotCompared (matchingUndecided)"));
+    }
+
     use super::*;
     use clap::Parser as _;
 

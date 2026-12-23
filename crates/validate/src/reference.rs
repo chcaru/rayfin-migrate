@@ -92,6 +92,8 @@ pub enum ReferenceOutcome {
     },
     /// The tables did not match.
     Failed,
+    /// The matching budget was spent without a decisive mismatch.
+    MatchingUndecided,
     /// G1 could not evaluate the tables.
     NotEvaluable,
     /// Both sides had no rows.
@@ -101,17 +103,46 @@ pub enum ReferenceOutcome {
 }
 
 impl ReferenceOutcome {
-    /// The reason codes for this outcome and its accompanying matcher report, without any
-    /// diagnostic text. All distinct mismatch classes are retained in declaration order.
+    /// Classify a nonpassing match from its classes. A spent budget, alone or with only
+    /// `cellType` (which alone proves no difference), holds the visual. A mismatch the matcher
+    /// established still fails. Once the budget is spent, later groups with several real measures
+    /// are not decided, so a plain difference there is held too.
     #[must_use]
-    pub fn visual_reasons(self, report: &G1Report) -> Vec<ReportVisualReason> {
-        let mut classes = report.classes.clone();
+    pub fn classify_mismatches(classes: &[G1Class]) -> (Self, Vec<ReportVisualReason>) {
+        let outcome = Self::mismatch_outcome(classes);
+        (outcome, outcome.mismatch_reasons(classes))
+    }
+
+    fn mismatch_outcome(classes: &[G1Class]) -> Self {
+        if classes.contains(&G1Class::UnresolvedMatching)
+            && classes
+                .iter()
+                .all(|class| matches!(class, G1Class::UnresolvedMatching | G1Class::CellType))
+        {
+            Self::MatchingUndecided
+        } else {
+            Self::Failed
+        }
+    }
+
+    fn mismatch_reasons(self, classes: &[G1Class]) -> Vec<ReportVisualReason> {
+        if self == Self::MatchingUndecided {
+            return vec![ReportVisualReason::MatchingUndecided];
+        }
+        let mut classes = classes.to_vec();
         classes.sort_unstable();
         classes.dedup();
-        let mut reasons: Vec<_> = classes
+        classes
             .into_iter()
             .map(ReportVisualReason::Mismatch)
-            .collect();
+            .collect()
+    }
+
+    /// The reason codes for this outcome and its accompanying matcher report, without any
+    /// diagnostic text. For failures, distinct matcher classes are retained in declaration order.
+    #[must_use]
+    pub fn visual_reasons(self, report: &G1Report) -> Vec<ReportVisualReason> {
+        let mut reasons = self.mismatch_reasons(&report.classes);
         let other = match self {
             Self::Empty => Some(ReportVisualReason::BothTablesEmpty),
             Self::NoCellCompared => Some(ReportVisualReason::NoCellCompared),
@@ -137,7 +168,8 @@ impl ReferenceTable {
     /// types match exactly except finite real measures, which use G1's tolerance. A date and
     /// date-time match at midnight; an integer and real match only exactly within ±2^53.
     /// Decimals must already be in scale-4 units on both sides. The returned G1 diagnostics
-    /// are not a scorecard payload.
+    /// are not a scorecard payload. For `MatchingUndecided`, the returned `G1Report` retains
+    /// `GateOutcome::Fail`; the `Empty` and `NoCellCompared` holds instead set it to not evaluable.
     #[must_use]
     pub fn compare(
         &self,
@@ -203,7 +235,7 @@ impl ReferenceTable {
             return (ReferenceOutcome::Empty, report);
         }
         let outcome = match report.outcome {
-            GateOutcome::Fail => ReferenceOutcome::Failed,
+            GateOutcome::Fail => ReferenceOutcome::mismatch_outcome(&report.classes),
             GateOutcome::Pass => {
                 let measures: Vec<usize> = self
                     .columns

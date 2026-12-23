@@ -1649,6 +1649,11 @@ expression: "json_schema::<RunScorecard>()"
           "type": "string"
         },
         {
+          "const": "matchingUndecided",
+          "description": "The matching budget was spent without a decisive mismatch.",
+          "type": "string"
+        },
+        {
           "$ref": "#/$defs/G1Class",
           "description": "The shared table matcher classified a mismatch."
         }

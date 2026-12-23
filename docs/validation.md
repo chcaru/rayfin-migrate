@@ -163,7 +163,13 @@ The outcome is one of three: **pass**, **fail**, or **not evaluable**. A workshe
 **A report without a complete value comparison does not pass.** The shared report branch writes
 `notFullyCompared` (`passed: false`, exit 5) when nothing failed but any in-scope visual did not
 match, including when there are no in-scope visuals. Missing or invalid capture evidence is
-incomplete, not a failed app query. A genuine failure exits 1. Only a nonempty scope where every
+incomplete, not a failed app query. If the matching budget runs out without a decisive mismatch
+(`unresolvedMatching` alone or with only `cellType`), the report holds the visual as
+`producedNotCompared` with the single reason `matchingUndecided`. A mismatch the matcher
+established still fails. Once the budget is spent, later groups with several real measures are
+not decided, so a plain difference there is held too. Tableau's value gate still fails a
+worksheet whose matching cannot finish; whether it should is a separate decision.
+A genuine report failure exits 1. Only a nonempty scope where every
 visual matched can be `passedNotFullyEvaluated` (`passed: false`, exit 5); the scorecard lists the
 gates not run. This branch has no registered source yet. Tableau continues to use the workbook
 rule above.
@@ -219,7 +225,8 @@ Version 9 requires exactly one of `workbook` and `report`. Its report form adds 
 `report.evidenceStatus`, required `report.rulesPrint` (a SHA-256 digest in 64 lowercase hexadecimal
 digits), and the result `notFullyCompared`. Each visual has a `reasons` list, which may be empty
 but cannot be absent or null. It holds distinct codes in declaration order: other reasons first,
-then every matcher class in its own declaration order. The reader refuses an earlier report
+then every matcher class in its own declaration order. `matchingUndecided` follows the existing
+non-matcher reasons, so older lists keep their order. The reader refuses an earlier report
 card without `rulesPrint` because its rules are unknown. Main's previous version 9 reader accepts
 this form but drops `reasons` and `rulesPrint`. No comparator is registered and no report card was
 published, so this has no effect and the version stays at 9. Adding a reason later does not raise

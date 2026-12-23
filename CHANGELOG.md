@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Hold report visuals when matching cannot finish
+
+When the matching budget runs out without a decisive mismatch, the report scorecard records
+`matchingUndecided` and leaves the visual uncompared. A mismatch the matcher established still
+fails. Once the budget is spent, later groups with several real measures are not decided, so a
+plain difference there is held too. Tableau's value gate still fails in this case; whether it
+should is a separate decision. The scorecard stays at version 9. No report comparator is
+registered, so no result changes today.
+
 ## 2026-12-23: Short Text calculations in Access SQL projects
 
 `access data` writes supported Short Text calculations as SQL computed columns, not
