@@ -18,6 +18,9 @@ use sha2::{Digest, Sha256};
 #[path = "report_comparison/conformance.rs"]
 mod conformance;
 
+#[path = "report_comparison/join.rs"]
+mod join;
+
 #[path = "report_comparison/values.rs"]
 mod values;
 

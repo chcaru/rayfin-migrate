@@ -10,7 +10,7 @@ use super::capture::{
     Visual, WindowMode, native_cell,
 };
 
-mod matching;
+pub(super) mod matching;
 mod seam;
 #[cfg(test)]
 mod seam_tests;
@@ -46,8 +46,8 @@ pub fn projection_id(table: &str, field: &str, projection: Projection<'_>) -> St
 /// A checked native projection at displayed grain. The caller must omit technical columns.
 #[derive(Clone)]
 pub struct NativeTable {
-    columns: Vec<Column>,
-    rows: Vec<NativeRow>,
+    pub(super) columns: Vec<Column>,
+    pub(super) rows: Vec<NativeRow>,
 }
 
 /// One native row. A total band is explicit and is never inferred from nulls.
@@ -151,7 +151,7 @@ pub struct VisualComparison {
 }
 
 impl VisualComparison {
-    fn new(outcome: Outcome, reasons: Vec<Reason>) -> Self {
+    pub(super) fn new(outcome: Outcome, reasons: Vec<Reason>) -> Self {
         Self {
             outcome,
             reasons,
@@ -164,7 +164,7 @@ impl VisualComparison {
         }
     }
 
-    fn hold(reason: Reason) -> Self {
+    pub(super) fn hold(reason: Reason) -> Self {
         Self::new(Outcome::ProducedNotCompared, vec![reason])
     }
 
@@ -317,13 +317,27 @@ pub fn decimal4_units(unscaled: i128, scale: u8) -> Option<i64> {
     i64::try_from(units).ok()
 }
 
-fn capture_hold(visual: &Visual) -> Option<Reason> {
+pub(super) fn capture_hold(visual: &Visual) -> Option<Reason> {
     match visual.record.status {
         Status::UnknownShape => Some(Reason::UnknownShape),
         Status::Failed => Some(visual.record.reason.unwrap_or(Reason::CaptureFailed)),
         _ if !visual.state_certified => Some(Reason::UnsupportedState),
         _ => None,
     }
+}
+
+pub(super) fn known_window(visual: &Visual) -> bool {
+    let visual = &visual.record;
+    visual.status == Status::Windowed
+        || visual.window.as_ref().is_some_and(|w| {
+            w.hidden(
+                visual
+                    .rows
+                    .iter()
+                    .filter(|r| r.role == RowRole::Detail)
+                    .count(),
+            )
+        })
 }
 
 /// Compare one bound visual without interpreting a window, absent evidence or an empty pair
@@ -352,20 +366,10 @@ pub fn compare_visual(visual: Option<&Visual>, candidate: Candidate) -> VisualCo
     {
         return VisualComparison::hold(reason);
     }
-    let visual = &visual.record;
-    if visual.status == Status::Windowed
-        || visual.window.as_ref().is_some_and(|w| {
-            w.hidden(
-                visual
-                    .rows
-                    .iter()
-                    .filter(|r| r.role == RowRole::Detail)
-                    .count(),
-            )
-        })
-    {
+    if known_window(visual) {
         return VisualComparison::hold(Reason::Windowed);
     }
+    let visual = &visual.record;
     let (table, full_count) = match candidate {
         Candidate::Held(reason) => return VisualComparison::hold(reason),
         Candidate::Failed(_) => return VisualComparison::mismatch(G1Class::InvalidCandidate),

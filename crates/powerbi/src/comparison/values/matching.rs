@@ -51,7 +51,7 @@ pub(super) fn atom(cell: &Cell, ty: NativeType) -> Option<Atom<'_>> {
 }
 
 #[derive(Clone, Copy)]
-enum Pair {
+pub(in crate::comparison) enum Pair {
     Exact,
     IntegerReal,
     RealMeasure,
@@ -59,7 +59,7 @@ enum Pair {
 }
 
 impl Pair {
-    fn new(a: NativeType, b: NativeType, key: bool) -> Option<Self> {
+    pub(in crate::comparison) fn new(a: NativeType, b: NativeType, key: bool) -> Option<Self> {
         use NativeType as N;
         Some(match (a, b) {
             (N::F64, N::F64) if !key => Self::RealMeasure,

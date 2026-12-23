@@ -1,4 +1,4 @@
-//! Read Power BI capture evidence and compare one bound visual without running a query.
+//! Read Power BI capture evidence, compare native values, and join project visuals to typed replies.
 
 #![allow(
     clippy::disallowed_types,
@@ -7,6 +7,7 @@
 )]
 
 mod capture;
+pub mod join;
 mod values;
 
 pub use capture::{

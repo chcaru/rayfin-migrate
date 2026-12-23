@@ -1,4 +1,4 @@
-//! Producer-only facts from the same bounded documents the inventory reads.
+//! Internal facts from the same bounded documents the inventory reads.
 
 use crate::Limit;
 use crate::budget::Budget;
@@ -38,6 +38,7 @@ impl ElementFormat {
 #[derive(Debug, Default)]
 pub(crate) struct VisualFacts {
     pub(crate) has_root_group: bool,
+    pub(crate) plain_slicer_data: bool,
     pub(crate) conditional_formatting: bool,
     pub(crate) analytics_line: bool,
     pub(crate) drill_disabled: bool,
@@ -54,6 +55,10 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
         return Ok(facts);
     };
     let kind = get(b, body, "visualType")?.and_then(|v| v.text().ok());
+    if kind.is_some_and(|kind| kind.as_str() == "slicer") {
+        facts.plain_slicer_data = plain_slicer_data(b, body)?;
+        return Ok(facts);
+    }
     if !matches!(
         kind.map(Text::as_str),
         Some("card" | "clusteredColumnChart" | "clusteredBarChart" | "lineChart")
@@ -85,6 +90,25 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
         }
     }
     Ok(facts)
+}
+
+fn plain_slicer_data(b: &Budget, body: &Json) -> Result<bool, Limit> {
+    let Some(objects) = get(b, body, "objects")? else {
+        return Ok(false);
+    };
+    if get(b, objects, "selection")?.is_some() {
+        return Ok(false);
+    }
+    let Some(entry) = get(b, objects, "data")?.and_then(|data| data.len_is_one().ok()) else {
+        return Ok(false);
+    };
+    let Some(properties) = get(b, entry, "properties")? else {
+        return Ok(false);
+    };
+    Ok(
+        members(b, entry)?.all(|(name, _)| name.as_str() == "properties")
+            && members(b, properties)?.all(|(name, _)| name.as_str() == "mode"),
+    )
 }
 
 fn get<'a>(b: &Budget, node: &'a Json, key: &str) -> Result<Option<&'a Json>, Limit> {

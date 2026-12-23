@@ -847,7 +847,7 @@ model. No produced page has been compared with Power BI.
 
 The Power BI library can compare one visual with a caller-supplied native table. The
 page's results are read by tooling outside this repository. There is no comparison
-command, project join, or query execution in this library.
+command or query execution in this library.
 
 - A UTF-8 JSON record has `version: 1`, `source: "powerBi"`, `report` (`id`, `revision`),
   `model` (`id`, `revision`, `dataEpoch`), `idForm` (`live` or `fixtureAlias`),
@@ -930,8 +930,8 @@ observed filters and full grain. A capture alone cannot produce a match.
 A known hidden window is `windowed`, even if its mode is unknown. Completeness
 is a capture claim, not a row count proved by the reader. A complete unreduced
 capture can declare `noReduction`; a request for reduction contradicts that basis.
-With no independent count, a complete claim is accepted as evidence and a differing
-candidate fails.
+With no independent count, the single-visual comparison accepts a complete claim
+as evidence, and a differing candidate fails.
 An independent nonblank group count above or below the captured count holds a
 claim of completeness as `completenessUndecided`. An empty sampled chart is
 `comparable` with zero rows, not `noData`, until independent evidence establishes
@@ -977,6 +977,70 @@ capture evidence before a query-not-run hold. The complete example is `capture.j
 beside the invented PBIP. It uses `fixtureAlias`; its values describe the
 invented model's generated rows after its invented page filter. Its values and
 revision labels are not evidence from a live report.
+
+### Join a project to typed results
+
+The project comparison library joins technical page and visual names to the
+producer's bindings and follows the emitted zone, sheet and static query. It
+reports exclusions and retains the producer's refusal code for a placeholder.
+It derives the expected saved-open key from the local definition and independently
+verified run settings. A capture supplies observed state, not the expected state.
+The saved-open proof does not cover bookmarks, default sort, hierarchies,
+synced or restricted slicers, or filters other than literal `in` and `And`.
+`clockDependent` means query-time clock dependence could not be excluded, not
+that a clock was observed. Any role, culture, perspective, named expression or
+data-source declaration, report extension, calculation group, or non-import
+storage holds the whole page. A calculated column, field parameter, or non-plain
+measure expression can hold the owning visual; an unsafe report or page filter
+holds the whole page. A clock read only at refresh supplies the same stored
+values to both queries while the attested data epoch is unchanged.
+
+The caller must establish that the opened project is the definition at the
+attested report and model revisions. The join compares report ID and revision,
+model ID and revision, and data epoch with the capture; it cannot see the
+published definition. Report ID also owns the report filters. The caller
+supplies verified locale, CSS-pixel viewport, and a tag for effective filters
+and roles; runs both queries against the attested model, principal, and locale;
+and rechecks revisions and refresh after each query, even on failure. A caller
+seeking live evidence must reject captures marked `fixtureAlias`.
+
+The join decides in this order:
+
+1. Keep the producer's refusal code for a placeholder. Visible group members
+   are refused as `visualGroup`; visuals on a named page without a readable
+   size are `notProduced`.
+2. Before sending a query, hold an absent page or zone, duplicate names,
+   unpublished local schema, unverified revision, or unbound or dynamic module.
+3. Send the app query, recheck revision, then report a verified engine
+   refusal, timeout, or memory failure.
+4. Hold a record for the wrong report, model, revision, or refresh.
+5. Hold absent record, page, or visual evidence, or a failed capture.
+6. Hold unprovable expected state or clock independence.
+7. Check the record's binding, shape, state, types and window. With those
+   prerequisites verified, a proved column mismatch fails before unread
+   types, row bands, window or completeness can hold the verdict.
+   Without a record nothing is compared, and a state the join cannot derive
+   (a drill level, bookmark, or field parameter) can change the displayed
+   columns. Checking the clock with the state can over-hold, never falsely match.
+8. Apply the single-visual value rules. The join requires an independently
+   certified unreduced, uncapped result or a separate nonblank detail-group
+   count to establish completeness; the capture claim alone is insufficient.
+   If a count is requested, a failed post-count revision check holds the verdict.
+   Two complete empty tables whose column IDs and roles agree hold as
+   `bothTablesEmpty` even if their declared types cannot be paired; the result
+   still needs the exact emitted aliases.
+   A complete `noData` record against nonempty app rows fails only at verified
+   count zero, or, without a count, if the caller has independently certified
+   that nothing was reduced.
+   A contradictory positive count leaves completeness undecided.
+
+The caller supplies complete, typed results with exact aliases. No saved sort
+means no expected order: the value comparison does not depend on order. A
+first-N diagnostic requires explicit engine order (including null and collation
+semantics), a verified count, and a unique cut. An equal leading real sort
+measure cannot certify a cut merely because a later key differs. The diagnostic
+cannot turn a window into a match. The join has no service client and does not
+change the offline producer.
 
 ## Goal
 

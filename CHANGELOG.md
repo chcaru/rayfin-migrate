@@ -8,6 +8,17 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Bind Power BI project visuals for offline comparison
+
+The Power BI library joins exact technical visual names to the emitted static
+query, checks saved state against independent settings, and binds typed query
+answers for the existing value matcher. Visible group members stay in scope.
+Missing or failed capture evidence remains distinct from an unproved saved state.
+A proved column mismatch fails even for windowed evidence; two complete empty
+tables whose column IDs and roles agree hold. A separate group count checks
+completeness; its failures stay separate from app query failures. No command,
+service call, or conversion result changes.
+
 ## 2026-12-23: Check the outlines painted for filled maps
 
 With the experimental maps switch, the mark gate reports whether each visible fill paints the
