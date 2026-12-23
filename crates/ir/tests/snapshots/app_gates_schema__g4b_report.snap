@@ -119,6 +119,11 @@ expression: "json_schema::<G4bReport>()"
           "const": "generatedCoordinateNotCompared",
           "description": "Generated coordinate numbers on an outline-only fill were not compared.",
           "type": "string"
+        },
+        {
+          "const": "paintedOutlineUndecided",
+          "description": "The painted outline could not be judged. The message names the missing or unusable evidence.",
+          "type": "string"
         }
       ]
     },

@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use rfm_fabric::dax::{DaxQuery, DaxResult};
 use rfm_ir::app::{AppInput, QueryFieldType, QueryModule, ZoneRender};
 use rfm_ir::gates::{
-    DataMode, FailedCheck, G1Report, G2Report, G4aReport, G4bReport, G4cReport, G6StepKind, GateId,
-    GateOutcome, LibraryLayer, SheetLayer,
+    DataMode, FailedCheck, G1Report, G2Report, G4aOutline, G4aReport, G4bReport, G4cReport,
+    G6StepKind, GateId, GateOutcome, LibraryLayer, SheetLayer,
 };
 use rfm_ir::oracle::{Column, OracleCapture};
 use rfm_ir::plan::{DataPlan, ResultColumn, ResultSource, ScalarType};
@@ -468,7 +468,28 @@ pub fn check(
         // Judged against the whole input, so that a button to a page the check did not open still
         // finds it, then cut to the pages it opened.
         let mut b = g4::g4b(&input, capture.as_ref(), &view, &render);
-        let mut a = g4::g4a(&input, capture.as_ref(), &render);
+        let outline_model: Option<rfm_ir::semantic::SemanticModel> =
+            match util::read_json(&inputs.dir.join(super::OUTLINE_MODEL)) {
+                Ok(model) => Some(model),
+                Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+                    None
+                }
+                Err(_) => {
+                    c.notes
+                        .push("the kept outline model could not be read".into());
+                    None
+                }
+            };
+        let mut a = g4::g4a_with_geography(
+            &input,
+            capture.as_ref(),
+            &render,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            outline_model
+                .as_ref()
+                .map(|model| (model, options.packages)),
+        );
         if !c.result.reached.everything {
             reached_part(&mut b, &mut a, &scoped, &render);
         }
@@ -545,6 +566,12 @@ pub fn check(
     let scope = Scope {
         g2: g2_report.is_some(),
         fixture: fixture.is_some(),
+        marks: fixture.as_ref().map_or_else(BTreeMap::new, |(a, _, _)| {
+            a.worksheets
+                .iter()
+                .map(|w| (w.worksheet.clone(), w.painted_outlines.clone()))
+                .collect()
+        }),
         dashboards: scoped.dashboards.iter().map(|d| d.name.clone()).collect(),
         worksheets: shown(&scoped),
         g1: c.result.g1.iter().map(|r| r.worksheet.clone()).collect(),
@@ -1218,12 +1245,48 @@ fn scalar(data_type: &str) -> Option<ScalarType> {
 struct Scope {
     g2: bool,
     fixture: bool,
+    marks: BTreeMap<String, Vec<G4aOutline>>,
     dashboards: BTreeSet<String>,
     worksheets: BTreeSet<String>,
     g1: BTreeSet<String>,
 }
 
 impl Scope {
+    fn outline(&self, worksheet: &str, prior: &[G4aOutline]) -> (CheckOutcome, Option<String>) {
+        let unavailable = |reason: &str| (CheckOutcome::NotEvaluable, Some(reason.to_owned()));
+        let Some(outlines) = self.marks.get(worksheet) else {
+            return unavailable("no painted outline comparison was made on this worksheet");
+        };
+        let checks = || outlines.iter().filter(|c| !c.not_checked);
+        if let Some(check) = checks().find(|c| c.outcome == GateOutcome::Fail) {
+            return (CheckOutcome::Fail, Some(check.details.join("; ")));
+        }
+        if let Some(check) = checks().find(|c| c.outcome == GateOutcome::NotEvaluable) {
+            return unavailable(&check.details.join("; "));
+        }
+        let failed = || {
+            prior
+                .iter()
+                .filter(|c| !c.not_checked && c.outcome == GateOutcome::Fail)
+        };
+        if failed().next().is_none() {
+            return unavailable("the original painted outline comparison is unavailable");
+        }
+        for original in failed() {
+            if let Some(dashboard) = &original.dashboard
+                && !self.dashboards.contains(dashboard)
+            {
+                return unavailable(&format!(
+                    "the failed outline on {dashboard} was not rechecked"
+                ));
+            }
+            if !checks().any(|c| c.layer == original.layer && c.dashboard == original.dashboard) {
+                return unavailable("the originally failing outline was not rechecked");
+            }
+        }
+        (CheckOutcome::Pass, None)
+    }
+
     fn covers(&self, f: &Finding) -> bool {
         if matches!(
             f.class,
@@ -1474,6 +1537,25 @@ impl<'a> Checked<'a> {
         };
         let was = in_scope(before);
         let is = in_scope(after);
+        let assembled = (before.source == Source::App)
+            .then(|| util::read_json::<G4aReport>(&before.dir.join("reports/g4a.json")).ok())
+            .flatten();
+        let prior_outlines = |worksheet: &str| {
+            before
+                .worksheets
+                .iter()
+                .find(|w| w.worksheet == worksheet)
+                .map(|w| w.painted_outlines_fixture.as_slice())
+                .or_else(|| {
+                    assembled
+                        .as_ref()?
+                        .worksheets
+                        .iter()
+                        .find(|w| w.worksheet == worksheet)
+                        .map(|w| w.painted_outlines.as_slice())
+                })
+                .unwrap_or_default()
+        };
         let reference = |f: &Finding| CheckRef {
             gate: f.gate.clone(),
             check: f.check.clone(),
@@ -1489,7 +1571,12 @@ impl<'a> Checked<'a> {
         };
         self.result.now_pass = unique(
             was.iter()
-                .filter(|(id, _)| !is.contains_key(*id))
+                .filter(|(id, f)| {
+                    !is.contains_key(*id)
+                        && (f.key != "g4a|paintedOutline"
+                            || scope.outline(&f.subject, prior_outlines(&f.subject)).0
+                                == CheckOutcome::Pass)
+                })
                 .map(|(_, f)| reference(f))
                 .collect(),
         );
@@ -1514,7 +1601,7 @@ impl<'a> Checked<'a> {
             .item
             .subjects
             .iter()
-            .map(|s| self.subject(s, &is, scope))
+            .map(|s| self.subject(s, &is, scope, prior_outlines(&s.subject)))
             .collect();
         self.result.subjects = subjects;
     }
@@ -1524,8 +1611,9 @@ impl<'a> Checked<'a> {
         s: &Subject,
         after: &BTreeMap<Identity, Finding>,
         scope: &Scope,
+        prior_outlines: &[G4aOutline],
     ) -> SubjectOutcome {
-        let (outcome, reason) = self.subject_outcome(s, after, scope);
+        let (outcome, reason) = self.subject_outcome(s, after, scope, prior_outlines);
         SubjectOutcome {
             subject: s.subject.clone(),
             worksheet: s.worksheet.clone(),
@@ -1540,6 +1628,7 @@ impl<'a> Checked<'a> {
         s: &Subject,
         after: &BTreeMap<Identity, Finding>,
         scope: &Scope,
+        prior_outlines: &[G4aOutline],
     ) -> (CheckOutcome, Option<String>) {
         let item = self.item;
         let lines: Vec<&Finding> = item
@@ -1644,6 +1733,9 @@ impl<'a> Checked<'a> {
         }
         let mode = fixture_lines.first().and_then(|f| f.mode);
         let still = after.contains_key(&(item.key.clone(), mode, s.subject.clone()));
+        if item.key == "g4a|paintedOutline" && !still {
+            return scope.outline(&s.subject, prior_outlines);
+        }
         let live = lines.iter().any(|f| f.mode == Some(DataMode::Live));
         match (still, live) {
             (true, _) => (CheckOutcome::Fail, Some("still found".into())),
@@ -2004,6 +2096,73 @@ mod tests {
     }
 
     #[test]
+    fn an_outline_failure_is_not_repaired_without_a_passing_outline_check() {
+        let mut before = inputs();
+        before.failed = serde_json::from_value(json!([{
+            "gate": "g4a", "mode": "fixture", "subject": "Sales by Region",
+            "check": "paintedOutline", "message": "the painted feature has the wrong ID"
+        }]))
+        .unwrap();
+        before.worksheets = serde_json::from_value(json!([{
+            "worksheet": "Sales by Region", "planned": true, "dax": true,
+            "paintedOutlinesFixture": [{
+                "dashboard": "Overview", "layer": 0, "outcome": "fail",
+                "expected": 1, "rendered": 1, "matched": 0
+            }]
+        }]))
+        .unwrap();
+        let item = items(&before).into_iter().next().unwrap();
+        let mut scope = Scope {
+            g2: false,
+            fixture: true,
+            marks: BTreeMap::new(),
+            dashboards: BTreeSet::from(["Overview".to_owned()]),
+            worksheets: BTreeSet::from(["Sales by Region".to_owned()]),
+            g1: BTreeSet::new(),
+        };
+        let mut c = Checked::new(&before, &item, Path::new("out/check"), "evaluator");
+        c.judge(&before, &inputs(), &scope);
+        assert_eq!(
+            c.result.subjects[0].outcome,
+            CheckOutcome::NotEvaluable,
+            "another edit on this page is not evidence that the outline was repaired"
+        );
+        assert!(c.result.now_pass.is_empty());
+        for (dashboard, outline, not_checked, expected) in [
+            ("Overview", "fail", false, CheckOutcome::Fail),
+            (
+                "Overview",
+                "notEvaluable",
+                false,
+                CheckOutcome::NotEvaluable,
+            ),
+            ("Overview", "notEvaluable", true, CheckOutcome::NotEvaluable),
+            ("Another page", "pass", false, CheckOutcome::NotEvaluable),
+            ("Overview", "pass", false, CheckOutcome::Pass),
+        ] {
+            scope.dashboards = BTreeSet::from([dashboard.to_owned()]);
+            scope.marks.insert(
+                "Sales by Region".into(),
+                serde_json::from_value(json!([{
+                    "dashboard": dashboard, "layer": 0, "outcome": outline,
+                    "expected": 1, "rendered": 1, "matched": usize::from(outline == "pass"),
+                    "notChecked": not_checked, "details": ["outline evidence"]
+                }]))
+                .unwrap(),
+            );
+            c.judge(&before, &inputs(), &scope);
+            assert_eq!(
+                c.result.subjects[0].outcome, expected,
+                "{dashboard}: {outline}"
+            );
+            assert_eq!(
+                c.result.now_pass.len(),
+                usize::from(expected == CheckOutcome::Pass)
+            );
+        }
+    }
+
+    #[test]
     fn subjects_that_pass_now_and_a_new_difference_on_a_reached_page_are_told_apart() {
         let mut before = inputs();
         before.g4c = vec![(DataMode::Fixture, guide_colours())];
@@ -2020,6 +2179,7 @@ mod tests {
         let scope = Scope {
             g2: false,
             fixture: true,
+            marks: BTreeMap::new(),
             dashboards: BTreeSet::from(["Overview".to_owned()]),
             worksheets: BTreeSet::new(),
             g1: BTreeSet::new(),
@@ -2069,6 +2229,7 @@ mod tests {
         let scope = Scope {
             g2: true,
             fixture: true,
+            marks: BTreeMap::new(),
             dashboards: BTreeSet::from(["Overview".to_owned()]),
             worksheets: BTreeSet::from(["Sales by Region".to_owned()]),
             g1: BTreeSet::from(["Sales by Region".to_owned()]),

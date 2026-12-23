@@ -2425,7 +2425,7 @@ pub fn render(p: &Portfolio) -> String {
             .iter()
             .map(|u| {
                 (
-                    u.cause != crate::score::COORDINATES_NOT_COMPARED,
+                    crate::score::missing_input(&u.cause),
                     u.gate.label(),
                     u.supply.as_str(),
                 )
@@ -3137,6 +3137,30 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn undecided_outline_portfolio_points_to_the_reasons() {
+        let mut card = card(RunResult::PassedNotFullyEvaluated, Vec::new());
+        card.version = rfm_ir::gates::RUN_SCORECARD_VERSION;
+        card.unevaluated = vec![crate::score::tests::undecided_outline()];
+        let row = row(
+            &job("a"),
+            &record("a", Some(NOT_FULLY_EVALUATED_EXIT)),
+            Some(&card),
+            "s",
+        );
+        let p = summarize(card.tool, "m.toml", vec![row]);
+        let text = render(&p);
+        let line = text
+            .lines()
+            .find(|line| line.contains("workbooks without G4a:"))
+            .unwrap();
+        assert!(
+            line.contains("without G4a: the painted outline is undecided; see the reasons in G4a"),
+            "{line}"
+        );
+        assert!(!text.contains("for want of an input"));
+    }
+
+    #[test]
     fn a_blocker_line_gives_its_lane_and_construct() {
         assert_eq!(
             construct_of("P012 tableCalc: RANK over a pane"),
@@ -3179,6 +3203,8 @@ mod tests {
             reads_clock: false,
             g4a_fixture: Some(GateOutcome::Pass),
             g4a_live: planned.then_some(outcome),
+            painted_outlines_fixture: Vec::new(),
+            painted_outlines_live: Vec::new(),
             live_data: planned.then_some(GateOutcome::Pass),
             live_mismatches: Vec::new(),
             module: None,

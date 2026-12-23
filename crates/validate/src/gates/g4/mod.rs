@@ -20,6 +20,7 @@
 mod fidelity;
 mod live;
 mod load;
+mod outline;
 mod ramp;
 mod reference;
 mod render;
@@ -28,6 +29,7 @@ mod tabs;
 mod totals;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use rfm_ir::NodeId;
 use rfm_ir::app::{
@@ -2024,6 +2026,20 @@ pub fn g4a_with_coordinates(
     held: &BTreeMap<String, (String, String)>,
     coordinates: &BTreeMap<String, GeneratedCoordinates>,
 ) -> G4aReport {
+    g4a_with_geography(input, capture, render, held, coordinates, None)
+}
+
+/// Checks marks with the source model and the packages directory used by the run, which allow
+/// filled outlines to be judged independently of the app's selected feature.
+#[must_use]
+pub fn g4a_with_geography(
+    input: &AppInput,
+    capture: Option<&OracleCapture>,
+    render: &Render,
+    held: &BTreeMap<String, (String, String)>,
+    coordinates: &BTreeMap<String, GeneratedCoordinates>,
+    geography: Option<(&rfm_ir::semantic::SemanticModel, &Path)>,
+) -> G4aReport {
     let app = input.app.package.clone();
     let failure = input
         .check_pages()
@@ -2081,9 +2097,48 @@ pub fn g4a_with_coordinates(
             out
         })
         .collect();
+    let outlines = outline::Reference::new(geography);
     for (w, sheet) in worksheets.iter_mut().zip(&input.sheets) {
         if let Some((reason, message)) = held.get(&sheet.query) {
             hold_by_g1(w, reason, message);
+        }
+        if !outline::applies(sheet) {
+            continue;
+        }
+        let charts: Vec<(&str, &Value)> = render
+            .dashboards
+            .iter()
+            .flat_map(|d| {
+                d.snapshot["charts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c["id"] == sheet.dom_id)
+                    .map(|c| (d.dashboard.as_str(), c))
+            })
+            .collect();
+        w.painted_outlines = outlines.check(input, sheet, &charts);
+        // A separate outline check cannot change a held sheet's outcome.
+        if w.outcome == GateOutcome::Pass {
+            if w.painted_outlines
+                .iter()
+                .any(|c| c.outcome == GateOutcome::Fail)
+            {
+                w.outcome = GateOutcome::Fail;
+            } else if let Some(check) = w
+                .painted_outlines
+                .iter()
+                .find(|c| c.outcome == GateOutcome::NotEvaluable && !c.not_checked)
+            {
+                w.outcome = GateOutcome::NotEvaluable;
+                w.not_evaluable = Some(AppNotEvaluable {
+                    reason: AppNotEvaluableReason::PaintedOutlineUndecided,
+                    message: format!(
+                        "painted outlines not evaluated: {}",
+                        check.details.join("; ")
+                    ),
+                });
+            }
         }
     }
     let (outcome, not_evaluable) = combine(
@@ -2226,6 +2281,7 @@ fn g4a_worksheet(
         fallback: None,
         disagreements: Vec::new(),
         data: Vec::new(),
+        painted_outlines: Vec::new(),
         references: Vec::new(),
         totals: Vec::new(),
     };

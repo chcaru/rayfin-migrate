@@ -438,7 +438,7 @@ fn domain_failure(control: &crate::data::DomainCheck) -> String {
 
 pub(crate) const COORDINATES_NOT_COMPARED: &str = "generatedCoordinateNotCompared";
 const CHECK_OUTLINES: &str =
-    "generated coordinate numbers were not compared; verify the painted outlines separately";
+    "generated coordinate numbers were not compared; see the separate G4a painted outline result";
 
 fn coordinate_details(results: &Results, gate: GateId) -> Vec<String> {
     let Some((a, _, live)) = &results.live else {
@@ -492,9 +492,10 @@ fn append_coordinate_details(card: &mut GateCard, results: &Results) {
 /// (`noScenarioJudged`, with each scenario's cause). G3 fails a run only by failing. The domain
 /// gate when a filter control was not compared because the capture holds no domains
 /// (`domainsNotCaptured`), or no filters of its worksheet (`filtersNotCaptured`, naming the
-/// worksheets). The generated-coordinate hold in the two live checks needs separate visual
-/// verification rather than a missing input. The rule behind [`RunResult::PassedNotFullyEvaluated`], for `run`,
-/// `fleet run` and the portfolio alike.
+/// worksheets). The live generated-coordinate hold is not a missing input; G4a reports its
+/// outline verdict separately. An undecided outline remains unevaluated even if another check
+/// fails. The rule behind [`RunResult::PassedNotFullyEvaluated`], for `run`, `fleet run` and the
+/// portfolio alike.
 fn left_unevaluated(results: &Results) -> Vec<Unevaluated> {
     let mut out = Vec::new();
     for gate in [GateId::G4a, GateId::LiveData] {
@@ -504,6 +505,24 @@ fn left_unevaluated(results: &Results) -> Vec<Unevaluated> {
                 mode: Some(DataMode::Live),
                 cause: COORDINATES_NOT_COMPARED.to_owned(),
                 supply: CHECK_OUTLINES.to_owned(),
+            });
+        }
+    }
+    for (mode, report) in [
+        (DataMode::Fixture, results.fixture.as_ref().map(|(a, _)| a)),
+        (DataMode::Live, results.live.as_ref().map(|(a, _, _)| a)),
+    ] {
+        if report.is_some_and(|a| {
+            a.worksheets
+                .iter()
+                .flat_map(|w| &w.painted_outlines)
+                .any(|c| !c.not_checked && c.outcome == GateOutcome::NotEvaluable)
+        }) {
+            out.push(Unevaluated {
+                gate: GateId::G4a,
+                mode: Some(mode),
+                cause: OUTLINE_UNDECIDED.into(),
+                supply: "the painted outline is undecided; see the reasons in G4a".into(),
             });
         }
     }
@@ -657,7 +676,13 @@ pub(crate) const SUPPLY_DOMAINS: &str = "the capture holds no domains; take it a
      the manifest's `capture`) and run the batch again: it takes that capture again, with the \
      domains unless given --no-domains, and reuses the rendered view";
 
-/// The gates a scorecard left unevaluated for want of an input the user can give: its own list
+const OUTLINE_UNDECIDED: &str = "paintedOutlineUndecided";
+
+pub(crate) fn missing_input(cause: &str) -> bool {
+    !matches!(cause, COORDINATES_NOT_COMPARED | OUTLINE_UNDECIDED)
+}
+
+/// The gates a scorecard left unevaluated: its own list
 /// from version 5; for an earlier scorecard, G4c in each mode whose card says it had no
 /// readable rendered view (G3's cause was not recorded then).
 #[must_use]
@@ -715,7 +740,7 @@ pub fn unevaluated_line(unevaluated: &[Unevaluated]) -> Option<String> {
             Some(mode) => format!("{} ({})", u.gate.label(), mode.as_str()),
             None => u.gate.label().to_owned(),
         };
-        let is_input = u.cause != COORDINATES_NOT_COMPARED;
+        let is_input = missing_input(&u.cause);
         match supplies
             .iter_mut()
             .find(|(input, s, _)| *input == is_input && *s == u.supply)
@@ -928,6 +953,29 @@ pub(crate) fn failed_checks(results: &Results) -> Vec<FailedCheck> {
                         layer.extra.len()
                     ),
                 );
+            }
+            if sheet.outcome == GateOutcome::Fail {
+                for check in sheet
+                    .painted_outlines
+                    .iter()
+                    .filter(|c| c.outcome == GateOutcome::Fail)
+                {
+                    push(
+                        GateId::G4a,
+                        Some(mode),
+                        &sheet.worksheet,
+                        "paintedOutline",
+                        format!(
+                            "layer {}{}: {}",
+                            check.layer,
+                            check
+                                .dashboard
+                                .as_ref()
+                                .map_or_else(String::new, |name| format!(" on {name}")),
+                            check.details.join("; ")
+                        ),
+                    );
+                }
             }
         }
     }
@@ -1161,14 +1209,15 @@ fn worksheets(
             for construct in &left_out {
                 *omissions.entry(construct.clone()).or_default() += 1;
             }
-            let by_sheet = |report: Option<&G4aReport>| {
-                report.and_then(|r| {
-                    r.worksheets
-                        .iter()
-                        .find(|w| w.worksheet == name)
-                        .map(|w| w.outcome)
-                })
+            let marks = |report: Option<&G4aReport>| {
+                report
+                    .and_then(|r| r.worksheets.iter().find(|w| w.worksheet == name))
+                    .map_or((None, Vec::new()), |w| {
+                        (Some(w.outcome), w.painted_outlines.clone())
+                    })
             };
+            let (g4a_fixture, painted_outlines_fixture) = marks(fixture_g4a);
+            let (g4a_live, painted_outlines_live) = marks(live_g4a);
             let live_query =
                 query.and_then(|q| live_data?.queries.iter().find(|l| l.query == q.name));
             let planned_module = results.data.as_ref().and_then(|d| {
@@ -1217,8 +1266,10 @@ fn worksheets(
                 fused_detail: data.and_then(|d| d.fused_detail.clone()),
                 g1_evidence: g1_evidence(data, results.g3_live.as_ref(), &name),
                 reads_clock: reads_clock(results, &name),
-                g4a_fixture: by_sheet(fixture_g4a),
-                g4a_live: by_sheet(live_g4a),
+                g4a_fixture,
+                g4a_live,
+                painted_outlines_fixture,
+                painted_outlines_live,
                 live_data: live_query.map(|l| l.outcome),
                 live_mismatches: live_query
                     .map(|l| {
@@ -1697,6 +1748,7 @@ fn tooltip_reason(why: &AppNotEvaluable) -> &'static str {
         R::NoLayoutPlan => "noLayoutPlan",
         R::Calibrating => "calibrating",
         R::GeneratedCoordinateNotCompared => "generatedCoordinateNotCompared",
+        R::PaintedOutlineUndecided => "paintedOutlineUndecided",
     }
 }
 
@@ -2894,14 +2946,10 @@ pub fn pull_request(card: &RunScorecard) -> String {
             RunResult::PassedNotFullyEvaluated => format!(
                 " ({} gates not evaluated{}, listed below; not a pass)",
                 card.unevaluated.len(),
-                if card
-                    .unevaluated
-                    .iter()
-                    .any(|u| u.cause == COORDINATES_NOT_COMPARED)
-                {
-                    ""
-                } else {
+                if card.unevaluated.iter().all(|u| missing_input(&u.cause)) {
                     " for want of an input"
+                } else {
+                    ""
                 }
             ),
             RunResult::NotFullyCompared => " (not a pass)".to_owned(),
@@ -3221,7 +3269,7 @@ pub fn commit_message(card: &RunScorecard, slug: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn identity() -> Identity {
@@ -4339,6 +4387,166 @@ mod tests {
         assert_eq!(g4b_coverage(&b).not_evaluable.get("noLayoutPlan"), Some(&2));
     }
 
+    pub(crate) fn undecided_outline() -> Unevaluated {
+        let a = serde_json::from_value(serde_json::json!({
+            "app":"test", "outcome":"notEvaluable", "worksheets":[{
+                "worksheet":"map", "chart":"map", "outcome":"notEvaluable", "disagreements":[],
+                "paintedOutlines":[{
+                    "layer":0, "dashboard":"Overview", "outcome":"notEvaluable",
+                    "expected":1, "rendered":1, "matched":0, "details":["outline evidence"]
+                }]
+            }]
+        }))
+        .unwrap();
+        let b = serde_json::from_value(
+            serde_json::json!({"app":"test","outcome":"pass","dashboards":[]}),
+        )
+        .unwrap();
+        left_unevaluated(&Results {
+            fixture: Some((a, b)),
+            ..Results::default()
+        })
+        .remove(0)
+    }
+
+    #[test]
+    fn undecided_outline_stderr_points_to_the_reasons() {
+        assert_eq!(
+            unevaluated_line(&[undecided_outline()]).unwrap(),
+            "not fully evaluated: G4a (fixture) not evaluated; the painted outline is undecided; \
+             see the reasons in G4a"
+        );
+    }
+
+    #[test]
+    fn undecided_outline_scorecard_does_not_ask_for_input() {
+        let mut card = scorecard(identity(), &Results::default(), Vec::new(), BTreeMap::new());
+        card.result = RunResult::PassedNotFullyEvaluated;
+        card.unevaluated = vec![undecided_outline()];
+        let text = pull_request(&card);
+        assert!(
+            text.contains("(1 gates not evaluated, listed below; not a pass)"),
+            "{}",
+            text.lines().nth(2).unwrap()
+        );
+        assert!(text.contains("the painted outline is undecided; see the reasons in G4a"));
+    }
+
+    #[test]
+    fn fixture_outlines_can_fail_a_run_while_live_coordinates_stay_held() {
+        let b: G4bReport = serde_json::from_value(
+            serde_json::json!({"app":"test","outcome":"pass","dashboards":[]}),
+        )
+        .unwrap();
+        let d: LiveDataReport =
+            serde_json::from_value(serde_json::json!({"app":"test","outcome":"pass","queries":[]}))
+                .unwrap();
+        let a = |outcome, outline, live| {
+            serde_json::from_value(serde_json::json!({
+                "app":"test", "outcome":outcome, "worksheets":[{
+                    "worksheet":"map", "chart":"map", "outcome":outcome, "disagreements":[],
+                    "data": if live { serde_json::json!([{
+                        "layer":0, "outcome":"notEvaluable", "expected":1, "rendered":1,
+                        "fields":["latitude","longitude"],
+                        "notEvaluable":{"reason":"generatedCoordinateNotCompared","message":"held"}
+                    }]) } else { serde_json::json!([]) },
+                    "paintedOutlines":[{
+                        "layer":0, "dashboard":"Overview", "outcome":outline,
+                        "expected":1, "rendered":1, "matched":usize::from(outline == "pass"),
+                        "details":["outline evidence"]
+                    }]
+                }]
+            }))
+            .unwrap()
+        };
+        for (fixture, live, expected) in [
+            ("pass", "pass", RunResult::PassedNotFullyEvaluated),
+            ("fail", "pass", RunResult::Failed),
+            ("notEvaluable", "pass", RunResult::Failed),
+            ("pass", "fail", RunResult::Failed),
+            ("pass", "notEvaluable", RunResult::Failed),
+        ] {
+            let live_sheet = if live == "pass" {
+                "notEvaluable"
+            } else {
+                "fail"
+            };
+            let results = Results {
+                data: Some(DataOutcome {
+                    geographic: BTreeMap::new(),
+                    model: "test".into(),
+                    model_id: None,
+                    steps: vec![],
+                    sheets: vec![crate::data::tests::sheet_with_fused(
+                        "map",
+                        GateOutcome::Pass,
+                        &[],
+                    )],
+                    g0: Some(GateOutcome::Pass),
+                    queries: Default::default(),
+                    plan: serde_json::from_value(serde_json::json!({"workbook":"wb:w"})).unwrap(),
+                    capture: "capture.json".into(),
+                    key: "key".into(),
+                    artifacts: BTreeMap::new(),
+                    unheld_dates: vec![],
+                    items: Default::default(),
+                    prints: Default::default(),
+                }),
+                input: Some(tooltip_input()),
+                g6: Some(G6Report {
+                    app: "test".into(),
+                    outcome: GateOutcome::Pass,
+                    steps: vec![],
+                    sheets: vec![],
+                }),
+                fixture: Some((a(fixture, fixture, false), b.clone())),
+                live: Some((a(live_sheet, live, true), b.clone(), d.clone())),
+                ..Results::default()
+            };
+            let mut card = scorecard(identity(), &results, Vec::new(), BTreeMap::new());
+            // The synthetic gate reports supply no worksheet queries or tooltip evidence.
+            card.worksheets.clear();
+            card.dashboards.clear();
+            settle(&mut card, None, |card| failures(card, &results));
+            assert_eq!(
+                result_of(&card),
+                expected,
+                "{fixture}/{live}: {:?}",
+                card.failures
+            );
+            assert!(!card.passed);
+            if fixture == "notEvaluable" {
+                assert_eq!(
+                    card.failures,
+                    [
+                        "G4a (fixture) was not evaluated: a pass requires it (the catalog entry says `notFullyEvaluated`)"
+                    ]
+                );
+            }
+            assert!(card.unevaluated.iter().any(|u| {
+                u.mode == Some(DataMode::Live) && u.cause == COORDINATES_NOT_COMPARED
+            }));
+            for (mode, outline) in [(DataMode::Fixture, fixture), (DataMode::Live, live)] {
+                assert_eq!(
+                    card.failed_checks.iter().any(|c| {
+                        c.gate == GateId::G4a && c.mode == Some(mode) && c.check == "paintedOutline"
+                    }),
+                    outline == "fail",
+                    "{mode:?} {outline}"
+                );
+                assert_eq!(
+                    card.unevaluated.iter().any(|u| {
+                        u.gate == GateId::G4a
+                            && u.mode == Some(mode)
+                            && u.cause == "paintedOutlineUndecided"
+                    }),
+                    outline == "notEvaluable",
+                    "{mode:?} {outline}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn either_live_coordinate_hold_prevents_a_pass() {
         use rfm_ir::reach::{AppWorksheet, Migrated, Reach};
@@ -4383,7 +4591,11 @@ mod tests {
             );
             card.worksheets = vec![
                 serde_json::from_value(serde_json::json!({
-                    "worksheet":"map", "planned":true, "dax":true, "g1":"pass"
+                    "worksheet":"map", "planned":true, "dax":true, "g1":"pass",
+                    "paintedOutlinesLive":[{
+                        "layer":0, "outcome": if a_is_held { "fail" } else { "pass" },
+                        "expected":21, "rendered":21, "matched": if a_is_held { 20 } else { 21 }
+                    }]
                 }))
                 .unwrap(),
             ];
@@ -4407,6 +4619,8 @@ mod tests {
             assert_eq!(result_of(&card), RunResult::PassedNotFullyEvaluated);
             assert!(!card.passed && !crate::portfolio::Wholly::of(&card).unwrap().proven);
             let page = crate::page::render(&card);
+            assert!(page.contains("G4a painted outline (live, layer 0):"));
+            assert!(page.contains("not equality with Tableau"));
             for detail in [
                 "Generated coordinate numbers were not compared",
                 "[geo].[lat]",
@@ -4421,7 +4635,7 @@ mod tests {
                     .contains("generatedCoordinateNotCompared")
             );
             assert!(!page.contains("supply a separate check"));
-            assert!(page.contains("verify the painted outlines separately"));
+            assert!(page.contains("see the separate G4a painted outline result"));
             card.failed_checks = vec![FailedCheck {
                 gate: GateId::G5,
                 mode: None,

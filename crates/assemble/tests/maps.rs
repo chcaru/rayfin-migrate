@@ -143,6 +143,162 @@ fn a_filled_maps_geometry_is_a_value_per_mark() {
     assert_eq!(attrs, 2, "a filled map and a filled layer");
 }
 
+#[test]
+fn painted_outline_and_planner_agree_on_hand_matched_members() {
+    use rfm_geo::gazetteer::{Gazetteer, Resolution, match_key};
+    use rfm_validate::gates::g4::{DashboardRender, Render, g4a_with_geography};
+    use serde_json::{Value, json};
+
+    let capture = capture();
+    let mut prepared =
+        rfm_assemble::stages::prepare(&corpus().join("Maps.twb"), Some(&capture)).unwrap();
+    let field = prepared
+        .model
+        .fields
+        .iter_mut()
+        .find(|f| {
+            f.geographic_role
+                .as_deref()
+                .and_then(rfm_geo::Role::from_semantic_role)
+                == Some(rfm_geo::Role::State)
+        })
+        .unwrap();
+    field.location_matches = [
+        (" Invented district ", "Québec"),
+        (" another district ", "Québec"),
+        ("Another District", "Ontario"),
+        ("another district", "28.1"),
+        ("Ontario", "France"),
+        (" Quebec ", "Quebec"),
+    ]
+    .map(|(from, to)| (from.to_owned(), to.to_owned()))
+    .into();
+    let planned = plan(&prepared, true);
+    let matches = planned
+        .designs
+        .iter()
+        .flat_map(|d| &d.tables)
+        .flat_map(|t| &t.columns)
+        .find_map(|c| match &c.definition {
+            ColumnDefinition::Geocode {
+                level,
+                value,
+                matches,
+                ..
+            } if level == "state" && value == "area" => Some(matches),
+            _ => None,
+        })
+        .expect("the filled map uses the planner's state area lookup");
+    let gazetteer = Gazetteer::regions().unwrap();
+    let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages");
+    let shapes: Value =
+        serde_json::from_slice(&std::fs::read(packages.join("kit/geo/regions/124.json")).unwrap())
+            .unwrap();
+    let data = DataQueries::from_plan(&planned);
+    let mut input = rfm_assemble::build(
+        &prepared
+            .inputs(Some(&capture))
+            .with_data(&data)
+            .with_maps(true),
+    );
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == rfm_testkit::maps::FILLED_SHEET)
+        .unwrap();
+    let (query_name, dom_id) = (sheet.query.clone(), sheet.dom_id.clone());
+    let query = input.query(&query_name).unwrap();
+    let at = |name| {
+        let f = query
+            .fields
+            .iter()
+            .find(|f| f.tableau_id.contains(name))
+            .unwrap();
+        (f.column.clone(), f.key.clone())
+    };
+    let geo = [
+        at("Region"),
+        at("Country"),
+        at("Latitude (generated)"),
+        at("Longitude (generated)"),
+    ];
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == query_name)
+        .unwrap();
+    let indexes = geo
+        .each_ref()
+        .map(|(c, _)| fixture.columns.iter().position(|k| k == c).unwrap());
+    let mut items = Vec::new();
+    fixture.rows.clear();
+    for (member, expected, latitude, longitude) in [
+        ("INVENTED DISTRICT", "CA-QC", 53.7449, -71.9666),
+        ("  another district ", "CA-ON", 50.0663, -85.8324),
+        ("Ontario", "CA-ON", 50.0663, -85.8324),
+        ("Quebec", "CA-QC", 53.7449, -71.9666),
+    ] {
+        let key = match_key(member);
+        let spelling = matches.get(&key).map_or(key.as_str(), String::as_str);
+        let Resolution::Resolved(entry) =
+            gazetteer.resolve_in("state", spelling, Some("Canada"), None)
+        else {
+            panic!("the planner did not resolve {member}");
+        };
+        assert_eq!(entry.id, expected, "planner hand match for {member}");
+        let feature = shapes["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == entry.id)
+            .unwrap();
+        let mut row = vec![Value::Null; fixture.columns.len()];
+        for (index, value) in indexes.into_iter().zip([
+            json!(member),
+            json!("Canada"),
+            json!(latitude),
+            json!(longitude),
+        ]) {
+            row[index] = value;
+        }
+        let mut datum: serde_json::Map<String, Value> = geo
+            .iter()
+            .zip(indexes)
+            .map(|((_, key), index)| (key.clone(), row[index].clone()))
+            .collect();
+        datum.insert("__rfm_map_shape".into(), feature.clone());
+        items.push(json!({"datum": datum}));
+        fixture.rows.push(row);
+    }
+    let render = Render {
+        dashboards: vec![DashboardRender {
+            dashboard: "Synthetic map".into(),
+            snapshot: json!({"charts": [{
+                "id": dom_id, "status": "rendered",
+                "layers": [{"name": "rfm_layer_0_0_marks", "markType": "shape", "items": items}]
+            }]}),
+            ..DashboardRender::default()
+        }],
+        ..Render::default()
+    };
+    let report = g4a_with_geography(
+        &input,
+        Some(&capture),
+        &render,
+        &Default::default(),
+        &Default::default(),
+        Some((&prepared.model, &packages)),
+    );
+    let check = &report
+        .worksheets
+        .iter()
+        .find(|w| w.worksheet == rfm_testkit::maps::FILLED_SHEET)
+        .unwrap()
+        .painted_outlines[0];
+    assert_eq!(check.outcome, rfm_ir::gates::GateOutcome::Pass, "{check:?}");
+    assert_eq!(check.matched, 4, "{check:?}");
+}
+
 /// A map at two levels: the grain of the country layer draws each coordinate as the country's
 /// own geocode (its `computed_by`), the grain of the region layer as the region's, and the
 /// query names the measure by the field Tableau shows; a place that did not geocode is a row

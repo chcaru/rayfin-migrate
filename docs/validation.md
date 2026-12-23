@@ -90,9 +90,35 @@ have coordinates; live G4a checks which places have coordinates, mark by mark, a
 selected from Tableau's rows. Other fields, bindings and discrepancies are not excused. The
 reports name the coordinate fields and mark the comparison `generatedCoordinateNotCompared`:
 not evaluable, never a pass (exit 5 if no unaccepted failure takes precedence). An uncaptured
-geometry field remains separate missing evidence. This does not verify the identity or boundaries
-of the painted outline, nor the position of a symbol. Verify the painted outlines separately.
+geometry field remains separate missing evidence.
 There is no hold in fixture mode or without the switch.
+
+For a filled country or state layer, G4a reports `paintedOutlines` in fixture and live modes.
+It pairs visible marks with Tableau's captured rows by the qualified place at
+the layer's grain (not by Tableau's generated geometry value), resolves the place from the
+source fields and the bundled gazetteer, and
+verifies both the ID and polygon geometry in the rendered mark against the bundled outline.
+Tableau's point must be strictly inside the outline, not in a hole or on a boundary. There is
+no distance allowance or point fallback. A captured row with a blank place or both point
+coordinates null is counted as unknown and must not draw a mark. A missing, extra or wrongly
+painted mark fails when the reference can establish the mismatch. An unresolved place, an
+incomplete point, an ambiguous captured key, or unreadable reference data is
+not evaluable (`paintedOutlineUndecided`), unless a wrong mark is also found.
+The check establishes place and containment, not equality with Tableau's boundary or the
+position of a symbol. An otherwise passing, unheld country or state fill fails on a wrong
+outline and is not evaluable when the check cannot decide. Other levels, including county
+and metro, layered maps without a grain column, chart layers with no map layer, and layers
+that draw nothing because every captured row is unknown are reported as not checked and do
+not change the sheet's verdict. The live coordinate hold never becomes a pass. Fixture G4a
+judges the same fill without that hold: a wrong or undecided fixture outline fails the run (exit 1
+rather than 5 when the live hold would otherwise be the only reason the run did not pass).
+The landed comparison and `repair check` use the same reference when it is available;
+an outline is not considered repaired unless the check verifies it. Runs and assembled apps
+keep the resolved source model in `state/outline-model.json` under their run output when an
+outline check has a source model. Treat this local artifact as workbook data: it can contain
+formulas and values. A carried fixture comparison reuses it only with matching workbook,
+resolved model and data plan, in addition to the normal app and dependency checks.
+If the kept model is missing or unreadable, the repair is not evaluable.
 
 The rules print covers G1, tooltips and domains, not live data, G4a or the truth class derived from
 them. The generated-coordinate hold introduced in the 2026-12-22 changelog entry can move a

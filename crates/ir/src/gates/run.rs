@@ -938,6 +938,12 @@ pub struct WorksheetScore {
     /// G4a in live mode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub g4a_live: Option<GateOutcome>,
+    /// Fixture G4a's painted-outline checks, for filled layers only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub painted_outlines_fixture: Vec<super::G4aOutline>,
+    /// Live G4a's painted-outline checks, for filled layers only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub painted_outlines_live: Vec<super::G4aOutline>,
     /// The live-data check of its query.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live_data: Option<GateOutcome>,

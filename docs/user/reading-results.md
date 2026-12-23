@@ -12,8 +12,10 @@ report, a run's scorecard and a batch's portfolio. The blocker and omission name
   page, stderr and the portfolio name the gate and what you can do. Most often the missing input is
   Tableau's rendered view for G4c (`oracle evidence`, passed to `run` with `--evidence`). With
   experimental maps, `generatedCoordinateNotCompared` means the live data and mark checks left out
-  generated coordinates on an eligible outline-only fill. There is no missing input to supply;
-  verify the painted outlines separately. See
+  generated coordinates on an eligible outline-only fill. There is no missing input to supply.
+  Read the separate G4a painted-outline result (`paintedOutlines` in the gate report): it checks
+  the bundled country or state outline and containment, not equality with Tableau's boundary.
+  A wrong fixture outline can still fail the run. See
   [Why a workbook reads "failed"](#why-a-workbook-reads-failed-while-its-numbers-are-right).
 - **Are the numbers right?** That is gate G1 (the value gate) alone. Per worksheet, read the G1
   column of the scorecard's worksheet table (`worksheets[].g1` in `scorecard.json`, `g1` in a

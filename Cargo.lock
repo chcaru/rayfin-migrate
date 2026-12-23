@@ -1005,6 +1005,7 @@ name = "rfm-validate"
 version = "0.1.0"
 dependencies = [
  "png",
+ "rfm-geo",
  "rfm-ir",
  "rfm-testkit",
  "serde",

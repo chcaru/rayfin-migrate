@@ -103,6 +103,8 @@ pub enum AppNotEvaluableReason {
     ReferenceUndecided,
     /// Generated coordinate numbers on an outline-only fill were not compared.
     GeneratedCoordinateNotCompared,
+    /// The painted outline could not be judged. The message names the missing or unusable evidence.
+    PaintedOutlineUndecided,
 }
 
 // ---- G4b -----------------------------------------------------------------------------------------
@@ -329,6 +331,9 @@ pub struct G4aWorksheet {
     /// The data bound to each layer's marks, compared with the fixture rows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub data: Vec<G4aLayerData>,
+    /// Place identity and point containment for filled layers, independently of mark data.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub painted_outlines: Vec<G4aOutline>,
     /// The values each reference line and band is drawn at, compared with those computed from the
     /// fixture rows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -337,6 +342,35 @@ pub struct G4aWorksheet {
     /// cells.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub totals: Vec<G4aTotalData>,
+}
+
+/// Whether one filled layer painted the bundled outlines for its captured places.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct G4aOutline {
+    /// The layer's marks card.
+    pub layer: u32,
+    /// The dashboard where the mark was checked, when a chart rendered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dashboard: Option<String>,
+    /// Pass when every known row has the right outline containing its point, with no extras.
+    pub outcome: GateOutcome,
+    /// This layer or grain is outside the check's scope; its outcome does not affect G4a.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_checked: bool,
+    /// Captured rows at this layer other than unknown rows, including undecided rows.
+    pub expected: usize,
+    /// Captured rows lacking a place or point, which must not draw a mark.
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    #[schemars(with = "u64")]
+    pub unknown: usize,
+    /// Visible marks on the layer.
+    pub rendered: usize,
+    /// Rows paired with and proved by an outline.
+    pub matched: usize,
+    /// Why the check did not pass (up to five examples).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<String>,
 }
 
 /// A difference between the rendered chart and Tableau's description.
@@ -1266,6 +1300,10 @@ pub enum SimilarityZoneKind {
 }
 
 const fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+const fn is_zero_usize(n: &usize) -> bool {
     *n == 0
 }
 

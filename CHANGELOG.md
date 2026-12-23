@@ -8,6 +8,19 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Check the outlines painted for filled maps
+
+With the experimental maps switch, the mark gate reports whether each visible fill paints the
+bundled outline for its captured country or state and contains Tableau's point. This checks place
+and containment, not equality with Tableau's boundary. An otherwise passing, unheld fill fails
+on a wrong outline and is not evaluable if the check cannot decide: duplicate
+captured keys and partial points are undecided, not evidence of a wrong paint, and a separately
+proven wrong mark still fails. County and metro fills, maps of several layers without a grain column,
+a fill whose captured places are all unknown and a chart layer without a map layer are not
+checked and keep their verdict. Live generated coordinates stay held, but fixture G4a judges the
+fill unheld: a wrong or undecided fixture outline can fail the run (exit 1 instead of 5). The maps
+switch and all three rule digests are unchanged.
+
 ## 2026-12-23: Read Power BI capture records and compare native values
 
 The Power BI library reads version 1 capture records and compares one bound visual

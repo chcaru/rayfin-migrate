@@ -694,6 +694,23 @@ fn copy_carried(from: &Path, to: &Path, paths: &[&str]) -> Result<(), Error> {
     Ok(())
 }
 
+const FIXTURE_GATE_OPTIONAL: &[&str] = &["screenshots", repair::OUTLINE_MODEL];
+
+fn add_outline_inputs(
+    key: &mut Hasher,
+    workbook_sha: &str,
+    model: Option<&rfm_ir::semantic::SemanticModel>,
+    plan: Option<&rfm_ir::plan::DataPlan>,
+) -> Result<(), Error> {
+    let inputs = serde_json::to_vec(&(model, plan)).map_err(|source| Error::Json {
+        path: "the painted outline's source model and data plan".into(),
+        source,
+    })?;
+    key.add("outline workbook", workbook_sha)
+        .add("outline inputs", inputs);
+    Ok(())
+}
+
 /// The identity of the code that judges a generated app: this program's own bytes. Every step that
 /// reads the app is keyed by it, so that a corrected gate judges the app again on the next run
 /// instead of carrying the old verdict forward.
@@ -1825,7 +1842,19 @@ impl Run<'_> {
         key.add("tree", self.tree()?)
             .add("capture", &self.capture_bytes)
             .add("evidence", &self.view_bytes);
+        if self.options.experimental_maps {
+            add_outline_inputs(
+                &mut key,
+                &self.identity.workbook.sha256,
+                self.prepared.as_ref().map(|p| &p.model),
+                self.results.data.as_ref().map(|data| &data.plan),
+            )?;
+        }
         let key = key.hex();
+        let outline_path = self.out.join(repair::OUTLINE_MODEL);
+        if !self.steps.fresh("fixture-gates", &key) {
+            util::remove_file(&outline_path)?;
+        }
         self.carry(
             "fixture-gates",
             &key,
@@ -1834,7 +1863,7 @@ impl Run<'_> {
                 "reports/g4b.fixture.json",
                 "reports/g4c.fixture.json",
             ],
-            &["screenshots"],
+            FIXTURE_GATE_OPTIONAL,
         )?;
         if let Some((a, b, c)) = self.steps.reuse("fixture-gates", &key, || {
             Some((
@@ -1859,8 +1888,22 @@ impl Run<'_> {
         });
         let pages = page_times(&render);
         let b = g4::g4b(input, self.capture.as_ref(), &self.view, &render);
-        let a = g4::g4a(input, self.capture.as_ref(), &render);
+        let a = g4::g4a_with_geography(
+            input,
+            self.capture.as_ref(),
+            &render,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            self.prepared
+                .as_ref()
+                .map(|p| (&p.model, self.options.packages.as_path())),
+        );
         let c = g4::g4c(input, &render, &self.view);
+        if a.worksheets.iter().any(|w| !w.painted_outlines.is_empty())
+            && let Some(prepared) = &self.prepared
+        {
+            util::write_json(&outline_path, &prepared.model)?;
+        }
         g4::write_screenshots(&render, &self.out)
             .map_err(|e| Error::Step(format!("cannot write the screenshots: {e}")))?;
         g4::write_comparisons(input, &render, &self.view, &self.out)
@@ -2245,8 +2288,16 @@ impl Run<'_> {
             &calls,
             endpoint.allowed(),
         );
-        let a =
-            g4::g4a_with_coordinates(input, self.capture.as_ref(), &render, &held, &coordinates);
+        let a = g4::g4a_with_geography(
+            input,
+            self.capture.as_ref(),
+            &render,
+            &held,
+            &coordinates,
+            self.prepared
+                .as_ref()
+                .map(|p| (&p.model, self.options.packages.as_path())),
+        );
         let c = g4::g4c_rows(input, &render, &self.view, g4::Rows::Live(&calls));
         let d = g4::held_by_g1(
             g4::live_data_with_coordinates(input, &calls, &coordinates),
@@ -3258,6 +3309,10 @@ impl Run<'_> {
             slug: &landing.slug,
             input: self.input()?,
             capture: self.capture.as_ref(),
+            geography: self
+                .prepared
+                .as_ref()
+                .map(|p| (&p.model, self.options.packages.as_path())),
             view: &self.view,
             toolchain: &self.toolchain,
             assembler: self.options.packages.join("assembler/dist/cli.js"),
@@ -3874,6 +3929,38 @@ mod tests {
     const CARRIED: [&str; 2] = ["reports/g6.json", "app/dist-fixture"];
 
     #[test]
+    fn a_changed_plan_prevents_carrying_the_fixture_outline_model() {
+        let from = carry_source();
+        let model = rfm_assemble::stages::prepare(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../assemble/tests/golden/golden-orders.twb"),
+            None,
+        )
+        .unwrap()
+        .model;
+        let mut plan = rfm_plan::plan(
+            &model,
+            &rfm_plan::NameMap::default(),
+            &rfm_plan::PlanOptions::default(),
+        )
+        .plan;
+        let key = |plan: &rfm_ir::plan::DataPlan| {
+            let mut key = Hasher::new();
+            key.add("tree", "unchanged");
+            add_outline_inputs(&mut key, "same workbook", Some(&model), Some(plan)).unwrap();
+            key.hex()
+        };
+        let original = key(&plan);
+        util::write_json(&from.path().join(repair::OUTLINE_MODEL), &model).unwrap();
+        util::write(&from.path().join("state/fixture-gates.key"), &original).unwrap();
+        let miss = |key: &str| carry_miss(from.path(), "fixture-gates", key, Some("d"), &CARRIED);
+        assert_eq!(miss(&original), None);
+        assert!(!plan.worksheets.is_empty());
+        plan.worksheets.clear();
+        assert!(miss(&key(&plan)).is_some_and(|why| why.contains("another key")));
+    }
+
+    #[test]
     fn a_step_is_carried_only_with_its_key_on_the_same_dependencies_from_a_finished_run() {
         let from = carry_source();
         let from = from.path();
@@ -3916,7 +4003,22 @@ mod tests {
         // A stale fixture build in this run is replaced, not merged.
         util::write(&out.path().join("app/dist-fixture/stale.js"), "x\n").unwrap();
         copy_carried(from.path(), out.path(), &CARRIED).unwrap();
-        copy_carried(from.path(), out.path(), &["screenshots"]).unwrap();
+        let model = rfm_assemble::stages::prepare(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../assemble/tests/golden/golden-orders.twb"),
+            None,
+        )
+        .unwrap()
+        .model;
+        util::write_json(&from.path().join(repair::OUTLINE_MODEL), &model).unwrap();
+        copy_carried(from.path(), out.path(), FIXTURE_GATE_OPTIONAL).unwrap();
+        let carried_model: rfm_ir::semantic::SemanticModel =
+            util::read_json(&out.path().join(repair::OUTLINE_MODEL))
+                .expect("fixture carry kept a readable outline model");
+        assert_eq!(
+            serde_json::to_value(carried_model).unwrap(),
+            serde_json::to_value(model).unwrap()
+        );
         assert!(out.path().join("app/dist-fixture/fixture.html").is_file());
         assert!(!out.path().join("app/dist-fixture/stale.js").exists());
         assert_eq!(

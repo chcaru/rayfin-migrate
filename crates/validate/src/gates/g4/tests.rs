@@ -2678,6 +2678,946 @@ fn rendered_outline_compares_marks_but_not_generated_coordinate_numbers() {
 }
 
 #[test]
+fn painted_outline_rejects_bad_rendered_evidence() {
+    let feature = |file: &str, id: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../packages/kit/geo")
+            .join(file);
+        let shapes: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        shapes["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let france = feature("countries.json", "250");
+    let germany = feature("countries.json", "276");
+    let argentina = feature("countries.json", "032");
+    let britain = feature("countries.json", "826");
+    let arg_state = feature("regions/032.json", "AR-Z");
+    let bol_state = feature("regions/068.json", "BO-S");
+    let mut failures = Vec::new();
+    for (state, case, expected, why) in [
+        (false, "correct country fills", "pass", ""),
+        (false, "coordinate-held correct outline", "pass", ""),
+        (
+            false,
+            "coordinate-held swapped outlines",
+            "fail",
+            "expected country outline 250",
+        ),
+        (false, "uncaptured generated geometry", "pass", ""),
+        (true, "correct qualified state fills", "pass", ""),
+        (true, "default country", "pass", ""),
+        (false, "normalized longitude", "pass", ""),
+        (false, "unknown place", "pass", ""),
+        (false, "unknown point", "pass", ""),
+        (false, "unknown witness shape", "pass", ""),
+        (true, "unknown state and country", "pass", ""),
+        (
+            true,
+            "mark for unknown state and country",
+            "fail",
+            "a visible mark was painted for an unknown captured row",
+        ),
+        (
+            false,
+            "all unknown",
+            "notEvaluable",
+            "all captured rows are unknown",
+        ),
+        (
+            false,
+            "one null axis",
+            "notEvaluable",
+            "no numeric Tableau point",
+        ),
+        (
+            false,
+            "non-text place",
+            "notEvaluable",
+            "place is not text or a number",
+        ),
+        (false, "numeric place", "pass", ""),
+        (
+            false,
+            "mark for unknown row",
+            "fail",
+            "a visible mark was painted for an unknown captured row",
+        ),
+        (
+            false,
+            "features swapped without changing rows",
+            "fail",
+            "expected country outline 250",
+        ),
+        (
+            false,
+            "held outline failure",
+            "fail",
+            "expected country outline 250",
+        ),
+        (
+            true,
+            "country painted for a state",
+            "fail",
+            "expected state outline AR-Z",
+        ),
+        (
+            true,
+            "same state name under different parents swapped",
+            "fail",
+            "expected state outline AR-Z",
+        ),
+        (
+            false,
+            "correct ID on other geometry containing the point",
+            "fail",
+            "the painted geometry differs from bundled outline 250",
+        ),
+        (
+            false,
+            "centroid outside correct outline",
+            "fail",
+            "Tableau's captured point is not inside outline 250",
+        ),
+        (false, "known member dropped", "fail", "no visible mark"),
+        (false, "mark hidden", "fail", "no visible mark"),
+        (false, "written transparent", "pass", ""),
+        (
+            false,
+            "shape datum lost",
+            "fail",
+            "no painted outline feature",
+        ),
+        (
+            false,
+            "point fallback",
+            "fail",
+            "no painted outline feature",
+        ),
+        (
+            false,
+            "ambiguous captured row",
+            "notEvaluable",
+            "ambiguous captured mark key",
+        ),
+        (
+            false,
+            "wrong outranks duplicate",
+            "fail",
+            "expected country outline 276",
+        ),
+        (false, "extra mark", "fail", "no unique captured row"),
+        (
+            false,
+            "unresolved place",
+            "notEvaluable",
+            "the captured country does not resolve uniquely",
+        ),
+        (
+            false,
+            "unresolved unpainted",
+            "notEvaluable",
+            "the captured country does not resolve uniquely",
+        ),
+        (
+            false,
+            "point fallback for unresolved place",
+            "fail",
+            "no painted outline feature",
+        ),
+        (
+            false,
+            "duplicate mark for unresolved place",
+            "fail",
+            "no unique captured row",
+        ),
+        (
+            false,
+            "no bundled outline",
+            "notEvaluable",
+            "no bundled outline for 336",
+        ),
+        (
+            false,
+            "wrong outranks unresolved",
+            "fail",
+            "expected country outline 276",
+        ),
+        (
+            true,
+            "bad default country",
+            "notEvaluable",
+            "the source's default country does not resolve uniquely",
+        ),
+        (
+            true,
+            "unresolved parent",
+            "notEvaluable",
+            "the captured country does not resolve uniquely",
+        ),
+        (
+            false,
+            "missing geography",
+            "notEvaluable",
+            "source geographic fields are unavailable",
+        ),
+        (false, "unreadable outlines", "notEvaluable", "geo/regions"),
+        (false, "unsupported county", "notEvaluable", "county"),
+        (false, "unsupported metro", "notEvaluable", "metro"),
+        (
+            false,
+            "unsupported county without model",
+            "notEvaluable",
+            "county",
+        ),
+        (
+            false,
+            "unsupported metro without model",
+            "notEvaluable",
+            "metro",
+        ),
+        (false, "unsupported county tie", "notEvaluable", "county"),
+        (false, "missing grain column", "notEvaluable", "multiple"),
+        (false, "two grains", "pass", ""),
+        (
+            false,
+            "unknown grain",
+            "notEvaluable",
+            "cannot be assigned uniquely",
+        ),
+        (
+            false,
+            "duplicate grains",
+            "notEvaluable",
+            "cannot be assigned uniquely",
+        ),
+        (
+            false,
+            "missing marks card",
+            "notEvaluable",
+            "source marks card is unavailable",
+        ),
+        (
+            false,
+            "missing query",
+            "notEvaluable",
+            "query is unavailable",
+        ),
+        (
+            false,
+            "missing fixture",
+            "notEvaluable",
+            "captured rows are unavailable",
+        ),
+        (
+            false,
+            "no place field",
+            "notEvaluable",
+            "source layer names no place",
+        ),
+        (
+            false,
+            "ambiguous place field",
+            "notEvaluable",
+            "geographic field is ambiguous",
+        ),
+        (
+            true,
+            "ambiguous parent field",
+            "notEvaluable",
+            "country field is ambiguous",
+        ),
+        (
+            false,
+            "missing place column",
+            "notEvaluable",
+            "place column was not uniquely captured",
+        ),
+        (
+            true,
+            "missing country column",
+            "notEvaluable",
+            "country column was not uniquely captured",
+        ),
+        (
+            true,
+            "blank parent",
+            "notEvaluable",
+            "captured row has no country",
+        ),
+        (
+            false,
+            "missing coordinate column",
+            "notEvaluable",
+            "generated point was not uniquely captured",
+        ),
+        (
+            false,
+            "missing detail column",
+            "notEvaluable",
+            "field at the layer's grain was not uniquely captured",
+        ),
+        (
+            false,
+            "uncaptured ordinary detail",
+            "notEvaluable",
+            "field at the layer's grain was not uniquely captured",
+        ),
+        (false, "null detail", "pass", ""),
+        (
+            false,
+            "empty grain",
+            "notEvaluable",
+            "no captured rows or visible marks",
+        ),
+        (false, "undrawn map", "notEvaluable", "map did not render"),
+        (false, "not a feature", "fail", "no painted outline feature"),
+        (false, "not a polygon", "fail", "no polygon geometry"),
+        (
+            false,
+            "missing layer",
+            "notEvaluable",
+            "no corresponding map layer",
+        ),
+        (false, "hand match not in gazetteer", "pass", ""),
+        (false, "honour valid hand match", "pass", ""),
+        (true, "country alias", "pass", ""),
+        (false, "same sheet on two dashboards", "pass", ""),
+    ] {
+        let (mut input, mut capture, mut render) = setup();
+        let coordinate_held = case.starts_with("coordinate-held");
+        let verdict = matches!(
+            case,
+            "correct country fills"
+                | "unknown witness shape"
+                | "features swapped without changing rows"
+                | "held outline failure"
+                | "unreadable outlines"
+        ) || case.starts_with("unsupported");
+        let usual_marks = render.dashboards[0].snapshot["charts"][0]["layers"][0]["items"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let sheet = input
+            .sheets
+            .iter_mut()
+            .find(|s| s.name == "Sales by Region")
+            .unwrap();
+        let query = sheet.query.clone();
+        let use_default = matches!(case, "default country" | "bad default country");
+        let areas = if case.starts_with("unsupported county") {
+            vec!["counties/840.json"]
+        } else if case.starts_with("unsupported metro") {
+            vec!["metros/840.json"]
+        } else {
+            vec!["countries.json"]
+        };
+        sheet.chart.as_mut().unwrap().map = Some(
+            serde_json::from_value(json!({
+                "kind": "filled", "location": "place",
+                "latitude": "latitude", "longitude": "longitude", "areas": areas
+            }))
+            .unwrap(),
+        );
+        let module = input.queries.iter_mut().find(|q| q.name == query).unwrap();
+        let fixture = input
+            .fixtures
+            .iter_mut()
+            .find(|f| f.query == query)
+            .unwrap();
+        let usual_columns = fixture.columns.clone();
+        let usual_rows = fixture.rows.clone();
+        fixture.columns.clear();
+        let fields = if state && !use_default {
+            vec![("place", "State"), ("parent", "Country")]
+        } else if use_default {
+            vec![("place", "State")]
+        } else if case.starts_with("unsupported county") {
+            vec![("place", "County")]
+        } else if case.starts_with("unsupported metro") {
+            vec![("place", "CBSA")]
+        } else {
+            vec![("place", "Country")]
+        };
+        let sheet_plan = sheet.plan.as_mut().unwrap();
+        if coordinate_held {
+            sheet_plan.reference_lines.clear();
+        }
+        let plan = &mut sheet_plan.layers[0];
+        plan.channels.clear();
+        plan.detail.clear();
+        if case == "written transparent" {
+            plan.color = Some(serde_json::from_value(json!({"opacity":"0"})).unwrap());
+        }
+        let mut bases = Vec::new();
+        for (key, name) in fields.iter().copied().chain([
+            ("latitude", "Latitude (generated)"),
+            ("longitude", "Longitude (generated)"),
+        ]) {
+            let mut field = module.fields[0].clone();
+            field.key = key.into();
+            field.column = key.into();
+            field.tableau_id = format!("[geo].[{name}]");
+            field.instance = NodeId::parse(&format!("inst:geo/{key}")).unwrap();
+            if matches!(key, "place" | "parent") {
+                let id = format!("fld:geo/{key}");
+                plan.detail.push(field.instance.clone());
+                plan.channels.push(rfm_ir::visual::ChannelBinding {
+                    channel: rfm_ir::visual::Channel::Detail,
+                    field: rfm_ir::visual::FieldUse {
+                        field: NodeId::parse(&id).unwrap(),
+                        instance: field.instance.clone(),
+                        continuous: false,
+                        role: rfm_ir::semantic::ViewRole::Dimension,
+                    },
+                });
+                bases.push(json!({
+                    "id": id, "datasource": "geo", "name": name, "kind": "physical",
+                    "reachable": true, "geographicRole": name,
+                }));
+            }
+            fixture.columns.push(key.into());
+            module.fields.push(field);
+        }
+        let (rows, mut shapes) = if use_default {
+            (
+                vec![
+                    vec![json!("Santa Cruz"), json!(-48.8), json!(-69.9)],
+                    vec![json!("Santa Cruz"), json!(-48.8), json!(-69.9)],
+                ],
+                vec![&arg_state],
+            )
+        } else if state {
+            (
+                vec![
+                    vec![
+                        json!("Santa Cruz"),
+                        json!("Argentina"),
+                        json!(-48.8),
+                        json!(-69.9),
+                    ],
+                    vec![
+                        json!("Santa Cruz"),
+                        json!("Bolivia"),
+                        json!(-17.2),
+                        json!(-61.5),
+                    ],
+                ],
+                vec![&arg_state, &bol_state],
+            )
+        } else {
+            (
+                vec![
+                    vec![json!("France"), json!(46.6), json!(2.4)],
+                    vec![json!("Germany"), json!(51.1), json!(10.4)],
+                ],
+                vec![&france, &germany],
+            )
+        };
+        fixture.rows = rows;
+        if verdict {
+            fixture.rows.extend([
+                vec![json!("Argentina"), json!(-34.6), json!(-58.4)],
+                vec![json!("United Kingdom"), json!(51.5), json!(-0.1)],
+            ]);
+            shapes.extend([&argentina, &britain]);
+        }
+        if matches!(
+            case,
+            "ambiguous place field" | "ambiguous parent field" | "unsupported county tie"
+        ) {
+            let copied = usize::from(case == "ambiguous parent field");
+            let mut binding = plan.channels[copied].clone();
+            binding.field.field = NodeId::parse("fld:geo/other").unwrap();
+            binding.field.instance = NodeId::parse("inst:geo/other").unwrap();
+            let mut base = bases[copied].clone();
+            base["id"] = json!("fld:geo/other");
+            bases.push(base);
+            plan.channels.push(binding);
+        }
+        if case == "no place field" {
+            plan.channels.clear();
+        }
+        if matches!(
+            case,
+            "missing detail column"
+                | "null detail"
+                | "uncaptured ordinary detail"
+                | "uncaptured generated geometry"
+        ) {
+            let detail = NodeId::parse("inst:geo/detail").unwrap();
+            plan.detail.push(detail.clone());
+            if case != "missing detail column" {
+                let mut field = module.fields[0].clone();
+                field.instance = detail;
+                field.key = "detail".into();
+                field.column = "detail".into();
+                if case == "uncaptured generated geometry" {
+                    field.tableau_id = "[geo].[Geometry (generated)]".into();
+                    sheet.chart.as_mut().unwrap().map.as_mut().unwrap().geometry =
+                        Some("detail".into());
+                }
+                if case != "null detail" {
+                    fixture.missing_columns.push("detail".into());
+                }
+                fixture.columns.push("detail".into());
+                module.fields.push(field);
+                for row in &mut fixture.rows {
+                    row.push(Value::Null);
+                }
+            }
+        }
+        let duplicate_layer = matches!(
+            case,
+            "missing grain column"
+                | "two grains"
+                | "missing layer"
+                | "unknown grain"
+                | "duplicate grains"
+        );
+        if duplicate_layer {
+            let spec = sheet.chart.as_mut().unwrap();
+            spec.layers.push(spec.layers[0].clone());
+            if matches!(case, "two grains" | "unknown grain" | "duplicate grains") {
+                spec.grain = Some("grain".into());
+                spec.layers[0].grain = Some(1);
+                spec.layers[1].grain = Some(2);
+                fixture.columns.push("grain".into());
+                let mut field = module.fields[0].clone();
+                field.key = "grain".into();
+                field.column = "grain".into();
+                field.tableau_id = "[geo].[grain]".into();
+                field.instance = NodeId::parse("inst:geo/grain").unwrap();
+                module.fields.push(field);
+                fixture.rows[0].push(json!(1));
+                fixture.rows[1].push(json!(2));
+                if case == "unknown grain" {
+                    fixture.rows[0][3] = json!(3);
+                } else if case == "duplicate grains" {
+                    spec.layers[1].grain = Some(1);
+                }
+            } else if case == "missing layer" {
+                let map = spec.map.as_mut().unwrap();
+                map.layers = serde_json::from_value(json!([{
+                    "kind": "filled", "location": "place",
+                    "latitude": "latitude", "longitude": "longitude"
+                }]))
+                .unwrap();
+            }
+        }
+        if use_default {
+            fixture.rows.truncate(1);
+        }
+        match case {
+            "centroid outside correct outline" => fixture.rows[0][2] = json!(30.0),
+            "normalized longitude" => fixture.rows[0][2] = json!(362.4),
+            "unresolved place"
+            | "unresolved unpainted"
+            | "point fallback for unresolved place"
+            | "duplicate mark for unresolved place"
+            | "wrong outranks unresolved" => {
+                fixture.rows[0][0] = json!("No such country");
+            }
+            "unresolved parent" => fixture.rows[0][1] = json!("No such country"),
+            "blank parent" => fixture.rows[0][1] = Value::Null,
+            "country alias" => fixture.rows[0][1] = json!("ARG"),
+            "no bundled outline" => fixture.rows[0][0] = json!("Vatican City"),
+            "one null axis" => fixture.rows[0][2] = Value::Null,
+            "non-text place" => fixture.rows[0][0] = json!(true),
+            "honour valid hand match" | "numeric place" => {
+                let member = if case == "numeric place" {
+                    json!(250)
+                } else {
+                    json!("invented member")
+                };
+                let key = member
+                    .as_str()
+                    .map_or_else(|| member.to_string(), str::to_owned);
+                fixture.rows[0][0] = member;
+                bases[0]["locationMatches"] = json!({ (key): "FRA" });
+            }
+            "hand match not in gazetteer" => {
+                bases[0]["locationMatches"] = json!({"France":"invented hand match"});
+            }
+            _ => {}
+        }
+        fixture.columns.extend(usual_columns);
+        for (row, old_row) in fixture.rows.iter_mut().zip(usual_rows) {
+            row.extend(old_row);
+        }
+        if matches!(
+            case,
+            "unknown place" | "unknown point" | "unknown witness shape" | "mark for unknown row"
+        ) {
+            let mut row = fixture.rows[0].clone();
+            row[0] = json!("Unknown place");
+            if case != "unknown point" {
+                row[0] = Value::Null;
+            }
+            if case != "unknown place" {
+                row[1] = Value::Null;
+                row[2] = Value::Null;
+            }
+            if case == "unknown witness shape" {
+                let column = &module
+                    .fields
+                    .iter()
+                    .find(|f| f.key == "sales")
+                    .unwrap()
+                    .column;
+                let position = fixture.columns.iter().position(|c| c == column).unwrap();
+                row[position] = Value::Null;
+            }
+            fixture.rows.push(row);
+        }
+        if matches!(
+            case,
+            "unknown state and country" | "mark for unknown state and country"
+        ) {
+            fixture.rows.push(vec![Value::Null; 4]);
+        }
+        if case == "point fallback for unresolved place" {
+            fixture.rows.truncate(1);
+        }
+        if case == "all unknown" {
+            for row in &mut fixture.rows {
+                row[1] = Value::Null;
+                row[2] = Value::Null;
+            }
+        }
+        let mut items: Vec<Value> = fixture
+            .rows
+            .iter()
+            .zip(shapes.iter().copied().chain(match case {
+                "mark for unknown row" => Some(&france),
+                "mark for unknown state and country" => Some(&arg_state),
+                _ => None,
+            }))
+            .enumerate()
+            .map(|(i, (row, shape))| {
+                let mut datum: serde_json::Map<String, Value> = fixture
+                    .columns
+                    .iter()
+                    .cloned()
+                    .zip(row.iter().cloned())
+                    .collect();
+                if verdict {
+                    datum.extend(usual_marks[i]["datum"].as_object().unwrap().clone());
+                }
+                datum.insert("__rfm_map_shape".into(), shape.clone());
+                json!({ "datum": datum })
+            })
+            .collect();
+        let mut mark_type = "shape";
+        match case {
+            "features swapped without changing rows"
+            | "held outline failure"
+            | "coordinate-held swapped outlines"
+            | "same state name under different parents swapped" => {
+                items[0]["datum"]["__rfm_map_shape"] = shapes[1].clone();
+                items[1]["datum"]["__rfm_map_shape"] = shapes[0].clone();
+            }
+            "country painted for a state" => {
+                items[0]["datum"]["__rfm_map_shape"] = argentina.clone();
+            }
+            "correct ID on other geometry containing the point" => {
+                items[0]["datum"]["__rfm_map_shape"]["geometry"] = json!({
+                    "type": "Polygon",
+                    "coordinates": [[[-30,20],[-30,60],[30,60],[30,20],[-30,20]]]
+                });
+            }
+            "known member dropped" => {
+                items.pop();
+            }
+            "mark hidden" | "written transparent" => items[0]["hidden"] = json!("transparent"),
+            "shape datum lost" => {
+                items[0]["datum"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("__rfm_map_shape");
+            }
+            "point fallback" | "point fallback for unresolved place" => mark_type = "symbol",
+            "ambiguous captured row" | "wrong outranks duplicate" => {
+                fixture.rows.push(fixture.rows[0].clone());
+                if case == "wrong outranks duplicate" {
+                    items[1]["datum"]["__rfm_map_shape"] = france.clone();
+                } else {
+                    items.push(items[0].clone());
+                }
+            }
+            "extra mark" | "duplicate mark for unresolved place" => items.push(items[0].clone()),
+            "unresolved unpainted" => {
+                items.remove(0);
+            }
+            "no bundled outline" => items[0]["datum"]["__rfm_map_shape"]["id"] = json!("336"),
+            "all unknown" | "empty grain" => items.clear(),
+            "not a feature" => items[0]["datum"]["__rfm_map_shape"]["type"] = json!("Collection"),
+            "not a polygon" => {
+                items[0]["datum"]["__rfm_map_shape"]["geometry"]["type"] = json!("Point")
+            }
+            "wrong outranks unresolved" => items[1]["datum"]["__rfm_map_shape"] = france.clone(),
+            _ => {}
+        }
+        match case {
+            "empty grain" => fixture.rows.clear(),
+            "missing place column" => fixture.missing_columns.push("place".into()),
+            "missing country column" => fixture.missing_columns.push("parent".into()),
+            "missing coordinate column" => fixture.missing_columns.push("latitude".into()),
+            "missing marks card" => sheet.plan = None,
+            "missing fixture" => input.fixtures.retain(|f| f.query != query),
+            "missing query" => input.queries.retain(|q| q.name != query),
+            _ => {}
+        }
+        let chart = &mut render.dashboards[0].snapshot["charts"][0];
+        chart["layers"][0]["markType"] = json!(mark_type);
+        if coordinate_held {
+            let source = capture
+                .scenarios
+                .iter_mut()
+                .flat_map(|s| &mut s.sheets)
+                .flat_map(|s| &mut s.worksheets)
+                .find(|w| w.name == "Sales by Region")
+                .unwrap();
+            source.visual_specification = Some(VisualSpecCapture::Captured(
+                serde_json::from_value(json!({
+                    "rowFields": [{"name": "[geo].[Latitude (generated)]", "columnType": "continuous"}],
+                    "columnFields": [{"name": "[geo].[Longitude (generated)]", "columnType": "continuous"}],
+                    "activeMarksIndex": 0,
+                    "marks": [{"primitiveType": "map", "encodings": [{
+                        "channel": "detail", "field": {"name": "[geo].[Country]"}
+                    }]}],
+                }))
+                .unwrap(),
+            ));
+            let x = binding("x", "longitude", "continuous");
+            let y = binding("y", "latitude", "continuous");
+            let place = binding("detail", "place", "discrete");
+            chart["grammar"] = json!({
+                "rows": [shelf("latitude", "continuous", "measure")],
+                "columns": [shelf("longitude", "continuous", "measure")],
+                "layers": [{"mark": "map", "encodings": [place.clone()]}],
+                "panes": [{"row": 0, "column": 0, "x": x.clone(), "y": y.clone(),
+                    "marks": [{"layer": 0, "mark": "map", "encodings": [x, y, place]}],
+                }],
+                "references": [],
+            });
+            chart["layers"].as_array_mut().unwrap().truncate(1);
+            for item in &mut items {
+                let lat = &mut item["datum"]["latitude"];
+                *lat = json!(lat.as_f64().unwrap() + 1.0);
+            }
+        }
+        if case == "undrawn map" {
+            chart["status"] = json!("unrendered");
+        }
+        if case == "two grains" {
+            let mut second = chart["layers"][0].clone();
+            second["name"] = json!(format!("{}1_0_marks", rfm_layer_prefix()));
+            second["items"] = json!([items.pop().unwrap()]);
+            chart["layers"].as_array_mut().unwrap().push(second);
+        }
+        chart["layers"][0]["items"] = json!(items);
+        if case == "same sheet on two dashboards" {
+            let mut other = render.dashboards[0].clone();
+            other.dashboard = "Second dashboard".into();
+            render.dashboards.push(other);
+        }
+        bases.sort_by_key(|field| field["id"].as_str().unwrap().to_owned());
+        let default = if case == "bad default country" {
+            "No such country"
+        } else {
+            "Argentina"
+        };
+        let model = serde_json::from_value(json!({
+            "workbook": input.workbook, "datasources": if use_default {
+                json!([{"id":"ds:geo","name":"geo","defaultCountry":default,"isParameters":false}])
+            } else { json!([]) }, "fields": bases,
+            "instances": [], "filters": [], "worksheets": [], "actions": [],
+        }))
+        .unwrap();
+        let mut packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages");
+        if case == "unreadable outlines" {
+            packages.push("not-a-packages-directory");
+        }
+        let input_without_fill = {
+            let mut other = input.clone();
+            other
+                .sheets
+                .iter_mut()
+                .find(|s| s.query == query)
+                .unwrap()
+                .chart
+                .as_mut()
+                .unwrap()
+                .map = None;
+            other
+        };
+        let base_sheet = g4a(&input_without_fill, Some(&capture), &render);
+        if case == "correct country fills" {
+            assert_eq!(
+                serde_json::to_value(g4a_with_geography(
+                    &input_without_fill,
+                    Some(&capture),
+                    &render,
+                    &BTreeMap::new(),
+                    &BTreeMap::new(),
+                    Some((&model, packages.as_path())),
+                ))
+                .unwrap(),
+                serde_json::to_value(&base_sheet).unwrap(),
+                "a non-fill must be unchanged and have no paintedOutlines",
+            );
+            assert!(
+                worksheet(&base_sheet, "Sales by Region")
+                    .painted_outlines
+                    .is_empty()
+            );
+            let sheet = input.sheets.iter().find(|s| s.query == query).unwrap();
+            let no_gazetteer = rfm_geo::gazetteer::Gazetteer::parse("header\nnot a record").ok();
+            assert!(no_gazetteer.is_none());
+            let unavailable = super::outline::Reference::new(Some((&model, packages.as_path())))
+                .check_with_gazetteer(
+                    &input,
+                    sheet,
+                    &[("Overview", &render.dashboards[0].snapshot["charts"][0])],
+                    no_gazetteer.as_ref(),
+                );
+            assert_eq!(unavailable[0].outcome, GateOutcome::NotEvaluable);
+            assert!(!unavailable[0].not_checked);
+            assert_eq!(
+                unavailable[0].details,
+                ["the bundled gazetteer could not be read"]
+            );
+        }
+        let held = if case == "held outline failure" {
+            BTreeMap::from([(query.clone(), ("rowLimited".into(), "reference".into()))])
+        } else {
+            BTreeMap::new()
+        };
+        let coordinates = if coordinate_held {
+            BTreeMap::from([(
+                query.clone(),
+                GeneratedCoordinates {
+                    axes: [
+                        ("latitude".into(), "[geo].[lat]".into()),
+                        ("longitude".into(), "[geo].[lon]".into()),
+                    ],
+                },
+            )])
+        } else {
+            BTreeMap::new()
+        };
+        let report = g4a_with_geography(
+            &input,
+            Some(&capture),
+            &render,
+            &held,
+            &coordinates,
+            (case != "missing geography" && !case.ends_with("without model"))
+                .then_some((&model, packages.as_path())),
+        );
+        let observed = serde_json::to_value(worksheet(&report, "Sales by Region")).unwrap();
+        if coordinate_held
+            && (observed["outcome"] != "notEvaluable"
+                || observed["notEvaluable"]["reason"] != "generatedCoordinateNotCompared")
+        {
+            failures.push(format!(
+                "{case}: expected the coordinate hold, found {observed}"
+            ));
+        }
+        let check = &observed["paintedOutlines"][usize::from(case == "missing layer")];
+        if check["outcome"] != expected || !check["details"].to_string().contains(why) {
+            failures.push(format!(
+                "{case}: expected {expected} ({why}), found {check}"
+            ));
+        }
+        if matches!(
+            case,
+            "unknown place"
+                | "unknown point"
+                | "unknown witness shape"
+                | "unknown state and country"
+                | "mark for unknown state and country"
+        ) && check["unknown"] != 1
+        {
+            failures.push(format!("{case}: expected one unknown, found {check}"));
+        }
+        if case == "unknown witness shape"
+            && (check["expected"] != 4 || check["rendered"] != 4 || check["matched"] != 4)
+        {
+            failures.push(format!(
+                "{case}: expected five captured rows and four verified marks, found {check}"
+            ));
+        }
+        if case == "unknown state and country"
+            && (check["expected"] != 2 || check["rendered"] != 2 || check["matched"] != 2)
+        {
+            failures.push(format!(
+                "{case}: expected three captured rows and two verified marks, found {check}"
+            ));
+        }
+        if case == "two grains" && observed["paintedOutlines"][1]["matched"] != 1 {
+            failures.push(format!(
+                "{case}: expected both grains matched, found {observed}"
+            ));
+        }
+        if case == "same sheet on two dashboards"
+            && (check["dashboard"] != "Overview"
+                || observed["paintedOutlines"][1]["dashboard"] != "Second dashboard")
+        {
+            failures.push(format!(
+                "{case}: expected distinct dashboard names, found {observed}"
+            ));
+        }
+        let not_checked = case.starts_with("unsupported")
+            || matches!(
+                case,
+                "missing grain column" | "missing layer" | "all unknown"
+            );
+        if (check["notChecked"] == true) != not_checked {
+            failures.push(format!("{case}: expected not checked, found {check}"));
+        }
+        if verdict {
+            let wanted = if not_checked {
+                "pass"
+            } else if case == "held outline failure" {
+                "notEvaluable"
+            } else {
+                expected
+            };
+            if worksheet(&base_sheet, "Sales by Region").outcome != GateOutcome::Pass
+                || observed["outcome"] != wanted
+            {
+                failures.push(format!("{case}: baseline should pass and fill should {wanted}, found {:?} and {observed}", worksheet(&base_sheet, "Sales by Region")));
+            }
+            if case == "unreadable outlines"
+                && observed["notEvaluable"]["reason"] != "paintedOutlineUndecided"
+            {
+                failures.push(format!("{case}: wrong sheet reason: {observed}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn painted_outline_requires_interior_not_hole_or_boundary() {
+    let rings = vec![
+        vec![[0., 0.], [8., 0.], [8., 8.], [0., 8.], [0., 0.]],
+        vec![[2., 2.], [6., 2.], [6., 6.], [2., 6.], [2., 2.]],
+    ];
+    let interior = |x, y| outline::interior(&rings, [x, y]);
+    assert!(interior(1., 1.), "inside the shell");
+    assert!(!interior(4., 4.), "inside a hole");
+    assert!(!interior(2., 4.), "on the hole boundary");
+    assert!(!interior(0., 4.), "on the outer boundary");
+}
+
+#[test]
 fn g4a_compares_the_points_bound_to_marks() {
     let (input, capture, mut render) = setup();
     let items = render.dashboards[0].snapshot["charts"][0]["layers"][0]["items"]

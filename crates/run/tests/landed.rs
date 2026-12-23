@@ -168,6 +168,7 @@ impl Fleet<'_> {
             slug: SLUG,
             input: &self.input,
             capture: Some(&self.capture),
+            geography: None,
             view: &rfm_validate::gates::g4::TableauView::absent(),
             toolchain: self.toolchain,
             assembler: self.packages.join("assembler/dist/cli.js"),

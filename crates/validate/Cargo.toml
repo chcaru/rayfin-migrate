@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 png = { workspace = true }
+rfm-geo = { workspace = true }
 rfm-ir = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

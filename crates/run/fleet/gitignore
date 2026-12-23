@@ -7,6 +7,7 @@ coverage/
 *.tsbuildinfo
 .vite/
 *.log
+/runs/
 
 # Deployment and environment state: specific to a workspace, never committed
 .env

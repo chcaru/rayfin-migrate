@@ -833,6 +833,71 @@ expression: "json_schema::<RunScorecard>()"
         }
       ]
     },
+    "G4aOutline": {
+      "description": "Whether one filled layer painted the bundled outlines for its captured places.",
+      "properties": {
+        "dashboard": {
+          "description": "The dashboard where the mark was checked, when a chart rendered.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "details": {
+          "description": "Why the check did not pass (up to five examples).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "expected": {
+          "description": "Captured rows at this layer other than unknown rows, including undecided rows.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layer": {
+          "description": "The layer's marks card.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "matched": {
+          "description": "Rows paired with and proved by an outline.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "notChecked": {
+          "description": "This layer or grain is outside the check's scope; its outcome does not affect G4a.",
+          "type": "boolean"
+        },
+        "outcome": {
+          "$ref": "#/$defs/GateOutcome",
+          "description": "Pass when every known row has the right outline containing its point, with no extras."
+        },
+        "rendered": {
+          "description": "Visible marks on the layer.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unknown": {
+          "description": "Captured rows lacking a place or point, which must not draw a mark.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layer",
+        "outcome",
+        "expected",
+        "rendered",
+        "matched"
+      ],
+      "type": "object"
+    },
     "G5IdleLoad": {
       "description": "The first load after the deployed connector has been idle: one sample per run.",
       "properties": {
@@ -2747,6 +2812,20 @@ expression: "json_schema::<RunScorecard>()"
           "description": "What the drawn sheet leaves out, by construct (`totals`): the app is not complete.",
           "items": {
             "type": "string"
+          },
+          "type": "array"
+        },
+        "paintedOutlinesFixture": {
+          "description": "Fixture G4a's painted-outline checks, for filled layers only.",
+          "items": {
+            "$ref": "#/$defs/G4aOutline"
+          },
+          "type": "array"
+        },
+        "paintedOutlinesLive": {
+          "description": "Live G4a's painted-outline checks, for filled layers only.",
+          "items": {
+            "$ref": "#/$defs/G4aOutline"
           },
           "type": "array"
         },

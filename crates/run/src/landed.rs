@@ -24,6 +24,7 @@
 //! it never fails the run. A partial module is the plan's, which hand edits do not change: its
 //! unserved checks are carried over from the tool's output.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rfm_ir::app::AppInput;
@@ -69,6 +70,8 @@ pub struct Request<'a> {
     pub input: &'a AppInput,
     /// The capture the fixture gates compare with.
     pub capture: Option<&'a OracleCapture>,
+    /// The original source model and packages used to check filled map outlines, when available.
+    pub geography: Option<(&'a rfm_ir::semantic::SemanticModel, &'a Path)>,
     /// Tableau's rendered view: G4b compares a worksheet tab's rectangles with it.
     pub view: &'a g4::TableauView,
     /// Node.
@@ -181,7 +184,14 @@ pub fn run(request: &Request<'_>) -> Result<Run, Error> {
         screenshot: false,
     });
     let b = g4::g4b(request.input, request.capture, request.view, &render);
-    let a = g4::g4a(request.input, request.capture, &render);
+    let a = g4::g4a_with_geography(
+        request.input,
+        request.capture,
+        &render,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        request.geography,
+    );
     let conformance = request.modules.as_ref().map(|m| {
         let report = modules::run(&modules::ModulesOptions {
             toolchain: request.toolchain.clone(),
@@ -471,6 +481,34 @@ mod tests {
     }
 
     #[test]
+    fn an_untouched_passing_outline_is_not_changed_by_hand() {
+        let map =
+            |outcome| {
+                g4a(vec![serde_json::from_value(serde_json::json!({
+                "worksheet":"Synthetic map", "chart":"map", "outcome":outcome,
+                "disagreements":[], "data":[], "paintedOutlines":[{
+                    "dashboard":"Overview", "layer":0, "outcome":outcome,
+                    "expected":1, "rendered":1, "matched":usize::from(outcome == "pass"),
+                    "details": if outcome == "pass" { vec![] } else { vec!["wrong outline ID"] }
+                }]
+            })).unwrap()])
+            };
+        let g6 = g6(GateOutcome::Pass);
+        let b = b();
+        let a = map("pass");
+        let generated = [
+            card(GateId::G6, None, GateOutcome::Pass),
+            card(GateId::G4b, Some(DataMode::Fixture), GateOutcome::Pass),
+            card(GateId::G4a, Some(DataMode::Fixture), GateOutcome::Pass),
+        ];
+        let landed = summarize(&g6, &a, &b, None, None, None);
+        assert!(landed.failed_checks.is_empty());
+        assert!(differ(&landed.gates, &generated).is_empty());
+        let wrong = summarize(&g6, &map("fail"), &b, None, None, None);
+        assert_eq!(differ(&wrong.gates, &generated), ["G4a (fixture)"]);
+    }
+
+    #[test]
     fn a_module_changed_by_hand_is_listed_like_a_redrawn_chart_and_carries_the_partial_checks() {
         use rfm_ir::gates::{ModuleConformance, ModuleConformanceReport};
         let report = ModuleConformanceReport {
@@ -560,6 +598,7 @@ mod tests {
                 rendered: Some("line".into()),
             }],
             data: Vec::new(),
+            painted_outlines: Vec::new(),
             references: Vec::new(),
             totals: Vec::new(),
         };

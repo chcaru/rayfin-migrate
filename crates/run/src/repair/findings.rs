@@ -25,7 +25,7 @@ use super::inputs::{ControlRecord, Inputs};
 use super::normalise::{first, place, wording};
 use crate::data::{BLOCKED, DOMAINS_NOT_CAPTURED, FILTERS_NOT_CAPTURED};
 use crate::score::{
-    COORDINATES_NOT_COMPARED, DOMAIN_CHECK, PAGE_THREW, SUPPLY_DOMAINS, supply_filters, variant,
+    DOMAIN_CHECK, PAGE_THREW, SUPPLY_DOMAINS, missing_input, supply_filters, variant,
 };
 
 /// What kind of residual an item is.
@@ -413,14 +413,14 @@ pub(crate) fn findings(inputs: &Inputs) -> Vec<Finding> {
             &gate,
         );
         f.mode = u.mode;
-        f.reason = Some(if u.cause == COORDINATES_NOT_COMPARED {
-            u.supply.clone()
-        } else {
+        f.reason = Some(if missing_input(&u.cause) {
             format!(
                 "not evaluated for want of an input from Tableau, which a person supplies and an \
                  agent cannot: {}; then rerun `rayfin-migrate run`",
                 u.supply
             )
+        } else {
+            u.supply.clone()
         });
         out.push(f);
     }
@@ -791,6 +791,21 @@ pub(crate) fn shape(input: Option<&AppInput>, worksheet: &str) -> Option<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn undecided_outline_repair_points_to_the_reasons() {
+        let mut inputs = super::super::tests::inputs();
+        inputs.unevaluated = vec![crate::score::tests::undecided_outline()];
+        let findings = findings(&inputs);
+        let finding = findings
+            .iter()
+            .find(|f| f.key == "unevaluated|g4a|paintedOutlineUndecided")
+            .unwrap();
+        assert_eq!(
+            finding.reason.as_deref(),
+            Some("the painted outline is undecided; see the reasons in G4a")
+        );
+    }
 
     #[test]
     fn a_missing_colours_nearest_is_named_only_when_the_counts_give_the_reading_back() {

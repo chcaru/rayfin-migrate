@@ -39,6 +39,9 @@ use crate::{Error, util};
 /// The version of [`RepairList`]'s shape: raised when a field changes meaning.
 pub const LIST_VERSION: u32 = 1;
 
+/// Local source model retained beside a filled map comparison for repair rechecks.
+pub const OUTLINE_MODEL: &str = "state/outline-model.json";
+
 /// The page that says, for every blocker, what a person can do about it.
 pub const BLOCKERS_PAGE: &str = "docs/user/blockers.md";
 

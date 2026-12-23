@@ -147,10 +147,10 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                 );
                 return;
             }
-            let has_coordinate_hold = card
+            let all_missing_inputs = card
                 .unevaluated
                 .iter()
-                .any(|u| u.cause == crate::score::COORDINATES_NOT_COMPARED);
+                .all(|u| crate::score::missing_input(&u.cause));
             let _ = writeln!(
                 h,
                 "<div class=\"verdict acc\">Passed, not fully evaluated: not a pass. Nothing \
@@ -160,10 +160,10 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                 } else {
                     " that nobody accepted"
                 },
-                if has_coordinate_hold {
-                    ""
-                } else {
+                if all_missing_inputs {
                     " for want of an input"
+                } else {
+                    ""
                 }
             );
             for u in &card.unevaluated {
@@ -176,10 +176,10 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                     "<li>{} ({}): {}{}</li>",
                     esc(&gate),
                     esc(&u.cause),
-                    if u.cause == crate::score::COORDINATES_NOT_COMPARED {
-                        ""
-                    } else {
+                    if crate::score::missing_input(&u.cause) {
                         "supply "
+                    } else {
+                        ""
                     },
                     esc(&u.supply)
                 );
@@ -581,6 +581,44 @@ fn worksheets(h: &mut String, card: &RunScorecard) {
             (None, _) => {}
         }
         notes.extend(w.live_mismatches.iter().cloned());
+        for (mode, checks) in [
+            ("fixture", &w.painted_outlines_fixture),
+            ("live", &w.painted_outlines_live),
+        ] {
+            for check in checks {
+                let outcome = if check.not_checked {
+                    "not checked"
+                } else {
+                    match check.outcome {
+                        GateOutcome::Pass => "pass",
+                        GateOutcome::Fail => "fail",
+                        GateOutcome::NotEvaluable => "not evaluable",
+                    }
+                };
+                let dashboard = check
+                    .dashboard
+                    .as_ref()
+                    .map_or_else(String::new, |name| format!(", {name}"));
+                let counts = if check.not_checked {
+                    String::new()
+                } else {
+                    format!(
+                        "; {} of {} known rows verified against {} visible marks; {} unknown. \
+                         Checks place and point containment, not equality with Tableau's boundary.",
+                        check.matched, check.expected, check.rendered, check.unknown
+                    )
+                };
+                notes.push(
+                    format!(
+                        "G4a painted outline ({mode}, layer {}{dashboard}): {outcome}{counts} {}",
+                        check.layer,
+                        check.details.join("; ")
+                    )
+                    .trim_end()
+                    .to_owned(),
+                );
+            }
+        }
         notes.extend(w.unserved.iter().map(|c| format!("unserved: {c}")));
         notes.extend(w.omissions.iter().map(|c| format!("drawn without: {c}")));
         if w.changed_by_hand {
@@ -1233,6 +1271,23 @@ pub(crate) mod base64_sha {
 mod tests {
     use super::*;
     use rfm_ir::gates::{GateId, RUN_SCORECARD_VERSION, StepScore, ToolIdentity, WorkbookIdentity};
+
+    #[test]
+    fn undecided_outline_page_points_to_the_reasons() {
+        let mut card = card();
+        card.result = RunResult::PassedNotFullyEvaluated;
+        card.unevaluated = vec![crate::score::tests::undecided_outline()];
+        let text = render(&card);
+        let line = text
+            .lines()
+            .find(|line| line.contains("paintedOutlineUndecided"))
+            .unwrap();
+        assert!(
+            line.contains("): the painted outline is undecided; see the reasons in G4a"),
+            "{line}"
+        );
+        assert!(!text.contains("for want of an input"));
+    }
 
     fn card() -> RunScorecard {
         RunScorecard {

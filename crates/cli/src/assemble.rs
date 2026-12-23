@@ -273,7 +273,24 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
         });
         timings.insert("render".to_owned(), seconds(started));
         let g4b = g4::g4b(&input, capture.as_ref(), &view, &render);
-        let g4a = g4::g4a(&input, capture.as_ref(), &render);
+        let g4a = g4::g4a_with_geography(
+            &input,
+            capture.as_ref(),
+            &render,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            Some((&prepared.model, &packages)),
+        );
+        if g4a
+            .worksheets
+            .iter()
+            .any(|w| !w.painted_outlines.is_empty())
+        {
+            rfm_run::util::write_json(
+                &run_dir.join(rfm_run::repair::OUTLINE_MODEL),
+                &prepared.model,
+            )?;
+        }
         let g4c = g4::g4c(&input, &render, &view);
         g4::write_screenshots(&render, &run_dir).context("cannot write the screenshots")?;
         g4::write_comparisons(&input, &render, &view, &run_dir)
