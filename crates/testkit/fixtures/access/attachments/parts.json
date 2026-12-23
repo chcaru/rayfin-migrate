@@ -1,0 +1,93 @@
+[
+    {
+        "name":  "[Content_Types].xml",
+        "bytes":  458,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "_rels/.rels",
+        "bytes":  435,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "docProps/core.xml",
+        "bytes":  518,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/_rels/template.xml.rels",
+        "bytes":  905,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/databaseProperties.xml",
+        "bytes":  1456,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/navpane.xml",
+        "bytes":  22436,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableDocuments.xsd.rels",
+        "bytes":  492,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/properties/tableDocuments_Metadata.xml",
+        "bytes":  208,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableDocuments.xml",
+        "bytes":  12907,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableDocuments.xsd",
+        "bytes":  4328,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/relationships.xml",
+        "bytes":  110,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/vbaReferences.xml",
+        "bytes":  549,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/template.xml",
+        "bytes":  496,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    }
+]

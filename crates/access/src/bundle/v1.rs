@@ -230,7 +230,7 @@ mod tests {
     }
 
     #[cfg(windows)]
-    fn assert_offline_exporter_test(test: &str) {
+    fn assert_offline_exporter_test(test: &str) -> std::process::Output {
         let system = std::env::var_os("SystemRoot").expect("Windows system root");
         let shell =
             std::path::Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
@@ -246,6 +246,7 @@ mod tests {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
+        output
     }
 
     #[cfg(windows)]
@@ -263,6 +264,45 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn every_named_export_limit_passes_at_the_limit_and_refuses_one_more() {
-        assert_offline_exporter_test(r"tests\exporter-limits.ps1");
+        use super::super::rows::{Cell, hash_row};
+
+        let output = assert_offline_exporter_test(r"tests\exporter-limits.ps1");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(
+            stdout
+                .lines()
+                .filter(|line| line.starts_with("Export limit passed: "))
+                .count(),
+            11,
+            "not all named export limits ran:\n{stdout}"
+        );
+        let expected = "d34e6dd1089a0c083d87831f8f51ed1a61b38095a4b630af66b290cb42c2838c";
+        let row: Vec<_> = [
+            "1",
+            "1",
+            "invented.bin",
+            "bin",
+            "7",
+            "2001-02-03T04:05:06.000",
+            "https://example.invalid/invented",
+        ]
+        .into_iter()
+        .map(|value| Cell::Text(value.encode_utf16().collect()))
+        .chain([Cell::Binary(vec![13, 26, 255])])
+        .collect();
+        assert_eq!(hash_row(&row).to_string(), expected);
+        assert_eq!(
+            stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("Attachment metadata row hash: ")),
+            Some(expected)
+        );
+        assert!(
+            stdout
+                .lines()
+                .any(|line| line
+                    .starts_with("Attachments: six exact and six over-limit writer cases,")),
+            "attachment read-error and deadline checks did not finish:\n{stdout}"
+        );
     }
 }

@@ -8,6 +8,44 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Access attachment fields become SQL child tables
+
+`access data` writes one child table per supported attachment field. It carries
+the original bytes, filename, type and DAO metadata, including repeated files.
+The child links back to the parent's primary key. Version 2 exports include the
+original byte length and SHA-256, and the SQL proof checks the exporter's hashes.
+The limits are 512 KiB per file, 16 MiB and 10,000 occurrences per source table,
+and 4 MiB per encoded parent record. Re-export old count-only bundles; they still
+refuse the parent table with `ACC0702`, as do fields that cannot be carried in full.
+A Fabric round trip on 2026-12-23 matched 3 parent rows in 1 parent table and
+7 attachment rows in 2 child tables for an invented export, including one parent
+with no attachments. The pinned template matched 233 parent rows in 9 parent
+tables and 9 attachment rows in 1 child table. No unexpected table or view was
+found. Both scratch databases were hard-deleted (HTTP 200) and verified absent.
+The round trip was repeated after the final cleanup correction, with the same
+counts and two hard deletes. Plain-delete fallbacks were tested only with
+stand-ins. Maximum-size live publishing and compressed storage inside Access
+were not shown. Non-null flags, timestamps and URLs were covered with stand-ins only.
+
+## 2026-12-23: Access exports write bundle format 2
+
+The exporter emits format 2 with per-occurrence attachment evidence. Version 1
+bundles without attachments still work. Missing or damaged indexed parts are
+diagnosed, and converter refusals name the affected field and cause.
+
+## 2026-12-23: Access readback requests permanent cleanup
+
+The readback runner requests permanent deletion of its scratch databases first.
+It reports a recoverable fallback when the caller lacks that right. When the
+service reports that hard delete is unavailable for the feature, item type, or
+tenant, the runner uses plain delete and reports it as permanent.
+
+## 2026-12-23: Access readback cleanup survives a console write failure
+
+A console write during stop cannot interrupt cleanup or replace its result.
+The Access exporter also identifies the temporary-macro inventory fix in its
+stamp.
+
 ## 2026-12-23: Record scope and evidence on report scorecards
 
 The shared report scorecard records the declared pages and visuals, exclusions, capture coverage

@@ -1,8 +1,9 @@
 use std::{fs::File, io::BufReader};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use roxmltree::Node;
 
-use crate::bundle::{Cell, FindingDetail, Limits, RowSource, ValueType, visit_rows};
+use crate::bundle::{Cell, FindingDetail, Limits, RowSource, ValueType, visit_payload, visit_rows};
 use crate::working::{String, Vec};
 use crate::{PartKind, names, open_archive, xml};
 
@@ -134,6 +135,96 @@ fn package_cell<'a>(input: &'a str, element: Node<'a, 'a>) -> &'a str {
     } else {
         text.text().unwrap()
     }
+}
+
+#[test]
+fn invented_package_attachments_are_a_second_witness() {
+    fn value<'a>(node: Node<'a, '_>, name: &str) -> &'a str {
+        node.children()
+            .find(|child| child.has_tag_name(name))
+            .unwrap()
+            .text()
+            .unwrap()
+    }
+
+    let fixture = rfm_testkit::access::bundle("attachments");
+    let limits = Limits::default();
+    let bundle = visit_payload(fixture.dir(), &limits, true, |_, _, _| {}).unwrap();
+    let table = &bundle.oracle.tables[0];
+    let mut expected = Vec::new();
+    for (i, parents) in bundle
+        .attachments
+        .iter()
+        .filter_map(|(&(id, i), parents)| (id == table.id).then_some((i, parents)))
+    {
+        for parent in parents {
+            for file in &parent.files {
+                expected.push((
+                    table.fields[i].name.clone(),
+                    parent.key.clone(),
+                    file.metadata.name.clone().unwrap(),
+                    file.metadata.kind.clone().unwrap(),
+                    file.bytes.clone(),
+                ));
+            }
+        }
+    }
+
+    let budget = limits.package.budget();
+    let file = File::open(fixture.dir().join("package.accdt")).unwrap();
+    let (mut archive, package, indices) = open_archive(
+        BufReader::new(file),
+        "package.accdt",
+        &limits.package,
+        &budget,
+    )
+    .unwrap();
+    assert_eq!(package.count(PartKind::TableRows), 1);
+    let mut actual = Vec::new();
+    for (part, index) in package.parts.iter().zip(indices) {
+        if part.kind != PartKind::TableRows {
+            continue;
+        }
+        let part_text = archive
+            .read_text(index, limits.package.part_bytes(part.kind))
+            .unwrap();
+        let doc = xml::parse(part_text.as_str(), &budget).unwrap();
+        let root = xml::child(&budget, doc.root_element(), "dataroot")
+            .unwrap()
+            .unwrap();
+        for row in root.children().filter(Node::is_element) {
+            let key = vec![value(row, "Id").to_owned(), value(row, "Label").to_owned()];
+            for attachment in row
+                .children()
+                .filter(|n| n.has_tag_name("Files") || n.has_tag_name("Other"))
+            {
+                let raw: Vec<_> = value(attachment, "FileData")
+                    .bytes()
+                    .filter(|b| !b.is_ascii_whitespace())
+                    .collect();
+                let wrapped = STANDARD.decode(raw).unwrap();
+                let [a, b, c, d, ..] = wrapped.as_slice() else {
+                    panic!("invented attachment is missing its header length");
+                };
+                let header_bytes = u32::from_le_bytes([*a, *b, *c, *d]) as usize;
+                let bytes = wrapped.get(header_bytes..).unwrap();
+                actual.push((
+                    attachment.tag_name().name().to_owned(),
+                    key.clone(),
+                    value(attachment, "FileName").to_owned(),
+                    value(attachment, "FileType").to_owned(),
+                    bytes.to_vec(),
+                ));
+            }
+        }
+    }
+    assert_eq!(actual.len(), 7);
+    actual.sort_unstable();
+    expected.sort_unstable();
+    assert!(
+        actual == expected,
+        "invented package payload and export must agree"
+    );
 }
 
 #[test]

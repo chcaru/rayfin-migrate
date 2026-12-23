@@ -60,6 +60,11 @@ For calculated text, generate the two invented databases with
 readback for each separately, without `-SyntheticChecks`. This compares full
 row hashes, including computed values, not individual cells or an in-place edit.
 
+For attachments, use an export with per-occurrence evidence. Readback compares
+the SQL hash of each child's key, occurrence, metadata and stored bytes with the
+hash in the exporter's attachment part. The converter report supplies the
+carried table names and counts, not the expected hashes.
+
 For the pinned template, download the Starter edition and verify its size and
 SHA-256 against the [Access sample](../../../../docs/sources/access.md#samples).
 In an interactive Windows PowerShell 5.1 session, start an owned `Access.Application`
@@ -154,12 +159,23 @@ To observe just the create response and any list continuations, use
 This creates one database, records scrubbed URL shapes and correlates by name
 without polling the operation, loading a DACPAC or opening a SQL connection.
 
-Both modes delete recorded owned ids in a `finally` block and check that none
-remain. The live cleanup reserve of four minutes starts when cleanup starts.
+Both modes delete only recorded owned IDs in a `finally` block and verify their
+absence from the active list. The runner requests `hardDelete=true` through the
+workspace items API, which requires the workspace Admin role. If the caller
+lacks that right, the runner uses the plain SQL database delete. Its result
+means deleted from the list; recoverable until the retention period ends.
+If the hard-delete request returns `FeatureNotAvailable`, `UnsupportedItemType`
+or `TenantSwitchDisabled`, the runner uses the plain SQL database delete regardless
+of the error's HTTP status. In those cases the plain delete is permanent.
+Fabric's [item recovery documentation](https://learn.microsoft.com/en-us/fabric/admin/retention-recovery)
+lists SQL databases; the default retention is three days and the tenant setting
+can change it. Absence from the active list by itself is not proof of permanent deletion.
+The live cleanup reserve of four minutes starts when cleanup starts.
 Press Ctrl+C once to stop the work, then allow cleanup to finish. The console
 reports the stop and whether cleanup is verified or requires follow-up. The private
 `cleanup.json` records whether the run was stopped, its original failure if
-any, and whether the owned databases were verified absent. Both the console
+any, each DELETE's mode, returned HTTP status and operation reference when
+provided, and whether the owned databases were verified absent from the active list. Both the console
 and receipt identify a create request in flight at stop and count any creates
 still unconfirmed after cleanup, even when no item ID was recorded.
 Requests already sent to Fabric can still take time to settle.
@@ -172,7 +188,8 @@ If interrupted or cleanup fails, use `ownership.json` and `cleanup.json` in the
 private receipt directory. Verify the workspace and recorded item id before
 deleting the individual SQL database in the Fabric portal; alternatively use
 `DELETE https://api.fabric.microsoft.com/v1/workspaces/{workspaceId}/sqlDatabases/{itemId}`
-and verify absence by listing. For an unresolved pending create, first reconcile
+and verify absence by listing. A plain delete can leave the database recoverable.
+For an unresolved pending create, first reconcile
 the exact journaled name (prefix `rfm_access_readback_`) to one item and record its
 id. Never delete by prefix or blindly repeat the DELETE.
 
@@ -182,6 +199,18 @@ Live hash evidence covers Yes/No, Byte, Integer, Long, Double, Currency, Date,
 Text and Long Text. BigInt, Single, Decimal, GUID and OLE have SQL snapshots
 only, not live hash evidence. Coverage on private databases is not measurable on
 the public samples.
+
+A Fabric round trip on 2026-12-23 matched 3 parent row hashes in 1 parent table and
+7 attachment hashes in 2 child tables for an invented export, including one parent
+with no attachments. The pinned template matched 233 parent row hashes in 9 parent
+tables and 9 attachment hashes in 1 child table. Neither case had an unexpected
+table or view. Both scratch databases were hard-deleted (HTTP 200) and verified
+absent from the active list. The round trip was repeated after the final cleanup
+correction, with the same counts and two hard deletes. Plain-delete fallbacks
+were tested only with stand-ins. See the [Access guide](../../../../docs/sources/access.md)
+and [export bundle notes](../README.md) for what was not shown: maximum-size live
+publishing, compressed storage inside Access, and non-null flags, timestamps
+and URLs from Access rather than stand-ins.
 
 CI does not run the PowerShell scripts. Run `proofs/fabric-readback.ps1` and
 `proofs/fabric-runner.ps1` from the parent folder with PowerShell 7.6. Retries,

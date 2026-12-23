@@ -52,6 +52,102 @@ try { $null = Compare-Tables $case $read; throw 'SQL failure did not propagate.'
 catch { if ($_.Exception.Message -cne 'Simulated SQL read failure.') { throw } }
 'SQL comparison: pass, multiplicity, empty/missing, refused/extra and read failures.'
 
+$bundle = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\testkit\fixtures\access\attachments'))
+$oraclePath = Join-Path $bundle 'oracle\oracle.json'
+$manifest = Read-Json $oraclePath
+$source = $manifest.tables[0]
+$sqlHashes = @{}
+function Get-TestAttachmentHash($Parent, $File, [byte[]]$Bytes) {
+    $canonical = [IO.MemoryStream]::new()
+    try {
+        foreach ($value in @($Parent.key) + @('1', $File.name, $File.type, $File.flags, $File.timestamp, $File.url)) {
+            if ($null -eq $value) { $canonical.WriteByte(0); continue }
+            $encoded = [Text.Encoding]::Unicode.GetBytes($value)
+            $canonical.WriteByte(2)
+            $canonical.Write([BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder([long]$encoded.Length)))
+            $canonical.Write($encoded)
+        }
+        $canonical.WriteByte(1)
+        $canonical.Write([BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder([long]$Bytes.Length)))
+        $canonical.Write($Bytes)
+        [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($canonical.ToArray())).ToLowerInvariant()
+    } finally { $canonical.Dispose() }
+}
+$children = @(foreach ($ordinal in 3, 4) {
+    $field = $source.fields[$ordinal - 1]
+    $id = "$($source.id)-a$ordinal"
+    $part = Join-Path $bundle "oracle\$($field.complex.attachment.file)"
+    $rows = @(Get-Content -LiteralPath $part | ForEach-Object { ConvertFrom-Json $_ -DateKind String })
+    $sqlHashes[$id] = @($rows.files.rowSha256)
+    if ($ordinal -eq 3) {
+        $parent = $rows[0]
+        $file = $parent.files[0]
+        $bytes = [Convert]::FromBase64String($file.bytes)
+        Assert-Case ((Get-TestAttachmentHash $parent $file $bytes) -ceq $file.rowSha256) `
+            'The stand-in encoder must match the unaltered exporter row hash.'
+        $bytes[0] = $bytes[0] -bxor 1
+        $sqlHashes[$id][0] = Get-TestAttachmentHash $parent $file $bytes
+    }
+    @{
+        field = $field.name; id = $id; name = "$($source.name)__$($field.name)__attachments"
+        rowsProved = $field.complex.entries; hashes = $sqlHashes[$id]
+    }
+})
+$sqlHashes[$source.id] = @(Get-Content -LiteralPath (Join-Path $bundle "oracle\tables\$($source.id).hashes"))
+$scratch = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ('..\..\..\..\target\access-readback-proof-' + [guid]::NewGuid().ToString('N'))))
+[void][IO.Directory]::CreateDirectory($scratch)
+try {
+    $reportPath = Join-Path $scratch 'report.json'
+    @{
+        published = $true; counts = @{ undescribedTables = 0 }
+        tables = @(@{ id = $source.id; name = $source.name; carried = $true; rowsProved = $source.rows.count; attachments = $children })
+    } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath
+    $bound = Read-Case @{ name = 'invented'; report = $reportPath; bundle = $bundle; dacpac = $oraclePath } $scratch
+    $query = {
+        param($statement)
+        if ($statement -match 'sys.tables') { $bound.tables.name; return }
+        if ($statement -match 'sys.views') { $bound.tables.id; return }
+        if ($statement -match 'COUNT') {
+            ($bound.tables | Where-Object { $statement.EndsWith("[$($_.name)]") }).sourceRows
+            return
+        }
+        if ($statement -match '\[(t\d+(?:-a\d+)?)\]$') { $sqlHashes[$Matches[1]] }
+    }
+    Assert-Case (!(Compare-Tables $bound $query).matched) 'Altered stored bytes must fail against the export even if the report repeats the changed hash.'
+    $sqlHashes['t0001-a3'][0] = ($bound.tables | Where-Object id -CEQ 't0001-a3').hashes[0]
+    Assert-Case (Compare-Tables $bound $query).matched 'The unaltered SQL rows must match the export with the same report.'
+    $copy = Join-Path $scratch 'bundle'
+    [void][IO.Directory]::CreateDirectory($copy)
+    Copy-Item -LiteralPath (Join-Path $bundle 'oracle') -Destination $copy -Recurse
+    foreach ($mutation in 'omitted child','wrong child id','altered part digest') {
+        $report = Read-Json $reportPath
+        switch ($mutation) {
+            'omitted child' {
+                $report.tables[0].attachments = @($report.tables[0].attachments[1])
+                $expectedError = 'Report does not account for all carried attachment fields.'
+            }
+            'wrong child id' {
+                $report.tables[0].attachments[0].id = 't0001-a5'
+                $expectedError = 'Attachment readback inputs do not match the proved export.'
+            }
+            default {
+                Add-Content -LiteralPath (Join-Path $copy 'oracle\tables\t0001-a3.jsonl') -Value ' '
+                $expectedError = 'Attachment export does not match the manifest.'
+            }
+        }
+        $mutated = Join-Path $scratch 'mutated.json'
+        $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $mutated
+        $observed = try {
+            $null = Read-Case @{ name = 'invented'; report = $mutated; bundle = $copy; dacpac = $oraclePath } $scratch
+            'accepted'
+        } catch { $_.Exception.Message }
+        Assert-Case ($observed -ceq $expectedError) "Readback must refuse $mutation by name; observed: $observed"
+    }
+} finally {
+    [IO.Directory]::Delete($scratch, $true)
+}
+'Attachment readback: bound to the export, not the converter report.'
+
 $workspace = [guid]::NewGuid()
 $operation = [guid]::NewGuid()
 $owned = [guid]::NewGuid()
@@ -77,7 +173,7 @@ $run = @{
             return @{ StatusCode=202; Headers=@{Location=$location} }
         }
         if ($method -eq 'DELETE') {
-            $fake.deleted += $uri.Split('/')[-1]
+            $fake.deleted += ([uri]$uri).AbsolutePath.Split('/')[-1]
             $fake.creates=$false
             return @{ StatusCode=204 }
         }
@@ -273,7 +369,7 @@ foreach ($scenario in 'accepted','notAccepted','failsAgain') {
         param($method,$uri)
         $calls.Add($method)
         if ($method -eq 'DELETE') {
-            Assert-Case ($uri -ceq "$api/$owned") 'Delete must use exactly the recorded id.'
+            Assert-Case ($uri -ceq "$($run.Base)/items/${owned}?hardDelete=true") 'Delete must use exactly the recorded id.'
             $state.delete++
             if ($state.delete -eq 1 -or $scenario -eq 'failsAgain') {
                 if ($scenario -eq 'accepted') { $state.exists=$false }

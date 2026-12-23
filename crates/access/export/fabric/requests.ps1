@@ -1,8 +1,9 @@
 $script:RequestGuid = '[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}'
+$script:PermanentPlainDeleteCodes = @('FeatureNotAvailable','UnsupportedItemType','TenantSwitchDisabled')
 
 function Get-RequestPath([string]$Path) {
     (($Path -split '/') | ForEach-Object {
-        if ($_ -cin '', 'v1', 'operations', 'result', 'workspaces', 'sqlDatabases') { $_ } else { '<id>' }
+        if ($_ -cin '', 'v1', 'operations', 'result', 'workspaces', 'items', 'sqlDatabases') { $_ } else { '<id>' }
     }) -join '/'
 }
 
@@ -43,9 +44,9 @@ function Get-FabricErrorCode([string]$Content) {
     try { $code = (ConvertFrom-Json -InputObject $Content -ErrorAction Stop).errorCode }
     catch { return }
     if ($code -isnot [string] -or !$code) { return }
-    if ($code -cin 'InsufficientPrivileges','Unauthorized','Forbidden',
+    if ($code -cin $script:PermanentPlainDeleteCodes -or $code -cin 'InsufficientPrivileges','Unauthorized','Forbidden',
         'InvalidRequest','ItemNotFound','OperationNotFound','WorkspaceNotFound','TooManyRequests',
-        'RequestTimeout','FeatureNotAvailable','UnknownError','InvalidItemType','ItemDisplayNameAlreadyInUse',
+        'RequestTimeout','UnknownError','InvalidItemType','ItemDisplayNameAlreadyInUse','InsufficientWorkspaceRole',
         'CorruptedPayload','WorkspaceItemsLimitExceeded') { $code } else { '<unlisted code>' }
 }
 
@@ -64,7 +65,7 @@ function Get-RetryWait($Headers, [int]$Attempt) {
 }
 
 function Invoke-FabricRequest($Run, [string]$Site, [string]$Method, [uri]$Uri, [int[]]$Accept,
-    $Body, [int[]]$JsonStatus = @(), [int]$FirstAttempt = 1) {
+    $Body, [int[]]$JsonStatus = @(), [int]$FirstAttempt = 1, [string[]]$RejectCodes = @()) {
     $readRetries = 0
     for ($attempt = $FirstAttempt; ; $attempt++) {
         $status = $headers = $fault = $code = $null
@@ -72,7 +73,10 @@ function Invoke-FabricRequest($Run, [string]$Site, [string]$Method, [uri]$Uri, [
             $reply = & $Run.Api $Method $Uri.AbsoluteUri $Body
             $status = [int]$reply.StatusCode
             $headers = $reply.Headers
-            if ($status -in $Accept) {
+            if ($reply.Content -and ($RejectCodes.Count -or $status -notin $Accept)) {
+                $code = Get-FabricErrorCode $reply.Content
+            }
+            if ($status -in $Accept -and (!$code -or $code -cnotin $RejectCodes)) {
                 $json = if ($status -in $JsonStatus) {
                     $value = ConvertFrom-Json -InputObject $reply.Content -ErrorAction Stop
                     if ($null -eq $value) { throw [FormatException]::new('The response did not contain JSON.') }
@@ -80,10 +84,11 @@ function Invoke-FabricRequest($Run, [string]$Site, [string]$Method, [uri]$Uri, [
                 }
                 return @{ StatusCode=$status; Headers=$headers; Json=$json }
             }
-            if ($reply.Content) { $code = Get-FabricErrorCode $reply.Content }
         } catch {
             $fault = Get-RequestFault $_.Exception
-            if (!$status -and $_.Exception -is [Microsoft.PowerShell.Commands.HttpResponseException]) {
+            # A request can throw before Invoke-WebRequest loads the module that defines this type.
+            $httpError = 'Microsoft.PowerShell.Commands.HttpResponseException' -as [type]
+            if (!$status -and $httpError -and $_.Exception -is $httpError) {
                 $status = [int]$_.Exception.Response.StatusCode
                 $headers = $_.Exception.Response.Headers
             }
@@ -108,6 +113,8 @@ function Invoke-FabricRequest($Run, [string]$Site, [string]$Method, [uri]$Uri, [
         $http = if ($status) { " (HTTP $status)" }
         $failure = [InvalidOperationException]::new("Fabric $Site failed$http. See private request receipt.")
         $failure.Data['status'] = $status
+        $failure.Data['errorCode'] = $code
+        if ($Site -ceq 'deleteItem') { $failure.Data['headers'] = $headers }
         $failure.Data['retryDelay'] = $delay
         $failure.Data['ambiguous'] = (!$status -or ($status -ge 500 -and $status -le 599) -or $status -in 201,202)
         throw $failure

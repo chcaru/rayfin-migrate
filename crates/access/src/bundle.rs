@@ -8,6 +8,7 @@
     reason = "the template inventory has its own budget; bundle::Limits bounds bundle files"
 )]
 
+mod attachment;
 mod compare;
 pub mod data;
 mod double;
@@ -23,7 +24,7 @@ mod v1;
 #[path = "../tests/support/bundle.rs"]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::io::{self, Cursor};
@@ -41,18 +42,22 @@ pub use finding::{
     ReadFailureObject, StartupProperty,
 };
 pub use oracle::{
-    Column, ComplexField, ComplexKind, Connection, Engine, FORMAT, Field, FileIdentity, Index,
-    IndexField, Link, LinkKind, Oracle, Parameter, Query, QueryId, QueryKind, QueryResult,
-    Relationship, RelationshipField, Sha256Digest, Table, TableId, TableRows, VERSION, ValueType,
+    AttachmentFailure, AttachmentPart, Column, ComplexField, ComplexKind, Connection, Engine,
+    FORMAT, Field, FileIdentity, Index, IndexField, Link, LinkKind, Oracle, Parameter, Query,
+    QueryId, QueryKind, QueryResult, Relationship, RelationshipField, Sha256Digest, Table, TableId,
+    TableRows, VERSION, ValueType,
 };
 pub use rows::{Cell, Row};
 
 const ORACLE: &str = "oracle/oracle.json";
 const PACKAGE: &str = "package.accdt";
-const MAX_FILES: u64 = 3 + 2 * v1::MAX_TABLES as u64 + v1::MAX_QUERIES as u64;
+// Each attachment index costs at least 80 manifest bytes (path, hash and JSON
+// syntax). The JSON element limit separately caps manifest decoding.
+const MAX_FILES: u64 =
+    3 + 2 * v1::MAX_TABLES as u64 + v1::MAX_QUERIES as u64 + v1::MAX_ORACLE_BYTES / 80;
 const INDEX_RECORD_BYTES: u64 = 512;
 const DIRECTORY_NAME_BYTES: u64 = 1_024;
-const MAX_LAYOUT_COMPONENT_BYTES: usize = "t32768.hashes".len();
+const MAX_LAYOUT_COMPONENT_BYTES: usize = "t32768-a255.jsonl".len();
 
 fn bundle_budget(dir: &Path) -> ReadBudget {
     let path_bytes = 2 * (dir.as_os_str().len() as u64 + 64);
@@ -69,13 +74,24 @@ fn bundle_budget(dir: &Path) -> ReadBudget {
     )
 }
 
-/// A bundle whose package, rows and hashes have been checked against its oracle.
+/// A bundle with its package, rows and indexed parts checked against its oracle.
+/// Inspection retains diagnostics for damaged attachment parts instead of rejecting the bundle.
 #[derive(Debug)]
 pub struct Bundle {
     /// Validated inventory and file index from the engine.
     pub oracle: Oracle,
     /// Inventory read independently from the cleaned template.
     pub package: InventoryRead,
+    attachments: BTreeMap<(TableId, usize), attachment::Parents>,
+    attachment_errors: BTreeMap<(TableId, usize), Error>,
+}
+
+impl Bundle {
+    /// An indexed attachment part is missing or damaged; see the inventory diagnostics.
+    #[must_use]
+    pub fn has_damaged_attachments(&self) -> bool {
+        !self.attachment_errors.is_empty()
+    }
 }
 
 /// An inspected bundle, with its engine and package inventories compared.
@@ -83,7 +99,7 @@ pub struct Bundle {
 pub struct Inspection {
     /// Verified bundle with engine SQL and comparison diagnostics in its inventory.
     pub bundle: Bundle,
-    /// An unexplained difference was reported and the inventory must not be accepted.
+    /// An unexplained inventory difference or damaged attachment part was reported.
     pub differs: bool,
     /// Exported local table values that would change if written through a double.
     pub not_exact_in_double: InexactInDouble,
@@ -107,7 +123,7 @@ pub enum RowSource<'a> {
 pub struct Limits {
     /// Maximum bytes in the oracle manifest.
     pub max_oracle_bytes: u64,
-    /// Maximum combined bytes of the indexed payload files, within the version 1 bundle limit.
+    /// Maximum combined bytes of the indexed payload files, within the bundle limit.
     pub max_payload_bytes: u64,
     /// Limits applied to the archive and its parts.
     pub package: crate::Limits,
@@ -134,6 +150,8 @@ pub enum BundleFile {
     TableRows(TableId),
     /// A table's row hashes.
     TableHashes(TableId),
+    /// An attachment part for a table and a one-based field ordinal.
+    Attachments(TableId, usize),
     /// A query's result rows.
     QueryRows(QueryId),
 }
@@ -145,6 +163,9 @@ impl fmt::Display for BundleFile {
             Self::Package => formatter.write_str("template package"),
             Self::TableRows(id) => write!(formatter, "rows for {id}"),
             Self::TableHashes(id) => write!(formatter, "row hashes for {id}"),
+            Self::Attachments(id, ordinal) => {
+                write!(formatter, "attachments for {id} field {ordinal}")
+            }
             Self::QueryRows(id) => write!(formatter, "results for {id}"),
         }
     }
@@ -178,8 +199,8 @@ pub enum Error {
     /// An oracle reference to an object or field does not resolve.
     #[error("the oracle has an unresolved object or field reference")]
     InvalidReference,
-    /// The version 1 manifest exceeds a format limit on a count or string.
-    #[error("the oracle manifest exceeds the version 1 limit for {0}")]
+    /// The manifest exceeds a format limit on a count or string.
+    #[error("the oracle manifest exceeds the format limit for {0}")]
     OracleLimit(&'static str),
     /// An ordinal or file reference is not valid for this bundle.
     #[error("the oracle has an invalid file index")]
@@ -256,6 +277,14 @@ pub enum Error {
         /// First one-based line that is missing or extra.
         line: u64,
     },
+    /// An attachment part and the oracle disagree on a count.
+    #[error("{file}: {count} count does not match the oracle")]
+    AttachmentCount {
+        /// Identity of the attachment part.
+        file: BundleFile,
+        /// Count that disagrees.
+        count: &'static str,
+    },
 }
 
 /// Opens a bundle and verifies its contents with default [`Limits`].
@@ -274,6 +303,12 @@ pub fn open(dir: impl AsRef<Path>) -> Result<Bundle, Error> {
 /// As for [`open`], or if comparison exceeds its remaining inventory budget. Unexplained
 /// inventory differences are reported in [`Inspection::differs`] and the diagnostics.
 pub fn inspect(dir: impl AsRef<Path>) -> Result<Inspection, Error> {
+    let mut inspected = inspect_for_data(dir)?;
+    inspected.differs |= inspected.bundle.has_damaged_attachments();
+    Ok(inspected)
+}
+
+fn inspect_for_data(dir: impl AsRef<Path>) -> Result<Inspection, Error> {
     let limits = Limits::default();
     let mut not_exact_in_double = InexactInDouble::default();
     let mut bundle = visit_rows(dir, &limits, |source, cells| {
@@ -295,13 +330,18 @@ pub fn inspect(dir: impl AsRef<Path>) -> Result<Inspection, Error> {
 ///
 /// As for [`open`]; also refuses an input that exceeds the supplied limits.
 pub fn open_with(dir: impl AsRef<Path>, limits: &Limits) -> Result<Bundle, Error> {
-    visit_rows(dir, limits, |_, _| {})
+    let mut bundle = visit_rows(dir, limits, |_, _| {})?;
+    if let Some((_, error)) = bundle.attachment_errors.pop_first() {
+        return Err(error);
+    }
+    Ok(bundle)
 }
 
 /// Opens and verifies a bundle, visiting its rows without retaining them.
 ///
 /// The visitor's rows are provisional until this returns `Ok`: a later row or
-/// file digest can still refuse the bundle. Do not publish results before success.
+/// file digest can still refuse the bundle. Missing or damaged attachment parts
+/// are recorded separately on the returned bundle.
 ///
 /// # Errors
 ///
@@ -311,8 +351,18 @@ pub(crate) fn visit_rows(
     limits: &Limits,
     mut visit: impl FnMut(RowSource<'_>, &[Cell]),
 ) -> Result<Bundle, Error> {
+    visit_payload(dir, limits, false, |source, row, _| visit(source, row))
+}
+
+fn visit_payload(
+    dir: impl AsRef<Path>,
+    limits: &Limits,
+    retain: bool,
+    mut visit: impl FnMut(RowSource<'_>, &[Cell], &ReadBudget),
+) -> Result<Bundle, Error> {
     let dir = dir.as_ref();
     let read_budget = bundle_budget(dir);
+    let mut visit = |source: RowSource<'_>, row: &[Cell]| visit(source, row, &read_budget);
     check_directory(dir, Error::MissingOracle, &read_budget)?;
     check_directory(
         &input::join(dir, "oracle", &read_budget)?,
@@ -346,9 +396,28 @@ pub(crate) fn visit_rows(
     let package = crate::read_inventory(Cursor::new(package_bytes), PACKAGE, &limits.package)
         .map_err(|_| Error::InvalidPackage)?;
 
+    let mut attachments = BTreeMap::new();
+    let mut attachment_errors = BTreeMap::new();
     for table in &oracle.tables {
         if let Some(rows) = &table.rows {
             read_table(dir, table, rows, &mut payload, &mut visit)?;
+        }
+        let mut totals = attachment::Totals::default();
+        for (i, field) in table.fields.iter().enumerate() {
+            if let Some(complex) = &field.complex
+                && complex.attachment.is_some()
+            {
+                match attachment::read(dir, table, i, complex, &mut payload, &mut totals, retain) {
+                    Ok(parents) if retain => {
+                        attachments.insert((table.id, i), parents);
+                    }
+                    Ok(_) => {}
+                    Err(error @ Error::Budget(_)) => return Err(error),
+                    Err(error) => {
+                        attachment_errors.insert((table.id, i), error);
+                    }
+                }
+            }
         }
     }
     for query in &oracle.queries {
@@ -356,7 +425,12 @@ pub(crate) fn visit_rows(
             read_query(dir, query, result, &mut payload, &mut visit)?;
         }
     }
-    Ok(Bundle { oracle, package })
+    Ok(Bundle {
+        oracle,
+        package,
+        attachments,
+        attachment_errors,
+    })
 }
 
 #[derive(Deserialize)]
@@ -393,7 +467,7 @@ fn read_oracle(bytes: &[u8], budget: &ReadBudget) -> Result<Oracle, Error> {
     let version = header
         .version
         .and_then(|raw| serde_json::from_str::<u32>(raw.get()).ok());
-    if version != Some(VERSION) {
+    if !matches!(version, Some(1 | VERSION)) {
         return Err(Error::UnknownVersion);
     }
     let oracle: Oracle = serde_json::from_slice(bytes).map_err(|error| {
@@ -408,13 +482,23 @@ fn read_oracle(bytes: &[u8], budget: &ReadBudget) -> Result<Oracle, Error> {
     })?;
     v1::check(&oracle)?;
     for table in &oracle.tables {
-        for complex in table
-            .fields
-            .iter()
-            .filter_map(|field| field.complex.as_ref())
-        {
+        for field in &table.fields {
+            let Some(complex) = &field.complex else {
+                if field.type_code == 101 {
+                    return Err(Error::InvalidOracle);
+                }
+                continue;
+            };
+            let attachment = complex.kind == ComplexKind::Attachment && oracle.version == VERSION;
             if complex.parent_rows.is_some() != complex.entries.is_some()
-                || (complex.entries.is_none() && table.rows.is_some())
+                || (complex.entries.is_none() && table.rows.is_some() && !attachment)
+                || (complex.attachment.is_some() && !attachment)
+                || (complex.kind == ComplexKind::Attachment) != (field.type_code == 101)
+                || (complex.attachment_failure.is_some() && !attachment)
+                || (attachment
+                    && complex.attachment.is_some() == complex.attachment_failure.is_some())
+                || (complex.attachment.is_some()
+                    && (complex.entries.is_none() || table.rows.is_none()))
             {
                 return Err(Error::InvalidOracle);
             }
@@ -431,7 +515,19 @@ struct FileIndex {
 }
 
 fn file_index(oracle: &Oracle, budget: &ReadBudget) -> Result<FileIndex, Error> {
-    let records = 5 + 2 * oracle.tables.len() as u64 + oracle.queries.len() as u64;
+    let records = 5
+        + 2 * oracle.tables.len() as u64
+        + oracle.queries.len() as u64
+        + oracle
+            .tables
+            .iter()
+            .map(|t| {
+                t.fields
+                    .iter()
+                    .filter(|f| f.complex.as_ref().is_some_and(|c| c.attachment.is_some()))
+                    .count() as u64
+            })
+            .sum::<u64>();
     budget.charge(records * INDEX_RECORD_BYTES)?;
     budget.step(records * 32)?;
     let mut files = BTreeSet::from([ORACLE.to_owned(), PACKAGE.to_owned()]);
@@ -447,6 +543,15 @@ fn file_index(oracle: &Oracle, budget: &ReadBudget) -> Result<FileIndex, Error> 
             files.insert(format!("oracle/{}", rows.file));
             files.insert(table_hashes(table.id));
             directories.insert("oracle/tables");
+        }
+        for (i, field) in table.fields.iter().enumerate() {
+            if let Some(part) = field.complex.as_ref().and_then(|c| c.attachment.as_ref()) {
+                if part.file != format!("tables/{}-a{}.jsonl", table.id, i + 1) {
+                    return Err(Error::InvalidIndex);
+                }
+                files.insert(format!("oracle/{}", part.file));
+                directories.insert("oracle/tables");
+            }
         }
     }
     for (index, query) in oracle.queries.iter().enumerate() {

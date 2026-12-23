@@ -66,8 +66,26 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
         let workspace = Fixture::new("sentinel", b"");
         let out = workspace.dir().join("project");
         let output = data(source.dir(), &out, false);
-        let shown = report(&output);
-        assert!(output.stderr.is_empty());
+        assert!(output.status.success(), "{}", stderr(&output));
+        if i == 1 {
+            assert_eq!(
+                stderr(&output).trim(),
+                "ACC0702: t0001 attachment field \"Files\" is count-only; re-export the bundle."
+            );
+        } else {
+            assert!(output.stderr.is_empty(), "{}", stderr(&output));
+        }
+        assert!(output.stdout.ends_with(b"\n"));
+        let shown: Value = serde_json::from_slice(&output.stdout).unwrap();
+        if i == 1 {
+            assert!(
+                shown["tables"][0]["reasons"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!({"code": "ACC0702", "field": "Files"})),
+                "the legacy JSON must keep its original field reason"
+            );
+        }
         assert_eq!(shown["published"], true);
         assert_eq!(
             fs::read_dir(workspace.dir()).unwrap().count(),
@@ -1008,6 +1026,25 @@ fn bundle_summary_keeps_only_counts_and_codes() {
     let mut names = BTreeSet::from(["package.accdt", "oracle.json"]);
     inventory_names(&full, &mut names);
     assert_no_inventory_names(&summary, &names, &summary_vocabulary());
+}
+
+#[test]
+fn damaged_attachment_part_prints_inventory_json_and_fails() {
+    let fixture = bundle("attachments");
+    let part = fixture.dir().join("oracle/tables/t0001-a3.jsonl");
+    let mut bytes = fs::read(&part).unwrap();
+    bytes.push(b'\n');
+    fs::write(part, bytes).unwrap();
+
+    let output = inventory(fixture.dir(), true);
+    let summary: Value = serde_json::from_slice(&output.stdout).expect("stdout must be JSON");
+    assert_eq!(summary["diagnostics"]["byCode"]["ACC0817"], 1);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("ACC0817: the bundle has missing or damaged attachment parts"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 #[test]

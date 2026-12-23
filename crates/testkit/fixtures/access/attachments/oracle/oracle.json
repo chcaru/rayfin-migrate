@@ -1,0 +1,184 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 2,
+  "exporter": "1.1.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 258048,
+    "sha256": "935f73793008f407a716d759212005ced5da2639d54fd16e9dc6836c55cfa531"
+  },
+  "package": {
+    "bytes": 8206,
+    "sha256": "fc23e6333c98aae15ec7a26414cfe589949449ef3119059e57c6e9dda222af72"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Documents",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Id",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Label",
+          "typeCode": 10,
+          "type": "text",
+          "size": 12,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Files",
+          "typeCode": 101,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "attachment",
+            "parentRows": 2,
+            "entries": 6,
+            "attachment": {
+              "file": "tables/t0001-a3.jsonl",
+              "sha256": "3a74327cf4b8462933cf2e09e609f944dc4cdfa857b81ea87675e689e3ac065d"
+            }
+          },
+          "inRow": false
+        },
+        {
+          "name": "Other",
+          "typeCode": 101,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "attachment",
+            "parentRows": 1,
+            "entries": 1,
+            "attachment": {
+              "file": "tables/t0001-a4.jsonl",
+              "sha256": "cfa38b404f1667814271710cc4446091a108cc311913104b180960871efdc9a3"
+            }
+          },
+          "inRow": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PrimaryKey",
+          "fields": [
+            {
+              "name": "Id",
+              "descending": false
+            },
+            {
+              "name": "Label",
+              "descending": true
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0001.rows",
+        "sha256": "8a7f4ab0a4c4d5db8f5ffda6134123edbfc3bd90be6e6dc1427ac7ccccbdb5d3",
+        "hashesSha256": "33d0d82fb957d0552df4f93922b76893bf3e38836fa8099d1569e499b33a211c"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [],
+  "queries": [],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "complexField",
+      "exporter": "1.1.0",
+      "table": "t0001",
+      "field": "Files",
+      "complexKind": "attachment",
+      "parentRows": 2,
+      "entries": 6
+    },
+    {
+      "kind": "complexField",
+      "exporter": "1.1.0",
+      "table": "t0001",
+      "field": "Other",
+      "complexKind": "attachment",
+      "parentRows": 1,
+      "entries": 1
+    },
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.1.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.1.0",
+      "what": "savedAt",
+      "count": 2
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.1.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.1.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

@@ -1,6 +1,7 @@
 #requires -Version 7.6
 param([ValidateSet('All','TokenOutput','Codes','Expiry','Unauthorized','Cleanup','Stop','Paths',
-    'StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate','Rollback','PublishDeadline')][string]$Proof = 'All',
+    'StopBoundary','InFlight','StopConsole','StopConsoleFault','StopCancelFault','StopCreate','Rollback','PublishDeadline',
+    'DeleteModes')][string]$Proof = 'All',
     [switch]$InjectMissingCancellation, [switch]$InjectWrongStopTarget)
 
 $ErrorActionPreference = 'Stop'
@@ -19,9 +20,11 @@ if ($Proof -in 'All','Codes') {
     $run = @{ FailureJournal={ param($entry) $failures.Add($entry) } }
     foreach ($message in 'Fabric deadline exceeded.', 'Publish deadline exceeded.', 'Publish stopped.', 'DacFx publish failed: DAC:123 SQL:-2') {
         $run.Api = { throw [InvalidOperationException]::new($message) }
+        $caught = $null
         try { $null = Invoke-FabricRequest $run pollOperation GET "https://api.fabric.microsoft.com/v1/operations/$owned" @(200) }
-        catch { }
-        Assert-Proof ($failures[-1].message -ceq $message) 'Runner deadlines and numeric publish codes must survive redaction.'
+        catch { $caught = $_ }
+        Assert-Proof ($failures[-1].message -ceq $message) `
+            "Runner deadlines and numeric publish codes must survive redaction. Expected '$message'; recorded '$($failures[-1].message)'; caught '$($caught.Exception.Message)'."
     }
     $run.Api = {
         @{ StatusCode=403; Content=(@{ errorCode='InsufficientPrivileges'; message="$fakeToken $owned" } | ConvertTo-Json) }
@@ -47,6 +50,71 @@ if ($Proof -in 'All','Codes') {
 
 if ($Proof -eq 'Codes') { return }
 
+if ($Proof -in 'All','DeleteModes') {
+    foreach ($hardFailure in @(
+        @{ status=400; code='FeatureNotAvailable' }
+        @{ status=403; code='UnsupportedItemType' }
+        @{ status=404; code='TenantSwitchDisabled' }
+        @{ status=403; code='InsufficientWorkspaceRole' }
+        $null
+    )) {
+        $operation = [guid]::NewGuid().ToString()
+        $probe = @{ exists=$true; requests=@(); polls=0; operation=$operation }
+        $service = @{
+            Base="https://api.fabric.microsoft.com/v1/workspaces/$workspace"
+            Pending=@(); Owned=[ordered]@{ invented=$owned }; Delay={}; RetryDelay={}; FailureJournal={}
+            Api={
+                param($method,$path)
+                $uri = [uri]$path
+                if ($method -eq 'DELETE') {
+                    $probe.requests += $uri.AbsolutePath + $uri.Query
+                    if ($uri.Query -ceq '?hardDelete=true') {
+                        if ($hardFailure) {
+                            return @{ StatusCode=$hardFailure.status; Content=(@{ errorCode=$hardFailure.code } | ConvertTo-Json -Compress) }
+                        }
+                        return @{ StatusCode=202; Headers=@{ Location="https://api.fabric.microsoft.com/v1/operations/$($probe.operation)" } }
+                    }
+                    $probe.exists = $false
+                    return @{ StatusCode=204 }
+                }
+                if ($uri.AbsolutePath.EndsWith("/operations/$($probe.operation)")) {
+                    $probe.polls++
+                    $probe.exists = $false
+                    return @{ StatusCode=200; Content='{"status":"Succeeded"}' }
+                }
+                $items = if ($probe.exists) { @{ id=$owned; displayName='invented' } }
+                @{ StatusCode=200; Content=(@{ value=@($items | Where-Object { $_ }) } | ConvertTo-Json -Compress) }
+            }
+        }
+        $cleanup = try { Remove-OwnedItems $service }
+            catch {
+                if (!$_.Exception.Data['cleanup']) { throw }
+                $_.Exception.Data['cleanup']
+            }
+        Assert-Proof ($probe.requests[0].EndsWith("/items/${owned}?hardDelete=true")) 'Cleanup must ask to hard-delete its owned item first.'
+        Assert-Proof ($cleanup.verified -and $cleanup.remaining -eq 0 -and !$cleanup.faults.Count) `
+            "Cleanup must verify absence from the active list after hard delete response '$($hardFailure.code)'."
+        if ($hardFailure) {
+            $roleDenied = $hardFailure.code -ceq 'InsufficientWorkspaceRole'
+            $mode = if ($roleDenied) { 'plainRecoverable' } else { 'plainPermanent' }
+            $wording = if ($roleDenied) { 'deleted from the list; recoverable until the retention period ends' }
+                else { 'permanently removed by plain delete' }
+            Assert-Proof ($probe.requests.Count -eq 2 -and $probe.requests[1] -clike "*/sqlDatabases/$owned" -and
+                $cleanup.deleteCalls[0].status -eq $hardFailure.status -and $cleanup.deleteCalls[1].status -eq 204 -and
+                $cleanup.deleteCalls[1].mode -ceq $mode -and $cleanup.message.Contains($wording) -and
+                ($roleDenied -or $cleanup.message -cnotmatch 'recoverable')) `
+                "Record both delete calls and report the correct mode after '$($hardFailure.code)'."
+        } else {
+            Assert-Proof ($probe.requests.Count -eq 1 -and $probe.polls -eq 1 -and
+                $cleanup.deleteCalls[0].status -eq 202 -and $cleanup.deleteCalls[0].operation -ceq $operation -and
+                $cleanup.deleteCalls[0].mode -ceq 'hard' -and $cleanup.message.Contains('hard delete')) `
+                'Record the accepted hard delete and verify its operation reached terminal success.'
+        }
+    }
+    'Delete modes: hard-delete operation and recoverable and permanent plain deletes passed with stand-ins.'
+}
+if ($Proof -eq 'DeleteModes') { return }
+
 if ($Proof -in 'All','Paths') {
     & {
         function Invoke-ReadbackRunspace($Action, $Arguments) { $Arguments.Settings }
@@ -64,15 +132,16 @@ if ($Proof -in 'All','Paths') {
 }
 if ($Proof -eq 'Paths') { return }
 
-if ($Proof -in 'All','Stop','StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate') {
+if ($Proof -in 'All','Stop','StopBoundary','InFlight','StopConsole','StopConsoleFault','StopCancelFault','StopCreate') {
     $phases = switch ($Proof) {
         StopBoundary { 'Boundary' }
         InFlight { 'InFlight' }
         StopConsole { 'Console' }
+        StopConsoleFault { 'ConsoleFault' }
         StopCancelFault { 'CancelFault' }
         StopCreate { 'Create' }
         Stop { 'Work'; 'Cleanup' }
-        All { 'Work'; 'Cleanup'; 'Boundary'; 'InFlight'; 'Console'; 'CancelFault'; 'Create' }
+        All { 'Work'; 'Cleanup'; 'Boundary'; 'InFlight'; 'Console'; 'ConsoleFault'; 'CancelFault'; 'Create' }
     }
     if ('CancelFault' -in $phases -and !('RunnerProofCancellation' -as [type])) {
         Add-Type @'
@@ -116,7 +185,13 @@ public static class RunnerProofCancellation {
                     }
                     ${function:Invoke-ReadbackRunspace} = [scriptblock]::Create($probe)
                 }
-                function Write-ReadbackStop([string]$Message) { $State.warnings.Add($Message) }
+                function Write-ReadbackStop([string]$Message) {
+                    if ($State.phase -eq 'ConsoleFault' -and !$State.consoleFault) {
+                        $State.consoleFault = $true
+                        throw 'stand-in console write fault'
+                    }
+                    $State.warnings.Add($Message)
+                }
                 $action = {
                     param($Path, $State, $Control)
                     . $Path -Library
@@ -141,7 +216,7 @@ public static class RunnerProofCancellation {
                         $null = & $createItem $Run $Name
                         $null = & $createItem $Run "${Name}_second"
                         if ($State.phase -eq 'CancelFault') { [RunnerProofCancellation]::Register($Run.Cancellation) }
-                        if ($State.phase -in 'Work','Console','Boundary','CancelFault') {
+                        if ($State.phase -in 'Work','Console','ConsoleFault','Boundary','CancelFault') {
                             $State.started.Set()
                             Start-Sleep -Seconds 8
                         }
@@ -175,7 +250,7 @@ public static class RunnerProofCancellation {
                                 $State.started.Set()
                                 Start-Sleep -Milliseconds 800
                             }
-                            $id = ($Uri -split '/')[-1]
+                            $id = (([uri]$Uri).AbsolutePath -split '/')[-1]
                             if (!$State.items.Contains($id)) { throw 'Unexpected or repeated delete.' }
                             $State.deletes.Add($id)
                             $State.items.Remove($id)
@@ -215,8 +290,6 @@ public static class RunnerProofCancellation {
             if ($phase -eq 'InFlight') {
                 Assert-Proof $state.inFlight.IsCanceled 'Stop must cancel the in-flight task, not just stop its PowerShell pipeline.'
             }
-            Assert-Proof ($clock.Elapsed.TotalSeconds -lt 3 -and $beforeStop -gt 0) `
-                "Stopping $phase took $($clock.Elapsed.TotalSeconds.ToString('0.00'))s, with $beforeStop progress lines before stop."
             if ($phase -eq 'Console') {
                 Assert-Proof ($text -match 'Stop requested' -and $text -match 'cleanup\.json' -and
                     $text -match '2 recorded (item|ID)' -and $state.receipt.remainingIds.Count -eq 2 -and
@@ -232,6 +305,12 @@ public static class RunnerProofCancellation {
                 Assert-Proof ($text -match 'Stop signaling failed' -and $text -match 'Cleanup verified' -and
                     $text -notmatch 'stand-in cancellation fault') 'A cancellation fault must not suppress the final cleanup status or leak provider text.'
             }
+            if ($phase -eq 'ConsoleFault') {
+                Assert-Proof ($state.consoleFault -and $text -match 'Cleanup verified' -and
+                    $text -notmatch 'stand-in console write fault') 'A failed console write must not mask the cleanup result.'
+            }
+            Assert-Proof ($clock.Elapsed.TotalSeconds -lt 3 -and $beforeStop -gt 0) `
+                "Stopping $phase took $($clock.Elapsed.TotalSeconds.ToString('0.00'))s, with $beforeStop progress lines before stop."
             if ($phase -eq 'Cleanup') {
                 Assert-Proof ($state.receipt.primaryError -ceq 'stand-in first failure') 'Stopping cleanup must preserve the first failure.'
             }
@@ -244,7 +323,7 @@ public static class RunnerProofCancellation {
         }
     }
 }
-if ($Proof -in 'Stop','StopBoundary','InFlight','StopConsole','StopCancelFault','StopCreate') { return }
+if ($Proof -in 'Stop','StopBoundary','InFlight','StopConsole','StopConsoleFault','StopCancelFault','StopCreate') { return }
 
 if ($Proof -in 'All','Rollback') {
     & {
@@ -364,8 +443,10 @@ function Invoke-WebRequest {
         }
         DELETE {
             $scenario.deletes++
-            Assert-Proof ($Uri.EndsWith("/$owned")) 'Cleanup may delete only the recorded id.'
-            if ($scenario.mode -in 'Cleanup','ListFailure','ListIncomplete') { return @{ StatusCode=403 } }
+            Assert-Proof (([uri]$Uri).AbsolutePath.EndsWith("/$owned")) 'Cleanup may delete only the recorded id.'
+            if ($scenario.mode -in 'Cleanup','ListFailure','ListIncomplete') {
+                return @{ StatusCode=403; Content='{"errorCode":"WorkspaceNotFound"}' }
+            }
             $scenario.exists = $false
             return @{ StatusCode=204 }
         }

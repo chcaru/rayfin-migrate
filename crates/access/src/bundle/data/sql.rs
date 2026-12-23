@@ -22,10 +22,17 @@ pub(super) fn identifier(name: &str) -> String {
 
 pub(in super::super) fn definition(out: &mut impl Write, plan: &TablePlan<'_>) -> io::Result<()> {
     writeln!(out, "CREATE TABLE [dbo].{} (", identifier(&plan.table.name))?;
-    for (i, field) in plan.table.fields.iter().enumerate() {
+    let columns = plan
+        .table
+        .fields
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| field.in_row);
+    let last = columns.clone().next_back().map(|(i, _)| i);
+    for (i, field) in columns {
         let kind = plan.kinds[i].ok_or(io::ErrorKind::InvalidData)?;
         let null = if plan.not_null[i] { "NOT NULL" } else { "NULL" };
-        let comma = if i + 1 == plan.kinds.len() && plan.key.is_empty() {
+        let comma = if Some(i) == last && plan.key.is_empty() {
             ""
         } else {
             ","
@@ -89,6 +96,9 @@ pub(super) fn view(out: &mut impl Write, plan: &TablePlan<'_>) -> io::Result<()>
     )?;
     write!(out, "        CONVERT(varbinary(max), 0x)")?;
     for (kind, field) in plan.kinds.iter().zip(&plan.table.fields) {
+        if !field.in_row {
+            continue;
+        }
         let term = hash_term(kind.ok_or(io::ErrorKind::InvalidData)?, &field.name);
         write!(out, "\n        + {term}")?;
     }
@@ -105,7 +115,7 @@ pub(in super::super) fn insert_prefix(plan: &TablePlan<'_>) -> String {
         .fields
         .iter()
         .zip(&plan.calculations)
-        .filter(|(_, calc)| calc.is_none())
+        .filter(|(field, calc)| field.in_row && calc.is_none())
         .map(|(f, _)| identifier(&f.name))
         .collect::<Vec<_>>()
         .join(", ");

@@ -78,7 +78,7 @@ pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static
 pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
 /// A calculation falls outside the supported Short Text subset or disagrees with the exported value.
 pub const SQL_CALCULATED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0701");
-/// An attachment or multi-value field has no target column.
+/// A complex field cannot be carried as a complete SQL child table.
 pub const SQL_COMPLEX_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0702");
 /// A field has no target column or no canonical representation.
 pub const SQL_UNMAPPED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0703");
@@ -116,3 +116,5 @@ pub const QUERY_NOT_RUN: DiagnosticCode = DiagnosticCode::from_static("ACC0814")
 pub const ENGINE_READ_FAILED: DiagnosticCode = DiagnosticCode::from_static("ACC0815");
 /// The exporter predates the reader's known version.
 pub const OLDER_EXPORTER: DiagnosticCode = DiagnosticCode::from_static("ACC0816");
+/// An indexed attachment part was missing or damaged.
+pub const DAMAGED_ATTACHMENT_PART: DiagnosticCode = DiagnosticCode::from_static("ACC0817");

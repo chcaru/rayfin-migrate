@@ -5,7 +5,9 @@ use rfm_ir::DiagnosticCode;
 use super::super::{
     Cell, FindingDetail as F, ObjectId, Oracle, ReadFailureObject, Table, TableId, ValueType,
 };
-use super::{SqlType, ValueError, calculated::Calculation, encode_literal};
+use super::{
+    SqlType, ValueError, calculated::Calculation, child_sql::AttachmentRefusal, encode_literal,
+};
 use crate::codes;
 
 pub(in super::super) struct TablePlan<'a> {
@@ -16,9 +18,10 @@ pub(in super::super) struct TablePlan<'a> {
     pub not_null: Vec<bool>,
     pub constraint: String,
     pub reasons: BTreeSet<(DiagnosticCode, Option<usize>)>,
+    pub(super) attachment_refusals: BTreeMap<usize, AttachmentRefusal>,
 }
 
-fn name_key(name: &str) -> String {
+pub(super) fn name_key(name: &str) -> String {
     name.trim_end_matches(' ')
         .chars()
         .map(|c| {
@@ -29,7 +32,7 @@ fn name_key(name: &str) -> String {
         .collect()
 }
 
-fn bad_name(name: &str) -> bool {
+pub(super) fn bad_name(name: &str) -> bool {
     name.trim_end_matches(' ').is_empty()
         || name.encode_utf16().count() > 128
         || name.chars().any(char::is_control)
@@ -165,8 +168,10 @@ impl<'a> TablePlan<'a> {
             if field.expression.is_some() && calculation.is_none() {
                 reasons.insert((codes::SQL_CALCULATED_FIELD, Some(i)));
             }
-            if field.complex.is_some() {
-                reasons.insert((codes::SQL_COMPLEX_FIELD, Some(i)));
+            if let Some(complex) = &field.complex {
+                if complex.attachment.is_none() {
+                    reasons.insert((codes::SQL_COMPLEX_FIELD, Some(i)));
+                }
             } else if kind.is_none() || (table.rows.is_some() && !field.in_row) {
                 reasons.insert((codes::SQL_UNMAPPED_FIELD, Some(i)));
             }
@@ -176,7 +181,7 @@ impl<'a> TablePlan<'a> {
             kinds.push(kind);
             calculations.push(calculation);
         }
-        if kinds.is_empty() {
+        if !table.fields.iter().any(|f| f.in_row) {
             reasons.insert((codes::SQL_UNMAPPED_FIELD, None));
         } else if calculations.iter().all(Option::is_some) {
             reasons.extend((0..kinds.len()).map(|i| (codes::SQL_CALCULATED_FIELD, Some(i))));
@@ -226,11 +231,33 @@ impl<'a> TablePlan<'a> {
             not_null,
             constraint,
             reasons,
+            attachment_refusals: BTreeMap::new(),
         }
     }
 
     pub fn literals(&mut self, row: &[Cell]) -> Option<Vec<String>> {
         let mut literals = Vec::new();
+        let expanded;
+        let source = if row.len() == self.table.fields.len()
+            || self.calculations.iter().all(Option::is_none)
+        {
+            row
+        } else {
+            let mut cells = row.iter().cloned();
+            expanded = self
+                .table
+                .fields
+                .iter()
+                .map(|f| {
+                    if f.in_row {
+                        cells.next().unwrap_or(Cell::Null)
+                    } else {
+                        Cell::Null
+                    }
+                })
+                .collect::<Vec<_>>();
+            &expanded
+        };
         for ((i, _), cell) in self
             .table
             .fields
@@ -240,10 +267,7 @@ impl<'a> TablePlan<'a> {
             .zip(row)
         {
             if let Some(calculation) = &self.calculations[i] {
-                // Missing fields in a refused table can shift the DAO row positions.
-                if row.len() == self.table.fields.len()
-                    && calculation.evaluate(row).as_ref() != Some(cell)
-                {
+                if calculation.evaluate(source).as_ref() != Some(cell) {
                     self.reasons.insert((codes::SQL_CALCULATED_FIELD, Some(i)));
                 }
                 continue;
@@ -274,7 +298,10 @@ mod tests {
     #[test]
     fn data_plan_refuses_local_link_name_collision() {
         let source = rfm_testkit::access::bundle("synthetic2");
-        let mut oracle = super::super::inspect(source.dir()).unwrap().bundle.oracle;
+        let mut oracle = super::super::super::inspect(source.dir())
+            .unwrap()
+            .bundle
+            .oracle;
         let id = oracle.tables[1].id;
         assert!(plan(&oracle)[&id].reasons.is_empty());
         oracle.links[0].name = oracle.tables[1].name.to_uppercase();
@@ -288,7 +315,10 @@ mod tests {
     #[test]
     fn data_plan_refuses_invalid_primary_keys_and_no_columns() {
         let source = rfm_testkit::access::bundle("synthetic1");
-        let oracle = super::super::inspect(source.dir()).unwrap().bundle.oracle;
+        let oracle = super::super::super::inspect(source.dir())
+            .unwrap()
+            .bundle
+            .oracle;
         let original = &oracle.tables[0];
         let id = original.id;
         assert!(plan(&oracle)[&id].reasons.is_empty());

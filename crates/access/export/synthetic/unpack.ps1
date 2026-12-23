@@ -9,7 +9,7 @@ $oracle = Join-Path $Bundle 'oracle'
 $package = Get-Item -LiteralPath (Join-Path $Bundle 'package.accdt')
 $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $oracle 'oracle.json') | ConvertFrom-Json
 if ($manifest.complete -ne $true -or $manifest.format -cne 'rayfin-migrate/access-oracle' -or
-    $manifest.version -ne 1 -or $manifest.package.bytes -ne $package.Length -or
+    $manifest.version -notin 1, 2 -or $manifest.package.bytes -ne $package.Length -or
     $manifest.package.sha256 -ne (Get-FileHash -LiteralPath $package.FullName).Hash) {
     throw 'Specify a complete synthetic export whose package matches its oracle.'
 }

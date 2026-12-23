@@ -6,10 +6,10 @@ use sha2::{Digest, Sha256};
 use super::finding::Finding;
 use crate::number::parse_integer;
 
-/// The version 1 oracle's format identifier.
+/// The oracle's format identifier.
 pub const FORMAT: &str = "rayfin-migrate/access-oracle";
-/// The bundle format version understood by this reader.
-pub const VERSION: u32 = 1;
+/// The current bundle format. The reader also accepts version 1.
+pub const VERSION: u32 = 2;
 
 /// A digest serialized as 64 lowercase hexadecimal digits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -176,7 +176,7 @@ pub struct Engine {
     pub bits: u32,
 }
 
-/// The complete version 1 inventory and file index.
+/// The complete inventory and file index for a version 1 or 2 bundle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Oracle {
@@ -360,13 +360,52 @@ pub struct ComplexField {
     /// Total child entries across the parent rows, or null when unreadable.
     #[serde(deserialize_with = "Deserialize::deserialize")]
     pub entries: Option<u64>,
+    /// Version 2 file index for a complete attachment field, never for a multi-value field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachment: Option<AttachmentPart>,
+    /// Why the exporter could not supply a complete attachment part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachment_failure: Option<AttachmentFailure>,
+}
+
+/// A content-free classification of an attachment export failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "cause", rename_all = "camelCase", deny_unknown_fields)]
+pub enum AttachmentFailure {
+    /// The Access engine failed to read a field.
+    EngineError {
+        /// Engine error number, not its potentially sensitive message.
+        error: i32,
+    },
+    /// The engine did not supply the required value.
+    EmptyHandOver,
+    /// The attachment could not be copied or read.
+    IoError,
+    /// The parent has no supported, stable key.
+    UnsupportedKey,
+    /// The attachment data exceeds a supported limit.
+    AttachmentLimit,
+    /// The parent rows were not available to export.
+    TableUnavailable,
+    /// An attachment name, metadata value or parent key could not be encoded as UTF-8.
+    InvalidUnicode,
+}
+
+/// One digest-bound attachment payload.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AttachmentPart {
+    /// File under the oracle directory, assigned from the table id and field ordinal.
+    pub file: String,
+    /// The digest of the complete JSON-lines part.
+    pub sha256: Sha256Digest,
 }
 
 /// The two kinds of complex fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ComplexKind {
-    /// Attachments, without their names or bytes.
+    /// Attachments, possibly with an indexed payload.
     Attachment,
     /// A multiple-value field, without its child values.
     MultiValue,

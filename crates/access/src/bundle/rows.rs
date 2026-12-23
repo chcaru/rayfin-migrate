@@ -12,7 +12,7 @@ use crate::number::parse_integer;
 pub enum Cell {
     /// A null, distinct from an empty string.
     Null,
-    /// Nonempty binary data.
+    /// Binary data. Empty attachment contents are distinct from null.
     Binary(Vec<u8>),
     /// Canonical text, possibly containing unpaired surrogates.
     Text(Vec<u16>),

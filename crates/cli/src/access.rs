@@ -289,6 +289,9 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 args.summary,
                 Some(&inspected),
             ))?;
+            if inspected.bundle.has_damaged_attachments() {
+                anyhow::bail!("ACC0817: the bundle has missing or damaged attachment parts");
+            }
             if inspected.differs {
                 anyhow::bail!("ACC0806: the package and engine inventories differ");
             }
@@ -324,6 +327,11 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 crate::print_json(&report.counts)?;
             } else {
                 crate::print_json(&report)?;
+                for (table, field) in report.count_only_attachment_fields() {
+                    eprintln!(
+                        "ACC0702: {table} attachment field {field:?} is count-only; re-export the bundle."
+                    );
+                }
             }
             if !report.published {
                 anyhow::bail!("no verified project was published");

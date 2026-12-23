@@ -1,6 +1,7 @@
 //! Write and verify a SQL database project for the tables of an Access export.
 
 mod calculated;
+mod child_sql;
 mod literals;
 pub(super) mod plan;
 mod proof;
@@ -20,9 +21,10 @@ use crate::codes;
 
 use super::{
     Field, FindingDetail, Index, Limits, ObjectKind, ReadFailureObject, Relationship, RowSource,
-    Table, TableId, ValueType, inspect, visit_rows,
+    Table, TableId, ValueType, inspect_for_data, visit_payload,
 };
 
+use child_sql::{Child, ParentKeys};
 pub(super) use literals::{ValueError, encode_literal};
 use plan::TablePlan;
 use proof::{Difference, Proof};
@@ -78,6 +80,23 @@ pub struct Report {
     differences: Vec<Difference>,
 }
 
+impl Report {
+    /// Fields refused because the bundle records counts, not files.
+    pub fn count_only_attachment_fields(&self) -> impl Iterator<Item = (TableId, &str)> {
+        self.tables.iter().flat_map(|table| {
+            table.reasons.iter().filter_map(|reason| {
+                matches!(
+                    reason.attachment_refusal,
+                    Some(child_sql::AttachmentRefusal::CountOnlyBundle)
+                )
+                .then_some(reason.field.as_deref())
+                .flatten()
+                .map(|field| (table.id, field))
+            })
+        })
+    }
+}
+
 /// Counts safe to print without object names, values, or keys.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +118,14 @@ pub struct Counts {
     links: usize,
     files: usize,
     bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attachment_rows_proved: Option<u64>,
+    #[serde(skip_serializing_if = "is_zero")]
+    required_attachments: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 #[derive(Debug, Serialize)]
@@ -119,8 +146,19 @@ struct TableReport {
     reasons: Vec<Reason>,
     rows: u64,
     rows_proved: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    attachments: Vec<ChildReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     left_behind: Option<LeftBehind>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ChildReport {
+    name: String,
+    field: String,
+    id: String,
+    rows_proved: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -129,6 +167,18 @@ struct Reason {
     code: DiagnosticCode,
     #[serde(skip_serializing_if = "Option::is_none")]
     field: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    attachment_failure: Option<super::AttachmentFailure>,
+    #[serde(skip_serializing_if = "legacy_attachment_reason")]
+    attachment_refusal: Option<child_sql::AttachmentRefusal>,
+}
+
+// Keep version 1 reports byte-identical; the CLI explains count-only refusals on stderr.
+fn legacy_attachment_reason(refusal: &Option<child_sql::AttachmentRefusal>) -> bool {
+    matches!(
+        refusal,
+        None | Some(child_sql::AttachmentRefusal::CountOnlyBundle)
+    )
 }
 
 #[derive(Debug, Serialize)]
@@ -140,6 +190,8 @@ struct LeftBehind {
     table_validation_rule: bool,
     text_disallowing_empty: Vec<String>,
     automatic_guids: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    required_attachments: Vec<String>,
 }
 
 impl LeftBehind {
@@ -168,6 +220,7 @@ impl LeftBehind {
                     && f.expression.is_none()
             }),
             automatic_guids: fields(|f| f.value_type == Some(ValueType::Guid) && f.auto_number),
+            required_attachments: fields(|f| f.type_code == 101 && f.required),
         }
     }
 
@@ -179,6 +232,7 @@ impl LeftBehind {
             self.field_validation_rules.len() + usize::from(self.table_validation_rule);
         counts.text_disallowing_empty += self.text_disallowing_empty.len();
         counts.automatic_guids += self.automatic_guids.len();
+        counts.required_attachments += self.required_attachments.len() as u64;
     }
 }
 
@@ -207,7 +261,7 @@ fn write_project_with(
     mut before_read: impl FnMut(ReadBoundary),
 ) -> Result<Report, Error> {
     check_out(out)?;
-    let inspected = inspect(bundle)?;
+    let inspected = inspect_for_data(bundle)?;
     if inspected.differs {
         return Err(Error::DifferentInventory);
     }
@@ -247,21 +301,36 @@ fn write_project_with(
         current: None,
     };
     let mut result = Ok(());
+    let mut keys_result = Ok(());
+    let mut keys = BTreeMap::<TableId, ParentKeys>::new();
     before_read(ReadBoundary::Spool);
-    let visited = visit_rows(bundle, &Limits::default(), |source, row| {
+    let mut visited = visit_payload(bundle, &Limits::default(), true, |source, row, budget| {
         if result.is_ok()
+            && keys_result.is_ok()
             && let RowSource::Table { table, .. } = source
             && let Some(plan) = plans.get_mut(&table.id)
-            && let Some(literals) = plan.literals(row)
         {
-            result = spool.insert(plan, &literals);
+            if plan
+                .reasons
+                .iter()
+                .all(|(code, _)| *code == codes::SQL_COMPLEX_FIELD)
+                && table.fields.iter().any(|f| f.type_code == 101)
+            {
+                keys_result = keys.entry(table.id).or_default().record(plan, row, budget);
+            }
+            if let Some(literals) = plan.literals(row) {
+                result = spool.insert(plan, &literals);
+            }
         }
     })?;
     if visited.oracle != *oracle {
         return Err(Error::ChangedBundle);
     }
     result?;
+    keys_result?;
     spool.close()?;
+    let children = child_sql::prepare(oracle, &mut visited, &mut plans, &keys);
+    drop((visited, keys));
     let project = stage.path().join("project");
     let mut counts = Counts {
         undescribed_tables: undescribed_tables.len(),
@@ -275,9 +344,9 @@ fn write_project_with(
             .insert(codes::ENGINE_READ_FAILED, undescribed_tables.len());
     }
     let (published, proof) = if plans.values().any(|plan| plan.reasons.is_empty()) {
-        emit(&project, stage.path(), &plans, &mut counts)?;
+        emit(&project, stage.path(), &plans, &children, &mut counts)?;
         before_read(ReadBoundary::Proof);
-        let proof = proof::prove(bundle, &project.join(SCRIPT), oracle, &plans)?;
+        let proof = proof::prove(bundle, &project.join(SCRIPT), oracle, &plans, &children)?;
         if proof.differences.is_empty() && undescribed_tables.is_empty() {
             publish(&project, out)?;
             (true, proof)
@@ -300,12 +369,30 @@ fn write_project_with(
                 .map(|(code, field)| Reason {
                     code: code.clone(),
                     field: field.map(|i| table.fields[i].name.clone()),
+                    attachment_failure: field
+                        .and_then(|i| table.fields[i].complex.as_ref())
+                        .and_then(|complex| complex.attachment_failure),
+                    attachment_refusal: (*code == codes::SQL_COMPLEX_FIELD)
+                        .then(|| {
+                            field
+                                .and_then(|i| plan.attachment_refusals.get(&i))
+                                .cloned()
+                        })
+                        .flatten(),
                 })
                 .collect();
-            if proof.differences.iter().any(|diff| diff.table == table.id) {
+            let proof_fields = proof
+                .differences
+                .iter()
+                .filter(|diff| diff.table == table.id)
+                .map(|diff| diff.field.as_deref())
+                .collect::<BTreeSet<_>>();
+            for field in proof_fields {
                 reasons.push(Reason {
                     code: codes::SQL_ROW_PROOF,
-                    field: None,
+                    field: field.map(str::to_owned),
+                    attachment_failure: None,
+                    attachment_refusal: None,
                 });
             }
             let carried = reasons.is_empty();
@@ -326,6 +413,30 @@ fn write_project_with(
             counts.refused += usize::from(!carried);
             counts.rows += rows;
             counts.rows_proved += rows_proved;
+            let mut ordered_children: Vec<_> = children
+                .values()
+                .filter(|child| child.table == table.id)
+                .collect();
+            ordered_children.sort_by_key(|child| child.ordinal);
+            let attachments = ordered_children
+                .into_iter()
+                .map(|child| ChildReport {
+                    name: child.name.clone(),
+                    field: child.field.clone(),
+                    id: child.id.clone(),
+                    rows_proved: proof
+                        .child_rows
+                        .get(child.name.as_str())
+                        .copied()
+                        .unwrap_or_default(),
+                })
+                .collect::<Vec<_>>();
+            if !attachments.is_empty() {
+                *counts.attachment_rows_proved.get_or_insert(0) += attachments
+                    .iter()
+                    .map(|report| report.rows_proved)
+                    .sum::<u64>();
+            }
             TableReport {
                 name: table.name.clone(),
                 id: table.id,
@@ -334,6 +445,7 @@ fn write_project_with(
                 reasons,
                 rows,
                 rows_proved,
+                attachments,
                 left_behind,
             }
         })
@@ -352,10 +464,80 @@ fn write_project_with(
 #[cfg(test)]
 #[allow(clippy::unwrap_used, reason = "test setup must succeed")]
 mod boundary_tests {
-    use super::super::Oracle;
+    use super::super::{Oracle, inspect};
     use super::*;
     use rfm_testkit::Fixture;
     use rfm_testkit::access::bundle;
+
+    #[test]
+    fn attachment_proof_detects_an_occurrence_dropped_during_planning() {
+        let fixture = bundle("attachments");
+        let output = Fixture::new("sentinel", b"");
+        let project = output.dir().join("project");
+        assert!(write_project(fixture.dir(), &project).unwrap().published);
+        let oracle = super::super::open(fixture.dir()).unwrap().oracle;
+        let mut plans = plan::plan(&oracle);
+        let mut keys = BTreeMap::<TableId, ParentKeys>::new();
+        let mut read = visit_payload(
+            fixture.dir(),
+            &Limits::default(),
+            true,
+            |source, row, budget| {
+                if let RowSource::Table { table, .. } = source {
+                    keys.entry(table.id)
+                        .or_default()
+                        .record(&plans[&table.id], row, budget)
+                        .unwrap();
+                }
+            },
+        )
+        .unwrap();
+        let mut children = child_sql::prepare(&oracle, &mut read, &mut plans, &keys);
+        let child = children.get_mut("Documents__Files__attachments").unwrap();
+        child.rows.pop().unwrap();
+
+        let script = project.join(SCRIPT);
+        let text = fs::read_to_string(&script).unwrap();
+        let mut lines = text.lines().collect::<Vec<_>>();
+        let dropped = lines
+            .iter()
+            .rposition(|line| {
+                line.starts_with("    INSERT INTO [dbo].[Documents__Files__attachments]")
+            })
+            .unwrap();
+        lines.remove(dropped);
+        fs::write(&script, lines.join("\n") + "\n").unwrap();
+
+        let checked = proof::prove(fixture.dir(), &script, &oracle, &plans, &children).unwrap();
+        assert_eq!(
+            checked.differences.len(),
+            1,
+            "an omitted occurrence must fail the proof"
+        );
+        assert_eq!(checked.differences[0].field.as_deref(), Some("Files"));
+        assert_eq!(
+            serde_json::to_value(&checked.differences[0]).unwrap()["missing"],
+            1
+        );
+    }
+
+    #[test]
+    fn required_attachment_rules_are_named_and_counted() {
+        let source = bundle("attachments");
+        let mut oracle = super::super::open(source.dir()).unwrap().oracle;
+        oracle.tables[0].fields[2].required = true;
+        let leftovers = LeftBehind::from_table(&oracle.tables[0]);
+        let mut counts = Counts::default();
+        leftovers.count_into(&mut counts);
+        assert_eq!(
+            serde_json::to_value(leftovers).unwrap()["requiredAttachments"],
+            serde_json::json!(["Files"])
+        );
+        assert_eq!(
+            serde_json::to_value(counts).unwrap()["requiredAttachments"],
+            1
+        );
+    }
 
     fn changed_bundle_is_not_published(boundary: ReadBoundary) {
         let source = bundle("synthetic1");
@@ -403,12 +585,13 @@ pub(super) fn verify_project(
     project: impl AsRef<Path>,
 ) -> Result<Proof, Error> {
     let (bundle, project) = (bundle.as_ref(), project.as_ref());
-    let inspected = inspect(bundle)?;
+    let inspected = super::inspect(bundle)?;
     if inspected.differs {
         return Err(Error::DifferentInventory);
     }
     let oracle = &inspected.bundle.oracle;
     let mut plans = plan::plan(oracle);
+    let mut keys = BTreeMap::<TableId, ParentKeys>::new();
     for (id, plan) in &mut plans {
         match fs::symlink_metadata(project.join("Tables").join(format!("{id}.sql"))) {
             Ok(metadata) if metadata.is_file() && plan.reasons.is_empty() => {}
@@ -419,7 +602,20 @@ pub(super) fn verify_project(
             Err(error) => return Err(error.into()),
         }
     }
-    proof::prove(bundle, &project.join(SCRIPT), oracle, &plans)
+    let mut keys_result = Ok(());
+    let mut read = visit_payload(bundle, &Limits::default(), true, |source, row, budget| {
+        if let RowSource::Table { table, .. } = source
+            && keys_result.is_ok()
+            && table.fields.iter().any(|field| field.type_code == 101)
+            && let Some(plan) = plans.get(&table.id)
+        {
+            keys_result = keys.entry(table.id).or_default().record(plan, row, budget);
+        }
+    })?;
+    keys_result?;
+    let children = child_sql::prepare(oracle, &mut read, &mut plans, &keys);
+    drop((read, keys));
+    proof::prove(bundle, &project.join(SCRIPT), oracle, &plans, &children)
 }
 
 struct Spool<'a> {
@@ -464,6 +660,7 @@ fn emit(
     project: &Path,
     spool: &Path,
     plans: &BTreeMap<TableId, TablePlan<'_>>,
+    children: &BTreeMap<String, Child>,
     counts: &mut Counts,
 ) -> io::Result<()> {
     let tables = project.join("Tables");
@@ -503,6 +700,16 @@ fn emit(
             }
             writeln!(script, "END;")?;
         }
+    }
+    for child in children.values() {
+        let filename = format!("{}.sql", child.id);
+        let mut definition = File::create_new(tables.join(&filename))?;
+        child.definition(&mut definition, &plans[&child.table].table.name)?;
+        let mut view = File::create_new(check.join(&filename))?;
+        child.view(&mut view)?;
+        counts.files += 2;
+        counts.bytes += definition.metadata()?.len() + view.metadata()?.len();
+        child.load(&mut script)?;
     }
     writeln!(script, "COMMIT TRANSACTION;")?;
     script.flush()?;

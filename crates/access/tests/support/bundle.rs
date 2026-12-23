@@ -6,6 +6,8 @@
     reason = "test helpers may panic"
 )]
 
+#[path = "bundle-attachments.rs"]
+mod attachments;
 #[path = "bundle-witness.rs"]
 mod witness;
 
@@ -509,7 +511,9 @@ fn autonumber_and_yes_no_required_flags_agree_without_rewriting_them() {
     let fixture = access::bundle("synthetic1");
     let result = inspect(fixture.dir()).unwrap();
     assert!(!result.differs);
-    let Bundle { oracle, package } = result.bundle;
+    let Bundle {
+        oracle, package, ..
+    } = result.bundle;
     let engine = &oracle.tables[0];
     let packaged = package
         .inventory
@@ -1427,6 +1431,204 @@ fn sql_project_proves_calculations_against_dao_rows() {
 }
 
 #[test]
+fn sql_project_proves_attachments_against_dao_rows() {
+    let fixture = access::bundle("attachments");
+    let output = Fixture::new("sentinel", b"");
+    let project = output.dir().join("project");
+    let report = super::data::write_project(fixture.dir(), &project).unwrap();
+    assert!(
+        report.published,
+        "the SQL load must prove original attachment bytes and links against DAO: {report:?}"
+    );
+    let report = serde_json::to_value(report).unwrap();
+    assert_eq!(report["tables"][0]["rowsProved"], 3);
+    assert_eq!(report["tables"][0]["attachments"][0]["rowsProved"], 6);
+    assert_eq!(report["tables"][0]["attachments"][1]["rowsProved"], 1);
+    let script_path = project.join("Script.PostDeployment.sql");
+    let script = fs::read_to_string(&script_path).unwrap();
+    assert!(script.contains("[dbo].[Documents__Files__attachments]"));
+    assert!(script.contains("[dbo].[Documents__Other__attachments]"));
+    assert!(script.contains("0x);"), "a zero-byte payload is not NULL");
+    assert!(
+        script.find("INSERT INTO [dbo].[Documents]").unwrap()
+            < script
+                .find("INSERT INTO [dbo].[Documents__Files__attachments]")
+                .unwrap()
+    );
+    let clean = super::data::verify_project(fixture.dir(), &project).unwrap();
+    assert!(clean.differences.is_empty());
+    let source = fs::read_to_string(fixture.dir().join("oracle/tables/t0001-a3.jsonl")).unwrap();
+    let sql = "    INSERT INTO [dbo].[Documents__Files__attachments]";
+    for (before, after, label, file_name) in [
+        ("0x424D", "0x424E", "left", "blocks.bmp"),
+        ("N'packed.zip'", "N'passed.zip'", "left", "packed.zip"),
+        (
+            "VALUES (1, N'right', 1,",
+            "VALUES (2, N'none', 1,",
+            "right",
+            "repeat.txt",
+        ),
+    ] {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        let mut row = source
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .find(|row| row["key"][1] == label)
+            .unwrap();
+        let index = row["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|file| file["name"] == file_name)
+            .unwrap();
+        let missing: Sha256Digest =
+            serde_json::from_value(row["files"][index]["rowSha256"].clone()).unwrap();
+        match file_name {
+            "blocks.bmp" => {
+                let file = &mut row["files"][index];
+                let mut bytes = STANDARD.decode(file["bytes"].as_str().unwrap()).unwrap();
+                bytes[1] = b'N';
+                file["bytes"] = json!(STANDARD.encode(bytes));
+            }
+            "packed.zip" => row["files"][index]["name"] = json!("passed.zip"),
+            _ => row["key"] = json!(["2", "none"]),
+        }
+        attachments::refresh_hashes(&mut row);
+        let extra: Sha256Digest =
+            serde_json::from_value(row["files"][index]["rowSha256"].clone()).unwrap();
+        let mut expected = [(missing, 1, 0), (extra, 0, 1)];
+        expected.sort_unstable();
+        let expected = expected.map(|(hash, missing, extra)| json!({
+            "table": "t0001", "field": "Files", "hash": hash, "missing": missing, "extra": extra, "changed": 0
+        }));
+        let changed = script
+            .lines()
+            .map(|line| {
+                if line.starts_with(sql) {
+                    line.replace(before, after)
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        assert_ne!(script, changed, "did not apply {before}");
+        fs::write(&script_path, changed).unwrap();
+        let proof = super::data::verify_project(fixture.dir(), &project).unwrap();
+        assert!(
+            serde_json::to_value(proof.differences).unwrap() == json!(expected),
+            "exact equal-count difference for {before}"
+        );
+    }
+}
+
+#[test]
+fn sql_project_refuses_all_of_a_parent_when_one_attachment_part_is_missing() {
+    let fixture = access::bundle("attachments");
+    fs::remove_file(fixture.dir().join("oracle/tables/t0001-a3.jsonl")).unwrap();
+    let output = Fixture::new("sentinel", b"");
+    let project = output.dir().join("project");
+    let report = super::data::write_project(fixture.dir(), &project).unwrap();
+    assert!(!report.published);
+    assert!(!project.exists());
+    assert_eq!(
+        serde_json::to_value(report).unwrap()["tables"][0]["reasons"],
+        json!([{"code": "ACC0702", "field": "Files", "attachmentRefusal": {
+            "kind": "damagedPart", "detail": "the bundle is missing attachments for t0001 field 3"
+        }}])
+    );
+}
+
+#[test]
+fn sql_project_declines_count_only_zero_and_keeps_equal_attachment_occurrences() {
+    let fixture = access::bundle("attachments");
+    let manifest = fixture.dir().join(ORACLE);
+    let mut oracle: Oracle = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+    let old_output = Fixture::new("sentinel", b"");
+    let mut old = oracle.clone();
+    old.version = 1;
+    for (i, suffix) in [(2, "a3"), (3, "a4")] {
+        let complex = old.tables[0].fields[i].complex.as_mut().unwrap();
+        complex.attachment = None;
+        complex.parent_rows = Some(0);
+        complex.entries = Some(0);
+        fs::copy(
+            fixture
+                .dir()
+                .join(format!("oracle/tables/t0001-{suffix}.jsonl")),
+            old_output.dir().join(suffix),
+        )
+        .unwrap();
+        fs::remove_file(
+            fixture
+                .dir()
+                .join(format!("oracle/tables/t0001-{suffix}.jsonl")),
+        )
+        .unwrap();
+    }
+    write_oracle(fixture.dir(), &old);
+    let project = old_output.dir().join("old");
+    let report = super::data::write_project(fixture.dir(), &project).unwrap();
+    assert!(!report.published && !project.exists());
+    assert_eq!(
+        report
+            .count_only_attachment_fields()
+            .map(|(_, field)| field)
+            .collect::<Vec<_>>(),
+        ["Files", "Other"]
+    );
+    assert_eq!(
+        serde_json::to_value(report).unwrap()["tables"][0]["reasons"],
+        json!([
+            {"code": "ACC0702", "field": "Files"},
+            {"code": "ACC0702", "field": "Other"}
+        ])
+    );
+
+    let content = fs::read_to_string(old_output.dir().join("a3")).unwrap();
+    let mut duplicated = String::new();
+    for line in content.lines() {
+        let mut row: Value = serde_json::from_str(line).unwrap();
+        if row["key"] == json!(["1", "left"]) {
+            let files = row["files"].as_array_mut().unwrap();
+            files[1] = files[0].clone();
+            attachments::refresh_hashes(&mut row);
+        }
+        duplicated.push_str(&row.to_string());
+        duplicated.push('\n');
+    }
+    let complex = oracle.tables[0].fields[2].complex.as_mut().unwrap();
+    complex.entries = Some(6);
+    complex.attachment.as_mut().unwrap().sha256 = Sha256Digest::of(duplicated.as_bytes());
+    for finding in &mut oracle.findings {
+        if let FindingDetail::ComplexField { field, entries, .. } = &mut finding.detail
+            && field == "Files"
+        {
+            *entries = 6;
+        }
+    }
+    write_oracle(fixture.dir(), &oracle);
+    fs::write(
+        fixture.dir().join("oracle/tables/t0001-a3.jsonl"),
+        duplicated,
+    )
+    .unwrap();
+    fs::copy(
+        old_output.dir().join("a4"),
+        fixture.dir().join("oracle/tables/t0001-a4.jsonl"),
+    )
+    .unwrap();
+    let project = old_output.dir().join("duplicate");
+    let report = super::data::write_project(fixture.dir(), &project).unwrap();
+    assert!(report.published);
+    assert_eq!(
+        serde_json::to_value(report).unwrap()["tables"][0]["attachments"][0]["rowsProved"],
+        6
+    );
+}
+
+#[test]
 fn sql_project_snapshot_includes_every_file_and_repeats_byte_for_byte() {
     let fixture = access::bundle("synthetic1");
     let output = Fixture::new("sentinel", b"");
@@ -1655,7 +1857,7 @@ fn unknown_formats_versions_and_members_are_distinct_refusals() {
     bundle.write_oracle();
     assert!(matches!(bundle.open(), Err(Error::UnknownFormat)));
     bundle.oracle["format"] = json!("rayfin-migrate/access-oracle");
-    bundle.oracle["version"] = json!(2);
+    bundle.oracle["version"] = json!(3);
     bundle.write_oracle();
     assert!(matches!(bundle.open(), Err(Error::UnknownVersion)));
     bundle.oracle["version"] = json!(1);

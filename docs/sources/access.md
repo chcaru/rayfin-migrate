@@ -215,8 +215,10 @@ Other facts, checked:
   checks each field's count of nulls against the engine's own, and does not export a table
   with such a field ([Known limits](#known-limits)).
 
+In the invented attachment fixture, the package's sample data holds a wrapped, uncompressed
+copy of each original file. This does not show compressed storage inside Access.
 To be established: what a package holds for a database protected by a password, for a compiled
-database, and for the content of attachments and embedded objects; what a form holds for
+database, and for the content of embedded objects; what a form holds for
 conditional formatting, a chart and an embedded image; and whether a query's design tree can be
 read into the same statement the engine gives, as a check on both.
 
@@ -278,8 +280,9 @@ Rules for driving the engine and Access. Each comes from a failure seen in pract
 - **An attachment or a multi-valued field is not a value.** Access keeps it as a hidden child
   table, and the field in the parent is the link to it. The parent's value fields are exported
   and hashed whole; the field contributes nothing to a row; the oracle file states its kind, the
-  number of rows that hold an entry and the number of entries. The child table is not exported
-  in the first version, and nothing may then read as if the table were whole
+  number of rows that hold an entry and the number of entries. Version 2 also exports complete
+  attachment lists. Multi-value data and counts without attachment contents are not read as
+  empty, even when the count is zero
   ([Types](#types)).
 
 Rules for what it writes:
@@ -498,15 +501,19 @@ first available numeric suffix if that name would collide with a table.
 
 A table's columns, primary key and rows are written as the export holds them, or it is refused
 with every applicable reason and field named. This
-includes unsupported types and calculations, all complex fields, unavailable rows, non-finite
+includes unsupported types and calculations, multi-valued fields and attachment fields without
+complete, supported contents, unavailable rows, non-finite
 numbers, dates finer than milliseconds, and names, keys or values the target cannot hold.
 Only a table name beginning with `#` is refused on account of that character.
 If the exporter could not describe a table, the report lists it separately in
 `undescribedTables` with an `ACC0815` warning. It counts these tables separately from refusals,
 and it then publishes nothing.
-Only columns and primary keys are carried. The JSON names and counts the other indexes,
+Columns, primary keys and complete attachment child tables with their parent foreign keys
+are carried. The JSON names and counts the other indexes,
 defaults, validation rules, restrictions on empty text, automatic Replication ID values,
-relationships and links left behind. The project and full JSON are as sensitive as the
+relationships and links left behind. `leftBehind` and `counts` also name and count
+`requiredAttachments`: Access's Required rule means at least one attachment per
+record, and the SQL project does not carry that rule. The project and full JSON are as sensitive as the
 database; `--summary` prints only counts and codes.
 
 The tool translates a small subset of calculated Short Text fields into SQL computed
@@ -525,8 +532,10 @@ these fields are not available in OneLake or through the SQL analytics endpoint.
 Before publishing anything, the command reads the entire bundle and independently parses
 its written `INSERT` statements, evaluating supported calculated fields from the parsed inputs.
 It compares row hashes with the exporter's as a multiset,
-including duplicates. A difference is reported by primary key, or by hash for an unkeyed
-table. This proves the offline script against the export, not that SQL parses it the same
+including duplicates. A parent-row difference is reported by primary key, or by hash for an
+unkeyed table. The attachment proof takes its expected occurrences directly from the
+exported parts; child differences name the field and the hash, even for a keyed parent.
+This proves the offline script against the export, not that SQL parses it the same
 way or that the hash views compute the same hashes. Those were checked on six synthetic projects in the
 [live readback of the generated projects](#what-was-checked-with-the-generated-projects).
 Nor does it show that the export equals the database, or check the table definitions.
@@ -603,9 +612,33 @@ marked measured refer to prototype runs, not to the command's offline proof.
 | Hyperlink | `ntext` | `nvarchar(max)` | Holds display text, address and sub-address in one value, separated by `#`. The page plan parses it |
 | Replication ID | `uniqueidentifier` | `uniqueidentifier` | |
 | OLE Object | `image` | `varbinary(max)` | The bytes are stored as held (measured on a short value). What a page does with them is another matter: they are the object as Access wraps it, not a picture |
-| Attachment | none (a complex type) | Refused by name | A later implementation could write a child table keyed by the parent's key |
-| Multi-valued field | none (a complex type) | Refused by name | As for an attachment |
+| Attachment | none (a complex type) | `dbo.<parent>__<field>__attachments` | Copies the supported parent key; preserves bytes and metadata, not the Access storage wrapper. Limited to 512 KiB per file, 16 MiB and 10,000 occurrences per source table, and 4 MiB per encoded parent. Incomplete or unkeyed fields refuse the parent table; re-export count-only bundles. |
+| Multi-valued field | none (a complex type) | Refused by name | Child values are not exported. |
 | Calculated field | the result's type | SQL computed `nvarchar(n)` for the supported Short Text subset | Exact same-row Short Text references and double-quoted literals, alone or joined with `&`, subject to the limits above; all other forms are refused by name |
+
+Each attachment child holds `parent_key_1`, `parent_key_2`, and so on, a one-based
+`occurrence`, nullable `file_name`, `file_type`, `file_flags`, `file_timestamp` and
+`file_url`, and non-null `file_bytes`. The copied key and occurrence form the child primary key. The copied
+key also has a foreign key back to the parent. The child can use 896 declared bytes
+for the parent key: `occurrence` takes four bytes of the clustered key's 900.
+The offline collision check uses simple Unicode case folding and ignores trailing spaces, not every SQL
+collation equivalence. As with parent keys, the server can also reject a child
+key with more than 32 columns at publish.
+The report's `attachments` lists each carried field and its proved count;
+`counts.attachmentRowsProved` totals them, including zero when a child is carried.
+
+A Fabric round trip on 2026-12-23 matched 3 parent row hashes in 1 parent table and
+7 attachment hashes in 2 child tables for an invented export, including one parent
+with no attachments. The pinned template matched 233 parent row hashes in 9 parent
+tables and 9 attachment hashes in 1 child table. Neither case had an unexpected
+table or view. Both scratch databases were hard-deleted (HTTP 200) and verified
+absent from the active list. The round trip was repeated after the final cleanup
+correction, with the same counts and two hard deletes. Plain-delete fallbacks
+were tested only with stand-ins. Compressed storage inside Access was not observed.
+Non-null flags, timestamps and URLs were shown only with stand-ins, and maximum-size
+live publishing was not shown. See the
+[export bundle notes](https://github.com/chcaru/rayfin-migrate/blob/main/crates/access/export/README.md)
+for the attachment and cumulative batch limits.
 
 ### Keys, relationships and constraints
 
@@ -966,7 +999,8 @@ need the second assembly input
 Run `rayfin-migrate access inventory <PATH>` on a template package or an export bundle folder.
 For a bundle, the reader verifies the exported files, uses the engine's SQL when supplied, and
 reports engine row counts and findings under `oracle`. An unexplained difference between the
-package and engine inventories produces an error and a failing exit status.
+package and engine inventories produces an error and a failing exit status. Missing
+or damaged attachment parts also produce a diagnostic and a failing inventory exit.
 **The complete output is as sensitive as the database.** Use `--summary` for shareable counts
 and codes; it does not print names, retained values or diagnostic details. A bundle summary
 includes `oracle.notExactInDouble`: counts by type of exported table values that would change
@@ -1004,7 +1038,7 @@ if none.
 | `ACC0509` | warning | The navigation pane part is absent, so the reader could not look for modules without parts. |
 | `ACC0510` | warning | The navigation pane shape was not fully read, or diagnostic caps left findings for possible module rows unlisted. The message names each reason that applies. |
 | `ACC0701` | refusal | A calculated field outside the supported subset or differing from the export. |
-| `ACC0702` | refusal | An attachment or multi-valued field. |
+| `ACC0702` | refusal | A multi-valued field or an attachment field without a complete, supported and unambiguous SQL child table. The JSON names export failures, damaged parts and converter refusals. For count-only bundles, the full command names the field and the need to re-export on stderr, leaving version 1 JSON unchanged. |
 | `ACC0703` | refusal | A field has no mapped column or canonical value form. |
 | `ACC0704` | refusal | Rows were withheld because a table, row or value exceeded a limit or could not be read, or rows were not exported and no other reason explains it. |
 | `ACC0705` | refusal | A field holds a non-finite value. |
@@ -1023,6 +1057,7 @@ if none.
 | `ACC0814` | info; warning when no finding explains the omission | Query not run or query result not exported: the message gives the reason or says `no finding`. |
 | `ACC0815` | warning | The engine could not read the object or its rows. |
 | `ACC0816` | info | The exporter predates the reader's known version. |
+| `ACC0817` | error | An indexed attachment part is missing or damaged; the diagnostic identifies the field and reason. |
 
 The first finding of each of `ACC0001`, `ACC0002`, `ACC0005`, `ACC0101`, `ACC0503`,
 `ACC0509`, and `ACC0510` in each part is listed outside the caps, regardless of severity.

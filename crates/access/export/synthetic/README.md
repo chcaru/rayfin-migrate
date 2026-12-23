@@ -14,14 +14,25 @@ $scripts = '.\crates\access\export'
 Run the unpacker only on bundles from these invented databases. It preserves
 the exported oracle and records each cleaned package part's encoding, byte
 order mark and line endings. Replace the corresponding fixture under
-`crates/testkit/fixtures/access/` with the unpacked result. Do not commit the
+`crates/testkit/fixtures/access/` with the unpacked result, except for the recorded
+format 1 oracles: keep `calculated-text` and `synthetic1` through `synthetic6`
+as format 1 compatibility fixtures, since a new export writes format 2. Do not commit the
 database, template archive or export log. Tests rebuild the archive from the
 text and placeholder binary resources and update its length and digest in
 the test copy of the oracle.
 
 `calculated-text.ps1 -Directory <new-folder>` creates `calculated-text.accdb`
-and an edited copy. Export and unpack the first database as above to refresh
-the `calculated-text` fixture used by the offline SQL project and row proof test.
+and an edited copy. Export the two databases for separate readbacks; do not
+replace the recorded format 1 `calculated-text` fixture used by the offline SQL
+project and row proof test.
+
+`attachments.ps1 -Directory <new-folder>` makes `attachments.accdb` and its
+invented original files, including one zero-byte file and one name repeated on
+different parents. Export and unpack it as above for the `attachments` fixture.
+The generator writes a flat `originals` folder and `dao.json` with counts,
+metadata and hashes. Keep the seven original occurrences by parent under the
+fixture's `originals/` for the offline SQL byte comparison. The package's
+sample-data part holds its own wrapped copies, compared separately with the export.
 
 The second database uses the invented connection `ODBC;DSN=NoSuchSource` for its pass-through query.
 It names no real host, account, share or file, contains no credential, and resolves to nothing.

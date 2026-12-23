@@ -6,9 +6,9 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::super::{
-    Cell, Limits, Oracle, Row, RowSource, Sha256Digest, TableId, rows::hash_row, v1, visit_rows,
+    Cell, Limits, Oracle, Row, RowSource, Sha256Digest, TableId, rows::hash_row, v1, visit_payload,
 };
-use super::{Error, decode_literal, plan::TablePlan, read::consume};
+use super::{Error, child_sql::Child, decode_literal, plan::TablePlan, read::consume};
 
 /// One mismatched key (or hash for a table without a key).
 #[derive(Debug, Serialize)]
@@ -16,6 +16,8 @@ use super::{Error, decode_literal, plan::TablePlan, read::consume};
 pub(crate) struct Difference {
     /// Table containing the difference.
     pub table: TableId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) field: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     key: Option<Vec<KeyCell>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -46,6 +48,8 @@ pub(crate) struct Proof {
     pub rows_proved: BTreeMap<TableId, u64>,
     /// Missing, changed and extra rows, without treating equal rows as a set.
     pub differences: Vec<Difference>,
+    #[serde(skip)]
+    pub(super) child_rows: BTreeMap<String, u64>,
 }
 
 #[derive(Default)]
@@ -54,11 +58,14 @@ struct Counts {
     actual: u64,
 }
 
+type ChildHashes = BTreeMap<(TableId, usize, Sha256Digest), Counts>;
+
 pub(super) fn prove(
     bundle: &Path,
     path: &Path,
     oracle: &Oracle,
     plans: &BTreeMap<TableId, TablePlan<'_>>,
+    children: &BTreeMap<String, Child>,
 ) -> Result<Proof, Error> {
     let active: BTreeMap<_, _> = plans
         .values()
@@ -66,16 +73,55 @@ pub(super) fn prove(
         .map(|p| (p.table.name.as_str(), p))
         .collect();
     let mut hashes = BTreeMap::<(TableId, Sha256Digest), Counts>::new();
-    read_script(path, &active, |plan, row| {
-        hashes
-            .entry((plan.table.id, hash_row(row)))
-            .or_default()
-            .actual += 1;
-    })?;
-    read_expected(bundle, oracle, plans, |plan, hash, _| {
-        hashes.entry((plan.table.id, hash)).or_default().expected += 1;
-    })?;
+    let mut child_hashes = ChildHashes::new();
+    read_script(
+        path,
+        &active,
+        children,
+        |plan, row| {
+            hashes
+                .entry((plan.table.id, hash_row(row)))
+                .or_default()
+                .actual += 1;
+        },
+        |child, row| {
+            child_hashes
+                .entry((child.table, child.ordinal, hash_row(row)))
+                .or_default()
+                .actual += 1;
+        },
+    )?;
+    read_expected(
+        bundle,
+        oracle,
+        plans,
+        children,
+        Some(&mut child_hashes),
+        |plan, hash, _| {
+            hashes.entry((plan.table.id, hash)).or_default().expected += 1;
+        },
+    )?;
     let mut result = Proof::default();
+    let by_field: BTreeMap<_, _> = children
+        .values()
+        .map(|child| ((child.table, child.ordinal), child))
+        .collect();
+    for ((table, ordinal, hash), count) in child_hashes {
+        let child = by_field[&(table, ordinal)];
+        *result.child_rows.entry(child.name.clone()).or_default() +=
+            count.expected.min(count.actual);
+        if count.expected != count.actual {
+            result.differences.push(Difference {
+                table,
+                field: Some(child.field.clone()),
+                key: None,
+                hash: Some(hash),
+                changed: 0,
+                missing: count.expected.saturating_sub(count.actual),
+                extra: count.actual.saturating_sub(count.expected),
+            });
+        }
+    }
     for plan in active.values() {
         result.rows_proved.insert(plan.table.id, 0);
     }
@@ -89,7 +135,7 @@ pub(super) fn prove(
 
     // Keep key values only for rows left unmatched by hash, not for the entire table.
     let mut changed = BTreeMap::<(TableId, Key), Counts>::new();
-    read_expected(bundle, oracle, plans, |plan, hash, row| {
+    read_expected(bundle, oracle, plans, children, None, |plan, hash, row| {
         if let Some(count) = hashes.get_mut(&(plan.table.id, hash))
             && count.expected > count.actual
         {
@@ -100,21 +146,27 @@ pub(super) fn prove(
                 .expected += 1;
         }
     })?;
-    read_script(path, &active, |plan, row| {
-        let hash = hash_row(row);
-        if let Some(count) = hashes.get_mut(&(plan.table.id, hash))
-            && count.actual > count.expected
-        {
-            count.actual -= 1;
-            changed
-                .entry((plan.table.id, key(plan, row, hash)))
-                .or_default()
-                .actual += 1;
-        }
-    })?;
-    result.differences = changed
-        .into_iter()
-        .map(|((table, key), counts)| {
+    read_script(
+        path,
+        &active,
+        children,
+        |plan, row| {
+            let hash = hash_row(row);
+            if let Some(count) = hashes.get_mut(&(plan.table.id, hash))
+                && count.actual > count.expected
+            {
+                count.actual -= 1;
+                changed
+                    .entry((plan.table.id, key(plan, row, hash)))
+                    .or_default()
+                    .actual += 1;
+            }
+        },
+        |_, _| {},
+    )?;
+    result
+        .differences
+        .extend(changed.into_iter().map(|((table, key), counts)| {
             let (key, hash) = match key {
                 Key::Primary(key) => (Some(key), None),
                 Key::Hash(hash) => (None, Some(hash)),
@@ -122,14 +174,14 @@ pub(super) fn prove(
             let changed = counts.expected.min(counts.actual);
             Difference {
                 table,
+                field: None,
                 key,
                 hash,
                 changed,
                 missing: counts.expected - changed,
                 extra: counts.actual - changed,
             }
-        })
-        .collect();
+        }));
     Ok(result)
 }
 
@@ -138,7 +190,8 @@ fn key(plan: &TablePlan<'_>, row: &[Cell], hash: Sha256Digest) -> Key {
         .key
         .iter()
         .map(|&(i, _)| {
-            if let Cell::Text(text) = row.get(i)? {
+            let position = plan.table.fields[..i].iter().filter(|f| f.in_row).count();
+            if let Cell::Text(text) = row.get(position)? {
                 Some(String::from_utf16(text).map_or_else(
                     |_| KeyCell::Utf16 {
                         utf16: text.clone(),
@@ -160,18 +213,54 @@ fn read_expected(
     bundle: &Path,
     oracle: &Oracle,
     plans: &BTreeMap<TableId, TablePlan<'_>>,
+    children: &BTreeMap<String, Child>,
+    child_hashes: Option<&mut ChildHashes>,
     mut record: impl FnMut(&TablePlan<'_>, Sha256Digest, &[Cell]),
 ) -> Result<(), Error> {
-    let read = visit_rows(bundle, &Limits::default(), |source, row| {
-        if let RowSource::Table { table, hash } = source
-            && let Some(plan) = plans.get(&table.id)
-            && plan.reasons.is_empty()
-        {
-            record(plan, hash, row);
-        }
-    })?;
-    if read.oracle != *oracle {
+    let read = visit_payload(
+        bundle,
+        &Limits::default(),
+        child_hashes.is_some() && !children.is_empty(),
+        |source, row, _| {
+            if let RowSource::Table { table, hash } = source
+                && let Some(plan) = plans.get(&table.id)
+                && plan.reasons.is_empty()
+            {
+                record(plan, hash, row);
+            }
+        },
+    )?;
+    if read.oracle != *oracle
+        || children.values().any(|child| {
+            read.attachment_errors
+                .contains_key(&(child.table, child.ordinal))
+        })
+    {
         return Err(Error::ChangedBundle);
+    }
+    if let Some(hashes) = child_hashes {
+        for child in children.values() {
+            let parents = read
+                .attachments
+                .get(&(child.table, child.ordinal))
+                .ok_or(Error::ChangedBundle)?;
+            let files = parents.iter().flat_map(|parent| &parent.files);
+            let mut occurrences = 0;
+            for file in files {
+                occurrences += 1;
+                hashes
+                    .entry((child.table, child.ordinal, file.row_sha256))
+                    .or_default()
+                    .expected += 1;
+            }
+            let expected = oracle.tables[child.table.ordinal() as usize - 1].fields[child.ordinal]
+                .complex
+                .as_ref()
+                .and_then(|field| field.entries);
+            if expected != Some(occurrences) {
+                return Err(Error::ChangedBundle);
+            }
+        }
     }
     Ok(())
 }
@@ -179,7 +268,9 @@ fn read_expected(
 fn read_script(
     path: &Path,
     active: &BTreeMap<&str, &TablePlan<'_>>,
+    children: &BTreeMap<String, Child>,
     mut record: impl FnMut(&TablePlan<'_>, &[Cell]),
+    mut record_child: impl FnMut(&Child, &[Cell]),
 ) -> Result<(), Error> {
     let mut file = BufReader::new(File::open(path)?);
     let mut raw = String::new();
@@ -190,6 +281,10 @@ fn read_script(
         .filter_map(|p| p.table.rows.as_ref())
         .map(|r| r.count)
         .sum::<u64>()
+        + children
+            .values()
+            .map(|child| child.rows.len() as u64)
+            .sum::<u64>()
         + v1::MAX_ROWS;
     loop {
         raw.clear();
@@ -209,17 +304,27 @@ fn read_script(
                 return Err(invalid());
             }
             let name = identifier(&mut input).ok_or_else(invalid)?;
-            let plan = active.get(name.as_str()).ok_or_else(invalid)?;
-            let row = insert(plan, &mut input).ok_or_else(invalid)?;
-            record(plan, &row);
-        } else if !framing(input, active) {
+            if let Some(plan) = active.get(name.as_str()) {
+                let row = insert(plan, &mut input).ok_or_else(invalid)?;
+                record(plan, &row);
+            } else if let Some(child) = children.get(&name) {
+                let row = child.parse(&mut input).ok_or_else(invalid)?;
+                record_child(child, &row);
+            } else {
+                return Err(invalid());
+            }
+        } else if !framing(input, active, children) {
             return Err(invalid());
         }
     }
     Ok(())
 }
 
-fn framing(mut input: &str, active: &BTreeMap<&str, &TablePlan<'_>>) -> bool {
+fn framing(
+    mut input: &str,
+    active: &BTreeMap<&str, &TablePlan<'_>>,
+    children: &BTreeMap<String, Child>,
+) -> bool {
     if matches!(
         input,
         "SET NOCOUNT ON;"
@@ -235,15 +340,16 @@ fn framing(mut input: &str, active: &BTreeMap<&str, &TablePlan<'_>>) -> bool {
     if !guard && !consume(&mut input, "    SET IDENTITY_INSERT [dbo].") {
         return false;
     }
-    identifier(&mut input).is_some_and(|name| active.contains_key(name.as_str()))
-        && if guard {
-            input == ")"
-        } else {
-            matches!(input, " ON;" | " OFF;")
-        }
+    identifier(&mut input).is_some_and(|name| {
+        active.contains_key(name.as_str()) || (guard && children.contains_key(&name))
+    }) && if guard {
+        input == ")"
+    } else {
+        matches!(input, " ON;" | " OFF;")
+    }
 }
 
-fn identifier(input: &mut &str) -> Option<String> {
+pub(super) fn identifier(input: &mut &str) -> Option<String> {
     if !consume(input, "[") {
         return None;
     }
@@ -267,7 +373,7 @@ fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
         plan.calculations
             .iter()
             .enumerate()
-            .filter(|(_, calc)| calc.is_none())
+            .filter(|(i, calc)| plan.table.fields[*i].in_row && calc.is_none())
             .map(|(i, _)| i)
     };
     for (n, i) in stored().enumerate() {
@@ -290,5 +396,10 @@ fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
             row[i] = calc.evaluate(&row)?;
         }
     }
-    (*input == ");").then_some(row)
+    (*input == ");").then(|| {
+        row.into_iter()
+            .zip(&plan.table.fields)
+            .filter_map(|(cell, field)| field.in_row.then_some(cell))
+            .collect()
+    })
 }

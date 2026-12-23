@@ -28,6 +28,24 @@ function Write-Receipt([string]$Path, $Value) {
     [IO.File]::Move($next, $Path, $true)
 }
 
+function Read-AttachmentHashes([string]$Path, [string]$Digest, [long]$Count) {
+    if ((Get-FileHash -LiteralPath $Path -ErrorAction Stop).Hash -ine $Digest) {
+        throw 'Attachment export does not match the manifest.'
+    }
+    $hashes = @(foreach ($line in [IO.File]::ReadLines($Path)) {
+        $parent = ConvertFrom-Json -InputObject $line -ErrorAction Stop
+        foreach ($file in $parent.files) {
+            if ($file.rowSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+                $file.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $null -eq $file.byteLength) {
+                throw 'An attachment is missing exporter evidence.'
+            }
+            $file.rowSha256
+        }
+    })
+    if ($hashes.Count -ne $Count) { throw 'Exporter attachment count does not match the manifest.' }
+    $hashes
+}
+
 function Read-Case($Entry, [string]$Root) {
     if ($Entry.name -cnotmatch '^[a-z][a-z0-9-]{0,30}$') { throw 'Invalid case label.' }
     $bundle = [IO.Path]::GetFullPath($Entry.bundle, $Root)
@@ -60,6 +78,30 @@ function Read-Case($Entry, [string]$Root) {
             name=$t.name; id=$t.id; carried=$t.carried; hashes=$hashes
             sourceRows=$src[0].rows.count; reasons=$t.reasons
         })
+        if ($t.carried) {
+            $fields = @($src[0].fields | Where-Object { $_.typeCode -eq 101 })
+            if ($fields.Count -ne @($t.attachments | Where-Object { $null -ne $_ }).Count) {
+                throw 'Report does not account for all carried attachment fields.'
+            }
+            foreach ($child in $t.attachments) {
+                $field = @($fields | Where-Object name -CEQ $child.field)
+                $ordinal = if ($field.Count -eq 1) { [Array]::IndexOf($src[0].fields, $field[0]) + 1 }
+                $id = "$($t.id)-a$ordinal"
+                $part = "tables/$id.jsonl"
+                if (!$ordinal -or $child.id -cne $id -or !$ids.Add($id) -or
+                    $child.name -cne "$($t.name)__$($child.field)__attachments" -or
+                    $field[0].complex.attachment.file -cne $part -or
+                    $child.rowsProved -ne $field[0].complex.entries) {
+                    throw 'Attachment readback inputs do not match the proved export.'
+                }
+                $expected = @(Read-AttachmentHashes (Join-Path $bundle "oracle/$part") `
+                    $field[0].complex.attachment.sha256 $field[0].complex.entries)
+                $tables.Add([pscustomobject]@{
+                    name=$child.name; id=$id; carried=$true; hashes=$expected
+                    sourceRows=$field[0].complex.entries; reasons=@()
+                })
+            }
+        }
     }
     [pscustomobject]@{ name=$Entry.name; tables=$tables.ToArray(); dacpac=$dacpac }
 }
@@ -261,8 +303,77 @@ function New-ScratchItem($Run, [string]$Name) {
     throw 'Fabric create did not settle within the polling bound.'
 }
 
+function Invoke-OwnedDelete($Run, [guid]$Id, $DeleteReceipt, [string]$Mode, [int]$Attempt) {
+    $Hard = $Mode -ceq 'hard'
+    $uri = if ($Hard) { "$($Run.Base)/items/${Id}?hardDelete=true" }
+        else { "$($Run.Base)/sqlDatabases/$Id" }
+    $call = [ordered]@{ id=$Id.ToString(); hardDelete=$Hard; mode=$Mode; status=$null; operation=$null }
+    $DeleteReceipt.Add($call)
+    $failure = $null
+    try {
+        $rejectCodes = if ($Hard) { $script:PermanentPlainDeleteCodes }
+        $response = Invoke-FabricRequest $Run deleteItem DELETE $uri @(200,202,204,404) `
+            -FirstAttempt $Attempt -RejectCodes $rejectCodes
+        $call.status = $response.StatusCode
+        $headers = $response.Headers
+    } catch {
+        $failure = $_
+        $call.status = $_.Exception.Data['status']
+        $headers = $_.Exception.Data['headers']
+        $_.Exception.Data['deleteRequestFailed'] = $true
+    }
+    $location = if ($headers) { $headers['Location'] | Select-Object -First 1 }
+    $operation = if ($headers) { $headers['x-ms-operation-id'] | Select-Object -First 1 }
+    if ($operation -cmatch "\A$script:RequestGuid\z") { $call.operation = $operation }
+    elseif ($location -cmatch "/operations/($script:RequestGuid)(?:/result)?\z") { $call.operation = $Matches[1] }
+    if ($failure) { throw $failure }
+    if ($call.status -ne 202 -or (!$location -and !$call.operation)) { return }
+    $url = if ($location) {
+        (Assert-FabricUrl $Run $location operationLocation $uri) -replace '/result$', ''
+    } else { "https://api.fabric.microsoft.com/v1/operations/$($call.operation)" }
+    for ($i = 0; $i -lt 12; $i++) {
+        $state = Invoke-FabricRequest $Run pollOperation GET $url @(200,202,404) -JsonStatus @(200)
+        if ($state.Json.status -ceq 'Succeeded') { return }
+        if ($state.Json.status -in 'Failed','Canceled','Cancelled') { break }
+        & $Run.Delay
+    }
+    throw 'Fabric delete did not reach terminal success.'
+}
+
+function Remove-OwnedItem($Run, [guid]$Id, $DeleteReceipt, [int]$Attempt) {
+    try { Invoke-OwnedDelete $Run $Id $DeleteReceipt hard $Attempt }
+    catch {
+        $data = $_.Exception.Data
+        if (!$data['deleteRequestFailed']) { throw }
+        if ($data['errorCode'] -cin $script:PermanentPlainDeleteCodes) {
+            Invoke-OwnedDelete $Run $Id $DeleteReceipt plainPermanent $Attempt
+        } elseif ($data['status'] -eq 403 -and
+            $data['errorCode'] -in $null,'InsufficientWorkspaceRole','InsufficientPrivileges','Forbidden') {
+            Invoke-OwnedDelete $Run $Id $DeleteReceipt plainRecoverable $Attempt
+        } else { throw }
+    }
+}
+
+function Get-CleanupMessage($Cleanup) {
+    if (!$Cleanup.verified -or $Cleanup.remaining -ne 0 -or $Cleanup.faults.Count) {
+        return 'Cleanup incomplete or unverified.'
+    }
+    $message = 'No owned items are listed'
+    if (@($Cleanup.deleteCalls | Where-Object { $_.mode -ceq 'hard' -and $_.status -in 200,202,204 }).Count) {
+        $message += '; hard delete succeeded'
+    }
+    if (@($Cleanup.deleteCalls | Where-Object mode -CEQ 'plainPermanent').Count) {
+        $message += '; fallback items were permanently removed by plain delete'
+    }
+    if (@($Cleanup.deleteCalls | Where-Object mode -CEQ 'plainRecoverable').Count) {
+        $message += '; fallback items were deleted from the list; recoverable until the retention period ends'
+    }
+    "$message."
+}
+
 function Remove-OwnedItems($Run) {
     $faults = [Collections.Generic.List[string]]::new()
+    $deleteReceipt = [Collections.Generic.List[object]]::new()
     foreach ($name in $Run.Pending) {
         if (!$Run.Owned.Contains($name)) {
             try {
@@ -275,16 +386,17 @@ function Remove-OwnedItems($Run) {
         }
     }
     foreach ($id in $Run.Owned.Values) {
-        $uri = "$($Run.Base)/sqlDatabases/$id"
         try {
-            $null = Invoke-FabricRequest $Run deleteItem DELETE $uri @(200,202,204,404)
+            Remove-OwnedItem $Run $id $deleteReceipt 1
         } catch {
-            if (!$_.Exception.Data['retryDelay']) { $faults.Add("Delete request failed for $id."); continue }
+            if (!$_.Exception.Data['deleteRequestFailed'] -or !$_.Exception.Data['retryDelay']) {
+                $faults.Add("Delete request failed for $id."); continue
+            }
             $delay = $_.Exception.Data['retryDelay']
             try {
                 & $Run.RetryDelay $delay
                 if (@(Get-Items $Run | Where-Object id -eq $id).Count) {
-                    $null = Invoke-FabricRequest $Run deleteItem DELETE $uri @(200,202,204,404) -FirstAttempt 2
+                    Remove-OwnedItem $Run $id $deleteReceipt 2
                 }
             } catch { $faults.Add("Delete could not be reconciled or failed again for $id.") }
         }
@@ -310,8 +422,10 @@ function Remove-OwnedItems($Run) {
     $cleanup = @{
         owned=$Run.Owned.Count; verified=$verified; remaining=if ($verified) { $left.Count }
         remainingIds=$remainingIds; faults=$faults.ToArray()
+        deleteCalls=$deleteReceipt.ToArray()
         unconfirmedCreates=@($Run.Pending | Where-Object { !$Run.Owned.Contains($_) }).Count
     }
+    $cleanup.message = Get-CleanupMessage $cleanup
     if ($faults.Count) {
         $ids = if ($remainingIds.Count) { ' Remaining or unverified recorded IDs: ' + ($remainingIds -join ', ') + '.' }
         $failure = [InvalidOperationException]::new(($faults -join ' ') + $ids)
@@ -504,7 +618,7 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
                 [Threading.Monitor]::Exit($Control)
             }
         }
-        if (!$cleanupError) { "Cleanup: $($run.Owned.Count) owned items, zero remaining." }
+        if (!$cleanupError) { "Cleanup: $($cleanup.message)" }
     }
     if ($failure.primary -and $cleanupError) { throw "$($failure.primary.Exception.Message) Cleanup: $($cleanupError.Exception.Message)" }
     if ($failure.primary) { throw $failure.primary }
@@ -517,6 +631,9 @@ function Write-ReadbackStop([string]$Message) {
 }
 
 function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments, [string]$ReceiptPath) {
+    function Report-ReadbackStop([string]$Message) {
+        try { Write-ReadbackStop $Message } catch { } # The stopped caller's host can also reject writes.
+    }
     # Caught provider errors can still populate a caller's -ErrorVariable in the same runspace.
     $worker = [powershell]::Create()
     $output = [System.Management.Automation.PSDataCollection[psobject]]::new()
@@ -555,23 +672,25 @@ function Invoke-ReadbackRunspace([scriptblock]$Action, [hashtable]$Arguments, [s
                     }
                     if (!$control.Cleaning) { $workToStop = $control.Worker }
                 } finally { [Threading.Monitor]::Exit($control) }
-                Write-ReadbackStop 'Stop requested. Waiting for owned-item cleanup.'
                 try {
                     try { $stop = if ($workToStop) { $workToStop.BeginStop($null,$null) } }
                     finally {
                         try { $control.Cancellation.Cancel() }
-                        finally { if ($stop) { $workToStop.EndStop($stop) } }
+                        finally {
+                            Report-ReadbackStop 'Stop requested. Waiting for owned-item cleanup.'
+                            if ($stop) { $workToStop.EndStop($stop) }
+                        }
                     }
-                } catch { Write-ReadbackStop 'Stop signaling failed. Cleanup still runs.' }
+                } catch { Report-ReadbackStop 'Stop signaling failed. Cleanup still runs.' }
                 finally { [void]$invocation.AsyncWaitHandle.WaitOne() }
-                if ($control.CreateInFlightAtStop) { Write-ReadbackStop 'Create was in flight at stop; check the cleanup result.' }
+                if ($control.CreateInFlightAtStop) { Report-ReadbackStop 'Create was in flight at stop; check the cleanup result.' }
                 if ($control.CleanupFailed -or !$control.Cleanup.verified) {
                     $counts = if ($control.Cleanup) {
                         " ($($control.Cleanup.remainingIds.Count) recorded IDs outstanding or unverified; $($control.Cleanup.unconfirmedCreates) unconfirmed create(s))"
                     }
-                    Write-ReadbackStop "Cleanup incomplete or unverified$counts. Check ownership.json and cleanup.json in '$ReceiptPath'."
+                    Report-ReadbackStop "Cleanup incomplete or unverified$counts. Check ownership.json and cleanup.json in '$ReceiptPath'."
                 } else {
-                    Write-ReadbackStop 'Cleanup verified: no owned items remain.'
+                    Report-ReadbackStop "Cleanup verified: $($control.Cleanup.message)"
                 }
             }
         } finally {

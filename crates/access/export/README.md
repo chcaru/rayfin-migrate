@@ -1,11 +1,11 @@
-# Access export bundle, version 1
+# Access export bundle, versions 1 and 2
 
 A bundle contains two accounts of one Access database: a cleaned template that Access
 saved, and the engine's inventory and values. The package is a second witness, not the
 source of the bundle's row values. The reader in `rfm-access` needs neither Access nor its
 database engine.
 
-A bundle contains private database values, including rows and expressions. Its privacy
+A bundle contains private database values, including rows, expressions and whole attached files. Its privacy
 promise is narrower: it omits facts about the machine and person that made it, and
 represents structured connections by kind and digest, not by their original strings.
 The inventory of a standalone template keeps its original values and is private too.
@@ -19,12 +19,14 @@ oracle/
   oracle.json
   tables/<id>.rows
   tables/<id>.hashes
+  tables/<id>-a<n>.jsonl
   queries/<id>.rows
 export.log
 ```
 
 `package.accdt` is the template including rows. `oracle.json` indexes the package, every
-exported table's two files, and every exported query result. The table and query folders
+exported table's row and hash files, each complete version 2 attachment part,
+and every exported query result. The table and query folders
 exist only if they contain an indexed file. A reader refuses other files and directories,
 including `.work`, links, and junctions. `export.log` is the one exception: the writer
 produces it for a person, without object names, values, host details, or a time of export.
@@ -140,7 +142,7 @@ It is not an entry in an oracle, because the export did not finish.
 | `MaxParameters` | 255 parameters per saved query |
 | `MaxChildOutputBytes` | 64 KiB across stdout and stderr of an exporter subprocess |
 
-### Version 1 limits
+### Bundle limits
 
 | Limit | Maximum | Basis |
 |---|---:|---|
@@ -153,12 +155,13 @@ It is not an entry in an oracle, because the export did not finish.
 | Encoded row | 4 MiB including tabs and LF | Version 1 |
 | Manifest | 32 MiB | Version 1 |
 | Bundle | 512 MiB including manifest and indexed files, not `export.log` | Version 1 |
+| Version 2 attachment data | 512 KiB per file, 16 MiB and 10,000 occurrences per table; 4 MiB per encoded parent line | Bounds for reading and writing child tables |
 
 `-MaxRowsPerTable` defaults to 100,000, because the writer holds one table's rows to
 sort them. A table over that count or a query result over its own row limit is omitted.
 An oversized cell or line likewise omits the entire table's rows and hashes, or the
 entire result; never write a prefix or a substitute. A manifest or bundle over its byte
-limit cannot be published. The reader enforces the same version 1 ceilings; callers
+limit cannot be published. The reader enforces the format's ceilings; callers
 can lower their verification byte limits without changing the format.
 Do not modify the bundle directory during verification. Its file count is bounded by
 the manifest's index, and the reader checks type and length on the opened file before
@@ -188,8 +191,8 @@ unpaired surrogates.
 ```json
 {
   "format": "rayfin-migrate/access-oracle",
-  "version": 1,
-  "exporter": "1.0.0",
+  "version": 2,
+  "exporter": "1.1.0",
   "engine": {
     "version": "16.0",
     "bits": 64
@@ -322,7 +325,7 @@ unpaired surrogates.
   "findings": [
     {
       "kind": "hiddenNotRead",
-      "exporter": "1.0.0"
+      "exporter": "1.1.0"
     }
   ],
   "complete": true
@@ -345,10 +348,46 @@ file, which is not included; `package` describes the cleaned archive.
 - `complex` is null for value fields. For attachments (code 101) and multi-valued fields
   (102–109), it is `{ "kind": "attachment" | "multiValue", "parentRows": n, "entries": m }`.
   The counts are parents with at least one entry and all child entries, respectively.
-  If they cannot be read, both counts are `null`; the table has `rows: null` and a
-  `readFailed` finding in place of a `complexField` finding for that field. These fields
-  have `inRow: false`: their child table is not exported. A calculated value field has
-  `inRow: true` and its `expression` is stated.
+  Complex fields have `inRow: false`. A calculated value field has `inRow: true`
+  and its `expression` is stated. Version 1 and multi-value fields carry counts only.
+  An unreadable multi-value field has null counts, `rows: null` for the table,
+  and a `readFailed` finding. An attachment failure has an `attachmentFailure`
+  cause on the named field instead of a payload. An engine error also records
+  its numeric code, not the message or file name. Counts are kept when readable.
+  Version 2 requires exactly one of `attachment` or `attachmentFailure`;
+  a complete part also requires both counts.
+- A complete version 2 attachment field adds `attachment: { file, sha256 }` to
+  `complex`. Its `tables/<table-id>-a<one-based-field-ordinal>.jsonl` contains one
+  object per parent row: `key` holds canonical values in primary-key order, with
+  types taken from the declared parent fields; `files` holds the complete list.
+  `[]` means no children. Each entry has Base64 `bytes`, `byteLength`, `sha256`,
+  and nullable `name`, `type`, `flags`, `timestamp` and `url`. An empty byte
+  string means a zero-byte file. The exporter asks DAO for the original file,
+  not its storage representation, and hashes those original bytes. Each occurrence's
+  `rowSha256` covers the ordered parent key, occurrence number, the five
+  metadata values and original bytes, using the same tagged framing as parent
+  hashes. Occurrences sort within a parent by metadata (null first, then UTF-8
+  byte order) and original bytes. Both SQL proofs compare against the exporter's
+  hashes, not the converter's report. The writer emits LF-ended lines; the reader
+  accepts JSON whitespace, member order changes or a missing final LF only when
+  the digest matches those exact bytes.
+  Non-null flags, timestamps and URLs were verified only with synthetic stand-ins;
+  they were not observed in the tested Access files. Compressed attachment storage
+  inside Access was not observed. DAO attachment dates handed over through COM
+  have already been rounded to milliseconds; the live attachment check cannot
+  detect finer source precision after this rounding.
+  Each file is limited to 512 KiB (1 MiB of SQL hex digits); across all fields of
+  a source table the limit is 16 MiB (32 MiB of hex digits) and 10,000 occurrences.
+  The existing 4 MiB encoded row limit includes the whole JSON line and LF.
+  For instance, six 512 KiB files on one parent exceed it in Base64 alone.
+  A project at the documented limits was built and preflighted offline; a
+  maximum-size live Fabric publish was not shown. Multiple tables contribute to
+  one load batch and can exceed the server's batch limit. If this happens before
+  execution the batch is rejected; an error during the transactional load fails
+  the publish rather than committing a partial load.
+  The cell and bundle limits also apply. Missing, damaged or unreadable
+  content, unsupported keys and collisions refuse the whole parent in `access data`
+  rather than emitting any of its tables. A count of zero alone is not an empty list.
 - `links` lists linked tables by name. `kind` is one of `access`, `odbc`, `excel`, `text`,
   `sharepoint`, `other`. `digest` hashes the connection string's UTF-16 code units, low
   byte first, without a mark. Never write the connection string or follow the link.
@@ -379,7 +418,19 @@ file, which is not included; `package` describes the cleaned archive.
   covers this for the bundle. Forms, reports, macros and modules are arrays of names in
   UTF-16 order, hidden ones included.
 
-### Findings
+### Attachment export failures
+
+| `attachmentFailure.cause` | Meaning |
+|---|---|
+| `engineError` | DAO reports a read or extraction error; only its numeric code is kept. |
+| `emptyHandOver` | The engine handed over no usable value or an inconsistent attachment record. |
+| `unsupportedKey` | The primary key is missing or cannot be represented in an attachment part. |
+| `attachmentLimit` | The file, field, table, parent line or remaining bundle exceeds a limit. |
+| `ioError` | The temporary original file could not be read, written or removed. |
+| `tableUnavailable` | The parent rows were not exported. |
+| `invalidUnicode` | A parent key or file metadata could not be encoded as UTF-8. |
+
+## Findings
 
 Each finding writes `kind`, `exporter` (the same script version as at the top level), then
 the following members in order. Findings are sorted by kind, then by the id or name they

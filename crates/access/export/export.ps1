@@ -12,7 +12,10 @@ param(
     [Parameter(DontShow)][ValidatePattern('^[0-9a-f]{32}$')][string]$WorkId
 )
 
-$script:ExporterVersion = '1.0.0'
+$script:ExporterVersion = '1.1.0'
+$script:MaxAttachmentBytes = 524288
+$script:MaxTableAttachmentBytes = 16777216
+$script:MaxTableAttachmentEntries = 10000
 $script:MaxStatementBytes = 1048576
 $script:MaxCellBytes = 1048576
 $script:MaxRowBytes = 4194304
@@ -541,6 +544,155 @@ function Get-ComplexCount($Child) {
     } finally { $Child.Close() }
 }
 
+function Get-AttachmentFailure([Management.Automation.ErrorRecord]$Failure) {
+    for ($ex = $Failure.Exception; $null -ne $ex; $ex = $ex.InnerException) {
+        if ($ex.Data.Contains('AccessRefusal')) { throw $Failure }
+        if ($ex.Data.Contains('AccessCause') -or $ex -is [Runtime.InteropServices.COMException]) {
+            $known = Get-ReadFailure $Failure
+            $result = [ordered]@{ cause = $known.cause }
+            if ($null -ne $known.error) { $result['error'] = $known.error }
+            return $result
+        }
+        if ($ex -is [IO.IOException] -or $ex -is [UnauthorizedAccessException]) {
+            return [ordered]@{ cause = 'ioError' }
+        }
+        if ($ex -is [Text.EncoderFallbackException]) {
+            return [ordered]@{ cause = 'invalidUnicode' }
+        }
+    }
+    throw $Failure
+}
+
+function Read-AttachmentList($Child, [string]$Payload, $Budget) {
+    if ($null -eq $Child -or $Child -is [DBNull]) { Stop-ValueRead 'emptyHandOver' }
+    $files = [Collections.Generic.List[object]]::new()
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        while (!$Child.EOF) {
+            Assert-ExportTime
+            if (++$Budget.entries -gt $script:MaxTableAttachmentEntries) { Stop-ValueRead 'attachmentLimit' }
+            $fields = $Child.Fields
+            if ($fields.Count -ne 6) { Stop-ValueRead 'emptyHandOver' }
+            $data = $fields.Item('FileData')
+            # FileData.Value is Access's storage envelope, not the original file.
+            try {
+                $data.SaveToFile($Payload)
+                $size = ([IO.FileInfo]::new($Payload)).Length
+                $Budget.bytes += $size
+                if ($size -gt $script:MaxAttachmentBytes -or $Budget.bytes -gt $script:MaxTableAttachmentBytes) {
+                    Stop-ValueRead 'attachmentLimit'
+                }
+                $original = [IO.File]::ReadAllBytes($Payload)
+                if ($original.Length -ne $size) { Stop-ValueRead 'emptyHandOver' }
+                $item = [ordered]@{
+                    bytes = [Convert]::ToBase64String($original)
+                    byteLength = $size
+                    sha256 = (Get-Hex ($hash.ComputeHash($original)))
+                }
+            } finally { [IO.File]::Delete($Payload) }
+            foreach ($spec in @(
+                @('name', 'FileName', 10), @('type', 'FileType', 10), @('flags', 'FileFlags', 4),
+                @('timestamp', 'FileTimeStamp', 8), @('url', 'FileURL', 12)
+            )) {
+                $value = Read-CellValue $fields.Item($spec[1])
+                $item[$spec[0]] = $null
+                if ($value -isnot [DBNull]) {
+                    if ($spec[2] -eq 8 -and ([datetime]$value).Ticks % [TimeSpan]::TicksPerMillisecond) {
+                        Stop-ValueRead 'emptyHandOver'
+                    }
+                    $item[$spec[0]] = ConvertTo-CellText $value $spec[2] $null
+                }
+                if ($null -ne $item[$spec[0]] -and $script:Utf8.GetByteCount($item[$spec[0]]) -gt $script:MaxCellBytes) {
+                    Stop-ValueRead 'attachmentLimit'
+                }
+            }
+            $files.Add(@{ item = $item; original = $original })
+            $Child.MoveNext()
+        }
+    } finally { $hash.Dispose(); $Child.Close() }
+    return ,($files.ToArray())
+}
+
+function Complete-AttachmentList([object[]]$Files, [object[]]$ParentKey) {
+    $metadata = 'name', 'type', 'flags', 'timestamp', 'url'
+    $keys = [string[]]@(foreach ($file in $Files) {
+        # Hex of UTF-8 has the same ordinal order as Rust Strings; the separator sorts before hex.
+        $parts = foreach ($name in $metadata) {
+            $value = $file.item[$name]
+            if ($null -eq $value) { '0!' }
+            else { '1' + (Get-Hex ($script:Utf8.GetBytes($value))) + '!' }
+        }
+        ($parts -join '') + (Get-Hex $file.original)
+    })
+    [Array]::Sort($keys, $Files, [Collections.IComparer]$script:Ordinal)
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try {
+        for ($i = 0; $i -lt $Files.Count; $i++) {
+            $file = $Files[$i]
+            $hash.Initialize()
+            $stream = [Security.Cryptography.CryptoStream]::new(
+                [IO.Stream]::Null, $hash, [Security.Cryptography.CryptoStreamMode]::Write)
+            try {
+                foreach ($value in $ParentKey) { Write-HashText $stream $value }
+                Write-HashText $stream (($i + 1).ToString($script:Invariant))
+                foreach ($name in $metadata) {
+                    if ($null -eq $file.item[$name]) { Write-HashCell $stream 0 $null }
+                    else { Write-HashText $stream $file.item[$name] }
+                }
+                Write-HashCell $stream 1 $file.original
+                $stream.FlushFinalBlock()
+                $file.item['rowSha256'] = Get-Hex $hash.Hash
+            } finally { $stream.Dispose() }
+            ConvertTo-Json -InputObject $file.item -Compress
+        }
+    } finally { $hash.Dispose() }
+}
+
+function Read-AttachmentParent($Records, $Key, $Child, [string]$Payload, $Limit) {
+    if (!$Key.Count -or $Key.Count -gt $script:MaxColumns) { Stop-ValueRead 'unsupportedKey' }
+    $values = @(
+        foreach ($field in $Key) {
+            $value = Read-CellValue $Records.Fields.Item($field.name)
+            if (!$field.inRow -or $field.typeCode -in 9,11,17 -or $value -is [DBNull]) { Stop-ValueRead 'unsupportedKey' }
+            $text = ConvertTo-CellText $value $field.typeCode $field.scale
+            if ($script:Utf8.GetByteCount($text) -gt $script:MaxCellBytes) { Stop-ValueRead 'attachmentLimit' }
+            $text
+        }
+    )
+    $raw = Read-AttachmentList (Read-CellValue $Records.Fields.Item([int]$Child.ordinal)) $Payload $Limit
+    $files = @(Complete-AttachmentList $raw $values)
+    $line = '{"key":' + (ConvertTo-Json -InputObject $values -Compress) + ',"files":[' + ($files -join ',') + ']}'
+    $size = $script:Utf8.GetByteCount($line) + 1
+    if ($size -gt $script:MaxRowBytes -or $size -gt $Limit.remaining) { Stop-ValueRead 'attachmentLimit' }
+    $Limit.remaining -= $size
+    $Child.bytes += $size
+    $Child.lines.Add($line)
+    if ($files.Count -gt 0) { $Child.parents++; $Child.entries += $files.Count }
+}
+
+function Read-AttachmentField($Records, $Key, $Child, [string]$Payload, $Budget, [bool]$Export) {
+    if (!$Child.failed) {
+        try {
+            if (!$Export) { Stop-ValueRead 'tableUnavailable' }
+            Read-AttachmentParent $Records $Key $Child $Payload $Budget
+            return
+        } catch {
+            $Child.schema.complex['attachmentFailure'] = Get-AttachmentFailure $_
+            $Child.failed = $true
+            $Child.lines.Clear()
+        }
+    }
+    if (!$Child.countsFailed) {
+        try {
+            $entries = Get-ComplexCount (Read-CellValue $Records.Fields.Item([int]$Child.ordinal))
+            if ($entries -gt 0) { $Child.parents++; $Child.entries += $entries }
+        } catch {
+            $null = Get-AttachmentFailure $_
+            $Child.countsFailed = $true
+        }
+    }
+}
+
 function Read-CellValue($Field) {
     $value = $Field.Value
     if ($null -eq $value) { Stop-ValueRead 'emptyHandOver' }
@@ -746,6 +898,13 @@ function Read-Tables($Db, [string]$Folder, $Budget, $Findings, $External, $Locus
         try { Read-TableValues $Db $definition $table $Folder $Budget $Findings }
         catch {
             Add-ReadFailure $Findings ([ordered]@{ table = $table.id }) (Get-ReadFailure $_)
+        }
+        if ($null -eq $table.rows) {
+            foreach ($field in $table.fields) {
+                if ($field.complex.kind -ceq 'attachment' -and !$field.complex.attachmentFailure) {
+                    $field.complex['attachmentFailure'] = [ordered]@{ cause = 'tableUnavailable' }
+                }
+            }
         }
     }
     @{ tables = $tables.ToArray(); links = $links.ToArray(); skipped = $skipped }
@@ -1383,7 +1542,7 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
     Read-Queries $Engine $saved.queries $external $sandbox $Folder $work $engineCopy $log $budget $findings $Locus
     $Locus.value = 'engine manifest'
     $manifest = [ordered]@{
-        format = 'rayfin-migrate/access-oracle'; version = 1; exporter = $script:ExporterVersion
+        format = 'rayfin-migrate/access-oracle'; version = 2; exporter = $script:ExporterVersion
         engine = [ordered]@{ version = [string]$Engine.Version; bits = ([IntPtr]::Size * 8) }
         database = $identity; package = $null
         tables = $objects.tables; links = $objects.links; relationships = $relationships
@@ -1554,7 +1713,8 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
     for ($i = 0; $i -lt $Table.fields.Length; $i++) {
         $field = $Table.fields[$i]
         if ($null -ne $field.complex) {
-            $complex.Add(@{ ordinal = $i; schema = $field; parents = 0L; entries = 0L; failed = $false })
+            $complex.Add(@{ ordinal = $i; schema = $field; parents = 0L; entries = 0L; failed = $false; countsFailed = $false
+                lines = [Collections.Generic.List[string]]::new(); bytes = 0L })
         } elseif ($field.inRow) {
             $columns.Add(@{ ordinal = $i; schema = $field })
         } else {
@@ -1571,6 +1731,14 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
     }
     $export = $supported -and $count -le $MaxRowsPerTable
     if (-not $export -and $complex.Count -eq 0) { return }
+    $primary = @($Table.indexes | Where-Object primary)
+    $key = @(if ($primary.Count -eq 1) {
+        foreach ($component in $primary[0].fields) {
+            $Table.fields | Where-Object name -CEQ $component.name
+        }
+    })
+    $attachmentBudget = @{ entries = 0L; bytes = 0L; remaining = $Budget.remaining }
+    $payload = Join-Path $Folder '.work\attachment-file'
 
     $width = $columns.ToArray()
     $nulls = [long[]]::new($width.Length)
@@ -1588,6 +1756,10 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
         while (-not $records.EOF) {
             $seen++
             foreach ($child in $complex) {
+                if ($child.schema.complex.kind -ceq 'attachment') {
+                    Read-AttachmentField $records $key $child $payload $attachmentBudget $export
+                    continue
+                }
                 if ($child.failed) { continue }
                 try {
                     $entries = Get-ComplexCount (Read-CellValue $records.Fields.Item([int]$child.ordinal))
@@ -1624,11 +1796,17 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
         }
     } catch {
         $failure = Get-ReadFailure $_
-        foreach ($child in $complex) { $child.failed = $true }
+        foreach ($child in $complex) {
+            $child.failed = $true
+            $child.countsFailed = $true
+            if ($child.schema.complex.kind -ceq 'attachment' -and !$child.schema.complex.attachmentFailure) {
+                $child.schema.complex['attachmentFailure'] = [ordered]@{ cause = 'tableUnavailable' }
+            }
+        }
     } finally { $hash.Dispose(); $records.Close() }
 
     foreach ($child in $complex) {
-        if ($child.failed) { continue }
+        if ($child.countsFailed -or ($child.failed -and $child.schema.complex.kind -cne 'attachment')) { continue }
         $child.schema.complex.parentRows = $child.parents
         $child.schema.complex.entries = $child.entries
         $Findings.Add((New-Finding 'complexField' ([ordered]@{
@@ -1663,6 +1841,22 @@ function Read-TableValues($Db, $Definition, $Table, [string]$Folder, $Budget, $F
             $Table.rows = Save-TableRows $Table $Folder $lines $hashes $bytes $Budget
         }
         Add-SizeFindings $Findings 'table' $id $sizes
+    }
+    if ($null -ne $Table.rows) {
+        foreach ($child in $complex) {
+            if ($child.failed -or $child.schema.complex.kind -cne 'attachment') { continue }
+            if ($child.bytes -gt $Budget.remaining -or $child.lines.Count -ne $count) {
+                $child.schema.complex['attachmentFailure'] = [ordered]@{ cause = 'attachmentLimit' }
+                continue
+            }
+            $file = "tables/$id-a$($child.ordinal + 1).jsonl"
+            $path = Join-Path $Folder ("oracle/" + $file)
+            $sorted = $child.lines.ToArray()
+            [Array]::Sort($sorted, [Collections.IComparer]$script:Ordinal)
+            Write-Lines $path $sorted
+            $Budget.remaining -= $child.bytes
+            $child.schema.complex['attachment'] = [ordered]@{ file = $file; sha256 = (Get-FileIdentity $path).sha256 }
+        }
     }
 }
 

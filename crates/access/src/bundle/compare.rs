@@ -161,7 +161,12 @@ fn entries<'a, T>(
 }
 
 pub(super) fn compare(bundle: &mut Bundle, limits: Limits) -> Result<bool, Error> {
-    let Bundle { oracle, package } = bundle;
+    let Bundle {
+        oracle,
+        package,
+        attachment_errors,
+        ..
+    } = bundle;
     let budget = limits.budget();
     budget.charge(package.inventory.budget_used.bytes)?;
     budget.step(package.inventory.budget_used.steps)?;
@@ -172,6 +177,17 @@ pub(super) fn compare(bundle: &mut Bundle, limits: Limits) -> Result<bool, Error
         resolved_sql: KeptMap::default(),
     };
     let inventory = &mut package.inventory;
+    for (&(id, i), error) in attachment_errors.iter() {
+        let table = &oracle.tables[id.ordinal() as usize - 1];
+        let field = &table.fields[i];
+        let node = state.table_child(kind::FIELD, &table.name, &field.name)?;
+        state.emit(
+            Some(node),
+            codes::DAMAGED_ATTACHMENT_PART,
+            Severity::Error,
+            error.to_string(),
+        )?;
+    }
     state.named(
         entries(&inventory.tables, |table| &table.name),
         oracle
