@@ -16,3 +16,6 @@ trim_trailing_whitespace = false
 
 [*.snap]
 trim_trailing_whitespace = false
+
+[crates/powerbi/tests/fixtures/invented_comparison/**]
+insert_final_newline = unset

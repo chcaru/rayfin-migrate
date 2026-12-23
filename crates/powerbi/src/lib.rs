@@ -21,6 +21,7 @@ mod tmdl;
 mod visual;
 
 pub mod codes;
+pub mod comparison;
 pub mod inventory;
 pub mod produce;
 

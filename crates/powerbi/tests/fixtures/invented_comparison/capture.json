@@ -1,0 +1,334 @@
+{
+  "version": 1,
+  "source": "powerBi",
+  "report": {
+    "id": "Invented.Report",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "model": {
+    "id": "Invented.SemanticModel",
+    "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "dataEpoch": "invented-fixture-no-live-refresh"
+  },
+  "idForm": "fixtureAlias",
+  "capturedAt": "2026-01-01T00:00:00Z",
+  "adapter": {
+    "version": "1",
+    "decoder": "v1"
+  },
+  "pages": [
+    {
+      "pageId": "e2000000000000000000",
+      "stateKey": "947ba282ab6d6c48fcafb7f2ce9ea45aad7ac5760227ca8afa3f1603c67bd9da",
+      "state": {
+        "drill": {
+          "basis": "observed",
+          "value": []
+        },
+        "filters": {
+          "basis": "observed",
+          "value": [
+            {
+              "fieldId": "[\"group\",\"Invented\",\"Cohort\",null]",
+              "op": "in",
+              "ownerId": "e2000000000000000000",
+              "scope": "page",
+              "type": "text",
+              "values": [
+                "Keep"
+              ]
+            }
+          ]
+        },
+        "locale": {
+          "basis": "observed",
+          "value": "en-US"
+        },
+        "mode": {
+          "basis": "fromDefinition",
+          "value": "savedOpen"
+        },
+        "securityContext": {
+          "basis": "observed",
+          "value": "invented-fixture-owner"
+        },
+        "slicers": {
+          "basis": "observed",
+          "value": []
+        },
+        "sort": {
+          "basis": "observed",
+          "value": [
+            {
+              "visualId": "e2000000000000000004",
+              "keys": [
+                {
+                  "columnId": "[\"group\",\"Invented\",\"RowKey\",null]",
+                  "direction": "asc"
+                }
+              ]
+            }
+          ]
+        },
+        "viewport": {
+          "basis": "observed",
+          "value": [
+            1280,
+            720
+          ]
+        }
+      },
+      "sdkVisualCount": 4,
+      "visuals": [
+        {
+          "sdkVisualId": "e2000000000000000001",
+          "kind": "card",
+          "status": "comparable",
+          "reason": null,
+          "columns": [
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Total\",null]",
+              "type": "f64",
+              "role": "measure"
+            }
+          ],
+          "grainKeys": [],
+          "rows": [
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "5197.681"
+              ]
+            }
+          ],
+          "window": {
+            "mode": "complete",
+            "offset": 0,
+            "shownDetailRows": 1,
+            "totalDetailRows": 1,
+            "sort": [],
+            "requested": null,
+            "basis": "noReduction"
+          },
+          "provenance": {
+            "channel": "pageResult",
+            "binding": "exactOwner",
+            "observedAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        {
+          "sdkVisualId": "e2000000000000000002",
+          "kind": "clusteredColumnChart",
+          "status": "comparable",
+          "reason": null,
+          "columns": [
+            {
+              "id": "[\"group\",\"Invented\",\"Bucket\",null]",
+              "type": "i64",
+              "role": "key"
+            },
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Total\",null]",
+              "type": "f64",
+              "role": "measure"
+            }
+          ],
+          "grainKeys": [
+            "[\"group\",\"Invented\",\"Bucket\",null]"
+          ],
+          "rows": [
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "0",
+                "1730.991"
+              ]
+            },
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "1",
+                "1732"
+              ]
+            },
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "2",
+                "1734.69"
+              ]
+            }
+          ],
+          "window": {
+            "mode": "unknown",
+            "offset": null,
+            "shownDetailRows": 3,
+            "totalDetailRows": null,
+            "sort": null,
+            "requested": {
+              "kind": "Sample",
+              "count": null
+            },
+            "basis": null
+          },
+          "provenance": {
+            "channel": "pageResult",
+            "binding": "exactOwner",
+            "observedAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        {
+          "sdkVisualId": "e2000000000000000003",
+          "kind": "lineChart",
+          "status": "comparable",
+          "reason": null,
+          "columns": [
+            {
+              "id": "[\"group\",\"Invented\",\"Bucket\",null]",
+              "type": "i64",
+              "role": "key"
+            },
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Total\",null]",
+              "type": "f64",
+              "role": "measure"
+            }
+          ],
+          "grainKeys": [
+            "[\"group\",\"Invented\",\"Bucket\",null]"
+          ],
+          "rows": [
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "0",
+                "1730.991"
+              ]
+            },
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "1",
+                "1732"
+              ]
+            },
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "2",
+                "1734.69"
+              ]
+            }
+          ],
+          "window": {
+            "mode": "unknown",
+            "offset": null,
+            "shownDetailRows": 3,
+            "totalDetailRows": null,
+            "sort": null,
+            "requested": {
+              "kind": "BinnedLineSample",
+              "count": null
+            },
+            "basis": null
+          },
+          "provenance": {
+            "channel": "pageResult",
+            "binding": "exactOwner",
+            "observedAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        {
+          "sdkVisualId": "e2000000000000000004",
+          "kind": "tableEx",
+          "status": "windowed",
+          "reason": "windowed",
+          "columns": [
+            {
+              "id": "[\"group\",\"Invented\",\"RowKey\",null]",
+              "type": "i64",
+              "role": "key"
+            },
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Total\",null]",
+              "type": "f64",
+              "role": "measure"
+            },
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Parentheses\",null]",
+              "type": "f64",
+              "role": "measure"
+            },
+            {
+              "id": "[\"measure\",\"Invented\",\"Amount Percent\",null]",
+              "type": "f64",
+              "role": "measure"
+            }
+          ],
+          "grainKeys": [
+            "[\"group\",\"Invented\",\"RowKey\",null]"
+          ],
+          "rows": [
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "0",
+                "-0.004",
+                "-0.004",
+                "-0.004"
+              ]
+            },
+            {
+              "role": "detail",
+              "level": null,
+              "cells": [
+                "1",
+                "1.005",
+                "1.005",
+                "1.005"
+              ]
+            },
+            {
+              "role": "grandTotal",
+              "level": null,
+              "cells": [
+                null,
+                "5197.681",
+                "5197.681",
+                "5197.681"
+              ]
+            }
+          ],
+          "window": {
+            "mode": "prefix",
+            "offset": 0,
+            "shownDetailRows": 2,
+            "totalDetailRows": 5200,
+            "sort": [
+              {
+                "columnId": "[\"group\",\"Invented\",\"RowKey\",null]",
+                "direction": "asc"
+              }
+            ],
+            "requested": null,
+            "basis": null
+          },
+          "provenance": {
+            "channel": "pageResult",
+            "binding": "exactOwner",
+            "observedAt": "2026-01-01T00:00:00Z"
+          }
+        }
+      ]
+    }
+  ],
+  "completed": true
+}

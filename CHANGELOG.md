@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Read Power BI capture records and compare native values
+
+The Power BI library reads version 1 capture records and compares one bound visual
+with a caller-supplied table. It checks saved state, displayed grain, native types and
+completeness before offering a value verdict. Reals and wall-clock date-times have one
+record spelling. A proved difference still fails if matching reaches its budget; the
+comparison counts rows omitted from its statistics. This adds no command and does not
+change offline Power BI assembly inputs or Tableau rules.
+
 ## 2026-12-23: Hold report visuals when matching cannot finish
 
 When the matching budget runs out without a decisive mismatch, the report scorecard records

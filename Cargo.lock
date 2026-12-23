@@ -931,6 +931,7 @@ dependencies = [
  "insta",
  "rfm-ir",
  "rfm-testkit",
+ "rfm-validate",
  "serde",
  "serde_json",
  "sha2",

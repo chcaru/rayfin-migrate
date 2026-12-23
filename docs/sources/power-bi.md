@@ -843,6 +843,141 @@ top-level fields at zero. The app-input file does not carry them. Record and app
 format versions are unchanged. No query from a produced app has been run against a
 model. No produced page has been compared with Power BI.
 
+## Version 1 capture records
+
+The Power BI library can compare one visual with a caller-supplied native table. The
+page's results are read by tooling outside this repository. There is no comparison
+command, project join, or query execution in this library.
+
+- A UTF-8 JSON record has `version: 1`, `source: "powerBi"`, `report` (`id`, `revision`),
+  `model` (`id`, `revision`, `dataEpoch`), `idForm` (`live` or `fixtureAlias`),
+  `capturedAt`, `adapter` (`version: "1"`, `decoder: "v1"`), `pages`, and `completed: true`.
+  A page has `pageId`, `stateKey`, `state`, `sdkVisualCount`, and `visuals`, including
+  an entry for each visual with no readable result. Both revisions and the state key
+  have 64 lowercase hexadecimal digits. `capturedAt` and non-null `observedAt` are UTC
+  strings ending in `Z`. IDs are case-sensitive.
+- Each state value (`mode`, `filters`, `slicers`, `viewport`, `locale`, `sort`, `drill`,
+  `securityContext`) has a `basis` and `value`. The state key hashes canonical JSON of
+  the values, with conjoined predicates and their member sets sorted, visual sorts
+  ordered by visual ID, and sort-key precedence unchanged. The reader recomputes
+  it. Predicate clauses and members sort lexicographically by their canonical JSON
+  bytes, and visual sorts by the UTF-8 bytes of the technical visual ID. Canonical
+  object property names sort by UTF-16 code units; the order of keys inside a
+  visual's sort is significant. `basis` is `observed` or `fromDefinition`; `filters`,
+  `slicers`, `sort` and `securityContext` must be `observed`. `mode` is `savedOpen`,
+  `viewport` is `[width, height]` in CSS pixels (1–16,384 each), `locale` is a language
+  tag, and `slicers` and `drill` are empty arrays. `securityContext` is a nonempty
+  opaque tag for the effective filters and roles; use the same tag for the same
+  context in the independently built state. Unsupported state holds all comparisons
+  on that page as `unsupportedState`. Callers can read the
+  certified state and hash an independently built expected `State` with the same rule.
+- Visuals have `sdkVisualId`, `kind`, `status`, `reason`, `columns`, `grainKeys`, `rows`,
+  `window`, and `provenance`. The reader checks the status and reason, exact-owner
+  binding and observation time, column and key inventory, row width, total bands,
+  and window arithmetic. Duplicate or unknown fields, incomplete inventories,
+  nested filter members, ambiguous sort entries and invalid window metadata
+  refuse the whole record, not just one visual. Limits include 16 MiB per file,
+  1,500,000 JSON values, 128 pages, 512 visuals per page, 64 columns per visual,
+  20,000 rows per record, and 64 KiB per JSON string. These limits apply before
+  the reader constructs native tables.
+- Column types are `bool`, `text`, `i64`, `decimal4`, `f64`, `date`, and `dateTime`.
+  Signed integers and scale-four decimal units use canonical integer strings;
+  finite reals are strings in Rust's shortest round-trip decimal `Display` form,
+  such as `"1.25"`, `"1.1000000000000005"` or `"0.0000000005"`. Both signs of zero
+  use `"0"`. Alternate spellings such as `"1.0"`, `"1.10"`, `"1E5"` and `"1e5"`
+  are unreadable. A writer in JavaScript must convert its defaults: `String(x)`
+  gives an exponent for reals smaller than 1e-6 in size and from 1e21 up, and
+  `toISOString()` always gives milliseconds and a zone.
+  A bare JSON number in an `f64` cell, `NaN` and infinities are unreadable. A JSON
+  number outside the parser's range instead refuses the JSON record itself.
+  Dates use `YYYY-MM-DD`; date-times use `YYYY-MM-DDTHH:MM:SS` with `.sss` only
+  for nonzero milliseconds, without a zone or offset. The same canonical real and
+  date-time spellings are required for typed filter members before the state key is
+  computed; invalid spellings there refuse the record as `ambiguousState`.
+  A missing, null or unknown
+  column type or an unreadable atom holds the visual as `unsupportedType`. Each row has an explicit
+  `detail`, `subtotal`, or `grandTotal` band; subtotals name retained keys in `level`.
+  A key and its aggregation are different projections; column position is not identity.
+  The `projection_id` helper writes compact JSON text of `[kind, table, field, function]`.
+  `kind` is `group`, `measure`, or `aggregate`; `function` is the canonical aggregate
+  name (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNTA`, `DISTINCTCOUNT`) and JSON null otherwise.
+  The same form is used in `columns[].id`, `grainKeys`, subtotal levels and sort keys.
+  Filter `fieldId` always uses `["group", table, field, null]` encoded as compact JSON text.
+  IDs are 1 to 512 UTF-8 bytes with no control characters. The reader checks the
+  owner ID against the record; it does not resolve the field against a deployed model.
+
+| Member | Required contents |
+|---|---|
+| `state.filters.value[]` | `scope` (`report`, `page` or `visual`), corresponding `ownerId`, `fieldId`, `type`, `op: "in"`, and a nonempty `values` array of distinct native members. |
+| `state.sort.value[]` | `visualId`, `keys`; each key has `columnId` and `direction` (`asc` or `desc`) in engine precedence order. A non-null `window.sort` must agree with the state's entry; no entry means no keys. The unsorted sampled charts use a null window sort and no state entry. |
+| `columns[]`, `rows[]` | Each projection has `id`, `type` and `role` (`key` or `measure`). `grainKeys` lists the key IDs. A row has `role`, `level` (a proper nonempty subset of retained key IDs on subtotal rows, null otherwise), and `cells` in column order. Non-retained key cells in totals must be null. Duplicate totals and several detail rows with no keys are refused. |
+| `window` | Null, or `mode` (`complete`, `prefix`, `unknown`), `offset`, `shownDetailRows`, `totalDetailRows`, `sort` (keys or null), `requested` (null or `{kind,count}` with a positive count or null), and `basis` (null or `noReduction`). Counts and offset are nonnegative integers or null; the count metadata describes detail rows, not total bands. A usable `complete` window has zero offset, `noReduction`, and equal shown and total counts if the total is known. `prefix` and `unknown` require a null basis. An explicit prefix starts at zero and shows fewer rows than its total if known. |
+| `provenance` | `channel: "pageResult"`, `binding` (`exactOwner` or `none`), `observedAt` (UTC or null). Exact owner requires a time at or before capture; `none` requires null. `comparable`, `windowed` and `noData` need exact owner. |
+| `status`, `reason` | `comparable` with null; `windowed` with `windowed`; `noData` with `bothTablesEmpty` and a complete empty window (`columns` may be `[]`); `unknownShape` with `unknownShape`; `failed` with `captureFailed`, `unbound`, `ambiguousResult`, `unsupportedType`, `unsupportedState`, or `unknownShape`. `unbound` and `ambiguousResult` require binding `none`. `failed` and `unknownShape` carry no rows or window. |
+
+Inconsistent visual shapes, duplicate totals, invalid binding or observation time,
+invalid status/reason pairs, and repeated filter members refuse the whole record.
+
+The library reads the reported roles, types, ownership, observations and revision
+labels as claims. It compares `sdkVisualCount` with the record's visual list, not
+with a live inventory. It does not prove which deployed project, principal, or refresh
+produced the record. The `report.revision` and `model.revision` strings in the invented
+fixture are invented placeholders, not digests computed from its project files.
+The caller must attest that binding and the app's query, confirm
+the state against its own settings, and run any separate count for this visual's
+observed filters and full grain. A capture alone cannot produce a match.
+
+A known hidden window is `windowed`, even if its mode is unknown. Completeness
+is a capture claim, not a row count proved by the reader. A complete unreduced
+capture can declare `noReduction`; a request for reduction contradicts that basis.
+With no independent count, a complete claim is accepted as evidence and a differing
+candidate fails.
+An independent nonblank group count above or below the captured count holds a
+claim of completeness as `completenessUndecided`. An empty sampled chart is
+`comparable` with zero rows, not `noData`, until independent evidence establishes
+whether any groups were withheld. `engineMark` and `belowCount` refuse the whole record. Without
+a completeness basis, the independent count can establish that no group was
+withheld. With a complete candidate that agrees with the count, a smaller result
+can be `reductionPossible` or `differsUnderReduction` on row evidence. A column
+mapping mismatch fails; a candidate whose group count disagrees with the independent
+count cannot establish reduction. The first-N check requires a complete candidate in the
+same engine order with a unique cut and explicitly classified totals. It is a
+diagnostic, not a way to turn `windowed` into a match. The library checks numeric
+ordering where it can. At the cut, the first unequal sort key must separate the
+rows: a real or decimal/real sort measure within tolerance is still tied, even if
+a later key differs. The caller attests actual collation and null ordering.
+
+The shared matcher compares tables as multisets at exact displayed keys, including duplicates and
+explicit total bands. Null is not zero, empty text, or an omitted row or cell.
+Integers and reals pair only at exact integral values within ±2^53; decimals are
+rescaled without loss; dates pair with wall-clock times only at midnight.
+Decimal/real and real/real keys use exact tagged identities: widening a fixed
+decimal to a binary real could merge distinct keys. Real measures use an absolute
+or relative bound of `1e-9`. The shared matcher does not accept a decimal/real
+measure pair: the library checks the whole table, including keys, bands and other
+measures, without rounding the decimal to a real first. The library also checks
+one-way inclusion for uncertified reduction; an inclusion is never a full match.
+Exhausting the matching budget holds a full or first-N check as `matchingUndecided`
+only if no decisive mismatch was proved. A proved difference still fails a full
+or first-N check; in an uncertified subset it is `differsUnderReduction`, not a full
+verdict. Budget exhaustion while collecting native statistics does not change
+a verdict reached by the shared matcher. In that case the shared reason classes
+stand: a wrong exact measure can be reported as missing and extra groups.
+`matcher_disagrees` flags a difference in verdict or the all-null result when both
+matchers finish. The shared verdict still stands. The
+result includes compared and identical cell counts, largest numeric differences,
+and non-null mixed-pair counts per measure. Coverage counts all paired and
+omitted rows on each side and names omissions due to the local budget separately.
+Unmatched rows within a group can be paired in sorted order for statistics.
+Those are deterministic pairs, not the closest possible pairs.
+Two read empty tables, no compared measure, and an all-null match are distinct
+from an ordinary match. A known app refusal, timeout or memory limit takes
+precedence over capture holds. Otherwise the library checks missing or unreadable
+capture evidence before a query-not-run hold. The complete example is `capture.json`
+beside the invented PBIP. It uses `fixtureAlias`; its values describe the
+invented model's generated rows after its invented page filter. Its values and
+revision labels are not evidence from a live report.
+
 ## Goal
 
 A Power BI report goes in; a full-code Fabric app built on Rayfin comes out, drawn with the same
