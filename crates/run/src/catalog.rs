@@ -127,7 +127,7 @@ pub fn entry(
 }
 
 /// Lists in an entry whose verdict is a pass, or not fully evaluated, the gates the run left
-/// unevaluated for want of an input the user can give ([`RunScorecard::unevaluated`]), before
+/// unevaluated ([`RunScorecard::unevaluated`]), before
 /// [`CatalogEntry::settle`] adds the required ones it lacks; a pass with such gates becomes
 /// `notFullyEvaluated`. The entry's format is unchanged: they are gates in `notEvaluated`.
 fn left_unevaluated(entry: &mut CatalogEntry, scorecard: &RunScorecard) {

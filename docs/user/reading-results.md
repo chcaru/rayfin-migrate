@@ -7,11 +7,13 @@ report, a run's scorecard and a batch's portfolio. The blocker and omission name
 ## Read these first
 
 - **The result and the exit code.** `passed` (exit 0) is the only pass. `failed` is exit 1,
-  `passed with accepted deviations` exit 3, and `passed, not fully evaluated` exit 5: nothing
-  failed, but a gate on how the app looks or behaves was not evaluated for want of an input you
-  can give. The first line of the scorecard and of its page, stderr and the portfolio then name
-  the gate and what to supply; most often it is G4c, and what to supply is Tableau's rendered
-  view (`oracle evidence`, passed to `run` with `--evidence`). See
+  `passed with accepted deviations` exit 3, and `passed, not fully evaluated` exit 5: no unaccepted
+  failure, but a gate on how the app looks or behaves was not fully evaluated. The scorecard, its
+  page, stderr and the portfolio name the gate and what you can do. Most often the missing input is
+  Tableau's rendered view for G4c (`oracle evidence`, passed to `run` with `--evidence`). With
+  experimental maps, `generatedCoordinateNotCompared` means the live data and mark checks left out
+  generated coordinates on an eligible outline-only fill. There is no missing input to supply;
+  verify the painted outlines separately. See
   [Why a workbook reads "failed"](#why-a-workbook-reads-failed-while-its-numbers-are-right).
 - **Are the numbers right?** That is gate G1 (the value gate) alone. Per worksheet, read the G1
   column of the scorecard's worksheet table (`worksheets[].g1` in `scorecard.json`, `g1` in a
@@ -114,9 +116,9 @@ The `run` command accepts Tableau workbooks and uses the first four:
   evaluated. Exit code 0.
 - `passed with accepted deviations`: every failure is a single check that a named person accepted,
   with a reason. This is not a pass. Exit code 3.
-- `passed, not fully evaluated`: nothing failed, but a gate on how the app looks or behaves could
-  not be evaluated for want of an input you can give: G4c without Tableau's rendered view
-  (`oracle evidence`, passed with `--evidence`), or G3 when the app has a filter or parameter and
+- `passed, not fully evaluated`: no unaccepted failure, but a gate on how the app looks or behaves
+  was not fully evaluated. Sometimes an input you can supply is missing: G4c without Tableau's
+  rendered view (`oracle evidence`, passed with `--evidence`), or G3 when the app has a filter or parameter and
   the capture records no scenario that changes one, or the domain gate when the capture holds no
   domains (taken with `oracle capture --no-domains`, or before a capture read them by default:
   `domainsNotCaptured`) and a control's page does not show it either.
@@ -129,9 +131,11 @@ The `run` command accepts Tableau workbooks and uses the first four:
   whose scenarios open each one's dashboard (an `activateSheet` step). A batch on captures taken
   before this rule reads 5 for such a workbook where it read 0; the portfolio counts these
   controls apart from those compared (`filter controls 30 judged / 26 not captured`), so that
-  the 5 is not read as a regression. The scorecard lists them under `unevaluated`
-  with what to supply, and the first line of the page, stderr and the portfolio name them. This
-  is not a pass either. Exit code 5.
+  the 5 is not read as a regression. With experimental maps, the live data and mark checks omit
+  generated coordinate numbers on eligible outline-only fills by rule; there is no missing input
+  to supply. The scorecard lists the gates under `unevaluated` with what to supply or verify
+  separately, and the first line of the page, stderr and the portfolio name them. This is not a
+  pass either. Exit code 5.
 - `failed`: anything else. Exit code 1.
 
 The fifth, `notFullyCompared`, is for the shared report branch only. It means nothing failed but

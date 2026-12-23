@@ -38,6 +38,8 @@ pub struct DataOutcome {
     /// The default scenario's data plan: each worksheet's query module, for the modules gate and
     /// G3.
     pub plan: rfm_ir::plan::DataPlan,
+    /// Geographic reports and answers from this run's default state, by worksheet name.
+    pub geographic: BTreeMap<String, rfm_pipeline::run::GeographicAnswer>,
     /// The capture the data path gated against.
     pub capture: PathBuf,
     /// The data path's result key for the default scenario: equal keys mean the plan, the
@@ -550,6 +552,7 @@ fn fixture_outcome(
         .flatten()
         .unwrap_or_default();
     DataOutcome {
+        geographic: BTreeMap::new(),
         model: String::new(),
         model_id: None,
         steps: Vec::new(),
@@ -845,6 +848,11 @@ pub fn migrate(
             }
         };
     Ok(DataOutcome {
+        geographic: score
+            .worksheets
+            .iter()
+            .filter_map(|sheet| Some((sheet.name.clone(), sheet.geographic.clone()?)))
+            .collect(),
         model: scorecard.model.clone(),
         model_id: Some(migrated.model_item_id.clone()),
         steps,
@@ -1252,6 +1260,7 @@ pub(crate) mod tests {
             )
         };
         let outcome = |key: &str, sheets: Vec<DataSheet>| DataOutcome {
+            geographic: BTreeMap::new(),
             model: "m".into(),
             model_id: None,
             steps: vec![],
@@ -1344,6 +1353,7 @@ pub(crate) mod tests {
             clock_matched_earlier: None,
         };
         let outcome = |sheets: Vec<DataSheet>| DataOutcome {
+            geographic: BTreeMap::new(),
             model: "m".into(),
             model_id: None,
             steps: vec![],

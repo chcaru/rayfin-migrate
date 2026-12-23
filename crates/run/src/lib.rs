@@ -19,6 +19,7 @@ pub mod batch;
 pub mod captures;
 pub mod catalog;
 pub mod compare;
+mod coordinates;
 pub mod data;
 pub mod deploy;
 pub mod deps;
@@ -703,6 +704,45 @@ fn tree_key(
         .add("assembler source", &built.assembler)
         .add("evaluator", evaluator);
     Ok(hash.hex())
+}
+
+fn live_report_key(
+    tree: &str,
+    capture: &[u8],
+    evidence: &[u8],
+    model: Option<(String, String)>,
+    data: Option<&data::DataOutcome>,
+    experimental_maps: bool,
+) -> Result<String, Error> {
+    let mut key = Hasher::new();
+    key.add("tree", tree)
+        .add("capture", capture)
+        .add("evidence", evidence);
+    if let Some((workspace, model)) = model {
+        key.add("workspace", workspace).add("model", model);
+    }
+    if let Some(data) = data {
+        key.add("data", &data.key);
+    }
+    if experimental_maps {
+        key.add("experimental maps", b"on");
+        if let Some(data) = data {
+            for (sheet, answer) in &data.geographic {
+                let evidence = serde_json::to_vec(&(
+                    &answer.report,
+                    &answer.dax,
+                    &answer.columns,
+                    coordinates::judged_rows(&answer.rows),
+                ))
+                .map_err(|error| {
+                    Error::Step(format!("could not key geographic evidence: {error}"))
+                })?;
+                key.add("geographic sheet", sheet)
+                    .add("judged answer", evidence);
+            }
+        }
+    }
+    Ok(key.hex())
 }
 
 /// A landing in progress: the checkout and what landing did.
@@ -2074,17 +2114,14 @@ impl Run<'_> {
     }
 
     fn live_key(&self) -> Result<String, Error> {
-        let mut key = Hasher::new();
-        key.add("tree", self.tree()?)
-            .add("capture", &self.capture_bytes)
-            .add("evidence", &self.view_bytes);
-        if let Some((workspace, model)) = self.model() {
-            key.add("workspace", workspace).add("model", model);
-        }
-        if let Some(data) = &self.results.data {
-            key.add("data", &data.key);
-        }
-        Ok(key.hex())
+        live_report_key(
+            &self.tree()?,
+            &self.capture_bytes,
+            &self.view_bytes,
+            self.model(),
+            self.results.data.as_ref(),
+            self.options.experimental_maps,
+        )
     }
 
     /// The queries whose worksheet G1 left unjudged for a reason in Tableau's reference
@@ -2187,9 +2224,21 @@ impl Run<'_> {
             .collect();
         let b = g4::g4b(input, self.capture.as_ref(), &self.view, &render);
         let held = self.held_by_g1(input);
-        let a = g4::g4a_with(input, self.capture.as_ref(), &render, &held);
+        let coordinates = coordinates::for_live(
+            self.options.experimental_maps,
+            self.results.data.as_ref(),
+            input,
+            &render,
+            &calls,
+            endpoint.allowed(),
+        );
+        let a =
+            g4::g4a_with_coordinates(input, self.capture.as_ref(), &render, &held, &coordinates);
         let c = g4::g4c_rows(input, &render, &self.view, g4::Rows::Live(&calls));
-        let d = g4::held_by_g1(g4::live_data(input, &calls), &held);
+        let d = g4::held_by_g1(
+            g4::live_data_with_coordinates(input, &calls, &coordinates),
+            &held,
+        );
         self.rendered = pages;
         if !unsettled.is_empty() {
             self.say(&format!(

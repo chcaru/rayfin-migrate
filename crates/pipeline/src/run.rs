@@ -911,6 +911,9 @@ pub struct SheetScore {
     /// The G1 outcome, when the gate ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub g1: Option<GateOutcome>,
+    /// Geographic judgment made with this worksheet's own query answer in this run.
+    #[serde(skip)]
+    pub geographic: Option<GeographicAnswer>,
     /// The G1 failure classes.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub classes: Vec<G1Class>,
@@ -940,6 +943,19 @@ pub struct SheetScore {
     /// and never counts in G1.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub totals: Vec<TotalScore>,
+}
+
+/// The current geographic report and the exact answer it judged, kept off the wire.
+#[derive(Debug, Clone)]
+pub struct GeographicAnswer {
+    /// The geographic report for this query's state.
+    pub report: GeoReport,
+    /// The DAX actually judged, including its state and variant.
+    pub dax: String,
+    /// Columns returned by the query.
+    pub columns: Vec<String>,
+    /// Rows judged by the geographic rule.
+    pub rows: Vec<Vec<DaxValue>>,
 }
 
 /// One total of a worksheet, run.
@@ -4525,6 +4541,7 @@ impl Run<'_> {
                 query: None,
                 rows: None,
                 g1: None,
+                geographic: None,
                 classes: Vec::new(),
                 clock_matched_earlier: None,
                 failure: None,
@@ -5074,6 +5091,14 @@ impl Run<'_> {
         if let Some(geo) = geo {
             write_json(&out.join("g1").join(format!("{slug}.geo.json")), &geo)
                 .map_err(|e| e.to_string())?;
+            if self.options.experiments.maps && score.clock_matched_earlier.is_none() {
+                score.geographic = Some(GeographicAnswer {
+                    report: geo,
+                    dax: dax.text,
+                    columns: names.into_iter().map(str::to_owned).collect(),
+                    rows,
+                });
+            }
         }
         score.g1 = Some(report.outcome);
         score.classes = report.classes;
@@ -6455,6 +6480,7 @@ mod tests {
             g1: None,
             classes: Vec::new(),
             clock_matched_earlier: None,
+            geographic: None,
             failure: None,
             error: None,
             domains: Vec::new(),
@@ -6498,6 +6524,7 @@ mod tests {
             g1: None,
             classes: Vec::new(),
             clock_matched_earlier: None,
+            geographic: None,
             failure: None,
             error: None,
             domains: Vec::new(),
@@ -6528,6 +6555,7 @@ mod tests {
             g1: Some(GateOutcome::Pass),
             classes: Vec::new(),
             clock_matched_earlier: None,
+            geographic: None,
             failure: None,
             error: None,
             domains: Vec::new(),
@@ -6765,6 +6793,7 @@ mod tests {
             .map(|(id, slug)| (id.parse().unwrap(), slug.to_owned()))
             .collect();
         let score = |name: &str, g1| SheetScore {
+            geographic: None,
             name: name.to_owned(),
             planned: true,
             blockers: Vec::new(),

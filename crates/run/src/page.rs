@@ -147,15 +147,23 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                 );
                 return;
             }
+            let has_coordinate_hold = card
+                .unevaluated
+                .iter()
+                .any(|u| u.cause == crate::score::COORDINATES_NOT_COMPARED);
             let _ = writeln!(
                 h,
                 "<div class=\"verdict acc\">Passed, not fully evaluated: not a pass. Nothing \
-                 failed{}, but these gates on how the app looks or behaves were not evaluated \
-                 for want of an input:<ul>",
+                 failed{}, but these gates on how the app looks or behaves were not evaluated{}:<ul>",
                 if card.failed_checks.is_empty() {
                     ""
                 } else {
                     " that nobody accepted"
+                },
+                if has_coordinate_hold {
+                    ""
+                } else {
+                    " for want of an input"
                 }
             );
             for u in &card.unevaluated {
@@ -165,9 +173,14 @@ fn verdict(h: &mut String, card: &RunScorecard) {
                 };
                 let _ = writeln!(
                     h,
-                    "<li>{} ({}): supply {}</li>",
+                    "<li>{} ({}): {}{}</li>",
                     esc(&gate),
                     esc(&u.cause),
+                    if u.cause == crate::score::COORDINATES_NOT_COMPARED {
+                        ""
+                    } else {
+                        "supply "
+                    },
                     esc(&u.supply)
                 );
             }

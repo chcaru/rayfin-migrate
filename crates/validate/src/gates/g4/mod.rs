@@ -55,7 +55,7 @@ pub use fidelity::{
 };
 pub use live::{
     CallCost, CallStatus, LIVE_ENDPOINT, LiveCall, LiveEndpoint, LiveError, LiveTable, QueryRunner,
-    RunFailure, held_by_g1, live_data, reference_undecided,
+    RunFailure, held_by_g1, live_data, live_data_with_coordinates, reference_undecided,
 };
 pub use render::{
     DashboardRender, FailedQuery, Render, RenderOptions, RenderTiming, RenderedZone, render,
@@ -1978,6 +1978,52 @@ pub fn g4a_with(
     render: &Render,
     held: &BTreeMap<String, (String, String)>,
 ) -> G4aReport {
+    g4a_with_coordinates(input, capture, render, held, &BTreeMap::new())
+}
+
+/// Two proven generated coordinate fields, by query field key and source field ID.
+#[derive(Debug, Clone)]
+pub struct GeneratedCoordinates {
+    /// The latitude and longitude, each as (query field key, Tableau field ID).
+    pub axes: [(String, String); 2],
+}
+
+impl GeneratedCoordinates {
+    fn reason(&self, coverage: &str) -> AppNotEvaluable {
+        let [(_, lat), (_, lon)] = &self.axes;
+        AppNotEvaluable {
+            reason: AppNotEvaluableReason::GeneratedCoordinateNotCompared,
+            message: format!(
+                "Generated coordinate numbers were not compared ({lat}, {lon}): this fill \
+                 draws outlines, not these points. {coverage}. Check the painted outlines \
+                 separately; this does not verify their identity or boundaries."
+            ),
+        }
+    }
+
+    fn has(&self, field: &str) -> bool {
+        self.axes.iter().any(|(key, _)| key == field)
+    }
+}
+
+fn coordinate_present(value: Option<&Value>) -> Option<bool> {
+    let value = value?;
+    if value.is_null() {
+        Some(false)
+    } else {
+        value.as_f64().filter(|v| v.is_finite()).map(|_| true)
+    }
+}
+
+/// Live G4a with a run-proven coordinate hold, keyed by query module.
+#[must_use]
+pub fn g4a_with_coordinates(
+    input: &AppInput,
+    capture: Option<&OracleCapture>,
+    render: &Render,
+    held: &BTreeMap<String, (String, String)>,
+    coordinates: &BTreeMap<String, GeneratedCoordinates>,
+) -> G4aReport {
     let app = input.app.package.clone();
     let failure = input
         .check_pages()
@@ -2015,7 +2061,14 @@ pub fn g4a_with(
         .map(|sheet| {
             let layer = layers.get(sheet.name.as_str()).copied();
             let chart = charts.get(sheet.dom_id.as_str()).copied();
-            let mut out = g4a_worksheet(input, sheet, layer, chart, capture);
+            let mut out = g4a_worksheet(
+                input,
+                sheet,
+                layer,
+                chart,
+                capture,
+                coordinates.get(&sheet.query),
+            );
             let undrawn = out.not_evaluable.as_ref().is_some_and(|n| {
                 matches!(
                     n.reason,
@@ -2163,6 +2216,7 @@ fn g4a_worksheet(
     layer: Option<&SheetLayer>,
     chart: Option<&Value>,
     capture: Option<&OracleCapture>,
+    coordinates: Option<&GeneratedCoordinates>,
 ) -> G4aWorksheet {
     let mut out = G4aWorksheet {
         worksheet: sheet.name.clone(),
@@ -2317,6 +2371,7 @@ fn g4a_worksheet(
             &plan_layers,
             &titles,
             &mut out.disagreements,
+            coordinates,
         );
         out.references = reference::reference_data(fixture, query, sheet, chart, &titles);
     }
@@ -3424,6 +3479,7 @@ fn compare_data(
     plan_layers: &[u32],
     titles: &BTreeMap<String, String>,
     disagreements: &mut Vec<G4aDisagreement>,
+    coordinates: Option<&GeneratedCoordinates>,
 ) -> Vec<G4aLayerData> {
     let grammar = &chart["grammar"];
     let window: Option<RowWindow> = serde_json::from_value(chart["window"].clone()).ok();
@@ -3488,7 +3544,16 @@ fn compare_data(
                 && union.as_ref().is_none_or(|u| u.claims(j, row))
         };
         let as_written = transparent_as_written(sheet.plan.layers.iter().find(|l| l.index == card));
-        let count = |fields: &[&str]| {
+        let count = |fields: &[&str], coordinates: Option<&GeneratedCoordinates>| {
+            let point = |row: &BTreeMap<String, Value>| {
+                let mut values = project(row, fields);
+                if let Some(coordinates) = coordinates {
+                    values.extend(coordinates.axes.iter().map(|(key, _)| {
+                        coordinate_present(row.get(key)).map_or(Value::Null, Value::Bool)
+                    }));
+                }
+                values
+            };
             let mut expected: BTreeMap<String, (Vec<Value>, i64)> = BTreeMap::new();
             for mark in &pane_marks {
                 let positions: Vec<&str> = mark["encodings"]
@@ -3507,7 +3572,7 @@ fn compare_data(
                     {
                         continue;
                     }
-                    tally(&mut expected, project(row, fields), 1);
+                    tally(&mut expected, point(row), 1);
                 }
             }
             let prefix = format!("{}{j}_", rfm_layer_prefix());
@@ -3538,12 +3603,47 @@ fn compare_data(
                     rendered_count += 1;
                     let row: BTreeMap<String, Value> =
                         datum.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-                    tally(&mut drawn, project(&row, fields), -1);
+                    tally(&mut drawn, point(&row), -1);
                 }
             }
             (expected, drawn, rendered_count, hidden_count)
         };
-        let (mut expected, mut drawn, rendered_count, hidden_count) = count(&fields);
+        let held_axes = coordinates.filter(|axes| {
+            pane_marks.iter().all(|m| m["mark"] == "map")
+                && !pane_marks.is_empty()
+                && axes.axes.iter().all(|(key, _)| {
+                    fields.contains(&key.as_str())
+                        && !unknown.contains(key.as_str())
+                        && padded.iter().all(|keys| !keys.contains(key))
+                        && rows
+                            .iter()
+                            .all(|row| coordinate_present(row.get(key)).is_some())
+                })
+                && not_compared.is_none()
+                && unattributed == 0
+        });
+        if let Some(axes) = held_axes {
+            fields.retain(|f| !axes.has(f) && !unknown.contains(*f));
+        }
+        let (mut expected, mut drawn, rendered_count, hidden_count) = count(&fields, held_axes);
+        let differs_without_numbers = held_axes.is_some() && drawn.values().any(|(_, n)| *n != 0);
+        let coordinate_hold = held_axes.map(|axes| {
+            if differs_without_numbers {
+                return axes.reason(&format!(
+                    "{rendered_count} rendered marks; the remaining comparison found differences"
+                ));
+            }
+            let mut coverage = format!(
+                "{rendered_count} marks matched, with {} other fields compared and \
+                     coordinate availability checked",
+                fields.len()
+            );
+            let missing: Vec<_> = unknown.iter().map(String::as_str).collect();
+            if !missing.is_empty() {
+                coverage.push_str(&format!("; no Tableau values for {}", missing.join(", ")));
+            }
+            axes.reason(&coverage)
+        });
         // Fields whose cells on every row this layer draws are layer padding no hover shows (gate
         // G1's layer-null rule): when the points differ, they are compared without them. A field
         // padded on only some of those rows stays compared, so a wrong cell on the others fails.
@@ -3560,13 +3660,13 @@ fn compare_data(
             })
             .collect();
         let mut left_out = false;
-        if !unjudged.is_empty() && drawn.values().any(|(_, n)| *n != 0) {
+        if held_axes.is_none() && !unjudged.is_empty() && drawn.values().any(|(_, n)| *n != 0) {
             let judged: Vec<&str> = fields
                 .iter()
                 .copied()
                 .filter(|f| !unjudged.contains(f))
                 .collect();
-            (expected, drawn, _, _) = count(&judged);
+            (expected, drawn, _, _) = count(&judged, None);
             left_out = true;
         }
         let expected_count: i64 = expected.values().map(|(_, n)| *n).sum();
@@ -3577,7 +3677,11 @@ fn compare_data(
             .collect();
         let agree = drawn.values().all(|(_, n)| *n == 0);
         let cause = fixture.unjudged.as_ref().map(|u| u.cause.as_str());
-        let (outcome, not_evaluable) = if let Some(why) = &not_compared {
+        let (outcome, not_evaluable) = if differs_without_numbers {
+            (GateOutcome::Fail, coordinate_hold)
+        } else if let Some(why) = coordinate_hold {
+            (GateOutcome::NotEvaluable, Some(why))
+        } else if let Some(why) = &not_compared {
             (
                 GateOutcome::NotEvaluable,
                 Some(AppNotEvaluable {

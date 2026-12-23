@@ -407,6 +407,16 @@ fn unanswered(running: &BTreeMap<u64, (String, Instant)>) -> Vec<LiveCall> {
 /// evaluable and says so; only a query the app never sent is reported as not sent.
 #[must_use]
 pub fn live_data(input: &AppInput, calls: &[LiveCall]) -> LiveDataReport {
+    live_data_with_coordinates(input, calls, &BTreeMap::new())
+}
+
+/// Checks live data, comparing only presence for the run-proven coordinate pair.
+#[must_use]
+pub fn live_data_with_coordinates(
+    input: &AppInput,
+    calls: &[LiveCall],
+    coordinates: &BTreeMap<String, super::GeneratedCoordinates>,
+) -> LiveDataReport {
     if let Err(error) = input.check_pages() {
         return LiveDataReport {
             app: input.app.package.clone(),
@@ -509,6 +519,29 @@ pub fn live_data(input: &AppInput, calls: &[LiveCall]) -> LiveDataReport {
                 });
                 return out;
             }
+            let hold = coordinates.get(&query.name).filter(|axes| {
+                let presence = |columns: &[String], rows: &[Vec<Value>], column: &str| {
+                    let at = columns.iter().position(|c| c == column)?;
+                    if columns.iter().filter(|c| *c == column).count() != 1 {
+                        return None;
+                    }
+                    let mut counts = [0usize; 2];
+                    for row in rows {
+                        counts[usize::from(super::coordinate_present(row.get(at))?)] += 1;
+                    }
+                    Some(counts)
+                };
+                axes.axes.iter().all(|(key, _)| {
+                    let Some(field) = query.fields.iter().find(|f| f.key == *key) else {
+                        return false;
+                    };
+                    fixture.knows(&field.column)
+                        && fixture.unjudged_rows(&field.column).is_empty()
+                        && presence(&table.columns, &table.rows, &field.column).is_some_and(|p| {
+                            presence(&fixture.columns, &fixture.rows, &field.column) == Some(p)
+                        })
+                })
+            });
             for field in &query.fields {
                 // The grain column is the planner's own (which pane a row is at); the fixture's
                 // grain is the assembler's attribution of Tableau's rows, not Tableau's: G1
@@ -535,6 +568,12 @@ pub fn live_data(input: &AppInput, calls: &[LiveCall]) -> LiveDataReport {
                     })
                 };
                 let (outcome, message) = match (live, tableau) {
+                    (Some(_), Some(_)) if hold.is_some_and(|axes| axes.has(&field.key)) => (
+                        GateOutcome::NotEvaluable,
+                        Some(
+                            "Generated coordinate number not compared; availability matches".into(),
+                        ),
+                    ),
                     (None, _) if !live_empty => (
                         GateOutcome::Fail,
                         Some(format!("the result has no column {}", field.column)),
@@ -559,7 +598,28 @@ pub fn live_data(input: &AppInput, calls: &[LiveCall]) -> LiveDataReport {
             let fields = out.fields.iter().map(|f| (f.outcome, None));
             let (outcome, empty) = super::combine(fields, "the query has no field");
             out.outcome = outcome;
-            if out.outcome == GateOutcome::NotEvaluable {
+            if let Some(axes) = hold {
+                let absent: Vec<_> = out
+                    .fields
+                    .iter()
+                    .filter(|f| f.outcome == GateOutcome::NotEvaluable && !axes.has(&f.field))
+                    .map(|f| f.column.as_str())
+                    .collect();
+                let equal = out
+                    .fields
+                    .iter()
+                    .filter(|f| f.outcome == GateOutcome::Pass)
+                    .count();
+                let mut coverage = format!(
+                    "{equal} other fields compared and equal; coordinate availability agrees \
+                     over {} rows",
+                    out.rows
+                );
+                if !absent.is_empty() {
+                    coverage.push_str(&format!("; no Tableau values for {}", absent.join(", ")));
+                }
+                out.not_evaluable = Some(axes.reason(&coverage));
+            } else if out.outcome == GateOutcome::NotEvaluable {
                 let (padded, unknown): (Vec<&LiveField>, Vec<&LiveField>) = out
                     .fields
                     .iter()
@@ -662,7 +722,8 @@ pub fn reference_undecided(g1_reason: &str) -> bool {
 /// The live check with each query in `held` (query name: G1's reason, which
 /// [`reference_undecided`] accepts, and G1's message) not evaluable as
 /// [`AppNotEvaluableReason::ReferenceUndecided`] where it had passed or failed: G1 does not judge
-/// the rows it would rest on. Its fields keep what the comparison found.
+/// the rows it would rest on. Its fields keep what the comparison found. A generated-coordinate
+/// hold keeps its reason and also records why G1 cannot judge a difference on those rows.
 #[must_use]
 pub fn held_by_g1(
     mut report: LiveDataReport,
@@ -684,10 +745,20 @@ pub fn held_by_g1(
             None => "the compared fields agree".to_owned(),
         };
         query.outcome = GateOutcome::NotEvaluable;
-        query.not_evaluable = Some(AppNotEvaluable {
-            reason: AppNotEvaluableReason::ReferenceUndecided,
-            message: format!("G1 does not judge these rows ({reason}: {message}); {found}"),
-        });
+        let detail = format!("G1 does not judge these rows ({reason}: {message}); {found}");
+        if let Some(why) = query
+            .not_evaluable
+            .as_mut()
+            .filter(|why| why.reason == AppNotEvaluableReason::GeneratedCoordinateNotCompared)
+        {
+            why.message.push(' ');
+            why.message.push_str(&detail);
+        } else {
+            query.not_evaluable = Some(AppNotEvaluable {
+                reason: AppNotEvaluableReason::ReferenceUndecided,
+                message: detail,
+            });
+        }
     }
     let (outcome, not_evaluable) = super::combine(
         report
@@ -940,6 +1011,128 @@ mod tests {
                 cost: CallCost::default(),
             })
             .collect()
+    }
+
+    #[test]
+    fn generated_coordinate_numbers_are_not_compared_for_an_outline() {
+        let mut input = golden();
+        let fixture = &mut input.fixtures[0];
+        let name = fixture.query.clone();
+        let module = input.queries.iter_mut().find(|q| q.name == name).unwrap();
+        for key in ["latitude", "longitude"] {
+            let mut field = module.fields[0].clone();
+            key.clone_into(&mut field.key);
+            key.clone_into(&mut field.column);
+            field.value_type = QueryFieldType::Number;
+            module.fields.push(field);
+            fixture.columns.push(key.to_owned());
+            for row in &mut fixture.rows {
+                row.push(json!(12.5));
+            }
+        }
+        let mut calls = answers(&input);
+        let table = calls[0].result.as_mut().unwrap();
+        for row in &mut table.rows {
+            let n = row.len();
+            row[n - 2..].clone_from_slice(&[json!(12), json!(13)]);
+        }
+        let hold = BTreeMap::from([(
+            name.clone(),
+            super::super::GeneratedCoordinates {
+                axes: [
+                    ("latitude".into(), "[geo].[lat]".into()),
+                    ("longitude".into(), "[geo].[lon]".into()),
+                ],
+            },
+        )]);
+        assert_eq!(
+            query(&live_data(&input, &calls), &name).outcome,
+            GateOutcome::Fail
+        );
+        let report = live_data_with_coordinates(&input, &calls, &hold);
+        let checked = query(&report, &name);
+        assert_eq!(checked.outcome, GateOutcome::NotEvaluable);
+        assert_eq!(
+            checked
+                .fields
+                .iter()
+                .filter(|f| f.outcome != GateOutcome::Pass)
+                .map(|f| (f.field.as_str(), f.outcome))
+                .collect::<Vec<_>>(),
+            [
+                ("latitude", GateOutcome::NotEvaluable),
+                ("longitude", GateOutcome::NotEvaluable),
+            ]
+        );
+        assert!(
+            checked
+                .fields
+                .iter()
+                .any(|f| f.outcome == GateOutcome::Pass)
+        );
+        let why = checked.not_evaluable.as_ref().unwrap();
+        assert_eq!(
+            why.reason,
+            AppNotEvaluableReason::GeneratedCoordinateNotCompared
+        );
+        assert!(why.message.contains("[geo].[lat]") && why.message.contains("[geo].[lon]"));
+        let broken = |edit: fn(&mut LiveTable)| {
+            let mut changed = calls.clone();
+            edit(changed[0].result.as_mut().unwrap());
+            query(&live_data_with_coordinates(&input, &changed, &hold), &name).outcome
+        };
+        assert_eq!(
+            broken(|t| t.rows[0][0] = json!("wrong business value")),
+            GateOutcome::Fail,
+            "another field must still fail while the coordinates are held"
+        );
+        let mut wrong = calls.clone();
+        wrong[0].result.as_mut().unwrap().rows[0][0] = json!("wrong business value");
+        let report = held_by_g1(
+            live_data_with_coordinates(&input, &wrong, &hold),
+            &BTreeMap::from([(name.clone(), ("rowLimited".into(), "reference".into()))]),
+        );
+        let checked = query(&report, &name);
+        assert_eq!(
+            checked.outcome,
+            GateOutcome::NotEvaluable,
+            "a business-field difference cannot fail live data when G1 cannot judge the rows"
+        );
+        let why = checked.not_evaluable.as_ref().unwrap();
+        assert_eq!(
+            why.reason,
+            AppNotEvaluableReason::GeneratedCoordinateNotCompared
+        );
+        assert!(why.message.contains("[geo].[lat]") && why.message.contains("[geo].[lon]"));
+        assert!(
+            why.message
+                .contains("G1 does not judge these rows (rowLimited: reference)")
+        );
+        assert!(why.message.contains("the comparison differs on"));
+        assert_eq!(
+            broken(|t| {
+                t.rows[0][t.columns.len() - 1] = Value::Null;
+            }),
+            GateOutcome::Fail
+        );
+        assert_eq!(
+            broken(|t| {
+                t.columns.pop();
+            }),
+            GateOutcome::Fail
+        );
+        let mut both_null = calls;
+        let row = &mut both_null[0].result.as_mut().unwrap().rows[0];
+        let n = row.len();
+        row[n - 2..].fill(Value::Null);
+        input.fixtures[0].rows[0][n - 2..].fill(Value::Null);
+        let report = live_data_with_coordinates(&input, &both_null, &hold);
+        let checked = query(&report, &name);
+        assert_eq!(checked.outcome, GateOutcome::NotEvaluable);
+        assert_eq!(
+            checked.not_evaluable.as_ref().map(|why| why.reason),
+            Some(AppNotEvaluableReason::GeneratedCoordinateNotCompared)
+        );
     }
 
     /// A runner that the model throttles, or that waits until released.

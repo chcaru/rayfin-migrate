@@ -551,6 +551,70 @@ mod tests {
     use super::*;
     use clap::Parser as _;
 
+    #[test]
+    fn either_live_coordinate_hold_exits_five() {
+        use rfm_run::score::{Identity, Results, scorecard};
+        use serde_json::{Value, json};
+
+        for hold_marks in [true, false] {
+            let reason = json!({
+                "reason":"generatedCoordinateNotCompared", "message":"coordinate numbers not compared"
+            });
+            let status = |hold| if hold { "notEvaluable" } else { "pass" };
+            let why = |hold| if hold { reason.clone() } else { Value::Null };
+            let a = serde_json::from_value(json!({
+                "app":"test", "outcome":status(hold_marks), "worksheets":[{
+                    "worksheet":"map", "chart":"map", "outcome":status(hold_marks),
+                    "notEvaluable":why(hold_marks), "data":[], "disagreements":[]
+                }]
+            }))
+            .unwrap();
+            let b = serde_json::from_value(json!({
+                "app":"test", "outcome":"pass", "dashboards":[]
+            }))
+            .unwrap();
+            let d = serde_json::from_value(json!({
+                "app":"test", "outcome":status(!hold_marks), "queries":[{
+                    "query":"map", "outcome":status(!hold_marks), "notEvaluable":why(!hold_marks),
+                    "rows":1, "expectedRows":1, "fields":[]
+                }]
+            }))
+            .unwrap();
+            let mut card = scorecard(
+                Identity {
+                    tool: serde_json::from_value(json!({"version":"0", "commit":"test"})).unwrap(),
+                    packages: None,
+                    workbook: serde_json::from_value(json!({
+                        "file":"test.twbx", "sha256":"00", "viewUrl":"https://example.invalid"
+                    }))
+                    .unwrap(),
+                    lakehouse: "test".into(),
+                    rules: Default::default(),
+                },
+                &Results {
+                    live: Some((a, b, d)),
+                    ..Results::default()
+                },
+                Vec::new(),
+                Default::default(),
+            );
+            // This synthetic card only ran the live checks; isolate their effect on an
+            // otherwise successful run.
+            card.failures.clear();
+            card.result = RunResult::Passed;
+            card.result = rfm_run::score::result_of(&card);
+            assert!(matches!(
+                &card.source,
+                rfm_ir::gates::ScorecardSource::Tableau { .. }
+            ));
+            assert_eq!(
+                serde_json::to_value(&card).unwrap()["result"],
+                "passedNotFullyEvaluated"
+            );
+            assert_eq!(exit_code(&card).unwrap(), ExitCode::from(5));
+        }
+    }
+
     #[derive(Debug, clap::Parser)]
     struct Cli {
         #[command(flatten)]

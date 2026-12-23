@@ -1,5 +1,8 @@
-// The source files that hold the rules of each gate whose outcome a truth row carries forward,
-// by gate, as paths from the workspace root with `/`. Read twice: by the build script, which
+// The source files for G1, tooltips and domains, by gate and relative to the workspace root.
+// G4a, live data and the truth class derived
+// from them are not fingerprinted: the generated-coordinate hold can change that class without
+// changing the print.
+// Read twice: by the build script, which
 // digests them into the program (`rules::BUILT`), and by `rules`, whose tests check that the
 // digests describe the sources and that no G1 module is left out. Plain comments only: this
 // file is `include!`d.

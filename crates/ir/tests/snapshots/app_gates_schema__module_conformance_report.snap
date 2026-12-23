@@ -114,6 +114,11 @@ expression: "json_schema::<ModuleConformanceReport>()"
           "const": "referenceUndecided",
           "description": "Gate G1 holds the worksheet's rows unjudged for a reason that lies in Tableau's reference,\nnot in the app (the time zone Tableau read its clock in is not decided, its view is empty,\nits rows were capped, its visits disagree): no pass or fail may rest on those rows here\neither. The message gives G1's reason and what the comparison found.",
           "type": "string"
+        },
+        {
+          "const": "generatedCoordinateNotCompared",
+          "description": "Generated coordinate numbers on an outline-only fill were not compared.",
+          "type": "string"
         }
       ]
     },

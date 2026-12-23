@@ -101,6 +101,8 @@ pub enum AppNotEvaluableReason {
     /// its rows were capped, its visits disagree): no pass or fail may rest on those rows here
     /// either. The message gives G1's reason and what the comparison found.
     ReferenceUndecided,
+    /// Generated coordinate numbers on an outline-only fill were not compared.
+    GeneratedCoordinateNotCompared,
 }
 
 // ---- G4b -----------------------------------------------------------------------------------------

@@ -418,17 +418,77 @@ fn domain_failure(control: &crate::data::DomainCheck) -> String {
     }
 }
 
-/// The gates on how the app looks or behaves that the run could not evaluate for want of an
+pub(crate) const COORDINATES_NOT_COMPARED: &str = "generatedCoordinateNotCompared";
+const CHECK_OUTLINES: &str =
+    "generated coordinate numbers were not compared; verify the painted outlines separately";
+
+fn coordinate_details(results: &Results, gate: GateId) -> Vec<String> {
+    let Some((a, _, live)) = &results.live else {
+        return Vec::new();
+    };
+    let hold = |why: &&AppNotEvaluable| {
+        why.reason == rfm_ir::gates::AppNotEvaluableReason::GeneratedCoordinateNotCompared
+    };
+    match gate {
+        GateId::G4a => a
+            .worksheets
+            .iter()
+            .filter_map(|s| {
+                s.not_evaluable
+                    .iter()
+                    .chain(s.data.iter().filter_map(|d| d.not_evaluable.as_ref()))
+                    .find(hold)
+                    .map(|w| format!("{}: {}", s.worksheet, w.message))
+            })
+            .collect(),
+        GateId::LiveData => live
+            .queries
+            .iter()
+            .filter_map(|q| {
+                q.not_evaluable
+                    .as_ref()
+                    .filter(hold)
+                    .map(|w| format!("{}: {}", q.query, w.message))
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn append_coordinate_details(card: &mut GateCard, results: &Results) {
+    let details = coordinate_details(results, card.gate);
+    if details.is_empty() {
+        return;
+    }
+    let reason = card.reason.get_or_insert_with(String::new);
+    if !reason.is_empty() {
+        reason.push(' ');
+    }
+    reason.push_str(&details.join(" "));
+}
+
+/// Gates on how the app looks or behaves that the run did not fully evaluate. Some need an
 /// input the user can give: G4c in each mode it ran without a readable rendered view of Tableau,
 /// and G3 in each mode it ran when the app reads an input and the capture records no scenario
 /// that changes one (`noScenario`) or G3 could judge none of the scenarios it records
 /// (`noScenarioJudged`, with each scenario's cause). G3 fails a run only by failing. The domain
 /// gate when a filter control was not compared because the capture holds no domains
 /// (`domainsNotCaptured`), or no filters of its worksheet (`filtersNotCaptured`, naming the
-/// worksheets). The one rule behind [`RunResult::PassedNotFullyEvaluated`], for `run`,
+/// worksheets). The generated-coordinate hold in the two live checks needs separate visual
+/// verification rather than a missing input. The rule behind [`RunResult::PassedNotFullyEvaluated`], for `run`,
 /// `fleet run` and the portfolio alike.
 fn left_unevaluated(results: &Results) -> Vec<Unevaluated> {
     let mut out = Vec::new();
+    for gate in [GateId::G4a, GateId::LiveData] {
+        if !coordinate_details(results, gate).is_empty() {
+            out.push(Unevaluated {
+                gate,
+                mode: Some(DataMode::Live),
+                cause: COORDINATES_NOT_COMPARED.to_owned(),
+                supply: CHECK_OUTLINES.to_owned(),
+            });
+        }
+    }
     for (mode, report) in g4c_modes(results) {
         let cause = match report.evidence.status {
             EvidenceStatus::Absent => "noEvidence",
@@ -625,28 +685,35 @@ pub fn result_of(card: &RunScorecard) -> RunResult {
 }
 
 /// The first line of the scorecard, its page, the portfolio and stderr for a run that was not
-/// fully evaluated: the gates and what to supply.
+/// fully evaluated: the gates and what to do next.
 #[must_use]
 pub fn unevaluated_line(unevaluated: &[Unevaluated]) -> Option<String> {
     if unevaluated.is_empty() {
         return None;
     }
-    let mut supplies: Vec<(&str, Vec<String>)> = Vec::new();
+    let mut supplies: Vec<(bool, &str, Vec<String>)> = Vec::new();
     for u in unevaluated {
         let label = match u.mode {
             Some(mode) => format!("{} ({})", u.gate.label(), mode.as_str()),
             None => u.gate.label().to_owned(),
         };
-        match supplies.iter_mut().find(|(s, _)| *s == u.supply) {
-            Some((_, gates)) => gates.push(label),
-            None => supplies.push((u.supply.as_str(), vec![label])),
+        let is_input = u.cause != COORDINATES_NOT_COMPARED;
+        match supplies
+            .iter_mut()
+            .find(|(input, s, _)| *input == is_input && *s == u.supply)
+        {
+            Some((_, _, gates)) => gates.push(label),
+            None => supplies.push((is_input, u.supply.as_str(), vec![label])),
         }
     }
     Some(format!(
         "not fully evaluated: {}",
         supplies
             .iter()
-            .map(|(supply, gates)| format!("{} not evaluated; supply {supply}", gates.join(", ")))
+            .map(|(is_input, supply, gates)| {
+                let action = if *is_input { "supply " } else { "" };
+                format!("{} not evaluated; {action}{supply}", gates.join(", "))
+            })
             .collect::<Vec<_>>()
             .join("; ")
     ))
@@ -1611,6 +1678,7 @@ fn tooltip_reason(why: &AppNotEvaluable) -> &'static str {
         R::NotPlanned => "notPlanned",
         R::NoLayoutPlan => "noLayoutPlan",
         R::Calibrating => "calibrating",
+        R::GeneratedCoordinateNotCompared => "generatedCoordinateNotCompared",
     }
 }
 
@@ -2084,6 +2152,9 @@ fn gates(results: &Results) -> Vec<GateCard> {
             if let Some(n) = &a.not_evaluable {
                 g4a.reason = Some(n.message.clone());
             }
+            if mode == DataMode::Live {
+                append_coordinate_details(&mut g4a, results);
+            }
             g4a.coverage = Some(g4a_coverage(a));
         }
         cards.push(g4b);
@@ -2114,6 +2185,7 @@ fn gates(results: &Results) -> Vec<GateCard> {
         if let Some(n) = &report.not_evaluable {
             live.reason = Some(n.message.clone());
         }
+        append_coordinate_details(&mut live, results);
         live.coverage = Some(live_coverage(report));
     }
     cards.push(live);
@@ -2802,8 +2874,17 @@ pub fn pull_request(card: &RunScorecard) -> String {
                 card.failed_checks.len()
             ),
             RunResult::PassedNotFullyEvaluated => format!(
-                " ({} gates not evaluated for want of an input, listed below; not a pass)",
-                card.unevaluated.len()
+                " ({} gates not evaluated{}, listed below; not a pass)",
+                card.unevaluated.len(),
+                if card
+                    .unevaluated
+                    .iter()
+                    .any(|u| u.cause == COORDINATES_NOT_COMPARED)
+                {
+                    ""
+                } else {
+                    " for want of an input"
+                }
             ),
             RunResult::NotFullyCompared => " (not a pass)".to_owned(),
             RunResult::Failed => format!(" ({} problems, listed below)", card.failures.len()),
@@ -3584,6 +3665,7 @@ mod tests {
         };
         let results = |g1| Results {
             data: Some(DataOutcome {
+                geographic: BTreeMap::new(),
                 model: "m".into(),
                 model_id: None,
                 steps: vec![],
@@ -3694,6 +3776,7 @@ mod tests {
             };
         let results = |domains: Vec<DomainCheck>| Results {
             data: Some(DataOutcome {
+                geographic: BTreeMap::new(),
                 model: "m".into(),
                 model_id: None,
                 steps: vec![],
@@ -4239,6 +4322,115 @@ mod tests {
     }
 
     #[test]
+    fn either_live_coordinate_hold_prevents_a_pass() {
+        use rfm_ir::reach::{AppWorksheet, Migrated, Reach};
+
+        let reason = serde_json::json!({
+            "reason": "generatedCoordinateNotCompared",
+            "message": "Generated coordinate numbers were not compared ([geo].[lat], [geo].[lon]): 21 marks matched."
+        });
+        for gate in [GateId::G4a, GateId::LiveData] {
+            let a_is_held = gate == GateId::G4a;
+            let outcome = |held| if held { "notEvaluable" } else { "pass" };
+            let a = serde_json::from_value(serde_json::json!({
+                "app":"test", "outcome":outcome(a_is_held), "worksheets":[{
+                    "worksheet":"map", "chart":"map", "outcome":outcome(a_is_held),
+                    "notEvaluable":a_is_held.then_some(&reason),
+                    "disagreements":[], "data":[]
+                }]
+            }))
+            .unwrap();
+            let b = serde_json::from_value(serde_json::json!({
+                "app":"test", "outcome":"pass", "dashboards":[]
+            }))
+            .unwrap();
+            let d = serde_json::from_value(serde_json::json!({
+                "app":"test", "outcome":outcome(!a_is_held), "queries":[{
+                    "query":"map", "outcome":outcome(!a_is_held),
+                    "notEvaluable":(!a_is_held).then_some(&reason),
+                    "rows":1, "expectedRows":1, "fields":[]
+                }]
+            }))
+            .unwrap();
+            let results = Results {
+                live: Some((a, b, d)),
+                ..Results::default()
+            };
+            let mut card = scorecard(identity(), &results, Vec::new(), BTreeMap::new());
+            assert!(
+                card.unevaluated
+                    .iter()
+                    .any(|u| u.gate == gate && u.cause == "generatedCoordinateNotCompared"),
+                "{gate:?} lost the coordinate hold"
+            );
+            card.worksheets = vec![
+                serde_json::from_value(serde_json::json!({
+                    "worksheet":"map", "planned":true, "dax":true, "g1":"pass"
+                }))
+                .unwrap(),
+            ];
+            card.migrated = Some(Migrated {
+                worksheets: vec![AppWorksheet {
+                    name: "map".into(),
+                    reach: vec![Reach::Dashboard],
+                }],
+                planned: 1,
+                plan_worksheets: 1,
+                plan_planned: 1,
+                app_complete: true,
+                causes: BTreeMap::new(),
+            });
+            let held = std::mem::take(&mut card.unevaluated);
+            settle(&mut card, None, |_| Vec::new());
+            assert!(crate::portfolio::Wholly::of(&card).unwrap().proven);
+            card.unevaluated = held;
+            settle(&mut card, None, |_| Vec::new());
+            assert_eq!(card.result, RunResult::PassedNotFullyEvaluated);
+            assert_eq!(result_of(&card), RunResult::PassedNotFullyEvaluated);
+            assert!(!card.passed && !crate::portfolio::Wholly::of(&card).unwrap().proven);
+            let page = crate::page::render(&card);
+            for detail in [
+                "Generated coordinate numbers were not compared",
+                "[geo].[lat]",
+                "[geo].[lon]",
+                "21 marks matched",
+            ] {
+                assert!(page.contains(detail), "{detail}");
+            }
+            assert!(
+                serde_json::to_string(&card)
+                    .unwrap()
+                    .contains("generatedCoordinateNotCompared")
+            );
+            assert!(!page.contains("supply a separate check"));
+            assert!(page.contains("verify the painted outlines separately"));
+            card.failed_checks = vec![FailedCheck {
+                gate: GateId::G5,
+                mode: None,
+                subject: "Board".into(),
+                check: "idleLoad".into(),
+                message: "over the ceiling".into(),
+                accepted: None,
+            }];
+            let loaded = accepted::Loaded {
+                file: "apps/x/accepted-deviations.yaml".into(),
+                source: "main".into(),
+                commit: None,
+                entries: accepted::parse(
+                    "version: 1\naccepted:\n  - gate: g5\n    subject: Board\n    check: idleLoad\n    reason: cold start\n    acceptedBy: A. Person\n",
+                )
+                .unwrap(),
+                error: None,
+            };
+            settle(&mut card, Some(&loaded), |_| Vec::new());
+            assert!(card.failed_checks[0].accepted.is_some());
+            assert_eq!(card.result, RunResult::PassedNotFullyEvaluated);
+            settle(&mut card, None, |_| vec!["a business value differs".into()]);
+            assert_eq!(card.result, RunResult::Failed);
+        }
+    }
+
+    #[test]
     fn g4c_without_a_readable_rendered_view_is_left_unevaluated_for_want_of_an_input() {
         let report = |status: &str| -> G4cReport {
             serde_json::from_value(serde_json::json!({
@@ -4278,6 +4470,7 @@ mod tests {
         };
         Results {
             data: Some(DataOutcome {
+                geographic: BTreeMap::new(),
                 model: "m".into(),
                 model_id: None,
                 steps: vec![],
@@ -4760,6 +4953,7 @@ mod tests {
         };
         let results = Results {
             data: Some(DataOutcome {
+                geographic: BTreeMap::new(),
                 model: "m".into(),
                 model_id: None,
                 steps: vec![],

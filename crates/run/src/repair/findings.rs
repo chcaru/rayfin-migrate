@@ -24,7 +24,9 @@ use rfm_validate::gates::evidence::{Rgb, colour};
 use super::inputs::{ControlRecord, Inputs};
 use super::normalise::{first, place, wording};
 use crate::data::{BLOCKED, DOMAINS_NOT_CAPTURED, FILTERS_NOT_CAPTURED};
-use crate::score::{DOMAIN_CHECK, PAGE_THREW, SUPPLY_DOMAINS, supply_filters, variant};
+use crate::score::{
+    COORDINATES_NOT_COMPARED, DOMAIN_CHECK, PAGE_THREW, SUPPLY_DOMAINS, supply_filters, variant,
+};
 
 /// What kind of residual an item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -411,11 +413,15 @@ pub(crate) fn findings(inputs: &Inputs) -> Vec<Finding> {
             &gate,
         );
         f.mode = u.mode;
-        f.reason = Some(format!(
-            "not evaluated for want of an input from Tableau, which a person supplies and an \
-             agent cannot: {}; then rerun `rayfin-migrate run`",
-            u.supply
-        ));
+        f.reason = Some(if u.cause == COORDINATES_NOT_COMPARED {
+            u.supply.clone()
+        } else {
+            format!(
+                "not evaluated for want of an input from Tableau, which a person supplies and an \
+                 agent cannot: {}; then rerun `rayfin-migrate run`",
+                u.supply
+            )
+        });
         out.push(f);
     }
     for control in inputs.controls.iter().flatten() {

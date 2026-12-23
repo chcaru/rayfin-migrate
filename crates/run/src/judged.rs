@@ -2,6 +2,8 @@
 //! later tool would judge on something else (`fleet truth`, `docs/spikes/waves.md`, "Stale
 //! rows").
 //!
+//! The rules print does not cover live data, G4a, or the class derived from them.
+//!
 //! A row is judged on five things, each kept as a short print (the first 16 hex digits of a
 //! SHA-256, as [`crate::fingerprint`] keeps its prints):
 //!

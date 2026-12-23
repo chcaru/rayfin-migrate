@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-22: Generated coordinates on outline-only fills
+
+With the experimental maps switch, the live data and mark checks report generated
+coordinate numbers as not compared for an outline-only fill whose geographic check
+passed by outline. Fills with visible mark labels still compare those coordinates. A worksheet
+that failed on the generated numbers alone can become not evaluable (exit 5 when nothing else
+fails without an accepted deviation). This is not a pass and does not verify the painted outlines.
+Coordinate availability and the other fields are still checked. The rule print is unchanged.
+
 ## 2026-12-22: Verify Access table rows in Fabric
 
 The Access exporter now skips temporary macro names beginning with `~`, as it

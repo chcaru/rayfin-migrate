@@ -2418,23 +2418,35 @@ pub fn render(p: &Portfolio) -> String {
         p.tokens,
         p.seconds
     );
-    let mut wanting: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    let mut wanting: BTreeMap<(bool, &str, &str), usize> = BTreeMap::new();
     for row in &p.rows {
-        let seen: BTreeSet<(&str, &str)> = row
+        let seen: BTreeSet<_> = row
             .unevaluated
             .iter()
-            .map(|u| (u.gate.label(), u.supply.as_str()))
+            .map(|u| {
+                (
+                    u.cause != crate::score::COORDINATES_NOT_COMPARED,
+                    u.gate.label(),
+                    u.supply.as_str(),
+                )
+            })
             .collect();
         for key in seen {
             *wanting.entry(key).or_default() += 1;
         }
     }
     if !wanting.is_empty() {
-        let _ = writeln!(h, "<p>Not fully evaluated for want of an input:</p><ul>");
-        for ((gate, supply), n) in wanting {
+        let why = if wanting.keys().all(|(input, _, _)| *input) {
+            " for want of an input"
+        } else {
+            ""
+        };
+        let _ = writeln!(h, "<p>Not fully evaluated{why}:</p><ul>");
+        for ((input, gate, supply), n) in wanting {
+            let action = if input { "supply " } else { "" };
             let _ = writeln!(
                 h,
-                "<li>{n} workbooks without {gate}: supply {}</li>",
+                "<li>{n} workbooks without {gate}: {action}{}</li>",
                 esc(supply)
             );
         }

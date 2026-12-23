@@ -2545,6 +2545,138 @@ fn g4a_falls_back_to_the_workbook_but_never_passes_on_it() {
     assert_eq!(sheet.outcome, GateOutcome::Fail);
     assert_eq!(sheet.data[0].outcome, GateOutcome::Fail);
 }
+
+#[test]
+fn rendered_outline_compares_marks_but_not_generated_coordinate_numbers() {
+    let (mut input, capture, mut render) = setup();
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let query = sheet.query.clone();
+    let module = input.queries.iter_mut().find(|q| q.name == query).unwrap();
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == query)
+        .unwrap();
+    let chart = &mut render.dashboards[0].snapshot["charts"][0];
+    let mark = &mut chart["grammar"]["panes"][0]["marks"][0];
+    mark["mark"] = json!("map");
+    mark["encodings"] = json!([
+        binding("x", "longitude", "continuous"),
+        binding("y", "latitude", "continuous"),
+        binding("color", "sales", "continuous"),
+    ]);
+    let original_rows = fixture.rows.clone();
+    fixture.rows = (0..22)
+        .map(|i| original_rows[i % original_rows.len()].clone())
+        .collect();
+    let original_items = chart["layers"][0]["items"].as_array().unwrap().clone();
+    chart["layers"][0]["items"] = json!(
+        (0..21)
+            .map(|i| original_items[i % original_items.len()].clone())
+            .collect::<Vec<_>>()
+    );
+    for (key, centroid) in [("latitude", 40.0), ("longitude", -90.0)] {
+        let mut field = module.fields[0].clone();
+        field.key = key.into();
+        field.column = key.into();
+        field.value_type = rfm_ir::app::QueryFieldType::Number;
+        module.fields.push(field);
+        fixture.columns.push(key.into());
+        for (i, row) in fixture.rows.iter_mut().enumerate() {
+            row.push(if i == 21 {
+                Value::Null
+            } else {
+                json!(centroid)
+            });
+        }
+        for item in chart["layers"][0]["items"].as_array_mut().unwrap() {
+            item["datum"][key] = json!(centroid + 1.0);
+        }
+    }
+    let hold = BTreeMap::from([(
+        query.clone(),
+        GeneratedCoordinates {
+            axes: [
+                ("latitude".into(), "[geo].[lat]".into()),
+                ("longitude".into(), "[geo].[lon]".into()),
+            ],
+        },
+    )]);
+    let compare = |input: &AppInput,
+                   render: &Render,
+                   holds: &BTreeMap<String, GeneratedCoordinates>| {
+        let report = g4a_with_coordinates(input, Some(&capture), render, &BTreeMap::new(), holds);
+        worksheet(&report, "Sales by Region").data[0].clone()
+    };
+    assert_eq!(
+        compare(&input, &render, &BTreeMap::new()).outcome,
+        GateOutcome::Fail
+    );
+    let checked = compare(&input, &render, &hold);
+    assert_eq!(checked.outcome, GateOutcome::NotEvaluable, "{checked:?}");
+    let reason = checked.not_evaluable.unwrap();
+    assert_eq!(
+        reason.reason,
+        AppNotEvaluableReason::GeneratedCoordinateNotCompared
+    );
+    for detail in ["[geo].[lat]", "[geo].[lon]", "21 marks matched"] {
+        assert!(reason.message.contains(detail), "{}", reason.message);
+    }
+    for (case, edit) in [
+        (
+            "wrong business value",
+            (|items: &mut Vec<Value>| items[0]["datum"]["sales"] = json!(123))
+                as fn(&mut Vec<Value>),
+        ),
+        ("missing mark", |items| {
+            items.pop();
+        }),
+        ("extra mark", |items| {
+            items.push(items[0].clone());
+        }),
+        ("one-sided null", |items| {
+            items[0]["datum"]["latitude"] = Value::Null;
+        }),
+    ] {
+        let mut changed = render.clone();
+        edit(
+            changed.dashboards[0].snapshot["charts"][0]["layers"][0]["items"]
+                .as_array_mut()
+                .unwrap(),
+        );
+        let checked = compare(&input, &changed, &hold);
+        assert_eq!(checked.outcome, GateOutcome::Fail, "{case}");
+        if case == "wrong business value" {
+            assert!(
+                checked.extra.len() == 1 && checked.extra[0].contains(&json!(123)),
+                "coordinate-only differences hide the wrong business value: {checked:?}"
+            );
+            assert_eq!(
+                checked.not_evaluable.map(|why| why.reason),
+                Some(AppNotEvaluableReason::GeneratedCoordinateNotCompared)
+            );
+            let held = BTreeMap::from([(query.clone(), ("rowLimited".into(), "reference".into()))]);
+            let report = g4a_with_coordinates(&input, Some(&capture), &changed, &held, &hold);
+            let sheet = worksheet(&report, "Sales by Region");
+            assert_eq!(sheet.outcome, GateOutcome::NotEvaluable, "{sheet:?}");
+            let why = sheet.not_evaluable.as_ref().unwrap();
+            assert_eq!(why.reason, AppNotEvaluableReason::ReferenceUndecided);
+            assert!(
+                why.message
+                    .contains("G1 does not judge these rows (rowLimited: reference)")
+            );
+            assert_eq!(
+                sheet.data[0].not_evaluable.as_ref().unwrap().reason,
+                AppNotEvaluableReason::GeneratedCoordinateNotCompared
+            );
+        }
+    }
+}
+
 #[test]
 fn g4a_compares_the_points_bound_to_marks() {
     let (input, capture, mut render) = setup();

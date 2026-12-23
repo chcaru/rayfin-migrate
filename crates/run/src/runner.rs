@@ -125,7 +125,7 @@ pub fn live_table(result: DaxResult) -> LiveTable {
 }
 
 /// A result value as the app reads it from the connector: numbers as numbers, dates as text.
-fn json_value(value: DaxValue) -> Value {
+pub(crate) fn json_value(value: DaxValue) -> Value {
     match value {
         DaxValue::Blank => Value::Null,
         DaxValue::Boolean(b) => Value::Bool(b),
