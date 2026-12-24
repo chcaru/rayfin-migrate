@@ -17,6 +17,26 @@ use serde::{Serialize, Serializer};
 use super::{Entry, Error, Inspection, Inventory, Limits, Reader, Scan};
 use crate::{Bound, Limit, error::REASONS};
 
+#[test]
+fn differing_reads_of_one_definition_part_refuse_the_snapshot() {
+    use rfm_testkit::powerbi::{WRAPPER, cli_page};
+
+    let tree = cli_page();
+    let mut inspection = Inspection {
+        reader: Reader::new(tree.root(), Limits::default()).unwrap(),
+        scan: Scan::default(),
+        collect_facts: true,
+    };
+    inspection.reader.definition = Some(Default::default());
+    let mut bytes = inspection.reader.read_bytes(WRAPPER).unwrap().to_vec();
+    bytes.push(b'\n');
+    tree.bytes(WRAPPER, &bytes);
+    let Err(error) = inspection.read_definition(Entry::Project) else {
+        panic!("different bytes read for the same part must refuse the snapshot")
+    };
+    assert_eq!(error.reason(), crate::error::Reason::Unavailable);
+}
+
 #[derive(Debug)]
 struct Uncharged(String);
 

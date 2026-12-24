@@ -195,6 +195,8 @@ pub(crate) struct Reader<'a> {
     bytes: Cell<u64>,
     directories: Index<Rc<Directory>>,
     digests: Index<[u8; 32]>,
+    pub(crate) definition: Option<Index<Buffer>>,
+    pub(crate) definition_changed: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -217,6 +219,8 @@ impl<'a> Reader<'a> {
             bytes: Cell::new(0),
             directories: Index::default(),
             digests: Index::default(),
+            definition: None,
+            definition_changed: false,
         })
     }
 
@@ -277,7 +281,7 @@ impl<'a> Reader<'a> {
             return Err(Reason::Layout.into());
         }
         let path = self.resolve("", path)?;
-        let bytes = self.read_bytes(&path)?;
+        let bytes = self.read_part(&path, false)?;
         let read = || {
             let json = json::read(&bytes, &self.budget, self.limits, false)?;
             self.pin(&json, PBIP, Some("1.0"))?;
@@ -777,6 +781,10 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn read_bytes(&mut self, path: &str) -> Result<Buffer, Error> {
+        self.read_part(path, true)
+    }
+
+    fn read_part(&mut self, path: &str, include_in_definition: bool) -> Result<Buffer, Error> {
         let host = self.selected_host(path)?;
         let fail = |reason| self.part_error(path, reason, At::START, "");
         let host = host.ok_or_else(|| fail(Reason::Unavailable))?;
@@ -819,6 +827,16 @@ impl<'a> Reader<'a> {
             self.charge_bytes(n as u64, part_left, total_left)
                 .map_err(|limit| fail(limit.into()))?;
             bytes.append(&self.budget, &chunk[..n])?;
+        }
+        // The shortcut selects the definition but is not part of the selected report/model.
+        if let Some(definition) = &mut self.definition
+            && include_in_definition
+        {
+            let mut original = Buffer::default();
+            original.append(&self.budget, &bytes)?;
+            self.definition_changed |= definition
+                .insert(&self.budget, self.budget.text(path)?, original)?
+                .is_some_and(|earlier| earlier != bytes);
         }
         Ok(bytes)
     }

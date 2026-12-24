@@ -153,7 +153,7 @@ fn difference(a: Atom<'_>, b: Atom<'_>) -> Option<f64> {
     }
 }
 
-fn stats(a: Atom<'_>, b: Atom<'_>, mixed: bool, result: &mut MeasureStats) {
+fn stats(a: Atom<'_>, b: Atom<'_>, mixed: bool, role: Option<RowRole>, result: &mut MeasureStats) {
     let identical = match (a, b) {
         (Atom::Fixed(d), Atom::Real(r)) | (Atom::Real(r), Atom::Fixed(d)) => {
             exact_decimal(d) == Some(real_value(r))
@@ -162,9 +162,22 @@ fn stats(a: Atom<'_>, b: Atom<'_>, mixed: bool, result: &mut MeasureStats) {
     };
     result.compared += 1;
     result.identical += usize::from(identical);
-    result.mixed += usize::from(mixed && a != Atom::Null && b != Atom::Null);
-    if let Some(difference) = difference(a, b) {
+    let mixed = usize::from(mixed && a != Atom::Null && b != Atom::Null);
+    result.mixed += mixed;
+    let difference = difference(a, b);
+    if let Some(difference) = difference {
         result.largest_difference = Some(result.largest_difference.unwrap_or(0.0).max(difference));
+    }
+    if let Some(role) = role {
+        let pair = &mut result.established;
+        pair.compared += 1;
+        pair.detail += usize::from(role == RowRole::Detail);
+        pair.identical += usize::from(identical);
+        pair.non_null += usize::from(a != Atom::Null || b != Atom::Null);
+        pair.mixed += mixed;
+        if let Some(difference) = difference {
+            pair.largest_difference = Some(pair.largest_difference.unwrap_or(0.0).max(difference));
+        }
     }
 }
 
@@ -265,7 +278,13 @@ impl Comparison {
         }
     }
 
-    fn record(&mut self, columns: &[&AlignedColumn<'_>], a: &[Atom<'_>], b: &[Atom<'_>]) {
+    fn record(
+        &mut self,
+        columns: &[&AlignedColumn<'_>],
+        a: &[Atom<'_>],
+        b: &[Atom<'_>],
+        role: Option<RowRole>,
+    ) {
         self.coverage.paired += 1;
         for ((column, &a), &b) in columns.iter().zip(a).zip(b) {
             self.nonblank |= a != Atom::Null || b != Atom::Null;
@@ -273,6 +292,7 @@ impl Comparison {
                 a,
                 b,
                 column.ty[0] != column.ty[1],
+                role,
                 self.measures.entry(column.id.to_owned()).or_default(),
             );
         }
@@ -310,7 +330,7 @@ pub(super) fn compare(a: &NativeTable, b: &NativeTable, subset: bool) -> Compari
             result.classes.insert(G1Class::MissingGroups);
             continue;
         };
-        if compare_group(&mut result, &measures, &a, &b, subset, &mut budget).is_none() {
+        if compare_group(&mut result, &measures, &a, &b, key.0, subset, &mut budget).is_none() {
             result.coverage.budget_reference += a.len();
             result.coverage.budget_candidate += b.len();
             result.classes.insert(G1Class::UnresolvedMatching);
@@ -339,6 +359,7 @@ fn compare_group(
     columns: &[&AlignedColumn<'_>],
     a: &[Vec<Atom<'_>>],
     b: &[Vec<Atom<'_>>],
+    role: RowRole,
     subset: bool,
     budget: &mut usize,
 ) -> Option<()> {
@@ -349,7 +370,7 @@ fn compare_group(
         && a.iter().zip(b).all(|(a, b)| row_matches(a, b, columns))
     {
         for (a, b) in a.iter().zip(b) {
-            result.record(columns, a, b);
+            result.record(columns, a, b, Some(role));
         }
         return Some(());
     } else if singleton {
@@ -390,7 +411,7 @@ fn compare_group(
     let mut right = Vec::new();
     for (i, (row, other)) in a.iter().zip(ap).enumerate() {
         if let Some(i) = other {
-            result.record(columns, row, &b[i]);
+            result.record(columns, row, &b[i], Some(role));
         } else {
             left.push((
                 row,
@@ -430,7 +451,7 @@ fn compare_group(
         for ((a, duplicated_a), (b, duplicated_b)) in left.into_iter().zip(right) {
             if duplicated_a && duplicated_b {
                 result.classes.insert(G1Class::Multiplicity);
-                result.record(columns, a, b);
+                result.record(columns, a, b, None);
                 continue;
             }
             for ((column, &a), &b) in columns.iter().zip(a).zip(b) {
@@ -446,7 +467,7 @@ fn compare_group(
                         });
                 }
             }
-            result.record(columns, a, b);
+            result.record(columns, a, b, singleton.then_some(role));
         }
     }
     Some(())

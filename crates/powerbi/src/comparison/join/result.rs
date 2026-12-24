@@ -10,7 +10,7 @@ use crate::{
         compare_visual,
         values::{capture_hold, known_window, matching::Pair},
     },
-    produce::VisualBinding,
+    produce::{ColumnBinding, VisualBinding},
 };
 
 use super::{CountDisposition, CountPlan, QueryBoundary, QueryFailure, Reply, VisualResult};
@@ -57,6 +57,11 @@ fn engine(error: QueryFailure) -> Option<Reason> {
     }
 }
 
+pub(super) fn measure_id(column: &ColumnBinding) -> Option<String> {
+    let (id, role) = projection::semantic(column).ok()??;
+    (role == ColumnRole::Measure).then_some(id)
+}
+
 impl VisualResult {
     pub(super) fn hold(id: &str, reason: Reason) -> Self {
         Self::from(id, VisualComparison::hold(reason))
@@ -77,6 +82,8 @@ impl VisualResult {
             id: id.into(),
             refusal: None,
             values,
+            capture_detail_rows: None,
+            candidate_detail_rows: None,
             full_count: None,
             count_disposition: None,
             window: WindowCheck::NotCompared,
@@ -185,6 +192,12 @@ pub(super) fn decide<'a>(
         }
     };
     let candidate_rows = projected.as_ref().ok().map(|t| t.rows().len());
+    let candidate_detail_rows = projected.as_ref().ok().map(|t| {
+        t.rows()
+            .iter()
+            .filter(|row| row.role == RowRole::Detail)
+            .count()
+    });
     let windowed = known_window(visual);
     let mut result = match projected {
         Err(SCHEMA) => VisualResult::from(
@@ -235,8 +248,17 @@ pub(super) fn decide<'a>(
         }
     };
     result.values.candidate_rows = candidate_rows;
+    result.candidate_detail_rows = candidate_detail_rows;
     if windowed || reference_read {
         result.values.reference_rows = Some(visual.record.rows.len());
+        result.capture_detail_rows = Some(
+            visual
+                .record
+                .rows
+                .iter()
+                .filter(|row| row.role == RowRole::Detail)
+                .count(),
+        );
     }
     result
 }

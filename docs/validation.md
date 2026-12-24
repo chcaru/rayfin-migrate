@@ -197,7 +197,7 @@ not decided, so a plain difference there is held too. Tableau's value gate still
 worksheet whose matching cannot finish; whether it should is a separate decision.
 A genuine report failure exits 1. With nonzero scope, substantive matches for every visual
 and no missing page, the result is `passedNotFullyEvaluated` (`passed: false`, exit 5); the
-scorecard lists the gates not run. This branch has no registered source yet. Tableau continues
+scorecard lists the gates not run. Power BI registers the first report command. Tableau continues
 to use the workbook rule above.
 
 **A column the summary data leaves Null on one marks layer.** On a chart with several marks layers, Tableau's summary data can hold Null in a field on the card for all layers on every row of one layer, while a hover on that layer's mark shows a value (observed on the kpi sample: 24 of 24 hovers on that layer show the other layer's value for the same mark; the capture lists such columns per layer in `layerNullFields`). The hover is what the viewer sees, so a query that carries the value on both layers is right there and the summary data is not. G1 accepts a candidate value against such a Null only on that evidence: the column must be listed for the row's layer **and** a hover on that layer in the evidence capture must show the value. Where no hover on the layer shows anything, the column is not judged on that layer: it never passes on equality with the listing layer's value alone, because the plan fills it from that layer by construction. A candidate that copies the summary data's Null passes as before. The report's `layerNull` names each such column with its verdict (`copiedNull`, `acceptedOnHover`, `notJudged`, `contradicted`, `unmatched`) and the cells concerned; a worksheet that passes only with a column not judged is *not evaluable* (`layerNullUnconfirmed`), never a pass. A run reads the hovers from the evidence capture beside the data capture; `gate g1 --evidence` takes them explicitly. Record: [the oracle evidence spike](spikes/oracle-evidence.md#a-column-null-on-one-marks-layer).
@@ -249,8 +249,9 @@ One JSON file per run plus a self-contained HTML report: every worksheet and sce
 
 Version 9 requires exactly one of `workbook` and `report`. The previous reader ignored the added
 fields and did not check an upper version. The report reader accepts only complete version 9
-cards; it rejects earlier skeletal cards and unknown report versions. No report comparator is
-registered and no report command has shipped. Tableau retains its version handling, including
+cards; it rejects earlier skeletal cards and unknown report versions. The first registered source
+is the offline `power-bi run` command, which runs no query and exits 5 for every finished card.
+Tableau retains its version handling, including
 no upper check. Adding a reason does not raise the version: a reader that does not know the code
 refuses the whole card.
 The Tableau scorecard keeps the version 8 fields; the batch comparison reads both versions together.
@@ -289,7 +290,10 @@ count or window check there.
 
 Each measure records counts only for established, same-key, same-role pairs. Certified totals
 count in compared cells but not in compared detail cells. A match accounts for every row of
-each measure with equal positive detail row counts (and the same independent count, if known).
+each measure with equal positive detail row counts (and the same independent count, when the
+card records one). The Power BI adapter omits its independent count of non-blank groups on a
+match when that count differs from the detail row count, even when it is known. The offline
+Power BI command cannot produce a match.
 Non-identical cells cannot outnumber non-null cells, and a positive `maxAbsoluteDifference`
 cannot accompany all identical cells. These are count consistency checks, not evidence about
 tolerance. An all-null match is counted apart from a substantive match; the latter does not

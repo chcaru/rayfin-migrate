@@ -1,4 +1,4 @@
-//! End-to-end tests of the Power BI inventory command.
+//! End-to-end tests of the Power BI commands.
 
 #![allow(
     clippy::unwrap_used,
@@ -108,6 +108,227 @@ fn help_explains_the_sensitivity_of_the_full_output() {
         .join(" ");
     assert!(help.contains("The complete output is as sensitive as the report."));
     assert!(help.contains("Use --summary for counts and codes that are safe to share."));
+}
+
+#[test]
+fn offline_run_rejects_live_selectors() {
+    let help = cli().args(["power-bi", "run", "--help"]).output().unwrap();
+    assert!(help.status.success(), "offline run must be registered");
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.contains("--capture") && help.contains("--out"));
+    let scratch = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let out = scratch.path().join("card");
+    for selector in ["--workspace", "--report", "--model", "--attested"] {
+        let output = cli()
+            .args(["power-bi", "run", ENTRY, selector, "invented", "--out"])
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{selector}");
+        assert!(output.stdout.is_empty());
+        assert!(!out.exists());
+    }
+}
+
+#[test]
+fn offline_run_requires_output_and_accepts_all_project_entries() {
+    use rfm_ir::gates::{RunResult, RunScorecard, ScorecardSource};
+
+    let tree = project();
+    let cwd = tree.root();
+    let run = |entry: &Path| {
+        let mut command = cli();
+        command
+            .current_dir(cwd)
+            .args(["power-bi", "run"])
+            .arg(entry);
+        command
+    };
+    let files = || std::fs::read_dir(cwd).unwrap().collect::<Vec<_>>().len();
+    let before = files();
+    let usage = run(Path::new(".")).output().unwrap();
+    assert_eq!(usage.status.code(), Some(2));
+    assert!(usage.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&usage.stderr).contains("--out"));
+    assert_eq!(files(), before);
+    for (i, entry) in [".", ENTRY, WRAPPER].into_iter().enumerate() {
+        let out = cwd.join(format!("card-{i}"));
+        let result = run(Path::new(entry))
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(5),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let card: RunScorecard = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(card.result, RunResult::NotFullyCompared);
+        let ScorecardSource::Report { report } = card.source else {
+            panic!("report card")
+        };
+        assert_eq!(
+            report.file,
+            Path::new(entry)
+                .file_name()
+                .or_else(|| cwd.file_name())
+                .unwrap()
+                .to_str()
+                .unwrap()
+        );
+        assert!(!out.join("run.unfinished").exists());
+    }
+    let root = cwd.ancestors().last().unwrap();
+    let out = cwd.join("root-card");
+    let refused = run(root).arg("--out").arg(&out).output().unwrap();
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(refused.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        stderr.contains("Power BI project path has no file name"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains(root.to_str().unwrap()));
+    assert!(!out.exists());
+}
+
+#[test]
+fn offline_run_distinguishes_capture_bytes_from_input_errors() {
+    use rfm_ir::gates::RunScorecard;
+    use std::fs;
+
+    let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../powerbi/tests/fixtures/invented_comparison")
+        .canonicalize()
+        .unwrap();
+    let dir = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let input = dir.path().join("input.json");
+    let mut capture = fs::read(project.join("capture.json")).unwrap();
+    let sentinels = ["1730.991", "invented-fixture-owner"];
+    for text in sentinels {
+        assert!(capture.windows(text.len()).any(|w| w == text.as_bytes()));
+    }
+    capture.extend_from_slice(b"\r\n ");
+    for (i, bytes, status, missing) in [
+        (0, None, "missing", Some("noRecord")),
+        (
+            1,
+            Some(b"{\"PRIVATE_INVALID_SENTINEL\": !}".as_slice()),
+            "invalid",
+            Some("noUsableEvidence"),
+        ),
+        (2, Some(capture.as_slice()), "available", None),
+        (3, None, "unreadable", None),
+        (4, None, "directory", None),
+    ] {
+        let out = dir.path().join(format!("run-{i}"));
+        let mut command = cli();
+        command
+            .args(["power-bi", "run"])
+            .arg(&project)
+            .arg("--out")
+            .arg(&out);
+        if let Some(bytes) = bytes {
+            fs::write(&input, bytes).unwrap();
+        } else if i == 3 {
+            fs::remove_file(&input).unwrap();
+        } else if i == 4 {
+            fs::create_dir(&input).unwrap();
+        }
+        if i != 0 {
+            command.arg("--capture").arg(&input);
+        }
+        let result = command.output().unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        if i >= 3 {
+            assert_eq!(result.status.code(), Some(1), "{stderr}");
+            assert!(stderr.contains("cannot read report capture"));
+            assert!(!stderr.contains("input.json"));
+            assert!(result.stdout.is_empty());
+            assert!(!out.join("scorecard.json").exists());
+            assert!(!out.join("scorecard.html").exists());
+            continue;
+        }
+        assert_eq!(result.status.code(), Some(5), "{stderr}");
+        assert!(stderr.contains("not fully compared"));
+        if i == 1 {
+            assert!(
+                stderr.contains("invalid Power BI capture JSON at line 1, column"),
+                "{stderr}"
+            );
+            assert!(!stderr.contains("PRIVATE_INVALID_SENTINEL"));
+            assert!(!stderr.contains("input.json"));
+        }
+        let written = fs::read(out.join("scorecard.json")).unwrap();
+        assert_eq!(written, result.stdout);
+        let _: RunScorecard = serde_json::from_slice(&written).unwrap();
+        let mut card: Value = serde_json::from_slice(&written).unwrap();
+        assert_eq!(card["version"], 9);
+        assert_eq!(card["result"], "notFullyCompared");
+        assert_eq!(card["passed"], false);
+        assert!(card.get("workbook").is_none());
+        assert_eq!(card["report"]["file"], "invented_comparison");
+        assert_eq!(card["report"]["evidenceStatus"], status);
+        assert_eq!(
+            card.get("capturedAt").and_then(Value::as_str),
+            (i == 2).then_some("2026-01-01T00:00:00Z")
+        );
+        assert_eq!(
+            card["report"]["captureDigest"].as_str().map(str::to_owned),
+            bytes.map(rfm_run::util::sha256)
+        );
+        assert_eq!(
+            card["report"]["pages"][0]["missingReason"].as_str(),
+            missing
+        );
+        let visuals = card["report"]["visuals"].as_array().unwrap();
+        assert_eq!(visuals.len(), 4);
+        assert!(visuals.iter().any(|v| v["outcome"] == "notProduced"));
+        let mut columns = vec![];
+        for visual in visuals.iter().filter(|v| v["outcome"] != "notProduced") {
+            assert_eq!(visual["reasons"], json!(["queryNotRun"]));
+            assert!(
+                visual["measures"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|m| m["comparedCells"] == 0)
+            );
+            columns.extend(
+                visual["measures"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|m| &m["column"]),
+            );
+            assert!(visual.get("candidateRows").is_none());
+        }
+        assert_eq!(
+            columns,
+            [r#"["measure","Invented","Amount Total",null]"#; 3]
+        );
+        let html = fs::read_to_string(out.join("scorecard.html")).unwrap();
+        assert!(html.to_lowercase().contains("not fully compared"));
+        for surface in [std::str::from_utf8(&written).unwrap(), &html, &stderr] {
+            for text in sentinels {
+                assert!(!surface.contains(text));
+            }
+            for path in [&project, &out] {
+                let path = path.to_str().unwrap().trim_start_matches(r"\\?\");
+                for spelling in [
+                    path.to_owned(),
+                    path.replace('\\', "/"),
+                    path.replace('\\', "\\\\"),
+                ] {
+                    assert!(!surface.contains(&spelling), "leaked absolute path");
+                }
+            }
+        }
+        card["passed"] = json!(true);
+        assert!(serde_json::from_value::<RunScorecard>(card).is_err());
+    }
 }
 
 #[test]
@@ -439,6 +660,20 @@ fn failed_read_reports_a_code_on_stderr_without_input_text() {
         b"error: PBI0301: The input part is not valid JSON.\n"
     );
     assert_absent(&output, &[MALFORMED_TEXT, "Example.Report", ENTRY]);
+    let out = tree.root().join("card");
+    let result = cli()
+        .args(["power-bi", "run"])
+        .arg(tree.root())
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    assert!(result.stderr.starts_with(b"error: PBI0301:"));
+    assert!(out.join("run.unfinished").is_file());
+    assert!(!out.join("scorecard.json").exists());
+    assert!(!out.join("scorecard.html").exists());
 }
 
 #[test]

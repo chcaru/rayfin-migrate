@@ -164,6 +164,20 @@ fn shared_and_native_verdicts_agree_with_keys_bands_and_two_measures() {
             let own = matching::compare(&a, &b, false).verdict();
             let raw = seam::judge(&a, &b, &options).unwrap();
             let merged = judge_with(&a, &b, &options);
+            for stats in merged.measures.values() {
+                let evidence = &stats.established;
+                let paired = if matches!(case, "missing" | "extra") {
+                    3
+                } else {
+                    4
+                };
+                assert_eq!(evidence.detail, 2, "{case}");
+                assert_eq!(evidence.compared, paired, "{case}");
+                assert_eq!(
+                    evidence.non_null,
+                    if case == "trivial" { 0 } else { paired }
+                );
+            }
             assert!(!merged.matcher_disagrees);
             assert_eq!(
                 (own.outcome, own.trivial),

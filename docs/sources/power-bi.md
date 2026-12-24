@@ -2,8 +2,8 @@
 
 **Status: in progress.** The offline reader inventories enhanced PBIR report definitions and
 local TMDL semantic models. The offline producer writes assembly input for a limited set of
-visuals. Its output is **produced, not compared with Power BI**. The first two sections
-describe those commands; the remaining sections describe the proposed end-to-end migration.
+visuals. Its output is **produced, not compared with Power BI**. The offline `power-bi run`
+command writes a report scorecard; it runs no query.
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
 
@@ -843,11 +843,52 @@ top-level fields at zero. The app-input file does not carry them. Record and app
 format versions are unchanged. No query from a produced app has been run against a
 model. No produced page has been compared with Power BI.
 
+## Offline report scorecard
+
+```text
+rayfin-migrate power-bi run <project> --out <dir> [--capture <file>]
+```
+
+Use the same project forms as `inventory` and a fresh output directory. This single-report
+command requires no account, network access, service permission or capacity. Live comparison
+is not in this build. The command can neither match nor fail visual values. Tests with invented
+typed replies exercise substantive and all-null matches, mismatches, query failures and window
+diagnostics through the card adapter. A bound visual holds as
+`queryNotRun`; earlier local holds and original conversion refusal codes are preserved.
+
+The version 9 JSON and HTML cards declare scope from the project, even without capture.
+Native page names are case-sensitive; the card identifies visuals as `<page name>/<visual name>`,
+including exclusions. Empty names, names containing `/`, and ambiguous or unrepresentable
+declarations are input errors. An unreadable page or visual definition is named by its
+project-relative path. Hidden and tooltip-only pages are out of scope. On visible pages,
+group containers, hidden visuals and non-data visuals are named exclusions; visible group
+children, unsupported data visuals and visible pages with no visuals stay in scope.
+Name and duplicate validation also checks children of hidden and tooltip pages. Those children
+never appear on the card, but unrepresentable declarations still make the project an input error.
+Extra captured visuals or wrong kinds make their page's coverage unusable; an unknown capture
+page makes the report's coverage unusable. Captures cannot extend or hide the declared scope.
+
+The source digest uses the selected definition bytes actually opened by the reader: the
+binding (`definition.pbir`), report parts (including referenced resources the reader opens),
+and local model parts it opens (including its descriptor and TMDL). It excludes the selecting
+shortcut, ignored editor or cache files, capture and output. Relative paths use `/`; bytes
+are unchanged. A change between definition reads is an input error. This digest identifies
+local input; it is not an attestation of the capture's report, model or refresh.
+
+The runner reads and hashes the optional capture once and gives those same bytes to the strict
+reader. Omission gives `missing` and `missing/noRecord` pages; strict rejection gives `invalid`
+and `missing/noUsableEvidence` pages with the exact capture digest and no timestamp. A parsed
+record gives `available` and its `capturedAt`, not a claim that every page is usable.
+For the match mapping exercised only in tests, a known independent nonblank-group count is
+omitted if it differs from the capture's detail row count.
+An unreadable capture or other input error exits 1 without a finished card; invalid usage exits
+2. A finished offline card exits 5 (`notFullyCompared`), never a pass. Neither card contains
+cell data, queries or the capture's published identities.
+
 ## Version 1 capture records
 
 The Power BI library can compare one visual with a caller-supplied native table. The
-page's results are read by tooling outside this repository. There is no comparison
-command or query execution in this library.
+page's results are read by tooling outside this repository. The library does not execute queries.
 
 - A UTF-8 JSON record has `version: 1`, `source: "powerBi"`, `report` (`id`, `revision`),
   `model` (`id`, `revision`, `dataEpoch`), `idForm` (`live` or `fixtureAlias`),

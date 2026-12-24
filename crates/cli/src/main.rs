@@ -144,7 +144,10 @@ fn main() -> ExitCode {
         },
         Command::Licences(args) => licences::run(args),
         Command::Sources(args) => sources::run(args),
-        Command::PowerBi(args) => power_bi::run(args),
+        Command::PowerBi(args) => match power_bi::run(args) {
+            Ok(code) => return code,
+            Err(error) => Err(error),
+        },
         Command::Access(args) => access::run(args),
     };
     match result {

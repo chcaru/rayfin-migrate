@@ -9,7 +9,7 @@ use rfm_ir::{
 };
 
 use crate::{
-    Entry, Limits,
+    Entry,
     inventory::{Page as SavedPage, Visual as SavedVisual},
     produce::BindingRefusal,
 };
@@ -59,19 +59,51 @@ impl ComparisonProject {
     /// # Errors
     /// If either reader cannot open the project or the producer identifies different inputs.
     pub fn open(root: &Path, entry: Entry<'_>) -> Result<Self, OpenError> {
-        let inventory = crate::read::inspect(root, entry, Limits::default(), true)?;
+        Self::open_checked(root, entry, || {})
+    }
+
+    fn open_checked(
+        root: &Path,
+        entry: Entry<'_>,
+        after_production: impl FnOnce(),
+    ) -> Result<Self, OpenError> {
+        let (inventory, definition) = crate::read::inspect_definition(root, entry)?;
         let production = produce::open(root, entry)?;
+        after_production();
         let fingerprint = inventory.source.content_key.to_string();
         Self::check_project(&fingerprint, &production.app_input.app.package, || {
-            Ok(crate::read::inspect(root, entry, Limits::default(), true)?
-                .source
-                .content_key
-                == inventory.source.content_key)
+            let (after, after_definition) = crate::read::inspect_definition(root, entry)?;
+            Ok(after.source.content_key == inventory.source.content_key
+                && definition.iter().eq(after_definition.iter()))
         })?;
         Ok(Self {
             inventory,
             production,
+            definition,
         })
+    }
+
+    /// The exact relative paths and bytes opened by the comparison reader.
+    pub fn definition_parts(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.definition
+            .iter()
+            .map(|(path, bytes)| (path.as_str(), &**bytes))
+    }
+
+    /// All pages declared by the selected definition, independent of evidence.
+    pub fn pages(&self) -> impl Iterator<Item = &SavedPage> {
+        self.inventory.pages.iter()
+    }
+
+    /// The non-key projections declared by the producer for a bound visual.
+    pub fn measures(&self, page: &str, visual: &str) -> impl Iterator<Item = String> {
+        self.production
+            .bindings
+            .lookup(page, visual)
+            .ok()
+            .into_iter()
+            .flat_map(|binding| binding.columns.iter())
+            .filter_map(result::measure_id)
     }
 
     fn check_project(
@@ -94,14 +126,33 @@ impl ComparisonProject {
         settings: Settings<'_>,
         query: &mut impl QueryBoundary,
     ) -> ReportComparison {
+        self.compare_inner(evidence, Some(settings), query)
+    }
+
+    /// Reconcile local scope and binding without establishing any published revision.
+    /// The boundary must not run a query; no reply can enable a value verdict here.
+    pub fn compare_offline(
+        &self,
+        evidence: Evidence<'_>,
+        query: &mut impl QueryBoundary,
+    ) -> ReportComparison {
+        self.compare_inner(evidence, None, query)
+    }
+
+    fn compare_inner(
+        &self,
+        evidence: Evidence<'_>,
+        settings: Option<Settings<'_>>,
+        query: &mut impl QueryBoundary,
+    ) -> ReportComparison {
         let revision_matches = match evidence {
-            Evidence::Capture(capture) => {
+            Evidence::Capture(capture) => settings.is_some_and(|settings| {
                 capture.report_id() == settings.report_id
                     && capture.report_revision() == settings.report_revision
                     && capture.model_id() == settings.model_id
                     && capture.model_revision() == settings.model_revision
                     && capture.data_epoch() == settings.data_epoch
-            }
+            }),
             _ => true,
         };
         let captured = match evidence {
@@ -167,7 +218,7 @@ impl ComparisonProject {
                         .map(|v| v.id().to_owned())
                         .collect();
                 }
-                let expected = state::expected(&self.inventory, page, settings);
+                let expected = settings.and_then(|s| state::expected(&self.inventory, page, s));
                 let clock = OnceCell::new();
                 for source in page.visuals.iter() {
                     let name = source.name.as_deref().unwrap_or("");
@@ -229,7 +280,7 @@ impl ComparisonProject {
         &'a self,
         page: &str,
         source: &SavedVisual,
-        settings: Settings<'_>,
+        settings: Option<Settings<'_>>,
         view: EvidenceView<'a>,
         query: &mut impl QueryBoundary,
     ) -> VisualResult {
@@ -251,7 +302,7 @@ impl ComparisonProject {
         if self.inventory.counts.unpublished_revision_files != 0 {
             return VisualResult::hold(id, Reason::UnpublishedRevision);
         }
-        if let Some(reason) = settings.revision.hold() {
+        if let Some(reason) = settings.and_then(|s| s.revision.hold()) {
             return VisualResult::hold(id, reason);
         }
         let app = match self.bind(page, id, source, zone) {
@@ -259,6 +310,9 @@ impl ComparisonProject {
             Err(reason) => return VisualResult::hold(id, reason),
         };
         let reply = query.app(app);
+        let Some(settings) = settings else {
+            return VisualResult::hold(id, Reason::QueryNotRun);
+        };
         let no_reduction = settings.no_reduction.contains(&(page, id));
         result::decide(
             app.binding,

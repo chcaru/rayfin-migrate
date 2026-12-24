@@ -29,7 +29,7 @@ use super::{DataMode, Evidence, G1Class, G5IdleLoad, G5Series, GateOutcome, Repo
 /// 9: a report's declared scope, coverage, provenance, comparisons and derived verdict.
 /// The previous reader ignored the added fields and did not check an upper version. The
 /// report reader now accepts only version 9 with the full contract, not skeletal version 9
-/// cards. No report command has shipped. Tableau retains its existing version handling,
+/// cards. Tableau retains its existing version handling,
 /// including no upper check. Adding a reason does not raise the version: readers without
 /// the new code refuse the card.
 pub const RUN_SCORECARD_VERSION: u32 = 9;

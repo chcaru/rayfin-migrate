@@ -17,7 +17,9 @@ report, a run's scorecard and a batch's portfolio. The blocker and omission name
   the bundled country or state outline and containment, not equality with Tableau's boundary.
   A wrong fixture outline can still fail the run. See
   [Why a workbook reads "failed"](#why-a-workbook-reads-failed-while-its-numbers-are-right).
-- **A single report comparison.** No report source is registered yet. A failure is exit 1.
+- **A single report comparison.** The offline `power-bi run` writes a report card without
+  running a query, so its finished result is always `notFullyCompared` (exit 5).
+  In the report card contract, a comparison failure is exit 1.
   Substantive matches for every in-scope visual, with at least one visual and no missing page,
   give `passedNotFullyEvaluated` (exit 5):
   other gates were not run. Otherwise a report with no failure gives `notFullyCompared`
@@ -150,7 +152,7 @@ The fifth, `notFullyCompared`, is for the shared report branch only. It means no
 a page is missing, an in-scope visual has no substantive match, or no visual is in scope. It
 is not a pass and exits 5. A report with at least one visual in scope, a substantive match for
 every in-scope visual, and no missing page still exits 5 as `passedNotFullyEvaluated` because
-the other gates were not run. No report source uses this branch yet.
+the other gates were not run. The offline Power BI command cannot reach that second result.
 
 When nothing failed, `passed, not fully evaluated` wins over `passed with accepted deviations`.
 

@@ -56,7 +56,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
-| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `rayfin-migrate power-bi app-input` writes assembly input for supported pages. Both run offline. No source comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
+| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `power-bi app-input` writes assembly input for supported pages; `power-bi run` writes a report scorecard. All run offline, without value comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
 | Access databases | In progress: `rayfin-migrate access inventory` reports what's in a template or export bundle; `rayfin-migrate access data` writes and checks a SQL database project offline. The Access commands deploy nothing to Fabric. See [Microsoft Access databases](docs/sources/access.md). |
 
 The states are proposed, planned, in progress and supported
@@ -183,6 +183,8 @@ Run `rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]` to w
 input for supported pages. The full JSON and the assembly input are as sensitive as the report;
 `--summary` prints shareable counts and codes to stdout. See
 [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
+Use `rayfin-migrate power-bi run <project> --out <dir>` for offline JSON and HTML report
+scorecards. This writes scope and evidence coverage, not a value comparison.
 
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,

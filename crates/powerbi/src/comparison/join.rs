@@ -24,6 +24,7 @@ use scope::unique;
 pub struct ComparisonProject {
     inventory: Inventory,
     production: Production,
+    definition: crate::budget::Index<crate::budget::Buffer>,
 }
 
 /// Failure to load the local comparison inputs.
@@ -261,6 +262,10 @@ pub struct VisualResult {
     pub refusal: Option<String>,
     /// The value verdict and statistics as judged by the native comparison.
     pub values: VisualComparison,
+    /// Captured detail rows, when the comparison reached a usable native table.
+    pub capture_detail_rows: Option<usize>,
+    /// Candidate detail rows, when the comparison reached a usable native table.
+    pub candidate_detail_rows: Option<usize>,
     /// Independent, validated nonblank group count, when available.
     pub full_count: Option<usize>,
     /// Disposition of the count request, or `None` if it was not requested.

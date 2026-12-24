@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    Limits,
     budget::Budget,
     inventory::{
         AdvancedSlicer, Bookmark, Disposition, FieldKind, Measure, ModelContext, ModelContextKind,
@@ -15,6 +16,26 @@ use rfm_ir::{
 
 const BAR: &str = "e2000000000000000002";
 const LINE: &str = "e2000000000000000003";
+
+#[test]
+fn changed_definition_between_reads_refuses_project() {
+    use rfm_testkit::powerbi::{REPORT, cli_page};
+    use std::fs;
+
+    let project = cli_page();
+    let path = project.root().join(REPORT);
+    let original = fs::read(&path).unwrap();
+    let answer = ComparisonProject::open_checked(project.root(), Entry::Project, || {
+        let mut changed = original.clone();
+        changed.push(b'\n');
+        fs::write(&path, changed).unwrap();
+    });
+    assert_ne!(fs::read(path).unwrap(), original);
+    assert!(
+        matches!(answer, Err(OpenError::ProjectChanged)),
+        "a file changed after production must return ProjectChanged"
+    );
+}
 
 fn project() -> ComparisonProject {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/invented_comparison");

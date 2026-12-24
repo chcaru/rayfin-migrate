@@ -8,6 +8,17 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Write an offline Power BI report scorecard
+
+`power-bi run <project> --out <dir> [--capture <file>]` is the first registered report command.
+It writes version 9 JSON and HTML with the project's declared scope, conversion refusals, capture
+coverage and the exact input digests. It executes no query and therefore cannot match or fail
+visual values. Invented typed replies in tests exercise matches, mismatches, query failures and
+window diagnostics through the card adapter. A finished card exits 5 (`notFullyCompared`).
+Excluded pages retain their declared kind when present; binding-only tooltips show `Tooltip`
+and untyped hidden pages show `page`.
+The Power BI inventory and app-input commands and the Tableau run path are unchanged.
+
 ## 2026-12-23: Access attachment fields become SQL child tables
 
 `access data` writes one child table per supported attachment field. It carries

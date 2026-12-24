@@ -363,14 +363,14 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
         SourceRun::Tableau(&options),
         |_, _| {
             Err(rfm_run::Error::Usage(
-                "no report comparator registered".to_owned(),
+                "Tableau runs do not use a report comparator".to_owned(),
             ))
         },
         &[],
     )
 }
 
-fn dispatch(
+pub(crate) fn dispatch(
     input: SourceRun<'_, &RunOptions>,
     compare: impl FnOnce(
         &rfm_pipeline::run::source::ReportInput<'_>,

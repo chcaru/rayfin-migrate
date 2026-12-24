@@ -1,9 +1,10 @@
-//! `rayfin-migrate power-bi`: offline inventory and app input for enhanced PBIR reports.
+//! `rayfin-migrate power-bi`: offline inventory, app input and report scorecards.
 
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::{Context, anyhow};
@@ -13,6 +14,8 @@ use rfm_powerbi::inventory::{
 };
 use rfm_powerbi::{Entry, codes, produce};
 use serde::Serialize;
+
+mod report;
 
 /// Arguments of `power-bi`.
 #[derive(Debug, clap::Args)]
@@ -34,6 +37,10 @@ enum Command {
     #[command(about = "Write app input for the pages the producer supports. \
                  No query is run and nothing is compared with Power BI.")]
     AppInput(AppInputArgs),
+    /// Write a report scorecard offline. No query or live comparison runs.
+    ///
+    /// A finished offline card exits 5 (not a full pass). Input errors exit 1; usage errors exit 2.
+    Run(report::Args),
 }
 
 #[derive(Debug, clap::Args)]
@@ -111,7 +118,7 @@ impl<'a> From<&'a Inventory> for Summary<'a> {
 }
 
 /// Runs a `power-bi` command and prints its JSON.
-pub fn run(args: &Args) -> anyhow::Result<()> {
+pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
     match &args.command {
         Command::Inventory(args) => {
             let inventory = with_entry(&args.path, rfm_powerbi::open_inventory)?;
@@ -132,7 +139,9 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 crate::print_json(&output.record)
             }
         }
-    }
+        Command::Run(args) => return report::run(args),
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn write_app_input(path: &Path, app: &impl Serialize) -> anyhow::Result<()> {
@@ -198,7 +207,11 @@ fn with_entry<T>(
     path: &Path,
     read: impl FnOnce(&Path, Entry<'_>) -> Result<T, rfm_powerbi::Error>,
 ) -> anyhow::Result<T> {
-    let result = match path.extension().and_then(OsStr::to_str) {
+    at_entry(path, read)?.map_err(project_error)
+}
+
+fn at_entry<T>(path: &Path, read: impl FnOnce(&Path, Entry<'_>) -> T) -> anyhow::Result<T> {
+    Ok(match path.extension().and_then(OsStr::to_str) {
         Some(extension @ ("pbip" | "pbir")) if !path.is_dir() => {
             // Resolve the current directory for bare filenames without following links.
             let path = std::path::absolute(path)
@@ -214,15 +227,16 @@ fn with_entry<T>(
             }
         }
         _ => read(path, Entry::Project),
-    };
-    result.map_err(|error| {
-        let code = error.code();
-        if let Some(limit) = error.limit() {
-            anyhow!("{code}: {error} {:?} (maximum {}).", limit.bound, limit.max)
-        } else {
-            anyhow!("{code}: {error}")
-        }
     })
+}
+
+fn project_error(error: rfm_powerbi::Error) -> anyhow::Error {
+    let code = error.code();
+    if let Some(limit) = error.limit() {
+        anyhow!("{code}: {error} {:?} (maximum {}).", limit.bound, limit.max)
+    } else {
+        anyhow!("{code}: {error}")
+    }
 }
 
 fn unsupported_layout() -> anyhow::Error {

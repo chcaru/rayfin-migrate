@@ -111,6 +111,25 @@ pub struct MeasureStats {
     /// Maximum absolute numeric difference in native value units, if any numeric pair aligned.
     /// Opposite extreme real values can give positive infinity.
     pub largest_difference: Option<f64>,
+    /// Only one-to-one pairs established by the alignment, not its diagnostic residuals.
+    pub established: MeasureEvidence,
+}
+
+/// Card denominators observed at the existing native alignment.
+#[derive(Debug, Default)]
+pub struct MeasureEvidence {
+    /// Pairs with the same key and role.
+    pub compared: usize,
+    /// Such pairs in the detail band.
+    pub detail: usize,
+    /// Exactly equal cell pairs, including BLANK/BLANK.
+    pub identical: usize,
+    /// Pairs with a non-BLANK cell on either side.
+    pub non_null: usize,
+    /// Non-BLANK pairs with different types.
+    pub mixed: usize,
+    /// Maximum absolute numeric difference in native value units.
+    pub largest_difference: Option<f64>,
 }
 
 /// Row coverage of a native statistics comparison. These counts include total bands.

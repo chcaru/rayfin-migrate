@@ -81,6 +81,18 @@ pub(crate) fn inspect(
     .read(entry)
 }
 
+pub(crate) fn inspect_definition(
+    root: &Path,
+    entry: Entry<'_>,
+) -> Result<(Inventory, crate::budget::Index<crate::budget::Buffer>), Error> {
+    Inspection {
+        reader: Reader::new(root, Limits::default())?,
+        scan: Scan::default(),
+        collect_facts: true,
+    }
+    .read_definition(entry)
+}
+
 struct Inspection<'a> {
     reader: Reader<'a>,
     scan: Scan,
@@ -103,6 +115,18 @@ impl Named for PageEntry {
 }
 
 impl Inspection<'_> {
+    fn read_definition(
+        mut self,
+        entry: Entry<'_>,
+    ) -> Result<(Inventory, Index<crate::budget::Buffer>), Error> {
+        self.reader.definition.get_or_insert_with(Default::default);
+        let inventory = self.read(entry)?;
+        if self.reader.definition_changed {
+            return Err(Reason::Unavailable.into());
+        }
+        Ok((inventory, self.reader.definition.unwrap_or_default()))
+    }
+
     fn read(&mut self, entry: Entry<'_>) -> Result<Inventory, Error> {
         let Selected {
             report,
@@ -115,6 +139,7 @@ impl Inspection<'_> {
         if let Some(shortcut) = shortcut {
             self.header(&shortcut, report_json::shortcut)?;
         }
+
         self.header(&pointer, report_json::pointer)?;
         self.header(&version, |d, node| {
             d.classify(node, "", &["$schema", "version"], &[], &[])

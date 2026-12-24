@@ -87,7 +87,7 @@ impl ProjectedTable {
 
 pub(super) const SCHEMA: Reason = Reason::Mismatch(G1Class::ColumnMapping);
 
-fn semantic(binding: &ColumnBinding) -> Result<Option<(String, ColumnRole)>, Reason> {
+pub(super) fn semantic(binding: &ColumnBinding) -> Result<Option<(String, ColumnRole)>, Reason> {
     let (projection, role) = match (binding.role, binding.aggregate) {
         ("group", None) => (Projection::Group, ColumnRole::Key),
         ("measure", None) => (Projection::Measure, ColumnRole::Measure),
