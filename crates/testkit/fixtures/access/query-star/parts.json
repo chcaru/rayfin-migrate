@@ -1,0 +1,212 @@
+[
+    {
+        "name":  "[Content_Types].xml",
+        "bytes":  509,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "_rels/.rels",
+        "bytes":  435,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "docProps/core.xml",
+        "bytes":  518,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/_rels/template.xml.rels",
+        "bytes":  1701,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/databaseProperties.xml",
+        "bytes":  1456,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/navpane.xml",
+        "bytes":  24798,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryStarAll.txt.rels",
+        "bytes":  332,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryStarQualified.txt.rels",
+        "bytes":  344,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/queryStarZero.txt.rels",
+        "bytes":  334,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableOrderedRows.xsd.rels",
+        "bytes":  500,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableStarRows.xsd.rels",
+        "bytes":  488,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/_rels/tableVacantRows.xsd.rels",
+        "bytes":  496,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/properties/queryStarAll_Metadata.xml",
+        "bytes":  206,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryStarQualified_Metadata.xml",
+        "bytes":  212,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/queryStarZero_Metadata.xml",
+        "bytes":  207,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableOrderedRows_Metadata.xml",
+        "bytes":  210,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableStarRows_Metadata.xml",
+        "bytes":  207,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/properties/tableVacantRows_Metadata.xml",
+        "bytes":  209,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "none"
+    },
+    {
+        "name":  "template/database/objects/queryStarAll.txt",
+        "bytes":  312,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryStarQualified.txt",
+        "bytes":  424,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/queryStarZero.txt",
+        "bytes":  316,
+        "encoding":  "utf-16le",
+        "bom":  true,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableOrderedRows.xml",
+        "bytes":  1189,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableStarRows.xml",
+        "bytes":  1524,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/sampleData/tableVacantRows.xml",
+        "bytes":  921,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableOrderedRows.xsd",
+        "bytes":  912,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableStarRows.xsd",
+        "bytes":  1132,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/objects/tableVacantRows.xsd",
+        "bytes":  805,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/relationships.xml",
+        "bytes":  110,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/database/vbaReferences.xml",
+        "bytes":  549,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    },
+    {
+        "name":  "template/template.xml",
+        "bytes":  496,
+        "encoding":  "utf-8",
+        "bom":  false,
+        "newline":  "crlf"
+    }
+]

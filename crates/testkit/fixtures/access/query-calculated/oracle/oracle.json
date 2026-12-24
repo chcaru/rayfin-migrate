@@ -1,0 +1,203 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 2,
+  "exporter": "1.1.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 229376,
+    "sha256": "25c06860399118e7b2de41fee35bd46e763fce6d4e67e58f1017fd365e57c3f7"
+  },
+  "package": {
+    "bytes": 8783,
+    "sha256": "e23127af936c432f2ffa4f9633ea926827891fd78e01a2772f87ba987b1cbcd4"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "CalculatedRows",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Id",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "LeftText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 121,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "RightText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 122,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Attachment",
+          "typeCode": 101,
+          "type": null,
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": {
+            "kind": "attachment",
+            "parentRows": 1,
+            "entries": 1,
+            "attachment": {
+              "file": "tables/t0001-a4.jsonl",
+              "sha256": "1e590c0f9e2bb0fd6ae7a852174118627df280b14ae06e8eadaacc77d98628a5"
+            }
+          },
+          "inRow": false
+        },
+        {
+          "name": "CalcText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[LeftText] & [RightText]",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PrimaryKey",
+          "fields": [
+            {
+              "name": "Id",
+              "descending": false
+            }
+          ],
+          "primary": true,
+          "unique": true,
+          "ignoreNulls": false,
+          "required": true,
+          "foreign": false
+        }
+      ],
+      "rows": {
+        "count": 6,
+        "file": "tables/t0001.rows",
+        "sha256": "972c172fe4ad66d63df213ed901f6c3538d166910253f78240224e4a20f759d2",
+        "hashesSha256": "077f0589377d120f548ed23092b4b44842a6a06644238c45a91f560213950166"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "CalculatedRead",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT CalcText\r\nFROM CalculatedRows;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "CalcText",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 6,
+        "file": "queries/q0001.rows",
+        "sha256": "30f72a3f9c18c442a67e93733753fe0b31149d3ff31f2e6befa64e22d825814b"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "complexField",
+      "exporter": "1.1.0",
+      "table": "t0001",
+      "field": "Attachment",
+      "complexKind": "attachment",
+      "parentRows": 1,
+      "entries": 1
+    },
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.1.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.1.0",
+      "what": "savedAt",
+      "count": 2
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.1.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.1.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

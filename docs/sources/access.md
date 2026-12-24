@@ -661,10 +661,17 @@ The fuller design, not yet implemented:
 
 ## Queries
 
-`access data` writes `[rfm_query].[Access name]` for an admitted saved SELECT: explicit
-persisted fields of one carried local table, with no aliases, predicates, joins or expressions.
+`access data` writes `[rfm_query].[Access name]` for an admitted saved SELECT over one
+carried local table, with no aliases, predicates, joins or expressions in the SELECT
+list or `ORDER BY`.
 The allowed types are Integer, Long Integer (including AutoNumber), Currency, Date/Time,
-Short Text and Long Text. Stars and references to computed base columns are not carried yet.
+Short Text and Long Text. A sole `*` or `table.*` expands to every field in table order, or
+is refused if any field cannot be included. It cannot include an attachment or calculated
+field. The full report gives `expandedColumns` for an expanded view. A column added later
+does not join the view: re-export and regenerate to change its column list.
+A named Short Text calculation already carried by the table can be read by name
+(`readsCalculatedField` in the full report): the view reads the SQL computed column, not a
+loaded Access value; offline proof uses the table evaluator, and live SQL is a separate check.
 The export must contain the query part, an explicitly empty parameter list and an indexed
 result with the same column names, order and types. Re-export a bundle missing its result.
 
@@ -675,7 +682,7 @@ promised. Nonempty saved filter text or an unreadable filter block refuses the q
 `FilterOnLoad` is explicitly off. An unset `OrderByOn` is treated like on; an active unreadable
 sort block is reported as unresolved. An absent or empty sort value is not a setting. Older
 manifests aggregate skipped system objects and cannot give a separate count of skipped temporary
-queries.
+queries. Saved datasheet hidden or moved columns are not applied to the view.
 
 The SQL that is parsed is the engine's own statement of the query, from the oracle file. The
 package states it only for a query that was never saved from the designer
@@ -1091,8 +1098,8 @@ if none.
 | `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
 | `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
 | `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement that exceeds a size limit or exhausts the query budget while being parsed gets `limit`, including if the budget was already spent. Exhaustion while binding fields, reading a saved sort or retaining sort keys gets `bindingLimit`. All queries in the export and their proof share this budget. An unclosed token is `token`. |
-| `ACC0716` | refusal | Unsupported `projection`, `expression`, or field `type`; stars (`starDeferred`) and computed fields (`computedFieldDeferred`) are not carried. |
-| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, or a mismatch with the exported `schema`. |
+| `ACC0716` | refusal | Unsupported `projection`, `expression`, or field `type`; a star mixed with another item (`starMixed`), over a field not carried inline (`starColumnNotCarried`), or over a calculated field (`starCalculatedField`). |
+| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). |
 | `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |
 | `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings, including an active unreadable sort block, report `savedOrderByUnresolved` without a guessed key. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |

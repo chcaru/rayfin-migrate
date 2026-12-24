@@ -1,0 +1,281 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 2,
+  "exporter": "1.1.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 212992,
+    "sha256": "4fadbfd6f45314f81bca0084e95d576284f9ed0074134c8707fdea134b0c2f88"
+  },
+  "package": {
+    "bytes": 14363,
+    "sha256": "bea35414f170d18453a87fe3da530ceed25cc05a16fc9f8c880efe338b63a78d"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "OrderedRows",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "PositionKey",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Caption",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 2,
+        "file": "tables/t0001.rows",
+        "sha256": "a4a6f1f6a9368f409bf8b9e9b8af28eb74e80af835eb97359d47a07d2322378d",
+        "hashesSha256": "fbd59176abb2d56e29ccddc626fd4962c8a4de62f20a3a47a692d26e8bc1d055"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "StarRows",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "Zulu",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Alpha",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "StarNote",
+          "typeCode": 10,
+          "type": "text",
+          "size": 12,
+          "required": false,
+          "allowZeroLength": true,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 3,
+        "file": "tables/t0002.rows",
+        "sha256": "bb55200af84fcc96c7d6f7a75a719776b1139f6d590b591c340d5f846077be69",
+        "hashesSha256": "d5b620d94eec750121e7894b9ee6650856bf32873e29fa0c0c76570f53345298"
+      }
+    },
+    {
+      "id": "t0003",
+      "name": "VacantRows",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "VacantText",
+          "typeCode": 10,
+          "type": "text",
+          "size": 9,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 0,
+        "file": "tables/t0003.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hashesSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "StarAll",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT *\r\nFROM StarRows;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Zulu",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Alpha",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "StarNote",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 3,
+        "file": "queries/q0001.rows",
+        "sha256": "bb55200af84fcc96c7d6f7a75a719776b1139f6d590b591c340d5f846077be69"
+      }
+    },
+    {
+      "id": "q0002",
+      "name": "StarQualified",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT OrderedRows.*\r\nFROM OrderedRows\r\nORDER BY PositionKey DESC;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "PositionKey",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Caption",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 2,
+        "file": "queries/q0002.rows",
+        "sha256": "a4a6f1f6a9368f409bf8b9e9b8af28eb74e80af835eb97359d47a07d2322378d"
+      }
+    },
+    {
+      "id": "q0003",
+      "name": "StarZero",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT *\r\nFROM VacantRows;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "VacantText",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 0,
+        "file": "queries/q0003.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.1.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.1.0",
+      "what": "savedAt",
+      "count": 4
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.1.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.1.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

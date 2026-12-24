@@ -34,7 +34,19 @@ metadata and hashes. Keep the seven original occurrences by parent under the
 fixture's `originals/` for the offline SQL byte comparison. The package's
 sample-data part holds its own wrapped copies, compared separately with the export.
 
-The second database uses the invented connection `ODBC;DSN=NoSuchSource` for its pass-through query.
+`query-star.ps1 -Directory <new-folder>` makes a database with both whole-table
+star spellings and a zero-row query. One unkeyed table has duplicate rows and a
+field added after creation. Its descending example inserts the keys in the same
+order as its sort, so the recorded row order is not a second witness for sorting.
+`query-calculated.ps1 -Directory <new-folder>` makes a database with a saved
+query that reads a calculated Short Text field after an attachment.
+Export and unpack both as above to record their format 2 results. Keep
+`originals/note.txt` for the offline comparison with the exported attachment
+bytes. Keep each fixture's `.gitattributes` when replacing the unpacked files:
+the unpacker does not write it, and some rows have significant trailing spaces
+or empty final fields.
+
+`synthetic2` uses the invented connection `ODBC;DSN=NoSuchSource` for its pass-through query.
 It names no real host, account, share or file, contains no credential, and resolves to nothing.
 A separate link points to the invented backing database that the same builder makes at `C:\synthetic\synthetic2-back.accdb`.
 The builder refuses if `C:\synthetic` already exists and removes the backing database and directory when it finishes creating the link.

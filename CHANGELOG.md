@@ -8,6 +8,18 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Carry whole-table stars and calculated-field reads from Access
+
+On a rerun of `access data`, a sole `*` or `table.*` over one carried table
+expands to the complete checked column list in table order. A star that would
+include an attachment or a calculated field is refused by name. A named Short
+Text calculation already carried by the table can be read through the view
+without repeating the calculation. The full report marks these cases with
+`expandedColumns` or `readsCalculatedField`; `starDeferred` and
+`computedFieldDeferred` are no longer reported. The view stays unordered, and
+expressions in the SELECT list are still refused. The proofs compare against the
+exported query results offline; that does not run the view on SQL.
+
 ## 2026-12-24: Test and tighten the bounded Power BI read controls
 
 The opt-in library path honours request bounds and expires stale quota markers. A completed

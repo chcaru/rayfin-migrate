@@ -173,7 +173,7 @@ fn refuses_a_temporary_view_name_even_with_its_package_part() {
 }
 
 #[test]
-fn refuses_star_computed_fields_and_schema_drift() {
+fn refuses_named_projection_schema_drift() {
     let fixture = bundle("synthetic3");
     let data = inspect(fixture.dir()).unwrap().bundle;
     let plans = plan(&data.oracle);
@@ -192,10 +192,6 @@ fn refuses_star_computed_fields_and_schema_drift() {
         )
         .unwrap_err()
     };
-    assert_eq!(
-        refusal("SELECT * FROM [Order Details]", table, columns).cause,
-        "starDeferred"
-    );
     for (edge, change) in [
         (
             "canonical type",
@@ -231,29 +227,141 @@ fn refuses_star_computed_fields_and_schema_drift() {
         (duplicate.code, duplicate.cause, duplicate.field.as_deref()),
         (codes::SQL_QUERY_SCHEMA, "schema", Some("Order ID"))
     );
+}
 
-    let calculated = bundle("calculated-text");
-    let data = inspect(calculated.dir()).unwrap().bundle;
-    let plans = plan(&data.oracle);
-    let table = plans.values().find(|p| p.reasons.is_empty()).unwrap();
-    let field = table
-        .table
+fn star_result_columns(table: &super::super::super::Table) -> Vec<Column> {
+    table
         .fields
         .iter()
-        .find(|f| f.expression.is_some())
-        .unwrap();
-    let sql = format!("SELECT [{}] FROM [{}]", field.name, table.table.name);
-    let columns = [Column {
-        name: field.name.clone(),
-        value_type: field.value_type.unwrap(),
-        type_code: field.type_code,
-        scale: None,
-    }];
-    let computed = refusal(&sql, table, &columns);
+        .filter(|f| f.in_row)
+        .map(|f| Column {
+            name: f.name.clone(),
+            value_type: f.value_type.unwrap(),
+            type_code: f.type_code,
+            scale: None,
+        })
+        .collect()
+}
+
+fn star_issue(
+    table: &TablePlan<'_>,
+    projection: &str,
+    columns: &[Column],
+) -> (DiagnosticCode, &'static str, Option<String>) {
+    let budget = ReadBudget::new(65536, 65536);
+    let sql = format!("SELECT {projection} FROM [{}]", table.table.name);
+    let issue = bind(
+        projection::parse(&budget, &sql).unwrap(),
+        table,
+        columns,
+        None,
+        &budget,
+        &mut report("invented", None),
+    )
+    .unwrap_err();
+    (issue.code, issue.cause, issue.field)
+}
+
+#[test]
+fn star_refusals() {
+    let fixture = bundle("query-star");
+    let mut oracle = inspect(fixture.dir()).unwrap().bundle.oracle;
+    let id = oracle.tables[1].id;
+    let plans = plan(&oracle);
+    let table = &plans[&id];
+    let columns = &oracle.queries[0].result.as_ref().unwrap().columns;
+    for (projection, code, cause) in [
+        ("*, [Zulu]", codes::SQL_QUERY_PROJECTION, "starMixed"),
+        ("[Zulu], *", codes::SQL_QUERY_PROJECTION, "starMixed"),
+        ("*, StarRows.*", codes::SQL_QUERY_PROJECTION, "starMixed"),
+        ("[Missing].*", codes::SQL_QUERY_SCHEMA, "starQualifier"),
+    ] {
+        assert_eq!(star_issue(table, projection, columns), (code, cause, None));
+    }
+    let mut wrong_order = columns.clone();
+    wrong_order.swap(0, 1);
     assert_eq!(
-        (computed.cause, computed.field.as_deref()),
-        ("computedFieldDeferred", Some(field.name.as_str()))
+        star_issue(table, "*", &wrong_order),
+        (codes::SQL_QUERY_SCHEMA, "starSchema", Some("Zulu".into()))
     );
+    assert_eq!(
+        star_issue(table, "*", &columns[..2]),
+        (codes::SQL_QUERY_SCHEMA, "starSchema", None)
+    );
+    oracle.tables[1].fields[0].value_type = Some(ValueType::YesNo);
+    oracle.tables[1].fields[0].type_code = 1;
+    let plans = plan(&oracle);
+    let table = &plans[&id];
+    assert!(table.reasons.is_empty());
+    assert_eq!(
+        star_issue(table, "*", &star_result_columns(table.table)),
+        (codes::SQL_QUERY_PROJECTION, "type", Some("Zulu".into()))
+    );
+    oracle.tables[1].fields[0].name.push(' ');
+    let plans = plan(&oracle);
+    let table = &plans[&id];
+    assert_eq!(
+        star_issue(table, "*", &star_result_columns(table.table)),
+        (codes::SQL_QUERY_PROJECTION, "type", None)
+    );
+    oracle.tables[1].fields[0].value_type = Some(ValueType::LongInteger);
+    oracle.tables[1].fields[0].type_code = 4;
+    let plans = plan(&oracle);
+    let table = &plans[&id];
+    assert!(table.reasons.is_empty());
+    assert_eq!(
+        star_issue(table, "*", &star_result_columns(table.table)),
+        (codes::SQL_QUERY_SCHEMA, "starSchema", None)
+    );
+}
+
+#[test]
+fn star_cannot_omit_an_attachment_or_include_a_calculation() {
+    for (fixture, cause, field) in [
+        ("attachments", "starColumnNotCarried", "Files"),
+        ("calculated-text", "starCalculatedField", "SameText"),
+    ] {
+        let fixture = bundle(fixture);
+        let data = inspect(fixture.dir()).unwrap().bundle;
+        let plans = plan(&data.oracle);
+        let table = plans.values().find(|p| p.reasons.is_empty()).unwrap();
+        assert_eq!(
+            star_issue(table, "*", &star_result_columns(table.table)),
+            (codes::SQL_QUERY_PROJECTION, cause, Some(field.into()))
+        );
+    }
+}
+
+#[test]
+fn star_charges_for_expansion_and_schema_binding() {
+    let fixture = bundle("query-star");
+    let data = inspect(fixture.dir()).unwrap().bundle;
+    let plans = plan(&data.oracle);
+    let table = &plans[&data.oracle.tables[1].id];
+    let columns = &data.oracle.queries[0].result.as_ref().unwrap().columns;
+    let attempt = |steps| {
+        let ast =
+            projection::parse(&bundle_budget(fixture.dir()), "SELECT * FROM StarRows").unwrap();
+        bind(
+            ast,
+            table,
+            columns,
+            None,
+            &ReadBudget::new(4096, steps),
+            &mut report("invented", None),
+        )
+        .map_err(|issue| (issue.code, issue.cause))
+    };
+    assert_eq!(attempt(15), Ok(vec![0, 1, 2]));
+    assert_eq!(attempt(14), Err((codes::SQL_QUERY_SYNTAX, "bindingLimit")));
+}
+
+#[test]
+fn withholding_a_calculated_read_clears_its_mark() {
+    let mut report = report("invented", None);
+    report.reads_calculated_field = Some(true);
+    report.withhold(Issue::new(codes::SQL_QUERY_PROOF, "queryProof"));
+    assert!(report.reads_calculated_field.is_none());
 }
 
 #[test]

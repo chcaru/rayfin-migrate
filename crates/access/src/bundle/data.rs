@@ -785,6 +785,64 @@ mod boundary_tests {
     }
 
     #[test]
+    fn query_proof_rejects_swapped_equal_star_columns_and_wrong_empty_source() {
+        let bundle = bundle("query-star");
+        let output = Fixture::new("sentinel", b"");
+        for (case, i, id, original, wrong) in [
+            (
+                "both",
+                0,
+                "q0001",
+                "s.[Zulu] AS [Zulu], s.[Alpha] AS [Alpha]",
+                "s.[Alpha] AS [Alpha], s.[Zulu] AS [Zulu]",
+            ),
+            (
+                "source",
+                0,
+                "q0001",
+                "s.[Zulu] AS [Zulu], s.[Alpha] AS [Alpha]",
+                "s.[Alpha] AS [Zulu], s.[Zulu] AS [Alpha]",
+            ),
+            (
+                "label",
+                0,
+                "q0001",
+                "s.[Zulu] AS [Zulu], s.[Alpha] AS [Alpha]",
+                "s.[Zulu] AS [Alpha], s.[Alpha] AS [Zulu]",
+            ),
+            (
+                "empty",
+                2,
+                "q0003",
+                "FROM [dbo].[VacantRows]",
+                "FROM [dbo].[StarRows]",
+            ),
+        ] {
+            let out = output.dir().join(case);
+            let report = write_project_with(bundle.dir(), &out, |boundary, project| {
+                if boundary == ReadBoundary::Queries {
+                    let path = project.join("Views").join(format!("{id}.sql"));
+                    let sql = fs::read_to_string(&path).unwrap();
+                    assert!(sql.contains(original));
+                    fs::write(path, sql.replace(original, wrong)).unwrap();
+                }
+            })
+            .unwrap();
+            assert!(
+                report.published && report.query_proof_failed(),
+                "{case}: {id}"
+            );
+            assert_eq!(report.queries[i].reasons[0].code, codes::SQL_QUERY_PROOF);
+            assert_eq!(report.queries[i].reasons[0].cause, "queryProof");
+            assert_eq!(
+                report.queries[1].reasons[0].cause,
+                "withheldAfterQueryProof"
+            );
+            assert!(!out.join("Views").exists());
+        }
+    }
+
+    #[test]
     fn query_proof_bundle_change_keeps_proved_table_project() {
         let bundle = bundle("synthetic3");
         let output = Fixture::new("sentinel", b"");

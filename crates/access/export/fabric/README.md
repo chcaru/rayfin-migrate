@@ -70,9 +70,13 @@ The invented readback cases use these frozen counts:
 | Synthetic 3 | 2 / 2 | 0 / 0 | 2 / 4 |
 | Synthetic 4 | 2 / 5 | 0 / 0 | 1 / 2 |
 | Attachments | 1 / 3 | 2 / 7 | 0 / 0 |
+| Query star | 3 / 5 | 0 / 0 | 3 / 5 (one schema-only) |
+| Query calculated | 1 / 6 | 1 / 1 | 1 / 6 |
 
 Use `expectedQueryIds: ["q0001", "q0002"]` for Synthetic 3 and
-`expectedQueryIds: ["q0001"]` for Synthetic 4. Synthetic 1, 2 and 5 have saved
+`expectedQueryIds: ["q0001"]` for Synthetic 4 and Query calculated.
+Use `expectedQueryIds: ["q0001", "q0002", "q0003"]` for Query star, including its
+schema-only view. Both new query cases use format 2 exports. Synthetic 1, 2 and 5 have saved
 queries but no carried views: give `expectedQueries: 0` and `expectedQueryRows: 0`
 and omit the IDs or give an empty array.
 

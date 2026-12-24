@@ -30,6 +30,10 @@ pub(super) struct QueryReport {
     pub rows: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub live: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expanded_columns: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reads_calculated_field: Option<bool>,
     pub reasons: Vec<Issue>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     order_by: Vec<SortKey>,
@@ -41,10 +45,16 @@ impl QueryReport {
     pub fn withhold(&mut self, reason: Issue) {
         self.source = None;
         self.rows = 0;
+        self.clear_projection();
+        self.reasons.push(reason);
+    }
+
+    fn clear_projection(&mut self) {
+        self.expanded_columns = None;
+        self.reads_calculated_field = None;
         self.order_by.clear();
         self.saved_order_by.clear();
         self.reasons.retain(|r| r.code != codes::SQL_QUERY_ORDER);
-        self.reasons.push(reason);
     }
 }
 
@@ -74,7 +84,9 @@ impl Issue {
     }
 
     fn at_field(mut self, name: &str) -> Self {
-        self.field = Some(name.to_owned());
+        if !unsafe_name(name) {
+            self.field = Some(name.to_owned());
+        }
         self
     }
 
@@ -313,9 +325,7 @@ pub(super) fn admit<'a>(
             Err(_) => {}
         }
         if !result.contains_key(&q.id) {
-            report.order_by.clear();
-            report.saved_order_by.clear();
-            report.reasons.retain(|r| r.code != codes::SQL_QUERY_ORDER);
+            report.clear_projection();
         }
         let mut distinct = BTreeSet::new();
         report
@@ -351,6 +361,8 @@ fn report(name: &str, id: Option<QueryId>) -> QueryReport {
         source: None,
         rows: 0,
         live: None,
+        expanded_columns: None,
+        reads_calculated_field: None,
         reasons: Vec::new(),
         order_by: Vec::new(),
         saved_order_by: Vec::new(),
@@ -370,17 +382,26 @@ fn bind(
     report: &mut QueryReport,
 ) -> Result<Vec<usize>, Issue> {
     let fields = &plan.table.fields;
-    let schema = || Issue::new(codes::SQL_QUERY_SCHEMA, "schema");
+    let star = match ast.items.as_slice() {
+        [Item::Star(table)] => Some(*table),
+        items if items.iter().any(|item| matches!(item, Item::Star(_))) => {
+            return Err(Issue::new(codes::SQL_QUERY_PROJECTION, "starMixed"));
+        }
+        _ => None,
+    };
+    let schema = || {
+        Issue::new(
+            codes::SQL_QUERY_SCHEMA,
+            if star.is_some() {
+                "starSchema"
+            } else {
+                "schema"
+            },
+        )
+    };
     let limit = || Issue::syntax("bindingLimit");
     let resolve = |projection::Field(qualifier, name): projection::Field<'_>| {
-        let unknown = || {
-            let issue = Issue::new(codes::SQL_QUERY_SCHEMA, "field");
-            if !unsafe_name(name) {
-                issue.at_field(name)
-            } else {
-                issue
-            }
-        };
+        let unknown = || Issue::new(codes::SQL_QUERY_SCHEMA, "field").at_field(name);
         if unsafe_name(name) || qualifier.is_some_and(|table| !same(table, &plan.table.name)) {
             return Err(unknown());
         }
@@ -398,25 +419,48 @@ fn bind(
     };
     let mut ordinals = Vec::new();
     let mut seen = BTreeSet::new();
-    for item in ast.items {
-        match item {
-            Item::Field(field) => ordinals.push(resolve(field)?),
-            Item::Star(_) => return Err(Issue::new(codes::SQL_QUERY_PROJECTION, "starDeferred")),
+    if let Some(qualifier) = star {
+        if qualifier.is_some_and(|table| !same(table, &plan.table.name)) {
+            return Err(Issue::new(codes::SQL_QUERY_SCHEMA, "starQualifier"));
         }
-        if ordinals.len() > columns.len() {
-            return Err(schema());
+        // The bundle has checked the column limit. Use parent DDL order, not result order.
+        budget.step(fields.len() as u64).map_err(|_| limit())?;
+        for (i, field) in fields.iter().enumerate() {
+            if field.in_row {
+                if field.expression.is_some() {
+                    return Err(
+                        Issue::new(codes::SQL_QUERY_PROJECTION, "starCalculatedField")
+                            .at_field(&field.name),
+                    );
+                }
+                budget.record::<usize>().map_err(|_| limit())?;
+                ordinals.push(i);
+            } else {
+                return Err(
+                    Issue::new(codes::SQL_QUERY_PROJECTION, "starColumnNotCarried")
+                        .at_field(&field.name),
+                );
+            }
+        }
+    } else {
+        for item in ast.items {
+            if let Item::Field(field) = item {
+                ordinals.push(resolve(field)?);
+            }
+            if ordinals.len() > columns.len() {
+                return Err(schema());
+            }
         }
     }
     if ordinals.len() != columns.len() {
         return Err(schema());
     }
+    let mut reads_calculated_field = false;
     for (&i, col) in ordinals.iter().zip(columns) {
         let field = &fields[i];
-        if field.expression.is_some() {
-            return Err(
-                Issue::new(codes::SQL_QUERY_PROJECTION, "computedFieldDeferred")
-                    .at_field(&field.name),
-            );
+        if star.is_some() {
+            budget.step(1).map_err(|_| limit())?;
+            budget.charge_text(col.name.len()).map_err(|_| limit())?;
         }
         if !field.in_row
             || !matches!(
@@ -444,6 +488,8 @@ fn bind(
         {
             return Err(schema().at_field(&field.name));
         }
+        // A carried table has already admitted every calculation as bounded Short Text.
+        reads_calculated_field |= plan.calculations[i].is_some();
     }
     let order = |sort: Vec<Order<'_>>, saved: bool| {
         let mut keys = Vec::new();
@@ -494,6 +540,8 @@ fn bind(
                 .push(Issue::new(codes::SQL_QUERY_ORDER, "savedOrderByUnresolved"));
         }
     }
+    report.expanded_columns = star.map(|_| ordinals.len());
+    report.reads_calculated_field = reads_calculated_field.then_some(true);
     Ok(ordinals)
 }
 

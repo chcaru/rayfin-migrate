@@ -228,6 +228,22 @@ fn invented_package_attachments_are_a_second_witness() {
 }
 
 #[test]
+fn calculated_attachment_matches_the_invented_original() {
+    let fixture = rfm_testkit::access::bundle("query-calculated");
+    let bundle = visit_payload(fixture.dir(), &Limits::default(), true, |_, _, _| {}).unwrap();
+    let files: Vec<_> = bundle
+        .attachments
+        .values()
+        .flatten()
+        .flat_map(|parent| &parent.files)
+        .map(|file| file.bytes.as_slice())
+        .collect();
+    let original =
+        include_bytes!("../../../testkit/fixtures/access/query-calculated/originals/note.txt");
+    assert_eq!(files, [original.as_slice()]);
+}
+
+#[test]
 fn synthetic_package_rows_are_a_second_witness() {
     let mut count = [0; DIFFERENCES.len()];
     let (mut tables, mut rows, mut omitted, mut omitted_rows) = (0, 0, 0, 0);
@@ -238,6 +254,7 @@ fn synthetic_package_rows_are_a_second_witness() {
         "synthetic4",
         "synthetic5",
         "synthetic6",
+        "query-star",
     ] {
         let fixture = rfm_testkit::access::bundle(fixture_name);
         let limits = Limits::default();
@@ -333,7 +350,7 @@ fn synthetic_package_rows_are_a_second_witness() {
             );
         }
     }
-    assert_eq!((tables, rows, omitted, omitted_rows), (15, 56, 2, 6));
+    assert_eq!((tables, rows, omitted, omitted_rows), (18, 61, 2, 6));
     println!(
         "Package witness: {tables} compared tables, {rows} matched rows; {omitted} tables with {omitted_rows} package rows have typed engine refusals."
     );

@@ -106,7 +106,7 @@ pub const SQL_QUERY_PARAMETER: DiagnosticCode = DiagnosticCode::from_static("ACC
 pub const SQL_QUERY_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0714");
 /// The query uses a clause or saved filter the translator cannot carry, or lacks a template part.
 pub const SQL_QUERY_SYNTAX: DiagnosticCode = DiagnosticCode::from_static("ACC0715");
-/// A projection expression or field type is outside the supported subset.
+/// A projection expression, expanded star, or field type is outside the supported subset.
 pub const SQL_QUERY_PROJECTION: DiagnosticCode = DiagnosticCode::from_static("ACC0716");
 /// A name is unusable or the projected schema differs from the export.
 pub const SQL_QUERY_SCHEMA: DiagnosticCode = DiagnosticCode::from_static("ACC0717");

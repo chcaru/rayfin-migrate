@@ -265,6 +265,246 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
 }
 
 #[test]
+fn data_query_star_writes_the_full_ordered_column_list() {
+    let source = bundle("query-star");
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let shown = report(&data(source.dir(), &out, false));
+    for (i, (name, projection, table, count, rows)) in [
+        (
+            "StarAll",
+            "s.[Zulu] AS [Zulu], s.[Alpha] AS [Alpha], s.[StarNote] AS [StarNote]",
+            "StarRows",
+            3,
+            3,
+        ),
+        (
+            "StarQualified",
+            "s.[PositionKey] AS [PositionKey], s.[Caption] AS [Caption]",
+            "OrderedRows",
+            2,
+            2,
+        ),
+        (
+            "StarZero",
+            "s.[VacantText] AS [VacantText]",
+            "VacantRows",
+            1,
+            0,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = format!("q{:04}", i + 1);
+        assert_eq!(
+            fs::read_to_string(out.join("Views").join(format!("{id}.sql"))).unwrap(),
+            format!(
+                "CREATE VIEW [rfm_query].[{name}] AS\nSELECT {projection} FROM [dbo].[{table}] AS s;\n"
+            )
+        );
+        assert!(
+            fs::read_to_string(out.join("Check").join(format!("{id}.sql")))
+                .unwrap()
+                .contains(&format!("FROM [rfm_query].[{name}]"))
+        );
+        let q = &shown["queries"][i];
+        assert_eq!(q["id"], id);
+        assert_eq!(q["expandedColumns"], count);
+        assert!(q.get("readsCalculatedField").is_none());
+        assert_eq!(
+            q["state"],
+            if rows == 0 {
+                "schemaOnly"
+            } else {
+                "offlineMatched"
+            }
+        );
+        assert_eq!(q["live"], "pending");
+        assert_eq!(q["rows"].as_u64().unwrap_or(0), rows);
+        if i != 1 {
+            assert_eq!(q["reasons"], json!([]), "{name}");
+            assert!(q.get("orderBy").is_none(), "{name}");
+            assert!(q.get("savedOrderBy").is_none(), "{name}");
+        }
+    }
+    assert_eq!(
+        fs::read_to_string(out.join("Check/q0002.sql")).unwrap(),
+        "CREATE VIEW [rfm_check].[q0002] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [PositionKey] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [PositionKey])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [PositionKey])) END
+        + CASE WHEN [Caption] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Caption]))) + CONVERT(varbinary(max), [Caption]) END), 2)) AS [h]
+    FROM [rfm_query].[StarQualified]
+) AS [x];
+"
+    );
+    let qualified = &shown["queries"][1];
+    assert_eq!(
+        qualified["reasons"],
+        json!([{"code": "ACC0719", "cause": "orderBy"}])
+    );
+    assert_eq!(
+        qualified["orderBy"],
+        json!([{"field": "PositionKey", "descending": true, "exposed": true}])
+    );
+    assert_eq!(shown["counts"]["queryCounts"]["schemaOnly"], 1);
+    assert_eq!(shown["counts"]["queryCounts"]["rowsProved"], 5);
+    let build = fs::read_to_string(out.join("database.sqlproj")).unwrap();
+    let items = build
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("<Build Include=\"")?
+                .strip_suffix("\" />")
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        items,
+        [
+            r"Check\schema.sql",
+            r"Views\schema.sql",
+            r"Tables\t0001.sql",
+            r"Tables\t0002.sql",
+            r"Tables\t0003.sql",
+            r"Views\q0001.sql",
+            r"Views\q0002.sql",
+            r"Views\q0003.sql",
+            r"Check\t0001.sql",
+            r"Check\t0002.sql",
+            r"Check\t0003.sql",
+            r"Check\q0001.sql",
+            r"Check\q0002.sql",
+            r"Check\q0003.sql",
+        ]
+    );
+    assert_eq!(count_files(&out), 16);
+    assert_eq!(shown["counts"]["files"], 16);
+}
+
+#[test]
+fn data_query_star_withholds_all_views_for_an_equal_total_bag_mismatch() {
+    let source = bundle("query-star");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let result = oracle.queries[0].result.as_mut().unwrap();
+    let path = root.join("oracle").join(&result.file);
+    let rows = fs::read_to_string(&path).unwrap();
+    let rows: Vec<_> = rows.split_inclusive('\n').collect();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0], rows[1]);
+    assert_ne!(rows[0], rows[2]);
+    let wrong = [rows[0], rows[2], rows[2]].concat();
+    result.sha256 = Sha256Digest::of(wrong.as_bytes());
+    fs::write(&path, wrong).unwrap();
+    save_access_oracle(root, &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("withheld");
+    let output = data(root, &out, false);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains("ACC0718:"));
+    let shown: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let queries = shown["queries"].as_array().unwrap();
+    assert_eq!(queries.len(), 3);
+    for (q, cause) in queries.iter().zip([
+        "queryProof",
+        "withheldAfterQueryProof",
+        "withheldAfterQueryProof",
+    ]) {
+        assert_eq!(q["reasons"], json!([{"code": "ACC0718", "cause": cause}]));
+        assert!(q.get("expandedColumns").is_none());
+    }
+    let tabular = workspace.dir().join("tables-only");
+    for q in &mut oracle.queries {
+        q.result = None;
+    }
+    fs::remove_dir_all(root.join("oracle/queries")).unwrap();
+    save_access_oracle(root, &oracle);
+    let baseline = report(&data(root, &tabular, false));
+    assert_eq!(shown["counts"]["files"], baseline["counts"]["files"]);
+    assert!(!out.join("Views").exists());
+    let files = |project: &Path| {
+        ["Tables", "Check"]
+            .into_iter()
+            .flat_map(|dir| {
+                fs::read_dir(project.join(dir)).unwrap().map(move |entry| {
+                    let path = entry.unwrap().path();
+                    (
+                        path.strip_prefix(project).unwrap().to_owned(),
+                        fs::read(path).unwrap(),
+                    )
+                })
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    assert_eq!(files(&out), files(&tabular));
+    for file in ["database.sqlproj", "Script.PostDeployment.sql"] {
+        assert_eq!(
+            fs::read(out.join(file)).unwrap(),
+            fs::read(tabular.join(file)).unwrap()
+        );
+    }
+}
+
+#[test]
+fn data_query_calculated_reads_the_computed_field_after_an_attachment() {
+    let source = bundle("query-calculated");
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let shown = report(&data(source.dir(), &out, false));
+    let q = &shown["queries"][0];
+    assert_eq!(q["state"], "offlineMatched");
+    assert_eq!(q["live"], "pending");
+    assert_eq!(q["rows"], 6);
+    assert_eq!(q["readsCalculatedField"], true);
+    assert!(q.get("expandedColumns").is_none());
+    assert_eq!(shown["counts"]["attachmentRowsProved"], 1);
+    assert_eq!(
+        fs::read_to_string(out.join("Views/q0001.sql")).unwrap(),
+        "CREATE VIEW [rfm_query].[CalculatedRead] AS\nSELECT s.[CalcText] AS [CalcText] FROM [dbo].[CalculatedRows] AS s;\n"
+    );
+    let table = fs::read_to_string(out.join("Tables/t0001.sql")).unwrap();
+    assert!(table.contains("[CalcText] AS (CONVERT(nvarchar(243),"));
+    let hash_text = |text: &str| {
+        let bytes = text
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect::<Vec<_>>();
+        let mut frame = vec![2];
+        frame.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
+        frame.extend(bytes);
+        Sha256Digest::of(&frame).to_string()
+    };
+    let expected = BTreeMap::from([
+        (Sha256Digest::of(&[0]).to_string(), 4),
+        (hash_text("文🧪tail  "), 1),
+        (hash_text(&("a".repeat(121) + &"b".repeat(122))), 1),
+    ]);
+    let hashes = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "query-hashes"])
+        .arg(source.dir())
+        .arg("q0001")
+        .output()
+        .unwrap();
+    assert!(hashes.status.success());
+    let actual = serde_json::from_slice::<Vec<(String, String, u64)>>(&hashes.stdout).unwrap();
+    assert_eq!(actual.len(), 3);
+    assert_eq!(
+        actual
+            .into_iter()
+            .map(|(id, hash, count)| {
+                assert_eq!(id, "q0001");
+                (hash, count)
+            })
+            .collect::<BTreeMap<_, _>>(),
+        expected
+    );
+}
+
+#[test]
 fn data_summary_omits_paths_names_values_and_keys() {
     let source = bundle("synthetic2");
     let workspace = Fixture::new("sentinel", b"");

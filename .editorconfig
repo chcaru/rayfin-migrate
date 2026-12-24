@@ -19,3 +19,7 @@ trim_trailing_whitespace = false
 
 [crates/powerbi/tests/fixtures/invented_comparison/**]
 insert_final_newline = unset
+
+[crates/testkit/fixtures/access/**]
+insert_final_newline = unset
+trim_trailing_whitespace = unset

@@ -23,9 +23,16 @@ and are committed only as digests in the bundle payloads.
 | `synthetic6` | 36 | each control kind that Access can create through its object model, and a form with labels in all five section kinds |
 | `synthetic7` | 98 | parts, lots, lot lines and stages; nine saved selects; five form shapes with linked and unlinked subforms, embedded macros and a shared image; six views for measuring defaults and layout |
 | `attachments` | 13 | three keyed parents, two attachment fields and seven invented file occurrences, including an empty file and a file with every byte value. `originals/` holds separate copies for comparison. |
+| `query-star` | 30 | three tables, both whole-table star spellings, and three views with five rows total, including one schema-only view |
+| `query-calculated` | 16 | one table with an attachment field before a calculated Short Text field, and one view with six rows |
 
 `calculated-text` and `synthetic1` through `synthetic6` keep their recorded format 1
-oracles on purpose. `attachments` is format 2, which a new export now writes.
+oracles on purpose. `attachments`, `query-star` and `query-calculated` are format 2.
+
+The `query-calculated` package has no sample rows for its table, although Access
+recorded six in the database. The test compares the projected result against the
+engine oracle, not the package's sample data. `calculated-text` also has a
+calculated-text table with no package sample rows.
 
 To recreate `synthetic6`, start a new database with one table. Create a form and a report
 with one control per `AcControlType` code that `CreateControl` and `CreateReportControl`

@@ -1,0 +1,2 @@
+# DAO row payloads preserve empty final cells and significant trailing spaces.
+oracle/**/*.rows whitespace=-blank-at-eol
