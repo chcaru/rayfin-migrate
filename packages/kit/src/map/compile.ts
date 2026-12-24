@@ -575,20 +575,57 @@ interface FeatureIndex {
   readonly joined: Map<string, MapFeature | undefined>;
 }
 
+// Keep conflicts off FeatureIndex, which is reachable through the kit's public exports.
+const featureConflicts = new WeakMap<FeatureIndex, { ids: ReadonlySet<string>; keys: ReadonlySet<string> }>();
+
+function outlineKey(geometry: unknown): string {
+  if (geometry && typeof geometry === 'object' && 'type' in geometry && 'coordinates' in geometry) {
+    return JSON.stringify([geometry.type, geometry.coordinates]);
+  }
+  return JSON.stringify(geometry ?? null);
+}
+
+function hasGeometry(feature: MapFeature): boolean {
+  const g = feature.geometry;
+  return g !== null && typeof g === 'object' && 'type' in g &&
+    (('coordinates' in g && Array.isArray(g.coordinates) && g.coordinates.length > 0) ||
+      ('geometries' in g && Array.isArray(g.geometries) && g.geometries.length > 0));
+}
+
 export function indexFeatures(geographies: readonly MapGeography[]): FeatureIndex {
   const byId = new Map<string, MapFeature>();
-  const byKey = new Map<string, MapFeature | null>();
+  const idsByKey = new Map<string, Set<string>>();
+  const ids = new Set<string>();
   for (const g of geographies) {
     for (const f of g.features) {
-      byId.set(f.id, f);
+      const first = byId.get(f.id);
+      if (!first) byId.set(f.id, f);
+      else if (first !== f && !ids.has(f.id) && outlineKey(first.geometry) !== outlineKey(f.geometry)) ids.add(f.id);
       for (const k of f.properties.keys) {
-        const seen = byKey.get(k);
-        byKey.set(k, seen === undefined || seen === f ? f : null);
+        const owners = idsByKey.get(k) ?? new Set<string>();
+        owners.add(f.id);
+        idsByKey.set(k, owners);
       }
     }
   }
-  return { byId, byKey, joined: new Map() };
+  const byKey = new Map<string, MapFeature | null>();
+  const keys = new Set<string>();
+  for (const [key, owners] of idsByKey) {
+    const id = owners.size === 1 ? owners.values().next().value : undefined;
+    if (id !== undefined && ids.has(id)) keys.add(key);
+    byKey.set(key, id === undefined || ids.has(id) ? null : byId.get(id) ?? null);
+  }
+  for (const id of ids) byId.delete(id);
+  const index = { byId, byKey, joined: new Map<string, MapFeature | undefined>() };
+  if (ids.size) featureConflicts.set(index, { ids, keys });
+  return index;
 }
+
+type OutlineOmission =
+  | 'Ambiguous place name'
+  | 'No matching outline'
+  | 'No outline for this place'
+  | 'Conflicting outlines for this place';
 
 /**
  * The outline of a row: by area id, else by the member's match key when exactly one outline has
@@ -596,18 +633,39 @@ export function indexFeatures(geographies: readonly MapGeography[]): FeatureInde
  * their union.
  */
 export function featureOf(row: Row, desc: Pick<MapLayer, 'area' | 'location'>, idx: FeatureIndex): MapFeature | undefined {
+  const result = outlineOf(row, desc, idx);
+  return typeof result === 'string' ? undefined : result;
+}
+
+function outlineOf(
+  row: Row, desc: Pick<MapLayer, 'area' | 'location'>, idx: FeatureIndex,
+  onMissingBoundaries?: (names: string) => void,
+): MapFeature | OutlineOmission {
   const area = desc.area ? row[desc.area.name] : undefined;
-  if (typeof area === 'string' && area.includes(AREA_SEPARATOR)) {
-    if (!idx.joined.has(area)) {
-      idx.joined.set(area, joinFeatures(area, area.split(AREA_SEPARATOR).map((id) => idx.byId.get(id))));
+  const conflict = featureConflicts.get(idx);
+  if (typeof area === 'string' && area !== '') {
+    const ids = area.split(AREA_SEPARATOR);
+    if (ids.some((id) => conflict?.ids.has(id))) return 'Conflicting outlines for this place';
+    const members = ids.map((id) => idx.byId.get(id));
+    if (ids.length > 1) {
+      if (!idx.joined.has(area)) idx.joined.set(area, joinFeatures(area, members));
+      const union = idx.joined.get(area);
+      if (union && onMissingBoundaries) {
+        const missing = new Set(members.flatMap((f) => f && !hasGeometry(f) ? [f.properties.name] : []));
+        if (missing.size) onMissingBoundaries([...missing].join(', '));
+      }
+      return union ?? 'No outline for this place';
     }
-    return idx.joined.get(area);
+    return members[0] ?? 'No outline for this place';
   }
-  if (typeof area === 'string' && area !== '') return idx.byId.get(area);
-  if (!desc.location) return undefined;
+  if (!desc.location) return 'No matching outline';
   const value = row[desc.location.name];
-  if (value === null || value === undefined) return undefined;
-  return idx.byKey.get(matchKey(value)) ?? undefined;
+  if (value === null || value === undefined) return 'No matching outline';
+  const key = matchKey(value);
+  if (conflict?.keys.has(key)) return 'Conflicting outlines for this place';
+  const feature = idx.byKey.get(key);
+  if (feature === null) return 'Ambiguous place name';
+  return feature ?? 'No matching outline';
 }
 
 function isUse(value: FieldUse | ColorScale): value is FieldUse {
@@ -934,6 +992,19 @@ function landView(desc: MapDescription, background: MapGeography, frame: Record<
 
 /** Compiles a map to a Vega-Lite spec of `width` by `height` px. */
 export function compileMap(desc: MapDescription, rows: readonly Row[], width: number, height: number): CompiledMap {
+  return compileMapForView(desc, rows, width, height);
+}
+
+export interface FillOmission {
+  readonly layer: number;
+  readonly row: number;
+  readonly place: string;
+  readonly reason: OutlineOmission | 'No boundary to draw' | `No boundary for ${string}`
+    | 'Missing or invalid colour value' | `Missing or invalid colour value; no boundary for ${string}`;
+}
+
+/** Compiles the map and, for the chart's own disclosure, accounts for omitted fill rows. */
+export function compileMapForView(desc: MapDescription, rows: readonly Row[], width: number, height: number, omissions?: FillOmission[]): CompiledMap {
   const described = describeMap(desc, rows, width, height);
   const several = desc.layers !== undefined;
   const grain = several ? desc.grain : undefined;
@@ -1018,12 +1089,25 @@ export function compileMap(desc: MapDescription, rows: readonly Row[], width: nu
       });
     } else if (layer.kind === 'filled') {
       const idx = indexFeatures(layer.areas ?? []);
+      const missingBoundaries = omissions ? new Map<number, string>() : undefined;
+      const omit = (row: Row, i: number, reason: FillOmission['reason']): void => {
+        const place = plainText(layer.location ? row[layer.location.name] : null).trim() || '(Blank place)';
+        omissions?.push({ layer: li, row: i, place, reason });
+      };
       rows.forEach((row, i) => {
         if (!mine(row)) return;
         owned.add(i);
-        const feature = featureOf(row, layer, idx);
-        if (!feature) return;
+        const feature = outlineOf(row, layer, idx, missingBoundaries && ((names) => missingBoundaries.set(i, names)));
+        if (typeof feature === 'string') {
+          if (omissions) omit(row, i, feature);
+          return;
+        }
         placed.add(i);
+        if (!hasGeometry(feature)) {
+          const names = missingBoundaries?.get(i);
+          if (omissions) omit(row, i, names ? `No boundary for ${names}` : 'No boundary to draw');
+          return;
+        }
         features.push(feature);
         layerRows.push({
           ...row,
@@ -1033,6 +1117,23 @@ export function compileMap(desc: MapDescription, rows: readonly Row[], width: nu
           ...tag,
         });
       });
+      const color = colored && layerRows.length > 0 ? colorEncoding(layer.color, layerRows) : undefined;
+      if (omissions) {
+        const field = color?.type === 'quantitative' && layer.color && typeof layer.color !== 'string'
+          ? (isUse(layer.color) ? layer.color : layer.color.use).field.name : undefined;
+        // Account for Vega-Lite's quantitative validity filter without changing its input or scale.
+        for (const row of layerRows) {
+          const index = row[MAP_ROW];
+          if (typeof index !== 'number') continue;
+          const names = missingBoundaries?.get(index);
+          const value = field === undefined ? undefined : row[field];
+          if (field !== undefined && (value === null || value === undefined || !Number.isFinite(Number(value)))) {
+            omit(row, index, names ? `Missing or invalid colour value; no boundary for ${names}` : 'Missing or invalid colour value');
+          } else if (names) {
+            omit(row, index, `No boundary for ${names}`);
+          }
+        }
+      }
       units.push({
         name: unit,
         data: { name: 'rfm_map_rows' },
@@ -1046,7 +1147,7 @@ export function compileMap(desc: MapDescription, rows: readonly Row[], width: nu
           shape: { field: SHAPE, type: 'geojson' },
           fillOpacity: selectableOpacity(layer.opacity ?? AREA_OPACITY),
           strokeOpacity: selectableOpacity(1),
-          ...(colored && layerRows.length > 0 ? { color: colorEncoding(layer.color, layerRows) } : {}),
+          ...(color ? { color } : {}),
           ...tip,
         },
       });
@@ -1240,6 +1341,7 @@ export function compileMap(desc: MapDescription, rows: readonly Row[], width: nu
       });
     }
   });
+  omissions?.sort((a, b) => a.layer - b.layer || a.row - b.row);
   data['rfm_map_rows'] = drawn;
   if (labelUnits.length > 0) data['rfm_map_labels'] = labelled;
   const layers = [...units, ...labelUnits];

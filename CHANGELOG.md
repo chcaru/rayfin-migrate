@@ -8,6 +8,15 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Experimental filled maps account for omitted rows
+
+The map counts each outline once by its ID, even when loaded both inline and
+on demand. A name shared by different IDs is still ambiguous, and conflicting
+outlines for one ID are not drawn. Beside the geographic unknown count, an
+expandable list names returned rows with missing fills and explains why.
+Where part of a territory has no boundary, the rest is still filled. No
+colour is assigned to missing colour values. The switch stays off by default.
+
 ## 2026-12-23: Test Power BI report scorecard mapping
 
 Invented typed results exercise report values, evidence holds, request order and roll-ups.

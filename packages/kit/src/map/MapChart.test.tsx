@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { field } from '../fields.js';
 import type { SelectedMark, Selection } from '../grammar/Chart.js';
 import { Dashboard, Zone } from '../layout.js';
 import { disableProbe, enableProbe } from '../probe.js';
-import { mapMarkFields, type MapGeography } from './compile.js';
+import { compileMap, featureOf, indexFeatures, mapMarkFields, type MapFeature, type MapGeography } from './compile.js';
 import { GEONAMES_CREDIT } from './credit.js';
 import { MapChart } from './MapChart.js';
+import { areaLoader } from './regions.js';
 
 // The tooltip drawers the maps register, by chart id: the drawn marks as the map reports them.
 const drawers = vi.hoisted(() => new Map<string, (into: HTMLElement) => { marks?: readonly Record<string, unknown>[] }>());
@@ -169,6 +170,184 @@ describe('a map\'s drawn marks', () => {
     } finally {
       disableProbe();
     }
+  });
+});
+
+describe('filled maps with mixed outlines and returned rows', () => {
+  const place = field('place', 'string');
+  const area = field('area', 'string');
+  const amount = field('amount', 'number');
+  const outline = (id: string, name: string, x: number): MapFeature => ({
+    type: 'Feature',
+    id,
+    properties: { name, keys: [name.toLowerCase()] },
+    geometry: { type: 'Polygon', coordinates: [[[x, 5], [x, 7], [x + 2, 7], [x + 2, 5], [x, 5]]] },
+  });
+  const pack = (...features: MapFeature[]): MapGeography => ({ type: 'FeatureCollection', features });
+  const sun = outline('XX-1', 'Sun Meadow', 5);
+  const moon = outline('XX-2', 'Moon Bank', 12);
+  const star = outline('XX-3', 'Star Hill', 16);
+  const desc = { kind: 'filled' as const, area, location: place, areas: [pack(sun, moon, star)] };
+  const marks = (layer: number): SVGElement[] => [...host.querySelectorAll<SVGElement>(`.rfm_layer_${layer}_0_marks path`)];
+  const omissions = (): (string | null)[] => [...host.querySelectorAll('details li')].map((e) => e.textContent);
+  const toggle = async (open: boolean): Promise<void> => {
+    await vi.waitFor(() => expect(host.querySelector('summary')).not.toBeNull());
+    await act(async () => {
+      host.querySelector<HTMLElement>('summary')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(host.querySelector('details')?.open).toBe(open);
+  };
+
+  it('paints a mixed ID and fallback answer once per row when inline and fetched outline files overlap', async () => {
+    const loadAreas = areaLoader({
+      'one.json': () => Promise.resolve(JSON.stringify(pack(sun, {...sun}, moon))),
+      'two.json': () => Promise.resolve(JSON.stringify(pack(moon, star))),
+    }, { XX: ['one.json', 'two.json'] });
+    const answer = [{ place: 'Sun Meadow' }, { place: 'Moon Bank', area: 'XX-2' }, { place: 'Star Hill', area: 'XX-3' }];
+    await act(async () => {
+      root.render(<MapChart id="m" {...desc} areas={[pack(sun, moon)]} data={answer} loadAreas={loadAreas} width={300} height={200} />);
+      await Promise.resolve();
+    });
+    expect(marks(0)).toHaveLength(3);
+    expect(host.querySelector('[data-rfm-unknown]')).toBeNull();
+    expect(omissions()).toEqual([]);
+  });
+
+  it('keeps distinct shared keys ambiguous and resolves unique IDs and complete territory unions', () => {
+    const namesake = outline('XX-4', 'Sun Meadow', 21);
+    const idx = indexFeatures([pack(sun, moon), pack({...sun}, namesake)]);
+    expect(featureOf({ place: 'Sun Meadow' }, desc, idx)).toBeUndefined();
+    expect(featureOf({ place: 'Sun Meadow', area: 'XX-4' }, desc, idx)).toBe(namesake);
+    expect(featureOf({ area: 'XX-1|XX-2' }, desc, idx)?.geometry).toMatchObject({
+      type: 'MultiPolygon', coordinates: [expect.any(Array), expect.any(Array)],
+    });
+  });
+
+  it('never draws either candidate for a conflicting ID, including as part of a union', () => {
+    const conflict = outline('XX-1', 'Another Meadow', 23);
+    const idx = indexFeatures([pack(sun, moon), pack(conflict)]);
+    expect(featureOf({ area: 'XX-1' }, desc, idx)).toBeUndefined();
+    expect(featureOf({ place: 'Sun Meadow' }, desc, idx)).toBeUndefined();
+    expect(featureOf({ place: 'Another Meadow' }, desc, idx)).toBeUndefined();
+    expect(featureOf({ area: 'XX-1|XX-2' }, desc, idx)).toBeUndefined();
+    expect(featureOf({ place: 'Moon Bank' }, desc, idx)).toBe(moon);
+  });
+
+  it('keeps drawable territory members and names missing boundaries without calling them unknown', async () => {
+    const areas = [pack(sun, moon, { ...outline('XX-4', 'Hollow', 25), geometry: null })];
+    const data = [{ place: 'West Territory', area: 'XX-1|XX-4' }, { place: 'Hollow', area: 'XX-4' }];
+    await act(() => {
+      root.render(<MapChart id="m" {...desc} areas={areas} data={data} width={300} height={200} />);
+      return Promise.resolve();
+    });
+    expect(marks(0)).toHaveLength(1);
+    expect(marks(0)[0]?.getAttribute('d')).toMatch(/^M/);
+    expect(host.querySelector('[data-rfm-unknown]')).toBeNull();
+    await toggle(true);
+    expect(omissions()).toEqual(['West Territory: No boundary for Hollow', 'Hollow: No boundary to draw']);
+  });
+
+  it('opens above the marks without clearing a selection, and follows selection and clear', async () => {
+    const sunRow = { place: 'Sun Meadow' };
+    const selectionAnswer = [sunRow, { place: 'Filtered Ridge' }];
+    const all = [sunRow, { place: 'Lost Ridge' }];
+    const changes = vi.fn<(selection: Selection) => void>();
+    function Selectable(): React.JSX.Element {
+      const [data, setData] = useState(all);
+      return <MapChart id="m" {...desc} data={data} width={300} height={200} onSelect={(next) => {
+        changes(next);
+        setData(next.length ? selectionAnswer : all);
+      }} />;
+    }
+    await act(() => {
+      root.render(<Selectable />);
+      return Promise.resolve();
+    });
+    const map = host.querySelector('[data-rfm-chart="m"]');
+    const marksContainer = [...(map?.children ?? [])].find((el): el is HTMLElement => el instanceof HTMLElement && el.querySelector('svg.marks') !== null);
+    const note = host.querySelector('details')?.parentElement;
+    expect(note?.style.zIndex).toBe('2');
+    expect(Number(note?.style.zIndex)).toBeGreaterThan(Number(marksContainer?.style.zIndex));
+    await act(() => {
+      marks(0)[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return Promise.resolve();
+    });
+    expect(changes).toHaveBeenLastCalledWith([{ place: 'Sun Meadow' }]);
+    await toggle(true);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(omissions()).toEqual(['Filtered Ridge: No matching outline']);
+    await act(() => {
+      host.querySelector('svg.marks')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return Promise.resolve();
+    });
+    expect(changes).toHaveBeenLastCalledWith([]);
+    await vi.waitFor(() => expect(omissions()).toEqual(['Lost Ridge: No matching outline']));
+  });
+
+  it('only mounts the complete list while open, with answer-row numbers and plain conflict and colour reasons', async () => {
+    const areas = [pack(sun, moon, star), pack(outline('XX-1', 'Elsewhere', 23))];
+    const data = [{ place: 'Sun Meadow' }, { place: 'Sun Meadow' }, { place: 'Moon Bank', amount: Infinity }, { place: 'Star Hill', amount: 10 }];
+    await act(() => {
+      root.render(<MapChart id="m" {...desc} areas={areas} data={data} color={amount.continuous} width={300} height={200} />);
+      return Promise.resolve();
+    });
+    expect(marks(0)).toHaveLength(1);
+    expect(host.querySelector('details ul')).toBeNull();
+    await toggle(true);
+    expect(omissions()).toEqual([
+      'Sun Meadow (row 1): Conflicting outlines for this place',
+      'Sun Meadow (row 2): Conflicting outlines for this place',
+      'Moon Bank: Missing or invalid colour value',
+    ]);
+    expect(host.querySelector('details p')?.textContent).toBe('Row numbers refer to the current results.');
+    await toggle(false);
+    expect(host.querySelector('details ul')).toBeNull();
+  });
+
+  it('reports the served fill omissions separately from geographic unknowns and non-fill layers', async () => {
+    const layers = [
+      { ...desc, grain: 1, color: amount.continuous, tooltip: [place.discrete, amount.continuous],
+        areas: [pack(sun, moon, star, outline('XX-4', 'Shore', 20), outline('XX-5', 'Shore', 25),
+          { ...outline('XX-6', 'Hollow', 30), geometry: null })] },
+      { kind: 'symbol' as const, location: city, color: amount.continuous, grain: 0 },
+    ];
+    const numeric = [{ group: 1, place: 'Sun Meadow', amount: 10 }, { group: 1, place: 'Moon Bank', amount: 40 }];
+    const nullFill = { group: 1, place: 'Star Hill', amount: null };
+    const answer = [...numeric, nullFill, { group: 1, place: 'Shore' }, { group: 1, place: 'Hollow', area: 'XX-6' },
+      { group: 1, place: 'Lost Ridge', area: 'XX-9' }, { group: 1, place: null },
+      { group: 0, city: 'Dot', lat: 6, lon: 9, amount: 4 }, { group: 0, city: 'Null Dot', lat: 6, lon: 11, amount: null }];
+    const group = field('group', 'number');
+    const render = async (data: typeof answer): Promise<void> => act(async () => {
+      root.render(<MapChart id="m" kind="filled" data={data} layers={layers} grain={group} latitude={lat} longitude={lon} width={300} height={200} />);
+      await Promise.resolve();
+    });
+    await render(answer);
+    await toggle(true);
+    expect(omissions()).toEqual([
+      'Star Hill (layer 1): Missing or invalid colour value',
+      'Shore (layer 1): Ambiguous place name',
+      'Hollow (layer 1): No boundary to draw',
+      'Lost Ridge (layer 1): No outline for this place',
+      '(Blank place) (layer 1): No matching outline',
+    ]);
+    expect(host.querySelector('summary')?.textContent).toBe('5 filled-map rows with missing fills');
+    expect(host.querySelector('[data-rfm-unknown]')?.textContent).toBe('3 unknown');
+    expect(marks(0)).toHaveLength(2);
+    expect(marks(1)).toHaveLength(1);
+    const fills = (): (string | null)[] => marks(0).map((mark) => mark.getAttribute('fill'));
+    const withNull = fills();
+    const compiled = compileMap({ ...desc, color: amount.continuous, tooltip: [place.discrete, amount.continuous] }, [nullFill], 300, 200);
+    const nullRow = compiled.data['rfm_map_rows']?.[0];
+    expect(nullRow).toMatchObject({ place: 'Star Hill', amount: null });
+    expect(nullRow?.['__rfm_map_tooltip']).toContain('Star Hill');
+    await render(numeric);
+    expect(omissions()).toEqual([]);
+    expect(host.querySelector('[data-rfm-unknown]')).toBeNull();
+    expect(fills()).toEqual(withNull);
+    await render(answer);
+    await vi.waitFor(() => expect(host.querySelector('details')?.open).toBe(true));
+    expect(omissions()).toHaveLength(5);
   });
 });
 

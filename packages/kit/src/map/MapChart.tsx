@@ -14,7 +14,7 @@ import { CollectingLogger, createChartView, type Row } from '../render.js';
 import { surfaceOrigin } from '../surface.js';
 import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph, type StyledLine } from '../text.js';
 import { markStage } from '../timing.js';
-import { compileMap, MAP_LAYER, MAP_ROW, mapLayers, mapMarkFields, mapMarkValues, mapSelectionFields, type MapDescription, type MapLayer } from './compile.js';
+import { compileMapForView, MAP_LAYER, MAP_ROW, mapLayers, mapMarkFields, mapMarkValues, mapSelectionFields, type FillOmission, type MapDescription, type MapLayer } from './compile.js';
 import { extentAttribute, mapFrame, viewProjection, type FramePadding } from './frame.js';
 import type { AreaLoader } from './regions.js';
 
@@ -258,7 +258,8 @@ function drawAllMapTooltips(
  * joined in path order (`path`), filled by their area (`filled`), or stroked along the line their spatial value holds (`line`), over outlines bundled with the app, in Web Mercator fitted to the marks. With `basemap`,
  * the land is drawn as Tableau's background map of that style (its sea, land and borders); there are
  * no streets, terrain or place labels. Rows that cannot be placed are counted in the corner as
- * Tableau's "N unknown" indicator does (`data-rfm-unknown`). The credits the placing data's licence
+ * Tableau's "N unknown" indicator does (`data-rfm-unknown`). An expandable note names returned
+ * rows with missing fills and explains why. The credits the placing data's licence
  * requires (`credit`) are drawn small in the bottom-right corner (`data-rfm-map-credit`). The land is drawn by a view of its own
  * under the marks, in an element marked `data-rfm-map-background`: the probe reads only the marks'
  * view (plot, mark positions, tooltips), and the land is the map's background, as Tableau's basemap
@@ -283,7 +284,28 @@ export function MapChart(props: MapChartProps): ReactElement {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unknown, setUnknown] = useState(0);
+  const [disclosure, setDisclosure] = useState<{ data: readonly Row[]; omissions: readonly FillOmission[] } | null>(null);
+  const [disclosureOpen, setDisclosureOpen] = useState(false);
   const [streetScale, setStreetScale] = useState(false);
+  const omitted = disclosure?.data === data ? disclosure.omissions : undefined;
+  const layered = props.layers !== undefined;
+  const omissionList = useMemo(() => {
+    if (!disclosureOpen || !omitted) return null;
+    const repeated = new Map<string, number>();
+    const placeKey = ({ layer, place }: FillOmission): string => `${layer}:${place}`;
+    for (const item of omitted) {
+      const key = placeKey(item);
+      repeated.set(key, (repeated.get(key) ?? 0) + 1);
+    }
+    return {
+      numbered: [...repeated.values()].some((count) => count > 1),
+      items: omitted.map((item) => {
+        const layer = layered ? ` (layer ${item.layer + 1})` : '';
+        const row = (repeated.get(placeKey(item)) ?? 0) > 1 ? ` (row ${item.row + 1})` : '';
+        return <li key={`${item.layer}:${item.row}`}>{item.place}{layer}{row}: {item.reason}</li>;
+      }),
+    };
+  }, [disclosureOpen, omitted, layered]);
 
   const title = typeof props.title === 'string' ? [{ runs: [{ text: props.title }] }] : props.title;
   const titleKey = JSON.stringify(title ?? null);
@@ -423,7 +445,8 @@ export function MapChart(props: MapChartProps): ReactElement {
             : { ...desc, areas: [...(desc.areas ?? []), ...more] };
         }
       }
-      const compiled = compileMap(desc, data, width, plotHeight);
+      const omissions: FillOmission[] = [];
+      const compiled = compileMapForView(desc, data, width, plotHeight, omissions);
       structure = compiled.structure;
       judgedByLabel = compiled.judgedByLabel;
       templates = compiled.tooltips;
@@ -458,6 +481,7 @@ export function MapChart(props: MapChartProps): ReactElement {
       if (disposed) return;
       stateFrame(rootRef.current, view, chart.compiled.vega);
       setError(null);
+      setDisclosure(omissions.length ? { data, omissions } : null);
       setRendered((n) => n + 1);
       registration.rendered(chart.view, chart.compiled.scaleNames, log);
       markStage('chart', id, 'drawn');
@@ -466,6 +490,7 @@ export function MapChart(props: MapChartProps): ReactElement {
       if (disposed) return;
       registration.failed(e, log);
       markStage('chart', id, 'drawn');
+      setDisclosure(null);
       setError(errorMessage(e));
     });
     return () => {
@@ -562,19 +587,39 @@ export function MapChart(props: MapChartProps): ReactElement {
           ))}
         </div>
       ) : null}
-      {unknown > 0 ? (
+      {unknown > 0 || omitted ? (
         <div
-          data-rfm-unknown={unknown}
           style={{
             position: 'absolute',
             right: 4,
             bottom: 2 + credits.length * CREDIT_LINE,
+            zIndex: omitted ? 2 : undefined,
             fontSize: 9,
             color: '#666666',
             pointerEvents: 'none',
+            textAlign: 'right',
+            maxWidth: 'calc(100% - 8px)',
           }}
         >
-          {unknown} unknown
+          {unknown > 0 ? <div data-rfm-unknown={unknown}>{unknown} unknown</div> : null}
+          {omitted ? (
+            <details
+              data-rfm-map-note=""
+              open={disclosureOpen}
+              onToggle={(event) => setDisclosureOpen(event.currentTarget.open)}
+              style={{ pointerEvents: 'auto', background: 'white', color: '#333', padding: '2px 4px', fontSize: 11 }}
+            >
+              <summary aria-live="polite">{omitted.length} filled-map {omitted.length === 1 ? 'row' : 'rows'} with missing fills</summary>
+              {omissionList ? (
+                <>
+                  {omissionList.numbered ? <p style={{ margin: 0, textAlign: 'start' }}>Row numbers refer to the current results.</p> : null}
+                  <ul style={{ maxHeight: Math.max(24, height / 3), overflow: 'auto', margin: 0, paddingInlineStart: 18, textAlign: 'start', overflowWrap: 'anywhere' }}>
+                    {omissionList.items}
+                  </ul>
+                </>
+              ) : null}
+            </details>
+          ) : null}
         </div>
       ) : null}
       {streetScale ? (
