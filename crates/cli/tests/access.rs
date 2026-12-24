@@ -66,14 +66,14 @@ fn datasheet_refusal(source: &Path, field: &str, code: &str) {
     let out = workspace.dir().join("page");
     let output = datasheet(source, "t0001", field, &out);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout).unwrap(),
+        json!({"byCode": {(code): 1}})
+    );
     assert!(
         stderr(&output).starts_with(&format!("error: {code}:")),
         "{}",
         stderr(&output)
-    );
-    assert_eq!(
-        serde_json::from_slice::<Value>(&output.stdout).unwrap(),
-        json!({"byCode": {(code): 1}})
     );
     assert_eq!(fs::read_dir(workspace.dir()).unwrap().count(), 1);
 }
@@ -165,6 +165,18 @@ fn datasheet_refuses_failed_query_proof_even_when_table_rows_match() {
     fs::write(path, altered).unwrap();
     save_access_oracle(source.dir(), &oracle);
     datasheet_refusal(source.dir(), "6", "ACC0718");
+}
+
+#[test]
+fn datasheet_reports_table_row_proof_failure() {
+    let source = bundle_with_table_proof_difference();
+    datasheet_refusal(source.dir(), "3", "ACC0710");
+}
+
+#[test]
+fn datasheet_reports_inventory_disagreement() {
+    let source = bundle_with_inventory_disagreement();
+    datasheet_refusal(source.dir(), "3", "ACC0806");
 }
 
 #[test]
@@ -1281,7 +1293,7 @@ fn data_failures_do_not_publish_or_overwrite() {
 
 #[test]
 fn data_refuses_failed_proof_disagreement_and_no_carried_table() {
-    use rfm_access::bundle::{Sha256Digest, open};
+    use rfm_access::bundle::open;
 
     let workspace = Fixture::new("sentinel", b"");
     let out = workspace.dir().join("project");
@@ -1297,23 +1309,7 @@ fn data_refuses_failed_proof_disagreement_and_no_carried_table() {
         serde_json::from_slice::<Value>(&output.stdout)
             .unwrap_or_else(|error| panic!("{error}: {}", stderr(&output)))
     };
-    let save = |root: &Path, oracle: &Oracle| {
-        fs::write(
-            root.join("oracle/oracle.json"),
-            serde_json::to_string_pretty(oracle).unwrap() + "\n",
-        )
-        .unwrap();
-    };
-
-    let disagreement = bundle("synthetic1");
-    let mut oracle = open(disagreement.dir()).unwrap().oracle;
-    oracle.tables[0]
-        .fields
-        .iter_mut()
-        .find(|f| f.type_code == 10 && f.required)
-        .unwrap()
-        .required = false;
-    save(disagreement.dir(), &oracle);
+    let disagreement = bundle_with_inventory_disagreement();
     assert_eq!(check(disagreement.dir(), true)["byCode"]["ACC0806"], 1);
 
     let withheld = bundle("synthetic6");
@@ -1323,13 +1319,39 @@ fn data_refuses_failed_proof_disagreement_and_no_carried_table() {
     fs::remove_file(rows.with_extension("hashes")).unwrap();
     fs::remove_file(&rows).unwrap();
     fs::remove_dir(rows.parent().unwrap()).unwrap();
-    save(withheld.dir(), &oracle);
+    save_access_oracle(withheld.dir(), &oracle);
     let report = check(withheld.dir(), false);
     assert_eq!(report["published"], false);
     assert_eq!(report["counts"]["byCode"]["ACC0704"], 1);
 
+    let proof = bundle_with_table_proof_difference();
+    let report = check(proof.dir(), false);
+    assert_eq!(report["published"], false);
+    assert_eq!(report["counts"]["byCode"]["ACC0710"], 1);
+    assert_eq!(report["differences"][0]["key"], json!(["1"]));
+    assert_eq!(report["differences"][0]["changed"], 1);
+    let summary = check(proof.dir(), true);
+    assert_eq!(summary["published"], false);
+    assert_eq!(summary["byCode"]["ACC0710"], 1);
+    assert!(!summary.to_string().contains("\"1\""));
+}
+
+fn bundle_with_inventory_disagreement() -> Fixture {
+    let source = bundle("synthetic1");
+    let mut oracle = rfm_access::bundle::open(source.dir()).unwrap().oracle;
+    oracle.tables[0]
+        .fields
+        .iter_mut()
+        .find(|f| f.type_code == 10 && f.required)
+        .unwrap()
+        .required = false;
+    save_access_oracle(source.dir(), &oracle);
+    source
+}
+
+fn bundle_with_table_proof_difference() -> Fixture {
     let proof = bundle("synthetic1");
-    let mut oracle = open(proof.dir()).unwrap().oracle;
+    let mut oracle = rfm_access::bundle::open(proof.dir()).unwrap().oracle;
     let index = oracle.tables[2].rows.as_mut().unwrap();
     let rows_path = proof.dir().join("oracle").join(&index.file);
     let hashes_path = rows_path.with_extension("hashes");
@@ -1345,16 +1367,8 @@ fn data_refuses_failed_proof_disagreement_and_no_carried_table() {
     fs::write(hashes_path, &hashes).unwrap();
     index.sha256 = Sha256Digest::of(rows.as_bytes());
     index.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
-    save(proof.dir(), &oracle);
-    let report = check(proof.dir(), false);
-    assert_eq!(report["published"], false);
-    assert_eq!(report["counts"]["byCode"]["ACC0710"], 1);
-    assert_eq!(report["differences"][0]["key"], json!(["1"]));
-    assert_eq!(report["differences"][0]["changed"], 1);
-    let summary = check(proof.dir(), true);
-    assert_eq!(summary["published"], false);
-    assert_eq!(summary["byCode"]["ACC0710"], 1);
-    assert!(!summary.to_string().contains("\"1\""));
+    save_access_oracle(proof.dir(), &oracle);
+    proof
 }
 
 #[test]

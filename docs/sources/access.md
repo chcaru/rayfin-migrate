@@ -1141,15 +1141,18 @@ writes `data-app-input.json` (existing version 2), `engine.json`, and `coverage.
 absent or empty directory.
 Use the table ID from `access data` and the one-based ordinal in the engine's full schema.
 Run `rfm-assembler forms <data-app-input.json> --engine <engine.json> --out <app>`, then run
-`npm run build:fixture` in the generated app. That build contains the exported rows and reads no
-Fabric. Its files are private source data. The ordinary build has no data source and shows a
-missing-binding error, not an empty table. Do not deploy this app.
+`npm run build:fixture` in the generated app. That build reads no Fabric.
+Keep the command output, the generated app folder, and its fixture build private. `engine.json`
+and the app's `packages/frontend/fixtures/records.json` hold exported rows, and the fixture build
+contains them. The ordinary build has no data source and shows a missing-binding error, not an
+empty table. Do not deploy this app.
 
 The page shows one visible, carried base table's Long Integer primary key (including integer
 AutoNumber) and one stored Short Text field (1–255), in ascending key order. It has no writes
 or saved form layout. The page and database identities are generated; the columns carry their
 individual source fields. The page uses fixed en-US settings. Null and empty remain distinct in the
-fixture but both draw blank. Text is not markup; display may clip it or collapse whitespace.
+fixture but both draw blank. Text is not markup. Display may clip text, collapse whitespace,
+and omit or replace control characters or unpaired surrogates.
 Coverage records the selection, not a whole-database migration. Failure writes no page.
 
 | Code | Error |

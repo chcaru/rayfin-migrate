@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Test the Access datasheet's proof and text edge cases
+
+Tests cover an export changed between passes or replaced after proof, damaged attachments,
+differing table proofs, inventory disagreement, unsuitable keys and exact exported text.
+The guide identifies which outputs hold private rows. No command result changes.
+
 ## 2026-12-24: Test paired Power BI definition waits
 
 Loopback tests cover unequal waits, immediate and pending replies in the same pair, and

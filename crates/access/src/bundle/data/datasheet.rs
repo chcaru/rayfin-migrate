@@ -422,9 +422,13 @@ const REGIONAL: &str = r#"{
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::{Error as BundleError, Sha256Digest, ValueType, rows::hash_row};
+    use super::super::super::{
+        BundleFile, Error as BundleError, Sha256Digest, ValueType, rows::hash_row,
+    };
+    use super::super::{ReadBoundary, SCRIPT, plan::plan, write_project};
     use super::*;
     use rfm_testkit::{Fixture, access::bundle};
+    use serde::Deserialize;
     use serde_json::Value;
 
     fn oracle(source: &Fixture) -> Oracle {
@@ -473,27 +477,42 @@ mod tests {
     }
 
     fn populate_thing(source: &Fixture, keys: impl IntoIterator<Item = i32>) {
+        write_rows(
+            source,
+            0,
+            keys.into_iter().map(|key| {
+                let id = key.to_string();
+                let caption = format!("row {key}");
+                (
+                    format!("{id}\t{caption}\t\\N"),
+                    vec![
+                        Cell::Text(id.encode_utf16().collect()),
+                        Cell::Text(caption.encode_utf16().collect()),
+                        Cell::Null,
+                    ],
+                )
+            }),
+        );
+    }
+
+    fn write_rows(
+        source: &Fixture,
+        table: usize,
+        records: impl IntoIterator<Item = (String, Vec<Cell>)>,
+    ) {
         let mut oracle = oracle(source);
         let mut rows = String::new();
         let mut hashes = String::new();
-        let index = oracle.tables[0].rows.as_mut().unwrap();
-        let mut bag: Vec<_> = keys
+        let index = oracle.tables[table].rows.as_mut().unwrap();
+        let mut bag: Vec<_> = records
             .into_iter()
-            .map(|key| {
-                let (id, caption) = (key.to_string(), format!("row {key}"));
-                let hash = hash_row(&[
-                    Cell::Text(id.encode_utf16().collect()),
-                    Cell::Text(caption.encode_utf16().collect()),
-                    Cell::Null,
-                ]);
-                (hash, id, caption)
-            })
+            .map(|(line, cells)| (hash_row(&cells), line))
             .collect();
         bag.sort_unstable();
-        for (hash, id, caption) in bag {
-            writeln!(rows, "{id}\t{caption}\t\\N").unwrap();
+        index.count = bag.len() as u64;
+        for (hash, line) in bag {
+            writeln!(rows, "{line}").unwrap();
             writeln!(hashes, "{hash}").unwrap();
-            index.count += 1;
         }
         index.sha256 = Sha256Digest::of(rows.as_bytes());
         index.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
@@ -501,6 +520,210 @@ mod tests {
         fs::write(path.with_extension("hashes"), hashes).unwrap();
         fs::write(path, rows).unwrap();
         save(source, &oracle);
+    }
+
+    fn proved_rows(source: &Fixture, table: TableId) -> Proof {
+        let scratch = destination();
+        let report = write_project(source.dir(), scratch.dir().join("sql")).unwrap();
+        assert!(report.published);
+        let proved = report.tables.iter().find(|r| r.id == table).unwrap();
+        assert!(proved.carried && proved.rows == proved.rows_proved && proved.rows > 0);
+        Proof {
+            rows_proved: BTreeMap::from([(table, proved.rows_proved)]),
+            ..Proof::default()
+        }
+    }
+
+    #[test]
+    fn preserves_text_code_units_in_the_engine_fixture() {
+        #[derive(Deserialize)]
+        struct Rows {
+            rows: Vec<(Value, Box<RawValue>)>,
+        }
+        #[derive(Deserialize)]
+        struct EngineRows {
+            entities: BTreeMap<String, Rows>,
+        }
+        #[derive(Deserialize)]
+        struct TextValue {
+            kind: String,
+            value: Box<RawValue>,
+        }
+        let source = bundle("synthetic6");
+        write_rows(
+            &source,
+            0,
+            [
+                (1, "tail  ", "tail  ".encode_utf16().collect()),
+                (2, r"A\r\n\t\u0000z", "A\r\n\t\0z".encode_utf16().collect()),
+                (3, r"\uDFFF\uD800", vec![0xdfff, 0xd800]),
+            ]
+            .map(|(id, raw, units)| {
+                (
+                    format!("{id}\t{raw}\t\\N"),
+                    vec![
+                        Cell::Text(id.to_string().encode_utf16().collect()),
+                        Cell::Text(units),
+                        Cell::Null,
+                    ],
+                )
+            }),
+        );
+        let scratch = destination();
+        let out = scratch.dir().join("page");
+        assert_eq!(write(source.dir(), "t0001", 2, &out).unwrap(), 3);
+        let engine: EngineRows =
+            serde_json::from_slice(&fs::read(out.join("engine.json")).unwrap()).unwrap();
+        let rows = &engine.entities["t0001"].rows;
+        assert_eq!(rows.len(), 3);
+        for (id, (key, _)) in (1..=3).zip(rows) {
+            assert_eq!(key, &number(id));
+        }
+        for (i, expected) in ["tail  ", "A\r\n\t\0z"].into_iter().enumerate() {
+            assert_eq!(
+                serde_json::from_str::<Value>(rows[i].1.get()).unwrap(),
+                text(expected)
+            );
+        }
+        let unpaired: TextValue = serde_json::from_str(rows[2].1.get()).unwrap();
+        assert_eq!(unpaired.kind, "text");
+        assert_eq!(
+            unpaired.value.get().to_ascii_lowercase(),
+            r#""\udfff\ud800""#
+        );
+    }
+
+    #[test]
+    fn refuses_same_count_replacement_after_table_proof() {
+        let source = bundle("synthetic6");
+        populate_thing(&source, [1]);
+        let inspected = super::super::super::open(source.dir()).unwrap();
+        let table = inspected.oracle.tables[0].id;
+        let proof = proved_rows(&source, table);
+        populate_thing(&source, [2]);
+
+        let scratch = destination();
+        let out = scratch.dir().join("page");
+        fs::create_dir(&out).unwrap();
+        let request = Request {
+            table,
+            field: 2,
+            out: &out,
+            count: &mut 0,
+        };
+        let result = request.emit(
+            source.dir(),
+            &inspected,
+            &plan(&inspected.oracle),
+            Some(&proof),
+        );
+        assert!(
+            matches!(&result, Err(Error::Datasheet(code, _)) if code == &codes::DATASHEET_PROOF),
+            "{result:?}"
+        );
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn refuses_attachment_damaged_after_table_proof() {
+        let source = bundle("query-calculated");
+        let inspected = super::super::super::open(source.dir()).unwrap();
+        let table = inspected.oracle.tables[0].id;
+        let proof = proved_rows(&source, table);
+        let part = source.dir().join("oracle/tables/t0001-a4.jsonl");
+        let mut bytes = fs::read(&part).unwrap();
+        bytes.insert(1, b' ');
+        fs::write(part, bytes).unwrap();
+
+        let scratch = destination();
+        let out = scratch.dir().join("page");
+        fs::create_dir(&out).unwrap();
+        let request = Request {
+            table,
+            field: 2,
+            out: &out,
+            count: &mut 0,
+        };
+        let result = request.emit(
+            source.dir(),
+            &inspected,
+            &plan(&inspected.oracle),
+            Some(&proof),
+        );
+        assert!(
+            matches!(&result, Err(Error::Bundle(BundleError::DigestMismatch(
+                BundleFile::Attachments(id, 4)
+            ))) if id == &table),
+            "{result:?}"
+        );
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn refuses_a_differing_table_proof_before_projecting() {
+        let source = bundle("synthetic3");
+        let table = oracle(&source).tables[0].id;
+        let scratch = destination();
+        let out = scratch.dir().join("page");
+        let sql = scratch.dir().join("sql");
+        fs::create_dir(&out).unwrap();
+        let request = Request {
+            table,
+            field: 6,
+            out: &out,
+            count: &mut 0,
+        };
+        let result = write_project_and_page(
+            source.dir(),
+            &sql,
+            |boundary, project| {
+                if boundary == ReadBoundary::Proof {
+                    let script = project.join(SCRIPT);
+                    let text = fs::read_to_string(&script).unwrap();
+                    assert!(text.contains("1.5000"));
+                    fs::write(script, text.replacen("1.5000", "7.5000", 1)).unwrap();
+                }
+            },
+            Some(request),
+        );
+        assert!(
+            matches!(&result, Err(Error::Datasheet(code, _)) if code == &codes::SQL_ROW_PROOF),
+            "{result:?}"
+        );
+        assert!(!sql.exists());
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn refuses_export_changed_between_sql_passes() {
+        let source = bundle("synthetic6");
+        populate_thing(&source, [1]);
+        let mut changed = oracle(&source);
+        let table = changed.tables[0].id;
+        changed.database.bytes += 1;
+        let scratch = destination();
+        let out = scratch.dir().join("page");
+        let sql = scratch.dir().join("sql");
+        fs::create_dir(&out).unwrap();
+        let request = Request {
+            table,
+            field: 2,
+            out: &out,
+            count: &mut 0,
+        };
+        let result = write_project_and_page(
+            source.dir(),
+            &sql,
+            |boundary, _| {
+                if boundary == ReadBoundary::Proof {
+                    save(&source, &changed);
+                }
+            },
+            Some(request),
+        );
+        assert!(matches!(result, Err(Error::ChangedBundle)), "{result:?}");
+        assert!(!sql.exists());
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
     }
 
     #[test]
@@ -601,21 +824,44 @@ mod tests {
         refused(&source, "t0001", 1, codes::DATASHEET_PROJECTION);
         refused(&source, "t0001", 3, codes::DATASHEET_PROJECTION);
         refused(&source, "t0001", 0, codes::DATASHEET_PROJECTION);
-        refused(
-            &bundle("synthetic1"),
-            "t0002",
-            2,
-            codes::DATASHEET_PROJECTION,
-        );
+        let source = bundle("query-calculated");
+        refused(&source, "t0001", 4, codes::DATASHEET_PROJECTION);
+        refused(&source, "t0001", 5, codes::DATASHEET_PROJECTION);
+    }
+
+    #[test]
+    fn refuses_a_missing_primary_key() {
         refused(
             &bundle("query-star"),
             "t0001",
             2,
             codes::DATASHEET_PROJECTION,
         );
-        let source = bundle("query-calculated");
-        refused(&source, "t0001", 4, codes::DATASHEET_PROJECTION);
-        refused(&source, "t0001", 5, codes::DATASHEET_PROJECTION);
+    }
+
+    #[test]
+    fn refuses_selecting_the_autonumber_key_as_the_text_field() {
+        let source = bundle("synthetic6");
+        populate_thing(&source, [1]);
+        refused(&source, "t0001", 1, codes::DATASHEET_PROJECTION);
+    }
+
+    #[test]
+    fn refuses_a_composite_key_even_when_its_first_parts_are_distinct() {
+        let source = bundle("synthetic1");
+        write_rows(
+            &source,
+            1,
+            [("1", "light"), ("2", "home")].map(|(id, tag)| {
+                (
+                    format!("{id}\t{tag}"),
+                    [id, tag]
+                        .map(|value| Cell::Text(value.encode_utf16().collect()))
+                        .into(),
+                )
+            }),
+        );
+        refused(&source, "t0002", 2, codes::DATASHEET_PROJECTION);
     }
 
     #[test]
