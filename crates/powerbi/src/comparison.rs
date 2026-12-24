@@ -7,6 +7,7 @@
 )]
 
 mod capture;
+mod count;
 pub mod join;
 mod values;
 
@@ -14,6 +15,7 @@ pub use capture::{
     Basis, Capture, Column, ColumnRole, Direction, Filter, NativeType, Page, Part, RowRole,
     SortKey, State, Visual, VisualSort,
 };
+pub use count::CountPlanError;
 pub use values::{
     Candidate, MeasureStats, NativeRow, NativeTable, Projection, StatisticsCoverage,
     VisualComparison, WindowCheck, compare_visual, decimal4_units, projection_id,

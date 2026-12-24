@@ -4,6 +4,7 @@ use std::fmt::{self, Write};
 
 use crate::Limit;
 use crate::budget::Budget;
+use crate::dax_token::{escaped, qualified};
 
 use super::Shape;
 use super::filters::{Literal, Test};
@@ -166,14 +167,7 @@ pub(super) struct Qualified<'a>(pub(super) Field<'a>);
 
 impl fmt::Display for Qualified<'_> {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(out, "{}[", TableName(self.0.table))?;
-        for (i, part) in self.0.name.split(']').enumerate() {
-            if i != 0 {
-                out.write_str("]]")?;
-            }
-            out.write_str(part)?;
-        }
-        out.write_str("]")
+        qualified(out, self.0.table, self.0.name)
     }
 }
 
@@ -183,18 +177,6 @@ impl fmt::Display for TableName<'_> {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         escaped(out, self.0, '\'')
     }
-}
-
-fn escaped(f: &mut fmt::Formatter<'_>, text: &str, quote: char) -> fmt::Result {
-    f.write_char(quote)?;
-    for (index, part) in text.split(quote).enumerate() {
-        if index != 0 {
-            f.write_char(quote)?;
-            f.write_char(quote)?;
-        }
-        f.write_str(part)?;
-    }
-    f.write_char(quote)
 }
 
 struct ValueExpr<'a>(Value<'a>);

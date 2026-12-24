@@ -1,0 +1,110 @@
+use super::*;
+use serde_json::json;
+
+fn filter(scope: &str, owner: &str, field: &str, ty: &str, values: Value) -> Filter {
+    serde_json::from_value(json!({
+        "scope": scope, "ownerId": owner, "op": "in", "type": ty, "values": values,
+        "fieldId": projection_id("Data", field, Projection::Group),
+    }))
+    .unwrap()
+}
+
+#[test]
+fn count_is_distinct_display_grain_under_all_scoped_predicates() {
+    let dax = render(
+        "page",
+        "visual",
+        [("Data", "Color"), ("Data", "Bucket"), ("Data", "Color")].into_iter(),
+        [("Data", "First", None), ("Data", "Second", Some("MAX"))].into_iter(),
+        &[
+            filter("report", "report", "Color", "text", json!(["a", "b"])),
+            filter("page", "page", "Color", "text", json!(["b", "c"])),
+            filter("visual", "visual", "Bucket", "i64", json!(["0", "1", "2"])),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        dax,
+        r#"EVALUATE ROW("GroupCount", CONVERT(COALESCE(COUNTROWS(FILTER(SUMMARIZECOLUMNS('Data'[Color], 'Data'[Bucket],
+FILTER(ALL('Data'[Color]), ('Data'[Color] IN { "a", "b" }) && ('Data'[Color] IN { "b", "c" })),
+FILTER(ALL('Data'[Bucket]), ('Data'[Bucket] IN { 0, 1, 2 })), "@rfmCount0", 'Data'[First], "@rfmCount1", MAX('Data'[Second])),
+NOT ISBLANK([@rfmCount0]) || NOT ISBLANK([@rfmCount1]))), 0), INTEGER))
+"#
+    );
+    // Worked example, not executed.
+    // (a,0,9,9) and (b,3,9,9) are filtered out. (b,0,blank,blank) is dropped.
+    // Duplicated source rows for (b,1,blank,7) keep one group; (b,2,0,blank) keeps one.
+    // The full count is 2. Restricting Bucket to 0 alone would give 0, not BLANK.
+}
+
+#[test]
+fn quoted_tokens_and_native_members() {
+    assert_eq!(
+        field_token("Ta'ble\n", "a]b\"c\n").unwrap(),
+        "'Ta''ble\n'[a]]b\"c\n]"
+    );
+    #[rustfmt::skip]
+    let tokens = [
+        (NativeType::Text, json!("4\"\n"), "\"4\"\"\n\""),
+        (NativeType::Text, json!("4"), "\"4\""),
+        (NativeType::I64, json!("4"), "4"),
+        (NativeType::I64, json!("-9223372036854775808"), "(-9223372036854775807 - 1)"),
+        (NativeType::F64, json!("4.25"), "4.25e0"),
+        (NativeType::Decimal4, json!("9007199254740993001"), "(CURRENCY(900719925474099) + CURRENCY(0.3001))"),
+        (NativeType::Bool, json!(false), "FALSE()"),
+        (NativeType::DateTime, json!("2026-01-02T03:04:05"), "dt\"2026-01-02T03:04:05\""),
+        (NativeType::I64, Value::Null, "BLANK()"),
+    ];
+    for (ty, value, expected) in tokens {
+        let mut token = String::new();
+        literal(&mut token, ty, &value).unwrap();
+        assert_eq!(token, expected);
+    }
+    for (value, currency) in [
+        ("-3001", "(CURRENCY(0) + CURRENCY(-0.3001))"),
+        ("10001", "(CURRENCY(1) + CURRENCY(0.0001))"),
+    ] {
+        let dax = render(
+            "page",
+            "visual",
+            [("Data", "Color")].into_iter(),
+            [("Data", "First", None)].into_iter(),
+            &[filter("page", "page", "Price", "decimal4", json!([value]))],
+        )
+        .unwrap();
+        assert!(
+            dax.contains(&format!("('Data'[Price] IN {{ {currency} }})")),
+            "{dax}"
+        );
+    }
+}
+
+#[test]
+fn refuse_uncertified_or_lossy_members() {
+    let allowed = || filter("visual", "visual", "Color", "text", json!(["a"]));
+    #[rustfmt::skip]
+    let filters = [
+        Filter { owner_id: "sibling".into(), ..allowed() },
+        filter("page", "other", "Color", "text", json!(["a"])),
+        Filter { op: "notIn".into(), ..allowed() },
+        Filter { field_id: r#"["measure","Data","Color",null]"#.into(), ..allowed() },
+        Filter { ty: "unknown".into(), ..allowed() },
+        Filter { values: vec![json!("a"), Value::Null], ..allowed() },
+        Filter { values: vec![json!(1)], ..allowed() },
+        filter("visual", "visual", "Color", "text", json!(["a\0b"])),
+        filter("visual", "visual", "Date", "dateTime", json!(["2026-01-02T03:04:05.001"])),
+        filter("visual", "visual", "Date", "dateTime", json!(["1900-02-28T23:59:59"])),
+    ];
+    for f in filters {
+        let groups = [("Data", "Color")].into_iter();
+        let measures = [("Data", "First", None)].into_iter();
+        assert_eq!(
+            render("page", "visual", groups, measures, &[f]),
+            Err(NotRepresentable)
+        );
+    }
+    assert!(matches!(
+        field_token("Bad\0", "Name"),
+        Err(NotRepresentable)
+    ));
+}

@@ -15,7 +15,12 @@ use rfm_fabric::{
 use super::*;
 use crate::power_bi::bounded;
 
-#[allow(dead_code, reason = "The CLI uses only the typed and scalar fixtures")]
+mod counts;
+
+#[allow(
+    dead_code,
+    reason = "The CLI uses only part of the shared IPC fixture builder"
+)]
 #[path = "../../../../../fabric/tests/fixtures/bounded/ipc.rs"]
 mod ipc;
 
@@ -68,11 +73,16 @@ impl Read for RequestReader<'_> {
 }
 
 fn server(
-    replies: Vec<(u16, Vec<u8>, Option<&'static str>)>,
-) -> (ExecuteDaxQueriesTransport, std::thread::JoinHandle<()>) {
+    replies: Vec<(u16, Vec<u8>, Option<&str>)>,
+) -> (ExecuteDaxQueriesTransport, impl FnOnce()) {
+    let replies: Vec<_> = replies
+        .into_iter()
+        .map(|(status, bytes, hash)| (status, bytes, hash.map(str::to_owned)))
+        .collect();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let base = format!("http://{}/v1.0/myorg", listener.local_addr().unwrap());
+    let (done, end) = std::sync::mpsc::channel();
     let server = std::thread::spawn(move || {
         let total = replies.len();
         for (seen, (status, reply, hash)) in replies.into_iter().enumerate() {
@@ -123,6 +133,16 @@ fn server(
             .unwrap();
             stream.write_all(&reply).unwrap();
         }
+        loop {
+            let last = end.recv_timeout(Duration::from_millis(5));
+            assert!(
+                matches!(listener.accept(), Err(e) if e.kind() == io::ErrorKind::WouldBlock),
+                "unexpected extra request"
+            );
+            if !matches!(last, Err(std::sync::mpsc::RecvTimeoutError::Timeout)) {
+                break;
+            }
+        }
     });
     let tokens = EnvTokenProvider::with_lookup(|audience| {
         (audience == Audience::PowerBi.env_var()).then(|| "stand-in".into())
@@ -133,7 +153,10 @@ fn server(
             "workspace",
             "model",
         ),
-        server,
+        move || {
+            let _ = done.send(());
+            server.join().unwrap();
+        },
     )
 }
 
@@ -143,7 +166,7 @@ fn typed_projection_keeps_dates_wall_clock_values_and_exact_decimals() {
     let answer = transport
         .bounded_table("q", Instant::now() + Duration::from_secs(10))
         .unwrap();
-    server.join().unwrap();
+    server();
     let data = bounded::project(answer).unwrap();
     assert_eq!(
         data.columns
@@ -260,7 +283,7 @@ fn incomplete_not_run_and_unread_replies_are_holds_through_the_join() {
         transport,
         revision: Revision::Verified,
     });
-    server.join().unwrap();
+    server();
     for (id, reason) in [
         (SCALAR, Reason::UnsupportedType),
         (BAR, Reason::CompletenessUndecided),
@@ -313,7 +336,7 @@ fn exact_bound_app_ipc_and_revision_before_verdict() {
             transport,
             revision,
         });
-        server.join().unwrap();
+        server();
         let values = |id| values(&result, id);
         if revision == Revision::Verified {
             assert_eq!(values(SCALAR).outcome, Outcome::ProducedValuesMatched);

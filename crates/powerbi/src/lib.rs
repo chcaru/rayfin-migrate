@@ -4,6 +4,7 @@
 #![deny(clippy::disallowed_types, clippy::disallowed_methods)]
 
 mod budget;
+mod dax_token;
 mod decode;
 mod error;
 mod facts;

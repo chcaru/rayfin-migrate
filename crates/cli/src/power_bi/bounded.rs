@@ -1,4 +1,9 @@
-//! Service I/O for the certified static app request, deliberately not wired to dispatch.
+//! Service I/O for certified comparison requests, deliberately not wired to dispatch.
+//!
+//! Before activation, a complete window and independent no-reduction claim must not
+//! turn an unrenderable count plan's `NotRun` into a match.
+//! The change that wires a command must also add `comparison/count.rs`, `dax_token.rs`
+//! and `produce/dax.rs` to the offline report's rule print inputs.
 
 use std::time::Instant;
 
@@ -8,8 +13,8 @@ use rfm_fabric::{
     dax_requests::{BoundedFailure, ExecuteDaxQueriesTransport},
 };
 use rfm_powerbi::comparison::{
-    NativeType,
-    join::{AppRequest, Atom, Band, QueryFailure, ResultColumn, ResultRow, TypedResult},
+    CountPlanError, NativeType,
+    join::{AppRequest, Atom, Band, CountPlan, QueryFailure, ResultColumn, ResultRow, TypedResult},
 };
 
 pub(super) fn app(
@@ -35,6 +40,34 @@ fn classify(error: BoundedFailure) -> QueryFailure {
         BoundedFailure::Refused => QueryFailure::Refused,
         _ => QueryFailure::Incomplete,
     }
+}
+
+pub(super) fn count(
+    transport: &ExecuteDaxQueriesTransport,
+    deadline: Instant,
+    plan: CountPlan<'_>,
+) -> (Result<TypedResult, QueryFailure>, Option<CountPlanError>) {
+    let dax = match plan.render_count() {
+        Ok(Some(dax)) => dax,
+        Ok(None) => return (Err(QueryFailure::NotRun), None),
+        Err(reason) => return (Err(QueryFailure::NotRun), Some(reason)),
+    };
+    let result = transport
+        .bounded_table(&dax, deadline)
+        .map_err(classify)
+        .and_then(|answer| {
+            // Framing is already proved. An incompatible complete projection is a shape error,
+            // including cell kinds that the app projection cannot express.
+            let typed = project(answer).unwrap_or(TypedResult {
+                columns: vec![],
+                rows: vec![],
+            });
+            if Instant::now() >= deadline {
+                return Err(QueryFailure::Incomplete);
+            }
+            Ok(typed)
+        });
+    (result, None)
 }
 
 pub(super) fn project(answer: BoundedTable) -> Result<TypedResult, QueryFailure> {
@@ -83,7 +116,7 @@ pub(super) fn project(answer: BoundedTable) -> Result<TypedResult, QueryFailure>
                     })
                 })
                 .collect::<Result<_, _>>()?;
-            // The app's static query returns only detail rows, not total bands.
+            // Both static queries return only detail rows, not total bands.
             Ok(ResultRow {
                 band: Band::Detail,
                 cells,

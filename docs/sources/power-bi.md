@@ -886,15 +886,19 @@ An unreadable capture or other input error exits 1 without a finished card; inva
 cell data, queries or the capture's published identities.
 
 Separately, the Fabric library's bounded Arrow path is tested against a local stand-in
-with a test-only typed app-result adapter. No command uses it, and it doesn't attest the
-model or run an independent group-count query. The library uses the earlier of 30 seconds
-per request and the caller's deadline; this assumes a prompt token provider, because
-synchronous token lookup cannot be interrupted. It caps received bytes across attempts
-at 16 MiB and combined decoder inflation and allocation at 64 MiB. It allows up to
+with a test-only typed app-result adapter. No command uses it, and it doesn't attest the model.
+The library uses the earlier of 30 seconds per query and the caller's deadline. Synchronous token
+lookup cannot be interrupted, so a slow lookup can exceed that limit. It caps received bytes
+across attempts at 16 MiB and combined decoder
+inflation and allocation at 64 MiB. It allows up to
 10,000 rows per result or entries per dictionary, 128 columns per stream, 500,000 cells,
 and 256 record and dictionary batches combined. It reads at most one data stream plus one
 terminal error stream. Only the complete recorded refusal shape and code establish a
 refusal; local limits, incomplete replies and unverified trailers hold the comparison.
+
+The test-only bridge also counts distinct displayed groups with at least one nonblank measure
+under the comparison's certified filters, not from app rows. Scalar visuals and unsupported
+plans send no count. The tests use invented replies; the query has not run on the service.
 
 ## Version 1 capture records
 

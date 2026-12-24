@@ -3,6 +3,23 @@ use crate::comparison::{Capture, Direction, NativeRow, NativeTable, State};
 use serde_json::{Value, json};
 
 #[test]
+fn count_cannot_be_a_total_band() {
+    assert_eq!(
+        scalar(TypedResult {
+            columns: vec![ResultColumn {
+                name: "[GroupCount]".into(),
+                ty: NativeType::I64,
+            }],
+            rows: vec![ResultRow {
+                band: Band::GrandTotal,
+                cells: vec![Atom::Integer(3)],
+            }],
+        }),
+        None
+    );
+}
+
+#[test]
 fn window_cut_must_be_stable_even_before_the_tiebreaker() {
     let mut doc: Value = serde_json::from_slice(include_bytes!(
         "../../../../tests/fixtures/invented_comparison/capture.json"

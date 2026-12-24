@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Build the independent Power BI group count
+
+The test-only comparison bridge can send a separate count of displayed groups with at least
+one nonblank measure. It uses the comparison's certified filters and the bounded Arrow path.
+Scalar visuals do not send a count. No command uses the query; offline results are unchanged.
+
 ## 2026-12-23: Write proved SQL views for direct Access queries
 
 `access data` writes unordered views for saved SELECTs that name persisted columns of one
