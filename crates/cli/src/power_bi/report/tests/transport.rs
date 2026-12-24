@@ -22,7 +22,7 @@ mod counts;
     reason = "The CLI uses only part of the shared IPC fixture builder"
 )]
 #[path = "../../../../../fabric/tests/fixtures/bounded/ipc.rs"]
-mod ipc;
+pub(super) mod ipc;
 
 struct Loopback {
     transport: ExecuteDaxQueriesTransport,

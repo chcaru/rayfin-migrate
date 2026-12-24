@@ -165,6 +165,31 @@ impl fmt::Debug for Request {
 }
 
 impl Request {
+    /// Checks the serialized Arrow query before any token lookup or send.
+    #[must_use]
+    pub fn matches_arrow_query(&self, url: &str, text: &str) -> bool {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Body {
+            query: String,
+        }
+        self.method == Method::Post
+            && self.url == url
+            && self.audience == Audience::PowerBi
+            && self.headers.len() == 2
+            && self.headers.iter().any(|(name, value)| {
+                name.eq_ignore_ascii_case("accept")
+                    && value == "application/vnd.apache.arrow.stream"
+            })
+            && self.headers.iter().any(|(name, value)| {
+                name.eq_ignore_ascii_case("content-type") && value == "application/json"
+            })
+            && self.body.as_deref().is_some_and(|body| {
+                body.first() == Some(&b'{')
+                    && serde_json::from_slice::<Body>(body).is_ok_and(|body| body.query == text)
+            })
+    }
+
     /// A request without a body. `GET`, `HEAD` and `DELETE` are idempotent; other methods are
     /// not unless [`Request::idempotent`] says so.
     #[must_use]

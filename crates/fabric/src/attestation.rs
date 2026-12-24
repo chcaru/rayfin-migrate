@@ -121,6 +121,12 @@ pub struct Target {
 }
 
 impl Target {
+    /// Canonical addresses checked before this target was constructed.
+    #[must_use]
+    pub fn ids(&self) -> [&str; 3] {
+        [&self.workspace, &self.report, &self.model].map(Guid::as_str)
+    }
+
     /// Checks the closed short or expanded PBIR connection string against the selected IDs.
     /// Both names must come from the independently checked workspace and model.
     pub fn matches_connection(&self, connection: &str, workspace: &str, catalog: &str) -> bool {

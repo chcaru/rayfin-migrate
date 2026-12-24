@@ -41,6 +41,32 @@ fn recorded(sample: &str) -> Vec<u8> {
 }
 
 #[test]
+#[rustfmt::skip]
+fn checked_replies_require_one_complete_table_or_a_terminal_refusal() {
+    let data = ipc::typed();
+    let refusal = recorded("refusal");
+    let error = &refusal[448..];
+    for (status, body, expected) in [
+        (206, data.clone(), Incomplete),
+        (200, [&data[..], &data].concat(), Incomplete),
+        (200, error.to_vec(), Refused),
+        (200, [&data[..], error].concat(), Refused),
+        (200, [error, error].concat(), Incomplete),
+        (429, vec![], NotRun),
+    ] {
+        let server = FakeServer::start(vec![
+            Reply::status(status).header("Retry-After", "1").bytes(&body),
+            Reply::status(200).bytes(&data),
+        ]);
+        let clock = Arc::new(FakeClock::new());
+        let tx = transport(&server, HttpClient::new(Arc::new(StaticTokens)).with_clock(clock.clone()));
+        assert_eq!(tx.bounded_table_checked("q", clock.now() + Duration::from_secs(60), |_| true)
+            .unwrap().unwrap_err(), expected, "HTTP {status}, {} bytes", body.len());
+        assert_eq!(server.requests().len(), 1);
+    }
+}
+
+#[test]
 fn a_recorded_dictionary_lz4_refusal_is_an_engine_failure() {
     let server = FakeServer::start(vec![Reply::status(200).bytes(&recorded("refusal"))]);
     let tx = transport(&server, HttpClient::new(Arc::new(StaticTokens)));

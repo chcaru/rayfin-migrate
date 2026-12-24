@@ -28,6 +28,53 @@ use BoundedFailure::{Incomplete, NotRun, Refused};
 mod tests;
 
 impl ExecuteDaxQueriesTransport {
+    /// Reads a bounded result only if the caller approves the actual serialized request.
+    /// This opt-in path does not retry an app or count; its caller checks authority after each reply.
+    ///
+    /// # Errors
+    /// A rejected wire binding is distinct from an accepted request's query disposition.
+    pub fn bounded_table_checked(
+        &self,
+        text: &str,
+        run_deadline: Instant,
+        check: impl FnOnce(&crate::http::Request) -> bool,
+    ) -> Result<Result<BoundedTable, BoundedFailure>, crate::attestation::RevisionMismatch> {
+        let clock = self.client.clock();
+        let deadline = run_deadline.min(clock.now() + Duration::from_secs(30));
+        let response = self.client.send_checked_arrow(
+            &self.workspace_id,
+            &self.dataset_id,
+            text,
+            deadline,
+            check,
+        )?;
+        Ok((|| {
+            let response = response.map_err(|error| match error {
+                Error::TimedOut { .. } | Error::IncompleteBody => Incomplete,
+                _ => NotRun,
+            })?;
+            if clock.now() >= deadline {
+                return Err(Incomplete);
+            }
+            match response.status {
+                200 => {}
+                206 => return Err(Incomplete),
+                _ => return Err(NotRun),
+            }
+            let mut streams =
+                read_bounded(&response.body, clock, deadline).map_err(|_| Incomplete)?;
+            let last = streams.pop().ok_or(Incomplete)?;
+            if let Some(error) = terminal_error(&last.table) {
+                let earlier = streams.first().and_then(|s| terminal_error(&s.table));
+                return Err(earlier.map_or(error, |_| Incomplete));
+            }
+            if !streams.is_empty() {
+                return Err(Incomplete);
+            }
+            Ok(last)
+        })())
+    }
+
     /// Read one query result within the caller's deadline and the bounded path's 30-second
     /// request limit. Use a resident token provider: a synchronous provider cannot be
     /// interrupted while it is obtaining a token. This path does not attest the model or epoch.

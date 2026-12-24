@@ -9,6 +9,28 @@ use crate::{
     clippy::disallowed_types,
     reason = "The definition decoder already bounded this map"
 )]
+pub(crate) fn no_roles(parts: &std::collections::BTreeMap<String, Vec<u8>>) -> bool {
+    let limits = Limits::default();
+    let budget = Budget::new(limits);
+    parts
+        .iter()
+        .filter(|(path, _)| path.ends_with(".tmdl"))
+        .all(|(_, bytes)| {
+            tmdl::parse(bytes, &budget, limits).is_ok_and(|rows| {
+                rows.iter().all(|row| match row.kind {
+                    tmdl::Kind::Declaration { key, .. } | tmdl::Kind::Property { key, .. } => {
+                        !key.eq_ignore_ascii_case("role")
+                    }
+                    tmdl::Kind::Description => true,
+                })
+            })
+        })
+}
+
+#[allow(
+    clippy::disallowed_types,
+    reason = "The definition decoder already bounded this map"
+)]
 pub(crate) fn import_only(parts: &std::collections::BTreeMap<String, Vec<u8>>) -> Option<()> {
     let b = Budget::new(Limits::default());
     let path = "definition/model.tmdl";
@@ -52,8 +74,8 @@ fn read<T>(
         position: b.location(&doc, At::START, "").ok()?,
     };
     let rows = tmdl::parse(bytes, b, Limits::default()).ok()?;
-    // The comparison project has no skipped declaration rows. Wider coverage needs to
-    // reconcile the decoded partitions against the parsed rows before trusting Scan omissions.
+    // The admitted project has no omitted partition declarations. Wider coverage needs
+    // to reconcile decoded partitions against the parsed rows before trusting Scan omissions.
     let out = parse(
         &mut definition::Decoder {
             b,

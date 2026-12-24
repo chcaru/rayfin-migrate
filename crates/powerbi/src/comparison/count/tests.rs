@@ -62,6 +62,7 @@ fn quoted_tokens_and_native_members() {
     }
     for (value, currency) in [
         ("-3001", "(CURRENCY(0) + CURRENCY(-0.3001))"),
+        ("-10001", "(CURRENCY(-1) + CURRENCY(-0.0001))"),
         ("10001", "(CURRENCY(1) + CURRENCY(0.0001))"),
     ] {
         let dax = render(

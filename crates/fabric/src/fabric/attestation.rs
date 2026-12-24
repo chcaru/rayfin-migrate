@@ -9,6 +9,12 @@ use crate::attestation::{
 };
 
 impl FabricClient {
+    /// Checks that the two attestation clients share their token provider and clock.
+    #[must_use]
+    pub fn shares_attestation_context(&self, pbi: &crate::PowerBiClient) -> bool {
+        self.http.shares_read_context(pbi.http())
+    }
+
     /// Checks an item's explicit workspace, ID and kind under the caller's deadline.
     ///
     /// # Errors

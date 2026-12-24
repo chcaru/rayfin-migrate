@@ -912,6 +912,20 @@ Diagram-layout files, model Copilot parts and report images are outside this clo
 The revision recipe does not accept binary parts such as registered pictures, or paths with
 punctuation such as `(`, `)`, `&` and `%`.
 
+The test-only bracket checks definitions and refresh evidence around the exact app and count
+requests. Equal epochs are a tripwire: a model edit undone between reads or a report edit undone
+before the run can escape detection. Neither model time's behavior on edits nor the strict
+reader's live behavior has been proved. A future writer must read history and the change row
+before opening the page. An older entry needs an end time no later than the selected refresh's
+end, or `Cancelled` status if its end time is missing. A newer non-completed entry also holds.
+The first observation must be more than 10 seconds after the selected refresh completed.
+Record the epoch as `<lowercase refresh ID>/<r>/<m>/<s>/<v>`,
+using `YYYY-MM-DDTHH:MM:SS.fff` without zone conversion for the three times and `-` for a blank marker.
+Dataset replica and identity settings must still agree at the close.
+Times, filters and values remain writer claims. Confirm query cache is
+off, use no bookmark or binding override, and set `persistentFiltersEnabled: false`. SDK filters
+belong to report, page or visual; ordered sort, drill and sync exposure remain unverified.
+
 ## Version 1 capture records
 
 The `rfm-powerbi` comparison crate can compare one visual with a caller-supplied native

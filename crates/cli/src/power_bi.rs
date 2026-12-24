@@ -17,6 +17,8 @@ use serde::Serialize;
 
 #[cfg(test)]
 mod bounded;
+#[cfg(test)]
+mod bracket;
 mod report;
 
 /// Arguments of `power-bi`.

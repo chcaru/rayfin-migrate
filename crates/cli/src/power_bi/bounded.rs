@@ -2,8 +2,8 @@
 //!
 //! Before activation, a complete window and independent no-reduction claim must not
 //! turn an unrenderable count plan's `NotRun` into a match.
-//! The change that wires a command must also add `comparison/count.rs`, `dax_token.rs`
-//! and `produce/dax.rs` to the offline report's rule print inputs.
+//! A live rule print must include this bridge, `bracket.rs`, `bracket/authority.rs`,
+//! `comparison/count.rs`, `dax_token.rs` and `produce/dax.rs` without changing the offline print.
 
 use std::time::Instant;
 
@@ -34,7 +34,7 @@ pub(super) fn app(
     Ok(result)
 }
 
-fn classify(error: BoundedFailure) -> QueryFailure {
+pub(super) fn classify(error: BoundedFailure) -> QueryFailure {
     match error {
         BoundedFailure::NotRun => QueryFailure::NotRun,
         BoundedFailure::Refused => QueryFailure::Refused,

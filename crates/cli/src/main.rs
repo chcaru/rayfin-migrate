@@ -38,6 +38,10 @@ use anyhow::Context as _;
 use clap::{CommandFactory as _, FromArgMatches as _, Parser, Subcommand};
 use serde::Serialize;
 
+#[cfg(test)]
+// The imported Fabric stand-in resolves these names through the crate root.
+use rfm_fabric::{Error, auth, http};
+
 /// `--version`: the package version and the commit the binary was built from, the same string
 /// as every scorecard's `tool.commit`; no timestamp, so that a build stays reproducible.
 const VERSION: &str = concat!(

@@ -23,6 +23,29 @@ pub struct RefreshEntry {
 }
 
 impl PowerBiClient {
+    pub(crate) fn send_checked_arrow(
+        &self,
+        workspace: &str,
+        model: &str,
+        text: &str,
+        deadline: Instant,
+        check: impl FnOnce(&crate::http::Request) -> bool,
+    ) -> Result<Result<crate::http::Response, crate::Error>, RevisionMismatch> {
+        use crate::http::{Method, Request};
+        let url = self.dataset_url(workspace, model, "executeDaxQueries");
+        let request = Request::new(Method::Post, url, Audience::PowerBi)
+            .json(&serde_json::json!({ "query": text }))
+            .map_err(|_| RevisionMismatch::new(Cause::Evidence))?
+            .header("Accept", "application/vnd.apache.arrow.stream")
+            .bounded(deadline, crate::arrow::BODY as u64);
+        let request = match &self.dax_quota {
+            Some(quota) => request.quota(quota.clone()),
+            None => request,
+        };
+        evidence(check(&request))?;
+        Ok(self.http.without_retries().send_any_status(&request))
+    }
+
     /// Checks the PBIR report identity and its explicit model binding.
     ///
     /// # Errors

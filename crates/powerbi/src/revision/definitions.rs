@@ -37,6 +37,12 @@ pub struct DefinitionEvidence {
 }
 
 impl DefinitionEvidence {
+    /// Whether this matched semantic model declares no roles.
+    #[must_use]
+    pub fn declares_no_roles(&self) -> bool {
+        self.kind == "SemanticModel" && crate::model::attested::no_roles(&self.raw)
+    }
+
     /// The checked kind, retained alongside the raw parts.
     #[must_use]
     pub fn kind(&self) -> &'static str {

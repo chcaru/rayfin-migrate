@@ -78,6 +78,9 @@ fn published_definition_parts_match_only_the_complete_opened_twin() {
                 connection.replace(WORKSPACE, W), connection.replace(WORKSPACE, "workspace toy"),
                 connection.replace("catalog=Toy", "catalog=Other"), format!("{connection};semanticmodelid={M}"),
                 format!("{connection};access mode=readonly"),
+                connection.replace(&format!(";semanticmodelid={M}"), ""),
+                connection.replace("ClaimsToken", "Other"),
+                connection.replace("api.powerbi.com", "example.invalid"),
             ].map(|c| (serde_json::json!({"byConnection":{"connectionString":c}}), Some(MatchError::Binding))));
             for (index, (reference, expected)) in references.enumerate() {
                 wrapper["datasetReference"] = reference;
