@@ -3,7 +3,7 @@ source: crates/cli/tests/access.rs
 expression: "query_refusals.join(\"\\n\")"
 ---
 synthetic1 q0001 ACC0711 kind
-synthetic1 q0001 ACC0712 action
+synthetic1 q0001 ACC0712 actionNotRun
 synthetic1 q0002 ACC0712 parameters
 synthetic1 q0002 ACC0713 parameter
 synthetic1 q0003 ACC0716 expression
@@ -11,11 +11,11 @@ synthetic2 q0001 ACC0711 kind
 synthetic2 q0001 ACC0712 dataDefinition
 synthetic2 q0002 ACC0711 kind
 synthetic2 q0003 ACC0711 kind
-synthetic2 q0003 ACC0712 action
+synthetic2 q0003 ACC0712 actionNotRun
 synthetic2 q0004 ACC0711 kind
-synthetic2 q0004 ACC0712 action
+synthetic2 q0004 ACC0712 actionNotRun
 synthetic2 q0005 ACC0711 kind
-synthetic2 q0005 ACC0712 action
+synthetic2 q0005 ACC0712 actionNotRun
 synthetic2 q0006 ACC0712 failed
 synthetic2 q0006 ACC0713 parameterMetadataUnknown
 synthetic2 q0006 ACC0716 expression
@@ -23,7 +23,7 @@ synthetic2 q0007 ACC0712 parameters
 synthetic2 q0007 ACC0713 parameter
 synthetic2 q0008 ACC0716 expression
 synthetic2 q0009 ACC0711 kind
-synthetic2 q0009 ACC0712 action
+synthetic2 q0009 ACC0712 actionNotRun
 synthetic2 q0009 ACC0713 parameterMetadataUnknown
 synthetic2 q0010 ACC0715 queryPartAbsent
 synthetic2 q0010 ACC0715 filter
@@ -37,7 +37,7 @@ synthetic4 q0002 ACC0716 expression
 synthetic5 q0001 ACC0712 parameters
 synthetic5 q0001 ACC0713 parameter
 synthetic5 q0002 ACC0711 kind
-synthetic5 q0002 ACC0712 action
+synthetic5 q0002 ACC0712 actionNotRun
 synthetic5 q0003 ACC0712 failed
 synthetic5 q0003 ACC0715 filter
 synthetic5 q0004 ACC0711 kind

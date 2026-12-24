@@ -671,10 +671,11 @@ result with the same column names, order and types. Re-export a bundle missing i
 The view is unordered. SQL `ORDER BY` and an active saved datasheet sort are reported
 (`ACC0719`), including key, direction and whether the view exposes the field where they
 can be resolved. A consumer can reapply only exposed keys; collation and tie order are not
-promised. Nonempty saved filter text blocks the query unless `FilterOnLoad` is explicitly
-off. For nonempty saved sort text, unset `OrderByOn` is treated like on. No saved text means
-no such setting. Older manifests aggregate skipped system objects and cannot give a separate
-count of skipped temporary queries.
+promised. Nonempty saved filter text or an unreadable filter block refuses the query unless
+`FilterOnLoad` is explicitly off. An unset `OrderByOn` is treated like on; an active unreadable
+sort block is reported as unresolved. An absent or empty sort value is not a setting. Older
+manifests aggregate skipped system objects and cannot give a separate count of skipped temporary
+queries.
 
 The SQL that is parsed is the engine's own statement of the query, from the oracle file. The
 package states it only for a query that was never saved from the designer
@@ -1085,15 +1086,15 @@ if none.
 | `ACC0708` | refusal | The primary key is invalid, contains a field without a bounded key size, or exceeds 900 declared bytes. |
 | `ACC0709` | refusal | A null, text or number cannot be held by its target column. |
 | `ACC0710` | error | The written rows could not be read or their hashes differ from the exporter's. No project is published. |
-| `ACC0711` | refusal | Unsupported `kind` or `action`, or `descriptionAbsent` when the engine description could not be read. |
-| `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
+| `ACC0711` | refusal | Unsupported `kind` (a recorded action query also gets ACC0712: `actionNotRun`, unless the exporter recorded an earlier reason such as `externalSourceNotRun` or `engineNotSandboxed`), `action` for SQL with `INTO` that the engine lists as a select, or `descriptionAbsent` when the engine description could not be read. |
+| `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `actionNotRun`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
 | `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
 | `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
-| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. Exceeding a parser budget or size limit is `limit`; an unclosed token is `token`. |
+| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement that exceeds a size limit or exhausts the query budget while being parsed gets `limit`, including if the budget was already spent. Exhaustion while binding fields, reading a saved sort or retaining sort keys gets `bindingLimit`. All queries in the export and their proof share this budget. An unclosed token is `token`. |
 | `ACC0716` | refusal | Unsupported `projection`, `expression`, or field `type`; stars (`starDeferred`) and computed fields (`computedFieldDeferred`) are not carried. |
 | `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, or a mismatch with the exported `schema`. |
-| `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the proved table project, and exits nonzero. |
-| `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings report `savedOrderByUnresolved` without a guessed key. |
+| `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |
+| `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings, including an active unreadable sort block, report `savedOrderByUnresolved` without a guessed key. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |

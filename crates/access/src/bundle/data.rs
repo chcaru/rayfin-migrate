@@ -92,7 +92,8 @@ pub struct Report {
 }
 
 impl Report {
-    /// True if the query proof failed and only the proved tables were published.
+    /// True if the query proof failed and the project staged for the table proof
+    /// was published without re-proving it.
     pub fn query_proof_failed(&self) -> bool {
         self.counts.by_code.contains_key(&codes::SQL_QUERY_PROOF)
     }

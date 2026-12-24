@@ -173,14 +173,20 @@ pub(crate) fn read_query(
             }));
     let mut saved_sort = None;
     if active("OrderByOn")? {
-        for property in properties("OrderBy")? {
-            if let Some(value) = property.value().filter(|s| !s.is_empty()) {
-                // Multiple different saved texts have no single known ordering.
-                if saved_sort.as_deref().is_some_and(|old| old != value) {
-                    saved_sort = Some(budget.keep("")?);
-                    break;
+        if root.children(budget)?.any(|id| {
+            matches!(&tree.blocks[id].kind, BlockKind::Value { name, .. } if name.eq_ignore_ascii_case("OrderBy"))
+        }) {
+            saved_sort = Some(budget.keep("")?);
+        } else {
+            for property in properties("OrderBy")? {
+                if let Some(value) = property.value().filter(|s| !s.is_empty()) {
+                    // Multiple different saved texts have no single known ordering.
+                    if saved_sort.as_deref().is_some_and(|old| old != value) {
+                        saved_sort = Some(budget.keep("")?);
+                        break;
+                    }
+                    saved_sort = Some(budget.keep(value)?);
                 }
-                saved_sort = Some(budget.keep(value)?);
             }
         }
     }

@@ -24,6 +24,20 @@ const QUERY_PART: &str = "template/database/objects/queryRemote.txt";
 const SYNTHETIC_2: &str = include_str!("../../access/tests/expected/synthetic2.json");
 const FORMS_ENGINE: &[u8] = include_bytes!("../../testkit/fixtures/access/forms/engine.json");
 
+fn count_files(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            if entry.file_type().unwrap().is_dir() {
+                count_files(&entry.path())
+            } else {
+                1
+            }
+        })
+        .sum()
+}
+
 fn data(bundle: &Path, out: &Path, summary: bool) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"));
     command
@@ -173,6 +187,51 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
             counts["files"].as_u64().unwrap(),
             3 + counts["carried"].as_u64().unwrap() * 2 + views * 2 + u64::from(views > 0)
         );
+        assert_eq!(counts["files"], count_files(&out), "{name}");
+        if name == "synthetic3" {
+            let ddl = |path| fs::read_to_string(out.join(path)).unwrap();
+            assert_eq!(ddl("Views/schema.sql"), "CREATE SCHEMA [rfm_query];\n");
+            assert_eq!(
+                ddl("Views/q0002.sql"),
+                "CREATE VIEW [rfm_query].[say \"hi\"] AS\nSELECT s.[Name] AS [Name] FROM [dbo].[Order Details] AS s;\n"
+            );
+            assert_eq!(
+                ddl("Check/q0002.sql"),
+                concat!(
+                    "CREATE VIEW [rfm_check].[q0002] AS\n",
+                    "SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]\n",
+                    "FROM (\n    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',\n",
+                    "        CONVERT(varbinary(max), 0x)\n",
+                    "        + CASE WHEN [Name] IS NULL THEN 0x00 ELSE 0x02 + ",
+                    "CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Name]))) + CONVERT(varbinary(max), [Name]) END",
+                    "), 2)) AS [h]\n    FROM [rfm_query].[say \"hi\"]\n) AS [x];\n",
+                )
+            );
+            let build = ddl("database.sqlproj");
+            let items = build
+                .lines()
+                .filter_map(|line| {
+                    line.trim()
+                        .strip_prefix("<Build Include=\"")?
+                        .strip_suffix("\" />")
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                items,
+                [
+                    r"Check\schema.sql",
+                    r"Views\schema.sql",
+                    r"Tables\t0001.sql",
+                    r"Tables\t0002.sql",
+                    r"Views\q0001.sql",
+                    r"Views\q0002.sql",
+                    r"Check\t0001.sql",
+                    r"Check\t0002.sql",
+                    r"Check\q0001.sql",
+                    r"Check\q0002.sql",
+                ]
+            );
+        }
         for (total, key) in totals.iter_mut().zip([
             "carried",
             "refused",
@@ -219,7 +278,6 @@ fn data_summary_omits_paths_names_values_and_keys() {
     }
     let output = data(source.dir(), &out, true);
     let counts = report(&output);
-    assert!(output.stderr.is_empty());
     assert_eq!(counts["published"], true);
     assert_eq!(counts["carried"], 3);
     assert_eq!(counts["byCode"]["ACC0702"], 3);
@@ -238,13 +296,29 @@ fn data_summary_omits_paths_names_values_and_keys() {
         "AddColumn",
         "SELECT",
         "ALTER TABLE",
-        "12.5000",
         "package.accdt",
         "key",
     ] {
         assert!(!text.contains(secret), "summary exposed {secret}");
     }
+    assert!(output.stderr.is_empty());
     assert!(out.join("database.sqlproj").is_file());
+
+    let decimals = bundle("synthetic1");
+    let out = workspace.dir().join("decimals");
+    let output = data(decimals.dir(), &out, true);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let decimal = "12.5000";
+    assert!(
+        fs::read_to_string(out.join("Script.PostDeployment.sql"))
+            .unwrap()
+            .contains(decimal)
+    );
+    assert!(
+        !String::from_utf8_lossy(&output.stdout).contains(decimal)
+            && !stderr(&output).contains(decimal),
+        "summary exposed {decimal}"
+    );
 }
 
 fn save_access_oracle(root: &Path, oracle: &Oracle) {
@@ -256,15 +330,37 @@ fn save_access_oracle(root: &Path, oracle: &Oracle) {
 }
 
 #[test]
+fn data_query_summary_keeps_only_counts_for_named_refusal_loci() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    oracle.queries[0].sql = "SELECT [Order ID] FROM [AbsentSource]".into();
+    oracle.queries[1].sql = "SELECT [AbsentColumn] FROM [Order Details]".into();
+    save_access_oracle(root, &oracle);
+    let workspace = Fixture::new("sentinel", b"");
+    let full = data(root, &workspace.dir().join("full"), false);
+    let summary = data(root, &workspace.dir().join("summary"), true);
+    for locus in ["AbsentSource", "AbsentColumn"] {
+        assert!(String::from_utf8_lossy(&full.stdout).contains(locus));
+        assert!(!String::from_utf8_lossy(&summary.stdout).contains(locus));
+        assert!(!stderr(&summary).contains(locus));
+    }
+    let counts = report(&summary);
+    assert_eq!(counts["queryCounts"]["sourceAbsent"], 1);
+    assert_eq!(counts["queryCounts"]["field"], 1);
+}
+
+#[test]
 fn data_query_order_refusal_and_residue_have_separate_counts() {
     let source = bundle("synthetic3");
     let root = source.dir();
     let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
     oracle.queries[0].sql = "SELECT [Order ID], [Unit Price] FROM [Order Details] ORDER".into();
-    oracle.queries[1].sql = "SELECT [Name] FROM [Order Details] ORDER BY [Name]".into();
+    oracle.queries[1].sql = "SELECT [Name] FROM [Order Details] ORDER BY [Order ID] DESC".into();
     save_access_oracle(root, &oracle);
     let workspace = Fixture::new("sentinel", b"");
-    let shown = report(&data(root, &workspace.dir().join("project"), false));
+    let out = workspace.dir().join("project");
+    let shown = report(&data(root, &out, false));
     assert_eq!(
         shown["queries"][0]["reasons"],
         json!([{"code":"ACC0715","cause":"orderByUnsupported"}])
@@ -272,6 +368,15 @@ fn data_query_order_refusal_and_residue_have_separate_counts() {
     assert_eq!(
         shown["queries"][1]["reasons"],
         json!([{"code":"ACC0719","cause":"orderBy"}])
+    );
+    assert_eq!(
+        shown["queries"][1]["orderBy"],
+        json!([{"field":"Order ID","descending":true,"exposed":false}])
+    );
+    assert!(
+        !fs::read_to_string(out.join("Views/q0002.sql"))
+            .unwrap()
+            .contains("ORDER BY")
     );
     let counts = &shown["counts"]["queryCounts"];
     assert_eq!(counts["orderByUnsupported"], 1);
@@ -367,10 +472,17 @@ fn query_hashes_requires_recorded_results_and_preserves_occurrences() {
         );
         assert!(output.stdout.is_empty(), "{ids:?}");
     }
+    let no_ids = hashes(&[]);
+    assert_eq!(no_ids.status.code(), Some(2), "{}", stderr(&no_ids));
+    assert!(no_ids.stdout.is_empty());
     let bags = report(&hashes(&["q0001"]));
     assert_eq!(bags.as_array().unwrap().len(), 1);
     assert_eq!(bags[0][0], "q0001");
-    assert_eq!(bags[0][1].as_str().unwrap().len(), 64);
+    // SHA-256 of the framed UTF-16LE cells "2" and "2.2500".
+    assert_eq!(
+        bags[0][1],
+        "0d1a95f3dd6bf75c3d7318c907e4a1c6a867afdbe50589a56268641be52d5907"
+    );
     assert_eq!(bags[0][2], 2);
 
     let index = oracle.queries[0].result.as_mut().unwrap();
@@ -379,6 +491,54 @@ fn query_hashes_requires_recorded_results_and_preserves_occurrences() {
     index.sha256 = Sha256Digest::of(b"");
     save_access_oracle(root, &oracle);
     assert_eq!(report(&hashes(&["q0001"])), json!([]));
+}
+
+#[test]
+fn data_query_proof_failure_keeps_attachment_hints_outside_summary() {
+    use rfm_access::bundle::{Column, ValueType};
+
+    let source = bundle("synthetic2");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let query = oracle
+        .queries
+        .iter_mut()
+        .find(|q| q.name == "ItemsPerShelf")
+        .unwrap();
+    query.sql = "SELECT [Label] FROM [Shelf]".into();
+    let result = query.result.as_mut().unwrap();
+    let rows = b"Invented mismatch\n";
+    result.columns = vec![Column {
+        name: "Label".into(),
+        type_code: 10,
+        value_type: ValueType::Text,
+        scale: None,
+    }];
+    result.count = 1;
+    result.sha256 = Sha256Digest::of(rows);
+    fs::write(root.join("oracle").join(&result.file), rows).unwrap();
+    save_access_oracle(root, &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    for (mode, summary) in [("full", false), ("summary", true)] {
+        let output = data(root, &workspace.dir().join(mode), summary);
+        let err = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{err}");
+        assert!(
+            err.contains("ACC0718:") && err.contains("(queryProof)"),
+            "{err}"
+        );
+        assert_eq!(
+            err.contains(
+                "ACC0702: t0001 attachment field \"Files\" is count-only; re-export the bundle."
+            ),
+            !summary,
+            "{err}"
+        );
+        if summary {
+            assert!(!err.contains("ACC0702:"));
+        }
+    }
 }
 
 #[test]
@@ -402,10 +562,11 @@ fn data_query_proof_refuses_an_altered_row_and_keeps_table_files() {
     let output = data(root, &out, false);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(stderr(&output).contains(
-        "ACC0718: query views withheld; the verified tables were published (queryProof)"
+        "ACC0718: query views withheld; the table project staged for the table proof was published without re-proving it (queryProof)"
     ));
     let refused: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(refused["published"], true);
+    assert_eq!(refused["counts"]["files"], count_files(&out));
     for (i, cause) in ["queryProof", "withheldAfterQueryProof"]
         .into_iter()
         .enumerate()
@@ -533,9 +694,13 @@ fn data_query_saved_text_uses_its_switch_and_reports_sort_keys() {
 #[test]
 fn data_query_unbindable_saved_keys_report_residue_without_fabricating_keys() {
     let workspace = Fixture::new("sentinel", b"");
-    for (i, sort) in [r"[say \042hi\042].[Order ID] DESC", "[Other].[Name] DESC"]
-        .iter()
-        .enumerate()
+    for (i, sort) in [
+        r"[say \042hi\042].[Order ID] DESC",
+        "[Other].[Name] DESC",
+        "[Name] DESC [Order ID]",
+    ]
+    .iter()
+    .enumerate()
     {
         let source = bundle("synthetic3");
         let root = source.dir();
@@ -562,6 +727,67 @@ fn data_query_unbindable_saved_keys_report_residue_without_fabricating_keys() {
             json!([{"code":"ACC0719","cause":"savedOrderByUnresolved"}])
         );
         assert!(query.get("savedOrderBy").is_none());
+    }
+}
+
+#[test]
+fn data_query_opaque_order_by_obeys_its_switch() {
+    let workspace = Fixture::new("sentinel", b"");
+    for (i, (sort, switch, unresolved)) in [
+        (
+            "OrderBy = Begin\r\nEnd\r\n",
+            "dbBoolean \"OrderByOn\" =\"-1\"\r\n",
+            true,
+        ),
+        ("OrderBy = Begin\r\nEnd\r\n", "", true),
+        (
+            "OrderBy = Begin\r\nEnd\r\n",
+            "dbBoolean \"OrderByOn\" =\"0\"\r\n",
+            false,
+        ),
+        ("dbText \"OrderBy\" =\"\"\r\n", "", false),
+        ("orderBY = Begin\r\nEnd\r\n", "", true),
+        (
+            "OrderBy = Begin\r\nEnd\r\ndbText \"OrderBy\" =\"[Name] DESC\"\r\n",
+            "",
+            true,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = bundle("synthetic3");
+        let root = source.dir();
+        let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+        let package = fixture("synthetic3")
+            .replace_file(
+                "template/database/objects/querysay0x22hi0x22.txt",
+                format!(
+                    "dbMemo \"SQL\" =\"SELECT [Name] FROM [Order Details];\"\r\n{sort}{switch}"
+                ),
+            )
+            .build();
+        oracle.package.bytes = package.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&package);
+        fs::write(root.join("package.accdt"), package).unwrap();
+        save_access_oracle(root, &oracle);
+        let out = workspace.dir().join(i.to_string());
+        let shown = report(&data(root, &out, false));
+        let query = &shown["queries"][1];
+        assert_eq!(query["state"], "offlineMatched", "{i}");
+        let reasons = if unresolved {
+            json!([{"code":"ACC0719","cause":"savedOrderByUnresolved"}])
+        } else {
+            json!([])
+        };
+        assert_eq!(query["reasons"], reasons, "{i}");
+        assert!(query.get("savedOrderBy").is_none(), "{i}");
+        assert!(
+            !fs::read_to_string(out.join("Views/q0002.sql"))
+                .unwrap()
+                .contains("ORDER BY"),
+            "{i}"
+        );
     }
 }
 

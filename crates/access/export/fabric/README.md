@@ -61,6 +61,20 @@ running the converter. A positive view count also requires the exact, unique, ca
 give an empty array. A bundle with no saved queries needs none of these fields. Optional
 `countsOnly: true` suppresses names and row hashes in the comparison receipts for
 sensitive query cases; keep the case file and full converter report private either way.
+The checker cannot distinguish a swap of two views with the same schema and the same rows.
+
+The invented readback cases use these frozen counts:
+
+| Case | Parent tables / rows | Child tables / rows | Query views / rows |
+|---|---:|---:|---:|
+| Synthetic 3 | 2 / 2 | 0 / 0 | 2 / 4 |
+| Synthetic 4 | 2 / 5 | 0 / 0 | 1 / 2 |
+| Attachments | 1 / 3 | 2 / 7 | 0 / 0 |
+
+Use `expectedQueryIds: ["q0001", "q0002"]` for Synthetic 3 and
+`expectedQueryIds: ["q0001"]` for Synthetic 4. Synthetic 1, 2 and 5 have saved
+queries but no carried views: give `expectedQueries: 0` and `expectedQueryRows: 0`
+and omit the IDs or give an empty array.
 
 For the full set of invented checks, use names `synthetic1` through `synthetic6`, `zero`
 and `wide`, and pass `-SyntheticChecks`. This also requires the committed synthetic

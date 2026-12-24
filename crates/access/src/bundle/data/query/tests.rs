@@ -1,4 +1,6 @@
-use super::super::super::{Column, Finding, ReadFailure, bundle_budget, inspect};
+use super::super::super::{
+    Column, Finding, Link, LinkKind, ReadFailure, Sha256Digest, bundle_budget, inspect,
+};
 use super::super::plan::plan;
 use super::*;
 use crate::Kept;
@@ -38,6 +40,19 @@ fn admission_requires_a_part_an_oracle_and_the_exact_schema() {
 }
 
 #[test]
+fn select_listed_with_into_reports_an_action() {
+    let fixture = bundle("synthetic3");
+    let mut data = inspect(fixture.dir()).unwrap().bundle;
+    data.oracle.queries[1].sql = "SELECT [Name] INTO [Copy] FROM [Order Details]".into();
+    let (views, reports) = admit(&data, &plan(&data.oracle), &bundle_budget(fixture.dir()));
+    assert!(!views.contains_key(&data.oracle.queries[1].id));
+    assert_eq!(
+        serde_json::to_value(&reports[1].reasons).unwrap(),
+        serde_json::json!([{"code":"ACC0711","cause":"action"}])
+    );
+}
+
+#[test]
 fn missing_query_result_reports_named_findings_without_detail() {
     let fixture = bundle("synthetic3");
     let mut data = inspect(fixture.dir()).unwrap().bundle;
@@ -66,7 +81,7 @@ fn missing_query_result_reports_named_findings_without_detail() {
         (vec![row_large(ObjectId::Table { table })], "noResult"),
         (vec![not_run(failed)], "failed"),
         (vec![not_run(QueryNotRunReason::Parameters)], "parameters"),
-        (vec![not_run(QueryNotRunReason::Action)], "action"),
+        (vec![not_run(QueryNotRunReason::Action)], "actionNotRun"),
         (
             vec![not_run(QueryNotRunReason::DataDefinition)],
             "dataDefinition",
@@ -118,7 +133,8 @@ fn missing_query_result_reports_named_findings_without_detail() {
         }
         assert_eq!(
             serde_json::to_value(&reports[0].reasons).unwrap(),
-            serde_json::json!(reasons)
+            serde_json::json!(reasons),
+            "{cause}"
         );
     }
 }
@@ -164,11 +180,8 @@ fn refuses_star_computed_fields_and_schema_drift() {
     let table = &plans[&data.oracle.tables[0].id];
     let q = &data.oracle.queries[0];
     let columns = &q.result.as_ref().unwrap().columns;
-    let mut wrong_type = columns.clone();
-    wrong_type[0].value_type = ValueType::Integer;
-    wrong_type[0].type_code = 3;
     let budget = bundle_budget(fixture.dir());
-    let refusal = |sql, plan, columns| {
+    let refusal = |sql: &str, plan: &TablePlan<'_>, columns: &[Column]| {
         bind(
             projection::parse(&budget, sql).unwrap(),
             plan,
@@ -183,13 +196,41 @@ fn refuses_star_computed_fields_and_schema_drift() {
         refusal("SELECT * FROM [Order Details]", table, columns).cause,
         "starDeferred"
     );
-    let changed = refusal(&q.sql, table, &wrong_type);
-    assert_eq!(
-        (changed.cause, changed.field.as_deref()),
-        ("schema", Some("Order ID"))
-    );
+    for (edge, change) in [
+        (
+            "canonical type",
+            (|col: &mut Column| col.value_type = ValueType::Integer) as fn(&mut Column),
+        ),
+        ("type code", |col: &mut Column| col.type_code = 3),
+        ("scale", |col: &mut Column| col.scale = Some(2)),
+    ] {
+        let mut bad = columns.clone();
+        change(&mut bad[0]);
+        let issue = refusal(&q.sql, table, &bad);
+        assert_eq!(
+            (issue.code, issue.cause, issue.field.as_deref()),
+            (codes::SQL_QUERY_SCHEMA, "schema", Some("Order ID")),
+            "{edge}"
+        );
+    }
     let missing = refusal(&q.sql, table, &columns[..1]);
-    assert_eq!((missing.cause, missing.field.as_deref()), ("schema", None));
+    let mut wider = columns.clone();
+    wider.push(columns[0].clone());
+    for issue in [missing, refusal(&q.sql, table, &wider)] {
+        assert_eq!(
+            (issue.code, issue.cause, issue.field.as_deref()),
+            (codes::SQL_QUERY_SCHEMA, "schema", None)
+        );
+    }
+    let duplicate = refusal(
+        "SELECT [Order ID], [Order ID] FROM [Order Details]",
+        table,
+        &[columns[0].clone(), columns[0].clone()],
+    );
+    assert_eq!(
+        (duplicate.code, duplicate.cause, duplicate.field.as_deref()),
+        (codes::SQL_QUERY_SCHEMA, "schema", Some("Order ID"))
+    );
 
     let calculated = bundle("calculated-text");
     let data = inspect(calculated.dir()).unwrap().bundle;
@@ -213,6 +254,257 @@ fn refuses_star_computed_fields_and_schema_drift() {
         (computed.cause, computed.field.as_deref()),
         ("computedFieldDeferred", Some(field.name.as_str()))
     );
+}
+
+#[test]
+fn unverifiable_description_has_no_query_id() {
+    let fixture = bundle("synthetic3");
+    let mut data = inspect(fixture.dir()).unwrap().bundle;
+    for (name, object_kind) in [
+        ("Unreadable", ObjectKind::Query),
+        ("Table", ObjectKind::Table),
+    ] {
+        data.oracle.findings.push(Finding {
+            exporter: "invented".to_owned(),
+            detail: FindingDetail::ReadFailed {
+                object: ReadFailureObject::Description {
+                    name: name.into(),
+                    object_kind,
+                },
+                failure: ReadFailure::EngineError { error: 900 },
+            },
+        });
+    }
+    let (views, reports) = admit(&data, &plan(&data.oracle), &bundle_budget(fixture.dir()));
+    assert_eq!(views.len(), 2);
+    assert_eq!(reports.len(), 3);
+    assert_eq!(
+        serde_json::to_value(reports.last().unwrap()).unwrap(),
+        serde_json::json!({"name":"Unreadable","state":"refused",
+            "reasons":[{"code":"ACC0711","cause":"descriptionAbsent"}]})
+    );
+}
+
+#[test]
+fn parsed_refusal_loci_omit_unsafe_names_without_losing_the_cause() {
+    let fixture = bundle("synthetic3");
+    let mut data = inspect(fixture.dir()).unwrap().bundle;
+    for (name, keep) in [
+        ("Absent".to_owned(), true),
+        ("🦊".repeat(65), false),
+        ("Trailing ".to_owned(), false),
+    ] {
+        for (sql, locus, code, cause) in [
+            (
+                format!("SELECT [Name] FROM [{name}]"),
+                "source",
+                "ACC0714",
+                "sourceAbsent",
+            ),
+            (
+                format!("SELECT [Order Details].[{name}] FROM [Order Details]"),
+                "field",
+                "ACC0717",
+                "field",
+            ),
+        ] {
+            data.oracle.queries[1].sql = sql;
+            let (views, reports) = admit(&data, &plan(&data.oracle), &bundle_budget(fixture.dir()));
+            let mut reason = serde_json::json!({"code":code,"cause":cause});
+            if keep {
+                reason[locus] = serde_json::json!(name);
+            }
+            assert!(!views.contains_key(&data.oracle.queries[1].id));
+            assert_eq!(
+                serde_json::to_value(&reports[1].reasons).unwrap(),
+                serde_json::json!([reason]),
+                "{locus}: {name:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn binder_charges_field_lookup_work_and_retained_sort_keys_separately() {
+    let fixture = bundle("synthetic3");
+    let data = inspect(fixture.dir()).unwrap().bundle;
+    let plans = plan(&data.oracle);
+    let table = &plans[&data.oracle.tables[0].id];
+    let attempt = |index: usize, sql, budget: &ReadBudget, saved| {
+        let q = &data.oracle.queries[index];
+        bind(
+            projection::parse(&bundle_budget(fixture.dir()), sql).unwrap(),
+            table,
+            &q.result.as_ref().unwrap().columns,
+            saved,
+            budget,
+            &mut report(&q.name, None),
+        )
+        .map_err(|issue| (issue.code, issue.cause))
+    };
+    let limit = Err((codes::SQL_QUERY_SYNTAX, "bindingLimit"));
+    let plain = "SELECT [Name] FROM [Order Details]";
+    let sorted = "SELECT [Name] FROM [Order Details] ORDER BY [Name]";
+    let work = table.table.fields.len() as u64;
+    assert!(attempt(1, plain, &ReadBudget::new(4096, work), None).is_ok());
+    assert_eq!(
+        attempt(1, plain, &ReadBudget::new(4096, work - 1), None),
+        limit
+    );
+    assert!(attempt(1, plain, &ReadBudget::new(0, 1000), None).is_ok());
+    let record = ReadBudget::new(4096, 1000);
+    record.record::<SortKey>().unwrap();
+    let name = ReadBudget::new(4096, 1000);
+    name.charge_text("Name".len()).unwrap();
+    for cap in [record.used().bytes, name.used().bytes] {
+        assert_eq!(attempt(1, sorted, &ReadBudget::new(cap, 1000), None), limit);
+    }
+    assert!(attempt(1, sorted, &ReadBudget::new(4096, 1000), None).is_ok());
+    let two = "SELECT [Order ID], [Unit Price] FROM [Order Details]";
+    let saved = "[It's mine].[Order ID] DESC";
+    let parse_budget = ReadBudget::new(4096, 1000);
+    projection::saved_order(&parse_budget, saved).unwrap();
+    let sort_name = ReadBudget::new(4096, 1000);
+    sort_name.charge_text("Order ID".len()).unwrap();
+    let exact =
+        2 * work + parse_budget.used().steps + record.used().steps + sort_name.used().steps + 4; // Two projected columns for lookup and two for exposure.
+    assert_eq!(
+        attempt(0, two, &ReadBudget::new(4096, exact - 1), Some(saved)),
+        limit
+    );
+    assert!(attempt(0, two, &ReadBudget::new(4096, exact), Some(saved)).is_ok());
+}
+
+#[test]
+fn mapped_table_types_outside_the_query_whitelist_are_refused() {
+    let fixture = bundle("synthetic3");
+    let mut data = inspect(fixture.dir()).unwrap().bundle;
+    let index = data.oracle.tables[0]
+        .fields
+        .iter()
+        .position(|f| f.name == "Name")
+        .unwrap();
+    for (ty, code) in [
+        (ValueType::YesNo, 1),
+        (ValueType::Byte, 2),
+        (ValueType::LargeNumber, 16),
+        (ValueType::Single, 6),
+        (ValueType::Double, 7),
+        (ValueType::Decimal, 20),
+        (ValueType::Guid, 15),
+        (ValueType::OleObject, 11),
+    ] {
+        let field = &mut data.oracle.tables[0].fields[index];
+        field.value_type = Some(ty);
+        field.type_code = code;
+        field.precision = (ty == ValueType::Decimal).then_some(10);
+        field.scale = (ty == ValueType::Decimal).then_some(2);
+        let column = Column {
+            name: field.name.clone(),
+            value_type: ty,
+            type_code: code,
+            scale: None,
+        };
+        let plans = plan(&data.oracle);
+        let table = &plans[&data.oracle.tables[0].id];
+        assert!(table.kinds[index].is_some(), "{ty:?}");
+        let budget = bundle_budget(fixture.dir());
+        let ast = projection::parse(&budget, &data.oracle.queries[1].sql).unwrap();
+        let result = bind(
+            ast,
+            table,
+            &[column],
+            None,
+            &budget,
+            &mut report("invented", None),
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .map_err(|i| (&i.code, i.cause, i.field.as_deref())),
+            Err((&codes::SQL_QUERY_PROJECTION, "type", Some("Name"))),
+            "{ty:?}"
+        );
+    }
+}
+
+#[test]
+fn catalogue_requires_one_safe_carried_local_source() {
+    let fixture = bundle("synthetic3");
+    for (name, table, cause, locus) in [
+        ("Elsewhere", None, "sourceNotLocalTable", true),
+        ("It's mine", None, "sourceNotLocalTable", true),
+        ("Order Details", None, "sourceAmbiguous", true),
+        ("MSysInvented", Some("MSysInvented"), "sourceName", true),
+        ("MSYSInvented", Some("MSYSInvented"), "sourceName", true),
+        ("#Temporary", Some("#Temporary"), "sourceName", true),
+        ("~Hidden", Some("~Hidden"), "sourceName", true),
+        ("Trailing ", Some("Trailing "), "sourceName", false),
+        ("Order Details ", Some("Order Details"), "sourceName", false),
+        ("äpfel", Some("Äpfel"), "sourceName", true),
+        ("Uncarried", Some("Uncarried"), "sourceNotCarried", true),
+    ] {
+        let mut data = inspect(fixture.dir()).unwrap().bundle;
+        for link in ["Elsewhere", "ORDER DETAILS"] {
+            if table.is_some() && link == "ORDER DETAILS" {
+                continue;
+            }
+            data.oracle.links.push(Link {
+                name: link.into(),
+                kind: LinkKind::Access,
+                digest: Sha256Digest::of(b"invented"),
+            });
+        }
+        if let Some(table) = table {
+            data.oracle.tables[0].name = table.into();
+        }
+        data.oracle.queries[1].sql = format!("SELECT [Name] FROM [{name}]");
+        let mut plans = plan(&data.oracle);
+        if cause == "sourceNotCarried" {
+            plans
+                .get_mut(&data.oracle.tables[0].id)
+                .unwrap()
+                .reasons
+                .insert((codes::SQL_QUERY_SOURCE, None));
+        }
+        let (views, reports) = admit(&data, &plans, &bundle_budget(fixture.dir()));
+        assert!(!views.contains_key(&data.oracle.queries[1].id), "{name}");
+        let mut reason = serde_json::json!({"code":"ACC0714","cause":cause});
+        if locus {
+            reason["source"] = serde_json::json!(name);
+        }
+        assert_eq!(
+            serde_json::to_value(&reports[1].reasons).unwrap(),
+            serde_json::json!([reason]),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn view_names_reject_case_collisions_and_unsafe_suffixes() {
+    let fixture = bundle("synthetic3");
+    for (name, surviving) in [
+        ("It's mine".to_owned(), 0),
+        ("IT'S MINE".to_owned(), 0),
+        ("Trailing ".to_owned(), 1),
+        ("x".repeat(129), 1),
+    ] {
+        let mut data = inspect(fixture.dir()).unwrap().bundle;
+        data.oracle.queries[1].name.clone_from(&name);
+        data.package.inventory.queries[1]
+            .as_read_mut()
+            .unwrap()
+            .name = bundle_budget(fixture.dir()).keep(&name).unwrap();
+        let (views, reports) = admit(&data, &plan(&data.oracle), &bundle_budget(fixture.dir()));
+        assert!(!views.contains_key(&data.oracle.queries[1].id), "{name}");
+        assert_eq!(views.len(), surviving, "{name}");
+        assert_eq!(
+            serde_json::to_value(&reports[1].reasons).unwrap(),
+            serde_json::json!([{"code":"ACC0717","cause":"name"}]),
+            "{name}"
+        );
+    }
 }
 
 #[test]

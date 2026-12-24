@@ -8,6 +8,20 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Harden saved Access query reporting
+
+When rerunning `access data`, a recorded action query reports ACC0711 `kind` and
+ACC0712 `actionNotRun`, or the earlier reason the exporter recorded for it, such as
+`externalSourceNotRun` or `engineNotSandboxed`. ACC0711 `action` is for SQL with `INTO`
+that the engine lists as a select.
+Unsafe source or field names parsed from SQL are omitted from refusal details.
+Field lookups and retained sort keys count against the query budget; exhaustion
+while binding or reading a saved sort is reported as `bindingLimit`. An unreadable
+active saved sort reports `savedOrderByUnresolved` without ordering the view. When only
+the query proof fails, stderr again prints count-only attachment re-export hints
+unless `--summary` is set. Its failure message says the table project staged for
+the table proof was published without being re-proved.
+
 ## 2026-12-23: Check Power BI revision inputs in the libraries
 
 The libraries add checked IDs, read-only metadata requests, and a definition revision

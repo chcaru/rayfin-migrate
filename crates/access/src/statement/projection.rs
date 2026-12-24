@@ -226,18 +226,68 @@ mod tests {
                 order: vec![Order(Field(Some("T"), "Null"), true)]
             })
         );
-        for refused in [
-            "SELECT TOP FROM T",
-            "SELECT Null FROM T",
-            "SELECT X AS Y FROM T",
-            "SELECT X FROM T T2",
-            "SELECT X FROM T; DROP TABLE T",
-            "SELECT X FROM T ORDER BY 1",
-            "SELECT X FROM T;;",
-            "SELECT X/*x*/ FROM T",
+        for (refused, cause) in [
+            ("X FROM T", "statement"),
+            ("SELECT `X` FROM T", "identifier"),
+            ("SELECT 1X FROM T", "identifier"),
+            ("SELECT [Forms]![F] FROM T", "controlReference"),
+            ("SELECT X FROM D.T", "externalSource"),
+            ("SELECT TOP FROM T", "top"),
+            ("SELECT Null FROM T", "identifier"),
+            ("SELECT X AS Y FROM T", "alias"),
+            ("SELECT X FROM T T2", "clause"),
+            ("SELECT X FROM T; DROP TABLE T", "clause"),
+            ("SELECT X FROM T ORDER BY 1", "expression"),
+            ("SELECT X FROM T;;", "clause"),
+            ("SELECT X/*x*/ FROM T", "expression"),
+            ("SELECT DISTINCT X FROM T", "distinct"),
+            ("SELECT X FROM T WHERE X", "filter"),
+            ("SELECT X FROM T GROUP BY X", "group"),
+            ("SELECT X FROM T HAVING X", "having"),
+            ("SELECT X FROM T LEFT JOIN U ON T.X = U.X", "join"),
+            ("SELECT X FROM T,U", "join"),
+            ("SELECT X FROM T UNION SELECT X FROM U", "setOperation"),
+            ("SELECT X INTO U FROM T", "action"),
+            ("SELECT X FROM T IN 'file'", "externalSource"),
+            ("SELECT X FROM T ORDER", "orderByUnsupported"),
         ] {
-            assert!(parse(&budget, refused).is_err(), "{refused}");
+            assert_eq!(parse(&budget, refused), Err(cause), "{refused}");
         }
-        assert!(parse(&budget, &format!("SELECT {}X FROM T", "X,".repeat(255))).is_err());
+    }
+
+    #[test]
+    fn token_limit_precedes_grammar() {
+        let tokens = |n| format!("SELECT X FROM T{}", ";".repeat(n));
+        let budget = Budget::new(1_000_000, 1_000_000);
+        assert_eq!(parse(&budget, &tokens(4092)), Err("clause"));
+        assert_eq!(parse(&budget, &tokens(4093)), Err("limit"));
+    }
+
+    #[test]
+    fn projection_and_sort_lists_refuse_the_256th_item() {
+        let budget = Budget::new(1_000_000, 1_000_000);
+        let list = |n| "X,".repeat(n) + "X";
+        assert_eq!(
+            parse(&budget, &format!("SELECT {} FROM T", list(254)))
+                .unwrap()
+                .items
+                .len(),
+            255
+        );
+        assert_eq!(
+            parse(&budget, &format!("SELECT {} FROM T", list(255))),
+            Err("limit")
+        );
+        assert_eq!(
+            parse(&budget, &format!("SELECT X FROM T ORDER BY {}", list(254)))
+                .unwrap()
+                .order
+                .len(),
+            255
+        );
+        assert_eq!(
+            parse(&budget, &format!("SELECT X FROM T ORDER BY {}", list(255))),
+            Err("limit")
+        );
     }
 }

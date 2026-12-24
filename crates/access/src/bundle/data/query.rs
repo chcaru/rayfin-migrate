@@ -174,7 +174,7 @@ pub(super) fn admit<'a>(
             FindingDetail::QueryNotRun { query, reason } => {
                 let cause = match reason {
                     QueryNotRunReason::Parameters => "parameters",
-                    QueryNotRunReason::Action => "action",
+                    QueryNotRunReason::Action => "actionNotRun",
                     QueryNotRunReason::DataDefinition => "dataDefinition",
                     QueryNotRunReason::PassThrough => "passThrough",
                     QueryNotRunReason::Crosstab => "crosstab",
@@ -298,9 +298,13 @@ pub(super) fn admit<'a>(
                             }
                         }
                     }
-                    Err(cause) => report
-                        .reasons
-                        .push(Issue::new(codes::SQL_QUERY_SOURCE, cause).at_source(ast.table)),
+                    Err(cause) => {
+                        let mut issue = Issue::new(codes::SQL_QUERY_SOURCE, cause);
+                        if !unsafe_name(ast.table) {
+                            issue = issue.at_source(ast.table);
+                        }
+                        report.reasons.push(issue);
+                    }
                 }
             }
             Err(reason) if q.kind == Some(QueryKind::Select) => {
@@ -367,11 +371,20 @@ fn bind(
 ) -> Result<Vec<usize>, Issue> {
     let fields = &plan.table.fields;
     let schema = || Issue::new(codes::SQL_QUERY_SCHEMA, "schema");
+    let limit = || Issue::syntax("bindingLimit");
     let resolve = |projection::Field(qualifier, name): projection::Field<'_>| {
-        let unknown = || Issue::new(codes::SQL_QUERY_SCHEMA, "field").at_field(name);
+        let unknown = || {
+            let issue = Issue::new(codes::SQL_QUERY_SCHEMA, "field");
+            if !unsafe_name(name) {
+                issue.at_field(name)
+            } else {
+                issue
+            }
+        };
         if unsafe_name(name) || qualifier.is_some_and(|table| !same(table, &plan.table.name)) {
             return Err(unknown());
         }
+        budget.step(fields.len() as u64).map_err(|_| limit())?;
         let mut matches = fields
             .iter()
             .enumerate()
@@ -433,27 +446,31 @@ fn bind(
         }
     }
     let order = |sort: Vec<Order<'_>>, saved: bool| {
-        sort.into_iter()
-            .map(
-                |Order(field @ projection::Field(qualifier, name), descending)| {
-                    let i = if saved && qualifier.is_some_and(|q| same(q, &report.name)) {
-                        let mut matches = ordinals
-                            .iter()
-                            .copied()
-                            .filter(|&i| same(name, &fields[i].name));
-                        let first = matches.next().filter(|_| matches.next().is_none());
-                        first.ok_or_else(|| Issue::new(codes::SQL_QUERY_SCHEMA, "field"))?
-                    } else {
-                        resolve(field)?
-                    };
-                    Ok(SortKey {
-                        field: fields[i].name.clone(),
-                        descending,
-                        exposed: ordinals.contains(&i),
-                    })
-                },
-            )
-            .collect::<Result<Vec<_>, Issue>>()
+        let mut keys = Vec::new();
+        for Order(field @ projection::Field(qualifier, name), descending) in sort {
+            let i = if saved && qualifier.is_some_and(|q| same(q, &report.name)) {
+                budget.step(ordinals.len() as u64).map_err(|_| limit())?;
+                let mut matches = ordinals
+                    .iter()
+                    .copied()
+                    .filter(|&i| same(name, &fields[i].name));
+                let first = matches.next().filter(|_| matches.next().is_none());
+                first.ok_or_else(|| Issue::new(codes::SQL_QUERY_SCHEMA, "field"))?
+            } else {
+                resolve(field)?
+            };
+            budget.step(ordinals.len() as u64).map_err(|_| limit())?;
+            budget.record::<SortKey>().map_err(|_| limit())?;
+            budget
+                .charge_text(fields[i].name.len())
+                .map_err(|_| limit())?;
+            keys.push(SortKey {
+                field: fields[i].name.clone(),
+                descending,
+                exposed: ordinals.contains(&i),
+            });
+        }
+        Ok::<_, Issue>(keys)
     };
     report.order_by = order(ast.order, false)?;
     if !report.order_by.is_empty() {
@@ -462,9 +479,11 @@ fn bind(
             .push(Issue::new(codes::SQL_QUERY_ORDER, "orderBy"));
     }
     if let Some(saved) = saved {
-        if let Ok(keys) = projection::saved_order(budget, saved)
-            && let Ok(keys) = order(keys, true)
-        {
+        let keys = projection::saved_order(budget, saved)
+            .ok()
+            .and_then(|keys| order(keys, true).ok());
+        budget.check().map_err(|_| limit())?;
+        if let Some(keys) = keys {
             report.saved_order_by = keys;
             report
                 .reasons

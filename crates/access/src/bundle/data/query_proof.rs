@@ -380,6 +380,49 @@ mod tests {
     };
 
     #[test]
+    fn query_hashes_rejects_an_empty_request() {
+        let bundle = bundle("synthetic3");
+        assert!(matches!(
+            query_hashes(bundle.dir(), &[]),
+            Err(Error::MissingQueryResult)
+        ));
+    }
+
+    #[test]
+    fn query_sql_emitter_escapes_closing_brackets_in_view_names() {
+        let bundle = bundle("synthetic3");
+        let mut data = inspect(bundle.dir()).unwrap().bundle;
+        data.oracle.queries[0].name = "Invented]View".into();
+        let query = &data.oracle.queries[0];
+        let table = data.oracle.tables[0].id;
+        let views = BTreeMap::from([(
+            query.id,
+            View {
+                query,
+                table,
+                fields: vec![0],
+            },
+        )]);
+        let plans = plan::plan(&data.oracle);
+        let output = Fixture::new("sentinel", b"");
+        fs::create_dir(output.dir().join("Check")).unwrap();
+        emit(output.dir(), &views, &plans, &BTreeMap::new()).unwrap();
+        for (file, literal) in [
+            (
+                "Views/q0001.sql",
+                "CREATE VIEW [rfm_query].[Invented]]View] AS",
+            ),
+            ("Check/q0001.sql", "FROM [rfm_query].[Invented]]View]"),
+        ] {
+            assert!(
+                fs::read_to_string(output.dir().join(file))
+                    .unwrap()
+                    .contains(literal)
+            );
+        }
+    }
+
+    #[test]
     fn query_proof_keeps_multiplicity_null_empty_unicode_and_dates() {
         let source = bundle("synthetic1");
         let mut oracle = open(source.dir()).unwrap().oracle;

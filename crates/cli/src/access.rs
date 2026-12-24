@@ -334,12 +334,10 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 crate::print_json(&report.counts)?;
             } else {
                 crate::print_json(&report)?;
-                if !report.query_proof_failed() {
-                    for (table, field) in report.count_only_attachment_fields() {
-                        eprintln!(
-                            "ACC0702: {table} attachment field {field:?} is count-only; re-export the bundle."
-                        );
-                    }
+                for (table, field) in report.count_only_attachment_fields() {
+                    eprintln!(
+                        "ACC0702: {table} attachment field {field:?} is count-only; re-export the bundle."
+                    );
                 }
             }
             if !report.published {
@@ -347,7 +345,7 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             }
             if let Some(cause) = report.query_proof_failure() {
                 anyhow::bail!(
-                    "ACC0718: query views withheld; the verified tables were published ({cause})"
+                    "ACC0718: query views withheld; the table project staged for the table proof was published without re-proving it ({cause})"
                 );
             }
             Ok(())

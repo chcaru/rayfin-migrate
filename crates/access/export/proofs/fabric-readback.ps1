@@ -98,6 +98,11 @@ foreach ($test in @(
     @{ label='duplicate IDs'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0001','q0001') } },
     @{ label='case mismatch'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('Q0001') } },
     @{ label='equal-count swap'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0002') } },
+    @{ label='one of two views missing'; entry=@{ expectedQueries=2; expectedQueryRows=3; expectedQueryIds=@('q0001','q0002') } },
+    @{ label='no views carried'; entry=$frozen; report=$dropped },
+    @{ label='unexpected view for zero'; entry=$zero },
+    @{ label='negative rows'; entry=@{ expectedQueries=1; expectedQueryRows=-1; expectedQueryIds=@('q0001') } },
+    @{ label='extra frozen ID'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0001','q0002') } },
     @{ label='zero with rows'; entry=@{ expectedQueries=0; expectedQueryRows=1 }; oracle=$queryOracle; report=$dropped },
     @{ label='zero with IDs'; entry=@{ expectedQueries=0; expectedQueryRows=0; expectedQueryIds=@('q0001') }; oracle=$queryOracle; report=$dropped }
 )) {
@@ -106,6 +111,12 @@ foreach ($test in @(
         throw "Unexpected acceptance: $($test.label)."
     } catch { if ($_.Exception.Message -cne 'Query readback inventory differs from the frozen acceptance counts or IDs.') { throw } }
 }
+try {
+    $wrongTotal = $frozen + @{}
+    $wrongTotal.expectedQueryRows = 4
+    $null = Read-QueryCases $wrongTotal 'invented-bundle' $queryOracle $queryReport
+    throw 'Unexpected acceptance: wrong row total.'
+} catch { if ($_.Exception.Message -cne 'Query readback row count differs from the prediction.') { throw } }
 Assert-Case (@(Read-QueryCases $zero 'invented-bundle' $queryOracle $dropped).Count -eq 0) 'Explicit zero views and rows must pass.'
 Assert-Case (@(Read-QueryCases $zero 'invented-bundle' $describedOnlyByFinding $dropped).Count -eq 0) 'Explicit zero must pass with a description failure.'
 Assert-Case (@(Read-QueryCases @{} 'invented-bundle' @{ queries=@() } $dropped).Count -eq 0) 'An export without saved queries needs no query expectations.'
