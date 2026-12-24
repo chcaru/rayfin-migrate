@@ -110,7 +110,14 @@ impl QueryBoundary for Typed {
         assert_eq!(r.page(), PAGE);
         assert!(r.arguments().is_empty());
         assert!(!r.dax().is_empty());
-        self.0.push(format!("app:{}", r.visual()));
+        self.0.push(format!(
+            "app:{}:{}:{}:{}:{:?}",
+            r.page(),
+            r.visual(),
+            r.module(),
+            rfm_run::util::sha256(r.dax().as_bytes()),
+            r.arguments()
+        ));
         if !matches!(r.visual(), BAR | LINE) {
             return Reply {
                 revision: Revision::Verified,
@@ -132,7 +139,7 @@ impl QueryBoundary for Typed {
     }
 
     fn count(&mut self, r: CountPlan<'_>) -> Reply {
-        self.0.push(format!("count:{}", r.visual()));
+        self.0.push(format!("count:{}:{}", r.page(), r.visual()));
         reply(
             &[("[GroupCount]", NativeType::I64)],
             [vec![Atom::Integer(3)]],
@@ -211,14 +218,17 @@ fn typed_boundary_writes_real_matches_and_failures_with_paired_counts() {
             );
             assert_eq!(measure.identical_cells, if failed { 2 } else { 3 });
         }
-        for id in [BAR, LINE] {
-            let start = boundary
-                .0
-                .iter()
-                .position(|v| v == &format!("app:{id}"))
-                .unwrap();
-            assert_eq!(boundary.0[start + 1], format!("count:{id}"));
-        }
+        assert_eq!(
+            boundary.0,
+            [
+                // The scalar uses ROW; the bar and line share the same grouped DAX but not a module.
+                "app:e2000000000000000000:e2000000000000000001:pbi-p0-v0:c8b396e2dac2639d7ffe4c71d8b7472fb7f759f6c31d2c77610765ad50ffadee:[]",
+                "app:e2000000000000000000:e2000000000000000002:pbi-p0-v1:8a2312fe967c2e2d459bd8b52d1a5ecbd2345b72a425e7a0577fb86330093543:[]",
+                "count:e2000000000000000000:e2000000000000000002",
+                "app:e2000000000000000000:e2000000000000000003:pbi-p0-v2:8a2312fe967c2e2d459bd8b52d1a5ecbd2345b72a425e7a0577fb86330093543:[]",
+                "count:e2000000000000000000:e2000000000000000003",
+            ]
+        );
         let unjudged: Vec<_> = report
             .visuals
             .iter()
@@ -411,7 +421,12 @@ fn invalid_and_offline_capture_do_not_use_answering_boundary_values() {
                 Some(ReportMissingReason::NoUsableEvidence)
             );
         }
-        assert!(boundary.0.iter().any(|r| r == &format!("app:{BAR}")));
+        assert!(
+            boundary
+                .0
+                .iter()
+                .any(|r| r.starts_with(&format!("app:{PAGE}:{BAR}:")))
+        );
         assert!(!boundary.0.iter().any(|r| r.starts_with("count:")));
         for id in [BAR, LINE] {
             let v = report

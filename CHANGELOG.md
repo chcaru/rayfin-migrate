@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Test Power BI report scorecard mapping
+
+Invented typed results exercise report values, evidence holds, request order and roll-ups.
+These are tests only. The offline command still sends no query and its outputs are unchanged.
+
 ## 2026-12-23: Write an offline Power BI report scorecard
 
 `power-bi run <project> --out <dir> [--capture <file>]` is the first registered report command.

@@ -327,6 +327,7 @@ fn engine_failure_precedes_unproved_state_and_clock() {
         let run = |failure| {
             let mut fake = Fake {
                 failure,
+                wrong_schema: true,
                 count: Some(3),
                 ..Default::default()
             };
@@ -353,7 +354,7 @@ fn engine_failure_precedes_unproved_state_and_clock() {
 }
 
 #[test]
-fn exact_record_identity_cannot_hide_a_verified_failure() {
+fn capture_identity_precedes_mapping_but_not_verified_engine_failure() {
     let project = project();
     for (part, key, wrong) in [
         ("report", "id", "invented.Report"),
@@ -373,6 +374,7 @@ fn exact_record_identity_cannot_hide_a_verified_failure() {
         let mut doc = capture();
         doc[part][key] = json!(wrong);
         let mut fake = Fake {
+            wrong_schema: true,
             count: Some(3),
             ..Default::default()
         };

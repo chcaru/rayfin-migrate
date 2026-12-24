@@ -231,6 +231,45 @@ fn exhausted_shared_budget_is_a_hold_even_if_statistics_pair_rows() {
 }
 
 #[test]
+fn established_counts_exclude_duplicate_and_incompatible_residuals() {
+    let keyed = |values: &[&str]| {
+        let mut table = native(
+            &[NativeType::I64, NativeType::Text],
+            values
+                .iter()
+                .map(|v| vec![Cell::Integer(1), Cell::Text((*v).into())])
+                .collect(),
+        );
+        table.columns[0].role = super::ColumnRole::Key;
+        table
+    };
+    for (left, right, expected, class) in [
+        (
+            &["A", "A", "B"][..],
+            &["A", "B", "B"][..],
+            2,
+            G1Class::Multiplicity,
+        ),
+        (&["A", "A"][..], &["A", "B"][..], 1, G1Class::MeasureValues),
+    ] {
+        let result = judge_with(&keyed(left), &keyed(right), &G1Options::default());
+        assert_eq!(result.outcome, Outcome::ProducedValuesFailed);
+        assert_eq!(result.reasons, [Reason::Mismatch(class)]);
+        let pairs = &result.measures["m1"].established;
+        assert_eq!(
+            (
+                pairs.compared,
+                pairs.detail,
+                pairs.identical,
+                pairs.non_null
+            ),
+            (expected, expected, expected, expected),
+            "{left:?} vs {right:?}"
+        );
+    }
+}
+
+#[test]
 fn shared_match_reports_rows_omitted_from_locally_budgeted_statistics() {
     use Cell::Real;
     let rows = |first: [f64; 2], second: [f64; 2]| {
