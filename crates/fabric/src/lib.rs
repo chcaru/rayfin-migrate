@@ -20,6 +20,7 @@
 //! All I/O is blocking. Tokens come from a [`auth::TokenProvider`]; none is ever printed.
 
 pub mod arrow;
+pub mod attestation;
 pub mod auth;
 pub mod bind;
 pub mod capacity;

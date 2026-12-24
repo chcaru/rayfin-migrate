@@ -17,6 +17,8 @@ use crate::marker::{JobMarkers, Kind};
 /// The public Fabric REST endpoint.
 pub const FABRIC_API: &str = "https://api.fabric.microsoft.com";
 
+mod attestation;
+
 /// How long to poll cancelled Spark work for its status to read final.
 pub const SETTLE_TIMEOUT: Duration = Duration::from_secs(300);
 

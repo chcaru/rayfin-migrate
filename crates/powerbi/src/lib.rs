@@ -25,6 +25,7 @@ pub mod codes;
 pub mod comparison;
 pub mod inventory;
 pub mod produce;
+pub mod revision;
 
 pub use budget::{Boxed, List, Text};
 pub use error::Error;

@@ -900,6 +900,14 @@ The test-only bridge also counts distinct displayed groups with at least one non
 under the comparison's certified filters, not from app rows. Scalar visuals and unsupported
 plans send no count. The tests use invented replies; the query has not run on the service.
 
+Checked ID and metadata reads and a definition revision recipe are built and tested,
+not used by a command. Missing evidence or a 403 does not prove a definition is
+unpublished. Fabric definition reads require read and write permissions, refresh history
+requires dataset Write, and Read alone can yield limited dataset metadata. The libraries
+do not establish a live revision, engine locale, query cache state or personal report state.
+No definition is fetched or compared yet. The revision recipe does not accept binary parts
+such as registered pictures, or paths with punctuation such as `(`, `)`, `&` and `%`.
+
 ## Version 1 capture records
 
 The `rfm-powerbi` comparison crate can compare one visual with a caller-supplied native

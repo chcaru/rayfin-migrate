@@ -17,6 +17,9 @@ use crate::quota::{RequestQuota, execute_dax_queries_quota, execute_queries_quot
 /// The public Power BI REST endpoint, including the `myorg` scope.
 pub const POWERBI_API: &str = "https://api.powerbi.com/v1.0/myorg";
 
+mod attestation;
+pub use attestation::RefreshEntry;
+
 /// The longest wait between two polls of a refresh that gives no `Retry-After`: the wait
 /// doubles from the poll policy's interval up to this. A Direct Lake refresh takes from a few
 /// seconds to minutes; polling a long one every two seconds adds requests under the user's

@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Check Power BI revision inputs in the libraries
+
+The libraries add checked IDs, read-only metadata requests, and a definition revision
+recipe. Tests use invented replies. No command uses the new code or changes its output.
+
 ## 2026-12-23: Build the independent Power BI group count
 
 The test-only comparison bridge can send a separate count of displayed groups with at least

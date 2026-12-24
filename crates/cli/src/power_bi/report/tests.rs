@@ -14,6 +14,7 @@ use super::*;
 
 mod mapping;
 mod project;
+mod revision;
 mod transport;
 
 const CAPTURE: &[u8] =
