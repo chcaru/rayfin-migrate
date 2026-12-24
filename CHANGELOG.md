@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Test paired Power BI definition waits
+
+Loopback tests cover unequal waits, immediate and pending replies in the same pair, and
+duplicate operation IDs. Local contributor checks now include the two extra Rustfmt commands.
+The Power BI command stays offline.
+
 ## 2026-12-24: Plan a read-only Access datasheet from exported rows
 
 `access datasheet` plans one generated page over a verified export: its selected table's

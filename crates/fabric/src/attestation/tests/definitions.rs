@@ -166,6 +166,134 @@ fn state(status: &str) -> Reply {
     ok(json!({"status":status}))
 }
 
+const OTHER_OP: &str = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+const OTHER_STATE: &str = "/v1/operations/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+const OTHER_RESULT: &str = "/v1/operations/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/result";
+
+struct PairRun {
+    result: Result<(), RevisionMismatch>,
+    definitions: Vec<(String, u64)>,
+    waits: Vec<Duration>,
+}
+
+fn readiness_pair<const N: usize>(posts: [Reply; 2], followups: [Reply; N]) -> PairRun {
+    let clock = Arc::new(FakeClock::new());
+    let start = clock.now();
+    let trace = Arc::new(Mutex::new(Vec::new()));
+    let mut replies = [
+        ok(json!({"id":W,"displayName":"Workspace Toy"})),
+        ok(report_item(R, "Report")),
+        ok(report_item(M, "SemanticModel")),
+        ok(report()),
+    ]
+    .into_iter()
+    .chain(posts)
+    .chain(followups);
+    let server = FakeServer::handle({
+        let clock = clock.clone();
+        let trace = trace.clone();
+        move |request| {
+            if request.method == "POST" || request.target.starts_with("/v1/operations/") {
+                trace
+                    .lock()
+                    .unwrap()
+                    .push((request.target.clone(), (clock.now() - start).as_secs()));
+            }
+            replies.next().unwrap_or_else(|| Reply::status(599))
+        }
+    });
+    let http = HttpClient::new(Arc::new(Tokens::default()));
+    let fabric = FabricClient::with_base_url(http.clone(), server.base());
+    let pbi = PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg"));
+    let session = Test::session(clock.clone());
+    let result = fabric.readiness_definition_pair(&pbi, &session, &target(), |_, _, _, _| Ok(()));
+    PairRun {
+        result,
+        definitions: std::mem::take(&mut *trace.lock().unwrap()),
+        waits: clock.sleeps(),
+    }
+}
+
+#[test]
+fn readiness_pair_waits_for_both_and_then_only_the_pending_operation() {
+    let run = readiness_pair(
+        [
+            accept().header("retry-after", "30"),
+            Reply::status(202)
+                .header("x-ms-operation-id", OTHER_OP)
+                .header("retry-after", "10"),
+        ],
+        [
+            state("Succeeded"),
+            ok(envelope(ItemKind::Report)),
+            state("Running").header("retry-after", "7"),
+            state("Succeeded"),
+            ok(envelope(ItemKind::SemanticModel)),
+        ],
+    );
+    run.result.unwrap();
+    assert_eq!(
+        run.definitions,
+        [
+            (REPORT, 0),
+            (MODEL, 0),
+            (STATE, 30),
+            (RESULT, 30),
+            (OTHER_STATE, 30),
+            (OTHER_STATE, 37),
+            (OTHER_RESULT, 37),
+        ]
+        .map(|(path, at)| (path.to_owned(), at)),
+        "definition request times on the session clock"
+    );
+    assert_eq!(run.waits, [30, 7].map(Duration::from_secs));
+}
+
+#[test]
+fn readiness_pair_polls_only_the_accepted_side_when_other_is_synchronous() {
+    let pending = || accept().header("retry-after", "5");
+    let report = || ok(envelope(ItemKind::Report));
+    let model = || ok(envelope(ItemKind::SemanticModel));
+    for (posts, reply) in [
+        ([report(), pending()], model()),
+        ([pending(), model()], report()),
+    ] {
+        let run = readiness_pair(posts, [state("Succeeded"), reply]);
+        run.result
+            .expect("one immediate and one accepted definition");
+        assert_eq!(
+            run.definitions,
+            [(REPORT, 0), (MODEL, 0), (STATE, 5), (RESULT, 5)]
+                .map(|(path, at)| (path.to_owned(), at))
+        );
+        assert_eq!(run.waits, [Duration::from_secs(5)]);
+    }
+}
+
+#[test]
+fn readiness_pair_refuses_duplicate_operations_before_wait_or_followup() {
+    let run = readiness_pair(
+        [accept(), accept()],
+        [
+            state("Succeeded"),
+            ok(envelope(ItemKind::Report)),
+            state("Succeeded"),
+            ok(envelope(ItemKind::SemanticModel)),
+        ],
+    );
+    assert_eq!(
+        run.result
+            .expect_err("the duplicate operation was accepted")
+            .cause,
+        Cause::Evidence
+    );
+    assert_eq!(
+        run.definitions,
+        [(REPORT.to_owned(), 0), (MODEL.to_owned(), 0)]
+    );
+    assert!(run.waits.is_empty());
+}
+
 fn read(t: &Test, kind: ItemKind, extra: u64) -> Result<usize, RevisionMismatch> {
     t.fabric
         .read_definition(&target(), kind, t.deadline + Duration::from_secs(extra))

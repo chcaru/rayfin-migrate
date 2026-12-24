@@ -193,6 +193,8 @@ Rust (the toolchain in `rust-toolchain.toml`) and Node 22.22.2 or later, or 24.1
 
 ```powershell
 cargo fmt --all --check
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report.rs crates/cli/src/power_bi/tests.rs
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report/tests/bracket.rs
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo xtask corpus fetch
 $env:RFM_REQUIRE_CORPUS = "1"
@@ -205,6 +207,8 @@ npm run lint
 npm test
 npm run build
 ```
+
+The two `rustfmt` commands check files that `cargo fmt` cannot reach.
 
 Without the corpus, `cargo test` still passes, but every test that needs a corpus workbook
 skips, and each skip prints a `SKIPPED corpus test` line naming the workbook and
@@ -226,6 +230,8 @@ While working on one crate, a shorter loop is enough between changes:
 
 ```powershell
 cargo fmt --all --check
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report.rs crates/cli/src/power_bi/tests.rs
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report/tests/bracket.rs
 cargo clippy -p <package> --all-targets --locked -- -D warnings
 cargo test -p <package> --locked
 ```

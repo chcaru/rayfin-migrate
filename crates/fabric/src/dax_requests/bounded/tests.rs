@@ -415,7 +415,8 @@ fn retry_charges_the_first_body_against_the_same_ingress_allowance() {
         let result = tx.bounded_table_reporting("q", clock.now() + Duration::from_secs(30), |_| {
             panic!("decoder rejected a valid IPC reply")
         });
-        assert_eq!(server.requests_at_least(2).len(), 2);
+        let sends = server.requests_at_least(2).len();
+        assert_eq!(sends, 2, "{total} bytes: {result:?}");
         if total > BODY {
             assert_eq!(result.unwrap_err(), Incomplete);
         } else {

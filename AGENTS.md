@@ -133,6 +133,13 @@ CI (`.github/workflows/ci.yml`) runs format, lint, corpus fetch and tests with t
 required, and the TypeScript checks in a second job. Run the same locally before opening a pull
 request.
 
+After `cargo fmt --all --check`, run the two CI checks for files it does not reach:
+
+```powershell
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report.rs crates/cli/src/power_bi/tests.rs
+rustfmt --check --edition 2024 crates/cli/src/power_bi/report/tests/bracket.rs
+```
+
 TypeScript dependencies are pinned to exact versions. The lockfile must not name a registry
 (`.npmrc` sets `omit-lockfile-registry-resolved`), so that it installs from the public registry in
 CI and from any mirror elsewhere.
