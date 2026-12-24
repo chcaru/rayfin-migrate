@@ -51,6 +51,122 @@ fn data(bundle: &Path, out: &Path, summary: bool) -> Output {
     command.output().unwrap()
 }
 
+fn datasheet(source: &Path, table: &str, field: &str, out: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "datasheet"])
+        .arg(source)
+        .args(["--table", table, "--field", field, "--out"])
+        .arg(out)
+        .output()
+        .unwrap()
+}
+
+fn datasheet_refusal(source: &Path, field: &str, code: &str) {
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("page");
+    let output = datasheet(source, "t0001", field, &out);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with(&format!("error: {code}:")),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout).unwrap(),
+        json!({"byCode": {(code): 1}})
+    );
+    assert_eq!(fs::read_dir(workspace.dir()).unwrap().count(), 1);
+}
+
+#[test]
+fn datasheet_writes_plan_coverage_and_exported_rows() {
+    let source = bundle("synthetic4");
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("page");
+    fs::create_dir(&out).unwrap();
+    let output = datasheet(source.dir(), "t0001", "2", &out);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout).unwrap(),
+        json!({"columns": 2, "pages": 1, "rows": 2})
+    );
+    assert_eq!(count_files(&out), 3);
+    let plan =
+        |file: &str| serde_json::from_slice::<Value>(&fs::read(out.join(file)).unwrap()).unwrap();
+    let input = plan("data-app-input.json");
+    assert_eq!(input["version"], 2);
+    assert_eq!(
+        input["forms"][0]["permissions"],
+        json!({"edits":false,"additions":false,"deletions":false})
+    );
+    assert_eq!(plan("coverage.json")["selectedOrdinals"], json!([1, 2]));
+    assert_eq!(
+        plan("engine.json")["entities"]["t0001"]["rows"],
+        json!([
+            [{"kind":"number","decimal":"1","scale":0},{"kind":"text","value":"Blue"}],
+            [{"kind":"number","decimal":"2","scale":0},{"kind":"text","value":"Green"}],
+        ])
+    );
+    assert_eq!(
+        datasheet(source.dir(), "t0001", "2", &out).status.code(),
+        Some(1)
+    );
+    datasheet_refusal(source.dir(), "1", "ACC0621");
+
+    let empty = bundle("synthetic6");
+    let planned = datasheet(empty.dir(), "t0001", "2", &workspace.dir().join("empty"));
+    assert_eq!(planned.status.code(), Some(0), "{}", stderr(&planned));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&planned.stdout).unwrap(),
+        json!({"columns": 2, "pages": 1, "rows": 0})
+    );
+}
+
+#[test]
+fn datasheet_refuses_an_undescribed_table_elsewhere_in_the_export() {
+    use rfm_access::bundle::{Finding, FindingDetail, ObjectKind, ReadFailure, ReadFailureObject};
+
+    let source = bundle("synthetic3");
+    let mut oracle = rfm_access::bundle::open(source.dir()).unwrap().oracle;
+    let table = oracle.tables.pop().unwrap();
+    let part = source.dir().join("oracle").join(table.rows.unwrap().file);
+    fs::remove_file(part.with_extension("hashes")).unwrap();
+    fs::remove_file(part).unwrap();
+    oracle.findings.insert(
+        2,
+        Finding {
+            exporter: oracle.exporter.clone(),
+            detail: FindingDetail::ReadFailed {
+                object: ReadFailureObject::Description {
+                    name: table.name,
+                    object_kind: ObjectKind::Table,
+                },
+                failure: ReadFailure::EngineError { error: 3167 },
+            },
+        },
+    );
+    save_access_oracle(source.dir(), &oracle);
+    datasheet_refusal(source.dir(), "6", "ACC0623");
+}
+
+#[test]
+fn datasheet_refuses_failed_query_proof_even_when_table_rows_match() {
+    let source = bundle("synthetic3");
+    let mut oracle = rfm_access::bundle::open(source.dir()).unwrap().oracle;
+    let index = oracle.queries[0].result.as_mut().unwrap();
+    let path = source.dir().join("oracle").join(&index.file);
+    let rows = fs::read_to_string(&path).unwrap();
+    let (first, rest) = rows.split_once('\n').unwrap();
+    let (key, price) = first.split_once('\t').unwrap();
+    assert_ne!(price, "999.0000");
+    let altered = format!("{key}\t999.0000\n{rest}");
+    index.sha256 = Sha256Digest::of(altered.as_bytes());
+    fs::write(path, altered).unwrap();
+    save_access_oracle(source.dir(), &oracle);
+    datasheet_refusal(source.dir(), "6", "ACC0718");
+}
+
 #[test]
 fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
     let fixtures: [&[(&str, u64, bool)]; 6] = [

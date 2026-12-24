@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Plan a read-only Access datasheet from exported rows
+
+`access datasheet` plans one generated page over a verified export: its selected table's
+Long Integer primary key and one persisted Short Text column, ordered by key. The fixture
+build reads the export's rows and reads no Fabric. It refuses hidden or unproved sources,
+unsupported projections, more than 500 rows, and missing or mismatched proof.
+Existing commands and their output are unchanged.
+
 ## 2026-12-24: Bound the Power BI comparison bracket
 
 The test-only comparison bracket uses one bounded session for metadata, definitions and Arrow

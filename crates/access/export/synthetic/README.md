@@ -46,6 +46,9 @@ bytes. Keep each fixture's `.gitattributes` when replacing the unpacked files:
 the unpacker does not write it, and some rows have significant trailing spaces
 or empty final fields.
 
+`datasheet.ps1 -Directory <new-folder>` makes `datasheet.accdb` with invented empty, populated and
+row-limit cases for the page that reads exported rows, not Fabric. Do not commit its export.
+
 `synthetic2` uses the invented connection `ODBC;DSN=NoSuchSource` for its pass-through query.
 It names no real host, account, share or file, contains no credential, and resolves to nothing.
 A separate link points to the invented backing database that the same builder makes at `C:\synthetic\synthetic2-back.accdb`.

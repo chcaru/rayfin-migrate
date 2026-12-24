@@ -58,7 +58,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: see [Status](#status) and the [source guide]. |
 | Power BI reports | In progress: offline inventory, app input and scorecard. No value check. |
-| Access databases | In progress: inventory, read-only forms and SQL project. No deploy to Fabric. |
+| Access databases | In progress: inventory, read-only forms, SQL project and an opt-in datasheet that reads exported rows, not Fabric. No deploy to Fabric. |
 
 [source guide]: docs/sources/tableau.md
 
@@ -71,6 +71,7 @@ against local stand-ins, not the Power BI service, and no command uses any of th
 
 For [Access](docs/sources/access.md), `inventory` lists the database's parts, `forms` writes app
 input for read-only forms, and `form-gates` checks a built fixture app against a reference.
+`datasheet` plans one read-only page from exported rows, not Fabric.
 `data` writes an offline SQL database project with supported tables, rows, primary keys,
 attachment child tables, Short Text computed columns, and views for supported saved SELECTs.
 It checks the written rows and views against the export without running a SQL database.

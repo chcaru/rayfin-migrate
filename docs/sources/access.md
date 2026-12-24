@@ -1134,6 +1134,33 @@ leave the whole part unread, with one `ACC0005` at its file.
 In the navigation pane, only the case-insensitive `MSys` prefix and the generated
 `f_<32 hex digits>_` prefix identify system objects. A leading `~` does not suppress `ACC0501`.
 
+### One generated datasheet from exported rows
+
+`rayfin-migrate access datasheet <bundle> --table <id> --field <ordinal> --out <directory>`
+writes `data-app-input.json` (existing version 2), `engine.json`, and `coverage.json` to an
+absent or empty directory.
+Use the table ID from `access data` and the one-based ordinal in the engine's full schema.
+Run `rfm-assembler forms <data-app-input.json> --engine <engine.json> --out <app>`, then run
+`npm run build:fixture` in the generated app. That build contains the exported rows and reads no
+Fabric. Its files are private source data. The ordinary build has no data source and shows a
+missing-binding error, not an empty table. Do not deploy this app.
+
+The page shows one visible, carried base table's Long Integer primary key (including integer
+AutoNumber) and one stored Short Text field (1–255), in ascending key order. It has no writes
+or saved form layout. The page and database identities are generated; the columns carry their
+individual source fields. The page uses fixed en-US settings. Null and empty remain distinct in the
+fixture but both draw blank. Text is not markup; display may clip it or collapse whitespace.
+Coverage records the selection, not a whole-database migration. Failure writes no page.
+
+| Code | Error |
+|---|---|
+| `ACC0620` | Table absent, hidden, of unknown visibility, non-local or not carried. |
+| `ACC0621` | The key or selected projection is not admitted. |
+| `ACC0622` | The table has more than 500 exported rows. |
+| `ACC0623` | Row evidence is missing or does not match, or `access data` publishes no project. An empty table needs a recorded count of zero. |
+
+Bundle integrity, inventory and SQL proof errors still apply.
+
 ### Forms: what is read
 
 `rayfin-migrate access forms` combines a template's inventory with the engine's recorded

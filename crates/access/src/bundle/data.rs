@@ -2,6 +2,7 @@
 
 mod calculated;
 mod child_sql;
+pub mod datasheet;
 mod literals;
 pub(super) mod plan;
 mod proof;
@@ -63,6 +64,9 @@ pub enum Error {
     /// The query hash request did not identify only recorded results.
     #[error("the query hash request needs recorded results for all requested IDs")]
     MissingQueryResult,
+    /// The fixture datasheet could not be written.
+    #[error("{0}: {1}")]
+    Datasheet(DiagnosticCode, &'static str),
     /// A project file or directory could not be opened, read, written or published.
     #[error("project file operation failed: {0}")]
     Io(io::ErrorKind),
@@ -290,7 +294,16 @@ enum ReadBoundary {
 fn write_project_with(
     bundle: &Path,
     out: &Path,
+    before_read: impl FnMut(ReadBoundary, &Path),
+) -> Result<Report, Error> {
+    write_project_and_page(bundle, out, before_read, None)
+}
+
+fn write_project_and_page(
+    bundle: &Path,
+    out: &Path,
     mut before_read: impl FnMut(ReadBoundary, &Path),
+    page: Option<datasheet::Request<'_>>,
 ) -> Result<Report, Error> {
     check_out(out)?;
     let inspected = inspect_for_data(bundle)?;
@@ -555,6 +568,26 @@ fn write_project_with(
             }
         })
         .collect();
+    if let Some(page) = page {
+        if !proof.differences.is_empty() {
+            return Err(Error::Datasheet(
+                codes::SQL_ROW_PROOF,
+                "the written rows differ from the export",
+            ));
+        }
+        if counts.by_code.contains_key(&codes::SQL_QUERY_PROOF) {
+            return Err(Error::Datasheet(
+                codes::SQL_QUERY_PROOF,
+                "the export's query proof failed",
+            ));
+        }
+        page.emit(
+            bundle,
+            &inspected.bundle,
+            &plans,
+            published.then_some(&proof),
+        )?;
+    }
     Ok(Report {
         published,
         counts,

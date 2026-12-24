@@ -48,6 +48,10 @@ enum Command {
     ///
     /// The output is as sensitive as the database it describes.
     Forms(FormsArgs),
+    /// Plan a generated read-only datasheet that reads exported rows, not Fabric.
+    ///
+    /// The output is as sensitive as the database.
+    Datasheet(DatasheetArgs),
     /// Check a built fixture app's text, bindings and geometry against a reference.
     ///
     /// The complete report can contain source values. Use --summary for counts only.
@@ -87,6 +91,21 @@ struct FormsArgs {
     /// Name of a host form. Repeat to include more than one host.
     #[arg(long = "form", required = true)]
     hosts: Vec<String>,
+}
+
+#[derive(Debug, clap::Args)]
+struct DatasheetArgs {
+    /// Folder produced by the Access exporter.
+    bundle: PathBuf,
+    /// The local table's opaque export ID.
+    #[arg(long)]
+    table: String,
+    /// Position of the Short Text field in the full field list, counting from 1 and including the key.
+    #[arg(long)]
+    field: usize,
+    /// Destination for the app input, export-row fixture and coverage; absent or empty.
+    #[arg(long)]
+    out: PathBuf,
 }
 
 #[derive(Debug, clap::Args)]
@@ -370,6 +389,30 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
             )?;
             forward_form_diagnostics(&mut input, &package);
             crate::print_json(&input)
+        }
+        Command::Datasheet(args) => {
+            let rows = match bundle::data::datasheet::write(
+                &args.bundle,
+                &args.table,
+                args.field,
+                &args.out,
+            ) {
+                Ok(rows) => rows,
+                Err(error) => {
+                    use bundle::data::Error;
+                    let code = match &error {
+                        Error::Datasheet(code, _) => Some(code.clone()),
+                        Error::DifferentInventory => Some(codes::INVENTORY_DIFFERENCE),
+                        Error::Script { .. } => Some(codes::SQL_ROW_PROOF),
+                        _ => None,
+                    };
+                    if let Some(code) = code {
+                        crate::print_json(&serde_json::json!({ "byCode": { code.as_str(): 1 } }))?;
+                    }
+                    return Err(error.into());
+                }
+            };
+            crate::print_json(&serde_json::json!({ "pages": 1, "columns": 2, "rows": rows }))
         }
         Command::FormGates(args) => {
             const MAX_DATA_APP_INPUT_BYTES: usize = 8 * 1024 * 1024;

@@ -76,6 +76,14 @@ pub const REFUSED_FORM_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC
 pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0609");
 /// An engine metadata entry was skipped.
 pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
+/// The selected table cannot supply a generated datasheet.
+pub const DATASHEET_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0620");
+/// The selected key or field cannot be projected in a generated datasheet.
+pub const DATASHEET_PROJECTION: DiagnosticCode = DiagnosticCode::from_static("ACC0621");
+/// The selected table exceeds the fixture datasheet's row limit.
+pub const DATASHEET_LIMIT: DiagnosticCode = DiagnosticCode::from_static("ACC0622");
+/// The selected table lacks matching row evidence.
+pub const DATASHEET_PROOF: DiagnosticCode = DiagnosticCode::from_static("ACC0623");
 /// A calculation falls outside the supported Short Text subset or disagrees with the exported value.
 pub const SQL_CALCULATED_FIELD: DiagnosticCode = DiagnosticCode::from_static("ACC0701");
 /// A complex field cannot be carried as a complete SQL child table.
