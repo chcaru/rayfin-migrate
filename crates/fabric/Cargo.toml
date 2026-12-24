@@ -8,6 +8,9 @@ license.workspace = true
 publish.workspace = true
 repository.workspace = true
 
+[features]
+test-read-session = []
+
 [dependencies]
 rfm-model = { workspace = true }
 rfm-tableau = { workspace = true }

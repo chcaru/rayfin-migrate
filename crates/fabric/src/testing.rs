@@ -69,6 +69,17 @@ pub(crate) struct Reply {
 }
 
 impl Reply {
+    #[allow(dead_code, reason = "Used by CLI bracket tests")]
+    pub(crate) fn json_body(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.body).expect("invented JSON reply")
+    }
+
+    #[allow(dead_code, reason = "Used by CLI bracket tests")]
+    pub(crate) fn with_status(mut self, status: u16) -> Self {
+        self.status = status;
+        self
+    }
+
     pub(crate) fn status(status: u16) -> Self {
         Self {
             status,

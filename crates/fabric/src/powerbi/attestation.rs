@@ -10,6 +10,8 @@ use crate::attestation::{
     Cause, Guid, ItemKind, RevisionMismatch, Target, before_deadline, decode, evidence, request,
 };
 
+mod readiness;
+
 /// An identified refresh history entry. Selection of the epoch belongs to the caller.
 pub struct RefreshEntry {
     /// Checked ID issued for the refresh.

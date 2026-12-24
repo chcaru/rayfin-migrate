@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Bound the Power BI comparison bracket
+
+The test-only comparison bracket uses one bounded session for metadata, definitions and Arrow
+queries. It checks the pinned project before the token lookup and starts both definitions before
+waiting. The dev-only Fabric feature `test-read-session` supplies a test clock and invented
+token through `ReadSession::stand_in`. A date paired with a date-time or a nontext filter sends
+no count and stays undecided. No command uses the bounded comparison.
+
 ## 2026-12-23: Carry whole-table stars and calculated-field reads from Access
 
 On a rerun of `access data`, a sole `*` or `table.*` over one carried table

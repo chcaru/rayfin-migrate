@@ -6,11 +6,16 @@ pub const EOS: [u8; 8] = [255, 255, 255, 255, 0, 0, 0, 0];
 pub enum Kind {
     Null,
     Int,
+    #[allow(dead_code, reason = "Used by CLI bracket tests")]
+    Int8,
     Bool,
     Float,
     Text,
     Decimal,
-    ScaledDecimal { precision: i32, scale: i32 },
+    ScaledDecimal {
+        precision: i32,
+        scale: i32,
+    },
     Date32,
     DateUnit(i16),
     Date64,
@@ -143,6 +148,7 @@ fn schema_with_children(
         let (tag, ty) = match kind {
             Null => (1, f.table(4, &[])),
             Int => (2, f.int(64)),
+            Int8 => (2, f.int(8)),
             Bool => (6, f.table(4, &[])),
             Float => {
                 let t = f.table(8, &[4]);

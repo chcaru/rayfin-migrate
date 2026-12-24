@@ -72,6 +72,23 @@ pub struct ReadSession {
 }
 
 impl ReadSession {
+    /// Constructs a session with an invented bearer and a controlled clock for loopback tests.
+    #[cfg(feature = "test-read-session")]
+    pub fn stand_in(
+        clock: Arc<dyn Clock>,
+        lookup: impl Fn(crate::Audience) -> crate::AccessToken + Send + Sync + 'static,
+    ) -> Self {
+        Self::new(
+            clock,
+            ReadTokens::stand_in(move |audience, clock, _| {
+                Ok(Grant {
+                    token: lookup(audience),
+                    expires: clock.wall() + Duration::from_secs(3_600),
+                })
+            }),
+        )
+    }
+
     /// Starts the provisional 240-second comparison budget before any token lookup.
     #[must_use]
     pub fn start() -> Self {

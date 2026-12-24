@@ -3,6 +3,50 @@ use crate::comparison::{Capture, Direction, NativeRow, NativeTable, State};
 use serde_json::{Value, json};
 
 #[test]
+fn pilot_count_refuses_nontext_filters_and_reserved_group_names() {
+    let b = crate::budget::Budget::new(crate::Limits::default());
+    let text = |s| b.text(s).unwrap();
+    let mut binding = VisualBinding {
+        page: text("page"),
+        visual: text("visual"),
+        visual_type: text("barChart"),
+        sheet: "sheet:example".parse().unwrap(),
+        query: "toy".into(),
+        columns: [("group", "Bucket"), ("measure", "Amount")]
+            .map(|(role, field)| ColumnBinding {
+                role,
+                field: field.into(),
+                table: "Toy".into(),
+                result_column: format!("[{field}]"),
+                aggregate: None,
+            })
+            .into(),
+    };
+    for (field, ty) in [
+        ("Bucket", "text"),
+        ("Bucket", "i64"),
+        ("GroupCount", "text"),
+    ] {
+        binding.columns[0].field = field.into();
+        let filters = serde_json::from_value(json!([{
+            "scope":"page","ownerId":"page","op":"in","type":ty,"values":["1"],
+            "fieldId":json!(["group","Toy",field,null]).to_string()
+        }]))
+        .unwrap();
+        let plan = CountPlan {
+            binding: &binding,
+            filters,
+        };
+        assert!(plan.render_count().unwrap().is_some(), "{field} {ty}");
+        assert_eq!(
+            plan.render_pilot_count().is_ok(),
+            field == "Bucket" && ty == "text",
+            "{field} {ty}"
+        );
+    }
+}
+
+#[test]
 fn count_cannot_be_a_total_band() {
     assert_eq!(
         scalar(TypedResult {

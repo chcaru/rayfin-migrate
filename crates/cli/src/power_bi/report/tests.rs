@@ -12,10 +12,17 @@ use serde_json::{Value, json};
 
 use super::*;
 
+// CI checks the transcript fixture explicitly.
+#[rustfmt::skip]
+#[path = "tests/bracket.rs"]
 mod bracket;
+#[path = "tests/mapping.rs"]
 mod mapping;
+#[path = "tests/project.rs"]
 mod project;
+#[path = "tests/revision.rs"]
 mod revision;
+#[path = "tests/transport.rs"]
 mod transport;
 
 const CAPTURE: &[u8] =

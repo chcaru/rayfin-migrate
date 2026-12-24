@@ -177,7 +177,7 @@ impl FabricClient {
     }
 }
 
-fn definition_shape(definition: &ItemDefinition, kind: ItemKind) -> bool {
+pub(super) fn definition_shape(definition: &ItemDefinition, kind: ItemKind) -> bool {
     #[rustfmt::skip]
     let (required, suffix) = match kind {
         ItemKind::Report => (["definition.pbir", "definition/report.json", "definition/version.json"], ".json"),
@@ -202,7 +202,10 @@ fn definition_shape(definition: &ItemDefinition, kind: ItemKind) -> bool {
         })
 }
 
-fn retry_delay(value: &str, wall: std::time::SystemTime) -> Result<Duration, RevisionMismatch> {
+pub(super) fn retry_delay(
+    value: &str,
+    wall: std::time::SystemTime,
+) -> Result<Duration, RevisionMismatch> {
     let bad = RevisionMismatch::new(Cause::InvalidReply);
     if value.bytes().all(|b| b.is_ascii_digit()) {
         return value.parse().map(Duration::from_secs).map_err(|_| bad);
@@ -213,7 +216,7 @@ fn retry_delay(value: &str, wall: std::time::SystemTime) -> Result<Duration, Rev
     Ok(when.duration_since(wall).unwrap_or_default())
 }
 
-fn header<'a>(
+pub(super) fn header<'a>(
     reply: &'a Response,
     name: &'static str,
 ) -> Result<Option<&'a str>, RevisionMismatch> {
@@ -223,7 +226,7 @@ fn header<'a>(
     Ok(value)
 }
 
-fn operation_at(
+pub(super) fn operation_at(
     base: &str,
     reply: &Response,
     known: Option<&Guid>,

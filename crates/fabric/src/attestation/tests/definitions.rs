@@ -90,9 +90,17 @@ fn paired_reads_check_every_input_before_using_the_definitions() {
     for (i, response) in bad {
         let mut wire = replies();
         wire[i] = response;
-        let t = Test::new(wire.into());
+        let t = Test::new(wire.clone().into());
         assert!(pair(&t, &t.pbi).is_err());
         assert_eq!(t.tokens.0.lock().unwrap().len(), i + 1);
+        let t = Test::new(wire.into());
+        let session = Test::session(Arc::new(FakeClock::new()));
+        assert!(
+            t.fabric
+                .readiness_definition_pair(&t.pbi, &session, &target(), |_, _, _, _| Ok(()))
+                .is_err()
+        );
+        assert_eq!(t.server.requests_at_least(i + 1).len(), i + 1);
     }
     // One setup read, eight ticks per metadata read, nine per definition.
     let t = Test::with_clock(replies().into(), clock(51));
@@ -229,14 +237,14 @@ fn definition_rejects_bad_addresses_and_completion_without_following_them() {
     use Cause::{Deadline, Evidence, InvalidReply, Status};
     #[rustfmt::skip]
     let mut cases: Vec<(_, &[_], _, &[_])> = vec![
-        (vec![accept().header("retry-after", "30")], &[], Deadline, &[]),
+        (vec![accept().header("retry-after", "300")], &[], Deadline, &[]),
         (vec![Reply::status(202)], &[], Evidence, &[]),
         (vec![Reply::status(202).header("location", &format!("http://127.0.0.1:1{STATE}"))], &[], Evidence, &[]),
         (vec![Reply::status(202).header("location", &format!("http://example.invalid{STATE}"))], &[], Evidence, &[]),
         (vec![accept(), state("Failed")], &[STATE], Evidence, &[3]),
         (vec![accept(), state("Undefined")], &[STATE], Evidence, &[3]),
         (vec![accept(), ok(json!({}))], &[STATE], InvalidReply, &[3]),
-        (vec![accept(), state("Running").header("retry-after", "30")], &[STATE], Deadline, &[3]),
+        (vec![accept(), state("Running").header("retry-after", "300")], &[STATE], Deadline, &[3]),
         (vec![accept(), Reply::status(302).header("location", &format!("{{base}}{RESULT}"))], &[STATE], Status(302), &[3]),
         (vec![accept(), state("Succeeded").header("x-ms-operation-id", M)], &[STATE], Evidence, &[3]),
         (vec![accept(), state("Succeeded"), Reply::status(404)], &[STATE, RESULT], Status(404), &[3]),
@@ -269,7 +277,7 @@ fn definition_rejects_bad_addresses_and_completion_without_following_them() {
     }
     for (replies, paths, cause, sleeps) in cases {
         let clock = Arc::new(FakeClock::new());
-        let t = Test::with_clock(replies, clock.clone());
+        let t = Test::with_clock(replies.clone(), clock.clone());
         let error = read(&t, ItemKind::Report, 12).unwrap_err();
         assert_eq!(error.cause, cause);
         assert_eq!(error.to_string(), "revisionMismatch");
@@ -281,6 +289,7 @@ fn definition_rejects_bad_addresses_and_completion_without_following_them() {
                 .eq(sleeps.iter().copied())
         );
         trace(&t, REPORT, paths);
+        session_definition(replies, ItemKind::Report, cause, 1 + paths.len());
     }
 }
 
@@ -307,11 +316,25 @@ fn definition_refusals_and_limited_successes_are_unverifiable() {
             (Reply::status(200).bytes(&vec![b' '; (16 << 20) + 1]), IncompleteBody),
         ];
         for (reply, cause) in cases {
-            let t = Test::new(vec![reply]);
+            let t = Test::new(vec![reply.clone()]);
             assert_eq!(read(&t, kind, 0).unwrap_err().cause, cause);
             trace(&t, path, &[]);
+            session_definition(vec![reply], kind, cause, 1);
         }
     }
+}
+
+fn session_definition(replies: Vec<Reply>, kind: ItemKind, cause: Cause, sends: usize) {
+    let t = Test::new(replies);
+    let session = Test::session(Arc::new(FakeClock::new()));
+    assert_eq!(
+        t.fabric
+            .readiness_definition(&session, &target(), kind)
+            .unwrap_err()
+            .cause,
+        cause
+    );
+    assert_eq!(t.server.requests_at_least(sends).len(), sends);
 }
 
 #[test]

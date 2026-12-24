@@ -2,14 +2,17 @@ use std::{sync::Arc, time::Duration};
 
 use rfm_fabric::{
     AccessToken, Audience, FabricClient, HttpClient, PowerBiClient, TokenProvider,
-    attestation::Target, encoding::base64_encode, http::Clock,
+    attestation::Target,
+    encoding::base64_encode,
+    http::{Clock, ReadSession},
+    quota::RequestQuota,
 };
 use rfm_powerbi::{comparison::State, revision::Revision as Digest};
 
-use super::transport::ipc::{self, Batch, Buffer, Kind, batch, raw, schema};
+use super::transport::ipc::{self, Batch, Buffer, Kind, batch, dictionary_schema, raw, schema};
 use super::*;
 use crate::power_bi::bracket::stand_in::{FakeClock, FakeServer, Reply as HttpReply};
-use crate::power_bi::{at_entry, bracket::Service};
+use crate::power_bi::{at_entry, bracket::Service, report::readiness::compare_ready};
 
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const R: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -19,9 +22,14 @@ const EPOCH: &str = "12345678-9abc-4def-8123-456789abcdef/2031-02-03T04:05:06.00
 const STATEMENT: &str = r#"EVALUATE ROW("r", MAXX(INFO.PARTITIONS(), [RefreshedTime]), "m", MAXX(INFO.MODEL(), [ModifiedTime]), "s", MAXX(INFO.MODEL(), [StructureModifiedTime]), "v", MAXX(INFO.MODEL(), [VersionMarker]))"#;
 const BAR_VALUES: [f64; 3] = [1730.991, 1732., 1734.69];
 const LINE_VALUES: [f64; 3] = [1730.991, 1732., 100.];
+const VALUES: [[f64; 3]; 2] = [BAR_VALUES, LINE_VALUES];
 type Verdict = (Outcome, Option<Reason>);
 const MATCH: Verdict = (Outcome::ProducedValuesMatched, None);
 const HOLD: Verdict = (Outcome::ProducedNotCompared, Some(Reason::RevisionMismatch));
+const UNDECIDED: Verdict = (
+    Outcome::ProducedNotCompared,
+    Some(Reason::CompletenessUndecided),
+);
 const FAIL: Verdict = (
     Outcome::ProducedValuesFailed,
     Some(Reason::Mismatch(G1Class::MeasureValues)),
@@ -44,20 +52,25 @@ fn stream(fields: &[(&str, Kind)], n: usize, columns: &[ipc::Column]) -> HttpRep
 
 #[rustfmt::skip]
 fn change(delta: [i64; 3], marker: Option<&str>) -> HttpReply {
-    let mut fields = [("[r]", Kind::Date64), ("[m]", Kind::Date64), ("[s]", Kind::Date64), ("[v]", Kind::Int)];
-    let mut columns = ["2031-02-03T04:05:06Z", "2031-02-03T03:04:05.007Z", "2031-02-03T03:04:05.125Z"]
-        .into_iter().zip(delta).map(|(s, d)| {
-            let ms = s.parse::<jiff::Timestamp>().unwrap().as_millisecond() + d;
-            raw([vec![], ms.to_le_bytes().to_vec()])
-        }).collect::<Vec<_>>();
-    columns.push(match marker {
-        None => (1, vec![Buffer::Raw(vec![0]), Buffer::Raw(vec![0; 8])]),
-        Some(text) => {
-            fields[3].1 = Kind::Text;
-            raw([vec![], [0i32, text.len() as i32].map(i32::to_le_bytes).concat(), text.as_bytes().to_vec()])
-        }
-    });
-    stream(&fields, 1, &columns)
+    let fields = [("[r]", Kind::Date64), ("[m]", Kind::Date64), ("[s]", Kind::Date64), ("[v]", Kind::Text)];
+    let mut bytes = dictionary_schema(&fields.map(|(name, kind)| (name, kind, Some((match name {
+        "[r]" => 0, "[m]" => 1, "[s]" => 2, _ => 3
+    }, 8)))));
+    for (id, (s, d)) in ["2031-02-03T04:05:06Z", "2031-02-03T03:04:05.007Z", "2031-02-03T03:04:05.125Z"]
+        .into_iter().zip(delta).enumerate() {
+        let ms = s.parse::<jiff::Timestamp>().unwrap().as_millisecond() + d;
+        bytes.extend(batch(1, &[raw([vec![], ms.to_le_bytes().to_vec()])], Batch::DictionaryId { id: id as i64, delta: false }));
+    }
+    let text = marker.unwrap_or_default();
+    bytes.extend(batch(1, &[raw([vec![], [0i32, text.len() as i32].map(i32::to_le_bytes).concat(), text.as_bytes().to_vec()])],
+        Batch::DictionaryId { id: 3, delta: false }));
+    let mut indexes = vec![raw([vec![], vec![0]]); 4];
+    if marker.is_none() {
+        indexes[3] = (1, vec![Buffer::Raw(vec![0]), Buffer::Raw(vec![0])]);
+    }
+    bytes.extend(batch(1, &indexes, Batch::Record));
+    bytes.extend(ipc::EOS);
+    HttpReply::status(200).bytes(&bytes)
 }
 
 fn groups(values: [f64; 3]) -> HttpReply {
@@ -79,6 +92,7 @@ fn history(end: &str) -> HttpReply {
     ]}))
 }
 
+#[derive(Clone)]
 struct Step(String, &'static str, HttpReply);
 
 fn json_reply(value: Value) -> HttpReply {
@@ -124,7 +138,7 @@ fn script(project: &ComparisonProject, marker: Option<&str>, responses: [[f64; 3
         get(workspace.clone(), json!({"id":W, "displayName":"Toy"})),
         item(R, "Report"), item(M, "SemanticModel"), report(), definition(pbir, "Toy"), definition(tmdl, "Toy"),
     ];
-    let count = || stream(&[("[GroupCount]", Kind::Int)], 1, &[raw([vec![], 3i64.to_le_bytes().to_vec()])]);
+    let count = || stream(&[("[GroupCount]", Kind::Int8)], 1, &[raw([vec![], vec![3]])]);
     let dataset = || get(format!("{pbi}/datasets/{M}"), dataset());
     let mut steps = vec![item(R, "Report"), item(M, "SemanticModel"), report(), dataset(), history()];
     steps.extend(pair());
@@ -139,29 +153,72 @@ fn script(project: &ComparisonProject, marker: Option<&str>, responses: [[f64; 3
     steps
 }
 
+fn operation(index: usize) -> String {
+    format!("/v1/operations/12345678-9abc-4def-8123-456789abcde{index}")
+}
+
+fn expand_operations(steps: &mut Vec<Step>, n: usize, repeated: bool) {
+    let mut script = std::mem::take(steps).into_iter().take(n);
+    while let Some(step) = script.next() {
+        if !step.0.contains("getDefinition") {
+            steps.push(step);
+            continue;
+        }
+        let pair = [step, script.next().unwrap()];
+        for (i, step) in pair.iter().enumerate() {
+            let op = operation(i);
+            let id = op.rsplit('/').next().unwrap();
+            let accepted = HttpReply::status(202)
+                .header("Retry-After", "20")
+                .header("x-ms-operation-id", id)
+                .header("Location", &format!("http://127.0.0.2:1{op}"));
+            steps.push(Step(step.0.clone(), "POST", accepted));
+        }
+        if repeated {
+            for i in 0..2 {
+                steps.push(Step(
+                    operation(i),
+                    "GET",
+                    json_reply(json!({"status":"Running"})).header("Retry-After", "20"),
+                ));
+            }
+        }
+        for (i, Step(_, _, result)) in pair.into_iter().enumerate() {
+            let op = operation(i);
+            steps.push(Step(
+                op.clone(),
+                "GET",
+                json_reply(json!({"status":"Succeeded"})),
+            ));
+            steps.push(Step(format!("{op}/result"), "GET", result));
+        }
+    }
+}
+
 #[derive(Default)]
 struct Tokens(std::sync::Mutex<Vec<Audience>>);
 
 impl TokenProvider for Tokens {
-    fn token(&self, audience: Audience) -> Result<AccessToken, rfm_fabric::Error> {
-        self.0.lock().unwrap().push(audience);
-        Ok(AccessToken::new(bearer(audience)))
+    fn token(&self, _: Audience) -> Result<AccessToken, rfm_fabric::Error> {
+        panic!("the legacy provider must not be used")
     }
 }
 
-fn bearer(audience: Audience) -> &'static str {
-    match audience {
+fn bearer(audience: Audience) -> String {
+    let tail = match audience {
         Audience::Fabric => "fabric-test",
         Audience::PowerBi => "powerbi-test",
         _ => panic!("unexpected audience"),
-    }
+    };
+    let claims = base64_encode(br#"{"tid":"toy","oid":"test"}"#).replace('=', "");
+    ["test", &claims, tail].join(".")
 }
 
 fn transcript(server: &FakeServer, tokens: &Tokens, steps: &[Step], n: usize) -> Vec<String> {
     let requests = server.requests();
     assert_eq!(requests.len(), n);
     let tokens = tokens.0.lock().unwrap();
-    assert_eq!(tokens.len(), n);
+    let mut expected = Vec::new();
     let mut dax = vec![];
     for (i, (actual, Step(path, method, _))) in requests.iter().zip(steps).enumerate() {
         assert_eq!(
@@ -174,7 +231,9 @@ fn transcript(server: &FakeServer, tokens: &Tokens, steps: &[Step], n: usize) ->
         } else {
             Audience::PowerBi
         };
-        assert_eq!(tokens[i], audience);
+        if !expected.contains(&audience) {
+            expected.push(audience);
+        }
         assert_eq!(
             actual.header("authorization").unwrap(),
             format!("Bearer {}", bearer(audience))
@@ -187,104 +246,243 @@ fn transcript(server: &FakeServer, tokens: &Tokens, steps: &[Step], n: usize) ->
             let body = actual.body_json();
             let text = body["query"].as_str().unwrap();
             assert_eq!(body, json!({"query":text}));
-            if matches!(i, 14 | 18 | 22 | 26 | 30) {
-                dax.push(rfm_run::util::sha256(text.as_bytes()));
+            let change_row = i > 0 && steps[i - 1].0.contains("/reports/");
+            if change_row {
+                assert_eq!(text, STATEMENT, "change row at step {i}");
             } else {
-                assert_eq!(text, STATEMENT);
+                assert_ne!(text, STATEMENT, "app/count at step {i}");
+                dax.push(rfm_run::util::sha256(text.as_bytes()));
             }
             println!("{i} {method} {path} {audience:?}: {text}");
         } else {
             assert!(actual.body.is_empty());
+            if *method == "POST" {
+                assert_eq!(actual.header("content-length"), Some("0"));
+            }
             println!("{i} {method} {path} {audience:?}");
         }
     }
+    assert_eq!(*tokens, expected);
     dax
 }
 
 fn exercise(
     root: &Path,
-    mut record: Value,
+    record: Value,
     marker: Option<&str>,
     responses: [[f64; 3]; 2],
-    alter: impl FnOnce(&mut [Step]) -> usize,
+    alter: impl FnOnce(&mut Vec<Step>) -> usize,
     expected: [Verdict; 2],
 ) -> Vec<String> {
+    exercise_leg(
+        root,
+        (Some(record), marker, responses),
+        alter,
+        expected,
+        TestClock::Plain,
+    )
+}
+
+fn toy(root: &Path, i: usize, reply: HttpReply, sends: usize, expected: [Verdict; 2]) {
+    let replace = |s: &mut Vec<Step>| {
+        s[i].2 = reply;
+        sends
+    };
+    exercise(root, capture(None), None, VALUES, replace, expected);
+}
+
+#[derive(Clone, Copy)]
+enum TestClock {
+    Plain,
+    Budget(bool),
+    LateResult,
+    LateSend(usize),
+    Advance(&'static str, usize, u64),
+}
+
+fn exercise_leg(
+    root: &Path,
+    (record, marker, responses): (Option<Value>, Option<&str>, [[f64; 3]; 2]),
+    alter: impl FnOnce(&mut Vec<Step>) -> usize,
+    expected: [Verdict; 2],
+    timing: TestClock,
+) -> Vec<String> {
+    let budget = matches!(timing, TestClock::Budget(_));
+    let repeated = matches!(timing, TestClock::Budget(true));
+    let operations = budget || matches!(timing, TestClock::LateResult);
     let out = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let entry = root.join("invented_comparison.pbip");
     let local = at_entry(&entry, ComparisonProject::open).unwrap().unwrap();
-    for (prefix, path) in [
-        ("Invented.Report/", "/report/revision"),
-        ("Invented.SemanticModel/", "/model/revision"),
-    ] {
-        let revision = record.pointer_mut(path).unwrap();
-        if revision.is_null() {
-            let parts = local
-                .definition_parts()
-                .filter_map(|(p, b)| Some((p.strip_prefix(prefix)?, b)));
-            *revision = json!(Digest::from_parts(parts).unwrap().digest().unwrap());
+    let record = record.map(|mut record| {
+        for (prefix, path) in [
+            ("Invented.Report/", "/report/revision"),
+            ("Invented.SemanticModel/", "/model/revision"),
+        ] {
+            let revision = record.pointer_mut(path).unwrap();
+            if revision.is_null() {
+                let parts = local
+                    .definition_parts()
+                    .filter_map(|(p, b)| Some((p.strip_prefix(prefix)?, b)));
+                *revision = json!(Digest::from_parts(parts).unwrap().digest().unwrap());
+            }
         }
-    }
-    let capture = out.path().join("capture.json");
-    fs::write(&capture, serde_json::to_vec(&record).unwrap()).unwrap();
+        record
+    });
+    let capture_path = out.path().join("capture.json");
+    let capture_bytes = record.as_ref().map(|r| serde_json::to_vec(r).unwrap());
+    let capture = capture_bytes
+        .as_ref()
+        .map_or(ReportCapture::Missing, |bytes| {
+            fs::write(&capture_path, bytes).unwrap();
+            ReportCapture::File(&capture_path)
+        });
     let dest = out.path().join("card");
     let mut proof = Vec::new();
     let mut steps = script(&local, marker, responses);
     let n = alter(&mut steps);
-    let server = FakeServer::start(steps.iter().map(|s| s.2.clone()).collect());
     let tokens = Arc::new(Tokens::default());
     let clock = Arc::new(FakeClock::new());
-    let deadline = clock.now() + Duration::from_secs(60);
-    let http = HttpClient::new(tokens.clone()).with_clock(clock);
-    let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"));
+    let start = clock.now();
+    let server_clock = clock.clone();
+    if operations {
+        expand_operations(&mut steps, n, repeated);
+    }
+    let sent = match timing {
+        TestClock::LateResult => n + 2,
+        TestClock::Budget(_) => steps.len(),
+        _ => n,
+    };
+    let replies: Vec<_> = steps[..sent].iter().map(|s| s.2.clone()).collect();
+    let mut replies = replies.into_iter();
+    let mut sends = 0;
+    let mut eligible = [start; 2];
+    let server = FakeServer::handle(move |request| {
+        sends += 1;
+        let now = server_clock.now();
+        let op = (0..2).find(|i| request.target == operation(*i));
+        if operations {
+            println!("#{sends} +{:?} {}", now - start, request.target);
+        }
+        if let Some(i) = op {
+            assert!(now >= eligible[i], "early definition poll");
+        }
+        server_clock.sleep(Duration::from_millis(1500));
+        if operations && request.target.contains("getDefinition") {
+            eligible[usize::from(request.target.ends_with("TMDL"))] =
+                server_clock.now() + Duration::from_secs(20);
+        }
+        if (matches!(timing, TestClock::LateResult) && request.target.ends_with("/result"))
+            || matches!(timing, TestClock::LateSend(n) if sends == n)
+        {
+            server_clock.sleep(Duration::from_secs(240));
+        }
+        let reply = replies.next().unwrap_or_else(|| HttpReply::status(599));
+        if let Some(i) = op
+            && repeated
+            && reply.json_body()["status"] == "Running"
+        {
+            eligible[i] = server_clock.now() + Duration::from_secs(20);
+        }
+        reply
+    });
+    let seen = tokens.clone();
+    let lookup_clock = clock.clone();
+    let session = ReadSession::stand_in(clock.clone(), move |audience| {
+        lookup_clock.sleep(Duration::from_millis(1900));
+        seen.0.lock().unwrap().push(audience);
+        AccessToken::new(bearer(audience))
+    });
+    let http = HttpClient::new(tokens.clone());
+    let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"))
+        .with_quota(Arc::new(RequestQuota::shared_in(100, out.path())));
     let fabric = FabricClient::with_base_url(http, server.base());
     let target = Target::parse(W, R, M).unwrap();
+    let checkpoint = |phase: &str| {
+        if let TestClock::Advance(at, send, millis) = timing
+            && phase == at
+            && session.traffic().0 == send as u64
+        {
+            clock.sleep(Duration::from_millis(millis));
+        }
+    };
     let service = Service {
         fabric: &fabric,
         pbi: &pbi,
         target: &target,
-        deadline,
+        session: &session,
+        checkpoint: &checkpoint,
     };
-    run_report(
-        input(&entry, &dest, ReportCapture::File(&capture)),
-        |input, bytes| {
-            compare(input, bytes, |opened, evidence| {
-                let (comparison, records) =
-                    service.compare(opened, evidence, bytes, ("en-US", [1280, 720]));
-                proof = records;
-                comparison
-            })
-        },
-    )
+    run_report(input(&entry, &dest, capture), |input, bytes| {
+        if let Some(record) = &record {
+            let mut stale = record.clone();
+            let path = "/pages/0/visuals/0/provenance/observedAt";
+            *stale.pointer_mut(path).unwrap() = json!("2031-02-03T04:05:07Z");
+            fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
+        }
+        compare_ready(input, bytes, |opened| {
+            let (comparison, records) = service.compare(opened);
+            assert!(records.pending.is_empty());
+            proof = records.bindings;
+            comparison
+        })
+    })
     .unwrap();
-    let wire = transcript(&server, &tokens, &steps, n);
+    let wire = transcript(&server, &tokens, &steps, sent);
+    if budget {
+        let elapsed = clock.now() - start;
+        let waits = if repeated { 4 } else { 2 };
+        let sends = n + 4 + 2 * waits;
+        assert_eq!(session.traffic().0, sends as u64);
+        let shared_sleeps = clock.sleeps().iter().filter(|d| d.as_secs() == 20).count();
+        assert_eq!(shared_sleeps, waits);
+        let modeled = 3_800 + 20_000 * waits as u64 + 1500 * sends as u64;
+        assert_eq!(elapsed, Duration::from_millis(modeled));
+        assert!(elapsed < session.deadline() - start);
+        let dax = server
+            .requests()
+            .iter()
+            .filter(|r| r.target.ends_with("/executeDaxQueries"))
+            .count();
+        assert_eq!(dax, if n == 47 { 13 } else { 8 });
+        println!("budget {n} base / {dax} DAX / {sends} total; {elapsed:?} of 240s; {waits}x20s");
+    }
     let card: RunScorecard =
         serde_json::from_slice(&fs::read(dest.join("scorecard.json")).unwrap()).unwrap();
     let ScorecardSource::Report { report } = card.source else {
         panic!("report card")
     };
-    let scalar = if expected == [HOLD; 2] {
+    assert_eq!(
+        report.capture_digest,
+        capture_bytes.as_deref().map(rfm_run::util::sha256)
+    );
+    let scalar = if record.is_none() {
+        (Outcome::ProducedNotCompared, Some(Reason::NoRecord))
+    } else if expected == [HOLD; 2] {
         HOLD
     } else {
-        (Outcome::ProducedNotCompared, Some(Reason::QueryNotRun))
+        UNDECIDED
     };
-    for (id, (outcome, reason)) in
-        [SCALAR, BAR, LINE]
-            .into_iter()
-            .zip([scalar, expected[0], expected[1]])
-    {
-        let v = report
-            .visuals
-            .iter()
-            .find(|v| v.id == format!("{PAGE}/{id}"))
-            .unwrap();
-        assert_eq!((v.outcome, v.reasons.first().copied()), (outcome, reason));
-        if (outcome, reason) == HOLD {
+    let verdicts = [scalar, expected[0], expected[1]];
+    for (id, verdict) in [SCALAR, BAR, LINE].into_iter().zip(verdicts) {
+        let key = format!("{PAGE}/{id}");
+        let v = report.visuals.iter().find(|v| v.id == key).unwrap();
+        assert_eq!((v.outcome, v.reasons.first().copied()), verdict);
+        if verdict == HOLD {
             assert_eq!((v.candidate_rows, v.independent_count), (None, None));
         }
     }
-    if proof.len() == 5 {
+    let selected: &[usize] = match n {
+        47 => &[0, 1, 2, 1, 2],
+        44 => &[0, 1, 2, 3, 4],
+        43 if expected == [HOLD; 2] => &[0, 1, 2, 3, 4],
+        43 => &[0, 1, 3, 4],
+        36 if budget => &[0, 1, 1],
+        40 if matches!(timing, TestClock::Advance("app", ..)) => &[0, 1, 3, 4],
+        _ => &[],
+    };
+    if !selected.is_empty() {
         let unique: std::collections::BTreeSet<_> = proof.iter().collect();
-        assert_eq!(unique.len(), 5);
+        assert_eq!(unique.len(), proof.len());
         #[rustfmt::skip]
         let expected = [
                 "c8b396e2dac2639d7ffe4c71d8b7472fb7f759f6c31d2c77610765ad50ffadee",
@@ -293,7 +491,8 @@ fn exercise(
                 "0f662e8482b8fcb416177cb325c22622f24a3938086bfb95339590ac94440078",
                 "87927d494477f9eff4eb1940dce01c17bcaf1b6ba229575d89fe0c5785fd6ad2",
         ];
-        assert_eq!(wire, expected);
+        let hashes: Vec<_> = selected.iter().map(|&i| expected[i]).collect();
+        assert_eq!(wire, hashes);
         println!("bindings: {proof:?}; wire: {wire:?}");
     }
     proof
@@ -336,12 +535,15 @@ fn distinct() -> tempfile::TempDir {
 fn brackets_certified_apps_counts_and_clears_earlier_verdicts_on_drift() {
     let tree = distinct();
     let root = tree.path();
-    let values = [BAR_VALUES, LINE_VALUES];
+    let values = VALUES;
     for marker in [None, Some("marker")] {
         assert_eq!(exercise(root, capture(marker), marker, values, |_| 44, [MATCH; 2]).len(), 5);
     }
     exercise(root, capture(None), None, [LINE_VALUES, BAR_VALUES], |_| 44, [FAIL; 2]);
     exercise(root, capture(None), None, [BAR_VALUES; 2], |_| 44, [MATCH, FAIL]);
+    let mut changed = capture(None);
+    changed["pages"][0]["visuals"][2]["rows"][2]["cells"][1] = json!("200");
+    exercise(root, changed, None, VALUES, |_| 44, [MATCH, FAIL]);
     for i in [38, 39] {
         assert!(exercise(root, capture(None), None, [BAR_VALUES; 2], |s| { s.swap(i, i + 6); 40 }, [HOLD; 2]).is_empty());
     }
@@ -380,41 +582,219 @@ fn brackets_certified_apps_counts_and_clears_earlier_verdicts_on_drift() {
 }
 
 #[test]
-#[rustfmt::skip]
-fn role_and_actual_wire_mismatch_cannot_send_a_query() {
-    use rfm_fabric::{dax_requests::ExecuteDaxQueriesTransport, http::{Method, Request}};
-    let tree = distinct();
-    let path = tree.path().join("Invented.SemanticModel/definition/model.tmdl");
-    let original = fs::read_to_string(&path).unwrap();
-    fs::write(&path, format!("{original}\nrole Readers\n\tmodelPermission: read\n")).unwrap();
-    assert!(exercise(tree.path(), capture(None), None, [BAR_VALUES, LINE_VALUES], |_| 11, [HOLD; 2]).is_empty());
-
-    let server = FakeServer::start(vec![groups(BAR_VALUES)]);
-    let tokens = Arc::new(Tokens::default());
-    let clock = Arc::new(FakeClock::new());
-    let deadline = clock.now() + Duration::from_secs(60);
-    let http = HttpClient::new(tokens.clone()).with_clock(clock);
-    let pbi = PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg"));
-    let url = pbi.dataset_url(W, M, "executeDaxQueries");
-    for (target, text) in [(M, "wrong dax"), (R, "expected dax")] {
-        let transport = ExecuteDaxQueriesTransport::new(pbi.clone(), W, target);
-        let answer = transport.bounded_table_checked(text, deadline, |r| {
-            r.matches_arrow_query(&url, "expected dax")
-        });
-        assert!(answer.is_err());
+fn answered_scalar_and_no_capture_share_definition_waits() {
+    let root = fixture();
+    let mut record = capture(None);
+    let bar = record["pages"][0]["visuals"][1].clone();
+    let line = &mut record["pages"][0]["visuals"][2];
+    for field in ["columns", "grainKeys", "rows"] {
+        line[field] = bar[field].clone();
     }
-    assert!(tokens.0.lock().unwrap().is_empty());
-    assert!(server.requests().is_empty());
-    for (audience, body) in [
-        (Audience::PowerBi, br#"{"query":"expected dax","args":[]}"#.as_slice()),
-        (Audience::PowerBi, br#"{"query":"x","query":"expected dax"}"#),
-        (Audience::Fabric, br#"{"query":"expected dax"}"#),
+    let answered = |s: &mut Vec<Step>| {
+        let value = raw([vec![], 5197.681_f64.to_le_bytes().to_vec()]);
+        s[14].2 = stream(&[("[value0]", Kind::Float)], 1, &[value]);
+        let cheap = s[15..18].to_vec();
+        s.splice(18..18, cheap);
+        47
+    };
+    for repeated in [false, true] {
+        let timing = TestClock::Budget(repeated);
+        let data = (Some(record.clone()), None, [BAR_VALUES; 2]);
+        assert_eq!(
+            exercise_leg(&root, data, answered, [MATCH; 2], timing).len(),
+            6
+        );
+        let data = (None, None, [BAR_VALUES; 2]);
+        let verdict = (Outcome::ProducedNotCompared, Some(Reason::NoRecord));
+        assert_eq!(
+            exercise_leg(&root, data, |s| without_counts(s), [verdict; 2], timing).len(),
+            3
+        );
+    }
+}
+
+fn without_counts(s: &mut [Step]) -> usize {
+    s[22..34].rotate_left(4);
+    s[26..44].rotate_left(8);
+    36
+}
+
+#[test]
+fn late_definition_result_and_late_metadata_cannot_attest() {
+    let data = (Some(capture(None)), None, VALUES);
+    let proof = exercise_leg(&fixture(), data, |_| 11, [HOLD; 2], TestClock::LateResult);
+    assert!(proof.is_empty());
+    let tree = distinct();
+    for (send, values) in [(4, [BAR_VALUES, LINE_VALUES]), (44, [BAR_VALUES; 2])] {
+        let data = (Some(capture(None)), None, values);
+        let timing = TestClock::LateSend(send);
+        assert!(exercise_leg(tree.path(), data, |_| send, [HOLD; 2], timing).is_empty());
+    }
+}
+
+#[test]
+fn returned_model_connection_parts_and_change_status_must_agree() {
+    let tree = distinct();
+    let root = tree.path();
+    toy(root, 2, json_reply(json!([R, M, "PBIR"])), 3, [HOLD; 2]);
+    let mut ds = dataset();
+    ds["queryScaleOutSettings"] = json!([0]);
+    toy(root, 3, json_reply(ds), 4, [HOLD; 2]);
+    for how in [
+        "wrong connection",
+        "missing report part",
+        "extra report part",
     ] {
-        let request = Request::new(Method::Post, &url, audience)
-            .bytes(body.to_vec())
-            .header("Accept", "application/vnd.apache.arrow.stream")
-            .header("content-type", "application/json");
-        assert!(!request.matches_arrow_query(&url, "expected dax"));
+        assert!(exercise(root, capture(None), None, [BAR_VALUES, LINE_VALUES], |s| {
+            let mut def = s[9].2.json_body();
+            let parts = def["definition"]["parts"].as_array_mut().unwrap();
+            match how {
+                "wrong connection" => {
+                    let part = parts.iter_mut().find(|p| p["path"] == "definition.pbir").unwrap();
+                    let decoded = rfm_fabric::encoding::base64_decode(part["payload"].as_str().unwrap()).unwrap();
+                    let mut pbir: Value = serde_json::from_slice(&decoded).unwrap();
+                    pbir["datasetReference"]["byConnection"]["connectionString"] = json!(format!("semanticModelId={R}"));
+                    part["payload"] = json!(base64_encode(&serde_json::to_vec(&pbir).unwrap()));
+                }
+                "missing report part" => parts.retain(|p| p["path"] != "definition/pages/e2000000000000000000/visuals/e2000000000000000004/visual.json"),
+                _ => parts.push(json!({"path":"definition/extra.json","payloadType":"InlineBase64","payload":base64_encode(b"{}")})),
+            }
+            s[9].2 = json_reply(def);
+            11
+        }, [HOLD; 2]).is_empty(), "{how}");
+    }
+    toy(
+        root,
+        13,
+        change([0; 3], None).with_status(206),
+        14,
+        [HOLD; 2],
+    );
+}
+
+#[test]
+fn matching_modified_definitions_and_unreadable_capture_never_reach_lookup() {
+    let tree = project::copy_fixture();
+    let root = tree.path();
+    let entry = root.join("invented_comparison.pbip");
+    for modified in [false, true] {
+        let absent = entry.with_extension("missing");
+        let capture = if modified {
+            let path = root.join("Invented.Report/definition/version.json");
+            let old = fs::read_to_string(&path).unwrap();
+            fs::write(path, format!("{old} ")).unwrap();
+            ReportCapture::Missing
+        } else {
+            ReportCapture::File(&absent)
+        };
+        let dest = root.join(if modified { "modified" } else { "unreadable" });
+        let run = run_report(input(&entry, &dest, capture), |input, bytes| {
+            compare_ready(input, bytes, |_| {
+                panic!("unadmitted input reached service callback")
+            })
+        });
+        assert!(run.is_err());
+        assert!(!dest.join("scorecard.json").exists() && !dest.join("scorecard.html").exists());
+    }
+}
+
+#[test]
+fn clock_expires_after_real_app_projection_count_projection_and_replay() {
+    let tree = distinct();
+    for (phase, send, millis, verdict) in [
+        ("app", 19, 28_499, MATCH),
+        ("app", 19, 28_500, UNDECIDED),
+        ("count", 23, 28_499, MATCH),
+        ("count", 23, 28_500, UNDECIDED),
+        ("count", 23, 28_501, UNDECIDED),
+        ("settle", 44, 170_200, HOLD),
+    ] {
+        let proof = exercise_leg(
+            tree.path(),
+            (Some(capture(None)), None, VALUES),
+            |s| {
+                if phase == "app" && verdict == UNDECIDED {
+                    s.drain(22..26);
+                    40
+                } else {
+                    44
+                }
+            },
+            [verdict, if verdict == HOLD { HOLD } else { MATCH }],
+            TestClock::Advance(phase, send, millis),
+        );
+        assert_eq!(proof.is_empty(), verdict == HOLD);
+    }
+}
+
+#[test]
+fn date64_midnight_is_not_capture_date_through_the_join() {
+    let tree = distinct();
+    let mut record = capture(None);
+    let bar = &mut record["pages"][0]["visuals"][1];
+    bar["columns"][0]["type"] = json!("date");
+    for (i, row) in bar["rows"].as_array_mut().unwrap().iter_mut().enumerate() {
+        row["cells"][0] = json!(format!("1970-01-0{}", i + 2));
+    }
+    for kind in [Kind::Date32, Kind::Date64] {
+        let date = matches!(kind, Kind::Date32);
+        let bytes = if date {
+            [1i32, 2, 3].map(i32::to_le_bytes).concat()
+        } else {
+            [1i64, 2, 3]
+                .map(|day| (day * 86_400_000).to_le_bytes())
+                .concat()
+        };
+        let outcome = if date { MATCH } else { UNDECIDED };
+        exercise(
+            tree.path(),
+            record.clone(),
+            None,
+            VALUES,
+            |s| {
+                s[18].2 = stream(
+                    &[("[group0]", kind), ("[value0]", Kind::Float)],
+                    3,
+                    &[
+                        raw([vec![], bytes]),
+                        raw([vec![], BAR_VALUES.map(f64::to_le_bytes).concat()]),
+                    ],
+                );
+                if date {
+                    44
+                } else {
+                    s.remove(22);
+                    43
+                }
+            },
+            [outcome, MATCH],
+        );
+    }
+}
+
+#[test]
+fn grouped_match_needs_a_complete_nonnegative_integer_count() {
+    let tree = distinct();
+    let single =
+        |kind, bytes: Vec<u8>| stream(&[("[GroupCount]", kind)], 1, &[raw([vec![], bytes])]);
+    let extra = [("[GroupCount]", Kind::Int8), ("extra", Kind::Int8)];
+    for reply in [
+        HttpReply::status(403),
+        single(Kind::Float, 3f64.to_le_bytes().to_vec()),
+        single(Kind::Int8, vec![255]),
+        stream(
+            &[("[GroupCount]", Kind::Int8)],
+            1,
+            &[(1, vec![Buffer::Raw(vec![0]), Buffer::Raw(vec![0])])],
+        ),
+        stream(
+            &[("[GroupCount]", Kind::Int8)],
+            10_001,
+            &[raw([vec![], vec![3; 10_001]])],
+        ),
+        stream(&extra, 1, &[raw([vec![], vec![3]]), raw([vec![], vec![0]])]),
+    ] {
+        toy(tree.path(), 22, reply, 44, [UNDECIDED, MATCH]);
     }
 }
 
@@ -447,42 +827,14 @@ fn disagreement_with_attested_capture_scope_never_counts() {
     ] {
         let mut record = capture(None);
         *record.pointer_mut(path).unwrap() = json!(value);
-        assert_eq!(exercise(tree.path(), record, None, [BAR_VALUES, LINE_VALUES], |s| {
-            s[22..34].rotate_left(4);
-            s[26..44].rotate_left(8);
-            36
-        }, [HOLD; 2]).len(), 3, "{path}");
+        assert_eq!(exercise(tree.path(), record, None, VALUES, |s| without_counts(s), [HOLD; 2]).len(), 3, "{path}");
     }
 }
 
-#[rustfmt::skip]
-fn dataset_holds(i: usize, reply: HttpReply) {
+#[test]
+fn closing_replicas_must_still_be_zero() {
     let tree = distinct();
-    assert!(exercise(tree.path(), capture(None), None, [BAR_VALUES, LINE_VALUES], |s| {
-        s[i].2 = reply;
-        i + 1
-    }, [HOLD; 2]).is_empty());
-}
-
-macro_rules! dataset_check {
-    ($name:ident, $idx:literal, $field:literal, $value:expr) => {
-        #[test]
-        fn $name() {
-            let mut reply = dataset();
-            *reply.pointer_mut($field).unwrap() = json!($value);
-            dataset_holds($idx, json_reply(reply));
-        }
-    };
-}
-
-#[rustfmt::skip]
-mod dataset_facts {
-    use super::*;
-    dataset_check!(replica, 3, "/queryScaleOutSettings/maxReadOnlyReplicas", 1);
-    dataset_check!(effective_identity, 3, "/isEffectiveIdentityRequired", true);
-    dataset_check!(roles_identity, 3, "/isEffectiveIdentityRolesRequired", true);
-    dataset_check!(closing_replica, 43, "/queryScaleOutSettings/maxReadOnlyReplicas", 1);
-
-    #[test]
-    fn refused() { dataset_holds(3, HttpReply::status(403)); }
+    let mut reply = dataset();
+    reply["queryScaleOutSettings"]["maxReadOnlyReplicas"] = json!(1);
+    toy(tree.path(), 43, json_reply(reply), 44, [HOLD; 2]);
 }

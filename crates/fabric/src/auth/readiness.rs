@@ -25,11 +25,11 @@ pub(crate) struct Grant {
 #[derive(Default)]
 pub(crate) struct ReadTokens {
     cache: Mutex<BTreeMap<Audience, Result<Grant, Lookup>>>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-read-session"))]
     source: Option<Source>,
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-read-session"))]
 type Source = Box<dyn Fn(Audience, &dyn Clock, Instant) -> Result<Grant, Lookup> + Send + Sync>;
 
 impl ReadTokens {
@@ -61,7 +61,7 @@ impl ReadTokens {
         clock: &dyn Clock,
         deadline: Instant,
     ) -> Result<Grant, Lookup> {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-read-session"))]
         if let Some(source) = &self.source {
             return source(audience, clock, deadline);
         }
@@ -76,7 +76,7 @@ impl ReadTokens {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-read-session"))]
     pub(crate) fn stand_in(
         source: impl Fn(Audience, &dyn Clock, Instant) -> Result<Grant, Lookup> + Send + Sync + 'static,
     ) -> Self {

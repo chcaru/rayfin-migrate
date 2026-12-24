@@ -39,6 +39,7 @@ toml = { workspace = true }
 
 [dev-dependencies]
 insta = { workspace = true }
+rfm-fabric = { workspace = true, features = ["test-read-session"] }
 rfm-testkit = { workspace = true }
 sha2 = { workspace = true }
 tempfile = { workspace = true }

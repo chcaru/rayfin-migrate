@@ -44,7 +44,7 @@ fn row(r: &str, marker: DaxValue) -> BoundedTable {
     let names = ["[r]", "[m]", "[s]", "[v]"];
     BoundedTable {
         table: ArrowTable {
-            fields: names.into_iter().zip([DaxType::DateTime, DaxType::DateTime, DaxType::DateTime, DaxType::Int64])
+            fields: names.into_iter().zip([DaxType::DateTime, DaxType::DateTime, DaxType::DateTime, DaxType::String])
                 .map(|(name, data_type)| ArrowField { name: name.into(), data_type }).collect(),
             rows: vec![vec![
                 DaxValue::DateTime(format!("2031-02-03T04:05:{r}")),

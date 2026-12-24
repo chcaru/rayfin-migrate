@@ -15,6 +15,7 @@ use rfm_fabric::{
 use super::*;
 use crate::power_bi::bounded;
 
+#[path = "transport/counts.rs"]
 mod counts;
 
 #[allow(

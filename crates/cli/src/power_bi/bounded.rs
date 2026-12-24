@@ -2,8 +2,10 @@
 //!
 //! Before activation, a complete window and independent no-reduction claim must not
 //! turn an unrenderable count plan's `NotRun` into a match.
-//! A live rule print must include this bridge, `bracket.rs`, `bracket/authority.rs`,
-//! `comparison/count.rs`, `dax_token.rs` and `produce/dax.rs` without changing the offline print.
+//! Alongside the offline inputs, the live rule print needs this bridge, `bracket.rs`,
+//! `bracket/authority.rs`, `report/readiness.rs`, the Power BI definition/role matchers,
+//! `comparison/count.rs`, `dax_token.rs`, `produce/dax.rs`, and Fabric's attestation,
+//! HTTP, token, quota and Arrow readiness code. Leave the offline print unchanged.
 
 use std::time::Instant;
 

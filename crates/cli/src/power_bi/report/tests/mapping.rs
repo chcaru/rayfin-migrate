@@ -2,6 +2,7 @@ use rfm_powerbi::comparison::{Direction, SortKey, State};
 
 use super::{project::copy_fixture, *};
 
+#[path = "mapping/precedence.rs"]
 mod precedence;
 
 const CARD: &str = "e2000000000000000001";

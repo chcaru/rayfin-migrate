@@ -5,14 +5,13 @@ use rfm_fabric::{
     ItemDefinition,
     arrow::BoundedTable,
     attestation::{Cause, Guid, RevisionMismatch},
-    dax::DaxValue,
+    dax::{DaxType, DaxValue},
     powerbi::RefreshEntry,
 };
 use rfm_powerbi::{
-    comparison::{Capture, join::ComparisonProject},
+    comparison::join::ComparisonProject,
     revision::{DefinitionEvidence, DefinitionParts},
 };
-use serde::Deserialize;
 
 use super::Service;
 
@@ -52,6 +51,12 @@ pub(super) fn epoch(refresh: &Refresh, reply: BoundedTable) -> Option<String> {
             .map(|f| f.name.as_str())
             .eq(["[r]", "[m]", "[s]", "[v]"])
         || reply.date32_columns.iter().take(3).any(|date| *date)
+        || !table.fields.iter().map(|f| f.data_type).eq([
+            DaxType::DateTime,
+            DaxType::DateTime,
+            DaxType::DateTime,
+            DaxType::String,
+        ])
     {
         return None;
     }
@@ -92,40 +97,8 @@ fn milliseconds(text: &str) -> Option<(Timestamp, String)> {
     Some((format!("{ms}Z").parse().ok()?, ms))
 }
 
-pub(super) fn covers(refresh: &Refresh, capture: &Capture, bytes: &[u8]) -> Option<()> {
-    #[derive(Deserialize)]
-    struct Record {
-        pages: Vec<Page>,
-    }
-    #[derive(Deserialize)]
-    struct Page {
-        visuals: Vec<Visual>,
-    }
-    #[derive(Deserialize)]
-    struct Visual {
-        provenance: Provenance,
-    }
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Provenance {
-        binding: String,
-        observed_at: Option<String>,
-    }
-
-    if capture.is_fixture() {
-        return None;
-    }
-    // The mapper has already validated these same immutable bytes; project only the clock.
-    let record: Record = serde_json::from_slice(bytes).ok()?;
-    let mut earliest = None;
-    for visual in record.pages.into_iter().flat_map(|p| p.visuals) {
-        let p = visual.provenance;
-        if p.binding == "exactOwner" {
-            let observed: Timestamp = p.observed_at?.parse().ok()?;
-            earliest = Some(earliest.map_or(observed, |prior: Timestamp| prior.min(observed)));
-        }
-    }
-    (refresh.2 < earliest?.checked_sub(MARGIN).ok()?).then_some(())
+pub(super) fn covers(refresh: &Refresh, observed: Timestamp) -> Option<()> {
+    (refresh.2 < observed.checked_sub(MARGIN).ok()?).then_some(())
 }
 
 pub(super) fn presentation<'a>(checked: &'a str, observed: &'a str) -> &'a str {
@@ -158,7 +131,7 @@ impl Service<'_> {
             .map_err(|_| BAD_DEFINITION)
         }
         self.fabric
-            .read_definition_pair(self.pbi, self.target, self.deadline, |r, m, w, name| {
+            .readiness_definition_pair(self.pbi, self.session, self.target, |r, m, w, name| {
                 let connection = |c: &str| self.target.matches_connection(c, w, name);
                 let report = decode(&r)?
                     .match_report(&saved, connection)

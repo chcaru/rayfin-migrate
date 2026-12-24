@@ -104,8 +104,51 @@ fn refuse_uncertified_or_lossy_members() {
             Err(NotRepresentable)
         );
     }
+
     assert!(matches!(
         field_token("Bad\0", "Name"),
         Err(NotRepresentable)
     ));
+}
+
+#[test]
+fn refuse_uncertified_grain_aggregates_and_filters() {
+    let check = |field, measures: &[(&str, &str, Option<&str>)], filters: &[Filter]| {
+        let groups = [("Data", field)].into_iter();
+        let measures = measures.iter().copied();
+        assert_eq!(
+            render("page", "visual", groups, measures, filters),
+            Err(NotRepresentable)
+        );
+    };
+    let measures = [("Data", "First", None)];
+    for field in ["", "a\0b"] {
+        check(field, &measures, &[]);
+    }
+    check("Color", &[], &[]);
+    check("Color", &[("Data", "First", Some("UNKNOWN"))], &[]);
+    let f = |scope, owner, ty, values| filter(scope, owner, "Color", ty, values);
+    for (scope, owner, ty, values) in [
+        ("report", "", "text", json!(["a"])),
+        ("other", "visual", "text", json!(["a"])),
+        ("page", "page", "text", json!([])),
+        ("page", "page", "date", json!(["2026-01-02"])),
+    ] {
+        check("Color", &measures, &[f(scope, owner, ty, values)]);
+    }
+    let conflict = [
+        f("page", "page", "text", json!(["1"])),
+        f("visual", "visual", "i64", json!(["1"])),
+    ];
+    check("Color", &measures, &conflict);
+    for name in ["@rfmCount0", "groupCOUNT"] {
+        assert!(!pilot_group(name));
+    }
+    for (ty, value) in [
+        ("i64", json!("1")),
+        ("f64", json!(f64::from_bits(1).to_string())),
+        ("text", Value::Null),
+    ] {
+        assert!(!pilot_filter(&f("page", "page", ty, json!([value]))));
+    }
 }

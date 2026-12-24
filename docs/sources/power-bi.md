@@ -887,8 +887,10 @@ cell data, queries or the capture's published identities.
 
 Separately, the Fabric library's bounded Arrow path is tested against a local stand-in
 with a test-only typed app-result adapter. No command uses it, and it doesn't attest the model.
-The library uses the earlier of 30 seconds per query and the caller's deadline. Synchronous token
-lookup cannot be interrupted, so a slow lookup can exceed that limit. It caps received bytes
+The opt-in comparison session can stop its contained Azure CLI lookup on Windows; it holds if no
+contained lookup is available. The comparison bracket is still test-only. Each session query
+has up to 30 seconds, without passing the session deadline. The older `bounded_table` entry
+still waits for a token lookup it cannot interrupt. The bounded Arrow reader caps received bytes
 across attempts at 16 MiB and combined decoder
 inflation and allocation at 64 MiB. It allows up to
 10,000 rows per result or entries per dictionary, 128 columns per stream, 500,000 cells,
@@ -897,7 +899,7 @@ terminal error stream. Only the complete recorded refusal shape and code establi
 refusal; local limits, incomplete replies and unverified trailers hold the comparison.
 
 The test-only bridge also counts distinct displayed groups with at least one nonblank measure
-under the comparison's certified filters, not from app rows. Scalar visuals and unsupported
+under the pinned project's certified text filters, not from app rows. Scalar visuals and unsupported
 plans send no count. The tests use invented replies; the query has not run on the service.
 
 Checked ID and metadata reads and a definition revision recipe are built and tested,
@@ -913,7 +915,10 @@ The revision recipe does not accept binary parts such as registered pictures, or
 punctuation such as `(`, `)`, `&` and `%`.
 
 The test-only bracket checks definitions and refresh evidence around the exact app and count
-requests. Equal epochs are a tripwire: a model edit undone between reads or a report edit undone
+requests for one pinned invented project. The Fabric crate's `test-read-session` feature exposes
+`ReadSession::stand_in` to supply a test clock and invented token. Only a development dependency
+enables it. A date paired with a date-time, or a filter that is not text, sends no count and stays
+undecided. Equal epochs are a tripwire: a model edit undone between reads or a report edit undone
 before the run can escape detection. Neither model time's behavior on edits nor the strict
 reader's live behavior has been proved. A future writer must read history and the change row
 before opening the page. An older entry needs an end time no later than the selected refresh's

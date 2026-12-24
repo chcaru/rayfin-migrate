@@ -19,7 +19,12 @@ use serde::Serialize;
 mod bounded;
 #[cfg(test)]
 mod bracket;
-mod report;
+mod report {
+    include!("power_bi/report.rs");
+
+    #[cfg(test)]
+    pub(super) mod readiness;
+}
 
 /// Arguments of `power-bi`.
 #[derive(Debug, clap::Args)]

@@ -3,7 +3,12 @@ use std::fmt::{self, Write};
 use rfm_ir::gates::Cell;
 use serde_json::Value;
 
-use super::{Filter, NativeType, Projection, capture::native_cell, join::CountPlan, projection_id};
+use super::{
+    Capture, Filter, NativeType, Projection,
+    capture::native_cell,
+    join::{CountPlan, ResultColumn},
+    projection_id,
+};
 use crate::dax_token::{escaped, qualified};
 
 /// A certified comparison plan is outside the exact DAX subset.
@@ -24,6 +29,50 @@ impl From<fmt::Error> for CountPlanError {
 }
 
 impl CountPlan<'_> {
+    /// Check the pilot's date types by semantic projection before sending an independent count.
+    pub fn pilot_dates_match(&self, capture: &Capture, columns: &[ResultColumn]) -> bool {
+        let Some(visual) = capture
+            .pages()
+            .iter()
+            .find(|p| p.id() == self.page())
+            .and_then(|p| p.visuals().iter().find(|v| v.id() == self.visual()))
+        else {
+            return false;
+        };
+        use NativeType::{Date, DateTime};
+        self.groups().chain(self.measures()).all(|b| {
+            let Some(result) = columns.iter().find(|c| c.name == b.result_column) else {
+                return false;
+            };
+            let projection = match (b.role, b.aggregate) {
+                ("group", None) => Projection::Group,
+                ("measure", None) => Projection::Measure,
+                ("aggregate", Some(function)) => Projection::Aggregate(function),
+                _ => return false,
+            };
+            let id = projection_id(&b.table, &b.field, projection);
+            !visual.record.columns.iter().any(|v| {
+                v.id == id && matches!((v.ty, result.ty), (Date, DateTime) | (DateTime, Date))
+            })
+        })
+    }
+
+    /// Render a count only for the invented pilot's evidenced predicate kinds.
+    ///
+    /// # Errors
+    /// A filter does not contain only typed text members, or the plan cannot be rendered exactly.
+    pub fn render_pilot_count(&self) -> Result<Option<String>, CountPlanError> {
+        if self.groups().next().is_none() {
+            return Ok(None);
+        }
+        if self.groups().any(|g| !pilot_group(&g.field))
+            || self.filters().iter().any(|f| !pilot_filter(f))
+        {
+            return Err(NotRepresentable);
+        }
+        self.render_count()
+    }
+
     /// Render the independent detail-group count, or `None` for a scalar visual.
     ///
     /// # Errors
@@ -36,6 +85,14 @@ impl CountPlan<'_> {
         let measures = self.measures().map(|m| (&*m.table, &*m.field, m.aggregate));
         render(self.page(), self.visual(), groups, measures, self.filters()).map(Some)
     }
+}
+
+fn pilot_group(field: &str) -> bool {
+    !field.starts_with('@') && !field.eq_ignore_ascii_case("GroupCount")
+}
+
+fn pilot_filter(filter: &Filter) -> bool {
+    filter.ty == "text" && filter.values.iter().all(Value::is_string)
 }
 
 type Field<'a> = (&'a str, &'a str);

@@ -243,5 +243,73 @@ pub(crate) fn decode<T: DeserializeOwned>(
     Ok(value)
 }
 
+use crate::http::{ReadFailure, ReadSession};
+
+pub(crate) fn ready_now(session: &ReadSession) -> Result<(), RevisionMismatch> {
+    if session.clock().now() >= session.deadline() {
+        return Err(RevisionMismatch::new(Cause::Deadline));
+    }
+    Ok(())
+}
+
+pub(crate) fn ready_read(
+    session: &ReadSession,
+    method: Method,
+    audience: Audience,
+    url: String,
+) -> Result<Response, RevisionMismatch> {
+    ready_response(
+        session,
+        session.read(
+            &Request::new(method, url, audience).bounded(session.deadline(), METADATA_BODY_LIMIT),
+        ),
+    )
+}
+
+pub(crate) fn ready_follow(
+    session: &ReadSession,
+    url: String,
+) -> Result<Response, RevisionMismatch> {
+    let request = Request::new(Method::Get, url, Audience::Fabric);
+    ready_response(
+        session,
+        session.send(&request, session.deadline(), crate::arrow::BODY, false),
+    )
+}
+
+fn ready_response(
+    session: &ReadSession,
+    response: Result<Response, ReadFailure>,
+) -> Result<Response, RevisionMismatch> {
+    // Quota cleanup can finish after the deadline, even when the response arrived in time.
+    ready_now(session)?;
+    response.map_err(|error| {
+        RevisionMismatch::new(match error {
+            ReadFailure::Deadline => Cause::Deadline,
+            ReadFailure::Status { status, .. } => Cause::Status(status),
+            ReadFailure::Incomplete => Cause::IncompleteBody,
+            ReadFailure::NoCli | ReadFailure::Token | ReadFailure::TokenBusy => Cause::Token,
+            _ => Cause::Transport,
+        })
+    })
+}
+
+pub(crate) fn ready_decode<T: DeserializeOwned>(
+    session: &ReadSession,
+    response: &Response,
+) -> Result<T, RevisionMismatch> {
+    if response.status != 200 {
+        return Err(RevisionMismatch::new(Cause::Status(response.status)));
+    }
+    if response.body.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
+        return Err(RevisionMismatch::new(Cause::InvalidReply));
+    }
+    let value = response
+        .json("revision evidence")
+        .map_err(|_| RevisionMismatch::new(Cause::InvalidReply))?;
+    ready_now(session)?;
+    Ok(value)
+}
+
 #[cfg(test)]
 mod tests;

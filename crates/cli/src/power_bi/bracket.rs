@@ -1,15 +1,16 @@
 //! Test-registered service bracket. Dispatch still uses the offline comparison.
-use std::{collections::VecDeque, time::Instant};
+use std::{collections::VecDeque, time::Duration};
 
 use rfm_fabric::{
     FabricClient, PowerBiClient,
     arrow::BoundedTable,
     attestation::{ItemKind, Target},
-    dax_requests::{BoundedFailure, ExecuteDaxQueriesTransport},
+    dax_requests::{ExecuteDaxQueriesTransport, ReadTable, ReadTableFailure},
+    http::{ReadFailure, ReadSession},
 };
 use rfm_powerbi::comparison::join::{
-    AppRequest, ComparisonProject, CountPlan, Evidence, QueryBoundary, QueryFailure, Reply,
-    ReportComparison, Revision, Settings, TypedResult,
+    AppRequest, CountPlan, Evidence, QueryBoundary, QueryFailure, Reply, ReportComparison,
+    ResultColumn, Revision, Settings, TypedResult,
 };
 
 mod authority;
@@ -22,41 +23,55 @@ mod authority;
 #[path = "../../../fabric/src/testing.rs"]
 pub(super) mod stand_in;
 
-use super::bounded::{classify, project};
+use super::{bounded::project, report::readiness::CheckedInput};
 use authority::{CHANGE, NO_ROLES, Refresh, covers, epoch, newest, presentation};
 
 pub(super) struct Service<'a> {
     pub fabric: &'a FabricClient,
     pub pbi: &'a PowerBiClient,
     pub target: &'a Target,
-    pub deadline: Instant,
+    pub session: &'a ReadSession,
+    #[cfg(test)]
+    pub checkpoint: &'a dyn Fn(&str),
 }
+
+#[derive(Default)]
+pub(super) struct Receipts {
+    pub bindings: Vec<String>,
+    pub pending: Pending,
+}
+
+type Pending = Vec<(bool, (u64, u64))>;
 
 impl Service<'_> {
     fn refresh(&self) -> Option<Refresh> {
-        newest(self.pbi.refresh_history(self.target, self.deadline).ok()?)
+        newest(self.pbi.readiness_history(self.session, self.target).ok()?)
     }
 
-    fn check(&self, refresh: &Refresh, query: &ExecuteDaxQueriesTransport) -> Option<String> {
+    fn check(
+        &self,
+        refresh: &Refresh,
+        query: &ExecuteDaxQueriesTransport,
+        pending: &mut Pending,
+    ) -> Option<String> {
         if self.refresh()? != *refresh {
             return None;
         }
-        self.pbi.check_report(self.target, self.deadline).ok()?;
-        epoch(refresh, query.bounded_table(CHANGE, self.deadline).ok()?)
+        self.pbi.readiness_report(self.session, self.target).ok()?;
+        let answer = query
+            .readiness_table(self.session, CHANGE)
+            .map_err(|why| disposition(why, pending, self.session.traffic()))
+            .ok()?;
+        let value = epoch(refresh, answer.table)?;
+        (self.session.clock().now() < answer.deadline).then_some(value)
     }
 
     fn live(&self) -> bool {
-        self.pbi.http().clock().now() < self.deadline
+        self.session.clock().now() < self.session.deadline()
     }
 
-    // `bytes` is the mapper callback's input. Locale and viewport must be known independently.
-    pub(super) fn compare(
-        &self,
-        opened: &ComparisonProject,
-        evidence: Evidence<'_>,
-        bytes: Option<&[u8]>,
-        (locale, viewport): (&str, [u32; 2]),
-    ) -> (ReportComparison, Vec<String>) {
+    pub(super) fn compare(&self, input: CheckedInput<'_>) -> (ReportComparison, Receipts) {
+        let (opened, evidence, observed) = input.parts();
         let [workspace, report, model] = self.target.ids();
         let mut settings = Settings {
             report_id: report,
@@ -64,41 +79,45 @@ impl Service<'_> {
             report_revision: "",
             model_revision: "",
             data_epoch: "",
-            locale,
-            viewport,
+            locale: "en-US",
+            viewport: [1280, 720],
             security_context: NO_ROLES,
             revision: Revision::Mismatch,
-            no_reduction: &[],
+            no_reduction: &[], // The pilot has no independent no-reduction evidence.
         };
-        let held = |mut settings: Settings<'_>| {
+        let held = |mut settings: Settings<'_>, pending| {
             settings.revision = Revision::Mismatch;
-            (opened.compare(evidence, settings, &mut Inert), vec![])
+            (
+                opened.compare(evidence, settings, &mut Inert),
+                Receipts {
+                    bindings: vec![],
+                    pending,
+                },
+            )
         };
         let transport = ExecuteDaxQueriesTransport::new(self.pbi.clone(), workspace, model);
-        let begin = || {
-            if locale.is_empty()
-                || viewport.contains(&0)
-                || !self.fabric.shares_attestation_context(self.pbi)
-            {
+        let mut pending = vec![];
+        let mut begin = || {
+            if !self.live() {
                 return None;
             }
             for kind in [ItemKind::Report, ItemKind::SemanticModel] {
                 self.fabric
-                    .check_item(self.target, kind, self.deadline)
+                    .readiness_item(self.session, self.target, kind)
                     .ok()?;
             }
-            self.pbi.check_report(self.target, self.deadline).ok()?;
-            self.pbi.check_dataset(self.target, self.deadline).ok()?;
+            self.pbi.readiness_report(self.session, self.target).ok()?;
+            self.pbi.readiness_dataset(self.session, self.target).ok()?;
             let refresh = self.refresh()?;
             let pair = self.definitions(opened)?;
-            let epoch = self.check(&refresh, &transport)?;
-            if let Evidence::Capture(capture) = evidence {
-                covers(&refresh, capture, bytes?)?;
+            let epoch = self.check(&refresh, &transport, &mut pending)?;
+            if let Evidence::Capture(_) = evidence {
+                covers(&refresh, observed?)?;
             }
             self.live().then_some((refresh, pair, epoch))
         };
         let Some((refresh, pair, epoch)) = begin() else {
-            return held(settings);
+            return held(settings, pending);
         };
         settings.report_revision = &pair[0].digest;
         settings.model_revision = &pair[1].digest;
@@ -117,7 +136,10 @@ impl Service<'_> {
             lost: false,
             replay: false,
             module: None,
+            evidence,
+            app_columns: vec![],
             buffered: VecDeque::new(),
+            pending,
         };
         // The join discovers eligible requests, but its provisional verdict never reaches the mapper.
         drop(opened.compare(evidence, settings, &mut boundary));
@@ -128,11 +150,17 @@ impl Service<'_> {
                     .zip(&pair)
                     .all(|(a, b)| a.raw == b.raw && a.digest == b.digest)
             })
-            || self.check(&refresh, &transport).as_ref() != Some(&epoch)
-            || self.pbi.check_dataset(self.target, self.deadline).is_err()
+            || self
+                .check(&refresh, &transport, &mut boundary.pending)
+                .as_ref()
+                != Some(&epoch)
+            || self
+                .pbi
+                .readiness_dataset(self.session, self.target)
+                .is_err()
             || !self.live()
         {
-            return held(settings);
+            return held(settings, boundary.pending);
         }
         let records = boundary
             .buffered
@@ -142,14 +170,27 @@ impl Service<'_> {
         boundary.replay = true;
         boundary.module = None;
         let result = opened.compare(evidence, settings, &mut boundary);
+        #[cfg(test)]
+        (self.checkpoint)("settle");
         if boundary.lost || !boundary.buffered.is_empty() || !self.live() {
-            return held(settings);
+            return held(settings, boundary.pending);
         }
-        (result, records)
+        (
+            result,
+            Receipts {
+                bindings: records,
+                pending: boundary.pending,
+            },
+        )
     }
 }
 
-type Answer = Result<BoundedTable, BoundedFailure>;
+type Answer = Result<BoundedTable, QueryFailure>;
+
+enum Statement<'a> {
+    Send(&'a str),
+    Unsent(&'static str),
+}
 
 struct Boundary<'a> {
     service: &'a Service<'a>,
@@ -160,7 +201,10 @@ struct Boundary<'a> {
     lost: bool,
     replay: bool,
     module: Option<[String; 3]>,
+    evidence: Evidence<'a>,
+    app_columns: Vec<ResultColumn>,
     buffered: VecDeque<(String, Answer)>,
+    pending: Pending,
 }
 
 impl Boundary<'_> {
@@ -174,12 +218,16 @@ impl Boundary<'_> {
         owner: [&str; 2],
         module: &str,
         kind: &str,
-        text: Option<&str>,
+        statement: Statement<'_>,
         arguments: [(); 0],
     ) -> Reply {
         if self.lost || !self.service.live() {
             return self.lose();
         }
+        let (text, unsent) = match statement {
+            Statement::Send(text) => (Some(text), ""),
+            Statement::Unsent(why) => (None, why),
+        };
         let Ok(binding) = serde_json::to_vec(&(
             owner,
             module,
@@ -193,6 +241,7 @@ impl Boundary<'_> {
             self.settings.data_epoch,
             text,
             arguments,
+            unsent,
         )) else {
             return self.lose();
         };
@@ -204,34 +253,49 @@ impl Boundary<'_> {
             if key != sent {
                 return self.lose();
             }
-            typed(answer, kind)
+            typed(&answer, kind)
         } else {
-            let answer = match text {
-                Some(text) => match self.transport.bounded_table_checked(
+            let clock = self.service.session.clock();
+            let cutoff = self
+                .service
+                .session
+                .deadline()
+                .min(clock.now() + Duration::from_secs(30));
+            let (mut answer, deadline) = match text {
+                Some(text) => match self.transport.readiness_table_checked(
+                    self.service.session,
                     text,
-                    self.service.deadline,
                     |request| request.matches_arrow_query(&self.url, text),
                 ) {
-                    Ok(answer) => answer,
-                    Err(_) => return self.lose(),
+                    Ok(ReadTable { table, deadline }) => (Ok(table), deadline),
+                    Err(ReadTableFailure::Read(ReadFailure::Binding)) => return self.lose(),
+                    Err(error) => (
+                        Err(disposition(
+                            error,
+                            &mut self.pending,
+                            self.service.session.traffic(),
+                        )),
+                        cutoff,
+                    ),
                 },
-                None => Err(BoundedFailure::NotRun),
+                None => (Err(QueryFailure::NotRun), cutoff),
             };
-            if self.service.check(self.refresh, self.transport).as_deref()
-                != Some(self.settings.data_epoch)
+            let mut result = typed(&answer, kind);
+            #[cfg(test)]
+            (self.service.checkpoint)(kind);
+            if clock.now() >= deadline {
+                answer = Err(QueryFailure::Incomplete);
+                result = Err(QueryFailure::Incomplete);
+            }
+            if !self.service.live()
+                || self
+                    .service
+                    .check(self.refresh, self.transport, &mut self.pending)
+                    .as_deref()
+                    != Some(self.settings.data_epoch)
             {
                 return self.lose();
             }
-            let result = typed(
-                answer
-                    .as_ref()
-                    .map(|answer| BoundedTable {
-                        table: answer.table.clone(),
-                        date32_columns: answer.date32_columns.clone(),
-                    })
-                    .map_err(|error| *error),
-                kind,
-            );
             self.buffered.push_back((key, answer));
             result
         };
@@ -245,8 +309,52 @@ impl Boundary<'_> {
     }
 }
 
-fn typed(answer: Answer, kind: &str) -> Result<TypedResult, QueryFailure> {
-    match project(answer.map_err(classify)?) {
+fn disposition(
+    error: ReadTableFailure,
+    pending: &mut Pending,
+    traffic: (u64, u64),
+) -> QueryFailure {
+    if let ReadTableFailure::Read(ReadFailure::PendingQuota { already_sent, .. }) = &error {
+        pending.push((*already_sent, traffic));
+    }
+    match error {
+        ReadTableFailure::Refused => QueryFailure::Refused,
+        ReadTableFailure::Read(
+            ReadFailure::NotRun
+            | ReadFailure::PendingQuota {
+                already_sent: false,
+                ..
+            },
+        ) => QueryFailure::NotRun,
+        _ => QueryFailure::Incomplete,
+    }
+}
+
+#[test]
+fn pending_quota_receipt_keeps_send_state_and_traffic_not_the_path() {
+    let mut pending = vec![];
+    for (already_sent, expected) in [
+        (false, QueryFailure::NotRun),
+        (true, QueryFailure::Incomplete),
+    ] {
+        let failure = ReadFailure::PendingQuota {
+            path: "private-marker".into(),
+            already_sent,
+        };
+        assert_eq!(
+            disposition(ReadTableFailure::Read(failure), &mut pending, (19, 122)),
+            expected,
+        );
+    }
+    assert_eq!(pending, [(false, (19, 122)), (true, (19, 122))]);
+}
+
+fn typed(answer: &Answer, kind: &str) -> Result<TypedResult, QueryFailure> {
+    let table = answer.as_ref().map_err(|why| *why)?;
+    match project(BoundedTable {
+        table: table.table.clone(),
+        date32_columns: table.date32_columns.clone(),
+    }) {
         // A complete count with an unprojectable cell remains invalid scalar shape.
         Err(_) if kind == "count" => Ok(TypedResult {
             columns: vec![],
@@ -259,13 +367,27 @@ fn typed(answer: Answer, kind: &str) -> Result<TypedResult, QueryFailure> {
 impl QueryBoundary for Boundary<'_> {
     fn app(&mut self, r: AppRequest<'_>) -> Reply {
         self.module = Some([r.page().into(), r.visual().into(), r.module().into()]);
-        self.request(
+        let reply = self.request(
             [r.page(), r.visual()],
             r.module(),
             "app",
-            Some(r.dax()),
+            Statement::Send(r.dax()),
             r.arguments(),
-        )
+        );
+        self.app_columns = reply.result.as_ref().map_or_else(
+            |_| Vec::new(),
+            |answer| {
+                answer
+                    .columns
+                    .iter()
+                    .map(|c| ResultColumn {
+                        name: c.name.clone(),
+                        ty: c.ty,
+                    })
+                    .collect()
+            },
+        );
+        reply
     }
 
     fn count(&mut self, r: CountPlan<'_>) -> Reply {
@@ -275,14 +397,24 @@ impl QueryBoundary for Boundary<'_> {
         if [page.as_str(), visual.as_str()] != [r.page(), r.visual()] {
             return self.lose();
         }
-        let text = r.render_count().ok().flatten();
-        self.request(
-            [r.page(), r.visual()],
-            &module,
-            "count",
-            text.as_deref(),
-            [],
-        )
+        if let Evidence::Capture(capture) = self.evidence
+            && !r.pilot_dates_match(capture, &self.app_columns)
+        {
+            return self.request(
+                [r.page(), r.visual()],
+                &module,
+                "count",
+                Statement::Unsent("dateTypeMismatch"),
+                [],
+            );
+        }
+        let text = r.render_pilot_count();
+        let statement = match &text {
+            Ok(Some(dax)) => Statement::Send(dax),
+            Ok(None) => Statement::Unsent("noGroups"),
+            Err(_) => Statement::Unsent("renderRefused"),
+        };
+        self.request([r.page(), r.visual()], &module, "count", statement, [])
     }
 }
 
@@ -305,30 +437,39 @@ impl QueryBoundary for Inert {
 #[test]
 #[rustfmt::skip]
 fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
-    use std::{sync::{Arc, atomic::{AtomicUsize, Ordering}}, time::Duration};
-    use rfm_fabric::{AccessToken, Audience, HttpClient, TokenProvider, http::Clock};
-    use stand_in::{FakeClock, FakeServer, Reply as HttpReply};
+    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+    use rfm_fabric::{AccessToken, Audience, HttpClient, http::{Method, Request}};
+    use stand_in::{FakeClock, FakeServer, Reply as HttpReply, StaticTokens};
 
-    #[derive(Default)]
-    struct Tokens(AtomicUsize);
-    impl TokenProvider for Tokens {
-        fn token(&self, _: Audience) -> Result<AccessToken, rfm_fabric::Error> {
-            self.0.fetch_add(1, Ordering::SeqCst);
-            Ok(AccessToken::new("loopback"))
-        }
-    }
-
-    let tokens = Arc::new(Tokens::default());
-    let clock = Arc::new(FakeClock::new());
-    let deadline = clock.now() + Duration::from_secs(60);
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let counted = tokens.clone();
+    let session = ReadSession::stand_in(Arc::new(FakeClock::new()), move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        AccessToken::new("loopback")
+    });
     let server = FakeServer::start(vec![HttpReply::status(401); 2]);
-    let http = HttpClient::new(tokens.clone()).with_clock(clock);
-    let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"));
+    let http = HttpClient::new(Arc::new(StaticTokens));
+    let quota = tempfile::tempdir().unwrap();
+    let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"))
+        .with_quota(Arc::new(rfm_fabric::quota::RequestQuota::shared_in(100, quota.path())));
     let fabric = FabricClient::with_base_url(http, server.base());
     let target = Target::parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
         "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "cccccccc-cccc-cccc-cccc-cccccccccccc").unwrap();
     let [w, r, m] = target.ids();
-    let service = Service { fabric: &fabric, pbi: &pbi, target: &target, deadline };
+    let url = pbi.dataset_url(w, m, "executeDaxQueries");
+    let valid = ExecuteDaxQueriesTransport::new(pbi.clone(), w, m);
+    assert!(matches!(valid.readiness_table_checked(&session, "wrong dax",
+        |r| r.matches_arrow_query(&url, "expected dax")), Err(ReadTableFailure::Read(ReadFailure::Binding))));
+    for (audience, json) in [
+        (Audience::PowerBi, r#"{"query":"expected dax","args":[]}"#),
+        (Audience::PowerBi, r#"{"query":"x","query":"expected dax"}"#),
+        (Audience::Fabric, r#"{"query":"expected dax"}"#),
+    ] {
+        let req = Request::new(Method::Post, &url, audience).bytes(json.as_bytes().to_vec())
+            .header("Accept", "application/vnd.apache.arrow.stream").header("content-type", "application/json");
+        assert!(!req.matches_arrow_query(&url, "expected dax"));
+    }
+    let service = Service { fabric: &fabric, pbi: &pbi, target: &target, session: &session, checkpoint: &|_| {} };
     let transport = ExecuteDaxQueriesTransport::new(pbi.clone(), w, r);
     let refresh = newest(vec![rfm_fabric::powerbi::RefreshEntry {
         request_id: rfm_fabric::attestation::Guid::parse(r).unwrap(), status: "Completed".into(),
@@ -338,23 +479,30 @@ fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
         model_revision: "model-r", data_epoch: "epoch", locale: "en-US", viewport: [1, 1],
         security_context: NO_ROLES, revision: Revision::Verified, no_reduction: &[] };
     let mut boundary = Boundary { service: &service, settings, refresh: &refresh, transport: &transport,
-        url: pbi.dataset_url(w, m, "executeDaxQueries"), lost: false, replay: false,
-        module: None, buffered: VecDeque::new() };
+        url, lost: false, replay: false,
+        module: None, evidence: Evidence::Missing, app_columns: vec![], buffered: VecDeque::new(), pending: vec![] };
     for _ in 0..2 {
-        assert_eq!(boundary.request(["page", "visual"], "module", "app", Some("test DAX"), []).revision, Revision::Mismatch);
+        assert_eq!(boundary.request(["page", "visual"], "module", "app", Statement::Send("test DAX"), []).revision, Revision::Mismatch);
         assert!(boundary.lost);
-        assert_eq!(tokens.0.load(Ordering::SeqCst), 0);
+        assert_eq!(tokens.load(Ordering::SeqCst), 0);
         assert!(server.requests().is_empty());
     }
     let receipt = serde_json::json!([
         ["page","visual"], "module", "app", "POST", &boundary.url, "PowerBi", [w,r,m],
-        "report-r", "model-r", "epoch", "test DAX", []
+        "report-r", "model-r", "epoch", "test DAX", [], ""
     ]);
     let key = rfm_run::util::sha256(receipt.to_string().as_bytes());
     let mut replay = Boundary { lost: false, replay: true,
-        buffered: [(key, Err(BoundedFailure::NotRun)), ("swapped".into(), Err(BoundedFailure::NotRun))].into(),
+        buffered: [(key.clone(), Err(QueryFailure::NotRun)), ("swapped".into(), Err(QueryFailure::NotRun))].into(),
         ..boundary };
-    assert_eq!(replay.request(["page", "visual"], "module", "app", Some("test DAX"), []).revision, Revision::Verified);
-    assert_eq!(replay.request(["page", "visual"], "module", "app", Some("test DAX"), []).revision, Revision::Mismatch);
-    assert!(replay.lost);
+    assert_eq!(replay.request(["page", "visual"], "module", "app", Statement::Send("test DAX"), []).revision, Revision::Verified);
+    assert_eq!(replay.request(["page", "visual"], "module", "app", Statement::Send("test DAX"), []).revision, Revision::Mismatch);
+    for (owner, module, kind) in [(["page", "sibling"], "module", "app"), (["page", "visual"], "other", "app"),
+        (["page", "visual"], "module", "count")] {
+        replay.lost = false;
+        replay.buffered.push_back((key.clone(), Err(QueryFailure::NotRun)));
+        assert_eq!(replay.request(owner, module, kind, Statement::Send("test DAX"), []).revision, Revision::Mismatch);
+        assert!(replay.lost);
+    }
+    assert!(server.requests().is_empty());
 }

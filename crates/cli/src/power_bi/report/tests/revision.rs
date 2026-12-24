@@ -1,5 +1,6 @@
 use rfm_powerbi::revision::Revision;
 
+#[path = "revision/definitions.rs"]
 mod definitions;
 
 use super::{fixture, input, run_fixture};

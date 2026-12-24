@@ -52,6 +52,18 @@ struct Test {
 }
 
 impl Test {
+    fn session(clock: Arc<dyn Clock>) -> ReadSession {
+        use crate::auth::readiness::{Grant, ReadTokens};
+        let tokens = ReadTokens::stand_in(|audience, clock, _| {
+            let token = Tokens::default().token(audience).unwrap();
+            Ok(Grant {
+                token,
+                expires: clock.wall() + Duration::from_secs(300),
+            })
+        });
+        ReadSession::with_test_tokens(clock, tokens)
+    }
+
     fn new(replies: Vec<Reply>) -> Self {
         Self::with_clock(replies, Arc::new(FakeClock::new()))
     }
@@ -403,11 +415,25 @@ fn mismatch(read: usize, cause: Cause) -> RevisionMismatch {
 }
 
 fn hold(read: usize, reply: Reply, case: &str, cause: Cause) {
-    let t = Test::new(vec![reply]);
+    let t = Test::new(vec![reply.clone()]);
     let error = check(&t, read, t.deadline).expect_err(case);
     assert_eq!(error, mismatch(read, cause), "{case}");
     assert_eq!(error.to_string(), "revisionMismatch", "{case}");
     t.transcript(&READS[read..=read]);
+    let attempts = 1 + crate::http::RetryPolicy::default().max_retries as usize;
+    let t = Test::new(vec![reply; attempts]);
+    let session = Test::session(Arc::new(FakeClock::new()));
+    let ids = target();
+    let result = match read {
+        0 => t.fabric.readiness_item(&session, &ids, ItemKind::Report),
+        1 => t
+            .fabric
+            .readiness_item(&session, &ids, ItemKind::SemanticModel),
+        2 => t.pbi.readiness_report(&session, &ids),
+        3 => t.pbi.readiness_dataset(&session, &ids),
+        _ => t.pbi.readiness_history(&session, &ids).map(|_| ()),
+    };
+    assert_eq!(result, Err(mismatch(read, cause)), "session: {case}");
 }
 
 #[test]

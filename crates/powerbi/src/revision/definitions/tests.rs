@@ -62,7 +62,8 @@ fn theme_exception_needs_declared_name_and_pin_of_exact_raw_bytes() {
 }
 
 #[test]
-fn model_requires_readable_import_partitions() {
+fn model_authority_requires_readable_import_partitions_and_no_roles() {
+    use crate::model::attested::{import_only, no_roles};
     for model in ["model Toy\n", "model Toy\n\tdefaultMode: directQuery\n"] {
         let parts = BTreeMap::from([
             ("definition/model.tmdl".into(), model.as_bytes().to_vec()),
@@ -71,7 +72,7 @@ fn model_requires_readable_import_partitions() {
                 b"table Toy\n\tpartition Toy = m\n".to_vec(),
             ),
         ]);
-        assert!(crate::model::attested::import_only(&parts).is_none());
+        assert!(import_only(&parts).is_none());
     }
     for (modes, accepted) in [
         ("", true),
@@ -82,17 +83,21 @@ fn model_requires_readable_import_partitions() {
         ("\tpartition Other = m\n\t\tmode: directQuery\n", false),
     ] {
         let table = format!("table Toy\n\tpartition Toy = m\n{modes}");
-        let parts = BTreeMap::from([
+        let mut parts = BTreeMap::from([
             (
                 "definition/model.tmdl".into(),
                 b"model Toy\n\tdefaultMode: import\n".to_vec(),
             ),
             ("definition/tables/Toy.tmdl".into(), table.into_bytes()),
         ]);
-        assert_eq!(
-            crate::model::attested::import_only(&parts).is_some(),
-            accepted,
-            "{modes}"
-        );
+        assert_eq!(import_only(&parts).is_some(), accepted, "{modes}");
+        if accepted {
+            assert!(no_roles(&parts));
+            parts.insert(
+                "definition/roles/Reader.tmdl".into(),
+                b"role Reader\n".to_vec(),
+            );
+            assert!(!no_roles(&parts));
+        }
     }
 }
