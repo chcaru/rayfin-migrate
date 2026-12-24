@@ -12,6 +12,7 @@ param(
     [Parameter(ParameterSetName='Verify')][ValidateRange(60, 1200)][int]$WorkSeconds = 900,
     [Parameter(ParameterSetName='Verify')][switch]$Live,
     [Parameter(ParameterSetName='Verify')][switch]$SyntheticChecks,
+    [Parameter(ParameterSetName='Verify')][string]$QueryCli,
     [Parameter(Mandatory, ParameterSetName='Observe')][switch]$Observe,
     [Parameter(Mandatory, ParameterSetName='Library')][switch]$Library
 )
@@ -103,7 +104,76 @@ function Read-Case($Entry, [string]$Root) {
             }
         }
     }
-    [pscustomobject]@{ name=$Entry.name; tables=$tables.ToArray(); dacpac=$dacpac }
+    $queries = @(Read-QueryCases $Entry $bundle $oracle $report)
+    [pscustomobject]@{ name=$Entry.name; tables=$tables.ToArray(); queries=$queries; dacpac=$dacpac }
+}
+
+function Read-QueryCases($Entry, [string]$Bundle, $Oracle, $Report) {
+    $carried = @($Report.queries | Where-Object live -CEQ 'pending')
+    $hasSavedQueries = $Oracle.queries.Count -gt 0 -or @($Oracle.findings | Where-Object {
+        $_.kind -ceq 'readFailed' -and $_.objectKind -ceq 'query'
+    }).Count -gt 0
+    if (!$hasSavedQueries -and !$carried.Count -and $null -eq $Entry.expectedQueries -and
+        $null -eq $Entry.expectedQueryRows -and $null -eq $Entry.expectedQueryIds) { return }
+    $errorText = 'Query readback inventory differs from the frozen acceptance counts or IDs.'
+    $viewCount = $Entry.expectedQueries
+    $rowCount = $Entry.expectedQueryRows
+    $frozenIds = $Entry.expectedQueryIds
+    if (($viewCount -isnot [int] -and $viewCount -isnot [long]) -or
+        ($rowCount -isnot [int] -and $rowCount -isnot [long]) -or
+        $carried.Count -ne $viewCount -or $rowCount -lt 0 -or
+        ($null -ne $frozenIds -and $frozenIds -isnot [array])) {
+        throw $errorText
+    }
+    if (!$viewCount) {
+        if ($rowCount -ne 0 -or $frozenIds.Count -ne 0) { throw $errorText }
+        return
+    }
+    $ids = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($id in $frozenIds) {
+        if ($id -isnot [string] -or $id -cnotmatch '^q[0-9]{4,}$' -or !$ids.Add($id)) { throw $errorText }
+    }
+    if ($ids.Count -ne $viewCount) { throw $errorText }
+    foreach ($q in $carried) {
+        if (!$ids.Remove($q.id)) { throw $errorText }
+    }
+    if (!$QueryCli) { throw 'Provide -QueryCli for verified DAO query hashes.' }
+    $requested = @($carried.id)
+    $json = & $QueryCli access query-hashes $Bundle @requested
+    if ($LASTEXITCODE -ne 0) { throw 'The verified DAO query hashes could not be read.' }
+    $bags = ($json -join "`n") | ConvertFrom-Json -NoEnumerate
+    $total = 0L
+    foreach ($q in $carried) {
+        $sources = @($Oracle.queries | Where-Object { $_.id -ceq $q.id -and $_.name -ceq $q.name })
+        $tables = @($Oracle.tables | Where-Object id -CEQ $q.source)
+        if ($sources.Count -ne 1 -or $tables.Count -ne 1 -or $null -eq $sources[0].result -or
+            [long]$q.rows -ne $sources[0].result.count) { throw 'Query is not bound to the export.' }
+        $hashes = @(foreach ($tuple in $bags) {
+            if ($tuple[0] -ceq $q.id) {
+                if ($tuple[2] -lt 1 -or $tuple[2] -gt $sources[0].result.count) { throw 'Invalid query occurrence count.' }
+                for ($i = 0; $i -lt $tuple[2]; $i++) { $tuple[1] }
+            }
+        })
+        if ($hashes.Count -ne $sources[0].result.count) { throw 'DAO query evidence is missing.' }
+        $total += $hashes.Count
+        $columns = @(foreach ($col in $sources[0].result.columns) {
+            $field = @($tables[0].fields | Where-Object name -CEQ $col.name)
+            if ($field.Count -ne 1 -or $field[0].type -cne $col.type -or
+                $field[0].typeCode -ne $col.typeCode) { throw 'Result field differs from the export.' }
+            $type = switch -CaseSensitive ($col.type) {
+                'integer' { 'smallint' }
+                'longInteger' { 'int' }
+                'currency' { 'decimal(19,4)' }
+                'dateTime' { 'datetime2(3)' }
+                'text' { "nvarchar($($field[0].size))" }
+                'longText' { 'nvarchar(max)' }
+                default { throw 'Unexpected DAO query column type.' }
+            }
+            "$($col.name)|$type"
+        })
+        [pscustomobject]@{ name=$q.name; id=$q.id; columns=$columns; hashes=$hashes; countsOnly=[bool]$Entry.countsOnly }
+    }
+    if ($total -ne $Entry.expectedQueryRows) { throw 'Query readback row count differs from the prediction.' }
 }
 
 function Compare-Hashes([string[]]$Expected, [string[]]$Actual) {
@@ -150,15 +220,17 @@ function Read-SqlChecked($Run, $Connection, $Transaction, [string]$Site, [string
 
 function Compare-Tables($Case, [scriptblock]$Read) {
     $catalog = @(& $Read "SELECT CASE WHEN schema_id=SCHEMA_ID('dbo') THEN name END FROM sys.tables WHERE is_ms_shipped=0")
-    $views = @(& $Read "SELECT name FROM sys.views WHERE schema_id=SCHEMA_ID('rfm_check')")
+    $views = @(& $Read 'SELECT QUOTENAME(SCHEMA_NAME(schema_id)) + ''.'' + QUOTENAME(name) FROM sys.views WHERE is_ms_shipped = 0')
     $wanted = @($Case.tables | Where-Object carried)
     $names = @($wanted | ForEach-Object name)
-    $ids = @($wanted | ForEach-Object id)
+    $checkViews = @($wanted | ForEach-Object { '[rfm_check].' + (Sql-Name $_.id) })
     $extra = @($catalog | Where-Object { $_ -cnotin $names })
-    $extraViews = @($views | Where-Object { $_ -cnotin $ids })
+    $queryViews = @(foreach ($q in $Case.queries) { '[rfm_query].' + (Sql-Name $q.name); '[rfm_check].' + (Sql-Name $q.id) })
+    $extraViews = @($views | Where-Object { $_ -cnotin $checkViews -and $_ -cnotin $queryViews })
     $checks = @(foreach ($t in $Case.tables) {
         $present = $t.name -cin $catalog
-        $view = $t.id -cin $views
+        $checkView = '[rfm_check].' + (Sql-Name $t.id)
+        $view = $checkView -cin $views
         if (!$t.carried -or !$present -or !$view) {
             [pscustomobject]@{
                 name=$t.name; id=$t.id; carried=$t.carried; sourceRows=$t.sourceRows; reasons=$t.reasons
@@ -168,7 +240,7 @@ function Compare-Tables($Case, [scriptblock]$Read) {
         }
         $sqlCount = @(& $Read ('SELECT COUNT(*) FROM [dbo].' + (Sql-Name $t.name)))
         if ($sqlCount.Count -ne 1 -or $sqlCount[0] -is [DBNull]) { throw 'SQL did not return a row count.' }
-        $hashes = @(& $Read ('SELECT [h] FROM [rfm_check].' + (Sql-Name $t.id)))
+        $hashes = @(& $Read "SELECT [h] FROM $checkView")
         $diff = @(Compare-Hashes $t.hashes $hashes)
         $missing = [int]($diff | Where-Object missing -gt 0 | Measure-Object missing -Sum).Sum
         [pscustomobject]@{
@@ -177,10 +249,46 @@ function Compare-Tables($Case, [scriptblock]$Read) {
             matched=($sqlCount[0] -eq $t.hashes.Count -and $diff.Count -eq 0)
         }
     })
-    [pscustomobject]@{
-        matched=(!$extra.Count -and !$extraViews.Count -and !@($checks | Where-Object { !$_.matched }).Count)
-        tables=$checks; unexpectedTables=$extra; unexpectedViews=$extraViews
+    $queries = @(foreach ($q in $Case.queries) {
+        try { Compare-Query $q $views $Read }
+        catch { if ($q.countsOnly) { throw 'Query catalog or hash read failed.' }; throw }
+    })
+    if (@($Case.queries | Where-Object countsOnly).Count) {
+        $extraViews = @($extraViews | ForEach-Object { 'unexpectedView' })
+        $extra = @($extra | ForEach-Object { 'unexpectedTable' })
+        $checks = @($checks | Select-Object carried, matched, sourceRows, sqlRows, matchedHashes)
     }
+    [pscustomobject]@{
+        matched=(!$extra.Count -and !$extraViews.Count -and !@(($checks + $queries) | Where-Object { !$_.matched }).Count)
+        tables=$checks; unexpectedTables=$extra; unexpectedViews=$extraViews
+        queries=$queries
+    }
+}
+
+function Compare-Query($Query, [string[]]$Views, [scriptblock]$Read) {
+    $view = '[rfm_query].' + (Sql-Name $Query.name)
+    $check = '[rfm_check].' + (Sql-Name $Query.id)
+    $matched = $false
+    if ($view -cin $Views -and $check -cin $Views) {
+        $literal = $view.Replace("'", "''")
+        $columns = @(& $Read @"
+SELECT CONCAT(c.name,'|',t.name,CASE t.name
+ WHEN 'nvarchar' THEN CONCAT('(',CASE c.max_length WHEN -1 THEN 'max' ELSE CONVERT(varchar(8),c.max_length/2) END,')')
+ WHEN 'decimal' THEN CONCAT('(',c.precision,',',c.scale,')')
+ WHEN 'datetime2' THEN CONCAT('(',c.scale,')') ELSE '' END)
+FROM sys.columns c JOIN sys.types t ON c.user_type_id=t.user_type_id
+WHERE c.object_id=OBJECT_ID(N'$literal','V') ORDER BY c.column_id
+"@)
+        if (($columns.Count -eq $Query.columns.Count) -and
+            !(Compare-Object $columns $Query.columns -CaseSensitive -SyncWindow 0)) {
+            $limit = $Query.hashes.Count + 1
+            $actual = @(& $Read "SELECT TOP ($limit) [h] FROM $check")
+            $matched = $actual.Count -eq $Query.hashes.Count -and !(Compare-Hashes $Query.hashes $actual)
+        }
+    }
+    $result = @{ matched=$matched; sourceRows=$Query.hashes.Count; schemaOnly=($Query.hashes.Count -eq 0) }
+    if (!$Query.countsOnly) { $result.name=$Query.name; $result.id=$Query.id }
+    [pscustomobject]$result
 }
 
 function Assert-FabricUrl($Run, [string]$Value, [string]$CallSite, [uri]$From) {
@@ -575,6 +683,10 @@ function Invoke-FabricRun($Cases, $Dac, $Clock = [Diagnostics.Stopwatch]::StartN
                 $matches = @($result.tables | Where-Object carried)
                 $hashCount = ($matches | Measure-Object matchedHashes -Sum).Sum
                 "$($case.name): $($matches.Count) matching counts, $hashCount matching hashes."
+                if ($result.queries.Count) {
+                    $queryRows = ($result.queries | Measure-Object sourceRows -Sum).Sum
+                    "$($case.name): $($result.queries.Count) query views, $queryRows matching query hashes."
+                }
             } finally { $conn.Dispose() }
         }
         } catch { $failure.primary = $_ }

@@ -246,8 +246,12 @@ fn escaped_unit(chars: &mut std::str::Chars<'_>) -> Option<u16> {
 }
 
 pub(super) fn hash_row(row: &[Cell]) -> Sha256Digest {
+    hash_cells(row)
+}
+
+pub(super) fn hash_cells<'a>(cells: impl IntoIterator<Item = &'a Cell>) -> Sha256Digest {
     let mut hash = Sha256::new();
-    for cell in row {
+    for cell in cells {
         match cell {
             Cell::Null => hash.update([0]),
             Cell::Binary(bytes) => {
@@ -270,6 +274,20 @@ pub(super) fn hash_row(row: &[Cell]) -> Sha256Digest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn borrowed_projection_keeps_ordinals_null_empty_and_utf16_units() {
+        let row = [
+            Cell::Null,
+            Cell::Text(vec![0xd800, 0x263a]),
+            Cell::Text(vec![]),
+        ];
+        let expected = Sha256Digest::parse(
+            b"bb09646ec614540e54c8dab413069af5ea9367f8933dc211d3df6062b0dbfe28",
+        );
+        assert_eq!(Some(hash_cells([&row[2], &row[0], &row[1]])), expected);
+        assert_ne!(hash_row(&row), hash_cells([&row[2], &row[0], &row[1]]));
+    }
 
     #[test]
     fn encoded_cell_and_row_sizes_are_independent_inclusive_limits() {

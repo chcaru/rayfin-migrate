@@ -494,7 +494,8 @@ fails because staging makes that folder nonempty; use a named destination instea
 run may leave a `.access-data-*` staging directory, which contains rows, beside the output.
 The command writes a
 deterministic `database.sqlproj`, a table definition and a hash view per carried table, the
-`rfm_check` schema, and `Script.PostDeployment.sql`. The load uses a transaction and inserts
+`rfm_check` schema, and `Script.PostDeployment.sql`. A carried query adds a view in the
+reserved `rfm_query` schema and a paired hash view in `rfm_check`. The load uses a transaction and inserts
 rows only into empty tables, keeping any integer AutoNumber values. The SQL filenames use
 table IDs, not names. Primary key names start with `pk_` and the table ID; the tool takes the
 first available numeric suffix if that name would collide with a table.
@@ -539,9 +540,11 @@ This proves the offline script against the export, not that SQL parses it the sa
 way or that the hash views compute the same hashes. Those were checked on six synthetic projects in the
 [live readback of the generated projects](#what-was-checked-with-the-generated-projects).
 Nor does it show that the export equals the database, or check the table definitions.
-The command exits 1 without publishing if proof fails, the inventories disagree, a table
+The command exits 1 without publishing if table proof fails, the inventories disagree, a table
 could not be described, or no table can be carried. Named table refusals otherwise do not
-make the command fail.
+make the command fail. A query proof failure withholds all query views and exits 1.
+The command publishes the tables, child tables and load script staged for the table proof
+without rewriting or re-proving them.
 
 Fabric's public REST API creates and updates a SQL database item from exactly such a project
 ([SQL database definition](https://learn.microsoft.com/en-us/rest/api/fabric/articles/item-management/definitions/sql-database-definition)):
@@ -658,16 +661,28 @@ The fuller design, not yet implemented:
 
 ## Queries
 
-A saved select query becomes a view. Its SQL is parsed, as Access's dialect, into a typed tree,
-and written again in the target's dialect. What does not translate **exactly** blocks the query
-by name. Nothing is approximated.
+`access data` writes `[rfm_query].[Access name]` for an admitted saved SELECT: explicit
+persisted fields of one carried local table, with no aliases, predicates, joins or expressions.
+The allowed types are Integer, Long Integer (including AutoNumber), Currency, Date/Time,
+Short Text and Long Text. Stars and references to computed base columns are not carried yet.
+The export must contain the query part, an explicitly empty parameter list and an indexed
+result with the same column names, order and types. Re-export a bundle missing its result.
+
+The view is unordered. SQL `ORDER BY` and an active saved datasheet sort are reported
+(`ACC0719`), including key, direction and whether the view exposes the field where they
+can be resolved. A consumer can reapply only exposed keys; collation and tie order are not
+promised. Nonempty saved filter text blocks the query unless `FilterOnLoad` is explicitly
+off. For nonempty saved sort text, unset `OrderByOn` is treated like on. No saved text means
+no such setting. Older manifests aggregate skipped system objects and cannot give a separate
+count of skipped temporary queries.
 
 The SQL that is parsed is the engine's own statement of the query, from the oracle file. The
 package states it only for a query that was never saved from the designer
 ([above](#what-a-package-keeps-and-what-it-leaves-out)), and for none of the first sample's 30.
-Where the package does state it, the two are compared.
+The inventory compares objects; when the engine supplies SQL, it replaces the package's
+statement without comparing the two SQL texts.
 
-What the parser has to read, at least:
+What this first slice does not translate:
 
 - Access's operator precedence, which is that of its expression language and not that of SQL;
 - `PARAMETERS` declarations, and a bracketed name that is no field, which Access treats as a
@@ -678,7 +693,7 @@ What the parser has to read, at least:
 - `TRANSFORM ... PIVOT`, the crosstab;
 - a query that reads another saved query.
 
-What translates, each construct with a test against the engine: joins, grouping and sorting,
+Possible later work, requiring separate rules and tests against the engine: joins, grouping,
 unions, the wildcards (`*` to `%`, `?` to `_`, `#` to `[0-9]`, `[!x]` to `[^x]`), date
 literals, `IIf`, `Choose` and `Switch` as `CASE`, `Nz` with two arguments as `COALESCE`, the
 string and date functions that have an exact equal, `CCur` as a conversion to `decimal(19,4)`,
@@ -878,6 +893,29 @@ reason. The numbering is the tool's ([validation.md](../validation.md#gates)).
 | G5 Speed | Not defined yet. Access is a desktop program reading a local file; what a fair comparison is, is [open question 12](#open-questions) |
 | G6 Code health | Unchanged: the generated project type-checks, lints, builds and passes its generated tests |
 
+An offline row match checks the staged SQL load script without running it in a database.
+For saved queries, the verifier parses the staged view and projects the decoded load-script
+rows, then compares the full hash multiset with the indexed query export. `schemaOnly` means
+the view's schema was checked against a verified zero-row result. `offlineMatched` means
+the exported nonempty result matched that offline projection. Both carry `live: pending`
+in the full report; neither means that the view was run by a database. The live gate is separate: after
+publishing, it checks the actual view catalog and reads hashes from the paired
+`[rfm_check].[qNNNN]` view, not from loaded query rows. Matching says nothing about future edits,
+collation or display order. A query proof failure withholds all query views and exits nonzero.
+The command publishes the tables, child tables and load script staged for the table proof
+without rewriting or re-proving them.
+
+An export with a saved query, including one whose description could not be read, adds
+`queries` and `counts.queryCounts` to the full report even if no view carries. Each query
+entry records its state and the applicable refusal or residue codes and causes; the full
+report is private. `queryCounts` counts states and causes, `rowsProved` totals the query
+row occurrences proved, and `livePending` counts the views awaiting live readback.
+`--summary` prints the counts object (with `queryCounts` at the top level): counts and
+codes only, with no names, source SQL, or data. The live checker requires frozen query IDs
+and row counts and compares the views by schema and name. It reports any unexpected view
+in any schema unless `sys.views.is_ms_shipped` marks
+it as shipped by the database service.
+
 ### The data gate, as measured
 
 The following was measured on a synthetic database of edge values, against a SQL database in
@@ -1047,6 +1085,15 @@ if none.
 | `ACC0708` | refusal | The primary key is invalid, contains a field without a bounded key size, or exceeds 900 declared bytes. |
 | `ACC0709` | refusal | A null, text or number cannot be held by its target column. |
 | `ACC0710` | error | The written rows could not be read or their hashes differ from the exporter's. No project is published. |
+| `ACC0711` | refusal | Unsupported `kind` or `action`, or `descriptionAbsent` when the engine description could not be read. |
+| `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `action`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
+| `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
+| `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
+| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. Exceeding a parser budget or size limit is `limit`; an unclosed token is `token`. |
+| `ACC0716` | refusal | Unsupported `projection`, `expression`, or field `type`; stars (`starDeferred`) and computed fields (`computedFieldDeferred`) are not carried. |
+| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, or a mismatch with the exported `schema`. |
+| `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the proved table project, and exits nonzero. |
+| `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings report `savedOrderByUnresolved` without a guessed key. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |

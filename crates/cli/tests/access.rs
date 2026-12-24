@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use rfm_access::bundle::Oracle;
+use rfm_access::bundle::{Oracle, Sha256Digest};
 use rfm_access::{PartKind, codes};
 use rfm_ir::{DiagnosticCode, Severity};
 use rfm_testkit::access::{TEMPLATE_XML, bundle, connection_package, fixture, template_package};
@@ -60,6 +60,7 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
     ];
     let mut totals = [0; 9];
     let mut refusals = BTreeMap::<String, Vec<String>>::new();
+    let mut query_refusals = Vec::new();
     for (i, expected) in fixtures.iter().enumerate() {
         let name = format!("synthetic{}", i + 1);
         let source = bundle(&name);
@@ -125,9 +126,52 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
             );
         }
         let counts = &shown["counts"];
+        let (query_objects, views, query_rows) = [
+            (3, 0, 0),
+            (12, 0, 0),
+            (2, 2, 4),
+            (2, 1, 2),
+            (6, 0, 0),
+            (0, 0, 0),
+        ][i];
+        let queries = shown["queries"].as_array();
+        assert_eq!(queries.map_or(0, Vec::len), query_objects, "{name}");
+        for query in queries
+            .into_iter()
+            .flatten()
+            .filter(|q| q["state"] == "refused")
+        {
+            for reason in query["reasons"].as_array().unwrap() {
+                let id = query["id"].as_str().unwrap_or("-");
+                let code = reason["code"].as_str().unwrap();
+                let cause = reason["cause"].as_str().unwrap();
+                query_refusals.push(format!("{name} {id} {code} {cause}"));
+            }
+        }
+        if query_objects > 0 {
+            let skipped = [12, 12, 5, 13, 5][i];
+            assert_eq!(
+                counts["queryCounts"]["systemObjectsSkipped"], skipped,
+                "{name}"
+            );
+        }
+        let views_dir = out.join("Views");
+        assert_eq!(views_dir.exists(), views > 0, "{name}");
+        if views > 0 {
+            assert_eq!(counts["queryCounts"]["offlineMatched"], views, "{name}");
+            assert_eq!(counts["queryCounts"]["rowsProved"], query_rows, "{name}");
+            assert!(views_dir.join("schema.sql").is_file(), "{name}");
+        }
+        if name == "synthetic4" {
+            assert_eq!(
+                shown["queries"][0]["orderBy"],
+                json!([{"field": "Label", "descending": false, "exposed": true}])
+            );
+            assert_eq!(shown["queries"][0]["reasons"][0]["code"], "ACC0719");
+        }
         assert_eq!(
             counts["files"].as_u64().unwrap(),
-            3 + counts["carried"].as_u64().unwrap() * 2
+            3 + counts["carried"].as_u64().unwrap() * 2 + views * 2 + u64::from(views > 0)
         );
         for (total, key) in totals.iter_mut().zip([
             "carried",
@@ -154,6 +198,7 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
     for (code, reasons) in refusals {
         insta::assert_snapshot!(code, reasons.join("\n"));
     }
+    insta::assert_snapshot!("query_refusals", query_refusals.join("\n"));
     assert_eq!(totals, [13, 4, 25, 8, 7, 16, 0, 9, 1]);
     println!(
         "carried, refused, rows proved, indexes, relationship indexes, text disallowing empty, validation rules, relationships, links: {totals:?}"
@@ -166,25 +211,462 @@ fn data_summary_omits_paths_names_values_and_keys() {
     let workspace = Fixture::new("sentinel", b"");
     let out = workspace.dir().join("PrivateProjectName");
     fs::create_dir(&out).unwrap();
+    let full = data(source.dir(), &workspace.dir().join("full"), false);
+    let full_text = String::from_utf8_lossy(&full.stdout);
+    assert!(full.status.success());
+    for sentinel in ["q0001", "AddColumn"] {
+        assert!(full_text.contains(sentinel), "{sentinel}");
+    }
     let output = data(source.dir(), &out, true);
     let counts = report(&output);
     assert!(output.stderr.is_empty());
     assert_eq!(counts["published"], true);
     assert_eq!(counts["carried"], 3);
     assert_eq!(counts["byCode"]["ACC0702"], 3);
-    let text = String::from_utf8(output.stdout).unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        stderr(&output)
+    );
     for secret in [
         "PrivateProjectName",
         "Item",
         "AddedExact",
         "Colours",
         "t0001",
+        "q0001",
+        "AddColumn",
+        "SELECT",
+        "ALTER TABLE",
+        "12.5000",
         "package.accdt",
         "key",
     ] {
         assert!(!text.contains(secret), "summary exposed {secret}");
     }
     assert!(out.join("database.sqlproj").is_file());
+}
+
+fn save_access_oracle(root: &Path, oracle: &Oracle) {
+    fs::write(
+        root.join("oracle/oracle.json"),
+        serde_json::to_string_pretty(oracle).unwrap() + "\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn data_query_order_refusal_and_residue_have_separate_counts() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    oracle.queries[0].sql = "SELECT [Order ID], [Unit Price] FROM [Order Details] ORDER".into();
+    oracle.queries[1].sql = "SELECT [Name] FROM [Order Details] ORDER BY [Name]".into();
+    save_access_oracle(root, &oracle);
+    let workspace = Fixture::new("sentinel", b"");
+    let shown = report(&data(root, &workspace.dir().join("project"), false));
+    assert_eq!(
+        shown["queries"][0]["reasons"],
+        json!([{"code":"ACC0715","cause":"orderByUnsupported"}])
+    );
+    assert_eq!(
+        shown["queries"][1]["reasons"],
+        json!([{"code":"ACC0719","cause":"orderBy"}])
+    );
+    let counts = &shown["counts"]["queryCounts"];
+    assert_eq!(counts["orderByUnsupported"], 1);
+    assert_eq!(counts["orderBy"], 1);
+}
+
+#[test]
+fn data_query_external_not_run_has_separate_counts() {
+    use rfm_access::bundle::{Finding, FindingDetail, QueryNotRunReason};
+
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let missing = oracle.queries[0].result.take().unwrap();
+    fs::remove_file(root.join("oracle").join(missing.file)).unwrap();
+    let after = oracle
+        .findings
+        .iter()
+        .position(|f| matches!(f.detail, FindingDetail::StartsWith { .. }))
+        .unwrap();
+    oracle.findings.insert(
+        after,
+        Finding {
+            exporter: oracle.exporter.clone(),
+            detail: FindingDetail::QueryNotRun {
+                query: oracle.queries[0].id,
+                reason: QueryNotRunReason::ExternalSource,
+            },
+        },
+    );
+    save_access_oracle(root, &oracle);
+    let workspace = Fixture::new("sentinel", b"");
+    let shown = report(&data(root, &workspace.dir().join("project"), false));
+    assert_eq!(
+        shown["queries"][0]["reasons"],
+        json!([
+            {"code":"ACC0712","cause":"externalSourceNotRun"},
+            {"code":"ACC0714","cause":"externalSource"}
+        ])
+    );
+    let counts = &shown["counts"]["queryCounts"];
+    assert_eq!(counts["externalSourceNotRun"], 1);
+    assert_eq!(counts["externalSource"], 1);
+}
+
+#[test]
+fn data_query_missing_result_does_not_remove_its_package_part_or_carry_the_view() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let result = oracle.queries[0].result.take().unwrap();
+    fs::remove_file(root.join("oracle").join(result.file)).unwrap();
+    save_access_oracle(root, &oracle);
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let shown = report(&data(root, &out, false));
+    assert_eq!(
+        shown["queries"][0]["reasons"],
+        json!([{"code":"ACC0712","cause":"noResult"}])
+    );
+    assert!(!out.join("Views/q0001.sql").exists());
+    assert!(out.join("Views/q0002.sql").is_file());
+}
+
+#[test]
+fn query_hashes_requires_recorded_results_and_preserves_occurrences() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let index = oracle.queries[0].result.as_mut().unwrap();
+    let path = root.join("oracle").join(&index.file);
+    let rows = b"2\t2.2500\n2\t2.2500\n";
+    fs::write(&path, rows).unwrap();
+    index.sha256 = Sha256Digest::of(rows);
+    let missing = oracle.queries[1].result.take().unwrap();
+    fs::remove_file(root.join("oracle").join(missing.file)).unwrap();
+    save_access_oracle(root, &oracle);
+    let hashes = |ids: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+            .args(["access", "query-hashes"])
+            .arg(root)
+            .args(ids)
+            .output()
+            .unwrap()
+    };
+    for ids in [&["q9999"][..], &["q0002"], &["q0001", "q0002"]] {
+        let output = hashes(ids);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{ids:?}: {}",
+            stderr(&output)
+        );
+        assert!(output.stdout.is_empty(), "{ids:?}");
+    }
+    let bags = report(&hashes(&["q0001"]));
+    assert_eq!(bags.as_array().unwrap().len(), 1);
+    assert_eq!(bags[0][0], "q0001");
+    assert_eq!(bags[0][1].as_str().unwrap().len(), 64);
+    assert_eq!(bags[0][2], 2);
+
+    let index = oracle.queries[0].result.as_mut().unwrap();
+    fs::write(path, b"").unwrap();
+    index.count = 0;
+    index.sha256 = Sha256Digest::of(b"");
+    save_access_oracle(root, &oracle);
+    assert_eq!(report(&hashes(&["q0001"])), json!([]));
+}
+
+#[test]
+fn data_query_proof_refuses_an_altered_row_and_keeps_table_files() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let index = oracle.queries[0].result.as_mut().unwrap();
+    let path = root.join("oracle").join(&index.file);
+    let rows = fs::read_to_string(&path).unwrap();
+    let (first, rest) = rows.split_once('\n').unwrap();
+    let (id, price) = first.split_once('\t').unwrap();
+    assert_ne!(price, "999.0000");
+    let altered = format!("{id}\t999.0000\n{rest}");
+    index.sha256 = Sha256Digest::of(altered.as_bytes());
+    fs::write(path, altered).unwrap();
+    save_access_oracle(root, &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("mismatch");
+    let output = data(root, &out, false);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(stderr(&output).contains(
+        "ACC0718: query views withheld; the verified tables were published (queryProof)"
+    ));
+    let refused: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(refused["published"], true);
+    for (i, cause) in ["queryProof", "withheldAfterQueryProof"]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(refused["queries"][i]["state"], "refused");
+        assert_eq!(
+            refused["queries"][i]["reasons"],
+            json!([{"code": "ACC0718", "cause": cause}])
+        );
+    }
+
+    let summary = data(root, &workspace.dir().join("summary"), true);
+    assert_eq!(summary.status.code(), Some(1));
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&summary.stdout),
+        stderr(&summary)
+    );
+    for sentinel in ["q0001", "It's mine", "SELECT", "999.0000"] {
+        assert!(!text.contains(sentinel), "summary exposed {sentinel}");
+    }
+    let summary: Value = serde_json::from_slice(&summary.stdout).unwrap();
+    assert_eq!(summary["byCode"]["ACC0718"], 2);
+    assert!(summary.get("queries").is_none());
+
+    let tabular = workspace.dir().join("tables-only");
+    for query in &mut oracle.queries {
+        query.result = None;
+    }
+    fs::remove_dir_all(root.join("oracle/queries")).unwrap();
+    save_access_oracle(root, &oracle);
+    let output = data(root, &tabular, false);
+    assert_eq!(report(&output)["published"], true);
+    assert!(!out.join("Views").exists());
+    for dir in ["Tables", "Check"] {
+        let files = |project: &Path| {
+            fs::read_dir(project.join(dir))
+                .unwrap()
+                .map(|entry| {
+                    let entry = entry.unwrap();
+                    (entry.file_name(), fs::read(entry.path()).unwrap())
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        assert_eq!(files(&out), files(&tabular), "{dir}");
+    }
+    for file in ["database.sqlproj", "Script.PostDeployment.sql"] {
+        assert_eq!(
+            fs::read(out.join(file)).unwrap(),
+            fs::read(tabular.join(file)).unwrap(),
+            "{file}"
+        );
+    }
+}
+
+#[test]
+fn data_query_saved_text_uses_its_switch_and_reports_sort_keys() {
+    let workspace = Fixture::new("sentinel", b"");
+    for (case, switch) in [("on", "-1"), ("off", "0"), ("omitted", "")] {
+        let source = bundle("synthetic3");
+        let root = source.dir();
+        let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+        let property = |name| {
+            if switch.is_empty() {
+                String::new()
+            } else {
+                format!("dbBoolean \"{name}\" =\"{switch}\"\r\n")
+            }
+        };
+        let package = fixture("synthetic3")
+            .replace_file(
+                "template/database/objects/queryIt0x27smine.txt",
+                format!(
+                    "dbMemo \"SQL\" =\"SELECT [Order ID], [Unit Price] FROM [Order Details];\"\r\n\
+                     dbText \"Filter\" =\"[Order ID]>0\"\r\n{}",
+                    property("FilterOnLoad")
+                ),
+            )
+            .replace_file(
+                "template/database/objects/querysay0x22hi0x22.txt",
+                format!(
+                    "dbMemo \"SQL\" =\"SELECT [Name] FROM [Order Details];\"\r\n\
+                     dbText \"OrderBy\" =\"[Order Details].[Order ID] DESC, [Name], [SAY \\042HI\\042].[Name] DESC\"\r\n{}",
+                    property("OrderByOn")
+                ),
+            )
+            .build();
+        oracle.package.bytes = package.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&package);
+        fs::write(root.join("package.accdt"), package).unwrap();
+        save_access_oracle(root, &oracle);
+
+        let out = workspace.dir().join(case);
+        let report = report(&data(root, &out, false));
+        let filtered = &report["queries"][0];
+        let sorted = &report["queries"][1];
+        assert_eq!(sorted["state"], "offlineMatched", "{case}");
+        if switch == "0" {
+            assert_eq!(filtered["state"], "offlineMatched");
+            assert_eq!(filtered["reasons"], json!([]));
+            assert_eq!(sorted["reasons"], json!([]));
+            assert!(sorted.get("savedOrderBy").is_none());
+        } else {
+            assert_eq!(filtered["state"], "refused", "{case}");
+            assert_eq!(
+                filtered["reasons"],
+                json!([{"code": "ACC0715", "cause": "savedFilter"}])
+            );
+            assert_eq!(
+                sorted["reasons"],
+                json!([{"code": "ACC0719", "cause": "savedOrderBy"}])
+            );
+            assert_eq!(
+                sorted["savedOrderBy"],
+                json!([
+                    {"field": "Order ID", "descending": true, "exposed": false},
+                    {"field": "Name", "descending": false, "exposed": true},
+                    {"field": "Name", "descending": true, "exposed": true}
+                ])
+            );
+        }
+    }
+}
+
+#[test]
+fn data_query_unbindable_saved_keys_report_residue_without_fabricating_keys() {
+    let workspace = Fixture::new("sentinel", b"");
+    for (i, sort) in [r"[say \042hi\042].[Order ID] DESC", "[Other].[Name] DESC"]
+        .iter()
+        .enumerate()
+    {
+        let source = bundle("synthetic3");
+        let root = source.dir();
+        let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+        let package = fixture("synthetic3")
+            .replace_file(
+                "template/database/objects/querysay0x22hi0x22.txt",
+                format!(
+                    "dbMemo \"SQL\" =\"SELECT [Name] FROM [Order Details];\"\r\n\
+                     dbText \"OrderBy\" =\"{sort}\"\r\n"
+                ),
+            )
+            .build();
+        oracle.package.bytes = package.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&package);
+        fs::write(root.join("package.accdt"), package).unwrap();
+        save_access_oracle(root, &oracle);
+        let out = workspace.dir().join(i.to_string());
+        let shown = report(&data(root, &out, false));
+        let query = &shown["queries"][1];
+        assert_eq!(query["state"], "offlineMatched");
+        assert_eq!(
+            query["reasons"],
+            json!([{"code":"ACC0719","cause":"savedOrderByUnresolved"}])
+        );
+        assert!(query.get("savedOrderBy").is_none());
+    }
+}
+
+#[test]
+fn data_query_opaque_filter_obeys_its_switch() {
+    let workspace = Fixture::new("sentinel", b"");
+    let block = "Filter = Begin\r\nEnd\r\n";
+    for (i, (filter, switch, refused)) in [
+        (block, "-1", true),
+        (block, "", true),
+        (block, "0", false),
+        ("", "-1", false),
+        ("dbText \"Filter\" =\"\"\r\n", "-1", false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = bundle("synthetic3");
+        let root = source.dir();
+        let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+        let switch = if switch.is_empty() {
+            String::new()
+        } else {
+            format!("dbBoolean \"FilterOnLoad\" =\"{switch}\"\r\n")
+        };
+        let package = fixture("synthetic3").replace_file(
+            "template/database/objects/queryIt0x27smine.txt",
+            format!("dbMemo \"SQL\" =\"SELECT [Order ID], [Unit Price] FROM [Order Details];\"\r\n{filter}{switch}"),
+        ).build();
+        oracle.package.bytes = package.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&package);
+        fs::write(root.join("package.accdt"), package).unwrap();
+        save_access_oracle(root, &oracle);
+        let out = workspace.dir().join(i.to_string());
+        let shown = report(&data(root, &out, false));
+        let query = &shown["queries"][0];
+        assert_eq!(out.join("Views/q0001.sql").exists(), !refused, "{i}");
+        assert_eq!(
+            query["reasons"],
+            if refused {
+                json!([{"code":"ACC0715","cause":"savedFilter"}])
+            } else {
+                json!([])
+            },
+            "{i}"
+        );
+    }
+}
+
+#[test]
+fn data_query_empty_result_is_schema_only() {
+    let source = bundle("synthetic3");
+    let root = source.dir();
+    let mut oracle = rfm_access::bundle::open(root).unwrap().oracle;
+    let payload = root.join("oracle");
+    let zero = Sha256Digest::of(b"");
+    for query in &mut oracle.queries {
+        let index = query.result.as_mut().unwrap();
+        fs::write(payload.join(&index.file), b"").unwrap();
+        index.count = 0;
+        index.sha256 = zero;
+    }
+    save_access_oracle(root, &oracle);
+
+    let workspace = Fixture::new("sentinel", b"");
+    let mismatched = workspace.dir().join("nonempty-source");
+    let failed = data(root, &mismatched, false);
+    assert_eq!(failed.status.code(), Some(1), "{}", stderr(&failed));
+    let failed: Value = serde_json::from_slice(&failed.stdout).unwrap();
+    assert_eq!(failed["counts"]["byCode"]["ACC0718"], 2);
+    assert!(
+        failed["queries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|q| q["reasons"][0]["cause"] == "queryProof")
+    );
+    assert!(!mismatched.join("Views").exists());
+
+    let table = oracle.tables[0].rows.as_mut().unwrap();
+    let path = payload.join(&table.file);
+    fs::write(&path, b"").unwrap();
+    fs::write(path.with_extension("hashes"), b"").unwrap();
+    table.count = 0;
+    table.sha256 = zero;
+    table.hashes_sha256 = zero;
+    save_access_oracle(root, &oracle);
+    let out = workspace.dir().join("schema-only");
+    let report = report(&data(root, &out, false));
+    assert_eq!(report["counts"]["queryCounts"]["schemaOnly"], 2);
+    assert_eq!(report["counts"]["queryCounts"]["rowsProved"], 0);
+    assert!(
+        report["counts"]["queryCounts"]
+            .get("offlineMatched")
+            .is_none()
+    );
+    for (i, query) in report["queries"].as_array().unwrap().iter().enumerate() {
+        assert_eq!(query["state"], "schemaOnly");
+        assert_eq!(query["live"], "pending");
+        assert!(
+            out.join("Views")
+                .join(format!("q{:04}.sql", i + 1))
+                .is_file()
+        );
+    }
 }
 
 #[test]

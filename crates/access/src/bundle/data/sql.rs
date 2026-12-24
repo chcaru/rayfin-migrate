@@ -88,24 +88,37 @@ pub(in super::super) fn hash_term(kind: SqlType, column: &str) -> String {
 }
 
 pub(super) fn view(out: &mut impl Write, plan: &TablePlan<'_>) -> io::Result<()> {
-    writeln!(out, "CREATE VIEW [rfm_check].[{}] AS", plan.table.id)?;
+    let columns = plan
+        .kinds
+        .iter()
+        .zip(&plan.table.fields)
+        .filter(|(_, field)| field.in_row)
+        .map(|(kind, field)| (kind.ok_or(io::ErrorKind::InvalidData), field.name.as_str()));
+    hash_view(out, plan.table.id, "dbo", &plan.table.name, columns)
+}
+
+pub(super) fn hash_view<'a>(
+    out: &mut impl Write,
+    id: impl std::fmt::Display,
+    schema: &str,
+    name: &str,
+    columns: impl IntoIterator<Item = (Result<SqlType, io::ErrorKind>, &'a str)>,
+) -> io::Result<()> {
+    writeln!(out, "CREATE VIEW [rfm_check].[{id}] AS")?;
     writeln!(out, "SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]")?;
     writeln!(
         out,
         "FROM (\n    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',"
     )?;
     write!(out, "        CONVERT(varbinary(max), 0x)")?;
-    for (kind, field) in plan.kinds.iter().zip(&plan.table.fields) {
-        if !field.in_row {
-            continue;
-        }
-        let term = hash_term(kind.ok_or(io::ErrorKind::InvalidData)?, &field.name);
+    for (kind, field) in columns {
+        let term = hash_term(kind?, field);
         write!(out, "\n        + {term}")?;
     }
     writeln!(
         out,
-        "), 2)) AS [h]\n    FROM [dbo].{}\n) AS [x];",
-        identifier(&plan.table.name)
+        "), 2)) AS [h]\n    FROM [{schema}].{}\n) AS [x];",
+        identifier(name)
     )
 }
 

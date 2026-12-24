@@ -25,19 +25,38 @@ $case = @{ tables=@(
     @{ name='Empty'; id='t0002'; carried=$true; hashes=@(); sourceRows=0 },
     @{ name='Refused'; id='t0003'; carried=$false; sourceRows=1 }
 ) }
-$sql = @{ names=@('Rows','Empty'); views=@('t0001','t0002'); count=3; hashes=@($b,$a,$a); fail=$false }
+$sql = @{ names=@('Rows','Empty'); views=@('t0001','t0002'); shipped=$false; stray=$null; count=3; hashes=@($b,$a,$a); fail=$false }
 $read = {
     param($q)
     if ($sql.fail -and $q -match '\[h\]') { throw 'Simulated SQL read failure.' }
     switch -Regex ($q) {
         'sys.tables' { $sql.names; break }
-        'sys.views' { $sql.views; break }
+        'sys.views' {
+            Assert-Case ($q -ceq 'SELECT QUOTENAME(SCHEMA_NAME(schema_id)) + ''.'' + QUOTENAME(name) FROM sys.views WHERE is_ms_shipped = 0') 'View inventory must cover every schema and exclude only shipped views.'
+            $sql.views | ForEach-Object { "[rfm_check].[$_]" }
+            if ($sql.shipped -and $q -notmatch '\bWHERE\s+is_ms_shipped\s*=\s*0\b') { '[sys].[ShippedView]' }
+            if ($sql.stray) { $sql.stray }
+            break
+        }
         'COUNT.*\[Rows\]' { $sql.count; break }
         'COUNT.*\[Empty\]' { 0; break }
         '\[t0001\]' { $sql.hashes; break }
     }
 }
 Assert-Case (Compare-Tables $case $read).matched 'Clean readback with duplicates and an empty table must pass.'
+$sql.shipped = $true
+Assert-Case (Compare-Tables $case $read).matched 'A shipped catalog view must not fail the inventory.'
+foreach ($stray in '[other].[UserView]', '[sys].[UserView]', '[rfm_query].[t0001]') {
+    $sql.stray = $stray
+    $unexpected = Compare-Tables $case $read
+    Assert-Case (!$unexpected.matched -and $unexpected.unexpectedViews -ceq $stray) 'A non-shipped view outside the expected inventory must fail in any schema.'
+}
+$sql.stray = '[rfm_query].[t0001]'
+$sql.views = @('t0002')
+$unexpected = Compare-Tables $case $read
+Assert-Case (!$unexpected.matched -and !$unexpected.tables[0].view) 'A view elsewhere must not replace a missing check view.'
+$sql.views = @('t0001','t0002')
+$sql.stray = $null
 $sql.hashes = @($a,$b,$b)
 $different = Compare-Tables $case $read
 Assert-Case (!$different.matched -and $different.tables[0].differences.Count -eq 2) 'Equal counts cannot hide a hash multiplicity change.'
@@ -51,6 +70,74 @@ $sql.fail = $true
 try { $null = Compare-Tables $case $read; throw 'SQL failure did not propagate.' }
 catch { if ($_.Exception.Message -cne 'Simulated SQL read failure.') { throw } }
 'SQL comparison: pass, multiplicity, empty/missing, refused/extra and read failures.'
+
+$cols = @(
+    @{ name='Field'; type='longInteger'; typeCode=4 },
+    @{ name='Other'; type='text'; typeCode=10; size=20 }
+)
+$queryOracle = @{
+    queries=@(@{ id='q0001'; name='Projection'; result=@{ count=3; columns=$cols } })
+    tables=@(@{ id='t0001'; fields=$cols })
+}
+$queryReport = @{ queries=@(@{ id='q0001'; name='Projection'; source='t0001'; live='pending'; rows=3 }) }
+$dropped = @{ queries=@() }
+$describedOnlyByFinding = @{ queries=@(); findings=@(@{ kind='readFailed'; objectKind='query'; name='Unreadable' }) }
+$frozen = @{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0001') }
+$zero = @{ expectedQueries=0; expectedQueryRows=0 }
+function Invoke-InventedQueryHashes {
+    Assert-Case (($args -join ' ') -ceq 'access query-hashes invented-bundle q0001') 'Hash request must use the frozen view.'
+    $global:LASTEXITCODE = 0
+    '[["q0001","' + $a + '",2],["q0001","' + $b + '",1]]'
+}
+$QueryCli = 'Invoke-InventedQueryHashes'
+foreach ($test in @(
+    @{ label='dropped'; entry=@{}; oracle=$queryOracle; report=$dropped },
+    @{ label='description failure'; entry=@{}; oracle=$describedOnlyByFinding; report=$dropped },
+    @{ label='missing row count'; entry=@{ expectedQueries=0 }; oracle=$queryOracle; report=$dropped },
+    @{ label='missing IDs'; entry=@{ expectedQueries=1; expectedQueryRows=3 } },
+    @{ label='duplicate IDs'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0001','q0001') } },
+    @{ label='case mismatch'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('Q0001') } },
+    @{ label='equal-count swap'; entry=@{ expectedQueries=1; expectedQueryRows=3; expectedQueryIds=@('q0002') } },
+    @{ label='zero with rows'; entry=@{ expectedQueries=0; expectedQueryRows=1 }; oracle=$queryOracle; report=$dropped },
+    @{ label='zero with IDs'; entry=@{ expectedQueries=0; expectedQueryRows=0; expectedQueryIds=@('q0001') }; oracle=$queryOracle; report=$dropped }
+)) {
+    try {
+        $null = Read-QueryCases $test.entry 'invented-bundle' ($test.oracle ?? $queryOracle) ($test.report ?? $queryReport)
+        throw "Unexpected acceptance: $($test.label)."
+    } catch { if ($_.Exception.Message -cne 'Query readback inventory differs from the frozen acceptance counts or IDs.') { throw } }
+}
+Assert-Case (@(Read-QueryCases $zero 'invented-bundle' $queryOracle $dropped).Count -eq 0) 'Explicit zero views and rows must pass.'
+Assert-Case (@(Read-QueryCases $zero 'invented-bundle' $describedOnlyByFinding $dropped).Count -eq 0) 'Explicit zero must pass with a description failure.'
+Assert-Case (@(Read-QueryCases @{} 'invented-bundle' @{ queries=@() } $dropped).Count -eq 0) 'An export without saved queries needs no query expectations.'
+$queryCase = @{ tables=@(); queries=@(Read-QueryCases $frozen 'invented-bundle' $queryOracle $queryReport) }
+Assert-Case ($queryCase.queries.Count -eq 1 -and $queryCase.queries[0].name -ceq 'Projection') 'Frozen positive case must bind the named query.'
+$viewNames = @('[rfm_query].[Projection]', '[rfm_check].[q0001]')
+$observed = @{ views=$viewNames; columns=@('Field|int','Other|nvarchar(20)'); hashes=@($b,$a,$a) }
+$readQuery = {
+    param($stmt)
+    switch -Regex ($stmt) {
+        'sys.tables' { break }
+        'sys.views' { $observed.views; break }
+        'sys.columns' { $observed.columns; break }
+        '\[h\] FROM \[rfm_check\]\.\[q0001\]' { $observed.hashes; break }
+        default { throw 'Unexpected SQL in the query readback.' }
+    }
+}
+Assert-Case (Compare-Tables $queryCase $readQuery).matched 'Typed query readback with duplicate rows must match.'
+foreach ($view in $viewNames) {
+    $observed.views = @($viewNames | Where-Object { $_ -cne $view })
+    Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) "Missing query catalog view: $view"
+}
+$observed.views = $viewNames
+$observed.hashes = @($a,$b,$b)
+Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) 'An equal-count query hash difference must fail.'
+$observed.hashes = @($a,$a,$b)
+$observed.columns = @('Other|nvarchar(20)','Field|int')
+Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) 'Swapping the catalog column order must fail.'
+$observed.columns = @('Field|int','Other|nvarchar(21)')
+Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) 'A query column with the wrong width must fail.'
+$QueryCli = $null
+'Query readback: column order and facets, hash occurrences and reserved schemas.'
 
 $bundle = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\testkit\fixtures\access\attachments'))
 $oraclePath = Join-Path $bundle 'oracle\oracle.json'
@@ -106,7 +193,7 @@ try {
     $query = {
         param($statement)
         if ($statement -match 'sys.tables') { $bound.tables.name; return }
-        if ($statement -match 'sys.views') { $bound.tables.id; return }
+        if ($statement -match 'sys.views') { $bound.tables.id | ForEach-Object { "[rfm_check].[$_]" }; return }
         if ($statement -match 'COUNT') {
             ($bound.tables | Where-Object { $statement.EndsWith("[$($_.name)]") }).sourceRows
             return

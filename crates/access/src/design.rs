@@ -157,6 +157,33 @@ pub(crate) fn read_query(
     } else {
         None
     };
+    let properties = |name| -> Result<_, Spent> {
+        Ok(root
+            .properties(budget)?
+            .filter(move |p| p.name.eq_ignore_ascii_case(name)))
+    };
+    let active = |property| -> Result<bool, Spent> {
+        let mut values = properties(property)?.peekable();
+        Ok(values.peek().is_none() || values.any(|p| p.value() != Some("0")))
+    };
+    let saved_filter = active("FilterOnLoad")?
+        && (properties("Filter")?.any(|p| p.value().is_some_and(|s| !s.is_empty()))
+            || root.children(budget)?.any(|id| {
+                matches!(&tree.blocks[id].kind, BlockKind::Value { name, .. } if name.eq_ignore_ascii_case("Filter"))
+            }));
+    let mut saved_sort = None;
+    if active("OrderByOn")? {
+        for property in properties("OrderBy")? {
+            if let Some(value) = property.value().filter(|s| !s.is_empty()) {
+                // Multiple different saved texts have no single known ordering.
+                if saved_sort.as_deref().is_some_and(|old| old != value) {
+                    saved_sort = Some(budget.keep("")?);
+                    break;
+                }
+                saved_sort = Some(budget.keep(value)?);
+            }
+        }
+    }
     Ok(Query {
         name,
         held_as,
@@ -167,6 +194,8 @@ pub(crate) fn read_query(
         declares_parameters,
         has_connection_string,
         external_source: values.external_source(),
+        saved_filter,
+        saved_sort,
     })
 }
 

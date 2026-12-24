@@ -96,6 +96,24 @@ pub const SQL_PRIMARY_KEY: DiagnosticCode = DiagnosticCode::from_static("ACC0708
 pub const SQL_COLUMN_VALUE: DiagnosticCode = DiagnosticCode::from_static("ACC0709");
 /// The written rows could not be proved against the bundle.
 pub const SQL_ROW_PROOF: DiagnosticCode = DiagnosticCode::from_static("ACC0710");
+/// The object is not a described SELECT.
+pub const SQL_QUERY_KIND: DiagnosticCode = DiagnosticCode::from_static("ACC0711");
+/// The query has no exported result.
+pub const SQL_QUERY_NO_RESULT: DiagnosticCode = DiagnosticCode::from_static("ACC0712");
+/// The query may require a parameter or a control value.
+pub const SQL_QUERY_PARAMETER: DiagnosticCode = DiagnosticCode::from_static("ACC0713");
+/// The query's source is external, unsupported, or unavailable.
+pub const SQL_QUERY_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0714");
+/// The query uses a clause or saved filter the translator cannot carry, or lacks a template part.
+pub const SQL_QUERY_SYNTAX: DiagnosticCode = DiagnosticCode::from_static("ACC0715");
+/// A projection expression or field type is outside the supported subset.
+pub const SQL_QUERY_PROJECTION: DiagnosticCode = DiagnosticCode::from_static("ACC0716");
+/// A name is unusable or the projected schema differs from the export.
+pub const SQL_QUERY_SCHEMA: DiagnosticCode = DiagnosticCode::from_static("ACC0717");
+/// Query proof failed; all query views are withheld.
+pub const SQL_QUERY_PROOF: DiagnosticCode = DiagnosticCode::from_static("ACC0718");
+/// A query view does not preserve the saved or statement sort.
+pub const SQL_QUERY_ORDER: DiagnosticCode = DiagnosticCode::from_static("ACC0719");
 /// The engine lists a hidden object absent from the package.
 pub const HIDDEN_ENGINE_OBJECT: DiagnosticCode = DiagnosticCode::from_static("ACC0801");
 /// The engine supplies a field type the package does not state.

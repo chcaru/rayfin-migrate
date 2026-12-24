@@ -4,6 +4,7 @@ use crate::inventory::ExternalSource;
 use rfm_bounded::budget::{Budget, Spent};
 
 mod names;
+pub(crate) mod projection;
 pub(crate) use names::{
     ExpressionClause, ExpressionFailure, ExpressionProblem, expression_problem,
     select_equality_filter, select_problem, sql_text_call_problem,

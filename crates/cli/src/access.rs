@@ -37,6 +37,13 @@ enum Command {
     /// The project and complete JSON output are as sensitive as the database.
     /// Use --summary to print counts and codes only, without names, values, or keys.
     Data(DataArgs),
+    // The returned row hashes are private evidence, not a shareable report.
+    #[command(hide = true)]
+    QueryHashes {
+        bundle: PathBuf,
+        #[arg(required = true, value_parser = |s: &str| bundle::QueryId::try_from(s.to_owned()))]
+        ids: Vec<bundle::QueryId>,
+    },
     /// Assemble the forms reached from one or more named hosts and print the input as JSON.
     ///
     /// The output is as sensitive as the database it describes.
@@ -327,16 +334,26 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 crate::print_json(&report.counts)?;
             } else {
                 crate::print_json(&report)?;
-                for (table, field) in report.count_only_attachment_fields() {
-                    eprintln!(
-                        "ACC0702: {table} attachment field {field:?} is count-only; re-export the bundle."
-                    );
+                if !report.query_proof_failed() {
+                    for (table, field) in report.count_only_attachment_fields() {
+                        eprintln!(
+                            "ACC0702: {table} attachment field {field:?} is count-only; re-export the bundle."
+                        );
+                    }
                 }
             }
             if !report.published {
                 anyhow::bail!("no verified project was published");
             }
+            if let Some(cause) = report.query_proof_failure() {
+                anyhow::bail!(
+                    "ACC0718: query views withheld; the verified tables were published ({cause})"
+                );
+            }
             Ok(())
+        }
+        Command::QueryHashes { bundle, ids } => {
+            crate::print_json(&bundle::data::query_hashes(bundle, ids)?)
         }
         Command::Forms(args) => {
             const MAX_ENGINE_METADATA_BYTES: usize = 8 * 1024 * 1024;

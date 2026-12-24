@@ -1,9 +1,12 @@
-# Verify Access table rows in Fabric
+# Verify Access tables and saved query views in Fabric
 
 The opt-in `verify-fabric.ps1` in the parent folder publishes generated DACPACs to disposable SQL database
 items and compares table counts and every row-hash occurrence over SQL. It checks for
-missing and extra tables or hash views and confirms that refused tables are absent.
-It does not compare the SQL types or constraints, exercise the app or connector,
+missing and extra tables or views across schemas, excluding only views the service marks
+as shipped, and confirms that refused tables are absent. For query views it checks
+column names, order and types (including facets) and compares the bag of row hashes from
+the paired hash view with the exported DAO result, including duplicates. Table readback
+does not check table types or constraints. The runner does not exercise the app or connector,
 check Access relationships, or test Fabric REST deployment of a database definition.
 The `access data` command remains offline.
 
@@ -40,13 +43,24 @@ the `synthetic/README.md` in the parent folder. From that same parent folder, bu
 ```json
 [
   {
-    "name": "synthetic1",
-    "bundle": "synthetic1-bundle",
-    "report": "synthetic1-data.json",
-    "dacpac": "synthetic1-project/bin/Debug/database.dacpac"
+    "name": "invented",
+    "bundle": "invented-bundle",
+    "report": "invented-data.json",
+    "dacpac": "invented-project/bin/Debug/database.dacpac",
+    "expectedQueries": 1,
+    "expectedQueryRows": 3,
+    "expectedQueryIds": ["q0001"]
   }
 ]
 ```
+
+For any export with saved queries (even if there are only query-description failures),
+freeze `expectedQueries` and `expectedQueryRows` from reviewed acceptance evidence before
+running the converter. A positive view count also requires the exact, unique, case-sensitive
+`expectedQueryIds` array. With zero views, specify both counts as `0` and omit the IDs or
+give an empty array. A bundle with no saved queries needs none of these fields. Optional
+`countsOnly: true` suppresses names and row hashes in the comparison receipts for
+sensitive query cases; keep the case file and full converter report private either way.
 
 For the full set of invented checks, use names `synthetic1` through `synthetic6`, `zero`
 and `wide`, and pass `-SyntheticChecks`. This also requires the committed synthetic
@@ -84,11 +98,15 @@ Preflight from the repository root (adjust the paths to your private files):
 ```powershell
 $runner = '.\crates\access\export\verify-fabric.ps1'
 $cases = 'C:\readback\cases.json'
-& $runner -CasesFile $cases -DacHost $dacHost -ReceiptDirectory 'C:\readback\preflight'
+$queryCli = '.\target\debug\rayfin-migrate.exe'
+& $runner -CasesFile $cases -DacHost $dacHost -QueryCli $queryCli `
+    -ReceiptDirectory 'C:\readback\preflight'
 ```
 
-Without `-Live`, it loads DACPACs and validates report counts
-and exporter hash files without a sign-in or a Fabric call. It does not construct
+Without `-Live`, it loads DACPACs and validates report counts, the frozen query set
+and exporter hash evidence without a sign-in or a Fabric call. With query views, the
+runner uses the hidden `access query-hashes` helper of `-QueryCli` to read private DAO
+occurrences from the verified export; its output must not be shared. Preflight does not construct
 an endpoint connection string, authenticate, publish, or read SQL.
 
 ## Run on a scratch workspace
@@ -107,7 +125,7 @@ encrypted SQL connections. Supply a private workspace JSON file of this form:
 From the same PowerShell session, run all nine prepared cases:
 
 ```powershell
-& $runner -Live -SyntheticChecks -CasesFile $cases -DacHost $dacHost `
+& $runner -Live -SyntheticChecks -CasesFile $cases -DacHost $dacHost -QueryCli $queryCli `
     -WorkspaceFile 'C:\readback\workspace.json' -ReceiptDirectory 'C:\readback\live' -WorkSeconds 1200
 ```
 

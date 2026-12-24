@@ -8,6 +8,24 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Write proved SQL views for direct Access queries
+
+`access data` writes unordered views for saved SELECTs that name persisted columns of one
+carried table and have a matching DAO export. It reports refusals and sorts left behind. A
+saved sort key can use the query's own name for a projected field. Any active saved filter
+refuses the query, even if its text cannot be read. Other refusals include `alias`,
+`orderByUnsupported`, `externalSourceNotRun`, `engineNotSandboxed`, `valueTooLarge`, and
+`rowTooLarge`. The offline proof counts duplicate rows and checks the staged views against
+exported results without running a SQL database. If it fails, the command withholds all query
+views, publishes the tables and load script staged for the table proof without rewriting or
+re-proving them, and exits 1. Without exposing data, stderr names `queryProof` for a view that
+does not match, or `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, or
+`queryProofUnreadable` if the proof could not finish. The live checker reads the query hash
+views and checks the view catalog across schemas, excluding only views the service marks as
+shipped. Case files for exports with saved queries, including existing ones, now need
+`expectedQueries` and `expectedQueryRows`, and the exact `expectedQueryIds` when views are
+expected.
+
 ## 2026-12-23: Bound Power BI Arrow queries in the library
 
 The bounded Arrow library transport is tested against a local stand-in, with a test-only

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read as _};
 use std::path::Path;
@@ -6,7 +6,8 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::super::{
-    Cell, Limits, Oracle, Row, RowSource, Sha256Digest, TableId, rows::hash_row, v1, visit_payload,
+    Cell, Error as BundleError, Limits, Oracle, ReadBudget, Row, RowSource, Sha256Digest, TableId,
+    rows::hash_row, v1, visit_payload,
 };
 use super::{Error, child_sql::Child, decode_literal, plan::TablePlan, read::consume};
 
@@ -53,9 +54,43 @@ pub(crate) struct Proof {
 }
 
 #[derive(Default)]
-struct Counts {
-    expected: u64,
-    actual: u64,
+pub(super) struct Counts {
+    pub(super) expected: u64,
+    pub(super) actual: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Side {
+    Expected,
+    Actual,
+}
+
+pub(super) fn occurrence<K: Copy + Ord>(
+    counts: &mut BTreeMap<K, Counts>,
+    key: K,
+    side: Side,
+    budget: &ReadBudget,
+) -> Result<(), Error> {
+    budget.step(1).map_err(BundleError::from)?;
+    budget
+        .ordered_probe(counts.len(), size_of::<K>())
+        .map_err(BundleError::from)?;
+    let counts = match counts.entry(key) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => {
+            // Charge node slack as well as the retained fixed-size key and counters.
+            budget
+                .charge((2 * size_of::<(K, Counts)>() + 64) as u64)
+                .map_err(BundleError::from)?;
+            entry.insert(Counts::default())
+        }
+    };
+    let slot = match side {
+        Side::Expected => &mut counts.expected,
+        Side::Actual => &mut counts.actual,
+    };
+    *slot = slot.checked_add(1).ok_or(Error::OccurrenceOverflow)?;
+    Ok(())
 }
 
 type ChildHashes = BTreeMap<(TableId, usize, Sha256Digest), Counts>;
@@ -79,16 +114,20 @@ pub(super) fn prove(
         &active,
         children,
         |plan, row| {
+            // Charging this legacy counter like query occurrences would newly refuse
+            // large table bundles.
             hashes
                 .entry((plan.table.id, hash_row(row)))
                 .or_default()
                 .actual += 1;
+            Ok(())
         },
         |child, row| {
             child_hashes
                 .entry((child.table, child.ordinal, hash_row(row)))
                 .or_default()
                 .actual += 1;
+            Ok(())
         },
     )?;
     read_expected(
@@ -97,9 +136,7 @@ pub(super) fn prove(
         plans,
         children,
         Some(&mut child_hashes),
-        |plan, hash, _| {
-            hashes.entry((plan.table.id, hash)).or_default().expected += 1;
-        },
+        |plan, hash, _| hashes.entry((plan.table.id, hash)).or_default().expected += 1,
     )?;
     let mut result = Proof::default();
     let by_field: BTreeMap<_, _> = children
@@ -161,8 +198,9 @@ pub(super) fn prove(
                     .or_default()
                     .actual += 1;
             }
+            Ok(())
         },
-        |_, _| {},
+        |_, _| Ok(()),
     )?;
     result
         .differences
@@ -265,12 +303,12 @@ fn read_expected(
     Ok(())
 }
 
-fn read_script(
+pub(super) fn read_script(
     path: &Path,
     active: &BTreeMap<&str, &TablePlan<'_>>,
     children: &BTreeMap<String, Child>,
-    mut record: impl FnMut(&TablePlan<'_>, &[Cell]),
-    mut record_child: impl FnMut(&Child, &[Cell]),
+    mut record: impl FnMut(&TablePlan<'_>, &[Cell]) -> Result<(), Error>,
+    mut record_child: impl FnMut(&Child, &[Cell]) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let mut file = BufReader::new(File::open(path)?);
     let mut raw = String::new();
@@ -306,10 +344,10 @@ fn read_script(
             let name = identifier(&mut input).ok_or_else(invalid)?;
             if let Some(plan) = active.get(name.as_str()) {
                 let row = insert(plan, &mut input).ok_or_else(invalid)?;
-                record(plan, &row);
+                record(plan, &row)?;
             } else if let Some(child) = children.get(&name) {
                 let row = child.parse(&mut input).ok_or_else(invalid)?;
-                record_child(child, &row);
+                record_child(child, &row)?;
             } else {
                 return Err(invalid());
             }
@@ -402,4 +440,62 @@ fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
             .filter_map(|(cell, field)| field.in_row.then_some(cell))
             .collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_occurrences_are_counted_without_allocating_another_entry() {
+        let mut bag = BTreeMap::new();
+        let digest = hash_row(&[Cell::Null]);
+        let budget = ReadBudget::new(
+            (2 * size_of::<((u8, Sha256Digest), Counts)>() + 64) as u64,
+            20,
+        );
+        for side in [Side::Expected, Side::Actual, Side::Expected] {
+            assert!(occurrence(&mut bag, (1_u8, digest), side, &budget).is_ok());
+        }
+        assert_eq!(
+            (bag[&(1, digest)].expected, bag[&(1, digest)].actual),
+            (2, 1)
+        );
+        assert!(matches!(
+            occurrence(&mut bag, (2, digest), Side::Actual, &budget),
+            Err(Error::Bundle(BundleError::Budget(_)))
+        ));
+        assert_eq!(bag.len(), 1);
+    }
+
+    #[test]
+    fn repeated_occurrences_respect_work_and_never_wrap() {
+        let digest = hash_row(&[Cell::Null]);
+        let mut bag = BTreeMap::from([(
+            digest,
+            Counts {
+                expected: u64::MAX,
+                actual: 0,
+            },
+        )]);
+        assert!(matches!(
+            occurrence(
+                &mut bag,
+                digest,
+                Side::Actual,
+                &ReadBudget::new(u64::MAX, 1)
+            ),
+            Err(Error::Bundle(BundleError::Budget(_)))
+        ));
+        assert!(matches!(
+            occurrence(
+                &mut bag,
+                digest,
+                Side::Expected,
+                &ReadBudget::new(u64::MAX, 20)
+            ),
+            Err(Error::OccurrenceOverflow)
+        ));
+        assert_eq!((bag[&digest].expected, bag[&digest].actual), (u64::MAX, 0));
+    }
 }

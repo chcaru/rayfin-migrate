@@ -556,6 +556,10 @@ pub struct Query {
     pub has_connection_string: bool,
     /// Whether the query names an external source.
     pub external_source: ExternalSource,
+    #[serde(skip)]
+    pub(crate) saved_filter: bool,
+    #[serde(skip)]
+    pub(crate) saved_sort: Option<Kept>,
 }
 
 /// The representation of a query in a template package.

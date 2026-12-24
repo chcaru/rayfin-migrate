@@ -5,6 +5,8 @@ mod child_sql;
 mod literals;
 pub(super) mod plan;
 mod proof;
+mod query;
+mod query_proof;
 mod read;
 pub(super) mod sql;
 
@@ -28,6 +30,7 @@ use child_sql::{Child, ParentKeys};
 pub(super) use literals::{ValueError, encode_literal};
 use plan::TablePlan;
 use proof::{Difference, Proof};
+pub use query_proof::query_hashes;
 pub(super) use read::decode_literal;
 
 const SCRIPT: &str = "Script.PostDeployment.sql";
@@ -54,6 +57,12 @@ pub enum Error {
         /// One-based script line.
         line: u64,
     },
+    /// Proof occurrence accounting overflowed.
+    #[error("row proof occurrence count overflowed")]
+    OccurrenceOverflow,
+    /// The query hash request did not identify only recorded results.
+    #[error("the query hash request needs recorded results for all requested IDs")]
+    MissingQueryResult,
     /// A project file or directory could not be opened, read, written or published.
     #[error("project file operation failed: {0}")]
     Io(io::ErrorKind),
@@ -78,9 +87,27 @@ pub struct Report {
     relationships: Vec<Relationship>,
     links: Vec<String>,
     differences: Vec<Difference>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    queries: Vec<query::QueryReport>,
 }
 
 impl Report {
+    /// True if the query proof failed and only the proved tables were published.
+    pub fn query_proof_failed(&self) -> bool {
+        self.counts.by_code.contains_key(&codes::SQL_QUERY_PROOF)
+    }
+
+    /// The fixed, counts-only diagnostic cause when the query proof failed.
+    pub fn query_proof_failure(&self) -> Option<&'static str> {
+        self.queries
+            .iter()
+            .flat_map(|query| &query.reasons)
+            .find(|reason| {
+                reason.code == codes::SQL_QUERY_PROOF && reason.cause != "withheldAfterQueryProof"
+            })
+            .map(|reason| reason.cause)
+    }
+
     /// Fields refused because the bundle records counts, not files.
     pub fn count_only_attachment_fields(&self) -> impl Iterator<Item = (TableId, &str)> {
         self.tables.iter().flat_map(|table| {
@@ -122,6 +149,8 @@ pub struct Counts {
     attachment_rows_proved: Option<u64>,
     #[serde(skip_serializing_if = "is_zero")]
     required_attachments: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    query_counts: Option<BTreeMap<&'static str, u64>>,
 }
 
 fn is_zero(value: &u64) -> bool {
@@ -244,21 +273,23 @@ impl LeftBehind {
 /// Returns [`Error`] for an invalid or disagreeing bundle, an invalid output location,
 /// or a failed file operation. Unwritable or undescribed tables and row proof differences are
 /// reported in the result. A project with no carried table, an undescribed table, or a failed
-/// proof is not published.
+/// table proof is not published. A failed query proof withholds all query views and publishes
+/// the tables, child tables and load script staged for the table proof without re-proving them.
 pub fn write_project(bundle: impl AsRef<Path>, out: impl AsRef<Path>) -> Result<Report, Error> {
-    write_project_with(bundle.as_ref(), out.as_ref(), |_| {})
+    write_project_with(bundle.as_ref(), out.as_ref(), |_, _| {})
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReadBoundary {
     Spool,
     Proof,
+    Queries,
 }
 
 fn write_project_with(
     bundle: &Path,
     out: &Path,
-    mut before_read: impl FnMut(ReadBoundary),
+    mut before_read: impl FnMut(ReadBoundary, &Path),
 ) -> Result<Report, Error> {
     check_out(out)?;
     let inspected = inspect_for_data(bundle)?;
@@ -303,7 +334,7 @@ fn write_project_with(
     let mut result = Ok(());
     let mut keys_result = Ok(());
     let mut keys = BTreeMap::<TableId, ParentKeys>::new();
-    before_read(ReadBoundary::Spool);
+    before_read(ReadBoundary::Spool, stage.path());
     let mut visited = visit_payload(bundle, &Limits::default(), true, |source, row, budget| {
         if result.is_ok()
             && keys_result.is_ok()
@@ -332,6 +363,8 @@ fn write_project_with(
     let children = child_sql::prepare(oracle, &mut visited, &mut plans, &keys);
     drop((visited, keys));
     let project = stage.path().join("project");
+    let budget = super::bundle_budget(bundle);
+    let (views, mut queries) = query::admit(&inspected.bundle, &plans, &budget);
     let mut counts = Counts {
         undescribed_tables: undescribed_tables.len(),
         relationships: oracle.relationships.len(),
@@ -345,9 +378,53 @@ fn write_project_with(
     }
     let (published, proof) = if plans.values().any(|plan| plan.reasons.is_empty()) {
         emit(&project, stage.path(), &plans, &children, &mut counts)?;
-        before_read(ReadBoundary::Proof);
+        before_read(ReadBoundary::Proof, &project);
         let proof = proof::prove(bundle, &project.join(SCRIPT), oracle, &plans, &children)?;
         if proof.differences.is_empty() && undescribed_tables.is_empty() {
+            if !views.is_empty() {
+                let checked =
+                    query_proof::emit(&project, &views, &plans, &children).and_then(|()| {
+                        before_read(ReadBoundary::Queries, &project);
+                        query_proof::prove(
+                            bundle, &project, oracle, &views, &plans, &children, &budget,
+                        )
+                    });
+                if matches!(&checked, Ok(failed) if failed.is_empty()) {
+                    for entry in &mut queries {
+                        if let Some(view) = entry.id.and_then(|id| views.get(&id)) {
+                            entry.state = if entry.rows == 0 {
+                                "schemaOnly"
+                            } else {
+                                "offlineMatched"
+                            };
+                            entry.live = Some("pending");
+                            for path in [
+                                format!("Views/{}.sql", view.query.id),
+                                format!("Check/{}.sql", view.query.id),
+                            ] {
+                                counts.bytes += fs::metadata(project.join(path))?.len();
+                            }
+                            counts.files += 2;
+                        }
+                    }
+                    counts.files += 1;
+                    counts.bytes += fs::metadata(project.join("Views/schema.sql"))?.len()
+                        + fs::metadata(project.join("database.sqlproj"))?.len()
+                        - sql::PROJECT.len() as u64;
+                } else {
+                    for entry in &mut queries {
+                        if let Some(id) = entry.id.filter(|id| views.contains_key(id)) {
+                            let cause = match &checked {
+                                Ok(failed) if failed.contains(&id) => "queryProof",
+                                Ok(_) => "withheldAfterQueryProof",
+                                Err(error) => query_proof::failure_cause(error),
+                            };
+                            entry.withhold(query::Issue::new(codes::SQL_QUERY_PROOF, cause));
+                        }
+                    }
+                    query_proof::withhold(&project)?;
+                }
+            }
             publish(&project, out)?;
             (true, proof)
         } else {
@@ -358,6 +435,33 @@ fn write_project_with(
     } else {
         (false, Proof::default())
     };
+    if !published {
+        for entry in queries.iter_mut().filter(|q| q.source.is_some()) {
+            entry.withhold(query::Issue::new(
+                codes::SQL_QUERY_SOURCE,
+                "tablesNotPublished",
+            ));
+        }
+    }
+    if !queries.is_empty() {
+        let mut totals = BTreeMap::<_, u64>::new();
+        for entry in &queries {
+            *totals.entry(entry.state).or_default() += 1;
+            *totals.entry("rowsProved").or_default() += entry.rows;
+            *totals.entry("livePending").or_default() += u64::from(entry.live.is_some());
+            for reason in &entry.reasons {
+                *counts.by_code.entry(reason.code.clone()).or_default() += 1;
+                *totals.entry(reason.cause).or_default() += 1;
+            }
+        }
+        for finding in &oracle.findings {
+            if let FindingDetail::SystemObjectsSkipped { count } = finding.detail {
+                let total = totals.entry("systemObjectsSkipped").or_default();
+                *total = total.saturating_add(count);
+            }
+        }
+        counts.query_counts = Some(totals);
+    }
     counts.published = published;
     let tables = plans
         .values()
@@ -456,6 +560,7 @@ fn write_project_with(
         tables,
         undescribed_tables,
         differences: proof.differences,
+        queries,
         relationships: oracle.relationships.clone(),
         links: oracle.links.iter().map(|link| link.name.clone()).collect(),
     })
@@ -468,6 +573,50 @@ mod boundary_tests {
     use super::*;
     use rfm_testkit::Fixture;
     use rfm_testkit::access::bundle;
+
+    #[test]
+    fn narrow_table_with_100000_rows_is_carried() {
+        use super::super::{Cell, Sha256Digest, rows::hash_row};
+        use std::fmt::Write as _;
+
+        let source = bundle("synthetic6");
+        let root = source.dir().join("oracle");
+        let mut oracle = super::super::open(source.dir()).unwrap().oracle;
+        let count = 100_000;
+        let mut bag: Vec<_> = (1..=count)
+            .map(|n| {
+                let id = n.to_string();
+                let hash = hash_row(&[
+                    Cell::Text(id.encode_utf16().collect()),
+                    Cell::Null,
+                    Cell::Null,
+                ]);
+                (hash, id)
+            })
+            .collect();
+        bag.sort_unstable();
+        let (mut rows, mut hashes) = (String::new(), String::new());
+        for (hash, id) in bag {
+            writeln!(rows, "{id}\t\\N\t\\N").unwrap();
+            writeln!(hashes, "{hash}").unwrap();
+        }
+        let index = oracle.tables[0].rows.as_mut().unwrap();
+        index.count = count;
+        index.sha256 = Sha256Digest::of(rows.as_bytes());
+        index.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
+        fs::write(root.join(&index.file), rows).unwrap();
+        fs::write(root.join(&index.file).with_extension("hashes"), hashes).unwrap();
+        fs::write(
+            root.join("oracle.json"),
+            serde_json::to_string_pretty(&oracle).unwrap() + "\n",
+        )
+        .unwrap();
+
+        let out = Fixture::new("sentinel", b"");
+        let report = write_project(source.dir(), out.dir().join("project")).unwrap();
+        assert!(report.published);
+        assert_eq!(report.counts.rows_proved, count);
+    }
 
     #[test]
     fn attachment_proof_detects_an_occurrence_dropped_during_planning() {
@@ -543,7 +692,7 @@ mod boundary_tests {
         let source = bundle("synthetic1");
         let workspace = Fixture::new("sentinel", b"");
         let out = workspace.dir().join("project");
-        let report = write_project_with(source.dir(), &out, |current| {
+        let report = write_project_with(source.dir(), &out, |current, _| {
             if current == boundary {
                 let path = source.dir().join("oracle").join("oracle.json");
                 let mut oracle: Oracle = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -568,6 +717,156 @@ mod boundary_tests {
     #[test]
     fn data_refuses_bundle_changed_before_proving() {
         changed_bundle_is_not_published(ReadBoundary::Proof);
+    }
+
+    #[test]
+    fn query_proof_checks_staged_projection_and_withholds_all_views() {
+        use std::fs::FileTimes;
+        use std::time::{Duration, SystemTime};
+
+        let bundle = bundle("synthetic3");
+        let output = Fixture::new("sentinel", b"");
+        let good = output.dir().join("good");
+        assert!(write_project(bundle.dir(), &good).unwrap().published);
+        assert_eq!(
+            fs::read_to_string(good.join("Views").join("q0001.sql")).unwrap(),
+            "CREATE VIEW [rfm_query].[It's mine] AS\nSELECT s.[Order ID] AS [Order ID], s.[Unit Price] AS [Unit Price] FROM [dbo].[Order Details] AS s;\n"
+        );
+        let marker = SystemTime::UNIX_EPOCH + Duration::from_secs(946_684_800);
+        for (mutation, cause) in [
+            ("projection", "queryProof"),
+            ("build", "queryProofUnreadable"),
+            ("unexpected view", "queryProofUnreadable"),
+            ("missing view", "queryProofUnreadable"),
+        ] {
+            let out = output.dir().join(mutation);
+            let report = write_project_with(bundle.dir(), &out, |boundary, project| {
+                if boundary != ReadBoundary::Queries {
+                    return;
+                }
+                File::options()
+                    .write(true)
+                    .open(project.join(SCRIPT))
+                    .unwrap()
+                    .set_times(FileTimes::new().set_modified(marker))
+                    .unwrap();
+                let path = project.join("Views").join("q0001.sql");
+                match mutation {
+                    "projection" => {
+                        let sql = fs::read_to_string(&path)
+                            .unwrap()
+                            .replace("s.[Order ID]", "s.[RowCount]");
+                        fs::write(&path, sql).unwrap();
+                    }
+                    "build" => {
+                        let model = project.join("database.sqlproj");
+                        let text = fs::read_to_string(&model)
+                            .unwrap()
+                            .replace("Views\\q0001.sql", "Views\\q9000.sql");
+                        fs::write(model, text).unwrap();
+                    }
+                    "missing view" => fs::remove_file(path).unwrap(),
+                    _ => {
+                        fs::copy(path, project.join("Views").join("q9000.sql")).unwrap();
+                    }
+                }
+            })
+            .unwrap();
+            assert!(report.published && report.query_proof_failed());
+            assert_eq!(report.query_proof_failure(), Some(cause), "{mutation}");
+            assert!(!out.join("Views").exists() && out.join("Tables").join("t0001.sql").is_file());
+            assert_eq!(report.counts.rows_proved, 2);
+            assert_eq!(
+                fs::metadata(out.join(SCRIPT)).unwrap().modified().unwrap(),
+                marker
+            );
+        }
+    }
+
+    #[test]
+    fn query_proof_bundle_change_keeps_proved_table_project() {
+        let bundle = bundle("synthetic3");
+        let output = Fixture::new("sentinel", b"");
+        let out = output.dir().join("changed");
+        let baseline = output.dir().join("tables-only");
+        let manifest = bundle.dir().join("oracle/oracle.json");
+        let save = |oracle: &Oracle| {
+            fs::write(
+                &manifest,
+                serde_json::to_string_pretty(oracle).unwrap() + "\n",
+            )
+            .unwrap();
+        };
+        let mut oracle = super::super::open(bundle.dir()).unwrap().oracle;
+        let report = write_project_with(bundle.dir(), &out, |boundary, _| {
+            if boundary == ReadBoundary::Queries {
+                oracle.database.bytes += 1;
+                save(&oracle);
+                assert!(!inspect(bundle.dir()).unwrap().differs);
+            }
+        })
+        .unwrap();
+        assert!(report.published && report.query_proof_failed());
+        assert_eq!(report.query_proof_failure(), Some("bundleChanged"));
+        assert!(
+            report
+                .queries
+                .iter()
+                .all(|q| q.state == "refused" && q.live.is_none())
+        );
+        for query in &mut oracle.queries {
+            query.result = None;
+        }
+        fs::remove_dir_all(bundle.dir().join("oracle/queries")).unwrap();
+        save(&oracle);
+        assert!(write_project(bundle.dir(), &baseline).unwrap().published);
+        let contents = |root: &Path| {
+            let mut files = BTreeMap::new();
+            for entry in fs::read_dir(root).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    for entry in fs::read_dir(path).unwrap() {
+                        let file = entry.unwrap().path();
+                        files.insert(
+                            file.strip_prefix(root).unwrap().to_owned(),
+                            fs::read(&file).unwrap(),
+                        );
+                    }
+                } else {
+                    files.insert(
+                        path.strip_prefix(root).unwrap().to_owned(),
+                        fs::read(&path).unwrap(),
+                    );
+                }
+            }
+            files
+        };
+        assert_eq!(contents(&out), contents(&baseline));
+    }
+
+    #[test]
+    fn table_proof_failure_withholds_even_admitted_queries() {
+        let bundle = bundle("synthetic3");
+        let output = Fixture::new("sentinel", b"");
+        let out = output.dir().join("project");
+        let report = write_project_with(bundle.dir(), &out, |boundary, project| {
+            assert!(boundary != ReadBoundary::Queries);
+            if boundary == ReadBoundary::Proof {
+                let script = project.join(SCRIPT);
+                let text = fs::read_to_string(&script).unwrap();
+                assert!(text.contains("1.5000"));
+                fs::write(script, text.replacen("1.5000", "7.5000", 1)).unwrap();
+            }
+        })
+        .unwrap();
+        assert!(!report.published && !out.exists());
+        assert!(!report.differences.is_empty());
+        assert_eq!(report.queries.len(), 2);
+        for q in &report.queries {
+            assert_eq!(q.state, "refused");
+            assert_eq!(q.reasons[0].code, codes::SQL_QUERY_SOURCE);
+            assert_eq!(q.reasons[0].cause, "tablesNotPublished");
+        }
     }
 }
 
