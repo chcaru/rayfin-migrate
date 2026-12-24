@@ -146,8 +146,12 @@ function Read-QueryCases($Entry, [string]$Bundle, $Oracle, $Report) {
     foreach ($q in $carried) {
         $sources = @($Oracle.queries | Where-Object { $_.id -ceq $q.id -and $_.name -ceq $q.name })
         $tables = @($Oracle.tables | Where-Object id -CEQ $q.source)
-        if ($sources.Count -ne 1 -or $tables.Count -ne 1 -or $null -eq $sources[0].result -or
+        $joined = $q.proof -ceq 'offlineJoinEvaluation'
+        if ($sources.Count -ne 1 -or (!$joined -and $tables.Count -ne 1) -or $null -eq $sources[0].result -or
             [long]$q.rows -ne $sources[0].result.count) { throw 'Query is not bound to the export.' }
+        if ($joined -and ($q.source -or $q.columns.Count -ne $sources[0].result.columns.Count)) {
+            throw 'Query is not bound to the export.'
+        }
         $hashes = @(foreach ($tuple in $bags) {
             if ($tuple[0] -ceq $q.id) {
                 if ($tuple[2] -lt 1 -or $tuple[2] -gt $sources[0].result.count) { throw 'Invalid query occurrence count.' }
@@ -156,8 +160,15 @@ function Read-QueryCases($Entry, [string]$Bundle, $Oracle, $Report) {
         })
         if ($hashes.Count -ne $sources[0].result.count) { throw 'DAO query evidence is missing.' }
         $total += $hashes.Count
-        $columns = @(foreach ($col in $sources[0].result.columns) {
-            $field = @($tables[0].fields | Where-Object name -CEQ $col.name)
+        $columns = @(for ($n = 0; $n -lt $sources[0].result.columns.Count; $n++) {
+            $col = $sources[0].result.columns[$n]
+            $source = $tables
+            if ($joined) {
+                $slot = $q.columns[$n]
+                $source = @($Oracle.tables | Where-Object id -CEQ $slot.table)
+                if ($source.Count -ne 1 -or $slot.field -cne $col.name) { throw 'Result field differs from the export.' }
+            }
+            $field = @($source[0].fields | Where-Object name -CEQ $col.name)
             if ($field.Count -ne 1 -or $field[0].type -cne $col.type -or
                 $field[0].typeCode -ne $col.typeCode) { throw 'Result field differs from the export.' }
             $type = switch -CaseSensitive ($col.type) {

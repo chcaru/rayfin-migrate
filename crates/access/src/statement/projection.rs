@@ -23,10 +23,12 @@ pub(crate) struct Order<'a>(pub Field<'a>, pub bool);
 pub(crate) struct Select<'a> {
     pub items: Vec<Item<'a>>,
     pub table: &'a str,
+    pub join: Option<Inner<'a>>,
     pub order: Vec<Order<'a>>,
 }
 
 type Parsed<T> = Result<T, &'static str>;
+type Inner<'a> = (&'a str, [Field<'a>; 2]);
 
 struct Parser<'a>(Peekable<IntoIter<Token<'a>>>);
 
@@ -143,6 +145,34 @@ impl<'a> Parser<'a> {
             Ok(Order(field, desc))
         })
     }
+
+    fn join(&mut self) -> Parsed<Inner<'a>> {
+        let right = self.name()?;
+        if self.punct('.') {
+            return Err("externalSource");
+        }
+        if !self.word("on") {
+            return Err(self.cause("clause"));
+        }
+        let enclosed = self.punct('(');
+        let key = |p: &mut Self| match p.item(false) {
+            Ok(Item::Field(f @ Field(Some(_), _))) => Ok(f),
+            _ => Err("joinPredicate"),
+        };
+        let left = key(self)?;
+        if !self.punct('=') {
+            return Err("joinPredicate");
+        }
+        let other = key(self)?;
+        if (enclosed && !self.punct(')'))
+            || self.word("and")
+            || self.word("or")
+            || matches!(self.0.peek(), Some(Token::Punctuation(c)) if !matches!(c, ')' | ';' | ','))
+        {
+            return Err("joinPredicate");
+        }
+        Ok((right, [left, other]))
+    }
 }
 
 pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
@@ -154,9 +184,25 @@ pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
     if !p.word("from") {
         return Err(p.cause("projection"));
     }
-    let table = p.name()?;
+    let enclosed = p.punct('(');
+    let source_error = |why| if enclosed { "expression" } else { why };
+    let table = p.name().map_err(source_error)?;
     if p.punct('.') {
-        return Err("externalSource");
+        return Err(source_error("externalSource"));
+    }
+    let join = if p.word("inner") {
+        if !p.word("join") {
+            return Err("join");
+        }
+        Some(p.join()?)
+    } else {
+        if enclosed {
+            return Err("expression");
+        }
+        None
+    };
+    if enclosed && !p.punct(')') {
+        return Err(p.cause("joinPredicate"));
     }
     let order = if p.word("order") {
         if !p.word("by") {
@@ -183,6 +229,7 @@ pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
     Ok(Select {
         items,
         table,
+        join,
         order,
     })
 }
@@ -223,6 +270,7 @@ mod tests {
             Ok(Select {
                 items: vec![Item::Field(Field(Some("T"), "Null")), Item::Star(Some("T"))],
                 table: "T",
+                join: None,
                 order: vec![Order(Field(Some("T"), "Null"), true)]
             })
         );
@@ -232,6 +280,8 @@ mod tests {
             ("SELECT 1X FROM T", "identifier"),
             ("SELECT [Forms]![F] FROM T", "controlReference"),
             ("SELECT X FROM D.T", "externalSource"),
+            ("SELECT X FROM (SELECT X FROM T) AS A", "expression"),
+            ("SELECT X FROM (D.T)", "expression"),
             ("SELECT TOP FROM T", "top"),
             ("SELECT Null FROM T", "identifier"),
             ("SELECT X AS Y FROM T", "alias"),
@@ -246,6 +296,9 @@ mod tests {
             ("SELECT X FROM T HAVING X", "having"),
             ("SELECT X FROM T LEFT JOIN U ON T.X = U.X", "join"),
             ("SELECT X FROM T,U", "join"),
+            ("SELECT X FROM T INNER JOIN U ON X=U.X", "joinPredicate"),
+            ("SELECT X FROM T INNER JOIN U ON T.X<>U.X", "joinPredicate"),
+            ("SELECT X FROM T INNER JOIN U ON T.X=U.X+1", "joinPredicate"),
             ("SELECT X FROM T UNION SELECT X FROM U", "setOperation"),
             ("SELECT X INTO U FROM T", "action"),
             ("SELECT X FROM T IN 'file'", "externalSource"),
@@ -253,6 +306,62 @@ mod tests {
         ] {
             assert_eq!(parse(&budget, refused), Err(cause), "{refused}");
         }
+    }
+
+    #[test]
+    fn join_grammar_keeps_one_qualified_inner_equality() {
+        let budget = Budget::new(1_000_000, 1_000_000);
+        for (tail, cause) in [
+            ("T INNER JOIN U ON X=U.X", "joinPredicate"),
+            ("T INNER JOIN U ON T.X<>U.X", "joinPredicate"),
+            ("T INNER JOIN U ON T.X=U.X+1", "joinPredicate"),
+            ("T INNER JOIN U ON Abs(T.X)=U.X", "joinPredicate"),
+            ("T INNER JOIN U ON T.X=U.X AND T.Y=U.Y", "joinPredicate"),
+            ("T INNER JOIN U ON T.X=U.X OR T.Y=U.Y", "joinPredicate"),
+            ("T INNER JOIN U", "clause"),
+            ("T INNER JOIN U ON T.X=U.X, V", "join"),
+            ("T INNER JOIN U ON T.X=U.X INNER JOIN V ON U.X=V.X", "join"),
+            (
+                "(T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X",
+                "join",
+            ),
+            (
+                "T INNER JOIN (U INNER JOIN V ON U.X=V.X) ON T.X=U.X",
+                "expression",
+            ),
+            ("T LEFT JOIN U ON T.X=U.X", "join"),
+            ("T RIGHT JOIN U ON T.X=U.X", "join"),
+            ("T FULL JOIN U ON T.X=U.X", "join"),
+            ("T CROSS JOIN U", "join"),
+            ("T, U", "join"),
+            ("T AS L INNER JOIN U ON L.X=U.X", "alias"),
+            ("T INNER JOIN U R ON T.X=R.X", "clause"),
+            ("(T AS L INNER JOIN U ON L.X=U.X)", "expression"),
+            ("(T LEFT JOIN U ON T.X=U.X)", "expression"),
+            ("(T, U)", "expression"),
+        ] {
+            assert_eq!(
+                parse(&budget, &format!("SELECT T.X FROM {tail}")),
+                Err(cause),
+                "{tail}"
+            );
+        }
+        for head in ["DISTINCT", "DISTINCTROW"] {
+            assert_eq!(
+                parse(
+                    &budget,
+                    &format!("SELECT {head} T.X FROM T INNER JOIN U ON T.X=U.X")
+                ),
+                Err("distinct")
+            );
+        }
+        assert_eq!(
+            parse(
+                &budget,
+                "SELECT T.X AS [Named] FROM T INNER JOIN U ON T.X=U.X"
+            ),
+            Err("alias")
+        );
     }
 
     #[test]

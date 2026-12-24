@@ -662,18 +662,30 @@ The fuller design, not yet implemented:
 ## Queries
 
 `access data` writes `[rfm_query].[Access name]` for an admitted saved SELECT over one
-carried local table, with no aliases, predicates, joins or expressions in the SELECT
+carried local table, with no aliases, predicates or expressions in the SELECT
 list or `ORDER BY`.
 The allowed types are Integer, Long Integer (including AutoNumber), Currency, Date/Time,
 Short Text and Long Text. A sole `*` or `table.*` expands to every field in table order, or
 is refused if any field cannot be included. It cannot include an attachment or calculated
-field. The full report gives `expandedColumns` for an expanded view. A column added later
+field. The full report gives `expandedColumns` for an expanded view, counting only columns
+expanded from stars in a mixed join projection. A column added later
 does not join the view: re-export and regenerate to change its column list.
 A named Short Text calculation already carried by the table can be read by name
 (`readsCalculatedField` in the full report): the view reads the SQL computed column, not a
 loaded Access value; offline proof uses the table evaluator, and live SQL is a separate check.
 The export must contain the query part, an explicitly empty parameter list and an indexed
 result with the same column names, order and types. Re-export a bundle missing its result.
+
+A two-table `INNER JOIN` can also carry on one qualified stored Long Integer equality,
+with direct columns and qualified stars in the same list. No NULL key matches.
+Join reports give ordered `columns` (`table` and `field`), table-qualified sort keys
+and `proof: "offlineJoinEvaluation"`. The offline proof reads staged inserts and
+evaluates the join itself; only live readback tests actual SQL execution.
+`joinLimit` (ACC0715) refuses only the affected join before proof. `joinPredicate`
+and `joinSelf` refuse unsupported edges; `joinKeyType` (ACC0716) refuses non-`int`
+keys and `joinSchema` (ACC0717) refuses an incompatible projected schema.
+Each join allows at most 4,096 candidate pairs, 512 rows across its two inputs and 4 MiB of
+estimated work. All joins in one export share 16 MiB of estimated storage in listing order.
 
 The view is unordered. SQL `ORDER BY` and an active saved datasheet sort are reported
 (`ACC0719`), including key, direction and whether the view exposes the field where they
@@ -701,7 +713,7 @@ What this first slice does not translate:
 - `TRANSFORM ... PIVOT`, the crosstab;
 - a query that reads another saved query.
 
-Possible later work, requiring separate rules and tests against the engine: joins, grouping,
+Possible later work, requiring separate rules and tests against the engine: other joins, grouping,
 unions, the wildcards (`*` to `%`, `?` to `_`, `#` to `[0-9]`, `[!x]` to `[^x]`), date
 literals, `IIf`, `Choose` and `Switch` as `CASE`, `Nz` with two arguments as `COALESCE`, the
 string and date functions that have an exact equal, `CCur` as a conversion to `decimal(19,4)`,
@@ -1097,9 +1109,9 @@ if none.
 | `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `actionNotRun`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
 | `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
 | `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
-| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement that exceeds a size limit or exhausts the query budget while being parsed gets `limit`, including if the budget was already spent. Exhaustion while binding fields, reading a saved sort or retaining sort keys gets `bindingLimit`. All queries in the export and their proof share this budget. An unclosed token is `token`. |
-| `ACC0716` | refusal | Unsupported `projection`, `expression`, or field `type`; a star mixed with another item (`starMixed`), over a field not carried inline (`starColumnNotCarried`), or over a calculated field (`starCalculatedField`). |
-| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). |
+| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A join needs one equality between qualified fields from different sides (`joinPredicate`); a self join (`joinSelf`) or a join over its limits (`joinLimit`) is refused. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement that exceeds a size limit or exhausts the query budget while being parsed gets `limit`, including if the budget was already spent. Exhaustion while binding fields, reading a saved sort or retaining sort keys gets `bindingLimit`. All queries in the export and their proof share this budget. An unclosed token is `token`. |
+| `ACC0716` | refusal | Unsupported `projection`, `expression`, field `type`, or a join key that is not a stored Long Integer (`joinKeyType`). A star over a non-inline (`starColumnNotCarried`) or calculated field (`starCalculatedField`) is refused. `starMixed` is a star mixed with another item on the single-table path, or any unqualified star in a join. |
+| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). A join with mismatched columns, duplicate names or more than 255 columns gets `joinSchema`. |
 | `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |
 | `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings, including an active unreadable sort block, report `savedOrderByUnresolved` without a guessed key. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |

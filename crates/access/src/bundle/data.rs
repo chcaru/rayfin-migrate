@@ -378,7 +378,7 @@ fn write_project_and_page(
     drop((visited, keys));
     let project = stage.path().join("project");
     let budget = super::bundle_budget(bundle);
-    let (views, mut queries) = query::admit(&inspected.bundle, &plans, &budget);
+    let (views, mut queries) = query::admit_at(&inspected.bundle, &plans, &budget, stage.path());
     let mut counts = Counts {
         undescribed_tables: undescribed_tables.len(),
         relationships: oracle.relationships.len(),
@@ -450,7 +450,10 @@ fn write_project_and_page(
         (false, Proof::default())
     };
     if !published {
-        for entry in queries.iter_mut().filter(|q| q.source.is_some()) {
+        for entry in queries
+            .iter_mut()
+            .filter(|q| q.source.is_some() || !q.columns.is_empty())
+        {
             entry.withhold(query::Issue::new(
                 codes::SQL_QUERY_SOURCE,
                 "tablesNotPublished",

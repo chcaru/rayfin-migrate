@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::{fs, path::Path};
 
 use rfm_ir::DiagnosticCode;
 use serde::Serialize;
@@ -26,6 +27,10 @@ pub(super) struct QueryReport {
     pub state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<TableId>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<SourceColumn>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    proof: Option<&'static str>,
     #[serde(skip_serializing_if = "is_zero")]
     pub rows: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,6 +55,8 @@ impl QueryReport {
     }
 
     fn clear_projection(&mut self) {
+        self.columns.clear();
+        self.proof = None;
         self.expanded_columns = None;
         self.reads_calculated_field = None;
         self.order_by.clear();
@@ -106,7 +113,15 @@ impl Issue {
 }
 
 #[derive(Debug, Serialize)]
+pub(super) struct SourceColumn {
+    table: TableId,
+    field: String,
+}
+
+#[derive(Debug, Serialize)]
 struct SortKey {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    table: Option<TableId>,
     field: String,
     descending: bool,
     exposed: bool,
@@ -116,6 +131,13 @@ pub(super) struct View<'a> {
     pub query: &'a Query,
     pub table: TableId,
     pub fields: Vec<usize>,
+    pub join: Option<Join>,
+}
+
+pub(super) struct Join {
+    pub right: TableId,
+    pub keys: [usize; 2],
+    pub slots: Vec<(usize, usize)>,
 }
 
 type Admission<'a> = (BTreeMap<QueryId, View<'a>>, Vec<QueryReport>);
@@ -136,10 +158,20 @@ fn same(input: &str, name: &str) -> bool {
     input == name || input.eq_ignore_ascii_case(name)
 }
 
+#[cfg(test)]
 pub(super) fn admit<'a>(
     bundle: &'a Bundle,
     plans: &BTreeMap<TableId, TablePlan<'a>>,
     budget: &ReadBudget,
+) -> Admission<'a> {
+    admit_at(bundle, plans, budget, Path::new(""))
+}
+
+pub(super) fn admit_at<'a>(
+    bundle: &'a Bundle,
+    plans: &BTreeMap<TableId, TablePlan<'a>>,
+    budget: &ReadBudget,
+    spool: &Path,
 ) -> Admission<'a> {
     let oracle = &bundle.oracle;
     let sources = names(
@@ -163,6 +195,7 @@ pub(super) fn admit<'a>(
     let mut reports = Vec::new();
     let mut redacted = BTreeSet::new();
     let mut unavailable = BTreeMap::new();
+    let mut memory = 0;
     for finding in &oracle.findings {
         match finding.detail {
             FindingDetail::SourceRedacted { query, .. } => {
@@ -258,11 +291,11 @@ pub(super) fn admit<'a>(
         }
         match projection::parse(budget, &q.sql) {
             Ok(ast) => {
-                let source = match sources.get(&name_key(ast.table)) {
+                let source = |table: &str| match sources.get(&name_key(table)) {
                     None => Err("sourceAbsent"),
                     Some(None) => Err("sourceAmbiguous"),
                     Some(Some((name, _)))
-                        if !same(ast.table, name)
+                        if !same(table, name)
                             || unsafe_name(name)
                             || name.starts_with(['#', '~'])
                             || name
@@ -277,45 +310,56 @@ pub(super) fn admit<'a>(
                         .filter(|plan| plan.reasons.is_empty())
                         .ok_or("sourceNotCarried"),
                 };
-                match source {
-                    Ok(plan) => {
-                        if let Some(schema) = &q.result {
-                            match bind(
-                                ast,
-                                plan,
-                                &schema.columns,
-                                part.and_then(|p| p.saved_sort.as_deref()),
-                                budget,
-                                &mut report,
-                            ) {
-                                Ok(fields)
-                                    if report
-                                        .reasons
-                                        .iter()
-                                        .all(|r| r.code == codes::SQL_QUERY_ORDER) =>
-                                {
-                                    report.source = Some(plan.table.id);
-                                    report.rows = schema.count;
-                                    result.insert(
-                                        q.id,
-                                        View {
-                                            query: q,
-                                            table: plan.table.id,
-                                            fields,
-                                        },
-                                    );
-                                }
-                                Ok(_) => {}
-                                Err(reason) => report.reasons.push(reason),
-                            }
-                        }
-                    }
-                    Err(cause) => {
+                let mut checked = |table| {
+                    source(table).inspect_err(|&cause| {
                         let mut issue = Issue::new(codes::SQL_QUERY_SOURCE, cause);
-                        if !unsafe_name(ast.table) {
-                            issue = issue.at_source(ast.table);
-                        }
+                        issue.source = (!unsafe_name(table)).then(|| table.to_owned());
                         report.reasons.push(issue);
+                    })
+                };
+                let left = checked(ast.table);
+                let right = ast
+                    .join
+                    .as_ref()
+                    .map(|&(table, _)| checked(table))
+                    .transpose();
+                if let (Ok(plan), Ok(right), Some(schema)) = (left, right, &q.result) {
+                    let saved = part.and_then(|p| p.saved_sort.as_deref());
+                    match if let Some(right) = right {
+                        bind_join(
+                            ast,
+                            [plan, right],
+                            &schema.columns,
+                            saved,
+                            budget,
+                            &mut report,
+                            (spool, &mut memory),
+                        )
+                        .map(|join| (Vec::new(), Some(join)))
+                    } else {
+                        bind(ast, plan, &schema.columns, saved, budget, &mut report)
+                            .map(|fields| (fields, None))
+                    } {
+                        Ok((fields, join))
+                            if report
+                                .reasons
+                                .iter()
+                                .all(|r| r.code == codes::SQL_QUERY_ORDER) =>
+                        {
+                            report.source = join.is_none().then_some(plan.table.id);
+                            report.rows = schema.count;
+                            result.insert(
+                                q.id,
+                                View {
+                                    query: q,
+                                    table: plan.table.id,
+                                    fields,
+                                    join,
+                                },
+                            );
+                        }
+                        Ok(_) => {}
+                        Err(reason) => report.reasons.push(reason),
                     }
                 }
             }
@@ -330,7 +374,7 @@ pub(super) fn admit<'a>(
         let mut distinct = BTreeSet::new();
         report
             .reasons
-            .retain(|r| distinct.insert((r.code.clone(), r.cause)));
+            .retain(|r| distinct.insert((r.code.clone(), r.cause, r.source.clone())));
         reports.push(report);
     }
     for finding in &oracle.findings {
@@ -359,6 +403,8 @@ fn report(name: &str, id: Option<QueryId>) -> QueryReport {
         kind: None,
         state: "refused",
         source: None,
+        columns: Vec::new(),
+        proof: None,
         rows: 0,
         live: None,
         expanded_columns: None,
@@ -371,6 +417,237 @@ fn report(name: &str, id: Option<QueryId>) -> QueryReport {
 
 fn unsafe_name(name: &str) -> bool {
     bad_name(name) || name.ends_with(' ')
+}
+
+fn projection_type(plan: &TablePlan<'_>, i: usize) -> bool {
+    use ValueType::{Currency, DateTime, Integer, LongInteger, LongText, Text};
+    let field = &plan.table.fields[i];
+    field.in_row
+        && matches!(
+            field.value_type,
+            Some(Integer | LongInteger | Currency | DateTime | Text | LongText)
+        )
+        && plan.kinds[i].is_some()
+        && plan.kinds[i] == SqlType::for_field(field)
+}
+
+fn bind_join(
+    ast: projection::Select<'_>,
+    plans: [&TablePlan<'_>; 2],
+    columns: &[super::super::Column],
+    saved: Option<&str>,
+    budget: &ReadBudget,
+    report: &mut QueryReport,
+    (spool, memory): (&Path, &mut u64),
+) -> Result<Join, Issue> {
+    let [left, right] = plans;
+    if left.table.id == right.table.id {
+        return Err(Issue::syntax("joinSelf"));
+    }
+    let schema = |why| Issue::new(codes::SQL_QUERY_SCHEMA, why);
+    let projection = |why| Issue::new(codes::SQL_QUERY_PROJECTION, why);
+    let limit = |_| Issue::syntax("bindingLimit");
+    let field = |(s, i): (usize, usize)| &plans[s].table.fields[i];
+    let same_table = |s: usize, name: &str| same(name, &plans[s].table.name);
+    let resolve = |projection::Field(qualifier, name): projection::Field<'_>, key| {
+        budget
+            .step((left.kinds.len() + right.kinds.len()) as u64)
+            .map_err(limit)?;
+        let mut found = plans
+            .iter()
+            .enumerate()
+            .filter(|(s, _)| qualifier.is_none_or(|q| same_table(*s, q)))
+            .flat_map(|(s, p)| {
+                p.table
+                    .fields
+                    .iter()
+                    .enumerate()
+                    .filter(move |(_, f)| same(name, &f.name))
+                    .map(move |(i, _)| (s, i))
+            });
+        found
+            .next()
+            .filter(|_| found.next().is_none() && !unsafe_name(name))
+            .ok_or_else(|| {
+                if key {
+                    Issue::syntax("joinPredicate")
+                } else {
+                    schema("field").at_field(name)
+                }
+            })
+    };
+    let (_, [a, b]) = ast.join.ok_or_else(|| Issue::syntax("joinPredicate"))?;
+    let (a, b) = (resolve(a, true)?, resolve(b, true)?);
+    if a.0 == b.0 {
+        return Err(Issue::syntax("joinPredicate"));
+    }
+    let keys = if a.0 == 0 { [a.1, b.1] } else { [b.1, a.1] };
+    for (s, i) in keys.into_iter().enumerate() {
+        if !matches!(plans[s].kinds[i], Some(SqlType::Int | SqlType::Identity))
+            || !field((s, i)).in_row
+            || field((s, i)).expression.is_some()
+        {
+            return Err(projection("joinKeyType")
+                .at_source(&plans[s].table.name)
+                .at_field(&field((s, i)).name));
+        }
+    }
+    let mut slots = Vec::new();
+    let mut expanded = None;
+    for item in ast.items {
+        match item {
+            Item::Field(f) => slots.push(resolve(f, false)?),
+            Item::Star(q) => {
+                let q = q.ok_or_else(|| projection("starMixed"))?;
+                let s = (0..2)
+                    .find(|&s| same_table(s, q))
+                    .ok_or_else(|| schema("starQualifier"))?;
+                budget.step(plans[s].kinds.len() as u64).map_err(limit)?;
+                for (i, f) in plans[s].table.fields.iter().enumerate() {
+                    if !f.in_row {
+                        return Err(projection("starColumnNotCarried").at_field(&f.name));
+                    }
+                    if f.expression.is_some() {
+                        return Err(projection("starCalculatedField").at_field(&f.name));
+                    }
+                    slots.push((s, i));
+                    *expanded.get_or_insert(0) += 1;
+                }
+            }
+        }
+        if slots.len() > columns.len() || slots.len() > 255 {
+            return Err(schema("joinSchema"));
+        }
+    }
+    let mut seen = BTreeSet::new();
+    if slots.len() != columns.len() {
+        return Err(schema("joinSchema"));
+    }
+    for (&(s, i), col) in slots.iter().zip(columns) {
+        let f = field((s, i));
+        budget.record::<SourceColumn>().map_err(limit)?;
+        budget.charge_text(f.name.len()).map_err(limit)?;
+        if !projection_type(plans[s], i) {
+            return Err(projection("type").at_field(&f.name));
+        }
+        if f.name != col.name
+            || unsafe_name(&col.name)
+            || !seen.insert(name_key(&col.name))
+            || f.value_type != Some(col.value_type)
+            || f.type_code != col.type_code
+            || col.scale.is_some()
+        {
+            return Err(schema("joinSchema").at_field(&f.name));
+        }
+    }
+    let sort = |keys: Vec<Order<'_>>, is_saved: bool| {
+        keys.into_iter()
+            .map(|Order(f, descending)| {
+                let (s, i) = if is_saved {
+                    let projection::Field(q, name) = f;
+                    budget.step(slots.len() as u64).map_err(limit)?;
+                    slots
+                        .iter()
+                        .copied()
+                        .find(|&(s, i)| {
+                            field((s, i)).name == name
+                                && q.is_none_or(|q| same(q, &report.name) || same_table(s, q))
+                        })
+                        .ok_or_else(|| schema("field"))?
+                } else {
+                    resolve(f, false)?
+                };
+                budget.step(slots.len() as u64).map_err(limit)?;
+                budget.record::<SortKey>().map_err(limit)?;
+                let name = &field((s, i)).name;
+                budget.charge_text(name.len()).map_err(limit)?;
+                Ok(SortKey {
+                    table: Some(plans[s].table.id),
+                    field: name.clone(),
+                    descending,
+                    exposed: slots.contains(&(s, i)),
+                })
+            })
+            .collect::<Result<Vec<_>, Issue>>()
+    };
+    report.order_by = sort(ast.order, false)?;
+    if !report.order_by.is_empty() {
+        report
+            .reasons
+            .push(Issue::new(codes::SQL_QUERY_ORDER, "orderBy"));
+    }
+    if let Some(saved) = saved {
+        let keys = projection::saved_order(budget, saved)
+            .ok()
+            .and_then(|s| sort(s, true).ok());
+        budget.check().map_err(limit)?;
+        let cause = keys
+            .as_ref()
+            .map_or("savedOrderByUnresolved", |_| "savedOrderBy");
+        report.saved_order_by = keys.unwrap_or_default();
+        report
+            .reasons
+            .push(Issue::new(codes::SQL_QUERY_ORDER, cause));
+    }
+    let too_large = || Issue::syntax("joinLimit");
+    let [l, r] = plans.map(|p| p.table.rows.as_ref().map_or(0, |r| r.count));
+    let bytes = |s: usize, n| {
+        if n == 0 {
+            Ok(0)
+        } else {
+            fs::metadata(spool.join(plans[s].table.id.to_string()))
+                .map(|m| m.len())
+                .map_err(|_| too_large())
+        }
+    };
+    let (lb, rb) = (bytes(0, l)?, bytes(1, r)?);
+    let pairs = l.saturating_mul(r);
+    if pairs > 4096 || l.saturating_add(r) > 512 {
+        return Err(too_large());
+    }
+    let work = lb
+        .saturating_mul(r.max(1))
+        .saturating_add(rb.saturating_mul(l.max(1)))
+        .saturating_add(pairs.saturating_mul(32 * slots.len() as u64));
+    let cells = |p: &TablePlan<'_>, n| {
+        n * p
+            .table
+            .fields
+            .iter()
+            .map(|f| 32 + 2 * u64::from(f.size) * u64::from(f.expression.is_some()))
+            .sum::<u64>()
+    };
+    let retained = 2_u64
+        .saturating_mul(lb.saturating_add(rb))
+        .saturating_add(cells(left, l) + cells(right, r) + 384 * pairs);
+    if work > 4 << 20 || memory.saturating_add(retained) > 16 << 20 {
+        return Err(too_large());
+    }
+    if report
+        .reasons
+        .iter()
+        .all(|r| r.code == codes::SQL_QUERY_ORDER)
+    {
+        *memory += retained;
+    }
+    report.proof = Some("offlineJoinEvaluation");
+    report.expanded_columns = expanded;
+    report.reads_calculated_field = slots
+        .iter()
+        .any(|&(s, i)| plans[s].calculations[i].is_some())
+        .then_some(true);
+    report.columns = slots
+        .iter()
+        .map(|&(s, i)| SourceColumn {
+            table: plans[s].table.id,
+            field: field((s, i)).name.clone(),
+        })
+        .collect();
+    Ok(Join {
+        right: right.table.id,
+        keys,
+        slots,
+    })
 }
 
 fn bind(
@@ -462,21 +739,7 @@ fn bind(
             budget.step(1).map_err(|_| limit())?;
             budget.charge_text(col.name.len()).map_err(|_| limit())?;
         }
-        if !field.in_row
-            || !matches!(
-                field.value_type,
-                Some(
-                    ValueType::Integer
-                        | ValueType::LongInteger
-                        | ValueType::Currency
-                        | ValueType::DateTime
-                        | ValueType::Text
-                        | ValueType::LongText
-                )
-            )
-            || plan.kinds[i].is_none()
-            || plan.kinds[i] != SqlType::for_field(field)
-        {
+        if !projection_type(plan, i) {
             return Err(Issue::new(codes::SQL_QUERY_PROJECTION, "type").at_field(&field.name));
         }
         if unsafe_name(&col.name)
@@ -511,6 +774,7 @@ fn bind(
                 .charge_text(fields[i].name.len())
                 .map_err(|_| limit())?;
             keys.push(SortKey {
+                table: None,
                 field: fields[i].name.clone(),
                 descending,
                 exposed: ordinals.contains(&i),

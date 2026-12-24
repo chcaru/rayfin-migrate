@@ -6,6 +6,385 @@ use super::*;
 use crate::Kept;
 use rfm_testkit::access::bundle;
 
+const FROM: &str = "FROM Parcel INNER JOIN Crate ON Crate.CrateId=Parcel.CrateId";
+
+fn join_fixture() -> (rfm_testkit::Fixture, Bundle) {
+    let f = bundle("synthetic4");
+    let mut b = inspect(f.dir()).unwrap().bundle;
+    for table in &b.oracle.tables {
+        fs::write(f.dir().join(table.id.to_string()), b"bounded spool").unwrap();
+    }
+    b.oracle.queries[1].result = b.oracle.queries[0].result.clone();
+    b.oracle.queries[1].sql = format!("SELECT Crate.Label, Parcel.ParcelId {FROM}");
+    let cols = &mut b.oracle.queries[1].result.as_mut().unwrap().columns;
+    cols.swap(0, 1);
+    cols[1].name = "ParcelId".into();
+    (f, b)
+}
+
+fn joined<'a>(f: &Path, b: &'a Bundle) -> Admission<'a> {
+    let plans = plan(&b.oracle);
+    let (views, reports) = admit_at(b, &plans, &bundle_budget(f), f);
+    assert!(views.contains_key(&b.oracle.queries[0].id), "{reports:?}");
+    (views, reports)
+}
+
+fn refused_join(f: &Path, b: &Bundle, cause: &str) -> serde_json::Value {
+    let (views, reports) = joined(f, b);
+    let report = &reports[1];
+    assert!(
+        !views.contains_key(&b.oracle.queries[1].id),
+        "{cause}: {report:?}"
+    );
+    assert_eq!(report.reasons.last().unwrap().cause, cause, "{report:?}");
+    assert!(
+        report.columns.is_empty() && report.proof.is_none(),
+        "{report:?}"
+    );
+    serde_json::to_value(report).unwrap()
+}
+
+#[test]
+fn joined_query_expands_a_qualified_star_in_place() {
+    let (f, mut b) = join_fixture();
+    b.oracle.queries[1].sql = format!("SELECT Crate.Label, Parcel.* {FROM}");
+    let columns = &mut b.oracle.queries[1].result.as_mut().unwrap().columns;
+    for (name, value_type, type_code) in [
+        ("CrateId", ValueType::LongInteger, 4),
+        ("Remark", ValueType::Text, 10),
+    ] {
+        columns.push(Column {
+            name: name.into(),
+            type_code,
+            value_type,
+            scale: None,
+        });
+    }
+    let (views, reports) = joined(f.dir(), &b);
+    let view = views[&b.oracle.queries[1].id].join.as_ref().unwrap();
+    assert_eq!(view.keys, [1, 0]);
+    let report = serde_json::to_value(&reports[1]).unwrap();
+    assert_eq!(report["expandedColumns"], 3);
+    assert_eq!(
+        report["columns"],
+        serde_json::json!([
+            {"table":"t0001","field":"Label"}, {"table":"t0002","field":"ParcelId"},
+            {"table":"t0002","field":"CrateId"}, {"table":"t0002","field":"Remark"}
+        ])
+    );
+}
+
+#[test]
+fn joined_query_refuses_unsafe_keys_sources_and_projections() {
+    let (f, mut b) = join_fixture();
+    let good = b.oracle.queries[1].sql.clone();
+    for (from, to, cause) in [
+        ("JOIN Crate", "JOIN Parcel", "joinSelf"),
+        (
+            "Crate.CrateId=Parcel.CrateId",
+            "Parcel.ParcelId=Parcel.CrateId",
+            "joinPredicate",
+        ),
+        (
+            "Crate.CrateId=Parcel.CrateId",
+            "Unknown.CrateId=Parcel.CrateId",
+            "joinPredicate",
+        ),
+        ("Crate.CrateId", "Crate.Label", "joinKeyType"),
+        ("Crate.Label, Parcel.ParcelId", "CrateId", "field"),
+        ("Crate.Label, Parcel.ParcelId", "*", "starMixed"),
+        ("Crate.Label, Parcel.ParcelId", "Unknown.*", "starQualifier"),
+        ("Crate.Label", "Crate.Sealed", "type"),
+        ("JOIN Crate", "JOIN Absent", "sourceAbsent"),
+        ("JOIN Crate", "JOIN CrateLabels", "sourceNotLocalTable"),
+    ] {
+        b.oracle.queries[1].sql = good.replacen(from, to, 1);
+        let report = refused_join(f.dir(), &b, cause);
+        if cause == "joinKeyType" {
+            assert_eq!(report["reasons"][0]["field"], "Label");
+            assert_eq!(report["reasons"][0]["source"], "Crate");
+        }
+    }
+    b.oracle.queries[1].result = None;
+    let denied = refused_join(f.dir(), &b, "sourceNotLocalTable");
+    assert_eq!(
+        denied["reasons"],
+        serde_json::json!([
+            {"code":"ACC0712","cause":"noResult"},
+            {"code":"ACC0714","cause":"sourceNotLocalTable","source":"CrateLabels"}
+        ])
+    );
+    b.oracle.queries[1].sql =
+        "SELECT Crate.Label FROM Crate INNER JOIN Parcel ON Parcel.CrateId=Crate.CrateId".into();
+    b.oracle.tables[1].rows = None;
+    let (views, reports) = admit_at(&b, &plan(&b.oracle), &bundle_budget(f.dir()), f.dir());
+    // Refuse the right side before consulting the result, regardless of which table is uncarried.
+    assert!(views.contains_key(&b.oracle.queries[0].id));
+    assert_eq!(reports[1].reasons.last().unwrap().cause, "sourceNotCarried");
+    assert_eq!(
+        reports[1].reasons.last().unwrap().source.as_deref(),
+        Some("Parcel")
+    );
+    b.oracle.tables.pop();
+    b.oracle.links.push(Link {
+        name: "Parcel".into(),
+        kind: LinkKind::Access,
+        digest: Sha256Digest::of(b"invented"),
+    });
+    refused_join(f.dir(), &b, "sourceNotLocalTable");
+}
+
+#[test]
+fn joined_query_keeps_the_saved_select_requirements() {
+    let (f, mut b) = join_fixture();
+    b.oracle.queries[1].parameters = None;
+    refused_join(f.dir(), &b, "parameterMetadataUnknown");
+    b.oracle.queries[1].parameters = Some(Vec::new());
+    b.oracle.queries[1].name = "PackagePartMissing".into();
+    refused_join(f.dir(), &b, "queryPartAbsent");
+    let good =
+        "SELECT Crate.Label FROM Crate INNER JOIN [#Local] ON [#Local].CrateId=Crate.CrateId";
+    b.oracle.queries[1].sql = good.into();
+    b.oracle.tables[1].name = "#Local".into();
+    refused_join(f.dir(), &b, "sourceName");
+    b.oracle.links.push(Link {
+        name: "#Local".into(),
+        kind: LinkKind::Access,
+        digest: Sha256Digest::of(b"invented"),
+    });
+    refused_join(f.dir(), &b, "sourceAmbiguous");
+}
+
+#[test]
+fn joined_query_refuses_non_inline_and_calculated_slots_and_keys() {
+    let (f, mut b) = join_fixture();
+    for (inline, expression, code, cause) in [
+        (false, None, 4, "joinKeyType"),
+        (true, Some("1"), 4, "joinKeyType"),
+        (false, None, 101, "joinKeyType"),
+        (false, None, 104, "joinKeyType"),
+        (false, None, 10, "starColumnNotCarried"),
+        (true, Some("[Remark]"), 10, "starCalculatedField"),
+    ] {
+        let parcel = &mut b.oracle.tables[1];
+        let good = parcel.fields.clone();
+        let star = cause.starts_with("star");
+        let field = &mut parcel.fields[if star { 2 } else { 1 }];
+        field.in_row = inline;
+        field.expression = expression.map(str::to_owned);
+        field.type_code = code;
+        if star {
+            b.oracle.queries[1].sql = format!("SELECT Parcel.* {FROM}");
+        }
+        let mut plans = plan(&b.oracle);
+        // Isolate the binder guard when the planner already refuses this table.
+        plans
+            .get_mut(&b.oracle.tables[1].id)
+            .unwrap()
+            .reasons
+            .clear();
+        let (views, reports) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
+        assert!(views.contains_key(&b.oracle.queries[0].id));
+        assert!(!views.contains_key(&b.oracle.queries[1].id));
+        assert_eq!(
+            reports[1].reasons[0].cause, cause,
+            "{inline}: {expression:?}, {code}"
+        );
+        b.oracle.tables[1].fields = good;
+    }
+}
+
+#[test]
+fn joined_query_checks_dao_column_count_order_name_type_and_uniqueness() {
+    let (f, mut b) = join_fixture();
+    let original = b.oracle.queries[1].result.clone();
+    let crate_id = b.oracle.queries[0].result.as_ref().unwrap().columns[0].clone();
+    for case in [
+        "short",
+        "long",
+        "order",
+        "name",
+        "duplicate",
+        "type",
+        "code",
+        "scale",
+        "256",
+    ] {
+        b.oracle.queries[1].sql = format!("SELECT Crate.Label, Parcel.ParcelId {FROM}");
+        b.oracle.queries[1].result.clone_from(&original);
+        let q = &mut b.oracle.queries[1];
+        let cols = &mut q.result.as_mut().unwrap().columns;
+        match case {
+            "short" => {
+                cols.pop();
+            }
+            "long" => cols.push(cols[0].clone()),
+            "order" => cols.swap(0, 1),
+            "name" => cols[0].name = "label".into(),
+            "duplicate" => {
+                q.sql = format!("SELECT Crate.CrateId, Parcel.CrateId {FROM}");
+                *cols = vec![crate_id.clone(); 2];
+            }
+            "type" => cols[0].value_type = ValueType::LongText,
+            "code" => cols[0].type_code = 12,
+            "scale" => cols[0].scale = Some(1),
+            _ => {
+                b.oracle.tables[0].fields.pop();
+                q.sql = format!("SELECT {} {FROM}", vec!["Crate.*"; 86].join(", "));
+                cols.resize(258, cols[0].clone());
+            }
+        }
+        refused_join(f.dir(), &b, "joinSchema");
+    }
+}
+
+#[test]
+fn joined_query_resolves_a_saved_sort_only_on_exposed_fields() {
+    let (f, mut b) = join_fixture();
+    b.oracle.queries[1].sql += " ORDER BY Crate.Kind";
+    for (saved, cause) in [
+        ("Parcel.ParcelId DESC", "savedOrderBy"),
+        ("Crate.ParcelId DESC", "savedOrderByUnresolved"),
+        ("Crate.Kind DESC", "savedOrderByUnresolved"),
+    ] {
+        b.package.inventory.queries[1]
+            .as_read_mut()
+            .unwrap()
+            .saved_sort = Some(Kept::fixed(saved));
+        let (views, reports) = joined(f.dir(), &b);
+        assert!(views.contains_key(&b.oracle.queries[1].id));
+        let report = serde_json::to_value(&reports[1]).unwrap();
+        assert_eq!(report["proof"], "offlineJoinEvaluation");
+        assert_eq!(report["reasons"][1]["cause"], cause);
+        assert_eq!(
+            report["orderBy"][0],
+            serde_json::json!({
+                "table":"t0001","field":"Kind","descending":false,"exposed":false
+            })
+        );
+        if cause == "savedOrderBy" {
+            assert_eq!(
+                report["savedOrderBy"][0],
+                serde_json::json!({
+                    "table":"t0002","field":"ParcelId","descending":true,"exposed":true
+                })
+            );
+        } else {
+            assert!(report.get("savedOrderBy").is_none());
+        }
+    }
+    b.package.inventory.queries[1]
+        .as_read_mut()
+        .unwrap()
+        .saved_filter = true;
+    refused_join(f.dir(), &b, "savedFilter");
+}
+
+#[test]
+fn joined_query_limits_each_of_pairs_rows_work_and_shared_storage() {
+    let (f, mut b) = join_fixture();
+    for ([crate_rows, parcels], carries) in [
+        ([64, 64], true),
+        ([64, 65], false),
+        ([2, 510], true),
+        ([2, 511], false),
+    ] {
+        b.oracle.tables[0].rows.as_mut().unwrap().count = crate_rows;
+        b.oracle.tables[1].rows.as_mut().unwrap().count = parcels;
+        if carries {
+            let (views, reports) = joined(f.dir(), &b);
+            assert!(views.contains_key(&b.oracle.queries[1].id), "{reports:?}");
+        } else {
+            refused_join(f.dir(), &b, "joinLimit");
+        }
+    }
+    b.oracle.tables[0].rows.as_mut().unwrap().count = 8;
+    b.oracle.tables[1].rows.as_mut().unwrap().count = 8;
+    let spool = f.dir().join("t0002");
+    fs::File::options()
+        .write(true)
+        .open(&spool)
+        .unwrap()
+        .set_len(600_000)
+        .unwrap();
+    refused_join(f.dir(), &b, "joinLimit");
+    fs::write(spool, b"bounded spool").unwrap();
+
+    b.oracle.tables[0].rows.as_mut().unwrap().count = 64;
+    b.oracle.tables[1].rows.as_mut().unwrap().count = 64;
+    let budget = bundle_budget(f.dir());
+    for n in 3..=12 {
+        let mut q = b.oracle.queries[1].clone();
+        q.id = serde_json::from_value(serde_json::json!(format!("q{n:04}"))).unwrap();
+        q.name = format!("Join{n}");
+        let mut part = b.package.inventory.queries[1].clone();
+        part.as_read_mut().unwrap().name = budget.keep(&q.name).unwrap();
+        b.oracle.queries.push(q);
+        budget.push(&mut b.package.inventory.queries, part).unwrap();
+    }
+    let (views, reports) = joined(f.dir(), &b);
+    assert_eq!(views.len(), 11, "{reports:?}");
+    assert_eq!(reports[11].reasons[0].cause, "joinLimit");
+}
+
+#[test]
+fn joined_query_accounts_for_calculated_text_before_the_shared_proof() {
+    let (f, mut b) = join_fixture();
+    b.oracle.tables[0].rows.as_mut().unwrap().count = 8;
+    let parcel = &mut b.oracle.tables[1];
+    parcel.rows.as_mut().unwrap().count = 500;
+    for n in 0..64 {
+        let mut field = parcel.fields[2].clone();
+        field.name = format!("Calculated{n}");
+        field.size = 255;
+        field.expression = Some("[Remark]".into());
+        parcel.fields.push(field);
+    }
+    refused_join(f.dir(), &b, "joinLimit");
+}
+
+#[test]
+fn joined_query_charges_binding_work_including_saved_sort() {
+    let (f, b) = join_fixture();
+    let plans = plan(&b.oracle);
+    let q = &b.oracle.queries[1];
+    let parse_budget = ReadBudget::new(1_000_000, 1_000_000);
+    let run = |budget: &ReadBudget, saved| {
+        let ast = projection::parse(&parse_budget, &q.sql).unwrap();
+        bind_join(
+            ast,
+            [
+                &plans[&b.oracle.tables[1].id],
+                &plans[&b.oracle.tables[0].id],
+            ],
+            &q.result.as_ref().unwrap().columns,
+            saved,
+            budget,
+            &mut report(&q.name, Some(q.id)),
+            (f.dir(), &mut 0),
+        )
+    };
+    assert_eq!(
+        run(&ReadBudget::new(1_000_000, 6), None)
+            .err()
+            .unwrap()
+            .cause,
+        "bindingLimit"
+    );
+    let enough = ReadBudget::new(1_000_000, 1_000_000);
+    assert!(run(&enough, None).is_ok());
+    assert_eq!(
+        run(
+            &ReadBudget::new(1_000_000, enough.used().steps),
+            Some("Crate.Label")
+        )
+        .err()
+        .unwrap()
+        .cause,
+        "bindingLimit"
+    );
+}
+
 #[test]
 fn admission_requires_a_part_an_oracle_and_the_exact_schema() {
     let fixture = bundle("synthetic3");
@@ -37,6 +416,20 @@ fn admission_requires_a_part_an_oracle_and_the_exact_schema() {
         causes.iter().filter(|&&c| c == "queryPartAbsent").count(),
         2
     );
+}
+
+#[test]
+fn parenthesized_nonjoin_sources_keep_the_expression_refusal() {
+    let fixture = bundle("synthetic4");
+    let mut data = inspect(fixture.dir()).unwrap().bundle;
+    for tail in ["(SELECT CrateId FROM Crate) AS A", "(D.Crate)"] {
+        data.oracle.queries[1].sql = format!("SELECT CrateId FROM {tail}");
+        let (_, reports) = joined(fixture.dir(), &data);
+        assert_eq!(
+            serde_json::to_string(&reports[1].reasons).unwrap(),
+            r#"[{"code":"ACC0716","cause":"expression"}]"#
+        );
+    }
 }
 
 #[test]

@@ -147,6 +147,37 @@ $observed.columns = @('Other|nvarchar(20)','Field|int')
 Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) 'Swapping the catalog column order must fail.'
 $observed.columns = @('Field|int','Other|nvarchar(21)')
 Assert-Case (!(Compare-Tables $queryCase $readQuery).matched) 'A query column with the wrong width must fail.'
+$queryOracle.tables += @{ id='t0002'; fields=@(@{ name='Other'; type='text'; typeCode=10; size=9 }) }
+$joined = @{ queries=@(@{ id='q0001'; name='Projection'; live='pending'; rows=3; proof='offlineJoinEvaluation'
+    columns=@(@{table='t0001';field='Field'},@{table='t0002';field='Other'}) }) }
+$joinCase = @{ tables=@(); queries=@(Read-QueryCases $frozen 'invented-bundle' $queryOracle $joined) }
+$observed.columns = @('Field|int','Other|nvarchar(9)')
+Assert-Case (Compare-Tables $joinCase $readQuery).matched 'A join uses its bound source table width.'
+$observed.columns = @('Field|int','Other|nvarchar(20)')
+Assert-Case (!(Compare-Tables $joinCase $readQuery).matched) 'A same-name field from the wrong table must fail.'
+foreach ($fault in 'source','count','table','field') {
+    $wrong = $joined.queries[0].Clone()
+    $why = 'Query is not bound to the export.'
+    switch ($fault) {
+        'source' { $wrong.source = 't0001' }
+        'count' { $wrong.columns = @($wrong.columns[0]) }
+        'table' { $wrong.columns = @($wrong.columns[0], @{table='t9999';field='Other'}); $why = 'Result field differs from the export.' }
+        'field' { $wrong.columns = @($wrong.columns[0], @{table='t0002';field='Field'}); $why = 'Result field differs from the export.' }
+    }
+    try {
+        $null = Read-QueryCases $frozen 'invented-bundle' $queryOracle @{queries=@($wrong)}
+        throw "Unexpected acceptance of joined report fault: $fault."
+    } catch { if ($_.Exception.Message -cne $why) { throw } }
+}
+$queryOracle.queries[0].result.count = $joined.queries[0].rows = $frozen.expectedQueryRows = 0
+function Invoke-EmptyQueryHashes { $global:LASTEXITCODE = 0; '[]' }
+$QueryCli = 'Invoke-EmptyQueryHashes'
+$emptyJoin = @{ tables=@(); queries=@(Read-QueryCases $frozen 'invented-bundle' $queryOracle $joined) }
+$observed.hashes = @()
+$observed.columns = @('Field|int','Other|nvarchar(9)')
+Assert-Case (Compare-Tables $emptyJoin $readQuery).matched 'An empty joined view with the exact catalog columns matches.'
+$observed.columns = @('Field|int','Other|nvarchar(20)')
+Assert-Case (!(Compare-Tables $emptyJoin $readQuery).matched) 'Empty join must reject the wrong source width.'
 $QueryCli = $null
 'Query readback: column order and facets, hash occurrences and reserved schemas.'
 

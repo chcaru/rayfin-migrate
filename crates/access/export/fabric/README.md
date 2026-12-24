@@ -5,7 +5,9 @@ items and compares table counts and every row-hash occurrence over SQL. It check
 missing and extra tables or views across schemas, excluding only views the service marks
 as shipped, and confirms that refused tables are absent. For query views it checks
 column names, order and types (including facets) and compares the bag of row hashes from
-the paired hash view with the exported DAO result, including duplicates. Table readback
+the paired hash view with the exported DAO result, including duplicates. For joins,
+the report names each column's table so type and width come from that table in the
+export. An empty join has no hashes to compare, but its columns still must match. Table readback
 does not check table types or constraints. The runner does not exercise the app or connector,
 check Access relationships, or test Fabric REST deployment of a database definition.
 The `access data` command remains offline.

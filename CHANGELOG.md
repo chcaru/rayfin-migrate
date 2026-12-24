@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Carry two-table Access inner joins
+
+On a rerun of `access data`, a saved SELECT can become a view if it joins two carried
+tables with one `INNER JOIN` on stored Long Integer equality. Named fields and `table.*`
+can be mixed. The full report names each output column's table and field. Offline, the
+converter compares its own evaluation with Access's rows without running SQL. An
+over-limit join is refused alone; exports without joins are unchanged.
+
 ## 2026-12-24: Test the Access datasheet's proof and text edge cases
 
 Tests cover an export changed between passes or replaced after proof, damaged attachments,
