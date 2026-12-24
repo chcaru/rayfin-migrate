@@ -15,7 +15,7 @@ pub struct ReadTable {
 }
 
 /// Why an opted-in query did not yield a usable table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ReadTableFailure {
     /// A transport disposition, without private body text.
@@ -77,7 +77,10 @@ impl ExecuteDaxQueriesTransport {
         if !approve(&request) {
             return Err(ReadFailure::Binding.into());
         }
-        let quota = self.client.dax_queries_quota().ok_or(ReadFailure::NotRun)?;
+        let quota = self
+            .client
+            .dax_queries_quota()
+            .ok_or(ReadFailure::Binding)?;
         let reply = session
             .send(&request.quota(quota.clone()), deadline, BODY, retry)
             .map_err(|why| match why {

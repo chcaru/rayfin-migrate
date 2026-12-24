@@ -10,6 +10,7 @@ mod windows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Lookup {
+    Busy,
     Deadline,
     Unavailable,
     Failed,
@@ -41,12 +42,11 @@ impl ReadTokens {
         if clock.now() >= deadline {
             return Err(Lookup::Deadline);
         }
-        let mut cache = self.cache.try_lock().map_err(|_| Lookup::Unavailable)?;
+        let mut cache = self.cache.try_lock().map_err(|_| Lookup::Busy)?;
         let entry = cache
             .entry(audience)
             .or_insert_with(|| self.fetch(audience, clock, deadline));
         if clock.now() >= deadline {
-            *entry = Err(Lookup::Deadline);
             return Err(Lookup::Deadline);
         }
         let grant = entry.clone()?;
@@ -86,3 +86,6 @@ impl ReadTokens {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

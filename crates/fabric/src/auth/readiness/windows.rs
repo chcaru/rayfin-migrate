@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use super::{AccessToken, Audience, Clock, Grant, Lookup};
-use crate::auth::AzureCliCommand;
+use crate::{Error, auth::AzureCliCommand};
 
 const OUTPUT_CAP: u64 = 64 * 1024;
 const POLL: Duration = Duration::from_millis(10);
@@ -23,11 +23,7 @@ pub(super) fn fetch(
     clock: &dyn Clock,
     deadline: Instant,
 ) -> Result<Grant, Lookup> {
-    let AzureCliCommand::BundledPython(python) =
-        AzureCliCommand::locate().map_err(|_| Lookup::Unavailable)?
-    else {
-        return Err(Lookup::Unavailable);
-    };
+    let python = bundled(AzureCliCommand::locate())?;
     let mut command = Command::new(python);
     // Only Azure CLI code waits for the start byte.
     command.args([
@@ -42,6 +38,15 @@ pub(super) fn fetch(
         "json",
     ]);
     parse(&capture(&mut command, clock, deadline)?)
+}
+
+fn bundled(command: Result<AzureCliCommand, Error>) -> Result<std::path::PathBuf, Lookup> {
+    command
+        .map_err(|_| Lookup::Unavailable)
+        .and_then(|command| match command {
+            AzureCliCommand::BundledPython(path) => Ok(path),
+            AzureCliCommand::Executable(_) => Err(Lookup::Unavailable),
+        })
 }
 
 fn capture(command: &mut Command, clock: &dyn Clock, deadline: Instant) -> Result<Vec<u8>, Lookup> {
@@ -125,6 +130,7 @@ fn poll(
     }
 }
 
+/// A session needs `expires_on` to tell whether the token outlives a bounded lookup and wait.
 fn parse(bytes: &[u8]) -> Result<Grant, Lookup> {
     #[derive(serde::Deserialize)]
     struct Wire {
@@ -145,7 +151,7 @@ fn parse(bytes: &[u8]) -> Result<Grant, Lookup> {
         return Err(Lookup::Failed);
     }
     Ok(Grant {
-        token: AccessToken::new(wire.token),
+        token: AccessToken::new(wire.token.trim()),
         expires,
     })
 }

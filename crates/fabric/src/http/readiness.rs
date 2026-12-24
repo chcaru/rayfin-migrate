@@ -2,26 +2,40 @@ use std::io::Read;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use super::{
-    Clock, Idempotency, Method, Request, Response, RetryPolicy, SystemClock, USER_AGENT, http,
+    Clock, Idempotency, Method, Request, Response, RetryPolicy, RetryWait, SystemClock, USER_AGENT,
+    http, millis,
 };
 use crate::auth::readiness::{Grant, Lookup, ReadTokens};
 use crate::quota::Lease;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A checked read's disposition. No service body, address or credential is included.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+/// A checked read's disposition. The pending-marker cause includes a local path,
+/// but no cause includes a service body, service address or credential.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ReadFailure {
     /// Only the first send was prevented by the shared quota.
     #[error("quota prevented the first send")]
     NotRun,
+    /// Another bounded attempt has left a pending marker for this identity and endpoint.
+    #[error("quota pause pending at {path}")]
+    PendingQuota {
+        /// Local marker path containing tenant and user IDs; never include it in shared evidence,
+        /// reports or issues.
+        path: std::path::PathBuf,
+        /// True if this read had already made a send before its retry was refused.
+        already_sent: bool,
+    },
     /// The comparison or query budget was exhausted.
     #[error("time limit")]
     Deadline,
     /// No contained Azure CLI can be used.
     #[error("Azure CLI not available")]
     NoCli,
+    /// This session is already looking up a token.
+    #[error("token lookup already running")]
+    TokenBusy,
     /// A contained lookup did not yield a usable token.
     #[error("Azure CLI sign-in unavailable")]
     Token,
@@ -104,6 +118,8 @@ impl ReadSession {
     }
 
     /// Sends an opted-in metadata read. A Core definition POST never replays.
+    /// A close can look like completion without length or chunking; Arrow end markers
+    /// and JSON decoding can detect truncation that HTTP cannot.
     ///
     /// # Errors
     /// A request is inadmissible or failed to yield a complete successful HTTP reply.
@@ -118,7 +134,20 @@ impl ReadSession {
         if !definition && !matches!(request.method, Method::Get | Method::Head) {
             return Err(Binding);
         }
-        self.send(request, self.deadline, crate::arrow::BODY, !definition)
+        let (deadline, bytes) =
+            request
+                .bound
+                .map_or((self.deadline, crate::arrow::BODY), |(end, cap)| {
+                    (
+                        end,
+                        crate::arrow::BODY.min(usize::try_from(cap).unwrap_or(usize::MAX)),
+                    )
+                });
+        let deadline = request
+            .time_limit
+            .and_then(|limit| self.clock().now().checked_add(limit))
+            .map_or(deadline, |end| end.min(deadline));
+        self.send(request, deadline, bytes, !definition)
     }
 
     pub(crate) fn send(
@@ -134,11 +163,14 @@ impl ReadSession {
             self.tokens
                 .get(request.audience, clock, deadline)
                 .map_err(|why| match why {
+                    Lookup::Busy => ReadFailure::TokenBusy,
                     Lookup::Deadline => Deadline,
                     Lookup::Unavailable => ReadFailure::NoCli,
                     Lookup::Failed => ReadFailure::Token,
                 })?;
         let policy = RetryPolicy::default();
+        let mut retries = Vec::new();
+        let mut quota_wait_ms = 0u64;
         for attempt in 0..=policy.max_retries {
             if clock.now() >= deadline {
                 return Err(Deadline);
@@ -147,13 +179,25 @@ impl ReadSession {
                 return Err(ReadFailure::Token);
             }
             let lease = match &request.quota {
-                Some(quota) => Some(
-                    quota
+                Some(quota) => {
+                    let before = clock.now();
+                    let lease = quota
                         .reserve_read(grant.token.secret(), clock, deadline)
-                        .ok_or(if attempt == 0 { NotRun } else { Incomplete })?,
-                ),
+                        .map_err(|why| match why {
+                            NotRun if attempt != 0 => Incomplete,
+                            ReadFailure::PendingQuota { path, .. } => ReadFailure::PendingQuota {
+                                path,
+                                already_sent: attempt != 0,
+                            },
+                            other => other,
+                        })?;
+                    quota_wait_ms = quota_wait_ms
+                        .saturating_add(millis(clock.now().saturating_duration_since(before)));
+                    Some(lease)
+                }
                 None => None,
             };
+            let started = clock.now();
             let (answer, complete) = self.attempt(
                 request,
                 &grant,
@@ -162,7 +206,12 @@ impl ReadSession {
                 lease,
                 policy.backoff(attempt),
             );
-            let wait = match answer {
+            let (status, retry_after) = match answer {
+                Ok(mut response) => {
+                    response.retries = retries;
+                    response.quota_wait_ms = quota_wait_ms;
+                    return Ok(response);
+                }
                 Err(Status {
                     status,
                     retry_after,
@@ -170,13 +219,14 @@ impl ReadSession {
                     || ((500..600).contains(&status)
                         && request.idempotency == Idempotency::Idempotent) =>
                 {
-                    retry_after.map_or_else(
-                        || policy.backoff(attempt),
-                        |d| d.min(policy.max_retry_after),
-                    )
+                    (status, retry_after)
                 }
                 _ => return answer,
             };
+            let wait = retry_after.map_or_else(
+                || policy.backoff(attempt),
+                |d| d.min(policy.max_retry_after),
+            );
             if !retry
                 || !complete
                 || left == 0
@@ -185,6 +235,13 @@ impl ReadSession {
             {
                 return answer;
             }
+            retries.push(RetryWait {
+                status: Some(status),
+                reason: format!("HTTP {status}"),
+                attempt_ms: millis(clock.now().saturating_duration_since(started)),
+                wait_ms: millis(wait),
+                retry_after_s: retry_after.map(|duration| duration.as_secs()),
+            });
             clock.sleep(wait);
         }
         Err(Incomplete)
@@ -231,9 +288,7 @@ impl ReadSession {
             self.sends.fetch_add(1, Relaxed);
             let mut reply = match self.agent.run(wire) {
                 Ok(reply) => reply,
-                Err(ureq::Error::Timeout(_)) => return (Err(Deadline), false),
-                Err(_) if clock.now() >= deadline => return (Err(Deadline), false),
-                Err(_) => return (Err(Transport), false),
+                Err(error) => return (Err(send_failure(&error, clock.now() >= deadline)), false),
             };
             let status = reply.status().as_u16();
             let mut waits = reply.headers().get_all("retry-after").iter();
@@ -253,10 +308,10 @@ impl ReadSession {
                     .is_some_and(|lease| lease.record_pause(clock, deadline, until))
                 {
                     if let Some(lease) = lease.take() {
-                        lease.finish(None);
+                        lease.finish(clock, deadline, None);
                     }
                 } else {
-                    pause = Some((clock, deadline, until));
+                    pause = Some(until);
                 }
             }
             let usable = (200..300).contains(&status) && status != 206;
@@ -283,12 +338,12 @@ impl ReadSession {
             let mut reader = reply.body_mut().with_config().limit(*left as u64).reader();
             let mut body = Vec::new();
             let mut buffer = [0; 8192];
-            let complete = loop {
+            let (complete, body_deadline) = loop {
                 if clock.now() >= deadline {
-                    break false;
+                    break (false, false);
                 }
                 match reader.read(&mut buffer) {
-                    Ok(0) => break clock.now() < deadline,
+                    Ok(0) => break (clock.now() < deadline, false),
                     Ok(n) => {
                         *left -= n;
                         self.bytes.fetch_add(n as u64, Relaxed);
@@ -296,7 +351,15 @@ impl ReadSession {
                             body.extend_from_slice(&buffer[..n]);
                         }
                     }
-                    Err(_) => break false,
+                    Err(error) => {
+                        break (
+                            false,
+                            matches!(
+                                ureq::Error::from(error),
+                                ureq::Error::Timeout(ureq::Timeout::Global)
+                            ),
+                        );
+                    }
                 }
             };
             let outcome = if !usable {
@@ -304,7 +367,7 @@ impl ReadSession {
                     status,
                     retry_after,
                 })
-            } else if clock.now() >= deadline {
+            } else if body_deadline || clock.now() >= deadline {
                 Err(Deadline)
             } else if !complete {
                 Err(Incomplete)
@@ -314,16 +377,24 @@ impl ReadSession {
                     headers,
                     body,
                     retries: Vec::new(),
-                    attempt_ms: super::millis(clock.now().duration_since(started)),
+                    attempt_ms: millis(clock.now().duration_since(started)),
                     quota_wait_ms: 0,
                 })
             };
             (outcome, complete)
         })();
         if let Some(lease) = lease {
-            lease.finish(pause);
+            lease.finish(clock, deadline, pause);
         }
         result
+    }
+}
+
+fn send_failure(error: &ureq::Error, expired: bool) -> ReadFailure {
+    if expired || matches!(error, ureq::Error::Timeout(ureq::Timeout::Global)) {
+        Deadline
+    } else {
+        Transport
     }
 }
 

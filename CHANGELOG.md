@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Test and tighten the bounded Power BI read controls
+
+The opt-in library path honours request bounds and expires stale quota markers. A completed
+read reports its retries and quota waits. Local stand-ins check read admission, query
+deadlines and reply classification. No command uses the path. Nothing has run against the service.
+
 ## 2026-12-24: Bound the library reads for a Power BI comparison
 
 The opt-in read path shares one comparison deadline across token lookup, quota waits and

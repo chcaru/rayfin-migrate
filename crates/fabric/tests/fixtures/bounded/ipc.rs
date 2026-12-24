@@ -6,13 +6,16 @@ pub const EOS: [u8; 8] = [255, 255, 255, 255, 0, 0, 0, 0];
 pub enum Kind {
     Null,
     Int,
+    Bool,
     Float,
     Text,
     Decimal,
     ScaledDecimal { precision: i32, scale: i32 },
     Date32,
+    DateUnit(i16),
     Date64,
     Seconds,
+    Micros,
 }
 
 #[derive(Default)]
@@ -82,27 +85,41 @@ impl Flat {
 }
 
 pub fn schema(fields: &[(&str, Kind, bool)]) -> Vec<u8> {
+    schema_endian(fields, None)
+}
+
+pub fn schema_endian(fields: &[(&str, Kind, bool)], endian: Option<i16>) -> Vec<u8> {
     let fields = fields
         .iter()
         .map(|&(name, kind, dict)| (name, kind, dict.then_some((0, 32))))
         .collect::<Vec<_>>();
-    dictionary_schema(&fields)
+    schema_with_children(&fields, None, endian)
 }
 
 pub fn broken_nested(vtable: bool) -> Vec<u8> {
-    schema_with_children(&[("x", Kind::Int, None)], Some(vtable))
+    schema_with_children(&[("x", Kind::Int, None)], Some(vtable), None)
 }
 
 type Field<'a> = (&'a str, Kind, Option<(i64, i32)>);
 
 pub fn dictionary_schema(fields: &[Field<'_>]) -> Vec<u8> {
-    schema_with_children(fields, None)
+    schema_with_children(fields, None, None)
 }
 
-fn schema_with_children(fields: &[Field<'_>], broken: Option<bool>) -> Vec<u8> {
+fn schema_with_children(
+    fields: &[Field<'_>],
+    broken: Option<bool>,
+    endian: Option<i16>,
+) -> Vec<u8> {
     use Kind::*;
     let (mut f, root) = Flat::message(1, 0);
-    let t = f.table(8, &[0, 4]);
+    let t = f.table(
+        if endian.is_some() { 12 } else { 8 },
+        &[endian.map_or(0, |_| 8), 4],
+    );
+    if let Some(endian) = endian {
+        f.write(t + 8, endian.to_le_bytes());
+    }
     f.link(root, t);
     let fields_vec = f.vector(fields.len(), 4);
     f.link(t + 4, fields_vec);
@@ -126,6 +143,7 @@ fn schema_with_children(fields: &[Field<'_>], broken: Option<bool>) -> Vec<u8> {
         let (tag, ty) = match kind {
             Null => (1, f.table(4, &[])),
             Int => (2, f.int(64)),
+            Bool => (6, f.table(4, &[])),
             Float => {
                 let t = f.table(8, &[4]);
                 f.write(t + 4, 2i16.to_le_bytes());
@@ -143,10 +161,23 @@ fn schema_with_children(fields: &[Field<'_>], broken: Option<bool>) -> Vec<u8> {
                 }
                 (7, t)
             }
-            Date32 | Date64 | Seconds => {
+            Date32 | Date64 | Seconds | Micros | DateUnit(_) => {
                 let t = f.table(8, &[4]);
-                f.write(t + 4, i16::from(matches!(kind, Date64)).to_le_bytes());
-                (if matches!(kind, Seconds) { 10 } else { 8 }, t)
+                let unit = match kind {
+                    Date64 => 1,
+                    Micros => 2,
+                    DateUnit(unit) => unit,
+                    _ => 0,
+                };
+                f.write(t + 4, unit.to_le_bytes());
+                (
+                    if matches!(kind, Seconds | Micros) {
+                        10
+                    } else {
+                        8
+                    },
+                    t,
+                )
             }
         };
         f.write(field + 8, [1, tag]);
@@ -218,6 +249,17 @@ pub enum Batch {
 }
 
 pub fn batch(n: usize, cols: &[Column], kind: Batch) -> Vec<u8> {
+    batch_layout(n, cols, kind, None, None, None)
+}
+
+pub fn batch_layout(
+    n: usize,
+    cols: &[Column],
+    kind: Batch,
+    node_length: Option<usize>,
+    method: Option<u8>,
+    overlapping_value: Option<usize>,
+) -> Vec<u8> {
     let compressed = cols
         .iter()
         .flat_map(|(_, parts)| parts)
@@ -265,17 +307,31 @@ pub fn batch(n: usize, cols: &[Column], kind: Batch) -> Vec<u8> {
     let nodes = f.vector(cols.len(), 16);
     f.link(t + 16, nodes);
     for (i, (nulls, _)) in cols.iter().enumerate() {
-        f.write(nodes + 4 + i * 16, (n as i64).to_le_bytes());
+        f.write(
+            nodes + 4 + i * 16,
+            (node_length.unwrap_or(n) as i64).to_le_bytes(),
+        );
         f.write(nodes + 12 + i * 16, nulls.to_le_bytes());
     }
     let bufs = f.vector(buffers.len(), 16);
     f.link(t + 20, bufs);
     for (i, (offset, length)) in buffers.into_iter().enumerate() {
+        let offset = if overlapping_value == Some(i) {
+            0
+        } else {
+            offset
+        };
         f.write(bufs + 4 + i * 16, (offset as i64).to_le_bytes());
         f.write(bufs + 12 + i * 16, (length as i64).to_le_bytes());
     }
     if compressed {
-        let compression = f.table(4, &[]); // LZ4_FRAME, BUFFER
+        let compression = if let Some(method) = method {
+            let t = f.table(8, &[0, 4]);
+            f.write(t + 4, [method]);
+            t
+        } else {
+            f.table(4, &[]) // LZ4_FRAME, BUFFER
+        };
         f.link(t + 24, compression);
     }
     f.finish(&body)
