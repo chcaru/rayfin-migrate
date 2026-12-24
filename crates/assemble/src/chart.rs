@@ -43,6 +43,14 @@ const DEFAULT_MARK_COLOR: &str = "#4e79a7";
 /// most, `#787878` on some, within the gates' color tolerance of each other).
 const DEFAULT_TOOLTIP_LABEL_COLOR: &str = "#757575";
 
+struct TableauRamp {
+    name: &'static str,
+    diverging: bool,
+    colors: &'static [&'static str],
+}
+
+include!("../data/tableau-palettes/ramps.rs");
+
 /// Fills existing format slots for saved Measure Values members on a sheet with no drawn totals.
 pub(super) fn fill_measure_value_formats(
     workbook: &Workbook,
@@ -2580,9 +2588,8 @@ impl Lowering<'_, '_, '_> {
             .map(|p| p.colors.iter().map(|c| c.to_ascii_lowercase()).collect())
     }
 
-    /// The workbook's ramp of a continuous color field, by Tableau's rule
-    /// (`docs/spikes/assembler.md`); `None`, with a diagnostic, where the library's default ramp
-    /// is drawn instead.
+    /// The continuous color ramp, or `None` with a diagnostic for the default ramp.
+    /// See `crates/assemble/data/tableau-palettes/README.md` for the measured palettes and steps.
     fn ramp(
         &mut self,
         field: &FieldUse,
@@ -2591,13 +2598,23 @@ impl Lowering<'_, '_, '_> {
     ) -> Option<Ramp> {
         let ramp = self.workbook_ramp(scheme);
         match ramp {
-            Ok(ramp) => {
+            Ok((ramp, measured)) => {
                 if let Some(steps) = ramp.steps {
+                    // Keep the existing diagnostic bytes for authored ramps in saved app inputs.
+                    let selection = match (measured, ramp.diverging) {
+                        (true, true) => "sample the two halves of the ramp separately",
+                        (true, false) => {
+                            "sample the ramp at equal intervals from its start to its end"
+                        }
+                        (false, _) => {
+                            "take the ramp's colors at equal intervals from its start to its end: that Tableau picks them so is not verified"
+                        }
+                    };
                     self.note(
                         Diagnostic::info(
                             codes::COLOR_RULE,
                             format!(
-                                "the {steps} steps of the color ramp of `{}` on layer {} take the ramp's colors at equal intervals from its start to its end: that Tableau picks them so is not verified",
+                                "the {steps} steps of the color ramp of `{}` on layer {} {selection}",
                                 self.title(field),
                                 layer.index
                             ),
@@ -2624,8 +2641,8 @@ impl Lowering<'_, '_, '_> {
         }
     }
 
-    /// The ramp a scheme defines, or why it cannot be drawn.
-    fn workbook_ramp(&self, scheme: Option<&ColorScheme>) -> Result<Ramp, String> {
+    /// The ramp and whether it uses measured colors, or why it cannot be drawn.
+    fn workbook_ramp(&self, scheme: Option<&ColorScheme>) -> Result<(Ramp, bool), String> {
         let Some(ColorScheme::Ramp {
             palette,
             colors,
@@ -2646,6 +2663,7 @@ impl Lowering<'_, '_, '_> {
                 "the workbook sets no ramp, and Tableau's automatic ramp is not known".to_owned()
             });
         };
+        let mut measured = false;
         let (mut colors, diverging) = if !colors.is_empty() {
             (
                 colors.iter().map(|c| c.to_ascii_lowercase()).collect(),
@@ -2658,9 +2676,24 @@ impl Lowering<'_, '_, '_> {
                 (Some(colors), _) => (colors, Some(false)),
                 (None, Some(colors)) => (colors, Some(true)),
                 (None, None) => {
-                    return Err(format!(
-                        "the palette `{name}` is Tableau's own, and its colors are not in the workbook"
-                    ));
+                    let workbook_has_name = self
+                        .sheet
+                        .palettes
+                        .iter()
+                        .any(|p| p.name.as_deref() == Some(name));
+                    let Some(row) = TABLEAU_RAMPS
+                        .iter()
+                        .find(|row| !workbook_has_name && row.name == name)
+                    else {
+                        return Err(format!(
+                            "the palette `{name}` is Tableau's own, and its colors are not in the workbook"
+                        ));
+                    };
+                    measured = true;
+                    (
+                        row.colors.iter().map(|&color| color.to_owned()).collect(),
+                        Some(row.diverging),
+                    )
                 }
             }
         } else {
@@ -2704,15 +2737,18 @@ impl Lowering<'_, '_, '_> {
         if steps.is_some_and(|s| s < 2) {
             return Err("a stepped ramp of fewer than two steps".to_owned());
         }
-        Ok(Ramp {
-            diverging,
-            colors,
-            min: number("start", min)?,
-            max: number("end", max)?,
-            center,
-            full_range: diverging && *full_range,
-            steps: *steps,
-        })
+        Ok((
+            Ramp {
+                diverging,
+                colors,
+                min: number("start", min)?,
+                max: number("end", max)?,
+                center,
+                full_range: diverging && *full_range,
+                steps: *steps,
+            },
+            measured,
+        ))
     }
 
     fn mark_field(&mut self, channel: LegendChannel, field: &FieldUse) {

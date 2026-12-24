@@ -8,6 +8,20 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Carry four measured Tableau colour ramps
+
+Rerunning a workbook can change its mark colours and colour legends if it
+names `blue_10_0`, `orange_blue_diverging_10_0`, `red_black_10_0` or
+`tableau-blue` without defining the ramp. The app carries colours measured
+from rendered legends instead of the default blue ramp. The fallback
+diagnostic goes away where the name is resolved. Inline and workbook-defined
+ramps still take precedence within a layer. Automatic and other unknown names,
+planning, queries, served data, null colours and the experimental map switch's
+default are unchanged.
+When a worksheet gains a ramp, other colour scales in the workbook may get
+new generated identifiers, even on a different field, but their colours and
+settings stay the same.
+
 ## 2026-12-23: Harden saved Access query reporting
 
 When rerunning `access data`, a recorded action query reports ACC0711 `kind` and

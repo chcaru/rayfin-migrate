@@ -2,9 +2,8 @@
 //! is written to any committed file.
 //!
 //! Every sample is built offline and, when its oracle capture is present
-//! (`rfm_testkit::corpus::capture`), with the capture, which also gives the app its fixtures. The
-//! counts are those of the corpus report in `docs/spikes/assembler.md`: they are the work plan of
-//! the next phase, so a change in them should be deliberate.
+//! (`rfm_testkit::corpus::capture`), with the capture, which also gives the app its fixtures.
+//! The counts pin what the assembler can draw; a change in them should be deliberate.
 
 #![allow(
     clippy::unwrap_used,

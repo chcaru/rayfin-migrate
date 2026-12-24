@@ -1504,36 +1504,7 @@ fn with_measure_color(
     Option<rfm_ir::app::ScaleModule>,
     Vec<String>,
 ) {
-    use rfm_ir::visual::{Channel, ChannelBinding, ColorPlan};
-
-    let (mut prepared, capture) = prepare();
-    prepared.workbook.style.color_palettes = palettes;
-    let plan = prepared
-        .visual
-        .worksheets
-        .iter_mut()
-        .find(|w| w.name == "Sales by Region")
-        .unwrap();
-    let measure = [&plan.table.rows, &plan.table.columns]
-        .into_iter()
-        .flat_map(|shelf| &shelf.slots)
-        .flat_map(|slot| &slot.axes)
-        .map(|axis| axis.field.clone())
-        .find(|field| field.continuous)
-        .unwrap();
-    let layer = &mut plan.layers[0];
-    layer.channels.push(ChannelBinding {
-        channel: Channel::Color,
-        field: measure.clone(),
-    });
-    layer.color = Some(ColorPlan {
-        default: None,
-        field: Some(measure),
-        scheme,
-        opacity: None,
-        combination: None,
-    });
-    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let input = with_measure_color_layers(vec![scheme], palettes);
     let sheet = input
         .sheets
         .iter()
@@ -1551,6 +1522,57 @@ fn with_measure_color(
         .filter(|c| ["ASM0103", "ASM0109", "ASM0112"].contains(&c.as_str()))
         .collect();
     (color, scale, codes)
+}
+
+fn with_measure_color_layers(
+    schemes: Vec<Option<rfm_ir::visual::ColorScheme>>,
+    palettes: Vec<rfm_ir::workbook::style::ColorPalette>,
+) -> AppInput {
+    use rfm_ir::visual::{Channel, ChannelBinding, ColorPlan};
+
+    let (mut prepared, capture) = prepare();
+    prepared.workbook.style.color_palettes = palettes;
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == "Sales by Region")
+        .unwrap();
+    let measure = [&plan.table.rows, &plan.table.columns]
+        .into_iter()
+        .flat_map(|shelf| &shelf.slots)
+        .flat_map(|slot| &slot.axes)
+        .map(|axis| axis.field.clone())
+        .find(|field| field.continuous)
+        .unwrap();
+    let mut layer = plan.layers[0].clone();
+    layer.channels.push(ChannelBinding {
+        channel: Channel::Color,
+        field: measure.clone(),
+    });
+    for cell in &mut plan.table.grid.cells {
+        if cell.layers.contains(&layer.index) {
+            cell.layers
+                .extend((1..schemes.len()).map(|i| layer.index + u32::try_from(i).unwrap()));
+        }
+    }
+    plan.layers = schemes
+        .into_iter()
+        .enumerate()
+        .map(|(i, scheme)| {
+            let mut layer = layer.clone();
+            layer.index += u32::try_from(i).unwrap();
+            layer.color = Some(ColorPlan {
+                default: None,
+                field: Some(measure.clone()),
+                scheme,
+                opacity: None,
+                combination: None,
+            });
+            layer
+        })
+        .collect();
+    rfm_assemble::build(&prepared.inputs(Some(&capture)))
 }
 
 fn custom_ramp(colors: &[&str]) -> rfm_ir::visual::ColorScheme {
@@ -1706,6 +1728,375 @@ fn a_palette_the_workbook_defines_is_resolved_by_name() {
     assert_eq!(ramp.colors, ["#eeeeee", "#333333"]);
     assert!(codes.is_empty(), "{codes:?}");
 }
+
+const MEASURED_RAMPS: [(&str, bool, &str); 4] = [
+    (
+        "blue_10_0",
+        false,
+        "#b9ddf1 #a6d0ea #94c2e1 #83b3d7 #75a6cc #6798c1 #598ab6 #4c7dab #42709e #376491 #2a5783",
+    ),
+    (
+        "orange_blue_diverging_10_0",
+        true,
+        concat!(
+            "#9e3d22 #ad4523 #bc4d23 #cb5522 #d95e21 #e76820 #ee7725 #f58a30 #fa9e3f #fdb053 #ffc171 ",
+            "#d9d5c9 #9dcbe4 #8fc3e0 #80b6d9 #73a8d0 #669bc7 #5c91bf #5385b2 #487aa9 #3b6ea0 #306495 #2b5c8a",
+        ),
+    ),
+    (
+        "red_black_10_0",
+        true,
+        concat!(
+            "#ae123a #bf193b #cf253d #dc3340 #e74445 #ef574c #f46a57 #f77b66 #fb8d75 #fc9d89 #feac9d ",
+            "#d9d9d9 #c6c8c7 #b9bcbb #aaafaf #9ca3a5 #8e979a #818b90 #748087 #68747d #5e6974 #545e69 #49525e",
+        ),
+    ),
+    (
+        "tableau-blue",
+        false,
+        "#b4d4da #92cdde #77c3e0 #6bb3d7 #559ec9 #3a87b7 #287bb4 #1c6ead #1c5f9d #1f5288 #26456e",
+    ),
+];
+
+fn named_ramp(name: &str) -> rfm_ir::visual::ColorScheme {
+    use rfm_ir::visual::ColorScheme;
+
+    let mut scheme = custom_ramp(&[]);
+    let ColorScheme::Ramp {
+        palette, diverging, ..
+    } = &mut scheme
+    else {
+        unreachable!()
+    };
+    *palette = Some(name.to_owned());
+    *diverging = None;
+    scheme
+}
+
+#[test]
+fn measured_palette_rows_are_pinned() {
+    for (name, diverging, colors) in MEASURED_RAMPS {
+        let (_, scale, codes) = with_measure_color(Some(named_ramp(name)), vec![]);
+        let ramp = scale
+            .and_then(|scale| scale.ramp)
+            .unwrap_or_else(|| panic!("{name} has no concrete ramp: {codes:?}"));
+        assert_eq!(ramp.diverging, diverging, "{name}");
+        assert_eq!(
+            ramp.colors,
+            colors.split_whitespace().collect::<Vec<_>>(),
+            "{name}"
+        );
+        assert!(codes.is_empty(), "{name}: {codes:?}");
+    }
+}
+
+#[test]
+fn measured_palette_uses_inline_ramp_settings() {
+    use rfm_ir::app::Ramp;
+    use rfm_ir::visual::ColorScheme;
+
+    let (name, _, colors) = MEASURED_RAMPS[1];
+    let scheme = |palette, colors, diverging| ColorScheme::Ramp {
+        palette,
+        colors,
+        diverging,
+        steps: Some(6),
+        reversed: true,
+        min: Some("-10".to_owned()),
+        max: Some("12".to_owned()),
+        center: Some("3".to_owned()),
+        full_range: true,
+        include_totals: true,
+    };
+    let (_, measured, codes) =
+        with_measure_color(Some(scheme(Some(name.to_owned()), vec![], None)), vec![]);
+    let (_, inline, _) = with_measure_color(
+        Some(scheme(
+            Some(name.to_owned()),
+            colors.split_whitespace().map(str::to_owned).collect(),
+            Some(true),
+        )),
+        vec![],
+    );
+    let ramp = measured.unwrap().ramp.unwrap();
+    assert_eq!(Some(&ramp), inline.unwrap().ramp.as_ref());
+    assert_eq!(
+        ramp,
+        Ramp {
+            diverging: true,
+            colors: colors.split_whitespace().rev().map(str::to_owned).collect(),
+            min: Some(-10.0),
+            max: Some(12.0),
+            center: Some(3.0),
+            full_range: true,
+            steps: Some(6),
+        }
+    );
+    assert_eq!(codes, ["ASM0112"]);
+    let (_, authored, _) = with_measure_color(
+        Some(scheme(
+            Some(name.to_owned()),
+            vec!["#abcdef".into(), "#dddddd".into(), "#123456".into()],
+            Some(true),
+        )),
+        vec![],
+    );
+    assert_eq!(
+        authored.unwrap().ramp.unwrap().colors,
+        ["#123456", "#dddddd", "#abcdef"]
+    );
+}
+
+#[test]
+fn measured_palette_one_way_uses_inline_reversal_and_steps() {
+    use rfm_ir::visual::ColorScheme;
+
+    let (name, _, colors) = MEASURED_RAMPS[0];
+    let scheme = |palette, colors, diverging| ColorScheme::Ramp {
+        palette,
+        colors,
+        diverging,
+        steps: Some(5),
+        reversed: true,
+        min: None,
+        max: None,
+        center: None,
+        full_range: false,
+        include_totals: false,
+    };
+    let (_, measured, _) =
+        with_measure_color(Some(scheme(Some(name.to_owned()), vec![], None)), vec![]);
+    let (_, inline, _) = with_measure_color(
+        Some(scheme(
+            None,
+            colors.split_whitespace().map(str::to_owned).collect(),
+            Some(false),
+        )),
+        vec![],
+    );
+    let ramp = measured.unwrap().ramp.unwrap();
+    assert_eq!(Some(&ramp), inline.unwrap().ramp.as_ref());
+    assert_eq!(ramp.steps, Some(5));
+    assert_eq!(
+        ramp.colors,
+        colors.split_whitespace().rev().collect::<Vec<_>>()
+    );
+}
+
+fn assert_measured_step_note(name: &str, expected: &str) {
+    use rfm_ir::visual::ColorScheme;
+
+    let mut scheme = named_ramp(name);
+    let ColorScheme::Ramp { steps, .. } = &mut scheme else {
+        unreachable!()
+    };
+    *steps = Some(6);
+    let input = with_measure_color_layers(vec![Some(scheme)], vec![]);
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let notes: Vec<_> = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.node.as_ref() == Some(&sheet.id) && d.code.as_str() == "ASM0112")
+        .collect();
+    let [note] = notes.as_slice() else {
+        panic!("expected one step note: {notes:?}");
+    };
+    assert_eq!(
+        note.message
+            .split_once(" on layer 0 ")
+            .map(|(_, text)| text),
+        Some(expected),
+        "{}",
+        note.message
+    );
+}
+
+#[test]
+fn measured_palette_two_sided_step_note() {
+    assert_measured_step_note(
+        "orange_blue_diverging_10_0",
+        "sample the two halves of the ramp separately",
+    );
+}
+
+#[test]
+fn measured_palette_one_way_step_note() {
+    assert_measured_step_note(
+        "tableau-blue",
+        "sample the ramp at equal intervals from its start to its end",
+    );
+}
+
+#[test]
+fn measured_palette_does_not_shadow_any_workbook_palette() {
+    use rfm_ir::app::Ramp;
+    use rfm_ir::workbook::style::ColorPalette;
+
+    for (kind, written, expected) in [
+        (
+            "ordered-sequential",
+            vec!["#abcdef", "#123456"],
+            Some(false),
+        ),
+        (
+            "ordered-diverging",
+            vec!["#abcdef", "#dddddd", "#123456"],
+            Some(true),
+        ),
+        ("regular", vec!["#abcdef", "#123456"], None),
+        ("ordered-sequential", vec![], None),
+        ("ordered-sequential", vec!["#abcdef", "invalid"], None),
+    ] {
+        // Compare with a synthetic name that cannot exist in the measured table.
+        let run = |name: &str| {
+            let palette = ColorPalette {
+                name: Some(name.to_owned()),
+                palette_type: Some(kind.to_owned()),
+                custom: Some(true),
+                colors: written.iter().map(|c| (*c).to_owned()).collect(),
+            };
+            let (_, scale, codes) = with_measure_color(Some(named_ramp(name)), vec![palette]);
+            (scale.and_then(|s| s.ramp), codes)
+        };
+        let actual = run("tableau-blue");
+        assert_eq!(
+            actual.0,
+            expected.map(|diverging| Ramp {
+                diverging,
+                colors: written.iter().map(|&color| color.to_owned()).collect(),
+                ..Ramp::default()
+            }),
+            "{kind}"
+        );
+        assert_eq!(actual, run("Synthetic workbook palette"), "{kind}");
+    }
+}
+
+fn palette_falls_back(name: &str) -> bool {
+    use rfm_ir::app::ColorSpec;
+
+    let (color, scale, codes) = with_measure_color(Some(named_ramp(name)), vec![]);
+    codes == ["ASM0103"]
+        && matches!(
+            color,
+            Some(ColorSpec::Field {
+                continuous: true,
+                ..
+            })
+        )
+        && scale.is_none()
+}
+
+#[test]
+fn measured_palette_name_matching_is_exact() {
+    let wrong: Vec<_> = [
+        " tableau-blue",
+        "tableau-blue ",
+        "tableau-blu",
+        "x-tableau-blue",
+        "tableau-blue-longer",
+        "TABLEAU-blue",
+    ]
+    .into_iter()
+    .filter(|name| !palette_falls_back(name))
+    .collect();
+    assert!(wrong.is_empty(), "expected fallback for {wrong:?}");
+}
+
+#[test]
+fn measured_palette_leaves_the_unknown_name_fallback_intact() {
+    assert!(palette_falls_back("unmeasured-palette"));
+}
+
+fn assert_first_declared_scale(schemes: [rfm_ir::visual::ColorScheme; 2], colors: &[&str]) {
+    use rfm_ir::app::ColorSpec;
+
+    let input = with_measure_color_layers(schemes.into_iter().map(Some).collect(), vec![]);
+    let sheet = input
+        .sheets
+        .iter()
+        .find(|s| s.name == "Sales by Region")
+        .unwrap();
+    let [a, b] = sheet.chart.as_ref().unwrap().layers.as_slice() else {
+        panic!("expected two layers");
+    };
+    let scales: Vec<_> = input
+        .scales
+        .iter()
+        .filter(|s| s.sheet == sheet.id)
+        .collect();
+    let [scale] = scales.as_slice() else {
+        panic!("expected one scale");
+    };
+    assert_eq!(scale.ramp.as_ref().unwrap().colors, colors);
+    for layer in [a, b] {
+        assert!(
+            matches!(&layer.color, Some(ColorSpec::Ramp { scale: name }) if name == &scale.name)
+        );
+    }
+}
+
+#[test]
+fn measured_palette_keeps_the_first_declared_scale_for_two_layers() {
+    let colors = ["#ff0000", "#ffffff", "#0000ff"];
+    assert_first_declared_scale([custom_ramp(&colors), named_ramp("tableau-blue")], &colors);
+}
+
+#[test]
+fn measured_palette_first_keeps_its_scale_for_the_authored_layer() {
+    let (name, _, colors) = MEASURED_RAMPS[3];
+    assert_first_declared_scale(
+        [
+            named_ramp(name),
+            custom_ramp(&["#ff0000", "#ffffff", "#0000ff"]),
+        ],
+        &colors.split_whitespace().collect::<Vec<_>>(),
+    );
+}
+
+#[test]
+fn measured_palette_mark_and_legend_name_the_same_scale() {
+    use rfm_ir::app::{ColorSpec, LegendChannel};
+
+    let (mut prepared, capture) = prepare();
+    let name = "Segment Shapes";
+    let plan = prepared
+        .visual
+        .worksheets
+        .iter_mut()
+        .find(|w| w.name == name)
+        .unwrap();
+    plan.layers[0].color.as_mut().unwrap().scheme = Some(named_ramp("tableau-blue"));
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)));
+    let sheet = input.sheets.iter().find(|s| s.name == name).unwrap();
+    let Some(ColorSpec::Ramp { scale }) = &sheet.chart.as_ref().unwrap().layers[0].color else {
+        panic!("mark has no ramp");
+    };
+    let tab = input.dashboards.iter().find(|p| p.name == name).unwrap();
+    let legends: Vec<_> = tab
+        .zones
+        .iter()
+        .filter_map(|z| match &z.content {
+            ZoneRender::Legend {
+                channel: LegendChannel::Color,
+                scale,
+                ..
+            } => Some(scale),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(legends, [scale]);
+    let color_scale = input.scales.iter().find(|s| &s.name == scale).unwrap();
+    assert_eq!(
+        color_scale.ramp.as_ref().unwrap().colors,
+        MEASURED_RAMPS[3].2.split_whitespace().collect::<Vec<_>>()
+    );
+}
+
 /// The golden input with the bar chart's reference lines changed by `change`: its sheet and the
 /// codes raised.
 fn with_references(

@@ -1,7 +1,6 @@
 //! G4b's check of a continuous color legend: its range and its colors (unless the library's
-//! default ramp stands in for Tableau's own) against the workbook's ramp over Tableau's values,
-//! by the rule `docs/spikes/assembler.md` states (written here independently of the library's
-//! implementation).
+//! default ramp stands in for Tableau's own) against the declared ramp over Tableau's values.
+//! The interpolation is written independently of the library's implementation.
 
 use rfm_ir::app::Ramp;
 use serde_json::Value;
