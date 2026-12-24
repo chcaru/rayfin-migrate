@@ -14,6 +14,7 @@ use super::*;
 
 mod mapping;
 mod project;
+mod transport;
 
 const CAPTURE: &[u8] =
     include_bytes!("../../../../powerbi/tests/fixtures/invented_comparison/capture.json");

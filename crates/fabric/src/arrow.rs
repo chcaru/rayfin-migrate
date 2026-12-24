@@ -20,9 +20,16 @@
 //! columnar format's `Message.fbs` and `Schema.fbs`.
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 use crate::dax::{DaxType, DaxValue};
+use crate::http::Clock;
 use crate::lz4::{Lz4Error, decompress_frame};
+pub use bounded::BoundedTable;
+use bounded::Budget;
+
+mod bounded;
+pub(crate) use bounded::BODY;
 
 /// Why an Arrow answer could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -77,15 +84,49 @@ impl ArrowTable {
 ///
 /// [`ArrowError`] when the bytes are not a sequence of Arrow IPC streams in the subset above.
 pub fn read_streams(bytes: &[u8]) -> Result<Vec<ArrowTable>, ArrowError> {
+    decode(bytes, Budget::new(None), Stream::finish)
+}
+
+pub(crate) fn read_bounded(
+    bytes: &[u8],
+    clock: &dyn Clock,
+    deadline: Instant,
+) -> Result<Vec<BoundedTable>, ArrowError> {
+    if bytes.len() > BODY {
+        return Err(malformed("too many response bytes"));
+    }
+    decode(
+        bytes,
+        Budget::new(Some((clock, deadline))),
+        |stream, complete| {
+            let date32_columns = stream
+                .fields
+                .iter()
+                .map(|f| matches!(f.kind, Kind::Date { millis: false }))
+                .collect();
+            BoundedTable {
+                table: stream.finish(complete),
+                date32_columns,
+            }
+        },
+    )
+}
+
+fn decode<T>(
+    bytes: &[u8],
+    mut budget: Budget<'_>,
+    finish: impl Fn(Stream, bool) -> T,
+) -> Result<Vec<T>, ArrowError> {
     let mut reader = Reader { bytes, at: 0 };
     let mut tables = Vec::new();
     let mut current: Option<Stream> = None;
     while !reader.is_empty() {
+        budget.tick()?;
         let Some((metadata, body)) = reader.message()? else {
             let stream = current
                 .take()
                 .ok_or_else(|| malformed("an end of stream before a schema"))?;
-            tables.push(stream.finish(true));
+            tables.push(finish(stream, true));
             continue;
         };
         let message = Table::root(metadata)?;
@@ -95,29 +136,39 @@ pub fn read_streams(bytes: &[u8]) -> Result<Vec<ArrowTable>, ArrowError> {
             .ok_or_else(|| malformed("a message without a header"))?;
         match header {
             SCHEMA => {
-                if let Some(stream) = current.take() {
-                    tables.push(stream.finish(false));
+                if budget.strict() && (current.is_some() || !body.is_empty()) {
+                    return Err(malformed("a schema with a body or before end of stream"));
                 }
-                current = Some(Stream::new(&header_table)?);
+                if let Some(stream) = current.take() {
+                    tables.push(finish(stream, false));
+                }
+                budget.stream(tables.len() + 1)?;
+                current = Some(Stream::new(&header_table, &mut budget)?);
             }
             DICTIONARY_BATCH => {
                 let stream = current
                     .as_mut()
                     .ok_or_else(|| malformed("a dictionary batch before a schema"))?;
-                stream.dictionary(&header_table, body)?;
+                stream.dictionary(&header_table, body, &mut budget)?;
             }
             RECORD_BATCH => {
                 let stream = current
                     .as_mut()
                     .ok_or_else(|| malformed("a record batch before a schema"))?;
-                stream.batch(&header_table, body)?;
+                stream.batch(&header_table, body, &mut budget)?;
             }
             other => return Err(ArrowError::Unsupported(format!("message header {other}"))),
         }
     }
-    if let Some(stream) = current {
-        tables.push(stream.finish(false));
+    if budget.strict() && (current.is_some() || tables.is_empty()) {
+        return Err(malformed(
+            "the response has no complete stream or is missing end of stream",
+        ));
     }
+    if let Some(stream) = current {
+        tables.push(finish(stream, false));
+    }
+    budget.tick()?;
     Ok(tables)
 }
 
@@ -420,12 +471,31 @@ struct Field {
 }
 
 impl Field {
-    fn read(table: &Table<'_>) -> Result<Self, ArrowError> {
-        let name = table.string(0)?.unwrap_or_default().to_owned();
-        if !table.tables(5)?.is_empty() {
+    fn read(table: &Table<'_>, budget: &mut Budget<'_>) -> Result<Self, ArrowError> {
+        let name = table.string(0)?.unwrap_or_default();
+        budget.charge(name.len(), 2)?;
+        let name = name.to_owned();
+        let nested = if budget.strict() {
+            table.vector(5)?.is_some_and(|(_, len)| len != 0)
+        } else {
+            !table.tables(5)?.is_empty()
+        };
+        if nested {
             return Err(ArrowError::Unsupported(format!("nested types ({name})")));
         }
-        let kind = Kind::read(table.u8(2, 0)?, table.table(3)?)?;
+        let tag = table.u8(2, 0)?;
+        let ty = table.table(3)?;
+        if budget.strict()
+            && tag == 8
+            && let Some(date) = ty
+            && !matches!(date.i16(0, 1)?, 0 | 1)
+        {
+            return Err(malformed("an unknown date unit"));
+        }
+        let kind = Kind::read(tag, ty)?;
+        if budget.strict() && matches!(kind, Kind::Decimal { scale } if scale > 38) {
+            return Err(malformed("a decimal scale above Decimal128 precision"));
+        }
         let dictionary = match table.table(4)? {
             Some(encoding) => {
                 let index = encoding
@@ -451,12 +521,32 @@ struct Stream {
 }
 
 impl Stream {
-    fn new(schema: &Table<'_>) -> Result<Self, ArrowError> {
-        let fields = schema
+    fn new(schema: &Table<'_>, budget: &mut Budget<'_>) -> Result<Self, ArrowError> {
+        if budget.strict() {
+            let n = schema.vector(1)?.map_or(0, |(_, n)| n);
+            budget.columns(n)?;
+            budget.charge(n, 256)?;
+            if n == 0 || schema.i16(0, 0)? != 0 {
+                return Err(malformed("an empty or non-little-endian schema"));
+            }
+        }
+        let fields: Vec<Field> = schema
             .tables(1)?
             .iter()
-            .map(Field::read)
+            .map(|field| Field::read(field, budget))
             .collect::<Result<_, _>>()?;
+        if budget.strict() {
+            for (i, field) in fields.iter().enumerate() {
+                if let Some((id, _)) = field.dictionary
+                    && fields[..i].iter().any(|other| {
+                        other.dictionary.is_some_and(|(other_id, _)| other_id == id)
+                            && other.kind != field.kind
+                    })
+                {
+                    return Err(malformed("a dictionary ID with incompatible value kinds"));
+                }
+            }
+        }
         Ok(Self {
             fields,
             dictionaries: BTreeMap::new(),
@@ -468,9 +558,9 @@ impl Stream {
         ArrowTable {
             fields: self
                 .fields
-                .iter()
+                .into_iter()
                 .map(|f| ArrowField {
-                    name: f.name.clone(),
+                    name: f.name,
                     data_type: f.kind.dax_type(),
                 })
                 .collect(),
@@ -479,7 +569,12 @@ impl Stream {
         }
     }
 
-    fn dictionary(&mut self, batch: &Table<'_>, body: &[u8]) -> Result<(), ArrowError> {
+    fn dictionary(
+        &mut self,
+        batch: &Table<'_>,
+        body: &[u8],
+        budget: &mut Budget<'_>,
+    ) -> Result<(), ArrowError> {
         let id = batch.i64(0, 0)?;
         let kind = self
             .fields
@@ -490,9 +585,27 @@ impl Stream {
         let data = batch
             .table(1)?
             .ok_or_else(|| malformed("a dictionary batch without data"))?;
-        let mut columns = Batch::new(&data, body)?.columns(&[(kind, None)], &self.dictionaries)?;
+        let bounded_delta = if budget.strict() {
+            Some(batch.bool(2)?)
+        } else {
+            None
+        };
+        let prior = if bounded_delta == Some(true) {
+            self.dictionaries
+                .get(&id)
+                .ok_or_else(|| malformed("a delta dictionary without a base"))?
+                .len()
+        } else {
+            0
+        };
+        let reader = Batch::new(&data, body, 1, prior, budget)?;
+        budget.charge(1, 128)?;
+        let mut columns = reader.columns(&[(kind, None)], &self.dictionaries, budget)?;
         let values = columns.pop().unwrap_or_default();
-        if batch.bool(2)? {
+        if match bounded_delta {
+            Some(delta) => delta,
+            None => batch.bool(2)?,
+        } {
             self.dictionaries.entry(id).or_default().extend(values);
         } else {
             self.dictionaries.insert(id, values);
@@ -500,15 +613,44 @@ impl Stream {
         Ok(())
     }
 
-    fn batch(&mut self, batch: &Table<'_>, body: &[u8]) -> Result<(), ArrowError> {
+    fn batch(
+        &mut self,
+        batch: &Table<'_>,
+        body: &[u8],
+        budget: &mut Budget<'_>,
+    ) -> Result<(), ArrowError> {
+        let bounded_reader = if budget.strict() {
+            Some(Batch::new(
+                batch,
+                body,
+                self.fields.len(),
+                self.rows.len(),
+                budget,
+            )?)
+        } else {
+            None
+        };
+        budget.charge(self.fields.len(), 96)?;
         let layout: Vec<(Kind, Option<(i64, Kind)>)> =
             self.fields.iter().map(|f| (f.kind, f.dictionary)).collect();
-        let reader = Batch::new(batch, body)?;
+        let reader = match bounded_reader {
+            Some(reader) => reader,
+            None => Batch::new(batch, body, 0, 0, budget)?,
+        };
         let length = reader.length;
-        let columns = reader.columns(&layout, &self.dictionaries)?;
+        let columns = reader.columns(&layout, &self.dictionaries, budget)?;
         for r in 0..length {
-            self.rows
-                .push(columns.iter().map(|c| c[r].clone()).collect());
+            budget.tick()?;
+            let row = if budget.strict() {
+                let mut row = Vec::with_capacity(columns.len());
+                for column in &columns {
+                    row.push(clone_cell(&column[r], budget)?);
+                }
+                row
+            } else {
+                columns.iter().map(|c| c[r].clone()).collect()
+            };
+            self.rows.push(row);
         }
         Ok(())
     }
@@ -524,20 +666,60 @@ struct Batch<'a> {
 }
 
 impl<'a> Batch<'a> {
-    fn new(table: &Table<'_>, body: &'a [u8]) -> Result<Self, ArrowError> {
+    fn new(
+        table: &Table<'_>,
+        body: &'a [u8],
+        cols: usize,
+        prior: usize,
+        budget: &mut Budget<'_>,
+    ) -> Result<Self, ArrowError> {
         let length =
             usize::try_from(table.i64(0, 0)?).map_err(|_| malformed("a negative batch length"))?;
+        if budget.strict() {
+            budget.batch(
+                length,
+                prior
+                    .checked_add(length)
+                    .ok_or_else(|| malformed("row count overflow"))?,
+                cols,
+            )?;
+            let nodes = table.vector(1)?.map_or(0, |(_, n)| n);
+            let buffers = table.vector(2)?.map_or(0, |(_, n)| n);
+            if nodes != cols || buffers > 3 * cols {
+                return Err(malformed("batch metadata does not fit the flat schema"));
+            }
+            budget.charge(nodes + buffers, 16)?;
+        }
         let compressed = match table.table(3)? {
+            Some(compression) if budget.strict() && compression.u8(1, 0)? != 0 => {
+                return Err(malformed("an unknown compression method"));
+            }
             Some(compression) => match compression.u8(0, 0)? {
                 0 => true,
                 _ => return Err(ArrowError::Unsupported("Zstandard compression".to_owned())),
             },
             None => false,
         };
+        let nodes = table.pairs(1)?;
+        let buffers = table.pairs(2)?;
+        if budget.strict() {
+            let mut end = 0;
+            for &(offset, len) in &buffers {
+                if offset < 0 || len < 0 || (len > 0 && offset < end) {
+                    return Err(malformed("overlapping or negative buffers"));
+                }
+                end = end.max(
+                    offset
+                        .checked_add(len)
+                        .filter(|n| *n <= body.len() as i64)
+                        .ok_or_else(|| malformed("a buffer outside its body"))?,
+                );
+            }
+        }
         Ok(Self {
             length,
-            nodes: table.pairs(1)?,
-            buffers: table.pairs(2)?,
+            nodes,
+            buffers,
             compressed,
             body,
         })
@@ -549,6 +731,7 @@ impl<'a> Batch<'a> {
         &self,
         layout: &[(Kind, Option<(i64, Kind)>)],
         dictionaries: &BTreeMap<i64, Vec<DaxValue>>,
+        budget: &mut Budget<'_>,
     ) -> Result<Vec<Vec<DaxValue>>, ArrowError> {
         if layout.len() != self.nodes.len() {
             return Err(malformed("a batch whose nodes do not match the schema"));
@@ -566,7 +749,7 @@ impl<'a> Batch<'a> {
                     let values = dictionaries
                         .get(&id)
                         .ok_or_else(|| malformed("an index into a dictionary not yet sent"))?;
-                    let indices = self.values(index, length, null_count, &mut buffer)?;
+                    let indices = self.values(index, length, null_count, &mut buffer, budget)?;
                     indices
                         .into_iter()
                         .map(|i| match i {
@@ -574,15 +757,18 @@ impl<'a> Batch<'a> {
                             DaxValue::Int64(i) => usize::try_from(i)
                                 .ok()
                                 .and_then(|i| values.get(i))
-                                .cloned()
-                                .ok_or_else(|| malformed("an index outside its dictionary")),
+                                .ok_or_else(|| malformed("an index outside its dictionary"))
+                                .and_then(|value| clone_cell(value, budget)),
                             _ => Err(malformed("a dictionary index that is not an integer")),
                         })
                         .collect::<Result<_, _>>()?
                 }
-                None => self.values(kind, length, null_count, &mut buffer)?,
+                None => self.values(kind, length, null_count, &mut buffer, budget)?,
             };
             columns.push(column);
+        }
+        if budget.strict() && buffer != self.buffers.len() {
+            return Err(malformed("extra buffers after the last column"));
         }
         Ok(columns)
     }
@@ -594,27 +780,61 @@ impl<'a> Batch<'a> {
         length: usize,
         null_count: i64,
         buffer: &mut usize,
+        budget: &mut Budget<'_>,
     ) -> Result<Vec<DaxValue>, ArrowError> {
+        if budget.strict() && !(0..=length as i64).contains(&null_count) {
+            return Err(malformed("invalid null count"));
+        }
         if kind == Kind::Null {
+            if budget.strict() && null_count != length as i64 {
+                return Err(malformed("invalid null count for the Null type"));
+            }
             return Ok(vec![DaxValue::Blank; length]);
         }
-        let validity = self.buffer(buffer)?;
+        let validity = self.buffer(buffer, budget)?;
+        if budget.strict()
+            && (null_count != 0 || !validity.is_empty())
+            && (validity.len() < length.div_ceil(8)
+                || (0..length)
+                    .filter(|i| validity[i / 8] >> (i % 8) & 1 == 0)
+                    .count() as i64
+                    != null_count)
+        {
+            return Err(malformed("invalid validity buffer"));
+        }
         let valid = |i: usize| {
             null_count == 0
                 || validity.is_empty()
                 || validity.get(i / 8).is_some_and(|b| b >> (i % 8) & 1 == 1)
         };
-        let data = self.buffer(buffer)?;
+        let data = self.buffer(buffer, budget)?;
         let fixed = |width: usize, i: usize| -> Result<&[u8], ArrowError> {
             data.get(i * width..(i + 1) * width)
                 .ok_or_else(|| malformed("a value outside its buffer"))
         };
         let mut out = Vec::with_capacity(length);
         let strings = match kind {
-            Kind::Utf8 { large } => Some((large, self.buffer(buffer)?)),
+            Kind::Utf8 { large } => Some((large, self.buffer(buffer, budget)?)),
             _ => None,
         };
+        if budget.strict() {
+            let minimum = match kind {
+                Kind::Null => 0,
+                Kind::Bool => length.div_ceil(8),
+                Kind::Int { bytes, .. } | Kind::Float { bytes } => length * bytes,
+                Kind::Utf8 { large } => (length + 1) * if large { 8 } else { 4 },
+                Kind::Decimal { .. } => length * 16,
+                Kind::Date { millis: false } => length * 4,
+                Kind::Date { millis: true } | Kind::Timestamp { .. } => length * 8,
+            };
+            if data.len() < minimum && !(length == 0 && data.is_empty()) {
+                return Err(malformed("a value buffer shorter than its column"));
+            }
+        }
         for i in 0..length {
+            if i % 64 == 0 {
+                budget.tick()?;
+            }
             if !valid(i) {
                 out.push(DaxValue::Blank);
                 continue;
@@ -630,25 +850,36 @@ impl<'a> Batch<'a> {
                 Kind::Bool => {
                     DaxValue::Boolean(data.get(i / 8).is_some_and(|b| b >> (i % 8) & 1 == 1))
                 }
-                Kind::Decimal { scale } => DaxValue::Decimal(decimal_text(
-                    i128::from_le_bytes(array(fixed(16, i)?)?),
-                    scale,
-                )),
+                Kind::Decimal { scale } => {
+                    budget.charge(1, 128)?;
+                    DaxValue::Decimal(decimal_text(
+                        i128::from_le_bytes(array(fixed(16, i)?)?),
+                        scale,
+                    ))
+                }
                 Kind::Date { millis: false } => {
                     let days = i64::from(i32::from_le_bytes(array(fixed(4, i)?)?));
-                    DaxValue::DateTime(date_time_text(days * MILLIS_PER_DAY))
+                    time_cell(days * MILLIS_PER_DAY, budget)?
                 }
                 Kind::Date { millis: true } => {
-                    DaxValue::DateTime(date_time_text(i64::from_le_bytes(array(fixed(8, i)?)?)))
+                    let millis = i64::from_le_bytes(array(fixed(8, i)?)?);
+                    time_cell(millis, budget)?
                 }
                 Kind::Timestamp { per_second } => {
                     let value = i64::from_le_bytes(array(fixed(8, i)?)?);
                     let millis = if per_second >= 1_000 {
+                        if budget.strict() && value % (per_second / 1_000) != 0 {
+                            return Err(malformed("a timestamp finer than milliseconds"));
+                        }
                         value / (per_second / 1_000)
+                    } else if budget.strict() {
+                        value
+                            .checked_mul(1_000)
+                            .ok_or_else(|| malformed("a timestamp outside range"))?
                     } else {
                         value * 1_000
                     };
-                    DaxValue::DateTime(date_time_text(millis))
+                    time_cell(millis, budget)?
                 }
                 Kind::Utf8 { .. } => {
                     let Some((large, text)) = &strings else {
@@ -670,9 +901,11 @@ impl<'a> Batch<'a> {
                         .zip(usize::try_from(end).ok())
                         .and_then(|(s, e)| text.get(s..e))
                         .ok_or_else(|| malformed("a string outside its buffer"))?;
+                    budget.charge(bytes.len(), 1)?;
                     DaxValue::String(
-                        String::from_utf8(bytes.to_vec())
-                            .map_err(|_| malformed("a string that is not UTF-8"))?,
+                        std::str::from_utf8(bytes)
+                            .map_err(|_| malformed("a string that is not UTF-8"))?
+                            .to_owned(),
                     )
                 }
             });
@@ -681,7 +914,11 @@ impl<'a> Batch<'a> {
     }
 
     /// The next buffer's bytes, decompressed.
-    fn buffer(&self, next: &mut usize) -> Result<std::borrow::Cow<'a, [u8]>, ArrowError> {
+    fn buffer(
+        &self,
+        next: &mut usize,
+        budget: &mut Budget<'_>,
+    ) -> Result<std::borrow::Cow<'a, [u8]>, ArrowError> {
         let &(offset, length) = self
             .buffers
             .get(*next)
@@ -704,11 +941,28 @@ impl<'a> Batch<'a> {
         }
         let uncompressed = usize::try_from(uncompressed)
             .map_err(|_| malformed("a negative uncompressed length"))?;
-        Ok(std::borrow::Cow::Owned(decompress_frame(
-            frame,
-            uncompressed,
-        )?))
+        budget.charge(uncompressed, 1)?;
+        Ok(std::borrow::Cow::Owned(if budget.strict() {
+            crate::lz4::decompress_bounded(frame, uncompressed, || budget.tick().is_err())?
+        } else {
+            decompress_frame(frame, uncompressed)?
+        }))
     }
+}
+
+fn clone_cell(value: &DaxValue, budget: &mut Budget<'_>) -> Result<DaxValue, ArrowError> {
+    if let DaxValue::String(s) | DaxValue::DateTime(s) | DaxValue::Decimal(s) = value {
+        budget.charge(s.len(), 1)?;
+    }
+    Ok(value.clone())
+}
+
+fn time_cell(millis: i64, budget: &mut Budget<'_>) -> Result<DaxValue, ArrowError> {
+    if budget.strict() && !(-62_167_219_200_000..253_402_300_800_000).contains(&millis) {
+        return Err(malformed("a date-time outside calendar range"));
+    }
+    budget.charge(1, 64)?;
+    Ok(DaxValue::DateTime(date_time_text(millis)))
 }
 
 fn array<const N: usize>(bytes: &[u8]) -> Result<[u8; N], ArrowError> {

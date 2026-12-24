@@ -15,6 +15,8 @@ use rfm_powerbi::inventory::{
 use rfm_powerbi::{Entry, codes, produce};
 use serde::Serialize;
 
+#[cfg(test)]
+mod bounded;
 mod report;
 
 /// Arguments of `power-bi`.

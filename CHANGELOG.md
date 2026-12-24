@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Bound Power BI Arrow queries in the library
+
+The bounded Arrow library transport is tested against a local stand-in, with a test-only
+typed app-result adapter. No command uses the transport. There is no independent group-count query.
+The offline Power BI command still sends no query; its outputs and rule print are unchanged.
+
 ## 2026-12-23: Experimental filled maps account for omitted rows
 
 The map counts each outline once by its ID, even when loaded both inline and

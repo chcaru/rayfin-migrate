@@ -345,6 +345,20 @@ impl PowerBiClient {
         text: &str,
         time_limit: Duration,
     ) -> Result<(Request, Response), Error> {
+        self.dax_request(workspace_id, dataset_id, text, |r| r.time_limit(time_limit))
+    }
+
+    pub(crate) fn clock(&self) -> &dyn crate::http::Clock {
+        self.http.clock()
+    }
+
+    pub(crate) fn dax_request(
+        &self,
+        workspace_id: &str,
+        dataset_id: &str,
+        text: &str,
+        configure: impl FnOnce(Request) -> Request,
+    ) -> Result<(Request, Response), Error> {
         let request = Request::new(
             Method::Post,
             self.dataset_url(workspace_id, dataset_id, "executeDaxQueries"),
@@ -352,8 +366,8 @@ impl PowerBiClient {
         )
         .json(&serde_json::json!({ "query": text }))?
         .header("Accept", "application/vnd.apache.arrow.stream")
-        .idempotent()
-        .time_limit(time_limit);
+        .idempotent();
+        let request = configure(request);
         let request = match &self.dax_quota {
             Some(quota) => request.quota(quota.clone()),
             None => request,

@@ -218,10 +218,21 @@ impl RequestQuota {
 
     /// Waits until a request may be sent, counts it as sent, and returns how long it waited.
     pub fn acquire(&self, clock: &dyn Clock) -> Duration {
+        self.acquire_impl(clock, None).unwrap_or_default()
+    }
+
+    pub(crate) fn acquire_before(&self, clock: &dyn Clock, deadline: Instant) -> Option<Duration> {
+        self.acquire_impl(clock, Some(deadline))
+    }
+
+    fn acquire_impl(&self, clock: &dyn Clock, deadline: Option<Instant>) -> Option<Duration> {
         let mut waited = Duration::ZERO;
         loop {
+            if deadline.is_some_and(|end| clock.now() >= end) {
+                return None;
+            }
             let wait = self
-                .acquire_shared(clock)
+                .acquire_shared(clock, deadline.is_some())
                 .unwrap_or_else(|| self.acquire_local(clock.now()));
             match wait {
                 None => {
@@ -230,9 +241,14 @@ impl RequestQuota {
                         state.waited += waited;
                         state.waits += 1;
                     }
-                    return waited;
+                    return Some(waited);
                 }
                 Some(pause) => {
+                    if deadline
+                        .is_some_and(|end| pause >= end.saturating_duration_since(clock.now()))
+                    {
+                        return None;
+                    }
                     clock.sleep(pause);
                     waited += pause;
                 }
@@ -243,7 +259,7 @@ impl RequestQuota {
     /// One try through the identity's window: `None` when there is none or it failed (the local
     /// window then decides), else the wait (`Some(None)` when the request was counted).
     #[allow(clippy::option_option)]
-    fn acquire_shared(&self, clock: &dyn Clock) -> Option<Option<Duration>> {
+    fn acquire_shared(&self, clock: &dyn Clock, nonblocking: bool) -> Option<Option<Duration>> {
         let window = self.shared.get()?.as_ref()?;
         let now = clock.now();
         let local_pause = self
@@ -254,8 +270,15 @@ impl RequestQuota {
         if let Some(pause) = local_pause {
             return Some(Some(pause));
         }
-        match window.try_send(millis_since_epoch(clock.wall()), self.per_minute) {
+        match window.send(
+            millis_since_epoch(clock.wall()),
+            self.per_minute,
+            nonblocking,
+        ) {
             Ok(wait) => Some(wait.map(Duration::from_millis)),
+            Err(error) if nonblocking && error.kind() == std::io::ErrorKind::WouldBlock => {
+                Some(Some(Duration::from_millis(10)))
+            }
             Err(_) => {
                 self.lock().shared_failures += 1;
                 None
@@ -295,6 +318,10 @@ impl RequestQuota {
     /// Holds every request of this quota, and of every process sharing its window, for `delay`
     /// from now: the time a 429 said to retry after.
     pub fn pause_for(&self, clock: &dyn Clock, delay: Duration) {
+        self.pause(clock, delay, false);
+    }
+
+    pub(crate) fn pause(&self, clock: &dyn Clock, delay: Duration, nonblocking: bool) {
         let until = clock.now() + delay;
         {
             let mut state = self.lock();
@@ -304,7 +331,7 @@ impl RequestQuota {
         }
         if let Some(Some(window)) = self.shared.get()
             && window
-                .pause_until(millis_since_epoch(clock.wall() + delay))
+                .pause(millis_since_epoch(clock.wall() + delay), nonblocking)
                 .is_err()
         {
             self.lock().shared_failures += 1;
@@ -417,9 +444,14 @@ fn full_until(sends: &[u64], limit: u32) -> Option<u64> {
 }
 
 impl SharedWindow {
-    /// Counts a request sent at `now` if the window has room, else returns how long to wait.
+    #[cfg(test)]
     fn try_send(&self, now: u64, per_minute: u32) -> std::io::Result<Option<u64>> {
-        self.update(|older, file| {
+        self.send(now, per_minute, false)
+    }
+
+    /// Counts a request sent at `now` if the window has room, else returns how long to wait.
+    fn send(&self, now: u64, per_minute: u32, nonblocking: bool) -> std::io::Result<Option<u64>> {
+        self.update(nonblocking, |older, file| {
             prune_sends(&mut older.sent, now);
             prune_pause(&mut older.paused_until, now);
             for window in [&mut file.execute_queries, &mut file.execute_dax_queries] {
@@ -484,8 +516,13 @@ impl SharedWindow {
 
     /// Holds the endpoint's requests until `until`. The older file is left alone: its pause
     /// would hold this binary's requests to the other endpoint too.
+    #[cfg(test)]
     fn pause_until(&self, until: u64) -> std::io::Result<()> {
-        self.update(|_, file| {
+        self.pause(until, false)
+    }
+
+    fn pause(&self, until: u64, nonblocking: bool) -> std::io::Result<()> {
+        self.update(nonblocking, |_, file| {
             let window = file.window(self.endpoint);
             if window.paused_until.is_none_or(|paused| paused < until) {
                 window.paused_until = Some(until);
@@ -498,13 +535,14 @@ impl SharedWindow {
     /// parse (a write cut short) is read as empty.
     fn update<T>(
         &self,
+        nonblocking: bool,
         change: impl FnOnce(&mut WindowFile, &mut EndpointsFile) -> T,
     ) -> std::io::Result<T> {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let mut older = open_locked(&self.older)?;
-        let result = open_locked(&self.path).and_then(|mut file| {
+        let mut older = open_locked(&self.older, nonblocking)?;
+        let result = open_locked(&self.path, nonblocking).and_then(|mut file| {
             let result = read_change_write(&mut older, &mut file, change);
             let unlocked = file.unlock();
             let result = result?;
@@ -518,14 +556,18 @@ impl SharedWindow {
     }
 }
 
-fn open_locked(path: &Path) -> std::io::Result<File> {
+fn open_locked(path: &Path, nonblocking: bool) -> std::io::Result<File> {
     let file = OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .open(path)?;
-    file.lock()?;
+    if nonblocking {
+        file.try_lock()?;
+    } else {
+        file.lock()?;
+    }
     Ok(file)
 }
 

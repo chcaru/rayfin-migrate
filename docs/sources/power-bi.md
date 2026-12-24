@@ -885,10 +885,22 @@ An unreadable capture or other input error exits 1 without a finished card; inva
 2. A finished offline card exits 5 (`notFullyCompared`), never a pass. Neither card contains
 cell data, queries or the capture's published identities.
 
+Separately, the Fabric library's bounded Arrow path is tested against a local stand-in
+with a test-only typed app-result adapter. No command uses it, and it doesn't attest the
+model or run an independent group-count query. The library uses the earlier of 30 seconds
+per request and the caller's deadline; this assumes a prompt token provider, because
+synchronous token lookup cannot be interrupted. It caps received bytes across attempts
+at 16 MiB and combined decoder inflation and allocation at 64 MiB. It allows up to
+10,000 rows per result or entries per dictionary, 128 columns per stream, 500,000 cells,
+and 256 record and dictionary batches combined. It reads at most one data stream plus one
+terminal error stream. Only the complete recorded refusal shape and code establish a
+refusal; local limits, incomplete replies and unverified trailers hold the comparison.
+
 ## Version 1 capture records
 
-The Power BI library can compare one visual with a caller-supplied native table. The
-page's results are read by tooling outside this repository. The library does not execute queries.
+The `rfm-powerbi` comparison crate can compare one visual with a caller-supplied native
+table. The page's results are read by tooling outside this repository; the comparison
+crate does not execute queries.
 
 - A UTF-8 JSON record has `version: 1`, `source: "powerBi"`, `report` (`id`, `revision`),
   `model` (`id`, `revision`, `dataEpoch`), `idForm` (`live` or `fixtureAlias`),

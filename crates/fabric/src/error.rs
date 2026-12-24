@@ -11,6 +11,9 @@ use crate::capacity::Refusal;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
+    /// An opted-in bounded request did not receive a complete response body.
+    #[error("the bounded response body could not be read in full")]
+    IncompleteBody,
     /// The service answered with an error status.
     #[error("{0}")]
     Api(Box<ApiError>),

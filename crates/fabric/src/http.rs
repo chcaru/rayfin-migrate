@@ -132,7 +132,7 @@ impl fmt::Display for Method {
 }
 
 /// A request to send.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Request {
     method: Method,
     url: String,
@@ -142,6 +142,26 @@ pub struct Request {
     idempotency: Idempotency,
     time_limit: Option<Duration>,
     quota: Option<Arc<RequestQuota>>,
+    bound: Option<(Instant, u64)>,
+}
+
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut debug = f.debug_struct("Request");
+        debug
+            .field("method", &self.method)
+            .field("url", &self.url)
+            .field("audience", &self.audience)
+            .field("headers", &self.headers)
+            .field("body", &self.body)
+            .field("idempotency", &self.idempotency)
+            .field("time_limit", &self.time_limit)
+            .field("quota", &self.quota);
+        if let Some(bound) = self.bound {
+            debug.field("bound", &bound);
+        }
+        debug.finish()
+    }
 }
 
 impl Request {
@@ -162,7 +182,13 @@ impl Request {
             idempotency,
             time_limit: None,
             quota: None,
+            bound: None,
         }
+    }
+
+    pub(crate) fn bounded(mut self, deadline: Instant, bytes: u64) -> Self {
+        self.bound = Some((deadline, bytes));
+        self
     }
 
     /// Sends every attempt within `quota`: each waits for it ([`RequestQuota::acquire`]), and a
@@ -415,8 +441,12 @@ impl HttpClient {
     /// [`Error::Transport`] when the service cannot be reached, [`Error::Token`] when no token
     /// is available.
     pub fn send_any_status(&self, request: &Request) -> Result<Response, Error> {
-        let limit = request.time_limit.unwrap_or(self.retry.default_time_limit);
+        let default_limit = request.time_limit.unwrap_or(self.retry.default_time_limit);
         let started = self.clock.now();
+        let limit = request.bound.map_or(default_limit, |(deadline, _)| {
+            deadline.saturating_duration_since(started)
+        });
+        let mut bytes = request.bound.map(|(_, bytes)| bytes);
         let timed_out = |attempts: u32| Error::TimedOut {
             method: request.method.to_string(),
             url: request.display_url().to_owned(),
@@ -426,14 +456,20 @@ impl HttpClient {
         let mut retry = 0;
         let mut retries = Vec::new();
         let mut quota_wait = Duration::ZERO;
-        // The time waited for the quota is not the request's: it does not count against its
-        // limit.
+        // Quota waits count against the time limit only for a bounded request.
         let elapsed = |quota_wait: Duration| {
             self.clock
                 .now()
                 .duration_since(started)
-                .saturating_sub(quota_wait)
+                .saturating_sub(if request.bound.is_some() {
+                    Duration::ZERO
+                } else {
+                    quota_wait
+                })
         };
+        if limit.is_zero() && request.bound.is_some() {
+            return Err(timed_out(0));
+        }
         if let Some(quota) = &request.quota
             && let Ok(token) = self.tokens.token(request.audience)
         {
@@ -443,18 +479,26 @@ impl HttpClient {
         }
         loop {
             if let Some(quota) = &request.quota {
-                quota_wait += quota.acquire(self.clock.as_ref());
+                quota_wait += match request.bound {
+                    Some((deadline, _)) => quota
+                        .acquire_before(self.clock.as_ref(), deadline)
+                        .ok_or_else(|| timed_out(retry))?,
+                    None => quota.acquire(self.clock.as_ref()),
+                };
             }
             let remaining = limit.saturating_sub(elapsed(quota_wait));
             if remaining.is_zero() {
                 return Err(timed_out(retry));
             }
             let attempt_started = self.clock.now();
-            let outcome = match self.send_once(request, remaining) {
+            let outcome = match self.send_once(request, remaining, bytes) {
                 Err(Attempt::OutOfTime) => return Err(timed_out(retry + 1)),
                 Err(Attempt::Failed(error)) => Err(error),
                 Ok(response) => Ok(response),
             };
+            if let (Some(left), Ok(response)) = (&mut bytes, &outcome) {
+                *left -= response.body.len() as u64;
+            }
             let retryable = match &outcome {
                 Ok(response) if response.status == 429 => Some(response.retry_after()),
                 Ok(response)
@@ -479,7 +523,7 @@ impl HttpClient {
                     && let Some(quota) = &request.quota
                 {
                     // The allowance is the user's: every request sharing the quota waits too.
-                    quota.pause_for(self.clock.as_ref(), delay);
+                    quota.pause(self.clock.as_ref(), delay, request.bound.is_some());
                 }
                 // A pause that leaves no time for the next attempt ends the request with the
                 // answer it had: a refusal is reported as one, never as a time-out.
@@ -506,7 +550,12 @@ impl HttpClient {
     }
 
     /// One attempt, cut off after `remaining`.
-    fn send_once(&self, request: &Request, remaining: Duration) -> Result<Response, Attempt> {
+    fn send_once(
+        &self,
+        request: &Request,
+        remaining: Duration,
+        bytes: Option<u64>,
+    ) -> Result<Response, Attempt> {
         let token = self.tokens.token(request.audience)?;
         let transport = |message: String| Error::Transport {
             method: request.method.to_string(),
@@ -517,7 +566,15 @@ impl HttpClient {
             ureq::Error::Timeout(ureq::Timeout::Global) => Attempt::OutOfTime,
             other => Attempt::Failed(transport(format!("{context}{other}"))),
         };
-        let limit = Some(remaining);
+        let limit = Some(if let Some((deadline, _)) = request.bound {
+            let remaining = deadline.saturating_duration_since(self.clock.now());
+            if remaining.is_zero() {
+                return Err(Attempt::OutOfTime);
+            }
+            remaining
+        } else {
+            remaining
+        });
         let mut builder = http::Request::builder()
             .method(request.method.as_str())
             .uri(&request.url)
@@ -565,9 +622,15 @@ impl HttpClient {
             response
                 .body_mut()
                 .with_config()
-                .limit(self.max_response_bytes)
+                .limit(bytes.unwrap_or(self.max_response_bytes))
                 .read_to_vec()
-                .map_err(|e| failed("cannot read the response body: ", e))?
+                .map_err(|e| {
+                    if bytes.is_some() {
+                        Attempt::Failed(Error::IncompleteBody)
+                    } else {
+                        failed("cannot read the response body: ", e)
+                    }
+                })?
         };
         Ok(Response {
             status,

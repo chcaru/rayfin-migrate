@@ -1,0 +1,112 @@
+//! Service I/O for the certified static app request, deliberately not wired to dispatch.
+
+use std::time::Instant;
+
+use rfm_fabric::{
+    arrow::{ArrowTable, BoundedTable},
+    dax::{DaxType, DaxValue},
+    dax_requests::{BoundedFailure, ExecuteDaxQueriesTransport},
+};
+use rfm_powerbi::comparison::{
+    NativeType,
+    join::{AppRequest, Atom, Band, QueryFailure, ResultColumn, ResultRow, TypedResult},
+};
+
+pub(super) fn app(
+    transport: &ExecuteDaxQueriesTransport,
+    deadline: Instant,
+    request: AppRequest<'_>,
+) -> Result<TypedResult, QueryFailure> {
+    let [] = request.arguments();
+    let result = project(
+        transport
+            .bounded_table(request.dax(), deadline)
+            .map_err(classify)?,
+    )?;
+    if Instant::now() >= deadline {
+        return Err(QueryFailure::Incomplete);
+    }
+    Ok(result)
+}
+
+fn classify(error: BoundedFailure) -> QueryFailure {
+    match error {
+        BoundedFailure::NotRun => QueryFailure::NotRun,
+        BoundedFailure::Refused => QueryFailure::Refused,
+        _ => QueryFailure::Incomplete,
+    }
+}
+
+pub(super) fn project(answer: BoundedTable) -> Result<TypedResult, QueryFailure> {
+    let BoundedTable {
+        table: ArrowTable { fields, rows, .. },
+        date32_columns,
+    } = answer;
+    let columns = fields
+        .into_iter()
+        .zip(&date32_columns)
+        .map(|(field, date)| ResultColumn {
+            name: field.name,
+            ty: match field.data_type {
+                DaxType::Boolean => NativeType::Bool,
+                DaxType::String => NativeType::Text,
+                DaxType::Int64 => NativeType::I64,
+                DaxType::Decimal => NativeType::Decimal4,
+                DaxType::Double => NativeType::F64,
+                DaxType::DateTime if *date => NativeType::Date,
+                DaxType::DateTime => NativeType::DateTime,
+                _ => NativeType::Unread,
+            },
+        })
+        .collect();
+    let rows = rows
+        .into_iter()
+        .map(|row| {
+            let cells = row
+                .into_iter()
+                .zip(&date32_columns)
+                .map(|(cell, date)| {
+                    Ok(match cell {
+                        DaxValue::Blank => Atom::Blank,
+                        DaxValue::Boolean(v) => Atom::Boolean(v),
+                        DaxValue::Int64(v) => Atom::Integer(v),
+                        DaxValue::Double(v) if v.is_finite() => Atom::Real(v),
+                        DaxValue::String(v) => Atom::Text(v),
+                        DaxValue::Decimal(v) => decimal(&v).ok_or(QueryFailure::Incomplete)?,
+                        DaxValue::DateTime(v) if *date => Atom::Date(
+                            v.strip_suffix("T00:00:00")
+                                .ok_or(QueryFailure::Incomplete)?
+                                .into(),
+                        ),
+                        DaxValue::DateTime(v) => Atom::DateTime(v),
+                        _ => return Err(QueryFailure::Incomplete),
+                    })
+                })
+                .collect::<Result<_, _>>()?;
+            // The app's static query returns only detail rows, not total bands.
+            Ok(ResultRow {
+                band: Band::Detail,
+                cells,
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(TypedResult { columns, rows })
+}
+
+fn decimal(value: &str) -> Option<Atom> {
+    let (whole, fraction) = value.split_once('.')?;
+    let fraction = fraction.trim_end_matches('0');
+    let (negative, whole) = whole
+        .strip_prefix('-')
+        .map_or((false, whole), |s| (true, s));
+    let scale = u8::try_from(fraction.len()).ok()?;
+    let coefficient = whole
+        .bytes()
+        .chain(fraction.bytes())
+        .try_fold(0i128, |n, digit| {
+            let digit = i128::from(digit.checked_sub(b'0').filter(|d| *d <= 9)?);
+            n.checked_mul(10)?
+                .checked_add(if negative { -digit } else { digit })
+        })?;
+    Some(Atom::Decimal { coefficient, scale })
+}

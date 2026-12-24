@@ -18,6 +18,9 @@ use crate::error::Error;
 use crate::http::decode_error;
 use crate::powerbi::PowerBiClient;
 
+mod bounded;
+pub use bounded::BoundedFailure;
+
 /// The columns of the error rowset the endpoint answers for a statement that fails.
 const ERROR_CODE: &str = "ErrorCode";
 const ERROR_MESSAGE: &str = "ErrorMessage";

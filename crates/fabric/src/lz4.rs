@@ -20,6 +20,22 @@ const MIN_MATCH: usize = 4;
 /// [`Lz4Error`] when the frame is cut short, has an unknown magic or version, refers back
 /// before the start of its output, or decodes to another length than `expected`.
 pub fn decompress_frame(frame: &[u8], expected: usize) -> Result<Vec<u8>, Lz4Error> {
+    decompress(frame, expected, None)
+}
+
+pub(crate) fn decompress_bounded(
+    frame: &[u8],
+    expected: usize,
+    expired: impl Fn() -> bool,
+) -> Result<Vec<u8>, Lz4Error> {
+    decompress(frame, expected, Some(&expired))
+}
+
+fn decompress(
+    frame: &[u8],
+    expected: usize,
+    expired: Option<&dyn Fn() -> bool>,
+) -> Result<Vec<u8>, Lz4Error> {
     let mut input = Input {
         bytes: frame,
         at: 0,
@@ -45,6 +61,7 @@ pub fn decompress_frame(frame: &[u8], expected: usize) -> Result<Vec<u8>, Lz4Err
     let _header_checksum = input.u8()?;
     let mut out = Vec::with_capacity(expected);
     loop {
+        check_time(expired)?;
         let size = input.u32()?;
         if size == 0 {
             break;
@@ -52,10 +69,14 @@ pub fn decompress_frame(frame: &[u8], expected: usize) -> Result<Vec<u8>, Lz4Err
         let stored = size & 0x8000_0000 != 0;
         let length = usize::try_from(size & 0x7FFF_FFFF).map_err(|_| Lz4Error("a block size"))?;
         let block = input.take(length)?;
+        // Only bounded callers check room before writes; keep default error precedence.
         if stored {
+            if expired.is_some() {
+                check_room(&out, length, expected)?;
+            }
             out.extend_from_slice(block);
         } else {
-            decompress_block(block, &mut out)?;
+            decompress_block(block, &mut out, expected, expired)?;
         }
         if out.len() > expected {
             return Err(Lz4Error("more bytes than the buffer's length"));
@@ -67,6 +88,9 @@ pub fn decompress_frame(frame: &[u8], expected: usize) -> Result<Vec<u8>, Lz4Err
     if content_checksum {
         input.skip(4)?;
     }
+    if expired.is_some() && !input.is_empty() {
+        return Err(Lz4Error("extra bytes after the LZ4 frame"));
+    }
     if out.len() != expected {
         return Err(Lz4Error("fewer bytes than the buffer's length"));
     }
@@ -74,14 +98,23 @@ pub fn decompress_frame(frame: &[u8], expected: usize) -> Result<Vec<u8>, Lz4Err
 }
 
 /// Appends one LZ4 block's bytes to `out`; a match may copy any byte already in `out`.
-fn decompress_block(block: &[u8], out: &mut Vec<u8>) -> Result<(), Lz4Error> {
+fn decompress_block(
+    block: &[u8],
+    out: &mut Vec<u8>,
+    expected: usize,
+    expired: Option<&dyn Fn() -> bool>,
+) -> Result<(), Lz4Error> {
     let mut input = Input {
         bytes: block,
         at: 0,
     };
     while !input.is_empty() {
+        check_time(expired)?;
         let token = input.u8()?;
         let literals = input.length(usize::from(token >> 4))?;
+        if expired.is_some() {
+            check_room(out, literals, expected)?;
+        }
         out.extend_from_slice(input.take(literals)?);
         if input.is_empty() {
             break;
@@ -91,14 +124,36 @@ fn decompress_block(block: &[u8], out: &mut Vec<u8>) -> Result<(), Lz4Error> {
             return Err(Lz4Error("a match before the start of the output"));
         }
         let length = input.length(usize::from(token & 0x0F))? + MIN_MATCH;
+        if expired.is_some() {
+            check_room(out, length, expected)?;
+        }
         let start = out.len() - offset;
         // A match may overlap the bytes it writes, so it is copied one byte at a time.
         for i in 0..length {
+            if expired.is_some() && i % 4096 == 0 {
+                check_time(expired)?;
+            }
             let byte = out[start + i];
             out.push(byte);
         }
     }
     Ok(())
+}
+
+fn check_time(expired: Option<&dyn Fn() -> bool>) -> Result<(), Lz4Error> {
+    if expired.is_some_and(|check| check()) {
+        Err(Lz4Error("the decoding deadline elapsed"))
+    } else {
+        Ok(())
+    }
+}
+
+fn check_room(out: &[u8], len: usize, expected: usize) -> Result<(), Lz4Error> {
+    if len > expected.saturating_sub(out.len()) {
+        Err(Lz4Error("more bytes than the buffer's length"))
+    } else {
+        Ok(())
+    }
 }
 
 struct Input<'a> {
@@ -150,6 +205,65 @@ impl<'a> Input<'a> {
             }
         }
         Ok(length)
+    }
+}
+
+#[cfg(test)]
+mod bounded_tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    fn frame(block: &[u8], stored: bool) -> Vec<u8> {
+        [
+            &[4, 34, 77, 24, 0x60, 0x40, 0x82][..],
+            &((block.len() as u32) | (u32::from(stored) << 31)).to_le_bytes(),
+            block,
+            &[0; 4],
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn bounded_lz4_rejects_writes_before_the_later_block_error() {
+        for (block, stored) in [
+            (&[0x30, b'x', b'y'][..], false),
+            (&[0x20, b'x', b'y', 3, 0], false),
+            (&[0x10, b'x', 1, 0, 0, 0, 0], false),
+            (b"xy", true),
+        ] {
+            assert_eq!(
+                decompress_bounded(&frame(block, stored), 1, || false),
+                Err(Lz4Error("more bytes than the buffer's length")),
+                "block {block:?}, stored {stored}"
+            );
+        }
+    }
+
+    #[test]
+    fn bounded_lz4_rejects_a_frame_tail_and_checks_time_during_a_match() {
+        let mut frame = frame(b"x", true);
+        assert_eq!(
+            decompress_bounded(&frame, 1, || true),
+            Err(Lz4Error("the decoding deadline elapsed"))
+        );
+        frame.push(0);
+        assert_eq!(
+            decompress_bounded(&frame, 1, || false),
+            Err(Lz4Error("extra bytes after the LZ4 frame"))
+        );
+
+        let checks = Cell::new(0);
+        let expired = || {
+            checks.set(checks.get() + 1);
+            checks.get() >= 2
+        };
+        let mut out = Vec::new();
+        assert_eq!(
+            decompress_block(&[0x10, b'x', 1, 0], &mut out, 5, Some(&expired)),
+            Err(Lz4Error("the decoding deadline elapsed"))
+        );
+        assert_eq!(out, b"x");
     }
 }
 

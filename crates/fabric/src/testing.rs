@@ -88,6 +88,14 @@ impl Reply {
         }
     }
 
+    /// Sends headers and an incomplete body, then waits for the client to abandon it.
+    pub(crate) fn stalled_body(prefix: &[u8]) -> Self {
+        Self {
+            hang: true,
+            ..Self::status(200).bytes(prefix)
+        }
+    }
+
     pub(crate) fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.to_owned(), value.to_owned()));
         self
@@ -411,6 +419,17 @@ fn serve(
         all.push(request);
     }
     if reply.hang {
+        if reply.status != 0 {
+            let mut out = &stream;
+            write!(
+                out,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                reply.body.len() + 1
+            )
+            .ok()?;
+            out.write_all(&reply.body).ok()?;
+            out.flush().ok()?;
+        }
         // Reads until the client closes the connection (end of stream or an error).
         let mut rest = [0_u8; 256];
         while matches!(reader.read(&mut rest), Ok(n) if n > 0) {}

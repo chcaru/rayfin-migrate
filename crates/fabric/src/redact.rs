@@ -149,7 +149,7 @@ impl Redactor {
                 role,
                 last: Box::new(self.error(*last)),
             },
-            other @ (Error::Io(_) | Error::OrphanedJob { .. }) => other,
+            other @ (Error::Io(_) | Error::OrphanedJob { .. } | Error::IncompleteBody) => other,
         }
     }
     /// Redacts every string inside a JSON value, in place.
