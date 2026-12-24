@@ -1,5 +1,7 @@
 use rfm_powerbi::revision::Revision;
 
+mod definitions;
+
 use super::{fixture, input, run_fixture};
 use crate::power_bi::report::{Offline, ReportCapture};
 

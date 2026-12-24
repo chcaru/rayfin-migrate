@@ -905,8 +905,12 @@ not used by a command. Missing evidence or a 403 does not prove a definition is
 unpublished. Fabric definition reads require read and write permissions, refresh history
 requires dataset Write, and Read alone can yield limited dataset metadata. The libraries
 do not establish a live revision, engine locale, query cache state or personal report state.
-No definition is fetched or compared yet. The revision recipe does not accept binary parts
-such as registered pictures, or paths with punctuation such as `(`, `)`, `&` and `%`.
+Bounded definition reads and an exact match for the invented comparison project are built
+and tested with local stand-ins, not used by a command. The explicit `PBIR` and `TMDL`
+format options on Core Get Item Definition have not been verified against the service.
+Diagram-layout files, model Copilot parts and report images are outside this closed match.
+The revision recipe does not accept binary parts such as registered pictures, or paths with
+punctuation such as `(`, `)`, `&` and `%`.
 
 ## Version 1 capture records
 

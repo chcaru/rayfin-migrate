@@ -16,6 +16,7 @@ use crate::project::{Directory, DirectoryParts, Reader};
 use crate::read::path_bound;
 use crate::{Error, List, ModelBinding, Text};
 
+pub(crate) mod attested;
 mod binding;
 mod definition;
 mod keys;

@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-23: Read and match Power BI definitions in the libraries
+
+The libraries add bounded definition reads and an exact revision match for the invented
+comparison project. These checks are built and tested with local stand-ins, not used by a command.
+
 ## 2026-12-23: Carry four measured Tableau colour ramps
 
 Rerunning a workbook can change its mark colours and colour legends if it

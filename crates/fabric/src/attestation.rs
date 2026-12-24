@@ -10,6 +10,34 @@ use crate::{Audience, Error, HttpClient};
 
 const METADATA_BODY_LIMIT: u64 = 16 * 1024 * 1024;
 
+pub(crate) fn definition_request(
+    http: &HttpClient,
+    method: Method,
+    url: String,
+    deadline: Instant,
+) -> Result<Response, RevisionMismatch> {
+    let request =
+        Request::new(method, url, Audience::Fabric).bounded(deadline, METADATA_BODY_LIMIT);
+    let request = if matches!(method, Method::Post) {
+        request.bytes(Vec::new())
+    } else {
+        request
+    };
+    let response = http
+        .without_retries()
+        .send_any_status(&request)
+        .map_err(|error| {
+            RevisionMismatch::new(match error {
+                Error::TimedOut { .. } => Cause::Deadline,
+                Error::IncompleteBody => Cause::IncompleteBody,
+                Error::Token { .. } => Cause::Token,
+                _ => Cause::Transport,
+            })
+        })?;
+    before_deadline(http, deadline)?;
+    Ok(response)
+}
+
 /// Why a read could not supply evidence, without IDs, tokens or reply text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -93,6 +121,27 @@ pub struct Target {
 }
 
 impl Target {
+    /// Checks the closed short or expanded PBIR connection string against the selected IDs.
+    /// Both names must come from the independently checked workspace and model.
+    pub fn matches_connection(&self, connection: &str, workspace: &str, catalog: &str) -> bool {
+        let mut keys = 0;
+        connection.split(';').all(|field| {
+            let Some((key, value)) = field.split_once('=') else { return false; };
+            #[rustfmt::skip]
+            let bit = match key.to_ascii_lowercase().as_str() {
+                "semanticmodelid" if Guid::parse(value).is_ok_and(|id| id == self.model) => 1,
+                "data source" if !workspace.is_empty()
+                    && value.strip_prefix("powerbi://api.powerbi.com/v1.0/myorg/") == Some(workspace) => 2,
+                "initial catalog" if !catalog.is_empty() && value == catalog => 4,
+                "integrated security" if value == "ClaimsToken" => 8,
+                _ => return false,
+            };
+            let unique = keys & bit == 0;
+            keys |= bit;
+            unique
+        }) && matches!(keys, 1 | 15)
+    }
+
     /// Checks all three selectors before any request can be constructed.
     ///
     /// # Errors

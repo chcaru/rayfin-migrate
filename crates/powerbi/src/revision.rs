@@ -14,6 +14,9 @@ use crate::Limits;
 use crate::budget::Budget;
 use crate::json::{self, Json, Value};
 
+mod definitions;
+pub use definitions::{DefinitionEvidence, DefinitionParts};
+
 /// A definition cannot supply a revision under the supported recipe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -24,6 +27,21 @@ pub enum Error {
     /// A part is malformed or cannot be represented without changing its meaning.
     #[error("invalid definition bytes")]
     Content,
+    /// The report does not bind to the checked model.
+    #[error("definition binding")]
+    Binding,
+    /// An unexpected part was added.
+    #[error("definition addition")]
+    Addition,
+    /// The normalized parts differ.
+    #[error("definition changed")]
+    Changed,
+    /// Import storage cannot be established.
+    #[error("definition partition mode")]
+    Mode,
+    /// The opened path set is not the proven comparison project scope.
+    #[error("definition coverage")]
+    Coverage,
 }
 
 /// The sorted, normalized parts used for exact comparison and hashing.

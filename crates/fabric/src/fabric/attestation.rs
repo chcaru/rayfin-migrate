@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+mod definitions;
+
 use super::{FabricClient, Item};
 use crate::Audience;
 use crate::attestation::{

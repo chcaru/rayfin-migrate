@@ -11,6 +11,8 @@ use crate::http::Clock;
 use crate::testing::{FakeClock, FakeServer, Reply};
 use crate::{AccessToken, Error, FabricClient, PowerBiClient, TokenProvider};
 
+mod definitions;
+
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const R: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const M: &str = "cccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -317,6 +319,10 @@ fn metadata_token_and_transport_failures_keep_distinct_causes() {
         (Arc::new(Tokens::default()), Cause::Transport),
     ] {
         let http = HttpClient::new(tokens).with_clock(clock.clone());
+        let http = http.with_retry(crate::http::RetryPolicy {
+            max_retries: 0,
+            ..Default::default()
+        });
         let pbi = PowerBiClient::with_base_url(http, &base);
         assert_eq!(
             pbi.check_report(&target(), clock.now() + Duration::from_secs(60)),

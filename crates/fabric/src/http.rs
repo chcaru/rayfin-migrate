@@ -314,6 +314,12 @@ fn millis(duration: Duration) -> u64 {
 }
 
 impl Response {
+    pub(crate) fn header_values<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> {
+        self.headers.iter().filter_map(move |(key, value)| {
+            key.eq_ignore_ascii_case(name).then_some(value.as_str())
+        })
+    }
+
     /// The first value of a header, matched case-insensitively.
     #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
@@ -373,6 +379,16 @@ impl fmt::Debug for HttpClient {
 const USER_AGENT: &str = concat!("rayfin-migrate/", env!("CARGO_PKG_VERSION"));
 
 impl HttpClient {
+    pub(crate) fn shares_read_context(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.clock, &other.clock) && Arc::ptr_eq(&self.tokens, &other.tokens)
+    }
+
+    pub(crate) fn without_retries(&self) -> Self {
+        let mut client = self.clone();
+        client.retry.max_retries = 0;
+        client
+    }
+
     /// A client with the default retry policy and the system clock.
     #[must_use]
     pub fn new(tokens: Arc<dyn TokenProvider>) -> Self {
