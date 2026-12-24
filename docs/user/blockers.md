@@ -77,7 +77,7 @@ carries an omission. Both are named.
 
 | Name | In Tableau terms | What to do |
 |---|---|---|
-| <a id="layerCopies"></a>`layerCopies` | Several layers at one grain (for example, a dual axis) where whether Tableau lists each mark once or once per layer is not established. | **wait**, **by hand**. |
+| <a id="layerCopies"></a>`layerCopies` | Several layers at one grain (for example, a dual axis) where it is not established whether Tableau lists each mark once or once per layer. The report names the uncertain arrangement, such as a quick percent of total on one of two different axes. | **wait**, **by hand**. |
 | <a id="paneGrains"></a>`paneGrains` | Panes at different levels of detail in one view. | **wait**, **by hand**. |
 | <a id="measureNames"></a>`measureNames` | Measure Names is used. | **wait**, **by hand**. |
 | <a id="measureNamesSameAxis"></a>`measureNamesSameAxis` | Measure Names on layers that draw the same axis measure. | **wait**, **by hand**. |

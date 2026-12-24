@@ -2430,6 +2430,504 @@ fn layer_copies_refuse_a_discrete_aggregate_added_only_on_a_later_card() {
     }
 }
 
+fn with_card_encodings(mut worksheet: String, pane: &str, encodings: &str) -> String {
+    let start = worksheet.find(pane).unwrap();
+    let end = start + worksheet[start..].find("</pane>").unwrap();
+    worksheet.insert_str(end, &format!("<encodings>{encodings}</encodings>"));
+    worksheet
+}
+
+fn assert_listing_refused(plan: &DataPlan, name: &str, reason: &str) {
+    let worksheet = sheet(plan, name);
+    assert!(worksheet.query.is_none(), "{name} must not plan");
+    assert!(
+        worksheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == "layerCopies" && b.message.contains(reason)),
+        "{name}: expected {reason}, got {:?}",
+        worksheet.blockers
+    );
+}
+
+const HEADER_CONTINUOUS_REASON: &str = "dimension that is not a continuous date truncation";
+const PERCENT_FOLD_REASON: &str = "has a quick percent of total on an axis";
+const LINE_SYMBOL_REASON: &str = "folds a line with circles or shapes under a raw discrete header";
+
+fn raw_continuous_date(worksheet: &str) -> String {
+    worksheet
+        .replace("derivation='Month-Trunc'", "derivation='None'")
+        .replace("tmn:Sold On:qk", "none:Sold On:qk")
+}
+
+fn later_card_aggregate_over_time(worksheet: &str) -> String {
+    let mut worksheet = worksheet.replace(
+        "<column-instance column='[Area]'",
+        "<column-instance column='[Amount]' derivation='Max' \
+         name='[max:Amount:ok]' pivot='key' type='ordinal' />\
+         <column-instance column='[Area]'",
+    );
+    worksheet = worksheet.replacen("<mark class='Bar' />", "<mark class='Automatic' />", 2);
+    let start = worksheet.find("<pane id='2'").unwrap();
+    worksheet.replace_range(
+        start..,
+        &worksheet[start..].replace("<mark class='Bar' />", "<mark class='Circle' />"),
+    );
+    with_card_encodings(
+        worksheet,
+        "<pane id='2'",
+        "<color column='[federated.shop].[max:Amount:ok]' />",
+    )
+}
+
+#[test]
+fn layer_listing_guards_hold_a_later_card_aggregate_over_a_raw_dimension() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, |ws| {
+        raw_continuous_date(&later_card_aggregate_over_time(ws))
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, HEADER_CONTINUOUS_REASON);
+}
+
+#[test]
+fn layer_listing_guards_hold_raw_continuous_date_without_card_aggregates() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, raw_continuous_date);
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, HEADER_CONTINUOUS_REASON);
+}
+
+#[test]
+fn layer_listing_guards_a_discrete_truncation_does_not_clear_a_raw_continuous_date() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, |ws| {
+        raw_continuous_date(&later_card_aggregate_over_time(ws))
+            .replace(
+                "</datasource-dependencies>",
+                "<column-instance column='[Sold On]' derivation='Month-Trunc' \
+                 name='[tmn:Sold On:ok]' pivot='key' type='ordinal' /></datasource-dependencies>",
+            )
+            .replace(
+                "<cols>([federated.shop].[none:Area:nk]",
+                "<cols>([federated.shop].[tmn:Sold On:ok]",
+            )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, HEADER_CONTINUOUS_REASON);
+}
+
+#[test]
+fn layer_listing_guards_keep_a_later_card_aggregate_over_a_truncation() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, later_card_aggregate_over_time);
+    assert_layers_list_once(&fixture, name, &["Area", "Sold On (Start of Month)"]);
+}
+
+#[test]
+fn layer_listing_guards_keep_a_merged_group_over_a_raw_continuous_dimension() {
+    let name = "Grains Folded Merge";
+    let fixture = with_grains_worksheet(name, |ws| {
+        ws.replace(
+            "</datasource-dependencies>",
+            "<column datatype='date' name='[Sold On]' role='dimension' type='ordinal' />\
+             <column-instance column='[Sold On]' derivation='None' name='[none:Sold On:qk]' \
+             pivot='key' type='quantitative' /></datasource-dependencies>",
+        )
+        .replace(
+            "<cols>[federated.shop].[none:Area:nk]</cols>",
+            "<cols>([federated.shop].[none:Area:nk] * [federated.shop].[none:Sold On:qk])</cols>",
+        )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_eq!(
+        layer_copy_sets(query(&plan, name)),
+        [
+            (&[1][..], vec!["Area", "Sold On", "Channel"]),
+            (&[2, 3][..], vec!["Area", "Sold On"]),
+        ]
+    );
+}
+
+fn quick_percent_axis(worksheet: &str, axis: &str, stacked: bool) -> String {
+    let running_total = if stacked {
+        "<table-calc ordering-type='Rows' type='CumTotal' />"
+    } else {
+        ""
+    };
+    let instance = format!("name='{axis}' pivot='key' type='quantitative'");
+    worksheet.replace(
+        &format!("{instance} />"),
+        &format!(
+            "{instance}>{running_total}\
+             <table-calc ordering-type='Rows' type='PctTotal' /></column-instance>"
+        ),
+    )
+}
+
+fn percent_header_cards(worksheet: String) -> String {
+    with_card_encodings(
+        worksheet,
+        "<pane id='1'",
+        "<color column='[federated.shop].[none:Area:nk]' />\
+         <text column='[federated.shop].[sum:Amount:qk]' />",
+    )
+}
+
+#[test]
+fn layer_listing_guards_hold_stacked_percent_under_a_header() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        percent_header_cards(quick_percent_axis(ws, "[avg:Amount:qk]", true))
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(blocked(&plan).contains(&(name, vec!["layerCopies", "stackedTableCalcs"])));
+    assert_listing_refused(&plan, name, PERCENT_FOLD_REASON);
+}
+
+#[test]
+fn layer_listing_guards_hold_stacked_percent_with_detail_and_no_shelf_dimension() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        // The captured Detail view also has a measure on the opposite shelf.
+        let detail = "<lod column='[federated.shop].[none:Area:nk]' />";
+        let ws = quick_percent_axis(ws, "[avg:Amount:qk]", true)
+            .replace("<cols>[federated.shop].[none:Area:nk]</cols>", "<cols />")
+            .replacen("<mark class='Bar' />", "<mark class='Line' />", 2);
+        let ws = with_card_encodings(ws, "<pane>", detail);
+        let ws = with_card_encodings(ws, "<pane id='1'", detail);
+        with_card_encodings(
+            ws,
+            "<pane id='2'",
+            &format!("<color column='[federated.shop].[avg:Amount:qk]' />{detail}"),
+        )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(blocked(&plan).contains(&(name, vec!["layerCopies", "stackedTableCalcs"])));
+    assert_listing_refused(&plan, name, PERCENT_FOLD_REASON);
+}
+
+fn assert_single_percent_refused(axis: &str) {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        percent_header_cards(quick_percent_axis(ws, axis, false))
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, PERCENT_FOLD_REASON);
+    assert!(
+        blocked(&plan).contains(&(name, vec!["layerCopies"])),
+        "{axis}"
+    );
+}
+
+#[test]
+fn layer_listing_guards_hold_a_single_percent_on_first_axis() {
+    assert_single_percent_refused("[sum:Amount:qk]");
+}
+
+#[test]
+fn layer_listing_guards_hold_a_single_percent_on_second_axis() {
+    assert_single_percent_refused("[avg:Amount:qk]");
+}
+
+#[test]
+fn layer_listing_guards_keep_a_repeated_percent_axis_listed_once() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        quick_percent_axis(
+            &header_without_continuous_dimension(ws),
+            "[sum:Amount:qk]",
+            false,
+        )
+    });
+    assert_layers_list_once(&fixture, name, &["Area"]);
+}
+
+#[test]
+fn layer_listing_guards_keep_an_older_refusal_for_distinct_percent_axes() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        let ws = quick_percent_axis(ws, "[avg:Amount:qk]", false)
+            .replace("<cols>[federated.shop].[none:Area:nk]</cols>", "<cols />");
+        ["<pane>", "<pane id='1'", "<pane id='2'"].into_iter().fold(
+            mixed_layer_marks(&ws, "Line", "Area"),
+            |ws, pane| {
+                with_card_encodings(
+                    ws,
+                    pane,
+                    "<color column='[federated.shop].[none:Area:nk]' />",
+                )
+            },
+        )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(
+        &plan,
+        name,
+        "with no dimension on its shelves splits its marks",
+    );
+}
+
+#[test]
+fn layer_listing_guards_keep_a_per_layer_answer_with_a_percent_axis() {
+    let name = "Layers Two Measures Trend Measure Colour";
+    let fixture =
+        with_grains_worksheet(name, |ws| quick_percent_axis(ws, "[sum:Amount:qk]", false));
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    let sets = layer_copy_sets(query(&plan, name));
+    assert_eq!(sets.len(), 2);
+    assert_eq!((sets[0].0, sets[1].0), (&[1][..], &[2][..]));
+}
+
+#[test]
+fn layer_listing_guards_keep_side_by_side_percent_measures_listed_once() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        quick_percent_axis(ws, "[avg:Amount:qk]", false).replace("fold='true'", "fold='false'")
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(query(&plan, name).grains.is_empty());
+}
+
+#[test]
+fn layer_listing_guards_keep_three_folded_measures_with_percent_listed_once() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        let mut ws = quick_percent_axis(ws, "[avg:Amount:qk]", false)
+            .replace(
+                "</datasource-dependencies>",
+                "<column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' \
+                 pivot='key' type='quantitative' /></datasource-dependencies>",
+            )
+            .replace(
+                " + [federated.shop].[avg:Amount:qk])</rows>",
+                " + [federated.shop].[avg:Amount:qk] + [federated.shop].[min:Amount:qk])</rows>",
+            );
+        let start = ws.find("<pane id='2'").unwrap();
+        let end = start + ws[start..].find("</pane>").unwrap() + "</pane>".len();
+        let third = ws[start..end]
+            .replace("id='2'", "id='3'")
+            .replace("y-index='1'", "y-index='2'")
+            .replace("avg:Amount:qk", "min:Amount:qk");
+        ws.insert_str(end, &third);
+        ws
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(query(&plan, name).grains.is_empty());
+}
+
+fn mixed_layer_marks(worksheet: &str, first: &str, second: &str) -> String {
+    let start = worksheet.find("<pane id='1'").unwrap();
+    let second_pane = worksheet.find("<pane id='2'").unwrap();
+    format!(
+        "{}{}{}",
+        &worksheet[..start],
+        worksheet[start..second_pane]
+            .replace("<mark class='Bar' />", &format!("<mark class='{first}' />")),
+        worksheet[second_pane..].replace(
+            "<mark class='Bar' />",
+            &format!("<mark class='{second}' />")
+        ),
+    )
+}
+
+#[test]
+fn layer_listing_guards_hold_line_and_circles_on_raw_headers() {
+    let name = "Layer Copies";
+    for symbol in ["Circle", "Shape"] {
+        let fixture = with_grains_worksheet(name, |ws| {
+            let ws = header_without_continuous_dimension(ws)
+                .replace(
+                    "<column-instance column='[Area]'",
+                    "<column caption='Step' datatype='integer' name='[Calc_Step]' role='dimension' \
+                     type='ordinal'><calculation class='tableau' formula='INT([Amount])' /></column>\
+                     <column-instance column='[Calc_Step]' derivation='None' \
+                     name='[none:Calc_Step:ok]' pivot='key' type='ordinal' />\
+                     <column-instance column='[Area]'",
+                )
+                .replace(
+                    "<cols>[federated.shop].[none:Area:nk]</cols>",
+                    "<cols>[federated.shop].[none:Calc_Step:ok]</cols>",
+                );
+            mixed_layer_marks(&ws, "Line", symbol)
+        });
+        let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+        assert_listing_refused(&plan, name, LINE_SYMBOL_REASON);
+    }
+}
+
+#[test]
+fn layer_listing_guards_hold_line_and_circles_on_a_raw_rows_header() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        mixed_layer_marks(&header_without_continuous_dimension(ws), "Line", "Circle")
+            .replace("scope='rows'", "scope='cols'")
+            .replace("y-axis-name", "x-axis-name")
+            .replace("y-index", "x-index")
+            .replace("<rows>", "<cols>")
+            .replace("</rows>", "</cols>")
+            .replacen(
+                "<cols>[federated.shop].[none:Area:nk]</cols>",
+                "<rows>[federated.shop].[none:Area:nk]</rows>",
+                1,
+            )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, LINE_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_listing_guards_keep_line_and_circles_without_shelf_dimensions_listed_once() {
+    let name = "Layers Two Measures";
+    let fixture = with_grains_worksheet(name, |ws| {
+        mixed_layer_marks(ws, "Line", "Circle")
+            .replace("<cols>[federated.shop].[none:Area:nk]</cols>", "<cols />")
+    });
+    assert_layers_list_once(&fixture, name, &[]);
+}
+
+fn coloured_line_and_circles(worksheet: &str) -> String {
+    let ws = header_without_continuous_dimension(worksheet).replace(
+        "</datasource-dependencies>",
+        "<column datatype='string' name='[Channel]' role='dimension' type='nominal' />\
+         <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' \
+         pivot='key' type='nominal' /></datasource-dependencies>",
+    );
+    ["<pane>", "<pane id='1'", "<pane id='2'"].into_iter().fold(
+        mixed_layer_marks(&ws, "Line", "Circle"),
+        |ws, pane| {
+            with_card_encodings(
+                ws,
+                pane,
+                "<color column='[federated.shop].[none:Channel:nk]' />",
+            )
+        },
+    )
+}
+
+#[test]
+fn layer_listing_guards_hold_line_and_symbols_coloured_by_a_dimension() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, coloured_line_and_circles);
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, LINE_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_listing_guards_hold_a_repeated_table_calc_despite_an_existing_alias_refusal() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        coloured_line_and_circles(ws)
+            .replace("[sum:Amount:qk]", "[usr:Calc_RunSum:qk]")
+            .replace(
+                "<column-instance column='[Amount]' derivation='Sum' \
+                 name='[usr:Calc_RunSum:qk]' pivot='key' type='quantitative' />",
+                "<column caption='Running Sum' datatype='real' name='[Calc_RunSum]' role='measure' \
+                 type='quantitative'><calculation class='tableau' formula='RUNNING_SUM(SUM([Amount]))' /></column>\
+                 <column-instance column='[Calc_RunSum]' derivation='User' \
+                 name='[usr:Calc_RunSum:qk]' pivot='key' type='quantitative'>\
+                 <table-calc ordering-type='Rows' /></column-instance>",
+            )
+    })
+    .replacen(
+        "<column datatype='string' name='[Area]' role='dimension' semantic-role='[State].[Name]' type='nominal' />",
+        "<column datatype='string' name='[Area]' role='dimension' type='nominal'><aliases>\
+         <alias key='\"North\"' value='Same' /><alias key='\"South\"' value='same' />\
+         </aliases></column>",
+        1,
+    )
+    .replacen(
+        "<remote-name>Area</remote-name>",
+        "<remote-name>Area</remote-name><collation flag='0' name='LEN_RUS_S2' />",
+        1,
+    );
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(
+        blocked(&plan).contains(&(name, vec!["layerCopies", "tableCalcTextOrder:alias"])),
+        "{:?}",
+        sheet(&plan, name).blockers
+    );
+    assert_listing_refused(&plan, name, LINE_SYMBOL_REASON);
+}
+
+fn line_and_circles_over_a_raw_date(worksheet: &str) -> String {
+    let ws = worksheet.replace(
+        "<cols>([federated.shop].[none:Area:nk] * [federated.shop].[tmn:Sold On:qk])</cols>",
+        "<cols>[federated.shop].[tmn:Sold On:qk]</cols>",
+    );
+    mixed_layer_marks(&raw_continuous_date(&ws), "Line", "Circle")
+}
+
+#[test]
+fn layer_listing_guards_keep_line_and_circles_over_a_raw_date_listed_once() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, line_and_circles_over_a_raw_date);
+    assert_layers_list_once(&fixture, name, &["Sold On"]);
+}
+
+#[test]
+fn layer_listing_guards_keep_line_and_circles_with_detail_over_a_raw_date_listed_once() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        let ws = line_and_circles_over_a_raw_date(ws).replace(
+            "</datasource-dependencies>",
+            "<column caption='Big' datatype='boolean' name='[Calc_Big]' role='dimension' \
+             type='nominal'><calculation class='tableau' formula='[Amount] &gt; 10' /></column>\
+             <column caption='Small' datatype='boolean' name='[Calc_Small]' role='dimension' \
+             type='nominal'><calculation class='tableau' formula='[Amount] &lt; 5' /></column>\
+             <column-instance column='[Calc_Big]' derivation='None' name='[none:Calc_Big:nk]' \
+             pivot='key' type='nominal' />\
+             <column-instance column='[Calc_Small]' derivation='None' name='[none:Calc_Small:nk]' \
+             pivot='key' type='nominal' /></datasource-dependencies>",
+        );
+        ["<pane>", "<pane id='1'", "<pane id='2'"]
+            .into_iter()
+            .fold(ws, |ws, pane| {
+                with_card_encodings(
+                    ws,
+                    pane,
+                    "<lod column='[federated.shop].[none:Calc_Big:nk]' />\
+                     <lod column='[federated.shop].[none:Calc_Small:nk]' />",
+                )
+            })
+    });
+    assert_layers_list_once(&fixture, name, &["Sold On", "Big", "Small"]);
+}
+
+#[test]
+fn layer_listing_guards_keep_an_older_refusal_for_line_and_shapes() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        with_card_encodings(
+            mixed_layer_marks(&raw_continuous_date(ws), "Line", "Shape"),
+            "<pane id='2'",
+            "<color column='[federated.shop].[none:Area:nk]' />",
+        )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(
+        &plan,
+        name,
+        "draws this measure on every layer, in an arrangement",
+    );
+}
+
+#[test]
+fn layer_listing_guards_keep_line_and_circles_over_date_truncation_listed_once() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, |ws| mixed_layer_marks(ws, "Circle", "Line"));
+    assert_layers_list_once(&fixture, name, &["Area", "Sold On (Start of Month)"]);
+}
+
+#[test]
+fn layer_listing_guards_keep_area_and_line_over_raw_headers_listed_once() {
+    let name = "Layer Copies";
+    let fixture = with_grains_worksheet(name, |ws| {
+        mixed_layer_marks(&header_without_continuous_dimension(ws), "Area", "Line")
+    });
+    assert_layers_list_once(&fixture, name, &["Area"]);
+}
+
 #[test]
 fn layer_copies_repeated_axes_at_one_grain_share_rows_in_a_union() {
     let name = "Grains Date Padded";

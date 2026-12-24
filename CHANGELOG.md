@@ -8,6 +8,33 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Refuse three uncertain Tableau dual-axis arrangements
+
+Three previously planned worksheets now refuse as `layerCopies`; the census's private list
+names them. One folds different measures beside a header and a raw continuous dimension
+(722 rows, 361 distinct; the wrong result recorded below). The other two fold a line and
+circles on the same measure under a raw discrete header: one has no marks-card dimension
+(12 rows, 6 distinct), and the other has a colour dimension (24 rows, 12 distinct).
+Each saved summary lists each row twice where the planner listed it once. The dashboard
+with the colour-dimension fold loses that worksheet's statement from its shared saved request.
+On a rerun, that worksheet's own standalone dashboard legend goes from one entry to none.
+
+The evidence is thin. At the view's grain, with different measures, a header, and continuous
+shelf dimensions, the planner requires those continuous dimensions to be date truncations.
+It also holds the older once-listing for a line and circles or shapes at the view's grain
+when both folded axes draw the same measure, the opposite shelf has a raw discrete header,
+and neither shelf has a date part, truncation or continuous dimension. The repository's
+pinned-sample test stopped a broader hold: in `drill`, a fold over a raw continuous date
+with Detail on the marks cards and no header lists once (four distinct rows) and keeps its
+plan. A fold over a raw continuous date-time also keeps its plan; it has no header or saved
+summary.
+A fold of two different measures with quick percent of total on either axis also holds an
+older once-listing. Six already refused worksheets gain the percent cause; four have no saved
+summary. Holding a single percent of total is caution, not an observed double listing.
+Four other already refused worksheets gain a `layerCopies` cause: three from the
+continuous-dimension hold and one from the line-and-symbol hold. No previously refused
+worksheet is now planned.
+
 ## 2026-12-24: Carry two-table Access inner joins
 
 On a rerun of `access data`, a saved SELECT can become a view if it joins two carried

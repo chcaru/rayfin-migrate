@@ -96,22 +96,87 @@ What blocks most now is small and varied, and half of it is residual: coordinate
 A capture lists a layered mark once when its row count equals the number of distinct mark keys,
 and once per layer when it equals that number times the layer count. Every captured worksheet of
 the public census whose layers sit at one grain was classified so, by its arrangement (the terms
-of `listing` in `crates/plan/src/planner/grain.rs`). Each arrangement below is listed one way in
-every captured case:
+of `listing` in `crates/plan/src/planner/grain.rs`). These are the earlier observations, not a
+guarantee that every later capture of an arrangement lists it the same way. The holds below
+also apply where an older rule would list a fold once. Individual census observations are
+identified by the census's private list.
 
 | Rule | Captured worksheets | Workbooks | Listing |
 |---|---:|---:|---|
-| R1 | 43 | 10 | Once: one measure on every layer, under a header, no continuous or card dimension |
+| R1 | 43 | 10 | Once: one measure on every layer, under a header, no continuous or card dimension, subject to the line-and-symbol hold below |
 | R1b | 11 | 7 | Once: as R1 over a continuous dimension, with no header |
-| R2 | 4 | 4 | Once: as R1, with dimensions on the cards only on colour |
-| R5 | 79 | 16 | Once: different measures under a header that is not a date truncation |
+| R2 | 4 | 4 | Once: as R1, with dimensions on the cards only on colour, subject to the same hold |
+| R5 | 79 | 16 | Once: different measures under a header that is not a date truncation; one fold with a chained quick percent of total contradicted this (8 rows, 4 distinct) |
 | R6 | 5 | 1 | Once: different measures over a continuous dimension that is not a date, Automatic layers drawn alike |
 | R3 | 10 (5 folded) | 9 | Once within the shared grain, in a view whose panes are at different grains |
 | R4 | 2 | 2 | Once per layer at the view's grain, with no rows from an empty coarser pane |
 
-R8 keeps the new once-listings from a view where a later layer's card holds a discrete aggregate
-the first layer's lacks. A dual axis of two continuous dimensions is not a layered mark: Tableau
-lists it once per axis, each axis a grain of its own.
+R8 checks for discrete aggregates on later cards that the first card lacks. At one grain,
+the arm for different measures with a header and continuous dimensions lists once only when
+the continuous dimensions are date truncations. One fold has a raw continuous dimension
+and lists twice (722 rows, 361 distinct). Two views have a continuous date truncation and
+list once: one in the same workbook (192 distinct rows) and one in a different workbook
+(53 distinct rows). Two other twice-listed views have different arrangements: one has a
+discrete header but no continuous dimension (24 rows, 12 distinct); the other has no header
+(308 rows, 154 distinct) and is also refused because its marks are not Automatic. In a
+union of grains, the older once-listing for a merged group is unchanged. Two such views list
+once, with a raw continuous dimension on another layer (15,080 and 876 distinct rows).
+Two other unions list once, and two are indeterminate, with a truncation on another layer.
+
+The older once-listings for folds of two different axis measures, including R5, no longer
+answer once if either axis of the fold has quick percent of total. Two observed folds with a
+cumulative total followed by percent of total list twice (8 rows, 4 distinct, and 1,586
+rows, 793 distinct). Two folds in one workbook have percent of total alone, list once
+(three distinct rows each), and keep their earlier refusal. Four other sheets that gain
+this cause have no saved summary. The hold on a single percent of total is caution, not
+an observed double listing. A repeated axis measure is unchanged.
+
+The line-and-symbol hold replaces an older `Once` only in R1 and R2: two layers at the view's
+grain draw a line and circles or shapes on the same ordinary measure. The shelf opposite the
+folded axes has a raw discrete header; neither shelf has a date part, truncation or continuous
+dimension. Three saved summaries list twice: a fold with no marks-card dimension (12 rows,
+6 distinct), another with a colour dimension (24 rows, 12 distinct), and a third with a
+colour dimension and a table calculation on the repeated measure (60 rows, 30 distinct).
+The first two were planned; the third already lacked a plan because of its table-calculation
+text order.
+
+The pinned-sample test caught an earlier, broader hold. A fold in `drill` has a raw continuous
+date, no header and Detail on the cards. It lists once (four rows, all distinct) and passed
+both recorded live checks at the pinned state. It keeps its plan, as does a fold with a raw
+continuous date-time, no header and no saved summary. No worksheet known to list once is
+refused by the narrowed hold.
+
+For comparison, the broader **public census** summary cohort at one grain or over a coarser
+pane excludes views with Measure Names or Measure Values on the layers. Its counts are not
+the number of worksheets this hold applies to:
+
+| Shelf dimensions | Twice | Once | Indeterminate |
+|---|---:|---:|---:|
+| At least one, all raw | 8 in 7 workbooks | 0 | 2 in 1 workbook |
+| A date part or truncation | 0 | 8 in 3 workbooks | 5 in 1 workbook |
+| None | 0 | 2 in 1 workbook | 0 |
+
+This is not a rule that raw shelves always list twice. Six excluded worksheets in two
+workbooks (five in one and one in the other) have Measure Values on both axes and list
+once. All have Measure Names on the line's path and the circles' colour. Another worksheet
+with Measure Values on both axes lists twice (72 rows, 36 distinct), with Measure Names on
+both layers' colour. These seven keep an older refusal. Six more excluded worksheets, with
+Measure Values on one axis, also list once: two in one workbook plan with separate row
+sets for their layers, three in another are refused as `dynamicFixed`, and one in a third
+keeps older refusals.
+
+The census findings compare summaries of the saved state; some worksheets also have other
+captured states. One of the three newly refused worksheets
+was run on Fabric on both builds on 2026-12-24: the published build returned each of 12
+distinct rows once where the capture lists 24 rows. The corrected build refuses it, and
+the nine surviving worksheets returned the same rows on both builds. The other two newly
+refused worksheets were not run live for this correction. The fold with a raw continuous
+dimension had already failed live, as the
+[changelog entry of 2026-12-19](../CHANGELOG.md#2026-12-19-grand-totals-layer-copies-panes-at-their-own-grain-header-padding-measure-names-controls-selection-rules-actions-counted-by-worksheet-map-layers-pinned-captures)
+records.
+
+A dual axis of two continuous dimensions is not a layered mark: Tableau lists it once per axis,
+each axis a grain of its own.
 
 The census of 300 public workbooks before and after these rules, on the code they were built on,
 with the pane-grain and sort-measure rules beside them: 182 worksheets that carried

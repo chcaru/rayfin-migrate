@@ -172,12 +172,22 @@ in these arrangements:
   existing once-per-layer rule still applies.
 - Different measures under a header other than a date truncation, no continuous dimension or
   Measure Names or Measure Values, and card dimensions only on colour or text (R5).
+- Different measures with a header and continuous dimensions, only when those continuous
+  dimensions are date truncations.
 - Different measures over a continuous non-date dimension with no header or card dimension,
   when the marks are Automatic and the layers use the same encodings apart from text and tooltip
   (R6).
 
-For these new once-listings, no later card may hold a discrete aggregate absent from the first
-card (R8). In a union of grains, layers can merge at one grain even if they repeat an axis
+R8 checks for later-card discrete aggregates absent from the first card in the rules it guards.
+Quick percent of total on either axis of a two-layer fold of different measures replaces an
+older once-listing with `layerCopies` but leaves an older refusal or per-layer listing alone.
+The repeated-measure header rules (R1 and R2) also hold a line folded with circles or shapes
+at the view's grain: both axes draw the same ordinary measure, the opposite shelf has a raw
+discrete header, and neither shelf has a date part, truncation or continuous dimension.
+The pinned-sample test stopped a broader rule that also held a raw continuous date with no
+header, even though its worksheet lists once.
+See [listing evidence](../../docs/evidence.md#layercopies) for the limits of these holds.
+In a union of grains, layers can merge at one grain even if they repeat an axis
 measure; a folded view still needs an established once-listing for that group (R3). A folded
 view with an empty coarser All pane can omit it and list its full-grain layers separately when
 they repeat one axis under a header, with no continuous dimension, a card dimension, and neither

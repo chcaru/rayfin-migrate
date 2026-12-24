@@ -100,7 +100,7 @@ on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Worksheets that plan | **3,789 of 6,190 (61%)** | 2026-12-23, offline census |
+| Worksheets that plan | **3,786 of 6,190 (61%)** | 2026-12-24, offline census |
 | Complete apps | **53 of 300 (18%)** | 2026-12-23, offline census |
 | Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-23, offline census |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
