@@ -104,6 +104,9 @@ pub struct BoundedTable {
 }
 
 #[cfg(test)]
+mod readiness_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::testing::FakeClock;

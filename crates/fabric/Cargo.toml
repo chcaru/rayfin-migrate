@@ -19,6 +19,9 @@ serde_json = { workspace = true, features = ["raw_value"] }
 thiserror = { workspace = true }
 ureq = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+win32job = { workspace = true }
+
 [dev-dependencies]
 rfm-testkit = { workspace = true }
 tempfile = { workspace = true }

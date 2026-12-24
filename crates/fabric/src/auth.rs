@@ -82,6 +82,8 @@ pub trait TokenProvider: Send + Sync {
     fn token(&self, audience: Audience) -> Result<AccessToken, Error>;
 }
 
+pub(crate) mod readiness;
+
 type Lookup = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// Reads tokens from environment variables ([`Audience::env_var`]), for CI.

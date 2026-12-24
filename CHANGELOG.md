@@ -8,6 +8,12 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Bound the library reads for a Power BI comparison
+
+The opt-in read path shares one comparison deadline across token lookup, quota waits and
+responses, and keeps an HTTP error status when the reply body cannot be read. No command
+uses the new path.
+
 ## 2026-12-24: Bracket Power BI comparisons in tests
 
 The test-only comparison checks definitions and refresh evidence around bound app and count

@@ -13,6 +13,8 @@ use crate::{EnvTokenProvider, PowerBiClient};
 #[path = "../../../tests/fixtures/bounded/ipc.rs"]
 mod ipc;
 
+mod readiness;
+
 fn transport(server: &FakeServer, http: HttpClient) -> ExecuteDaxQueriesTransport {
     ExecuteDaxQueriesTransport::new(
         PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg")),

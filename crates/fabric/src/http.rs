@@ -12,6 +12,9 @@ use crate::auth::{Audience, TokenProvider};
 use crate::error::{ApiError, Error, ServiceError};
 use crate::quota::RequestQuota;
 
+mod readiness;
+pub use readiness::{ReadFailure, ReadSession};
+
 /// Time source and sleeper, so that tests can run polling and backoff without waiting.
 pub trait Clock: Send + Sync {
     /// The current instant.

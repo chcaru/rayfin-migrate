@@ -85,6 +85,9 @@ const WINDOW: Duration = Duration::from_secs(60);
 /// A pause read from a window longer than this is taken as damage, not as the service's word.
 const LONGEST_PAUSE: Duration = Duration::from_secs(300);
 
+mod readiness;
+pub(crate) use readiness::Lease;
+
 /// One of the query endpoints, each paced to the documented limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Endpoint {

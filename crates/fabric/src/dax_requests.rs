@@ -20,6 +20,7 @@ use crate::powerbi::PowerBiClient;
 
 mod bounded;
 pub use bounded::BoundedFailure;
+pub use bounded::{ReadTable, ReadTableFailure};
 
 /// The columns of the error rowset the endpoint answers for a statement that fails.
 const ERROR_CODE: &str = "ErrorCode";

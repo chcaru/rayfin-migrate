@@ -27,6 +27,9 @@ use BoundedFailure::{Incomplete, NotRun, Refused};
 #[cfg(test)]
 mod tests;
 
+mod readiness;
+pub use readiness::{ReadTable, ReadTableFailure};
+
 impl ExecuteDaxQueriesTransport {
     /// Reads a bounded result only if the caller approves the actual serialized request.
     /// This opt-in path does not retry an app or count; its caller checks authority after each reply.
