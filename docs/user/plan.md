@@ -29,9 +29,10 @@ That order is the order in which coverage is worth raising for you.
 3. **You say how your data should arrive** (published data sources, live connections, data
    already in OneLake) and whether user filters must migrate. How long this part takes depends on
    the answer.
-4. **Coverage is raised in the order your census gives.** Every change is gated against Tableau on
-   public workbooks, and the file of right and wrong worksheets (`truth.json`) is published with
-   the tool.
+4. **Coverage is raised in the order your census gives.** Code changes that the Tableau
+   conversion can reach are rerun on the public-workbook census
+   (see [CONTRIBUTING.md](../../CONTRIBUTING.md)). The file of right and wrong worksheets
+   (`truth.json`) is published with the tool.
 5. **A pilot wave of your workbooks.** The tool converts what it can; your agents or people finish
    the named remainder in the generated code; both sides measure tokens and time per workbook.
 
@@ -60,8 +61,8 @@ converts the forecasts.
 
 What this supports: a deterministic tool can plausibly carry most of a portfolio, and a long tail
 of rare causes remains. The design is therefore the tool for the bulk, plus a
-bounded agent step for the tail, working on generated code with a named list. That agent step is
-designed, not built ([limits.md](limits.md)).
+bounded agent step for the tail, working on generated code with a named list. The tool writes that
+agent's briefs and rechecks its edits; it does not drive the agent ([limits.md](limits.md)).
 
 **The census on your own portfolio gives you the same analysis.** Its "Held back, by cause"
 and "Held back by one cause alone" sections are the input for this analysis on your workbooks

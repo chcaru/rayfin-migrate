@@ -1,7 +1,7 @@
 # Limits
 
 What the tool does not do today, and the platform limits you will meet when you run it. The
-[README's Status](../../README.md#status) has the current census counts, measured on 2026-12-18.
+[README's Status](../../README.md#status) has the latest measured census counts.
 The tool's figures below are as of the merge of 2026-12-15 (a census of 300 public workbooks and
 a batch of the 8 samples, on the tree as merged), unless a line gives another date.
 
@@ -23,21 +23,21 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
 4. **Maps** only behind `--experimental-maps`. The bundled gazetteer lacks small places outside
    the US.
 5. **A worksheet inside a tooltip, stories, forecasts, extensions.**
-6. **The agent step for what is left.** It is designed, not built. Today the scorecard's named
-   list is the hand-off to a person or an agent.
+6. **Automatically finishing what is left.** The tool writes bounded briefs and rechecks edits,
+   but does not drive an agent ([Finishing with an agent](finishing-with-an-agent.md)).
 7. **Two workspaces in one live batch** is unit-tested only. Several site time zones is a
    setting in the manifest (`time_zones`); the tool does not discover them.
 
 ## What is not verified
 
-- **Interactions.** As of the merge of 2026-12-15, the interaction gate (G3) could not be
-  evaluated on any of the 8 samples. Parameter and filter controls are generated. Filter actions
+- **Interactions.** The interaction gate (G3) cannot be evaluated on most of the 8 samples; the
+  [README's Status](../../README.md#status) has the latest count. Parameter and filter controls are
+  generated. Filter actions
   are mostly not served: on the 8 samples, 160 interaction states on 36 worksheets in 2 workbooks
   are refused, each by name.
-- **Visual identity.** No sample passes every gate. As of the merge of 2026-12-15, the strict
-  visual comparison (G4c) finds 213 failing checks with Tableau's data as fixtures and 196 on the
-  deployed model, on the 7 samples it could compare; layout (G4b) passes on 4 of 8 with fixtures
-  and 3 of 8 on the deployed model. See [reading-results.md](reading-results.md).
+- **Visual identity.** No sample passes every gate. The [README's Status](../../README.md#status)
+  has the latest results of the strict visual comparison (G4c) and of layout (G4b). See
+  [reading-results.md](reading-results.md).
 - **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
   Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
   its numbers are right

@@ -1,26 +1,27 @@
 # rayfin-migrate
 
 Migrates BI reports and data applications into full-code Microsoft Fabric apps built on Rayfin,
-and checks the result against the source. Today it reads one source, Tableau workbooks.
+and checks the result against the source. Tableau workbooks are the only supported source.
 
 A file of a source goes in: a BI report, or a data application, which owns its data. A full-code
 Fabric app comes out, with proof against the source: a scorecard that compares the app with what
 the source itself shows and names, object by object, what is right, what the tool refused to
-migrate and why, and what is wrong. For a report, the app comes with its data staged, a semantic
-model and one query per visual. The app is the source code of an ordinary Rayfin app (React and
-TypeScript, drawn with a shared component library) that people and agents can keep changing. The
-same input and tool version give byte-identical output. No language model is involved in the
-conversion.
+migrate and why, and what is wrong. For a Tableau report, the app comes with its data staged, a
+semantic model and one query per visual. The app is the source code of an ordinary Rayfin app
+(React and TypeScript, drawn with a shared component library) that people and agents can keep
+changing. The same input and tool version give byte-identical output. No language model is
+involved in the conversion.
 
-Tableau workbooks are the first source, and today the only one that works. For a workbook
-(`.twb` or `.twbx`) the tool stages its extract data in a Fabric lakehouse, builds a Direct Lake
-semantic model, plans one DAX query per worksheet, generates an app that reproduces the workbook's
-dashboards, and checks it against Tableau through a series of gates. For Power BI, the tool
-writes assembly input for supported report pages offline; it does not compare the result
-with Power BI or migrate reports end to end. Access databases, the first data application, are
-in progress: offline commands read a database's parts and forms and write its tables and rows as a
-SQL database project from an export; these commands deploy nothing to Fabric
-([Sources](#sources)).
+For a Tableau workbook (`.twb` or `.twbx`), the tool stages its extract data in a Fabric
+lakehouse, builds a Direct Lake semantic model, plans one DAX query per worksheet, generates an
+app that reproduces the workbook's dashboards, and checks it against Tableau through a series of
+gates.
+
+Power BI commands inventory a local report and model, write assembly input for supported
+pages, and write an offline scorecard without querying or comparing values. Access commands
+inventory a template or export bundle, write input for read-only forms and check a fixture
+build, and write and check a SQL database project from an export. No Access command deploys to
+Fabric. See [Sources](#sources) for what each can do.
 
 rayfin-migrate is a personal, unofficial project by Chris Caruso, who works at Microsoft as the
 product owner of Rayfin. It is MIT-licensed. It is not a Microsoft product or release, it is not
@@ -55,85 +56,107 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 
 | Source | State |
 |---|---|
-| Tableau workbooks (`.twb`, `.twbx`) | Supported: works, within the limits below. Measured in [Status](#status). Where its parts live: [docs/sources/tableau.md](docs/sources/tableau.md) |
-| Power BI reports | In progress: `rayfin-migrate power-bi inventory` reads enhanced PBIR reports and their local TMDL models; `power-bi app-input` writes assembly input for supported pages; `power-bi run` writes a report scorecard. All run offline, without value comparison or end-to-end migration. [docs/sources/power-bi.md](docs/sources/power-bi.md) |
-| Access databases | In progress: `rayfin-migrate access inventory` reports what's in a template or export bundle; `rayfin-migrate access data` writes and checks a SQL database project offline. The Access commands deploy nothing to Fabric. See [Microsoft Access databases](docs/sources/access.md). |
+| Tableau workbooks (`.twb`, `.twbx`) | Supported: see [Status](#status) and the [source guide]. |
+| Power BI reports | In progress: offline inventory, app input and scorecard. No value check. |
+| Access databases | In progress: inventory, read-only forms and SQL project. No deploy to Fabric. |
+
+[source guide]: docs/sources/tableau.md
+
+For [Power BI](docs/sources/power-bi.md), `inventory` reads enhanced PBIR and local TMDL,
+`app-input` writes input for supported report pages, and `run` writes JSON and HTML scorecards
+with report scope and capture coverage. None of these commands compares values with Power BI
+or migrates a report end to end. The bounded Arrow transport, the independent count of nonblank
+groups, and the checked metadata reads with the digest of a definition's parts are built and tested
+against local stand-ins, not the Power BI service, and no command uses any of them.
+
+For [Access](docs/sources/access.md), `inventory` lists the database's parts, `forms` writes app
+input for read-only forms, and `form-gates` checks a built fixture app against a reference.
+`data` writes an offline SQL database project with supported tables, rows, primary keys,
+attachment child tables, Short Text computed columns, and views for supported saved SELECTs.
+It checks the written rows and views against the export without running a SQL database.
 
 The states are proposed, planned, in progress and supported
-([what each means](docs/sources/README.md#status-words)). The status, limits and quick start below
-are for Tableau workbooks.
+([what each means](docs/sources/README.md#status-words)). The status and limits below, and the first
+part of the quick start, are for Tableau workbooks.
 
 ## How this project is built
 
 This project is built largely by AI coding agents, directed by its maintainer; an agent that did
 not write a change reads it before it lands. The agents write the tool; the conversion itself uses
-no language model, as above. Every change to code is rerun on the census before it merges, and a
-change that can move a Tableau result is also held to the gates that compare a migrated app with
-its source ([docs/validation.md](docs/validation.md)) on the samples; what each merge moved is in
+no language model, as above. A change to code is rerun on the census before it merges. The one
+exception is a change confined to another source's own files, which the Tableau conversion does
+not use: its pull request says where its changed files are and that no census was run. A change
+that can move a Tableau result is also held to the gates that compare a migrated app with its
+source ([docs/validation.md](docs/validation.md)) on the samples; what each merge moved is in
 [CHANGELOG.md](CHANGELOG.md). Contributions made with agents are welcome: the bar is evidence,
 not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Status
 
-Measured on 2026-12-14, on the tree of that date (the census and the samples on
-that tree; the 73 workbooks' correctness by builds up to it), on public Tableau workbooks: 300
-workbooks for the offline census, 73 of them run end to end against Tableau and Fabric, and 8
-sample workbooks. This is public showcase content, not your portfolio; nobody knows yet whether
-yours is easier or harder. A census runs over a folder of workbooks you supply. The 8 sample
-workbooks of the corpus are the set anyone can reproduce exactly.
+This is `main` as of [pull request #90][latest-merge] (2026-12-24). The Tableau results below are
+for public workbooks, not your portfolio, and each row gives the date and the set it was measured
+on.
 
-| Question | Number | Definition |
+| Measure | Result | Measured on |
 |---|---|---|
-| Worksheets that convert | **2,821 of 5,784 (49%)** | The worksheet *plans*: the tool emits its query and refuses nothing in it. |
-| Ready worksheets that are right | **1,142 right, 7 wrong of 1,242 ready**, on 73 workbooks; 68 could not be judged (11 of them because Tableau's own data for the worksheet has no rows, so a match proves nothing), 25 blocked at run | *Right*: the worksheet's numbers equal Tableau's, row by row, on at least one row. Of the 1,149 that could be judged, 99.4% are right. Judged by builds of the tool up to the tree of 2026-12-14, not all by that tree. |
-| Complete apps | **62 of 300 (21%)** | Every sheet on every dashboard is drawn, with no placeholder and no named omission. |
-| Wholly migrated workbooks | **16 of 300 (5%)** | Everything a viewer can reach (dashboards, worksheet tabs, worksheets inside tooltips) plans and the app is complete. About completeness, not visual identity. |
-| The 8 samples | **93 of 100 ready worksheets right, 0 wrong, 7 not judged**; 3 of 8 wholly migrated | Every generated app type-checks, builds and passes its own tests. 101 of 113 visible worksheets plan; 108 are drawn, 4 are placeholders. |
-| How close the result looks (8 samples) | **No sample passes every gate.** Per worksheet: 55 pass every check that could be run, 34 pass in what they answer with some interaction states refused by name, 13 fail a check, 11 could not be evaluated. The rendered comparison finds 193 failing checks on the 7 samples it could compare; layout passes on 4 of 8. | No number is wrong where it could be compared. Per workbook, the numbers gate (G1) reads pass on 4, not evaluable on 3, and fail on 1 because Tableau's data could not be captured for it ("nothing judged": a failure to judge, not a wrong number). Formatted values match on the 7 samples where they could be compared; the build check passes on 8 of 8; the strict visual comparison passes on none. **The numbers are right and the structure is right; the look is close and not yet identical, and every remaining difference is named** in the scorecard. |
+| Worksheets that plan | **3,789 of 6,190 (61%)** | 2026-12-23, offline census |
+| Complete apps | **53 of 300 (18%)** | 2026-12-23, offline census |
+| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-23, offline census |
+| Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
+| Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
+| Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
+| Sample worksheets drawn | 112 drawn; 4 placeholders | 2026-12-23, 8 live samples |
+| Sample values (106 ready) | 97 right; 0 wrong | 2026-12-23, 8 live samples |
+| Other ready sample worksheets | 8 not judged; 1 held | 2026-12-23, 8 live samples |
+| Sample workbooks wholly migrated | 2 of 8 | 2026-12-23, 8 live samples |
+| Samples passing all gates | 0 of 8 | 2026-12-23, 8 live samples |
+| Sample value gate (G1) | 5 pass; 1 fails; 2 not evaluable | 2026-12-23, 8 live samples |
+| Sample formats (G2) | 7 pass; 1 not evaluable | 2026-12-23, 8 live samples |
+| Sample interactions (G3) | 1 passes; 7 not evaluable | 2026-12-23, 8 live samples |
+| Sample chart bindings (G4a) | 4 pass; 1 fails; 3 not evaluable | 2026-12-23, 8 samples, fixtures |
+| Sample layout (G4b) | 4 pass; 4 fail | 2026-12-23, 8 live samples |
+| Sample load speed (G5) | not run | 2026-12-23, 8 live samples |
+| Sample rendering (G4c) | 1 passes; 6 fail; 1 not evaluable | 2026-12-23, 8 live samples |
+| Failing rendered checks (G4c) | 94 across 6 samples | 2026-12-23, 8 live samples |
+| Sample code health (G6) | 8 pass | 2026-12-23, 8 live samples |
 
-At the merge of 2026-12-20 ([CHANGELOG.md](CHANGELOG.md) has each merge), the offline census
-plans **3,789 of 6,190 worksheets (61%)**. It includes worksheets published only as tabs.
-**27 of 300** workbooks are wholly migrated as planned, and **53** apps are complete. Of those,
-**27** are complete and fully planned; the other 26 include worksheets that do not plan.
+[latest-merge]: CHANGELOG.md#2026-12-23-harden-saved-access-query-reporting
 
-Offline, a condition that needs the staged copy's counts is assumed to hold and a run checks
-it; the two rules that refuse offline instead,
-[`collation:accentInsensitive`](docs/user/blockers.md#collation) and
-[`function:STR(real)`](docs/user/blockers.md#function), are named in the blockers reference.
+The offline census ran on Windows on `main` as of pull request #82, with maps off, over 300 public
+workbooks. A second census on 2026-12-23, on `main` as of pull request #86 plus the Power BI library
+change that has since landed as pull request #89, gave the same results. A worksheet that plans has
+a query, but a check that needs the staged data may still refuse it at run time. A complete app
+draws every sheet without a placeholder or named omission. To count as wholly migrated as planned,
+every worksheet a viewer can reach must also plan, including published tabs and worksheets inside
+tooltips. The census does not judge tooltip contents or visual fidelity.
 
-As of the merge of 2026-12-19, **nine worksheets in six workbooks had been found wrong
-against Tableau or predicted wrong**: the six listed at the merge of
-2026-12-18 and three found since. The merge of 2026-12-19 fixes six of them (five proven on live
-data; one sample worksheet is not judged), refuses one at plan by name, plans one by a new rule
-that passes live, and refuses one at run when its data is not dense (not yet run against
-Tableau); the changelog describes each. On 135 public workbooks rerun against Tableau with that
-merge, **2,375 of 2,583 ready worksheets are right and 20 are wrong** (2,202 of 2,344 and 2 with
-the merge of 2026-12-18). Of the 20, 18 are on two copies of one workbook whose data lists a
-column the view does not draw, which the value gate cannot map; 1 is on a capture where Tableau's
-published data is newer than the workbook file; and 1 is a newly planned dual axis that the app
-lists once where Tableau lists it once per layer, with every value equal. 117 could not be
-judged, 65 were held at run, and the service refused the query of 6.
-(The report became stricter three times. On 2026-12-15: a tab page with a placeholder makes its
-app incomplete, and so does a filter control whose list the tool cannot state. On 2026-12-17: an
-action the app does not wire is named as an omission, where it was silent. On 2026-12-19: an
-action that did nothing is named as an omission, where it was counted as working (no target or
-no source has a planned query, or nothing drawn reads its parameter), and so is an action whose
-source is a placeholder; and a treemap, packed bubbles or a word cloud, which the app drew as one
-pile of marks, is a placeholder that names why.) At the merge of 2026-12-19, on the 8 samples run
-live and in fixture, the value gate found **97** ready worksheets right, **none wrong**, 8 not
-judged and 1 held at run, of 106 ready (96 right, none wrong and 8 not judged, of 104 ready, at
-the merge of 2026-12-18). The truth table also counts tooltips, so on the samples it reads 90
-pass, 1 fail (on a tooltip, with its numbers right), 6 with tooltips not judged, 8 not judged and
-1 held at run. A tooltip that differs from Tableau's fails its worksheet, by design ([reading a
-result](docs/user/reading-results.md#tooltips-why-a-worksheet-with-the-right-numbers-can-fail)).
+The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
+worksheets the value gate marked wrong, 18 had a column the gate could not map, 1 was compared to
+newer published data than the file held, and 1 had the same values but listed its layers
+differently. A value match is not a tooltip match: a differing tooltip can fail a worksheet
+whose numbers are right.
 
-In one sentence: about three in five of all worksheets convert today; of the ready
-worksheets that could be judged against Tableau, 2,375 of 2,395 are right; about
-one workbook in eleven comes out wholly migrated; the rest come out partly migrated with a named
-list of what is left. [Reading a result](docs/user/reading-results.md) explains each term.
+In the value rows of the table, a worksheet is *ready* when the app draws it and its query is
+planned, or when only something the run finds in the staged data can still block it. It is *right*
+when its query returns Tableau's numbers, row by row, on at least one row, and *wrong* when that
+comparison fails. It is *not judged* when it could not be compared, mostly because Tableau's data
+for it was not captured or was empty; *held* (blocked at run) when a check on the staged data
+stopped it during the run; and *refused* when the service refused its query. See [Reading a
+result](docs/user/reading-results.md) for the full definitions.
 
-A workbook in the census is held back by several causes at once, so the share of wholly migrated
-workbooks rises slowly at first ([the plan](docs/user/plan.md)).
+The latest live sample run was made on 2026-12-23 on the change of pull request #79 before its last
+commits, built on `main` as of #74, with maps off. Its gate verdicts and worksheet results equal
+those of `main` as of #74, run the same day. No other change merged since #74 has been run live on
+the samples. In that run, 51 sample worksheets passed their available checks and 33 passed with some
+states refused. Another 5 passed with tooltips unjudged, 16 failed (10 of them do not plan) and 11
+could not be evaluated. The one sample that fails the value gate (G1) had no worksheet that could be
+judged, because Tableau's data for it was not captured; no wrong value was found in it. See
+[CHANGELOG.md](CHANGELOG.md) for what changed between runs and when completeness rules became
+stricter.
+
+In one sentence: about three in five worksheets in the census plan, about one workbook in
+eleven is wholly migrated as planned, and 2,375 of the 2,395 worksheets judged in the last
+large values rerun were right.
 
 ## What it does not do yet
 
@@ -143,18 +166,19 @@ workbooks rises slowly at first ([the plan](docs/user/plan.md)).
 - Row-level security and user filters.
 - Maps, except behind `--experimental-maps`.
 - A worksheet inside a tooltip, stories, forecasts, extensions.
-- The loop that finishes what is left. `rayfin-migrate repair` hands a coding agent of your
-  choosing one bounded item at a time and rechecks its edit ([Finishing with an
-  agent](docs/user/finishing-with-an-agent.md)); driving the agent is left to you.
-- Interactions are not verified against Tableau: the interaction gate was not evaluated on any
-  sample in the latest batch.
+- Automatically finish what is left. `rayfin-migrate repair` lists the items, writes a brief for
+  one item, and rechecks the resulting edit. You still drive the coding agent
+  ([Finishing with an agent](docs/user/finishing-with-an-agent.md)).
+- Verify interactions without a capture of those states. See the latest sample results in
+  [Status](#status).
 
 The full list, with platform limits: [Limits](docs/user/limits.md).
 
-## Quick start (offline, about five minutes after the build)
+## Quick start (offline after the build)
 
 Needs Rust (the toolchain in `rust-toolchain.toml` installs itself through
-[rustup](https://rustup.rs)) and Git. Nothing leaves your machine.
+[rustup](https://rustup.rs)) and Git. Planning reads the workbook locally and sends nothing to
+a service.
 
 ```powershell
 git clone https://github.com/chcaru/rayfin-migrate
@@ -183,17 +207,16 @@ Run `rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]` to w
 input for supported pages. The full JSON and the assembly input are as sensitive as the report;
 `--summary` prints shareable counts and codes to stdout. See
 [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
-Use `rayfin-migrate power-bi run <project> --out <dir>` for offline JSON and HTML report
-scorecards. This writes scope and evidence coverage, not a value comparison.
+Use `rayfin-migrate power-bi run <project> --out <dir> [--capture <file>]` for offline JSON and
+HTML report scorecards. If given a capture, the card reports its coverage, not a value comparison.
 
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,
 coverage and diagnostics, plus engine counts and findings for a bundle. Use `--summary` for
 counts and codes without the file's name, object names or SQL.
-Run `rayfin-migrate access data <BUNDLE> --out <DIR> [--summary]` to write the bundle's
-tables and primary keys as a SQL database project. It checks its written rows against the
-exporter's hashes, names any refused tables and what it leaves behind, and does not apply
-the project to Fabric. The project and full JSON are as sensitive as the database.
+Run `rayfin-migrate access data <BUNDLE> --out <DIR> [--summary]` to write and check a SQL
+database project. It names refused tables and queries and what it leaves behind. It does not
+apply the project to Fabric. The project and full JSON are as sensitive as the database.
 
 ## Repository layout
 
@@ -201,8 +224,9 @@ the project to Fabric. The project and full JSON are as sensitive as the databas
 |---|---|---|
 | `crates/cli` | `rayfin-migrate` | The command-line tool |
 | `crates/tableau` | `rfm-tableau` | Reader for `.twb` and `.twbx` files |
-| `crates/powerbi` | `rfm-powerbi` | Offline enhanced PBIR inventory, coverage and diagnostics; a source in progress |
-| `crates/access` | `rfm-access` | Inventory, coverage and diagnostics for Access packages and bundles; offline SQL database project writer and row proof; a source in progress |
+| `crates/powerbi` | `rfm-powerbi` | PBIR and TMDL reader, app input and comparison library |
+| `crates/access` | `rfm-access` | Access inventory, form input and offline SQL projects |
+| `crates/bounded` | `rfm-bounded` | Shared budgets, XML and archive reading |
 | `crates/calc` | `rfm-calc` | Lexer and parser for the Tableau calculation language |
 | `crates/ir` | `rfm-ir` | Shared contracts: the workbook and semantic IR, plans, gate reports, scorecard |
 | `crates/resolve` | `rfm-resolve` | Source IR to semantic IR (fields, calculations, filters, reach) |
@@ -222,9 +246,11 @@ the project to Fabric. The project and full JSON are as sensitive as the databas
 | `packages/assembler` | `@rayfin-migrate/assembler` | Generates an app's source from the assembly input |
 | `examples/generated-app` | | An app generated from the synthetic golden workbook (generated output; never edited by hand) |
 | `examples/skeleton-app` | | A hand-written reference app with invented data; the generator copies its app shell (authentication, theme, build configuration) into every app it writes |
-| `corpus` | | Manifest and lock of the 8 public sample workbooks, plus synthetic conformance workbooks ([corpus/README.md](corpus/README.md)) |
+| `corpus` | | Sample manifests, conformance workbooks and map fixtures ([guide][corpus-guide]) |
 | `docs` | | User guides in `docs/user/`; design and engineering records ([docs/README.md](docs/README.md)) |
 | `scripts` | | Helper scripts for developers |
+
+[corpus-guide]: corpus/README.md
 
 ## Licence
 

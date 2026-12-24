@@ -160,8 +160,16 @@ trailer where your tool writes one.
   pointer to this section, however well it reads.
 - **Before it lands**, both workflows above pass on the commit that lands. A change to code is
   also run on a census of 300 public workbooks before and after, alone or with the pull requests
-  that land with it. A change that can move a Tableau result is also run on the 8 samples end to
-  end and, where it touches them, on public workbooks against Tableau.
+  that land with it. The one exception is a change confined to another source: its crate
+  (`crates/powerbi` or `crates/access`) except the crate's `Cargo.toml`, its source guide, the
+  changelog, and its own CLI files. Under `crates/cli`, those are `src/power_bi.rs`,
+  `src/power_bi/` and `tests/power_bi.rs` for Power BI, or `src/access.rs`, `tests/access.rs` and
+  `tests/snapshots/access__*.snap` for Access. No stage of the Tableau conversion reads those
+  files, so the pull request description says where its changed files are and that no census was
+  run. The `Cargo.toml` is outside the exception because these crates build into the same program
+  as the Tableau conversion, where a dependency's feature turned on by one crate is on for all. A
+  change that can move a Tableau result is also run on the 8 samples end to end and, where it
+  touches them, on public workbooks against Tableau.
 - **Landing.** A pull request comes from a fork. A collaborator with write access works instead
   on a branch under `contrib/` in the repository (`contrib/<topic>`) and opens the pull request
   from it; `main` and every other branch are the maintainer's. In both cases the change is read

@@ -97,9 +97,8 @@ in [user/plan.md](user/plan.md). In the terms of the phases below:
   with no one in the loop and no language-model tokens; `fleet run` does it for a manifest of
   workbooks and writes one portfolio summary ([record](spikes/batch-run.md)). Landing again merges
   three ways with the edits made since ([record](spikes/fleet-regeneration.md)).
-- On the 8 samples, of the 100 worksheets the tool calls ready, 93 return what Tableau shows, 0
-  are wrong and 7 are not judged; no sample yet passes every gate: the numbers and the structure
-  are right, the look is close and not yet identical, and every remaining difference is named.
+- The [README's Status](../README.md#status) gives the measured sample results for values,
+  interactions, layout and rendering.
 - **Speed** (Phase 1's exit). On a deployed sample dashboard of 19 sheets the app loaded in 1.7 s
   cold and 1.3 s warm. The first load after an idle pause can take several seconds (observed),
   so gate G5 fails on it. Speed has not been measured across many apps.

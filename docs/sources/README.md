@@ -125,8 +125,8 @@ bounds of the reader's own.
 
 The assembly input describes a report: pages of visuals, each over a query. An app that owns its
 data needs other things described: entities, forms with bound controls, lists, navigation,
-actions. A second assembly input for such a data application is the direction; it is not built,
-and neither is anything that generates an app from one.
+actions. The [Access forms reader](access.md#forms-what-is-read) writes a separate data app input.
+The assembler can use it to generate read-only form pages with fixture data.
 
 A source whose target the report input cannot describe proposes its own typed input in its
 proposal: what it describes, and which parts of an app it asks the generator for. These parts are

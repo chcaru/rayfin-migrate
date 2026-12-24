@@ -158,21 +158,20 @@ When nothing failed, `passed, not fully evaluated` wins over `passed with accept
 
 **One failed check anywhere makes the workbook `failed`**, even a single text style in a title.
 
-On the 8 sample workbooks (the value gate on the tree of 2026-12-15; the other figures on the
-tree of 2026-12-14):
+On the 8 sample workbooks, in the live run of 2026-12-23:
 
-- No number is wrong where it could be compared: 96 of 104 ready worksheets right, 0 wrong, 8 not
-  judged. Per workbook (on the tree of 2026-12-14), G1 read pass on 4, not evaluable on 3 (some
-  worksheets judged and right, some not judged), and fail on 1 with `noneJudged` (see below): a
-  failure to judge, not a wrong number.
+- No number is wrong where it could be compared: 97 of 106 ready worksheets right, 0 wrong, 8 not
+  judged, 1 blocked at run. Per workbook, G1 passes on 5, is not evaluable on 2 (each has one ready
+  worksheet that was not judged or was blocked at run), and fails on 1 with `noneJudged` (see
+  below): a failure to judge, not a wrong number.
 - Formatted values (G2) match on the 7 samples where they could be compared. The build check (G6)
   passes on 8 of 8.
-- The strict visual comparison (G4c) does not pass on any. It found 193 failing checks on the 7
-  samples it could compare: text styles, axes, legends, guide colours, mark sizes and tooltips.
+- The strict visual comparison (G4c) passes on 1 of the 7 samples it could compare. It found 94
+  failing checks on the other 6.
 - Layout (G4b) passes on 4 of the 8.
 
-No sample passes every gate. The numbers are right and the structure is right; the look is close
-and not yet identical, and every remaining difference is named.
+No sample passes every gate. No number that could be compared is wrong; the look is not yet
+identical, and the scorecard names every failed check.
 
 To see which checks failed:
 
@@ -362,10 +361,8 @@ Each visible worksheet is in one of these classes (`Worksheets` in `crates/run/s
 | **failing** | Not planned, has no query, is a placeholder, is drawn without part of it, or fails a check, a tooltip that differs included. |
 | **not evaluated** | Nothing fails, but a check could not be evaluated (for example, there is no Tableau data). |
 
-On the 8 samples on the tree of 2026-12-14, before tooltips were compared: 55 worksheets
-passed every check that could be run; 34 more passed in what they answer, with interaction states
-refused by name; 13 failed a check; and 11 could not be evaluated. With tooltips compared, part of
-the first two classes moves to failing or to passing with tooltips not evaluated.
+The [README's Status](../../README.md#status) gives the latest sample counts by worksheet
+class, with tooltips included.
 
 The batch log gives the tooltips in one line, then the reasons:
 
