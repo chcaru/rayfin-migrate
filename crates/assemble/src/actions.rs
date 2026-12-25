@@ -41,9 +41,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::app::{
-    AppAction, AppActionPane, AppActionSource, AppActionTarget, AppHighlightTarget, AppParameter,
-    AppParameterClearing, AppParameterSource, AppSelection, Blocker, Construct, DashboardModule,
-    ParameterCombine, QueryModule, SheetModule, ZoneRender,
+    AppAction, AppActionPane, AppActionSource, AppActionTarget, AppDomain, AppHighlightTarget,
+    AppParameter, AppParameterClearing, AppParameterSource, AppSelection, Blocker, Construct,
+    DashboardModule, ParameterCombine, QueryModule, SheetModule, ZoneRender,
 };
 use rfm_ir::plan::{
     ActionPlan, HighlightPlan, HighlightRefusal, HighlightTarget, Literal, PlanInput, ScalarType,
@@ -65,6 +65,7 @@ pub struct Context<'a> {
     pub highlights: &'a [HighlightPlan],
     pub sheets: &'a [SheetModule],
     pub queries: &'a [QueryModule],
+    pub domains: &'a [AppDomain],
     pub inputs: &'a [AppParameter],
     /// The layers each drawn map leaves out (`mapLayer`), by worksheet: the pane each follows,
     /// and the layer described.
@@ -430,11 +431,11 @@ pub fn build(cx: &Context<'_>, values: &mut Namespace) -> Built {
     built
 }
 
-/// An unplanned on-select filter can clear a co-source even though the app cannot apply the filter.
+/// An unwired on-select filter can clear a co-source even though the app cannot apply the filter.
 /// Only sources with an existing handler on the same dashboard can hold selections to clear.
 pub fn set_co_sources(
     model: &SemanticModel,
-    record: &[ActionPlan],
+    actions: &[AppAction],
     sheets: &[SheetModule],
     selections: &[AppSelection],
     dashboards: &mut [DashboardModule],
@@ -445,14 +446,22 @@ pub fn set_co_sources(
         .filter(|s| registered.contains(&s.id))
         .map(|s| (&s.id, &s.dom_id))
         .collect();
-    let planned: BTreeSet<_> = record.iter().map(|a| &a.id).collect();
-    let unplanned: Vec<_> = model
+    let wired: BTreeSet<_> = actions
+        .iter()
+        .map(|action| match action {
+            AppAction::Filter { id, .. }
+            | AppAction::Parameter { id, .. }
+            | AppAction::Refused { id, .. }
+            | AppAction::Highlight { id, .. } => id,
+        })
+        .collect();
+    let unwired: Vec<_> = model
         .actions
         .iter()
         .filter(|a| {
             a.action_type == ActionType::Filter
                 && a.activation == Some(Activation::Select)
-                && !planned.contains(&a.id)
+                && !wired.contains(&a.id)
         })
         .collect();
     for dashboard in dashboards {
@@ -475,7 +484,7 @@ pub fn set_co_sources(
                 _ => None,
             })
             .collect();
-        dashboard.co_sources = unplanned
+        dashboard.co_sources = unwired
             .iter()
             .filter_map(|action| {
                 let group: Vec<_> = action
@@ -1039,6 +1048,20 @@ fn filter_action<'s>(
     };
     let mut targets = Vec::new();
     for write in &action.writes {
+        if !cx
+            .queries
+            .iter()
+            .chain(cx.domains.iter().map(|d| &d.query))
+            .any(|q| {
+                q.module.as_ref().is_some_and(|module| {
+                    module.inputs.iter().any(|input| input.input == write.input)
+                })
+            })
+        {
+            // No query of a sheet or of a control's member list reads the input.
+            // A grand-total query reads only what its sheet's query reads.
+            continue;
+        }
         let Some(clearing) = write.clearing else {
             for unplanned in left_out.iter_mut().skip(named) {
                 unplanned.whole = true;
@@ -1057,7 +1080,6 @@ fn filter_action<'s>(
             .iter()
             .find(|i| matches!(&i.input, PlanInput::Filter { id, .. } if *id == write.input))
         else {
-            // No query module of the app reads the input: the target is not drawn.
             continue;
         };
         targets.push(AppActionTarget {
@@ -1564,6 +1586,7 @@ mod tests {
                 highlights: &[],
                 sheets: &input.sheets,
                 queries: &input.queries,
+                domains: &input.domains,
                 inputs: &[],
                 undrawn: &BTreeMap::new(),
             },
@@ -1577,5 +1600,37 @@ mod tests {
         let (prepared, mut input) = golden();
         input.dashboards[0].plan = None;
         set_co_sources(&prepared.model, &[], &[], &[], &mut input.dashboards);
+    }
+
+    #[test]
+    fn a_recorded_but_unbuilt_filter_keeps_its_selectable_co_sources() {
+        let (mut prepared, mut input) = golden();
+        let totals = "ws:Totals".parse::<NodeId>().unwrap();
+        let mut selection = input.selections[0].clone();
+        selection.sheet = totals.clone();
+        selection.export = "totalsSelection".to_owned();
+        input.selections.push(selection);
+        let AppAction::Filter { sources, .. } = &mut input.actions[0] else {
+            panic!("the golden action is a filter");
+        };
+        let mut source = sources[0].clone();
+        source.sheet = totals.clone();
+        sources.push(source);
+        let mut unbuilt = prepared.model.actions[0].clone();
+        unbuilt.id = "action:unbuilt".parse().unwrap();
+        unbuilt.sources.push(totals);
+        prepared.model.actions.push(unbuilt);
+
+        set_co_sources(
+            &prepared.model,
+            &input.actions,
+            &input.sheets,
+            &input.selections,
+            &mut input.dashboards,
+        );
+        assert_eq!(
+            input.dashboards[0].co_sources,
+            [["sales-by-region", "totals"]]
+        );
     }
 }

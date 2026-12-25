@@ -370,7 +370,7 @@ impl<'a> Builder<'a> {
         let (actions, selections) = self.actions();
         actions::set_co_sources(
             self.inputs.model,
-            self.inputs.data.map_or(&[][..], DataQueries::actions),
+            &actions,
             &self.sheets,
             &selections,
             &mut dashboards,
@@ -408,6 +408,7 @@ impl<'a> Builder<'a> {
                 highlights: self.inputs.data.map_or(&[][..], DataQueries::highlights),
                 sheets: &self.sheets,
                 queries: &self.queries,
+                domains: &self.domains,
                 inputs: &self.app_inputs,
                 undrawn: &self.map_undrawn,
             },

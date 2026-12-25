@@ -8,6 +8,21 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Leave out filter action targets the app does not draw
+
+A filter action no longer sets a filter that nothing in the app reads. An action left with no
+target is not wired and is named in the report (`filterTargetNotDrawn`). Before, such an action
+could refuse a click or stop a neighbouring chart's selection from clearing, for a filter that
+changed nothing. In the offline census of 300 workbooks with maps off, six generated app inputs
+change and 229 writes go: five apps have shorter actions in `src/state/actions.ts`, and one
+leaves out an action whose only target it does not draw. An offline port of the component
+library's selection code over the generated app inputs found no click that answers differently
+in the six; for two apps the exhaustive comparison stopped at six clicks. No app was run for
+this check, and no pinned capture records a click in them. In the one app that loses its action,
+a table's selected rows no longer persist when the viewer changes page or changes the filter the table reads, because the action that kept them
+filtered nothing the app draws. No query changes. The census now counts 1,227 worksheets in 176
+workbooks with an action left out, up from 1,226 in 175.
+
 ## 2026-12-25: Raise the limits for saved Access joins
 
 On a rerun of `access data`, a saved join that was refused for its size can become a view. The tables of one join can

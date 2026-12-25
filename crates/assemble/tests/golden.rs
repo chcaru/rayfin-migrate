@@ -3879,10 +3879,7 @@ fn a_quick_filter_title_format_wins_over_the_prefix() {
     assert_eq!(averaged_filter_title(Some("Choose sales")), "Choose sales");
 }
 
-#[test]
-fn a_member_list_control_lists_its_domain_through_the_planned_query() {
-    use rfm_ir::app::ZoneRender;
-
+fn member_list_controls() -> String {
     let twb = String::from_utf8(read("golden-orders.twb")).unwrap();
     let web = "<zone h='58000' id='13' type-v2='web' url='https://example.com/' w='16000' x='84000' y='42000' />";
     let controls = "\
@@ -3896,8 +3893,12 @@ fn a_member_list_control_lists_its_domain_through_the_planned_query() {
 user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumerate' />\
 </filter><slices><column>[federated.golden].[none:Region:nk]</column></slices>";
     assert!(twb.contains(web));
-    let twb = format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, controls);
-    let (prepared, capture) = prepare_twb(twb);
+    format!("{}{filter}{}", &twb[..at], &twb[at..]).replace(web, controls)
+}
+
+#[test]
+fn a_member_list_control_lists_its_domain_through_the_planned_query() {
+    let (prepared, capture) = prepare_twb(member_list_controls());
     let data = data(&prepared);
     let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
     let domain_of = |id: i64| match input.dashboards[0]
@@ -4726,6 +4727,141 @@ fn a_filter_action_the_plan_cannot_serve_is_left_out_on_its_drawn_source_by_name
         ]
     );
     assert!(codes(&input).contains(&"ASM0406".to_owned()));
+}
+
+fn with_unread_action_target(mut data: DataQueries) -> DataQueries {
+    let mut record = data.actions().to_vec();
+    let write = &mut record[0].writes[0];
+    let mut inputs = data.inputs().to_vec();
+    let mut unread = inputs
+        .iter()
+        .find(|input| input.id() == write.input)
+        .unwrap()
+        .clone();
+    let rfm_ir::plan::PlanInput::Filter { id, .. } = &mut unread else {
+        panic!("the action writes a filter");
+    };
+    *id = "action:unread".to_owned();
+    write.input.clone_from(id);
+    inputs.push(unread);
+    data.set_inputs(inputs);
+    data.set_actions(record);
+    data
+}
+
+#[test]
+fn a_filter_action_with_only_unread_targets_is_left_out_by_name() {
+    let (prepared, capture) = prepare();
+    let data = with_unread_action_target(data(&prepared));
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    assert!(input.actions.is_empty(), "{:?}", input.actions);
+    assert_eq!(
+        actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region"),
+        [
+            "the action `Filter Totals by Region` is left out (filterTargetNotDrawn): no worksheet \
+             it filters is drawn from a planned query"
+        ]
+    );
+    assert!(input.selections.is_empty(), "{:?}", input.selections);
+    assert!(codes(&input).contains(&"ASM0406".to_owned()));
+}
+
+#[test]
+fn a_filter_action_keeps_only_the_targets_a_query_reads() {
+    let (prepared, capture) = prepare();
+    let planned = data(&prepared);
+    let read = planned.actions()[0].writes[0].clone();
+    let mut data = with_unread_action_target(planned);
+    let mut record = data.actions().to_vec();
+    record[0].writes.push(read.clone());
+    data.set_actions(record);
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let [AppAction::Filter { targets, .. }] = input.actions.as_slice() else {
+        panic!("expected the filter action, got {:?}", input.actions);
+    };
+    let key = &input
+        .inputs
+        .iter()
+        .find(|i| i.input.id() == read.input)
+        .unwrap()
+        .key;
+    assert_eq!(targets.iter().map(|t| &t.filter).collect::<Vec<_>>(), [key]);
+    assert_eq!(input.selections.len(), 1);
+    assert!(actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region").is_empty());
+}
+
+#[test]
+fn a_filter_action_keeps_the_target_only_a_member_list_reads() {
+    use rfm_assemble::data::{PlannedModule, PlannedVariant};
+    use rfm_ir::plan::{
+        ModuleInput, ModuleStatus, ParameterEffectKind, QueryTemplate, SlotForm, TemplateSegment,
+    };
+
+    let (prepared, capture) =
+        prepare_twb(member_list_controls().replace("values='database'", "values='relevant'"));
+    let mut data = with_unread_action_target(data(&prepared));
+    let write = data.actions()[0].writes[0].input.clone();
+    let worksheet = "ws:Sales by Region".parse().unwrap();
+    let (filter, mut domain) = prepared
+        .model
+        .filters
+        .iter()
+        .find_map(|f| {
+            Some((
+                f.id.clone(),
+                data.domain(&worksheet, &f.id)?.as_ref().ok()?.clone(),
+            ))
+        })
+        .unwrap();
+    domain.module = Some(PlannedModule {
+        status: ModuleStatus::Complete,
+        inputs: vec![ModuleInput {
+            input: write.clone(),
+            effect: ParameterEffectKind::Literal,
+        }],
+        variants: vec![PlannedVariant::Served {
+            when: Vec::new(),
+            template: QueryTemplate {
+                segments: vec![
+                    TemplateSegment::Text {
+                        text: "EVALUATE CALCULATETABLE(VALUES('orders'[region]), ".to_owned(),
+                    },
+                    TemplateSegment::Slot {
+                        input: write.clone(),
+                        form: SlotForm::Members {
+                            column: "'orders'[region]".to_owned(),
+                        },
+                    },
+                    TemplateSegment::Text {
+                        text: ")".to_owned(),
+                    },
+                ],
+            },
+            columns: BTreeMap::from([(domain.instance.clone(), domain.column.name.clone())]),
+        }],
+    });
+    data.insert_domain(worksheet, filter, Ok(domain));
+
+    let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
+    let reads_write = |q: &rfm_ir::app::QueryModule| {
+        q.module
+            .as_ref()
+            .is_some_and(|module| module.inputs.iter().any(|i| i.input == write))
+    };
+    assert!(input.domains.iter().any(|d| reads_write(&d.query)));
+    assert!(!input.queries.iter().any(reads_write));
+    let [AppAction::Filter { targets, .. }] = input.actions.as_slice() else {
+        panic!("expected the member-list action, got {:?}", input.actions);
+    };
+    let key = &input
+        .inputs
+        .iter()
+        .find(|i| i.input.id() == write)
+        .unwrap()
+        .key;
+    assert_eq!(targets.iter().map(|t| &t.filter).collect::<Vec<_>>(), [key]);
+    assert_eq!(input.selections.len(), 1);
+    assert!(actions_left_out(&input, "ws:Sales by Region", "Filter Totals by Region").is_empty());
 }
 
 #[test]
