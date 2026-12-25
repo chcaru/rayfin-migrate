@@ -115,21 +115,38 @@ const EXPECTED_PRODUCED: &[(&str, ProducerPins)] = &[
         "fabric-cli-gha",
         (2, 7, &[], &[("queryBlocked", 4), ("typeNotMapped", 3)]),
     ),
-    ("oeai", (7, 128, &[("card", 25)], &[("typeNotMapped", 103)])),
+    (
+        "oeai",
+        (
+            7,
+            128,
+            &[("card", 25), ("clusteredBar", 5)],
+            &[("severalValues", 3), ("typeNotMapped", 95)],
+        ),
+    ),
     (
         "pbinextstep",
-        (2, 15, &[], &[("calculationGroup", 6), ("typeNotMapped", 9)]),
+        (
+            2,
+            15,
+            &[],
+            &[
+                ("calculationGroup", 6),
+                ("drillState", 1),
+                ("typeNotMapped", 8),
+            ],
+        ),
     ),
     (
         "ripbi",
         (
             17,
             113,
-            &[("line", 2)],
+            &[("clusteredBar", 3), ("line", 2)],
             &[
-                ("drillState", 3),
-                ("queryBlocked", 5),
-                ("typeNotMapped", 100),
+                ("drillState", 7),
+                ("queryBlocked", 7),
+                ("typeNotMapped", 91),
                 ("visualGroup", 1),
                 ("visualRefused", 2),
             ],

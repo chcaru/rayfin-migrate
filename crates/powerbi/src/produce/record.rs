@@ -110,6 +110,8 @@ pub(super) enum PageRefusal {
 #[serde(rename_all = "camelCase")]
 pub(super) struct Drawn {
     chart: Shape,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    substituted_from: Option<&'static str>,
     group_by: Vec<Group>,
     values: [ValueRecord; 1],
     filters: Vec<Filter>,
@@ -251,9 +253,14 @@ struct Order {
 }
 
 impl Drawn {
-    pub(super) fn from_query(chart: Shape, query: Ready<'_>) -> Self {
+    pub(super) fn from_query(
+        chart: Shape,
+        substituted_from: Option<&'static str>,
+        query: Ready<'_>,
+    ) -> Self {
         Self {
             chart,
+            substituted_from,
             group_by: query
                 .groups
                 .iter()

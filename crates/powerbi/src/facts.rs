@@ -61,7 +61,7 @@ pub(crate) fn read(b: &Budget, container: &Json) -> Result<VisualFacts, Limit> {
     }
     if !matches!(
         kind.map(Text::as_str),
-        Some("card" | "clusteredColumnChart" | "clusteredBarChart" | "lineChart")
+        Some("card" | "clusteredColumnChart" | "clusteredBarChart" | "barChart" | "lineChart")
     ) {
         return Ok(facts);
     }

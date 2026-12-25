@@ -18,65 +18,77 @@ fn modules(root: &Path) -> Vec<std::path::PathBuf> {
     files
 }
 
+/// Source files that cannot change a live comparison, each with its reason.
+const EXEMPT: &[(&str, &str)] = &[
+    ("crates/fabric/src/bind.rs", "Tableau data deployment"),
+    (
+        "crates/fabric/src/capacity.rs",
+        "waits of item creation and jobs",
+    ),
+    (
+        "crates/fabric/src/error.rs",
+        "error types and text; the live reads hold in their own files",
+    ),
+    ("crates/fabric/src/g0.rs", "Tableau data deployment"),
+    ("crates/fabric/src/inventory.rs", "Tableau data deployment"),
+    ("crates/fabric/src/lib.rs", "module list"),
+    ("crates/fabric/src/livy.rs", "Tableau data deployment"),
+    (
+        "crates/fabric/src/marker.rs",
+        "job markers; no live read starts a job",
+    ),
+    ("crates/fabric/src/model.rs", "Tableau data deployment"),
+    (
+        "crates/fabric/src/notebook/mod.rs",
+        "Tableau data deployment",
+    ),
+    ("crates/fabric/src/onelake.rs", "Tableau data deployment"),
+    (
+        "crates/fabric/src/redact.rs",
+        "error text of ordinary requests",
+    ),
+    ("crates/fabric/src/stage.rs", "Tableau data deployment"),
+    ("crates/fabric/src/statistics.rs", "Tableau data deployment"),
+    ("crates/fabric/src/testing.rs", "compiled only for tests"),
+    ("crates/powerbi/src/lib.rs", "module list"),
+    (
+        "crates/powerbi/src/read/reference_units.rs",
+        "compiled only for tests",
+    ),
+];
+
+/// This walk does not check other crates, files that are not Rust, or shipped
+/// modules named `tests` or ending in `_tests`.
 #[test]
 fn live_print_covers_independently_discovered_modules() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let scope = [
-        ("cli", &["power_bi"][..]),
-        (
-            "fabric",
-            &[
-                "arrow",
-                "attestation",
-                "auth",
-                "dax_requests",
-                "http",
-                "quota",
-                "fabric/attestation",
-                "powerbi/attestation",
-            ][..],
-        ),
-        (
-            "powerbi",
-            &["comparison", "model", "produce", "revision"][..],
-        ),
-    ];
     let listed: BTreeSet<_> = manifest().into_iter().map(|(name, _)| name).collect();
-    for path in [
-        "crates/cli/src/run.rs",
-        "crates/fabric/src/dax.rs",
-        "crates/fabric/src/environment.rs",
-        "crates/fabric/src/fabric.rs",
-        "crates/fabric/src/lz4.rs",
-        "crates/fabric/src/powerbi.rs",
-        "crates/powerbi/src/budget.rs",
-        "crates/powerbi/src/dax_token.rs",
-        "crates/powerbi/src/decode.rs",
-        "crates/powerbi/src/json.rs",
-        "crates/powerbi/src/limits.rs",
-        "crates/powerbi/src/tmdl.rs",
+    let exempt: BTreeSet<_> = EXEMPT.iter().map(|(name, _)| *name).collect();
+    let mut found = BTreeSet::from([
+        "crates/cli/src/power_bi.rs".to_owned(),
+        "crates/cli/src/run.rs".to_owned(),
+    ]);
+    for dir in [
+        "crates/cli/src/power_bi",
+        "crates/fabric/src",
+        "crates/powerbi/src",
     ] {
+        for path in modules(&root.join(dir)) {
+            let path = path.strip_prefix(&root).unwrap().to_str().unwrap();
+            found.insert(path.replace('\\', "/"));
+        }
+    }
+    for path in &found {
         assert!(
-            root.join(path).is_file() && listed.contains(path),
-            "live standalone input not fingerprinted: {path}"
+            listed.contains(path.as_str()) != exempt.contains(path.as_str()),
+            "list this source file in LIVE or, with a reason, in EXEMPT, not in both: {path}"
         );
     }
-    for (krate, families) in scope {
-        for family in families {
-            let dir = root.join(format!("crates/{krate}/src/{family}"));
-            for path in modules(&dir).into_iter().chain([dir.with_extension("rs")]) {
-                let path = path
-                    .strip_prefix(&root)
-                    .unwrap()
-                    .to_str()
-                    .unwrap()
-                    .replace('\\', "/");
-                assert!(
-                    listed.contains(path.as_str()),
-                    "live module not fingerprinted: {path}"
-                );
-            }
-        }
+    for (path, why) in EXEMPT {
+        assert!(
+            found.contains(*path) && !why.is_empty(),
+            "stale or unexplained exemption: {path}"
+        );
     }
 }
 

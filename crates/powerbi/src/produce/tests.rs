@@ -405,3 +405,192 @@ fn refused_constructs_become_named_placeholders_not_partial_queries() {
         );
     }
 }
+
+fn render_bar(kind: &str, edit: impl FnOnce(&mut Value)) -> Production {
+    use rfm_testkit::powerbi::{MODEL_SALES, base_card_model, card, column, put_visual};
+
+    let tree = base_card_model();
+    tree.bytes(
+        MODEL_SALES,
+        b"table Sales\n\tcolumn Quantity\n\t\tdataType: int64\n\tcolumn Batch\n\t\tdataType: string\n\tmeasure Total = SUM(Sales[Quantity])\n\tmeasure Peak = MAX(Sales[Quantity])\n",
+    );
+    let mut visual = card();
+    visual["name"] = json!("bar");
+    let body = &mut visual["visual"];
+    body["visualType"] = json!(kind);
+    let wells = &mut body["query"]["queryState"];
+    let value = wells["Values"].take();
+    *wells = json!({
+        "Category": {"projections": [{"field": column("Quantity"), "queryRef": "quantity"}]},
+        "Y": value
+    });
+    edit(body);
+    put_visual(&tree, "first", "card-folder", &visual);
+    open(tree.root(), Entry::Project).unwrap()
+}
+
+fn bar_record(output: &Production) -> Value {
+    zone(&serde_json::to_value(&output.record).unwrap(), "bar").clone()
+}
+
+fn assert_bar_matches_twin(stacked: &Production, clustered: &Production) {
+    let mut record = bar_record(stacked);
+    assert_eq!(record["content"]["kind"], "drawn");
+    assert_eq!(
+        record["content"]
+            .as_object_mut()
+            .unwrap()
+            .remove("substitutedFrom"),
+        Some(json!("barChart"))
+    );
+    assert_eq!(record, bar_record(clustered));
+    assert_eq!(stacked.app_input.dashboards, clustered.app_input.dashboards);
+    assert_eq!(
+        serde_json::to_value(&stacked.app_input.sheets).unwrap(),
+        serde_json::to_value(&clustered.app_input.sheets).unwrap()
+    );
+    assert_eq!(
+        serde_json::to_value(&stacked.app_input.queries).unwrap(),
+        serde_json::to_value(&clustered.app_input.queries).unwrap()
+    );
+}
+
+#[test]
+fn single_value_stacked_bar_uses_clustered_output() {
+    let stacked = render_bar("barChart", |_| {});
+    let clustered = render_bar("clusteredBarChart", |_| {});
+    assert_bar_matches_twin(&stacked, &clustered);
+    let binding = stacked.bindings.iter().next().unwrap();
+    assert_eq!(binding.visual.as_str(), "bar");
+    assert_eq!(binding.visual_type.as_str(), "barChart");
+    assert_eq!(stacked.bindings.iter().count(), 1);
+}
+
+#[test]
+fn stacked_bar_boundary_reports_true_reasons() {
+    use rfm_testkit::powerbi::column;
+
+    for (case, reason, detail) in [
+        ("Series", "series", "'Sales'[Batch]"),
+        ("several", "severalValues", "2"),
+        ("SmallMultiples", "smallMultiples", "SmallMultiples"),
+        ("Rows", "member", "query.queryState.Rows"),
+        ("inactive", "drillState", "Category"),
+        ("unbound", "queryBlocked", "PBI0401"),
+        ("Tooltips", "member", "query.queryState.Tooltips"),
+        ("100%", "typeNotMapped", "hundredPercentStackedBarChart"),
+    ] {
+        let kind = if case == "100%" {
+            "hundredPercentStackedBarChart"
+        } else {
+            "barChart"
+        };
+        let output = render_bar(kind, |body| {
+            let wells = &mut body["query"]["queryState"];
+            match case {
+                "several" => {
+                    let values = wells["Y"]["projections"].as_array_mut().unwrap();
+                    let mut peak = values[0].clone();
+                    values[0].as_object_mut().unwrap().remove("active");
+                    peak.as_object_mut().unwrap().remove("active");
+                    peak["field"]["Measure"]["Property"] = json!("Peak");
+                    peak["queryRef"] = json!("peak");
+                    values.push(peak);
+                }
+                "inactive" => wells["Category"]["projections"][0]["active"] = json!(false),
+                "unbound" => wells["Category"]["projections"][0]["field"] = column("Absent"),
+                "100%" => {}
+                role => {
+                    wells[role] = json!({
+                        "projections": [{"field": column("Batch"), "queryRef": "batch"}]
+                    });
+                }
+            }
+        });
+        assert_eq!(
+            bar_record(&output)["content"],
+            json!({"kind": "placeholder", "reason": reason, "detail": detail}),
+            "{case}"
+        );
+        assert!(output.app_input.sheets.is_empty(), "{case}");
+        assert!(output.app_input.queries.is_empty(), "{case}");
+    }
+}
+
+fn assert_stacked_bar_omission(omission: &str, objects: &Value) {
+    let stacked = render_bar("barChart", |body| body["objects"] = objects.clone());
+    let clustered = render_bar("clusteredBarChart", |body| {
+        body["objects"] = objects.clone()
+    });
+    assert_eq!(
+        bar_record(&stacked)["content"]["omissions"],
+        json!(["filterPane", omission]),
+        "missing stacked-bar omission {omission}"
+    );
+    assert_bar_matches_twin(&stacked, &clustered);
+}
+
+#[test]
+fn stacked_bar_facts_keep_conditional_formatting() {
+    let fixture = project("stacked_bar");
+    let record = serde_json::to_value(fixture.record).unwrap();
+    let content = &zone(&record, "measure-colour")["content"];
+    assert!(
+        content["omissions"]
+            .as_array()
+            .is_some_and(|omissions| omissions.contains(&json!("conditionalFormatting"))),
+        "missing stacked-bar omission conditionalFormatting; content: {content}"
+    );
+    let colour = json!({"expr":{"Measure":{
+        "Expression":{"SourceRef":{"Entity":"Sales"}}, "Property":"Total"
+    }}});
+    assert_stacked_bar_omission(
+        "conditionalFormatting",
+        &json!({"dataPoint":[{"properties":{"fill":{"solid":{"color":colour}}}}]}),
+    );
+}
+
+#[test]
+fn stacked_bar_facts_keep_reference_line() {
+    use rfm_testkit::powerbi::literal;
+
+    assert_stacked_bar_omission(
+        "analyticsLine",
+        &json!({"xAxisReferenceLine":[{"properties":{"value":literal("2L")}}]}),
+    );
+}
+
+#[test]
+fn stacked_bar_facts_keep_log_axis() {
+    use rfm_testkit::powerbi::literal;
+
+    assert_stacked_bar_omission(
+        "logarithmicAxis",
+        &json!({"valueAxis":[{"properties":{"logAxisScale":literal("true")}}]}),
+    );
+}
+
+#[test]
+fn stacked_bar_facts_refuse_error_bars() {
+    let fixture = project("stacked_bar");
+    let record = serde_json::to_value(fixture.record).unwrap();
+    let refusal = json!({"kind": "placeholder", "reason": "member", "detail": "objects.error"});
+    assert_eq!(zone(&record, "measured-error")["content"], refusal);
+    assert!(
+        fixture
+            .app_input
+            .sheets
+            .iter()
+            .all(|sheet| sheet.name != "measured-error")
+    );
+
+    for kind in ["clusteredBarChart", "barChart"] {
+        let output = render_bar(kind, |body| {
+            body["objects"] =
+                json!({"error":[{"properties":{"errorRange":{"kind":"ErrorRange"}}}]});
+        });
+        assert_eq!(bar_record(&output)["content"], refusal, "{kind}");
+        assert!(output.app_input.sheets.is_empty(), "{kind}");
+        assert!(output.app_input.queries.is_empty(), "{kind}");
+    }
+}

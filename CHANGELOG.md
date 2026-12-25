@@ -8,6 +8,16 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Draw Power BI stacked bars with one value and no series
+
+On a rerun of `power-bi app-input` or `power-bi run`, a stacked bar with one value and no series can now be
+drawn, as a clustered bar. The `app-input` record says so (`substitutedFrom`); the page and the scorecard do not.
+On the scorecard such a bar moves from not produced to produced and not compared. A stacked bar that still cannot
+be drawn now gives its own reason instead of `typeNotMapped`. On the 39 pinned public inputs eight bars are drawn
+(40 of 236 visuals, up from 32) and ten change their reason. Eight of the 30 scorecards change apart from the
+build commit and the offline rule print. No page or report becomes complete, and nothing is
+compared with Power BI that was not compared before. The rule prints of the offline and the live comparison change.
+
 ## 2026-12-25: Record the observed Power BI comparison
 
 The [Power BI guide](docs/sources/power-bi.md#observed-comparison-results) now gives the results of three comparisons against the service. No command and no result changes.

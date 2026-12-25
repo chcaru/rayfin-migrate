@@ -198,7 +198,8 @@ condition, only the breaking member's subtree counts as unhandled; the rest coun
 #### Stacked bars and the new Card
 
 The inventory reads `barChart` (stacked, not `clusteredBarChart`) and `cardVisual`
-(new Card, not `card`). Neither is drawn. It keeps every role name as saved in `/visual/query/queryState`,
+(new Card, not `card`). A stacked bar with one value and no series can be drawn as a clustered
+bar; the new Card is not drawn. The inventory keeps every role name as saved in `/visual/query/queryState`,
 including ones not listed here, and uses the same field, sort and filter rules as for
 other queries. The keys below are observations from saved files; Microsoft documents
 the corresponding concepts, not these wire spellings.
@@ -649,9 +650,12 @@ record. A hidden slicer's saved selection may still apply.
 
 ### The closed list of translated queries
 
-Only `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lineChart` are drawn.
-Stacked bars (`barChart`) and the new Card (`cardVisual`) are read for inventory only
-and still get placeholders for a type without a producer mapping.
+The producer draws `card`, `clusteredColumnChart`, `clusteredBarChart`, and `lineChart`.
+A stacked bar (`barChart`) with one value and no series can use the clustered bar path under the
+same query and formatting rules. The record names this substitution as `substitutedFrom: "barChart"`.
+The page and the scorecard do not. Appearance is not compared.
+The new Card (`cardVisual`) is still read for inventory only and
+gets a placeholder for a type without a producer mapping.
 A card has one value, a chart one category and one value, and a line may also have
 a series. Tables are a later slice because the app's component library does not yet
 keep a long table's values in line with its row labels. The citations below document
@@ -686,7 +690,7 @@ than displaying a coerced value.
   auto date hierarchies),
   calculation groups, field parameters, report-local measures, small multiples, a secondary
   axis, show-items-with-no-data, unsupported aggregates or value types, `keepUniqueRows`,
-  a series in a clustered bar or column chart, several values in a card or chart, and
+  a series in a clustered or stacked bar or a column chart, several values in a card or chart, and
   unsupported ordering. A projection's
   `active` flag is allowed only when it is true and that role contains just one projection.
   The shape refusal for a missing chart category names `query.queryState.Category`.
@@ -832,6 +836,9 @@ Every non-empty page had a placeholder. Twelve visuals that were refused for the
 formats are now drawn. In all, 25 of the 32 apply a saved format, two name `numberFormat`
 without applying one, and five have no format. Twenty-four cards name `displayUnits`.
 Both lines name `legend`; the one already drawn before also names `logarithmicAxis`.
+
+On 2026-12-25, with stacked bars of one value and no series drawn as clustered bars, the same 377 zones gave
+40 drawn zones on 16 pages and 337 placeholders. Eight of the ten clustered bars are saved as `barChart`.
 
 The usual page outcome is `producedNotCompared`: **produced, not compared with Power BI**.
 If any visual or group file in the report received `PBI0008`, every produced page of that

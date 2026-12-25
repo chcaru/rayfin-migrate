@@ -373,8 +373,10 @@ impl Projection<'_> {
             totals: vec![],
         });
         self.app.queries.push(main);
+        let substituted_from =
+            (visual.visual_type.as_deref() == Some("barChart")).then_some("barChart");
         Ok((
-            Content::Drawn(Drawn::from_query(shape, ready)),
+            Content::Drawn(Drawn::from_query(shape, substituted_from, ready)),
             ZoneRender::Sheet {
                 sheet,
                 untitled: false,
@@ -502,7 +504,7 @@ impl Shape {
         Some(match kind {
             "card" => Self::Card,
             "clusteredColumnChart" => Self::Column,
-            "clusteredBarChart" => Self::Bar,
+            "clusteredBarChart" | "barChart" => Self::Bar,
             "lineChart" => Self::Line,
             _ => return None,
         })
