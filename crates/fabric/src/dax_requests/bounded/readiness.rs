@@ -61,9 +61,21 @@ impl ExecuteDaxQueriesTransport {
         retry: bool,
     ) -> Result<ReadTable, ReadTableFailure> {
         let clock = session.clock();
-        let deadline = session
-            .deadline()
-            .min(clock.now() + Duration::from_secs(30));
+        let started = clock.now();
+        let deadline = session.deadline().min(started + Duration::from_secs(30));
+        let answer = self.readiness_until(session, text, approve, retry, deadline);
+        session.record_query(started);
+        answer
+    }
+
+    fn readiness_until(
+        &self,
+        session: &ReadSession,
+        text: &str,
+        approve: impl FnOnce(&Request) -> bool,
+        retry: bool,
+        deadline: Instant,
+    ) -> Result<ReadTable, ReadTableFailure> {
         let request = Request::new(
             Method::Post,
             self.client
@@ -94,7 +106,7 @@ impl ExecuteDaxQueriesTransport {
             }
             .into());
         }
-        let table = ready_table(&reply.body, clock, deadline)?;
+        let table = ready_table(&reply.body, session.clock(), deadline)?;
         Ok(ReadTable { table, deadline })
     }
 }

@@ -14,6 +14,37 @@ use crate::{AccessToken, Error, FabricClient, PowerBiClient, TokenProvider};
 
 mod definitions;
 
+#[test]
+fn readiness_preserves_known_failure_kind_past_deadline() {
+    let clock = Arc::new(FakeClock::new());
+    let session = Test::session(clock.clone());
+    clock.sleep(Duration::from_secs(240));
+    for (failure, cause) in [
+        (
+            ReadFailure::Status {
+                status: 503,
+                retry_after: None,
+            },
+            Cause::Status(503),
+        ),
+        (
+            ReadFailure::Status {
+                status: 403,
+                retry_after: None,
+            },
+            Cause::Status(403),
+        ),
+        (ReadFailure::NoCli, Cause::NoCli),
+        (ReadFailure::TokenBusy, Cause::Evidence),
+    ] {
+        assert_eq!(
+            ready_response(&session, Err(failure)).unwrap_err().cause,
+            cause,
+            "known failure precedes the final clock check"
+        );
+    }
+}
+
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const R: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const M: &str = "cccccccc-cccc-cccc-cccc-cccccccccccc";

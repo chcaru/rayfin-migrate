@@ -39,7 +39,7 @@ pub enum ReadFailure {
     /// A contained lookup did not yield a usable token.
     #[error("Azure CLI sign-in unavailable")]
     Token,
-    /// No HTTP status arrived.
+    /// No HTTP status arrived, or the follow-up limit stopped the send.
     #[error("service evidence unavailable")]
     Transport,
     /// A reply did not supply complete usable evidence.
@@ -50,7 +50,7 @@ pub enum ReadFailure {
     Status {
         /// Received HTTP status.
         status: u16,
-        /// Unambiguous numeric wait in the response, if supplied.
+        /// Unambiguous wait in the response, if supplied.
         retry_after: Option<Duration>,
     },
     /// The callback or read-only request check refused the serialized request.
@@ -60,15 +60,74 @@ pub enum ReadFailure {
 
 use ReadFailure::{Binding, Deadline, Incomplete, NotRun, Status, Transport};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Metadata,
+    Definition,
+    Follow,
+    Query,
+}
+
+/// Redaction-safe activity recorded independently of the verdict.
+pub struct ReadCounts {
+    /// Actual requests other than definition follow-ups, including the DAX subset.
+    pub base: u64,
+    /// Actual DAX sends.
+    pub dax: u64,
+    /// Actual operation-state and result sends.
+    pub follows: u64,
+    /// Actual definition POST attempts.
+    pub definitions: u64,
+    /// Definition attempts that received a response.
+    pub replies: u64,
+    /// Definition submissions accepted with HTTP 202.
+    pub accepted: u64,
+    /// Accepted operations that reported a verified, timely terminal state.
+    pub finished: u64,
+    /// Actual sends beyond the first attempt of their read.
+    pub retries: u64,
+    /// Actual metadata retry sends.
+    pub metadata_retries: u64,
+    /// Actual query retry sends.
+    pub query_retries: u64,
+    /// Total time reserving query quota, in milliseconds.
+    pub quota_ms: u64,
+    /// Slowest bounded query, including auth, quota and decoding, in milliseconds.
+    pub slowest_ms: u64,
+    /// Time since the start of the comparison budget, in milliseconds.
+    pub elapsed_ms: u64,
+}
+
+impl ReadCounts {
+    /// Whether every attempted definition got a reply and no known operation is outstanding.
+    #[must_use]
+    pub fn definitions_settled(&self) -> bool {
+        self.definitions == self.replies && self.accepted == self.finished
+    }
+}
+
 /// One Power BI comparison budget and token cache, shared by both read clients.
 /// This transport is opt-in; it does not change `HttpClient` or its token provider.
 pub struct ReadSession {
     clock: Arc<dyn Clock>,
+    started: Instant,
     deadline: Instant,
     tokens: ReadTokens,
     agent: ureq::Agent,
     sends: AtomicU64,
     bytes: AtomicU64,
+    dax: AtomicU64,
+    follows: AtomicU64,
+    definitions: AtomicU64,
+    replies: AtomicU64,
+    accepted: AtomicU64,
+    finished: AtomicU64,
+    metadata_retry_slots: AtomicU64,
+    query_retry_slots: AtomicU64,
+    metadata_retries: AtomicU64,
+    query_retries: AtomicU64,
+    quota_ms: AtomicU64,
+    slowest_ms: AtomicU64,
 }
 
 impl ReadSession {
@@ -96,7 +155,8 @@ impl ReadSession {
     }
 
     fn new(clock: Arc<dyn Clock>, tokens: ReadTokens) -> Self {
-        let deadline = clock.now() + Duration::from_secs(240);
+        let started = clock.now();
+        let deadline = started + Duration::from_secs(240);
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .user_agent(USER_AGENT)
@@ -108,11 +168,24 @@ impl ReadSession {
             .into();
         Self {
             clock,
+            started,
             deadline,
             tokens,
             agent,
             sends: AtomicU64::new(0),
             bytes: AtomicU64::new(0),
+            dax: AtomicU64::default(),
+            follows: AtomicU64::default(),
+            definitions: AtomicU64::default(),
+            replies: AtomicU64::default(),
+            accepted: AtomicU64::default(),
+            finished: AtomicU64::default(),
+            metadata_retry_slots: AtomicU64::default(),
+            query_retry_slots: AtomicU64::default(),
+            metadata_retries: AtomicU64::default(),
+            query_retries: AtomicU64::default(),
+            quota_ms: AtomicU64::default(),
+            slowest_ms: AtomicU64::default(),
         }
     }
 
@@ -132,6 +205,41 @@ impl ReadSession {
     #[must_use]
     pub fn traffic(&self) -> (u64, u64) {
         (self.sends.load(Relaxed), self.bytes.load(Relaxed))
+    }
+
+    /// Activity for a single comparison; take the snapshot after its reads settle.
+    #[must_use]
+    pub fn counts(&self) -> ReadCounts {
+        let dax = self.dax.load(Relaxed);
+        let follows = self.follows.load(Relaxed);
+        let metadata_retries = self.metadata_retries.load(Relaxed);
+        let query_retries = self.query_retries.load(Relaxed);
+        ReadCounts {
+            base: self.sends.load(Relaxed).saturating_sub(follows),
+            dax,
+            follows,
+            definitions: self.definitions.load(Relaxed),
+            replies: self.replies.load(Relaxed),
+            accepted: self.accepted.load(Relaxed),
+            finished: self.finished.load(Relaxed),
+            retries: metadata_retries + query_retries,
+            metadata_retries,
+            query_retries,
+            quota_ms: self.quota_ms.load(Relaxed),
+            slowest_ms: self.slowest_ms.load(Relaxed),
+            elapsed_ms: millis(self.clock.now().saturating_duration_since(self.started)),
+        }
+    }
+
+    pub(crate) fn finished_definition(&self) {
+        self.finished.fetch_add(1, Relaxed);
+    }
+
+    pub(crate) fn record_query(&self, started: Instant) {
+        self.slowest_ms.fetch_max(
+            millis(self.clock.now().saturating_duration_since(started)),
+            Relaxed,
+        );
     }
 
     /// Sends an opted-in metadata read. A Core definition POST never replays.
@@ -164,15 +272,51 @@ impl ReadSession {
             .time_limit
             .and_then(|limit| self.clock().now().checked_add(limit))
             .map_or(deadline, |end| end.min(deadline));
-        self.send(request, deadline, bytes, !definition)
+        let kind = if definition {
+            Kind::Definition
+        } else {
+            Kind::Metadata
+        };
+        self.send_read(
+            request,
+            deadline,
+            bytes,
+            request.method == Method::Get,
+            kind,
+        )
+    }
+
+    pub(crate) fn follow(&self, request: &Request) -> Result<Response, ReadFailure> {
+        self.send_read(
+            request,
+            self.deadline,
+            crate::arrow::BODY,
+            false,
+            Kind::Follow,
+        )
+    }
+
+    pub(crate) fn can_follow(&self) -> bool {
+        self.follows.load(Relaxed) < FOLLOWUP_LIMIT
     }
 
     pub(crate) fn send(
         &self,
         request: &Request,
         deadline: Instant,
+        left: usize,
+        retry: bool,
+    ) -> Result<Response, ReadFailure> {
+        self.send_read(request, deadline, left, retry, Kind::Query)
+    }
+
+    fn send_read(
+        &self,
+        request: &Request,
+        deadline: Instant,
         mut left: usize,
         retry: bool,
+        kind: Kind,
     ) -> Result<Response, ReadFailure> {
         let deadline = deadline.min(self.deadline);
         let clock = self.clock();
@@ -198,31 +342,25 @@ impl ReadSession {
             let lease = match &request.quota {
                 Some(quota) => {
                     let before = clock.now();
-                    let lease = quota
-                        .reserve_read(grant.token.secret(), clock, deadline)
-                        .map_err(|why| match why {
-                            NotRun if attempt != 0 => Incomplete,
-                            ReadFailure::PendingQuota { path, .. } => ReadFailure::PendingQuota {
-                                path,
-                                already_sent: attempt != 0,
-                            },
-                            other => other,
-                        })?;
-                    quota_wait_ms = quota_wait_ms
-                        .saturating_add(millis(clock.now().saturating_duration_since(before)));
+                    let lease = quota.reserve_read(grant.token.secret(), clock, deadline);
+                    let waited = millis(clock.now().saturating_duration_since(before));
+                    self.quota_ms.fetch_add(waited, Relaxed);
+                    let lease = lease.map_err(|why| match why {
+                        NotRun if attempt != 0 => Incomplete,
+                        ReadFailure::PendingQuota { path, .. } => ReadFailure::PendingQuota {
+                            path,
+                            already_sent: attempt != 0,
+                        },
+                        other => other,
+                    })?;
+                    quota_wait_ms = quota_wait_ms.saturating_add(waited);
                     Some(lease)
                 }
                 None => None,
             };
             let started = clock.now();
-            let (answer, complete) = self.attempt(
-                request,
-                &grant,
-                deadline,
-                &mut left,
-                lease,
-                policy.backoff(attempt),
-            );
+            let (answer, complete) =
+                self.attempt(request, &grant, deadline, &mut left, lease, (kind, attempt));
             let (status, retry_after) = match answer {
                 Ok(mut response) => {
                     response.retries = retries;
@@ -232,9 +370,13 @@ impl ReadSession {
                 Err(Status {
                     status,
                     retry_after,
-                }) if status == 429
-                    || ((500..600).contains(&status)
-                        && request.idempotency == Idempotency::Idempotent) =>
+                }) if if kind == Kind::Metadata {
+                    matches!(status, 429 | 502..=504)
+                } else {
+                    status == 429
+                        || ((500..600).contains(&status)
+                            && request.idempotency == Idempotency::Idempotent)
+                } =>
                 {
                     (status, retry_after)
                 }
@@ -242,7 +384,13 @@ impl ReadSession {
             };
             let wait = retry_after.map_or_else(
                 || policy.backoff(attempt),
-                |d| d.min(policy.max_retry_after),
+                |d| {
+                    if kind == Kind::Metadata {
+                        d
+                    } else {
+                        d.min(policy.max_retry_after)
+                    }
+                },
             );
             if !retry
                 || !complete
@@ -250,6 +398,14 @@ impl ReadSession {
                 || attempt == policy.max_retries
                 || wait >= deadline.saturating_duration_since(clock.now())
             {
+                return answer;
+            }
+            let slots = if kind == Kind::Metadata {
+                &self.metadata_retry_slots
+            } else {
+                &self.query_retry_slots
+            };
+            if !take_slot(slots, 2) {
                 return answer;
             }
             retries.push(RetryWait {
@@ -271,7 +427,7 @@ impl ReadSession {
         deadline: Instant,
         left: &mut usize,
         mut lease: Option<Lease<'_>>,
-        backoff: Duration,
+        (kind, attempt): (Kind, u32),
     ) -> (Result<Response, ReadFailure>, bool) {
         let clock = self.clock();
         let mut pause = None;
@@ -302,22 +458,56 @@ impl ReadSession {
                 .configure_request(wire)
                 .timeout_global(Some(remaining))
                 .build();
+            match kind {
+                Kind::Follow if !take_slot(&self.follows, FOLLOWUP_LIMIT) => {
+                    return (Err(Transport), false);
+                }
+                Kind::Definition => {
+                    self.definitions.fetch_add(1, Relaxed);
+                }
+                Kind::Query => {
+                    self.dax.fetch_add(1, Relaxed);
+                }
+                _ => {}
+            }
+            if attempt != 0 {
+                if kind == Kind::Metadata {
+                    &self.metadata_retries
+                } else {
+                    &self.query_retries
+                }
+                .fetch_add(1, Relaxed);
+            }
             self.sends.fetch_add(1, Relaxed);
             let mut reply = match self.agent.run(wire) {
                 Ok(reply) => reply,
                 Err(error) => return (Err(send_failure(&error, clock.now() >= deadline)), false),
             };
             let status = reply.status().as_u16();
+            if kind == Kind::Definition {
+                self.replies.fetch_add(1, Relaxed);
+                if status == 202 {
+                    self.accepted.fetch_add(1, Relaxed);
+                }
+            }
             let mut waits = reply.headers().get_all("retry-after").iter();
-            let retry_after = waits
-                .next()
+            let header = waits.next();
+            let retry_after = header
                 .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.trim().parse::<u64>().ok())
-                .map(Duration::from_secs)
+                .and_then(|v| {
+                    let v = v.trim();
+                    if kind == Kind::Metadata {
+                        metadata_wait(v, clock.wall())
+                    } else {
+                        v.parse::<u64>().ok().map(Duration::from_secs)
+                    }
+                })
                 .filter(|_| waits.next().is_none());
+            let invalid_metadata_wait =
+                kind == Kind::Metadata && header.is_some() && retry_after.is_none();
             if status == 429 {
                 let delay = retry_after
-                    .unwrap_or(backoff)
+                    .unwrap_or_else(|| RetryPolicy::default().backoff(attempt))
                     .min(RetryPolicy::default().max_retry_after);
                 let until = clock.wall() + delay;
                 if lease
@@ -398,13 +588,35 @@ impl ReadSession {
                     quota_wait_ms: 0,
                 })
             };
-            (outcome, complete)
+            (outcome, complete && !invalid_metadata_wait)
         })();
         if let Some(lease) = lease {
             lease.finish(clock, deadline, pause);
         }
         result
     }
+}
+
+const FOLLOWUP_LIMIT: u64 = 16;
+
+fn take_slot(counter: &AtomicU64, limit: u64) -> bool {
+    counter
+        .fetch_update(Relaxed, Relaxed, |count| {
+            (count < limit).then_some(count + 1)
+        })
+        .is_ok()
+}
+
+fn metadata_wait(value: &str, wall: std::time::SystemTime) -> Option<Duration> {
+    if value.bytes().all(|c| c.is_ascii_digit()) {
+        return value.parse().ok().map(Duration::from_secs);
+    }
+    let seconds = jiff::fmt::rfc2822::parse(value)
+        .ok()?
+        .timestamp()
+        .as_second();
+    let date = std::time::UNIX_EPOCH + Duration::from_secs(seconds.max(0).cast_unsigned());
+    Some(date.duration_since(wall).unwrap_or_default())
 }
 
 fn send_failure(error: &ureq::Error, expired: bool) -> ReadFailure {

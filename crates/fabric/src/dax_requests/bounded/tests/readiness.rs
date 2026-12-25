@@ -406,6 +406,7 @@ fn readiness_query_wire_and_reply_contract() {
         );
         let wire = server.requests();
         assert_eq!(wire.len(), 1);
+        assert_eq!(session.counts().dax, 1, "checked query counts its send");
         assert_eq!(wire[0].method, "POST");
         assert_eq!(wire[0].target, target);
         assert_eq!(
@@ -516,6 +517,99 @@ fn readiness_query_admission_and_shared_cutoffs() {
     );
     assert_eq!(tokens.load(Relaxed), 1);
     assert_eq!(session.traffic().0, 1);
+    assert_eq!(session.counts().dax, 0, "quota prevented the query send");
+    clock.sleep(Duration::from_secs(27));
+    transport.readiness_table(&session, QUERY).unwrap();
+    let counts = session.counts();
+    assert_eq!(
+        (
+            counts.dax,
+            counts.quota_ms,
+            counts.slowest_ms,
+            counts.elapsed_ms
+        ),
+        (1, 3_000, 3_000, 30_000),
+        "quota wait and bounded query timing"
+    );
+}
+
+#[test]
+fn comparison_queries_share_two_repeats_apart_from_metadata() {
+    let data = row(Kind::Int, 7i64.to_le_bytes().to_vec());
+    let server = FakeServer::start(vec![
+        Reply::status(502),
+        Reply::status(200),
+        Reply::status(408),
+        Reply::status(503),
+        Reply::status(200).bytes(&data),
+        Reply::status(500),
+        Reply::status(200).bytes(&data),
+        Reply::status(503),
+        Reply::status(200).bytes(&data),
+    ]);
+    let dir = ReadSession::test_scratch();
+    let mut transport = super::transport(&server, HttpClient::new(Arc::new(StaticTokens)));
+    transport.client = transport
+        .client
+        .with_quota(Arc::new(RequestQuota::shared_in(0, dir.path())));
+    let clock = Arc::new(FakeClock::new());
+    let session = ReadSession::with_test_tokens(clock.clone(), test_tokens(|_, _| {}));
+    session
+        .read(&Request::new(
+            Method::Get,
+            server.url("/metadata"),
+            Audience::PowerBi,
+        ))
+        .unwrap();
+    let status = |status| {
+        Err(ReadFailure::Status {
+            status,
+            retry_after: None,
+        }
+        .into())
+    };
+    assert_eq!(
+        transport.readiness_table(&session, QUERY).map(|_| ()),
+        status(408),
+        "408 is not eligible"
+    );
+    for query in ["EVALUATE ROW(\"one\", 1)", "EVALUATE ROW(\"two\", 2)"] {
+        transport.readiness_table(&session, query).unwrap();
+    }
+    assert_eq!(
+        transport.readiness_table(&session, QUERY).map(|_| ()),
+        status(503),
+        "a third query repeat must not be sent"
+    );
+    let counts = session.counts();
+    assert_eq!(
+        (
+            counts.base,
+            counts.dax,
+            counts.metadata_retries,
+            counts.query_retries
+        ),
+        (8, 6, 1, 2)
+    );
+    assert_eq!(clock.sleeps(), [Duration::from_secs(1); 3]);
+    assert_eq!(server.requests().len(), 8);
+}
+
+#[test]
+fn ordinary_bounded_arrow_retains_its_retry_policy() {
+    let data = row(Kind::Int, 7i64.to_le_bytes().to_vec());
+    let mut replies = vec![Reply::status(503); 3];
+    replies.push(Reply::status(200).bytes(&data));
+    let server = FakeServer::start(replies);
+    let clock = Arc::new(FakeClock::new());
+    let ordinary = super::transport(
+        &server,
+        HttpClient::new(Arc::new(StaticTokens)).with_clock(clock.clone()),
+    );
+    ordinary
+        .bounded_table(QUERY, clock.now() + Duration::from_secs(30))
+        .expect("ordinary Arrow still allows a third repeat");
+    assert_eq!(server.requests().len(), 4);
 }
 
 struct TickClock(Instant, AtomicUsize, usize);

@@ -372,6 +372,171 @@ fn readiness_pair_refuses_duplicate_operations_before_wait_or_followup() {
     assert!(run.waits.is_empty());
 }
 
+#[test]
+fn a_definition_pair_refuses_a_session_with_an_unanswered_request() {
+    let t = Test::new(vec![
+        Reply::status(0),
+        ok(json!({"id":W,"displayName":"Workspace Toy"})),
+        ok(report_item(R, "Report")),
+        ok(report_item(M, "SemanticModel")),
+        ok(report()),
+        ok(envelope(ItemKind::Report)),
+        ok(envelope(ItemKind::SemanticModel)),
+    ]);
+    let session = Test::session(Arc::new(FakeClock::new()));
+    t.fabric
+        .readiness_definition(&session, &target(), ItemKind::Report)
+        .unwrap_err();
+    let failure = t
+        .fabric
+        .readiness_definition_pair(&t.pbi, &session, &target(), |_, _, _, _| Ok(()))
+        .expect_err("a successful pair cannot clear an unanswered request");
+    assert_eq!(t.server.requests_at_least(7).len(), 7);
+    assert_eq!(failure.cause, Cause::Evidence);
+}
+
+#[test]
+fn both_definition_pairs_share_the_sixteen_followup_sends() {
+    let pair = || {
+        [
+            ok(json!({"id":W,"displayName":"Workspace Toy"})),
+            ok(report_item(R, "Report")),
+            ok(report_item(M, "SemanticModel")),
+            ok(report()),
+            accept().header("retry-after", "1"),
+            ok(envelope(ItemKind::SemanticModel)),
+        ]
+    };
+    let mut script = pair().to_vec();
+    script.extend([(); 6].map(|()| state("Running").header("retry-after", "1")));
+    script.extend([state("Succeeded"), ok(envelope(ItemKind::Report))]);
+    script.extend(pair());
+    script.extend([(); 8].map(|()| state("Running").header("retry-after", "1")));
+    script.extend([state("Succeeded"), ok(envelope(ItemKind::Report))]);
+    let t = Test::new(script);
+    let clock = Arc::new(FakeClock::new());
+    let session = Test::session(clock.clone());
+    t.fabric
+        .readiness_definition_pair(&t.pbi, &session, &target(), |_, _, _, _| Ok(()))
+        .unwrap();
+    assert_eq!(session.counts().follows, 8);
+    let failure = t
+        .fabric
+        .readiness_definition_pair::<()>(&t.pbi, &session, &target(), |_, _, _, _| Ok(()))
+        .unwrap_err();
+    assert_eq!(failure.cause, Cause::Transport, "follow-up limit cause");
+    assert_eq!(
+        clock.sleeps(),
+        [Duration::from_secs(1); 15],
+        "no wait for follow-up 17"
+    );
+    let failure = ready_follow(&session, t.server.url(STATE)).unwrap_err();
+    assert_eq!(failure.cause, Cause::Transport, "follow-up send boundary");
+    let seen = t.server.requests_at_least(28);
+    assert_eq!(seen.len(), 28, "follow-up 17 must not reach the server");
+    assert_eq!(
+        seen.last().unwrap().target,
+        STATE,
+        "follow-up 16 must reach the server"
+    );
+    let counts = session.counts();
+    assert_eq!(
+        (
+            counts.follows,
+            counts.definitions,
+            counts.replies,
+            counts.accepted,
+            counts.finished
+        ),
+        (16, 4, 4, 2, 1)
+    );
+}
+
+#[test]
+fn definition_without_any_reply_is_not_settled() {
+    let t = Test::new(vec![Reply::status(0)]);
+    let session = Test::session(Arc::new(FakeClock::new()));
+    let error = t
+        .fabric
+        .readiness_definition(&session, &target(), ItemKind::Report)
+        .unwrap_err();
+    assert_eq!(error.cause, Cause::Transport);
+    assert_eq!(t.server.requests_at_least(1).len(), 1);
+    let counts = session.counts();
+    assert_eq!(
+        (
+            counts.definitions,
+            counts.replies,
+            counts.accepted,
+            counts.finished
+        ),
+        (1, 0, 0, 0)
+    );
+    assert!(!counts.definitions_settled());
+}
+
+#[test]
+fn late_state_reply_does_not_finish_an_accepted_definition() {
+    let clock = Arc::new(FakeClock::new());
+    let wire_clock = clock.clone();
+    let server = FakeServer::handle(move |request| {
+        if request.target == REPORT {
+            return accept();
+        }
+        assert_eq!(request.target, STATE);
+        wire_clock.sleep(Duration::from_secs(240));
+        state("Succeeded")
+    });
+    let fabric =
+        FabricClient::with_base_url(HttpClient::new(Arc::new(Tokens::default())), server.base());
+    let session = Test::session(clock);
+    let error = fabric
+        .readiness_definition(&session, &target(), ItemKind::Report)
+        .unwrap_err();
+    assert_eq!(error.cause, Cause::Deadline);
+    assert_eq!(server.requests().len(), 2);
+    let counts = session.counts();
+    assert_eq!(
+        (
+            counts.definitions,
+            counts.replies,
+            counts.accepted,
+            counts.finished
+        ),
+        (1, 1, 1, 0)
+    );
+    assert!(!counts.definitions_settled());
+}
+
+#[test]
+fn accepted_definitions_count_failed_states_but_do_not_invent_an_operation_id() {
+    for (script, finished) in [
+        (vec![Reply::status(202)], 0),
+        (vec![accept(), state("Failed")], 1),
+    ] {
+        let t = Test::new(script);
+        let session = Test::session(Arc::new(FakeClock::new()));
+        assert_eq!(
+            t.fabric
+                .readiness_definition(&session, &target(), ItemKind::Report)
+                .unwrap_err()
+                .cause,
+            Cause::Evidence
+        );
+        let counts = session.counts();
+        assert_eq!(
+            (
+                counts.definitions,
+                counts.replies,
+                counts.accepted,
+                counts.finished
+            ),
+            (1, 1, 1, finished),
+            "a 202 is accepted even without an operation ID; only a terminal state finishes it"
+        );
+    }
+}
+
 fn read(t: &Test, kind: ItemKind, extra: u64) -> Result<usize, RevisionMismatch> {
     t.fabric
         .read_definition(&target(), kind, t.deadline + Duration::from_secs(extra))

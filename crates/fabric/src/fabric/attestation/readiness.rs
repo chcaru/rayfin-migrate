@@ -123,6 +123,7 @@ impl FabricClient {
             &workspace,
             &model.display_name,
         )?;
+        evidence(session.counts().definitions_settled())?;
         ready_now(session)?;
         Ok(matched)
     }
@@ -168,6 +169,9 @@ impl FabricClient {
     ) -> Result<(), RevisionMismatch> {
         let pending_at = |r: &DefinitionRead| Some(r.pending.as_ref()?.1);
         while let Some(at) = reads.iter().filter_map(pending_at).max() {
+            if !session.can_follow() {
+                return Err(RevisionMismatch::new(Cause::Transport));
+            }
             // Both operations must be eligible before a round begins.
             let delay = at.saturating_duration_since(session.clock().now());
             if !delay.is_zero() {
@@ -180,10 +184,18 @@ impl FabricClient {
                         let reply = ready_follow(session, url.clone())?;
                         let state: OperationState = ready_decode(session, &reply)?;
                         let succeeded = state.status == "Succeeded";
+                        let failed = state.status == "Failed";
                         evidence(
-                            succeeded || matches!(state.status.as_str(), "Running" | "NotStarted"),
+                            succeeded
+                                || failed
+                                || matches!(state.status.as_str(), "Running" | "NotStarted"),
                         )?;
                         operation_at(&self.base, &reply, Some(&id), succeeded)?;
+                        if succeeded || failed {
+                            ready_now(session)?;
+                            session.finished_definition();
+                        }
+                        evidence(!failed)?;
                         if succeeded {
                             read.reply = ready_follow(session, format!("{url}/result"))?;
                         } else {

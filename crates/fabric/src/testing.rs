@@ -460,6 +460,9 @@ fn serve(
         abandoned.fetch_add(1, Ordering::SeqCst);
         return Some(());
     }
+    if reply.status == 0 {
+        return Some(());
+    }
     let body = match std::str::from_utf8(&reply.body) {
         Ok(text) => text.replace("{base}", base).into_bytes(),
         Err(_) => reply.body.clone(),

@@ -54,6 +54,8 @@ pub enum Cause {
     InvalidReply,
     /// No access token could be obtained.
     Token,
+    /// Azure CLI could not be started.
+    NoCli,
     /// A transport error prevented the request or reply.
     Transport,
 }
@@ -271,10 +273,7 @@ pub(crate) fn ready_follow(
     url: String,
 ) -> Result<Response, RevisionMismatch> {
     let request = Request::new(Method::Get, url, Audience::Fabric);
-    ready_response(
-        session,
-        session.send(&request, session.deadline(), crate::arrow::BODY, false),
-    )
+    ready_response(session, session.follow(&request))
 }
 
 fn ready_response(
@@ -282,16 +281,19 @@ fn ready_response(
     response: Result<Response, ReadFailure>,
 ) -> Result<Response, RevisionMismatch> {
     // Quota cleanup can finish after the deadline, even when the response arrived in time.
-    ready_now(session)?;
-    response.map_err(|error| {
+    let response = response.map_err(|error| {
         RevisionMismatch::new(match error {
             ReadFailure::Deadline => Cause::Deadline,
             ReadFailure::Status { status, .. } => Cause::Status(status),
             ReadFailure::Incomplete => Cause::IncompleteBody,
-            ReadFailure::NoCli | ReadFailure::Token | ReadFailure::TokenBusy => Cause::Token,
+            ReadFailure::NoCli => Cause::NoCli,
+            ReadFailure::Token => Cause::Token,
+            ReadFailure::TokenBusy => Cause::Evidence,
             _ => Cause::Transport,
         })
-    })
+    })?;
+    ready_now(session)?;
+    Ok(response)
 }
 
 pub(crate) fn ready_decode<T: DeserializeOwned>(

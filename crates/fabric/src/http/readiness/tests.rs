@@ -336,7 +336,7 @@ fn metadata_retries_only_with_time_and_reports_the_waits() {
     let server = FakeServer::start(vec![
         Reply::status(429).header("Retry-After", "7"),
         Reply::status(503)
-            .header("Retry-After", "999")
+            .header("Retry-After", "121")
             .bytes(b"not reported"),
         Reply::status(200),
         Reply::status(503),
@@ -347,7 +347,7 @@ fn metadata_retries_only_with_time_and_reports_the_waits() {
     let response = tx.read(&get).unwrap();
     assert_eq!(
         clock.sleeps(),
-        [Duration::from_secs(7), Duration::from_secs(120)]
+        [Duration::from_secs(7), Duration::from_secs(121)]
     );
     assert_eq!(
         response
@@ -355,7 +355,7 @@ fn metadata_retries_only_with_time_and_reports_the_waits() {
             .iter()
             .map(|r| (r.status, r.wait_ms, r.retry_after_s))
             .collect::<Vec<_>>(),
-        [(Some(429), 7_000, Some(7)), (Some(503), 120_000, Some(999))]
+        [(Some(429), 7_000, Some(7)), (Some(503), 121_000, Some(121))]
     );
     assert_eq!(response.retries[1].reason, "HTTP 503");
     let nonidempotent = Request::new(Method::Post, server.base(), Audience::Fabric);
@@ -367,6 +367,103 @@ fn metadata_retries_only_with_time_and_reports_the_waits() {
         }
     );
     assert_eq!(tx.traffic().0, 4);
+}
+
+#[test]
+fn metadata_retry_budget_is_shared_across_reads_and_statuses() {
+    let server = FakeServer::start(
+        [500, 501, 505, 502, 200, 504, 200, 503, 200]
+            .map(Reply::status)
+            .into(),
+    );
+    let clock = Arc::new(FakeClock::new());
+    let tx = session(clock.clone());
+    let get = |path| Request::new(Method::Get, server.url(path), Audience::Fabric);
+    for (path, status) in [("/one", 500), ("/two", 501), ("/three", 505)] {
+        assert!(matches!(tx.read(&get(path)), Err(Status { status: s, .. }) if s == status));
+    }
+    tx.read(&get("/four")).unwrap();
+    tx.read(&get("/five")).unwrap();
+    assert!(matches!(
+        tx.read(&get("/six")),
+        Err(Status { status: 503, .. })
+    ));
+    assert_eq!(clock.sleeps(), [Duration::from_secs(1); 2]);
+    assert_eq!((tx.counts().retries, tx.counts().base), (2, 8));
+    assert!(server.requests().iter().map(|r| r.target.as_str()).eq([
+        "/one", "/two", "/three", "/four", "/four", "/five", "/five", "/six",
+    ]));
+}
+
+#[test]
+fn metadata_retry_uses_the_default_only_for_absent_headers() {
+    for (headers, waits) in [
+        (vec![None, None], vec![1, 2]),
+        (vec![Some("Fri, 15 Jan 2027 08:00:07 GMT")], vec![7]),
+        (vec![Some("8 seconds")], vec![]),
+        (vec![Some("+8")], vec![]),
+        (vec![Some("8"), Some("8")], vec![]),
+    ] {
+        let error = Reply::status(503);
+        let mut replies = if headers == [None, None] {
+            vec![error.clone(), error]
+        } else {
+            vec![
+                headers
+                    .iter()
+                    .flatten()
+                    .fold(error, |reply, value| reply.header("Retry-After", value)),
+            ]
+        };
+        replies.push(Reply::status(200));
+        let server = FakeServer::start(replies);
+        let clock = Arc::new(FakeClock::new());
+        let tx = session(clock.clone());
+        let result = tx.read(&Request::new(Method::Get, server.base(), Audience::Fabric));
+        assert_eq!(result.is_ok(), !waits.is_empty(), "{headers:?}: {result:?}");
+        assert_eq!(
+            clock.sleeps(),
+            waits
+                .iter()
+                .copied()
+                .map(Duration::from_secs)
+                .collect::<Vec<_>>(),
+            "{headers:?}",
+        );
+        assert_eq!(server.requests().len(), 1 + waits.len(), "{headers:?}");
+    }
+}
+
+#[test]
+fn a_direct_connection_refusal_is_a_single_failed_attempt() {
+    use ureq::unversioned::{
+        resolver::DefaultResolver,
+        transport::{ConnectionDetails, Connector},
+    };
+
+    #[derive(Debug)]
+    struct Reject;
+    impl Connector for Reject {
+        type Out = ();
+        fn connect(
+            &self,
+            _: &ConnectionDetails,
+            _: Option<()>,
+        ) -> Result<Option<Self::Out>, ureq::Error> {
+            Err(ureq::Error::ConnectionFailed)
+        }
+    }
+    let clock = Arc::new(FakeClock::new());
+    let mut tx = session(clock.clone());
+    tx.agent = ureq::Agent::with_parts(
+        tx.agent.config().clone(),
+        Reject,
+        DefaultResolver::default(),
+    );
+    let get = Request::new(Method::Get, "http://127.0.0.1/read", Audience::Fabric);
+    assert_eq!(tx.read(&get).unwrap_err(), Transport);
+    assert_eq!((tx.counts().base, tx.counts().retries), (1, 0));
+    assert!(clock.sleeps().is_empty());
 }
 
 #[test]

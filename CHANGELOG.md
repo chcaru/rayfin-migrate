@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Bound Power BI comparison retries and follow-ups
+
+The comparison limits repeated metadata and query reads separately and checks that definition
+reads have settled. No command uses these limits.
+
 ## 2026-12-24: Carry nested Access inner joins and column aliases
 
 On a rerun of `access data`, a saved SELECT that joins two to five carried tables can
