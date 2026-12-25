@@ -93,6 +93,62 @@ fn live_print_covers_independently_discovered_modules() {
 }
 
 #[test]
+fn offline_print_covers_independently_discovered_modules() {
+    let dir = "crates/powerbi/src";
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let offline: BTreeSet<_> = OFFLINE_RULES.iter().map(|(name, _)| *name).collect();
+    let live: BTreeSet<_> = LIVE.iter().map(|(name, _)| *name).collect();
+    let live_only = BTreeSet::from([
+        "crates/powerbi/src/comparison/count.rs",
+        "crates/powerbi/src/model/attested.rs",
+        "crates/powerbi/src/revision.rs",
+        "crates/powerbi/src/revision/definitions.rs",
+    ]);
+    let exempt: BTreeSet<_> = EXEMPT
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| name.starts_with("crates/powerbi/src/"))
+        .collect();
+    let found: BTreeSet<_> = modules(&root.join(dir))
+        .into_iter()
+        .map(|path| {
+            path.strip_prefix(&root)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .replace('\\', "/")
+        })
+        .collect();
+    for path in &found {
+        let name = path.as_str();
+        let category = (
+            offline.contains(name),
+            live.contains(name),
+            live_only.contains(name),
+            exempt.contains(name),
+        );
+        assert!(
+            matches!(
+                category,
+                (true, false, false, false)
+                    | (false, true, true, false)
+                    | (false, false, false, true)
+            ),
+            "expected one offline, named live-only, or exempt source file: {name}"
+        );
+    }
+    for name in offline
+        .iter()
+        .chain(&live_only)
+        .chain(&exempt)
+        .copied()
+        .filter(|name| name.starts_with("crates/powerbi/src/"))
+    {
+        assert!(found.contains(name), "stale offline classification: {name}");
+    }
+}
+
+#[test]
 fn changing_each_live_rule_input_changes_only_the_live_print() {
     let offline = rfm_run::rules::report_rules_print(OFFLINE_RULES);
     let live = live_print();

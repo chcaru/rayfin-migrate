@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Cover more source files in the Power BI rule prints
+
+On an offline rerun of `power-bi run`, the scorecard has a new `rulesPrint` and a new build commit. Nothing else in
+it changes: on the 39 pinned public inputs the 30 scorecards differ only there, and the nine refusals are the same.
+The offline print now covers 50 source files, up from 21. Before, a change to how a report is read or drawn could
+alter an offline scorecard and leave its print as it was. The print of a live comparison changes too. It covers the
+same 86 files as before.
+
 ## 2026-12-25: Draw Power BI stacked bars with one value and no series
 
 On a rerun of `power-bi app-input` or `power-bi run`, a stacked bar with one value and no series can now be
