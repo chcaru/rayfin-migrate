@@ -65,23 +65,37 @@ pub(super) enum Side {
     Actual,
 }
 
-pub(super) fn occurrence<K: Copy + Ord>(
+#[cfg(test)]
+fn occurrence<K: Copy + Ord>(
     counts: &mut BTreeMap<K, Counts>,
     key: K,
     side: Side,
     budget: &ReadBudget,
 ) -> Result<(), Error> {
+    occurrence_at(counts, counts.len(), key, side, budget, None)
+}
+
+pub(super) fn occurrence_at<K: Copy + Ord>(
+    counts: &mut BTreeMap<K, Counts>,
+    entries: usize,
+    key: K,
+    side: Side,
+    budget: &ReadBudget,
+    reserved: Option<&ReadBudget>,
+) -> Result<(), Error> {
     budget.step(1).map_err(BundleError::from)?;
     budget
-        .ordered_probe(counts.len(), size_of::<K>())
+        .ordered_probe(entries, size_of::<K>())
         .map_err(BundleError::from)?;
     let counts = match counts.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
         Entry::Vacant(entry) => {
             // Charge node slack as well as the retained fixed-size key and counters.
-            budget
-                .charge((2 * size_of::<(K, Counts)>() + 64) as u64)
-                .map_err(BundleError::from)?;
+            let bytes = (2 * size_of::<(K, Counts)>() + 64) as u64;
+            budget.charge(bytes).map_err(BundleError::from)?;
+            if let Some(reserved) = reserved {
+                reserved.charge(bytes.max(176)).map_err(BundleError::from)?;
+            }
             entry.insert(Counts::default())
         }
     };

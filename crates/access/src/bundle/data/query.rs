@@ -145,6 +145,7 @@ pub(super) struct Join {
     pub slots: Vec<(usize, usize)>,
     pub extended: bool,
     pub count_mismatch: bool,
+    pub reservation: Option<query_proof::Reservation>,
 }
 
 type Admission<'a> = (BTreeMap<QueryId, View<'a>>, Vec<QueryReport>);
@@ -689,6 +690,7 @@ fn bind_join(
         slots,
         extended,
         count_mismatch: false,
+        reservation: None,
     };
     let retained = if extended {
         if report
@@ -698,14 +700,15 @@ fn bind_join(
         {
             return Ok(join);
         }
-        let (matched, retained) = query_proof::preflight(&join, plans, spool, result.count, budget)
+        let (retained, cap) = query_proof::preflight(&join, plans, spool, result.count, budget)
             .map_err(|failure| match failure {
                 PreflightFailure::Limit => too_large(),
                 PreflightFailure::Unreadable => {
                     Issue::new(codes::SQL_QUERY_PROOF, "queryProofUnreadable")
                 }
             })?;
-        join.count_mismatch = !matched;
+        join.count_mismatch = cap.is_none();
+        join.reservation = cap;
         retained
     } else {
         let [l, r] = [0, 1].map(|s| plans[s].table.rows.as_ref().map_or(0, |r| r.count));

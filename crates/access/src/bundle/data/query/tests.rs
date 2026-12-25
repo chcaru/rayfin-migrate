@@ -582,6 +582,23 @@ fn tree_budget_report(f: &Path, b: &Bundle) -> serde_json::Value {
 }
 
 #[test]
+fn preflight_reserves_column_slots_from_the_verified_counts() {
+    let (f, b) = tree_budget_fixture(&[2, 3, 2], 2, false);
+    let plans = plan(&b.oracle);
+    let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
+    let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
+    let columns = &join.reservation.as_ref().unwrap().columns;
+    assert_eq!(
+        [
+            columns[&(b.oracle.tables[0].id, 1)],
+            columns[&(b.oracle.tables[1].id, 1)]
+        ],
+        [128, 192],
+        "preflight slot charge uses the verified count for each table"
+    );
+}
+
+#[test]
 fn tree_names_a_missing_third_table_and_the_wrong_type_on_a_later_edge() {
     let (f, mut b) = tree_budget_fixture(&[1, 1, 1], 1, false);
     let sql = b.oracle.queries[0].sql.clone();
@@ -682,7 +699,7 @@ fn extended_preflight_counts_unused_text_in_storage_and_retained_bytes() {
     let retained = || {
         let allowance = ReadBudget::new(1 << 20, 1 << 20);
         let result = query_proof::preflight(join, &sources, f.dir(), 1, &allowance);
-        let Ok((true, bytes)) = result else {
+        let Ok((bytes, Some(_))) = result else {
             panic!("the narrow preflight case must match");
         };
         bytes
@@ -763,7 +780,7 @@ fn shared_join_work_charges_both_staged_bytes_and_row_evaluation() {
         let allowance = ReadBudget::new(1 << 20, steps);
         let result = query_proof::preflight(join, &sources, f.dir(), 1, &allowance);
         if matches {
-            assert!(result.is_ok_and(|(matched, _)| matched));
+            assert!(result.is_ok_and(|(_, cap)| cap.is_some()));
             assert_eq!(allowance.used().steps, exact);
         } else {
             assert!(matches!(result, Err(PreflightFailure::Limit)));

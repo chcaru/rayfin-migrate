@@ -697,7 +697,8 @@ behind an alias or join key. Only the live readback runs the SQL.
 The offline evaluator indexes the next table's non-NULL keys at each step, keeping every
 matching row in its original order. Limits still count possible pairs, not just matches.
 Join proof reads staged input a line at a time. It keeps only the join keys and projected
-columns of each decoded row; the storage limits below still count whole rows.
+columns, in arrays sized from each table's verified row count. The storage limits below
+still count whole decoded rows. A single very long input line can take tens of MiB to decode.
 One join is limited to 4,096 row pairs at each step (the rows joined so far times the next
 table's rows), 512 rows in all its tables together and 4 MiB of work. A join of three
 or more tables, or with an alias, is also limited to 4 MiB of storage. All joins in an export

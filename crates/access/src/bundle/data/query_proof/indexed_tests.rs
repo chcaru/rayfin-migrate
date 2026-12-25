@@ -117,12 +117,13 @@ fn observe(
     };
     let matched = if indexed {
         let staged = stage(join, plans, rows);
-        evaluate_indexed(
+        evaluate_indexed::<false>(
             join,
             plans,
             &staged.iter().collect::<Vec<_>>(),
             count,
             &budget,
+            &mut 0,
             add,
         )
     } else {
@@ -153,8 +154,10 @@ fn stage(join: &query::Join, plans: &[&TablePlan<'_>], full: &[&[Row]]) -> Vec<S
                 fields,
                 ..StagedRows::default()
             };
+            let budget = ReadBudget::new(u64::MAX, u64::MAX);
+            staged.allocate(full.len() as u64, &budget).unwrap();
             for row in *full {
-                staged.push(row, row_cost(row));
+                staged.push(row, row_cost(row), &budget).unwrap();
             }
             staged
         })
@@ -196,6 +199,7 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
         slots: vec![(0, field)],
         extended: true,
         count_mismatch: false,
+        reservation: None,
     };
     let (a, b) = (join(0), join(3));
     let mut stage = BTreeMap::new();
@@ -205,16 +209,17 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
     let wide = Cell::Text(vec![u16::from(b'x'); 65_536]);
     let left = [integer(8), integer(7), wide.clone(), integer(9)];
     let right = [wide, integer(7)];
+    let storage = ReadBudget::new(u64::MAX, u64::MAX);
     for (&table, row) in tables.iter().zip([left.as_slice(), right.as_slice()]) {
-        stage.get_mut(&table).unwrap().push(row, row_cost(row));
+        let cache = stage.get_mut(&table).unwrap();
+        cache.allocate(1, &storage).unwrap();
+        cache.push(row, row_cost(row), &storage).unwrap();
     }
-    assert_eq!(stage[&tables[0]].rows[0].len(), 3);
-    assert_eq!(stage[&tables[1]].rows[0].len(), 1);
     assert_eq!(
-        stage[&tables[0]].rows,
-        [vec![integer(8), integer(7), integer(9)]]
+        stage[&tables[0]].columns,
+        [vec![integer(8)], vec![integer(7)], vec![integer(9)]]
     );
-    assert_eq!(stage[&tables[1]].rows, [vec![integer(7)]]);
+    assert_eq!(stage[&tables[1]].columns, [vec![integer(7)]]);
     let rows = [&stage[&tables[0]], &stage[&tables[1]]];
     for (join, value) in [(&a, 8), (&b, 9)] {
         let budget = evaluation_budget();
@@ -232,6 +237,82 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
             row_cost(&left) + row_cost(&right) + size_of::<[usize; 5]>() as u64
         );
     }
+}
+
+#[test]
+fn staged_columns_reserve_the_verified_row_count_on_first_insert() {
+    let mut staged = StagedRows {
+        fields: BTreeSet::from([0, 2]),
+        ..StagedRows::default()
+    };
+    let row = [integer(1), integer(2), integer(3)];
+    let budget = ReadBudget::new(u64::MAX, u64::MAX);
+    staged.allocate(17, &budget).unwrap();
+    staged.push(&row, row_cost(&row), &budget).unwrap();
+    assert!(
+        matches!(&staged.columns[..], [left, right] if left.capacity() >= 17 && right.capacity() >= 17),
+        "each retained column must reserve the verified count on first insert"
+    );
+}
+
+#[test]
+fn scratch_cap_includes_the_old_identity_buffer_at_growth() {
+    let source = bundle("query-join-tree");
+    let mut oracle = open(source.dir()).unwrap().oracle;
+    let full: Vec<_> = oracle.tables[..3]
+        .iter_mut()
+        .zip([3, 2, 1])
+        .map(|(table, count)| {
+            table.rows.as_mut().unwrap().count = count as u64;
+            vec![vec![integer(1); table.fields.iter().filter(|f| f.in_row).count()]; count]
+        })
+        .collect();
+    let by_id = plan::plan(&oracle);
+    let plans: Vec<_> = oracle.tables[..3].iter().map(|t| &by_id[&t.id]).collect();
+    let mut join = query::Join {
+        tables: plans.iter().map(|plan| plan.table.id).collect(),
+        edges: vec![[(0, 1), (1, 1)], [(1, 1), (2, 1)]],
+        slots: vec![(0, 0)],
+        extended: true,
+        count_mismatch: false,
+        reservation: Some(Reservation {
+            scratch: 656,
+            ..Reservation::default()
+        }),
+    };
+    let full: Vec<_> = full.iter().map(Vec::as_slice).collect();
+    let staged = stage(&join, &plans, &full);
+    let staged: Vec<_> = staged.iter().collect();
+    let run = |join: &query::Join| {
+        let mut peak = 0;
+        let result = evaluate_indexed::<false>(
+            join,
+            &plans,
+            &staged,
+            6,
+            &evaluation_budget(),
+            &mut peak,
+            |_, _| Ok(()),
+        );
+        (result, peak)
+    };
+    let (result, peak) = run(&join);
+    assert!(
+        result.unwrap(),
+        "the exact scratch cap admits all six matches"
+    );
+    assert_eq!(peak, 656, "scratch peak includes the old identity buffer");
+    join.reservation.as_mut().unwrap().scratch = 655;
+    let (result, _) = run(&join);
+    assert!(
+        matches!(
+            result,
+            Err(Error::Bundle(BundleError::Budget(
+                rfm_bounded::budget::Spent::Bytes { limit: 655 }
+            )))
+        ),
+        "scratch cap one byte short must refuse: {result:?}"
+    );
 }
 
 #[test]
@@ -321,6 +402,7 @@ fn indexed_join_matches_generated_nested_rows_and_charges() {
                     .collect(),
                 extended: tables > 2 || case % 2 == 0,
                 count_mismatch: false,
+                reservation: None,
             };
             let rows: Vec<_> = rows.iter().map(Vec::as_slice).collect();
             let full = observe(false, &join, &plans, &rows, u64::MAX);
@@ -389,6 +471,7 @@ fn indexed_join_distinguishes_full_keys_and_orders_large_equal_ranges() {
         slots: vec![(0, 0), (1, 0)],
         extended: true,
         count_mismatch: false,
+        reservation: None,
     };
     let total = observe(false, &join, &plans, &rows, u64::MAX).output.len() as u64;
     assert_eq!(total, 648);

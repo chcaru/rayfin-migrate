@@ -4,25 +4,36 @@ use std::fs;
 use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::path::Path;
 
+#[cfg(test)]
+use super::super::Row;
 use super::super::{
-    Cell, Error as BundleError, Limits, Oracle, QueryId, ReadBudget, Row, RowSource, Sha256Digest,
+    Cell, Error as BundleError, Limits, Oracle, QueryId, ReadBudget, RowSource, Sha256Digest,
     TableId, bundle_budget, rows::hash_cells, visit_payload,
 };
 use super::{
     Error, SCRIPT,
     child_sql::Child,
     plan::TablePlan,
-    proof::{self, Counts, Side, occurrence},
+    proof::{self, Counts, Side, occurrence_at},
     query::{self, View},
     read::consume,
     sql::{self, identifier},
 };
 
 #[cfg(test)]
+mod accounting_tests;
+#[cfg(test)]
 mod indexed_tests;
 
 const SCHEMA: &str = "CREATE SCHEMA [rfm_query];\n";
 type Bag = BTreeMap<(QueryId, Sha256Digest), Counts>;
+type ColumnCharges = BTreeMap<(TableId, usize), u64>;
+
+#[derive(Debug, Default)]
+pub(super) struct Reservation {
+    pub(super) columns: ColumnCharges,
+    scratch: usize,
+}
 
 pub(super) fn failure_cause(error: &Error) -> &'static str {
     match error {
@@ -350,19 +361,58 @@ fn selections(join: &query::Join, plans: &[&TablePlan<'_>]) -> Vec<BTreeSet<usiz
 struct StagedRows {
     // Ordinals in the fully decoded row, not schema field positions.
     fields: BTreeSet<usize>,
-    rows: Vec<Row>,
+    columns: Vec<Vec<Cell>>,
+    charged: Vec<u64>,
+    len: usize,
     whole_bytes: u64,
 }
 
 impl StagedRows {
-    fn push(&mut self, row: &[Cell], whole_bytes: u64) {
+    fn allocate(&mut self, count: u64, budget: &ReadBudget) -> Result<(), BundleError> {
+        let bytes = count * size_of::<Cell>().max(32) as u64;
+        budget.charge(bytes * self.fields.len() as u64)?;
+        self.charged = vec![bytes; self.fields.len()];
+        self.columns = self
+            .fields
+            .iter()
+            .map(|_| Vec::with_capacity(count as usize))
+            .collect();
+        Ok(())
+    }
+
+    fn push(
+        &mut self,
+        row: &[Cell],
+        whole_bytes: u64,
+        budget: &ReadBudget,
+    ) -> Result<(), BundleError> {
+        for ((&field, column), charge) in self
+            .fields
+            .iter()
+            .zip(&mut self.columns)
+            .zip(&mut self.charged)
+        {
+            let cell = &row[field];
+            let bytes = if matches!(cell, Cell::Null) {
+                0
+            } else {
+                (cell_bytes(cell) + 8).next_multiple_of(16).max(32) as u64
+            };
+            budget.charge(bytes)?;
+            *charge += bytes;
+            column.push(cell.clone());
+        }
+        self.len += 1;
         self.whole_bytes += whole_bytes;
-        self.rows.push(
-            self.fields
-                .iter()
-                .map(|&field| row[field].clone())
-                .collect(),
-        );
+        Ok(())
+    }
+
+    fn column(&self, slot: usize) -> &[Cell] {
+        if self.len == 0 {
+            &[]
+        } else {
+            &self.columns[slot]
+        }
     }
 
     fn slot(&self, field: usize) -> usize {
@@ -381,6 +431,7 @@ fn select_join(
     }
 }
 
+#[cfg(test)]
 fn evaluate(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
@@ -389,7 +440,9 @@ fn evaluate(
     budget: &ReadBudget,
     mut add: impl FnMut(&[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
-    evaluate_indexed(join, plans, rows, count, budget, |_, cells| add(cells))
+    evaluate_indexed::<false>(join, plans, rows, count, budget, &mut 0, |_, cells| {
+        add(cells)
+    })
 }
 
 fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
@@ -400,12 +453,13 @@ fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
     }
 }
 
-fn evaluate_indexed(
+fn evaluate_indexed<const SCALE: bool>(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
     rows: &[&StagedRows],
     count: u64,
     budget: &ReadBudget,
+    peak: &mut usize,
     mut add: impl FnMut([usize; 5], &[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
     let slot = |s: usize, i| rows[s].slot(row_slot(plans[s], i));
@@ -415,7 +469,7 @@ fn evaluate_indexed(
             .table
             .rows
             .as_ref()
-            .is_none_or(|r| r.count != rows.rows.len() as u64)
+            .is_none_or(|r| r.count != rows.len as u64)
         {
             return Ok(false);
         }
@@ -424,14 +478,31 @@ fn evaluate_indexed(
         }
     }
     budget
-        .charge((rows[0].rows.len() * size_of::<[usize; 5]>()) as u64)
+        .charge((rows[0].len * size_of::<[usize; 5]>()) as u64)
         .map_err(BundleError::from)?;
-    let mut left: Vec<_> = (0..rows[0].rows.len()).map(|i| [i, 0, 0, 0, 0]).collect();
-    let mut line = Vec::new();
+    let bytes = |identities, index| {
+        identities * size_of::<[usize; 5]>()
+            + index * size_of::<(&[u16], usize)>()
+            + slots.len() * size_of::<&Cell>()
+    };
+    let limit = join.reservation.as_ref().map_or(usize::MAX, |r| r.scratch);
+    let mut scratch = |identities, index| {
+        let bytes = bytes(identities, index);
+        *peak = (*peak).max(bytes);
+        if bytes > limit {
+            return Err(BundleError::from(rfm_bounded::budget::Spent::Bytes {
+                limit: limit as u64,
+            }));
+        }
+        Ok(())
+    };
+    scratch(rows[0].len, 0)?;
+    let mut left: Vec<_> = (0..rows[0].len).map(|i| [i, 0, 0, 0, 0]).collect();
+    let mut line = Vec::with_capacity(slots.len());
     for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
         // Admission and proof still charge for the same potential pairs.
-        let candidate = left.len() * rows[b].rows.len();
-        if candidate > 4096 {
+        let candidate = left.len() * rows[b].len;
+        if candidate > 4096 && !(cfg!(test) && SCALE) {
             return Err(
                 BundleError::Budget(rfm_bounded::budget::Spent::Steps { limit: 4096 }).into(),
             );
@@ -441,19 +512,30 @@ fn evaluate_indexed(
             .map_err(BundleError::from)?;
         let (i, j) = (slot(a, i), slot(b, j));
         let final_edge = n + 1 == join.edges.len();
-        let mut index = Vec::with_capacity(rows[b].rows.len());
-        for (r, row) in rows[b].rows.iter().enumerate() {
-            if let Some(key) = index_key(&row[j])? {
+        let keys = rows[b].column(j);
+        let entries = keys.iter().filter(|c| !matches!(c, Cell::Null)).count();
+        scratch(left.capacity(), entries)?;
+        let mut index = Vec::with_capacity(entries);
+        for (r, cell) in keys.iter().enumerate() {
+            if let Some(key) = index_key(cell)? {
                 index.push((key, r));
             }
+        }
+        #[cfg(test)]
+        if SCALE {
+            accounting_tests::sort(entries);
         }
         index.sort_unstable();
         let mut next = Vec::new();
         let mut hits = 0;
         for identity in &left {
-            let Some(key) = index_key(&rows[a].rows[identity[a]][i])? else {
+            let Some(key) = index_key(&rows[a].columns[i][identity[a]])? else {
                 continue;
             };
+            #[cfg(test)]
+            if SCALE {
+                accounting_tests::search(entries);
+            }
             let first = index.partition_point(|(other, _)| *other < key);
             for &(other, r) in &index[first..] {
                 if key != other {
@@ -461,19 +543,32 @@ fn evaluate_indexed(
                 }
                 let mut occurrence = *identity;
                 occurrence[b] = r;
+                #[cfg(test)]
+                if SCALE {
+                    accounting_tests::matched();
+                }
                 if final_edge {
                     if hits == count {
                         return Ok(false);
                     }
                     hits += 1;
                     line.clear();
-                    line.extend(slots.iter().map(|&(s, i)| &rows[s].rows[occurrence[s]][i]));
+                    line.extend(
+                        slots
+                            .iter()
+                            .map(|&(s, i)| &rows[s].columns[i][occurrence[s]]),
+                    );
                     budget
                         .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
                         .map_err(BundleError::from)?;
                     add(occurrence, &line)?;
                 } else {
                     budget.record::<[usize; 5]>().map_err(BundleError::from)?;
+                    if next.len() == next.capacity() {
+                        let new = (next.capacity() * 2).max(4);
+                        scratch(left.capacity() + next.capacity() + new, entries)?;
+                        next.reserve_exact(new - next.len());
+                    }
                     next.push(occurrence);
                 }
             }
@@ -528,7 +623,7 @@ pub(super) fn preflight(
     spool: &Path,
     count: u64,
     shared: &ReadBudget,
-) -> Result<(bool, u64), PreflightFailure> {
+) -> Result<(u64, Option<Reservation>), PreflightFailure> {
     use PreflightFailure::{Limit, Unreadable};
     let entries: Vec<_> = plans
         .iter()
@@ -539,6 +634,7 @@ pub(super) fn preflight(
         return Err(Limit);
     }
     let reserve = evaluation_budget();
+    let projected = ReadBudget::new(8 << 20, u64::MAX);
     let mut rows = Vec::new();
     for ((plan, entry), fields) in plans.iter().zip(entries).zip(selections(join, plans)) {
         let mut table = StagedRows {
@@ -556,41 +652,56 @@ pub(super) fn preflight(
             shared.step(byte_size).map_err(|_| Limit)?;
             let prefix = format!("    INSERT INTO [dbo].{}", identifier(&plan.table.name));
             let input = open_regular(&file).map_err(|_| Unreadable)?;
+            table.allocate(entry.count, &projected).map_err(|_| Limit)?;
             read_staged(input, byte_size, |mut line| {
-                if table.rows.len() as u64 >= entry.count || !consume(&mut line, &prefix) {
+                if table.len as u64 >= entry.count || !consume(&mut line, &prefix) {
                     return Err(Unreadable);
                 }
                 let row = proof::insert(plan, &mut line).ok_or(Unreadable)?;
                 let bytes = row_cost(&row);
                 reserve.charge(bytes).map_err(|_| Limit)?;
-                table.push(&row, bytes);
-                Ok(())
+                table.push(&row, bytes, &projected).map_err(|_| Limit)
             })?;
-            if table.rows.len() as u64 != entry.count {
+            if table.len as u64 != entry.count {
                 return Err(Unreadable);
             }
         }
         rows.push(table);
     }
     let eval = evaluation_budget();
-    let result = evaluate(
+    let mut reservation = Reservation::default();
+    let result = evaluate_indexed::<false>(
         join,
         plans,
         &rows.iter().collect::<Vec<_>>(),
         count,
         &eval,
-        |_| Ok(()),
+        &mut reservation.scratch,
+        |_, _| Ok(()),
     );
     shared.step(eval.used().steps).map_err(|_| Limit)?;
     let matched = result.map_err(|error| match error {
         Error::Io(_) => Unreadable,
         _ => Limit,
     })?;
+    if !matched {
+        return Ok((0, None));
+    }
     let retained = eval
         .used()
         .bytes
         .saturating_add(384_u64.saturating_mul(count.saturating_add(1)));
-    Ok((matched, if matched { retained } else { 0 }))
+    reservation.columns = plans
+        .iter()
+        .zip(rows)
+        .flat_map(|(p, r)| {
+            r.fields
+                .into_iter()
+                .zip(r.charged)
+                .map(move |(f, bytes)| ((p.table.id, f), bytes))
+        })
+        .collect();
+    Ok((retained, Some(reservation)))
 }
 
 fn cell_bytes(cell: &Cell) -> usize {
@@ -605,26 +716,47 @@ fn row_cost(row: &[Cell]) -> u64 {
     row.iter().map(|c| 32 + cell_bytes(c) as u64).sum()
 }
 
-fn add<'a>(
-    bag: &mut Bag,
-    id: QueryId,
-    cells: impl IntoIterator<Item = &'a Cell>,
-    side: Side,
-    budget: &ReadBudget,
-) -> Result<(), Error> {
-    let hash = hash_cells(cells.into_iter().map_while(|cell| {
-        budget.work(9 + cell_bytes(cell)).ok()?;
-        Some(cell)
-    }));
-    budget.check().map_err(super::super::Error::from)?;
-    occurrence(bag, (id, hash), side, budget)
+fn bag_bytes(count: u64) -> u64 {
+    let entry = (2 * size_of::<((QueryId, Sha256Digest), Counts)>() + 64).max(176) as u64;
+    count.saturating_mul(2 * entry)
 }
 
-fn expected<'a>(
+#[derive(Default)]
+struct QueryBags {
+    single: Bag,
+    joined: BTreeMap<QueryId, (Bag, ReadBudget)>,
+    // Dropping a join must not change the legacy probe charge for its siblings.
+    entries: usize,
+}
+
+impl QueryBags {
+    fn add<'a>(
+        &mut self,
+        id: QueryId,
+        cells: impl IntoIterator<Item = &'a Cell>,
+        side: Side,
+        budget: &ReadBudget,
+    ) -> Result<(), Error> {
+        let hash = hash_cells(cells.into_iter().map_while(|cell| {
+            budget.work(9 + cell_bytes(cell)).ok()?;
+            Some(cell)
+        }));
+        budget.check().map_err(BundleError::from)?;
+        let (bag, cap) = self
+            .joined
+            .get_mut(&id)
+            .map_or((&mut self.single, None), |(bag, cap)| (bag, Some(&*cap)));
+        let before = bag.len();
+        occurrence_at(bag, self.entries, (id, hash), side, budget, cap)?;
+        self.entries += bag.len() - before;
+        Ok(())
+    }
+}
+
+fn expected(
     bundle: &Path,
     wanted: impl Fn(QueryId) -> bool,
-    budget: impl Fn(QueryId) -> &'a ReadBudget,
-    bag: &mut Bag,
+    mut add: impl FnMut(QueryId, &[Cell]) -> Result<(), Error>,
 ) -> Result<Oracle, Error> {
     let mut result = Ok(());
     let read = visit_payload(bundle, &Limits::default(), false, |source, row, _| {
@@ -632,7 +764,7 @@ fn expected<'a>(
             && let RowSource::Query(q) = source
             && wanted(q.id)
         {
-            result = add(bag, q.id, row, Side::Expected, budget(q.id));
+            result = add(q.id, row);
         }
     })?;
     result?;
@@ -651,9 +783,13 @@ pub fn query_hashes(
     ids: &[QueryId],
 ) -> Result<Vec<(QueryId, Sha256Digest, u64)>, Error> {
     let ids: BTreeSet<_> = ids.iter().copied().collect();
-    let mut bag = Bag::new();
+    let mut bag = QueryBags::default();
     let budget = bundle_budget(bundle);
-    let oracle = expected(bundle, |id| ids.contains(&id), |_| &budget, &mut bag)?;
+    let oracle = expected(
+        bundle,
+        |id| ids.contains(&id),
+        |id, row| bag.add(id, row, Side::Expected, &budget),
+    )?;
     if ids.is_empty()
         || oracle
             .queries
@@ -665,6 +801,7 @@ pub fn query_hashes(
         return Err(Error::MissingQueryResult);
     }
     Ok(bag
+        .single
         .into_iter()
         .map(|((id, hash), count)| (id, hash, count.expected))
         .collect())
@@ -726,6 +863,9 @@ pub(super) fn prove(
     let mut by_table = BTreeMap::<TableId, Vec<_>>::new();
     let mut joins = BTreeMap::new();
     let mut rows = BTreeMap::<TableId, StagedRows>::new();
+    let mut bags = QueryBags::default();
+    let mut columns = ColumnCharges::new();
+    let mut legacy = false;
     for (&id, view) in views {
         let plan = &plans[&view.table];
         let filename = format!("{id}.sql");
@@ -740,7 +880,20 @@ pub(super) fn prove(
         if let Some(join) = &view.join {
             if !join.count_mismatch && observed_join(text, view, join, &sources).is_some() {
                 joins.insert(id, ReadBudget::new(16 << 20, 32 << 20));
+                let count = view.query.result.as_ref().map_or(0, |q| q.count);
+                bags.joined.insert(
+                    id,
+                    (Bag::new(), ReadBudget::new(bag_bytes(count), u64::MAX)),
+                );
                 select_join(&mut rows, join, &sources);
+                if let Some(reserved) = &join.reservation {
+                    for (&column, &bytes) in &reserved.columns {
+                        let n = columns.entry(column).or_default();
+                        *n = (*n).max(bytes);
+                    }
+                } else {
+                    legacy = true;
+                }
             } else {
                 failed.insert(id);
             }
@@ -752,12 +905,10 @@ pub(super) fn prove(
             failed.insert(id);
         }
     }
-    let mut bag = Bag::new();
     if expected(
         bundle,
         |id| views.contains_key(&id) && !failed.contains(&id),
-        |id| joins.get(&id).unwrap_or(budget),
-        &mut bag,
+        |id, row| bags.add(id, row, Side::Expected, joins.get(&id).unwrap_or(budget)),
     )? != *oracle
     {
         return Err(Error::ChangedBundle);
@@ -768,6 +919,12 @@ pub(super) fn prove(
         .map(|p| (p.table.name.as_str(), p))
         .collect();
     let cache_budget = ReadBudget::new(16 << 20, u64::MAX);
+    let capacity = if legacy {
+        32 << 20
+    } else {
+        columns.values().sum()
+    };
+    let projected = ReadBudget::new(capacity, u64::MAX);
     proof::read_script(
         &project.join(SCRIPT),
         &active,
@@ -776,31 +933,26 @@ pub(super) fn prove(
             if let Some(cache) = rows.get_mut(&plan.table.id) {
                 let bytes = row_cost(row);
                 cache_budget.charge(bytes).map_err(BundleError::from)?;
-                if plan
-                    .table
-                    .rows
-                    .as_ref()
-                    .is_none_or(|r| cache.rows.len() as u64 >= r.count)
-                {
+                let count = plan.table.rows.as_ref().map_or(0, |r| r.count);
+                if cache.len as u64 >= count {
                     return Err(io::Error::from(invalid()).into());
                 }
-                cache.push(row, bytes);
+                if cache.len == 0 {
+                    cache.allocate(count, &projected)?;
+                }
+                cache.push(row, bytes, &projected)?;
             }
             if let Some(list) = by_table.get(&plan.table.id) {
                 for (id, fields) in list {
-                    add(
-                        &mut bag,
-                        *id,
-                        fields.iter().map(|&i| &row[i]),
-                        Side::Actual,
-                        budget,
-                    )?;
+                    bags.add(*id, fields.iter().map(|&i| &row[i]), Side::Actual, budget)?;
                 }
             }
             Ok(())
         },
         |_, _| Ok(()),
     )?;
+    #[cfg(test)]
+    accounting_tests::inspect_proof(&rows);
     for (id, budget) in joins {
         let view = &views[&id];
         let join = view
@@ -812,19 +964,23 @@ pub(super) fn prove(
         } else {
             ReadBudget::new(u64::MAX, u64::MAX)
         };
-        if !evaluate(
+        if !evaluate_indexed::<false>(
             join,
             &view_plans(view, plans),
             &join.tables.iter().map(|t| &rows[t]).collect::<Vec<_>>(),
             view.query.result.as_ref().map_or(0, |q| q.count),
             &eval,
-            |cells| add(&mut bag, id, cells.iter().copied(), Side::Actual, &budget),
-        )? {
+            &mut 0,
+            |_, cells| bags.add(id, cells.iter().copied(), Side::Actual, &budget),
+        )? || bags.joined[&id].0.values().any(|n| n.expected != n.actual)
+        {
             failed.insert(id);
         }
+        bags.joined.remove(&id);
     }
     failed.extend(
-        bag.into_iter()
+        bags.single
+            .into_iter()
             .filter_map(|((id, _), n)| (n.expected != n.actual).then_some(id)),
     );
     Ok(failed)
@@ -974,7 +1130,16 @@ mod tests {
 
         let output = Fixture::new("sentinel", b"");
         let good = output.dir().join("good");
-        let report = write_project(source.dir(), &good).unwrap();
+        let (report, charges) =
+            accounting_tests::proof_columns(|| write_project(source.dir(), &good).unwrap());
+        assert_eq!(
+            [
+                charges[&(oracle.tables[0].id, 0)],
+                charges[&(oracle.tables[1].id, 0)]
+            ],
+            [128, 192],
+            "proof slot charge uses the verified count for each table"
+        );
         let join = serde_json::to_value(&report.queries[1]).unwrap();
         assert_eq!(join["state"], "offlineMatched");
         assert_eq!(join["rows"], 3);
@@ -1090,6 +1255,7 @@ mod tests {
             slots: vec![(0, 3), (1, 1)],
             extended: false,
             count_mismatch: false,
+            reservation: None,
         };
         let plans = plan::plan(&oracle);
         let pair = [&plans[&oracle.tables[1].id], &plans[&oracle.tables[0].id]];
@@ -1109,11 +1275,10 @@ mod tests {
             (None, "R4"),
         ]
         .map(|(key, label)| vec![key.map_or(Cell::Null, text), text(label)]);
-        let mut bag = Bag::new();
+        let mut bag = QueryBags::default();
         let budget = ReadBudget::new(1_000_000, 1_000_000);
         assert!(
-            evaluate(&join, &pair, &[&l, &r], 4, &budget, |cells| add(
-                &mut bag,
+            evaluate(&join, &pair, &[&l, &r], 4, &budget, |cells| bag.add(
                 view.query.id,
                 cells.iter().copied(),
                 Side::Actual,
@@ -1121,10 +1286,10 @@ mod tests {
             ),)
             .unwrap()
         );
-        assert_eq!(bag.len(), 2);
+        assert_eq!(bag.single.len(), 2);
         for label in ["R1", "R2"] {
             assert_eq!(
-                bag[&(view.query.id, hash_row(&[text("L"), text(label)]))].actual,
+                bag.single[&(view.query.id, hash_row(&[text("L"), text(label)]))].actual,
                 2
             );
         }
@@ -1490,6 +1655,7 @@ FROM (
             slots: vec![(0, 0), (2, 0)],
             extended: true,
             count_mismatch: false,
+            reservation: None,
         };
         let key = Cell::Text(vec![u16::from(b'1')]);
         let atlas = [vec![key.clone(); 4]];
@@ -1530,6 +1696,7 @@ FROM (
             slots: vec![(0, 3); 14],
             extended: true,
             count_mismatch: false,
+            reservation: None,
         };
         let key = Cell::Text(vec![u16::from(b'1')]);
         let mut a = vec![Cell::Null; 4];
@@ -1819,24 +1986,60 @@ FROM (
                         return;
                     }
                     let budget = bundle_budget(source.dir());
-                    let (views, _) = query::admit_at(
-                        &inspected.bundle,
-                        &plans,
-                        &budget,
-                        staged.parent().unwrap(),
-                    );
-                    let check = || {
+                    let admit = || {
+                        query::admit_at(
+                            &inspected.bundle,
+                            &plans,
+                            &budget,
+                            staged.parent().unwrap(),
+                        )
+                        .0
+                    };
+                    let views = admit();
+                    let check = |views| {
                         prove(
                             source.dir(),
                             staged,
                             oracle,
-                            &views,
+                            views,
                             &plans,
                             &BTreeMap::new(),
-                            &budget,
+                            &bundle_budget(source.dir()),
                         )
                     };
-                    assert!(check().unwrap().is_empty());
+                    assert!(check(&views).unwrap().is_empty());
+
+                    let mut short = admit();
+                    let mut distinct = ColumnCharges::new();
+                    let mut shared = None;
+                    for column in short
+                        .values()
+                        .filter_map(|view| view.join.as_ref())
+                        .flat_map(|join| &join.reservation.as_ref().unwrap().columns)
+                    {
+                        if distinct.insert(*column.0, *column.1).is_some() {
+                            shared = Some(*column.0);
+                        }
+                    }
+                    let shared = shared.expect("two joins sharing a projected column");
+                    let limit = distinct.values().sum::<u64>() - 1;
+                    for join in short.values_mut().filter_map(|view| view.join.as_mut()) {
+                        if let Some(bytes) =
+                            join.reservation.as_mut().unwrap().columns.get_mut(&shared)
+                        {
+                            *bytes -= 1;
+                        }
+                    }
+                    let result = check(&short);
+                    assert!(
+                        matches!(
+                            result,
+                            Err(Error::Bundle(BundleError::Budget(
+                                rfm_bounded::budget::Spent::Bytes { limit: found }
+                            ))) if found == limit
+                        ),
+                        "one byte below the distinct column union must refuse: {result:?}"
+                    );
 
                     // Widen an unused field after the table proof to reach the query cache limit.
                     let script = staged.join(SCRIPT);
@@ -1855,7 +2058,7 @@ FROM (
                     }
                     assert_eq!(widened, 5);
                     fs::write(&script, changed).unwrap();
-                    let error = check().unwrap_err();
+                    let error = check(&views).unwrap_err();
                     fs::write(script, original).unwrap();
                     let Error::Bundle(BundleError::Budget(rfm_bounded::budget::Spent::Bytes {
                         limit,
@@ -1897,8 +2100,13 @@ FROM (
         assert!(check(&budget).unwrap().is_empty());
 
         let expected_budget = ReadBudget::new(4096, 1000);
-        let mut bag = Bag::new();
-        expected(source.dir(), |_| true, |_| &expected_budget, &mut bag).unwrap();
+        let mut bag = QueryBags::default();
+        expected(
+            source.dir(),
+            |_| true,
+            |id, row| bag.add(id, row, Side::Expected, &expected_budget),
+        )
+        .unwrap();
         let used = expected_budget.used();
         let small = ReadBudget::new(used.bytes, used.steps + 1);
         let error = check(&small).unwrap_err();
