@@ -17,11 +17,11 @@ lakehouse, builds a Direct Lake semantic model, plans one DAX query per workshee
 app that reproduces the workbook's dashboards, and checks it against Tableau through a series of
 gates.
 
-Power BI commands inventory a local report and model, write assembly input for supported
-pages, and write an offline scorecard without querying or comparing values. Access commands
-inventory a template or export bundle, write input for read-only forms and check a fixture
-build, and write and check a SQL database project from an export. No Access command deploys to
-Fabric. See [Sources](#sources) for what each can do.
+For Power BI, inventory, app input and the default scorecard are offline. On Windows only, `power-bi run` with `--workspace`, `--report` and `--model` reads the published copy of one invented project and compares its values with a capture. It refuses any other project. Read the [Power BI guide](docs/sources/power-bi.md#report-scorecard) first for capture trust, permissions, quota and exit codes. The comparison does not migrate a report end to end, and no result is a full pass.
+
+Access commands inventory a template or export bundle, write input for read-only forms and
+check a fixture build, and write and check a SQL database project from an export. No Access
+command deploys to Fabric. See [Sources](#sources) for what each can do.
 
 rayfin-migrate is a personal, unofficial project by Chris Caruso, who works at Microsoft as the
 product owner of Rayfin. It is MIT-licensed. It is not a Microsoft product or release, it is not
@@ -57,7 +57,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: see [Status](#status) and the [source guide]. |
-| Power BI reports | In progress: offline inventory, app input and scorecard. No value check. |
+| Power BI reports | In progress: offline inventory, app input and scorecard. On Windows only, an opt-in comparison of one invented project; it refuses your own. |
 | Access databases | In progress: inventory, read-only forms, SQL project and an opt-in datasheet that reads exported rows, not Fabric. No deploy to Fabric. |
 
 [source guide]: docs/sources/tableau.md
@@ -66,12 +66,8 @@ The planner shares one row set across a Tableau dual axis with different measure
 same-grain arrangements described in
 [The shape of the result](docs/architecture.md#the-shape-of-the-result).
 
-For [Power BI](docs/sources/power-bi.md), `inventory` reads enhanced PBIR and local TMDL,
-`app-input` writes input for supported report pages, and `run` writes JSON and HTML scorecards
-with report scope and capture coverage. None of these commands compares values with Power BI
-or migrates a report end to end. The bounded Arrow transport, the independent count of nonblank
-groups, and the checked metadata reads with the digest of a definition's parts are built and tested
-against local stand-ins, not the Power BI service, and no command uses any of them.
+See the [Power BI guide](docs/sources/power-bi.md#report-scorecard) for the scorecard
+and the Windows-only comparison.
 
 For [Access](docs/sources/access.md), `inventory` lists the database's parts, `forms` writes app
 input for read-only forms, and `form-gates` checks a built fixture app against a reference.
@@ -216,7 +212,8 @@ input for supported pages. The full JSON and the assembly input are as sensitive
 `--summary` prints shareable counts and codes to stdout. See
 [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
 Use `rayfin-migrate power-bi run <project> --out <dir> [--capture <file>]` for offline JSON and
-HTML report scorecards. If given a capture, the card reports its coverage, not a value comparison.
+HTML report scorecards. For the invented project's Windows-only comparison, see the
+[Power BI guide](docs/sources/power-bi.md#report-scorecard).
 
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a
 template (`.accdt`) or an export bundle folder. Full JSON includes the objects, stored SQL,

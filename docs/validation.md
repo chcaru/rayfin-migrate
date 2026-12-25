@@ -249,8 +249,9 @@ One JSON file per run plus a self-contained HTML report: every worksheet and sce
 
 Version 9 requires exactly one of `workbook` and `report`. The previous reader ignored the added
 fields and did not check an upper version. The report reader accepts only complete version 9
-cards; it rejects earlier skeletal cards and unknown report versions. The first registered source
-is the offline `power-bi run` command, which runs no query and exits 5 for every finished card.
+cards; it rejects earlier skeletal cards and unknown report versions. `power-bi run` defaults
+to offline, which runs no query and exits 5 for every finished card. Its opt-in comparison works
+on Windows only and is limited to one invented project.
 Tableau retains its version handling, including
 no upper check. Adding a reason does not raise the version: a reader that does not know the code
 refuses the whole card.
@@ -292,8 +293,8 @@ Each measure records counts only for established, same-key, same-role pairs. Cer
 count in compared cells but not in compared detail cells. A match accounts for every row of
 each measure with equal positive detail row counts (and the same independent count, when the
 card records one). The Power BI adapter omits its independent count of non-blank groups on a
-match when that count differs from the detail row count, even when it is known. The offline
-Power BI command cannot produce a match.
+match when that count differs from the detail row count, even when it is known. Only the
+opt-in comparison can produce a value match; the offline command does not query.
 Non-identical cells cannot outnumber non-null cells, and a positive `maxAbsoluteDifference`
 cannot accompany all identical cells. These are count consistency checks, not evidence about
 tolerance. An all-null match is counted apart from a substantive match; the latter does not

@@ -8,6 +8,10 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Compare one invented Power BI project (Windows only)
+
+With `--workspace`, `--report` and `--model`, `power-bi run` compares the invented project in this repository with its published copy. It works on Windows only and refuses any other project. Without the three flags nothing changes. No result is a full pass.
+
 ## 2026-12-24: List the rows once for more Tableau dual axes
 
 The planner now shares one row set for more folded dual axes whose two layers draw different

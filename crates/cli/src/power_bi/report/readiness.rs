@@ -1,15 +1,23 @@
+use std::{process::ExitCode, sync::Arc};
+
 use jiff::Timestamp;
+use rfm_fabric::{
+    AccessToken, Audience, FabricClient, HttpClient, PowerBiClient, TokenProvider,
+    attestation::Target, http::ReadSession,
+};
 use rfm_powerbi::comparison::{Candidate, compare_visual};
 use serde::Deserialize;
 
 use super::{
-    Capture, ComparisonProject, Error, Evidence, Offline, Reason, ReportComparison, ReportInput,
-    compare_opened, join, report_source_digest,
+    Args, Capture, ComparisonProject, Error, Evidence, Offline, Reason, ReportCapture,
+    ReportComparison, ReportInput, SourceRun, ToolIdentity, compare_opened, join,
+    report_source_digest,
 };
 use crate::power_bi::at_entry;
 use crate::power_bi::bracket::{
     Service,
     diagnostics::{Hold, Notes},
+    rule,
 };
 
 const PILOT: &str = "de5f9faa9e1158f4d0251ae1fc4e65a8aedb81e2c65472263122fac49df8f5f1";
@@ -33,6 +41,67 @@ fn admitted(project: &ComparisonProject) -> bool {
                 }
             }
         })
+}
+
+struct SessionOnly;
+
+impl TokenProvider for SessionOnly {
+    fn token(&self, audience: Audience) -> Result<AccessToken, rfm_fabric::Error> {
+        Err(rfm_fabric::Error::Token {
+            audience: audience.resource().into(),
+            message: "only bounded session reads can obtain a token".into(),
+        })
+    }
+}
+
+pub(in crate::power_bi) fn run_live(args: &Args, target: &Target) -> anyhow::Result<ExitCode> {
+    dispatch_live(args, |input, capture| {
+        let http = HttpClient::new(Arc::new(SessionOnly));
+        let service = Service {
+            fabric: &FabricClient::new(http.clone()),
+            pbi: &PowerBiClient::new(http),
+            target,
+            session: &ReadSession::start(),
+            #[cfg(test)]
+            checkpoint: &|_| {},
+            #[cfg(test)]
+            extra_reply: false,
+        };
+        compare_for_live(input, capture, &service, |line| eprintln!("{line}"))
+    })
+}
+
+pub(in crate::power_bi) fn dispatch_live(
+    args: &Args,
+    compare: impl FnOnce(&ReportInput<'_>, Option<&[u8]>) -> Result<ReportComparison, Error>,
+) -> anyhow::Result<ExitCode> {
+    let resolved;
+    let mut file = args.project.as_path();
+    if file.file_name().is_none() {
+        resolved = std::path::absolute(file)
+            .map_err(|_| anyhow::anyhow!("Cannot resolve the Power BI project path."))?;
+        file = &resolved;
+        anyhow::ensure!(
+            file.file_name().is_some(),
+            "Power BI project path has no file name."
+        );
+    }
+    crate::run::dispatch(
+        SourceRun::Report(ReportInput {
+            file,
+            out: &args.out,
+            capture: args
+                .capture
+                .as_deref()
+                .map_or(ReportCapture::Missing, ReportCapture::File),
+            tool: ToolIdentity {
+                version: env!("CARGO_PKG_VERSION").to_owned(),
+                commit: crate::run::BUILD_COMMIT.to_owned(),
+            },
+        }),
+        compare,
+        &rule::manifest(),
+    )
 }
 
 pub(in crate::power_bi) struct CheckedInput<'a> {

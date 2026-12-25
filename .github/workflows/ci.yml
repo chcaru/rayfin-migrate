@@ -40,6 +40,9 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Check the CLI without test features
+        run: cargo check --locked -p rayfin-migrate
+
       # The corpus is fetched by URL and never committed; cache it between runs. The lock pins
       # content digests, so a cached copy stays valid until the manifest or the lock changes.
       - name: Cache the corpus

@@ -15,7 +15,9 @@ use crate::power_bi::bracket::stand_in::{FakeClock, FakeServer, Reply as HttpRep
 use crate::power_bi::{
     at_entry,
     bracket::Service,
-    report::readiness::{CheckedInput, compare_for_live, compare_model_fixture, compare_ready},
+    report::readiness::{
+        CheckedInput, compare_for_live, compare_model_fixture, compare_ready, dispatch_live,
+    },
 };
 
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -218,7 +220,13 @@ fn bearer(audience: Audience) -> String {
     ["test", &claims, tail].join(".")
 }
 
-fn transcript(server: &FakeServer, tokens: &Tokens, steps: &[Step], n: usize) -> Vec<String> {
+fn transcript(
+    server: &FakeServer,
+    tokens: &Tokens,
+    steps: &[Step],
+    n: usize,
+    repeated_change: &[usize],
+) -> Vec<String> {
     let requests = server.requests();
     assert_eq!(requests.len(), n);
     let tokens = tokens.0.lock().unwrap();
@@ -250,7 +258,8 @@ fn transcript(server: &FakeServer, tokens: &Tokens, steps: &[Step], n: usize) ->
             let body = actual.body_json();
             let text = body["query"].as_str().unwrap();
             assert_eq!(body, json!({"query":text}));
-            let change_row = i > 0 && steps[i - 1].0.contains("/reports/");
+            let change_row =
+                repeated_change.contains(&i) || (i > 0 && steps[i - 1].0.contains("/reports/"));
             if change_row {
                 assert_eq!(text, STATEMENT, "change row at step {i}");
             } else {
@@ -313,6 +322,20 @@ enum TestClock {
     GuardedStale,
     ModelFixture,
     Settled,
+    DispatchProbe(DispatchProbe),
+    Dispatch {
+        target: [&'static str; 3],
+        closes: bool,
+        cause: Option<&'static str>,
+        accounting: Option<[u64; 5]>,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum DispatchProbe {
+    Model,
+    Paused,
+    Deadline,
 }
 
 fn exercise_leg(
@@ -340,6 +363,25 @@ fn exercise_card(
     verdicts: [Verdict; 3],
     timing: TestClock,
 ) -> Vec<String> {
+    let (timing, dispatch) = match timing {
+        TestClock::DispatchProbe(probe) => {
+            let (time, cause, accounting) = match probe {
+                DispatchProbe::Model => (TestClock::ModelFixture, "project not supported", None),
+                DispatchProbe::Paused => (TestClock::RecordedPause, "query quota is paused", None),
+                DispatchProbe::Deadline => {
+                    (TestClock::LateState, "time limit", Some([2, 2, 2, 0, 0]))
+                }
+            };
+            (time, Some((false, Some(cause), accounting)))
+        }
+        TestClock::Dispatch {
+            closes,
+            cause,
+            accounting,
+            ..
+        } => (timing, Some((closes, cause, accounting))),
+        _ => (timing, None),
+    };
     let budget = matches!(timing, TestClock::Budget(_));
     let repeated = matches!(timing, TestClock::Budget(true));
     let operations = budget || matches!(timing, TestClock::LateResult | TestClock::LateState);
@@ -475,7 +517,11 @@ fn exercise_card(
     let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"))
         .with_quota(Arc::new(quota));
     let fabric = FabricClient::with_base_url(http, server.base());
-    let target = Target::parse(W, R, M).unwrap();
+    let [workspace, report, model] = match timing {
+        TestClock::Dispatch { target, .. } => target,
+        _ => [W, R, M],
+    };
+    let target = Target::parse(workspace, report, model).unwrap();
     let checkpoint = |phase: &str| {
         if let TestClock::Advance(at, send, millis) = timing
             && phase == at
@@ -493,48 +539,160 @@ fn exercise_card(
         extra_reply: matches!(timing, TestClock::ExtraReply),
     };
     let mut lines = vec![];
-    run_report(input(&entry, &dest, capture), |input, bytes| {
-        if let Some(record) = &record {
-            let mut stale = record.clone();
-            let path = "/pages/0/visuals/0/provenance/observedAt";
-            if let Some(time) = stale.pointer_mut(path) {
-                *time = json!("2031-02-03T04:05:07Z");
-            }
-            fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
-        }
-        if matches!(timing, TestClock::GuardedStale) {
-            return compare_for_live(input, bytes, &service, |line| lines.push(line.to_owned()));
-        }
-        let judge = |opened: CheckedInput<'_>| {
-            let (comparison, records) =
-                service.compare_logged(opened, |line| lines.push(line.to_owned()));
-            if let TestClock::LatePending(_, expected, _) = timing {
-                let blocked: Vec<_> = records
-                    .pending
-                    .iter()
-                    .map(|&(sent, (base, _))| (sent, base))
-                    .collect();
-                let expected: Vec<_> = expected.iter().map(|&base| (false, base)).collect();
-                assert_eq!(blocked, expected, "late quota stopped before the send");
-            } else {
-                let pending =
-                    matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
-                assert_eq!(
-                    records.pending,
-                    pending.as_slice(),
-                    "opening change row pending before send"
-                );
-            }
-            proof = records.bindings;
-            comparison
-        };
-        if matches!(timing, TestClock::ModelFixture) {
-            compare_model_fixture(local, bytes, judge)
+    if let Some((closes, cause, accounting)) = dispatch {
+        let expected_failed = verdicts
+            .iter()
+            .any(|(outcome, _)| matches!(outcome, Outcome::ProducedValuesFailed));
+        let result = dispatch_live(
+            &super::super::Args {
+                project: entry.clone(),
+                out: dest.clone(),
+                capture: record.as_ref().map(|_| capture_path.clone()),
+            },
+            |input, bytes| {
+                let emit = |line: &str| lines.push(line.to_owned());
+                if matches!(timing, TestClock::ModelFixture) {
+                    compare_model_fixture(local, bytes, |ready| {
+                        service.compare_logged(ready, emit).0
+                    })
+                } else {
+                    compare_for_live(input, bytes, &service, emit)
+                }
+            },
+        );
+        let verdict = if expected_failed {
+            let err = result.unwrap_err().to_string();
+            assert!(err.starts_with("The report did not pass:"));
+            err
         } else {
-            compare_ready(input, bytes, judge)
+            assert_eq!(result.unwrap(), std::process::ExitCode::from(5));
+            String::new()
+        };
+        let texts = [
+            fs::read_to_string(dest.join("scorecard.json")).unwrap(),
+            fs::read_to_string(dest.join("scorecard.html")).unwrap(),
+            lines.join("\n"),
+            verdict,
+        ]
+        .map(|text| text.to_ascii_lowercase());
+        for private in [
+            workspace,
+            report,
+            model,
+            ID,
+            &bearer(Audience::Fabric),
+            &bearer(Audience::PowerBi),
+            server.base(),
+            STATEMENT,
+            "INFO.PARTITIONS",
+            "rfm guard",
+            "private-sentinel",
+        ] {
+            assert!(
+                texts
+                    .iter()
+                    .all(|text| !text.contains(&private.to_ascii_lowercase())),
+                "private comparison payload"
+            );
         }
-    })
-    .unwrap();
+        let mut phases = vec!["Power BI comparison: checking published evidence"];
+        if closes {
+            phases.push("Power BI comparison: checking closing evidence");
+        }
+        phases.extend(cause);
+        assert_eq!(&lines[..lines.len() - 1], phases);
+        let counts = session.counts();
+        let summary = lines.last().unwrap();
+        assert!(
+            summary.starts_with(&format!(
+                "Power BI comparison: base requests {} (DAX {}), definition follow-ups {}, \
+             definition requests sent {}, definition replies {}, operations accepted {}, \
+             operations finished {}, metadata retries {}, query retries {},",
+                counts.base,
+                counts.dax,
+                counts.follows,
+                counts.definitions,
+                counts.replies,
+                counts.accepted,
+                counts.finished,
+                counts.metadata_retries,
+                counts.query_retries,
+            )),
+            "{summary}"
+        );
+        assert_eq!(counts.base + counts.follows, sent as u64, "observed sends");
+        let dax = server
+            .requests()
+            .iter()
+            .filter(|request| request.target.ends_with("/executeDaxQueries"))
+            .count();
+        assert_eq!(counts.dax, dax as u64, "observed DAX requests");
+        assert_eq!(counts.metadata_retries, 0, "metadata was not retried");
+        let definitions = if closes {
+            4
+        } else if sent >= 11 {
+            2
+        } else {
+            0
+        };
+        assert_eq!(
+            [
+                counts.definitions,
+                counts.replies,
+                counts.accepted,
+                counts.finished,
+                counts.query_retries
+            ],
+            accounting.unwrap_or([definitions, definitions, 0, 0, 0]),
+            "definition and retry accounting at dispatch"
+        );
+        assert!(!dest.join("run.unfinished").exists());
+    } else {
+        run_report(input(&entry, &dest, capture), |input, bytes| {
+            if let Some(record) = &record {
+                let mut stale = record.clone();
+                let path = "/pages/0/visuals/0/provenance/observedAt";
+                if let Some(time) = stale.pointer_mut(path) {
+                    *time = json!("2031-02-03T04:05:07Z");
+                }
+                fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
+            }
+            if matches!(timing, TestClock::GuardedStale) {
+                return compare_for_live(input, bytes, &service, |line| {
+                    lines.push(line.to_owned())
+                });
+            }
+            let judge = |opened: CheckedInput<'_>| {
+                let (comparison, records) =
+                    service.compare_logged(opened, |line| lines.push(line.to_owned()));
+                if let TestClock::LatePending(_, expected, _) = timing {
+                    let blocked: Vec<_> = records
+                        .pending
+                        .iter()
+                        .map(|&(sent, (base, _))| (sent, base))
+                        .collect();
+                    let expected: Vec<_> = expected.iter().map(|&base| (false, base)).collect();
+                    assert_eq!(blocked, expected, "late quota stopped before the send");
+                } else {
+                    let pending =
+                        matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
+                    assert_eq!(
+                        records.pending,
+                        pending.as_slice(),
+                        "opening change row pending before send"
+                    );
+                }
+                proof = records.bindings;
+                comparison
+            };
+            if matches!(timing, TestClock::ModelFixture) {
+                compare_model_fixture(local, bytes, judge)
+            } else {
+                compare_ready(input, bytes, judge)
+            }
+        })
+        .unwrap();
+    }
     let diagnostic = match timing {
         TestClock::Diagnostic(cause, numbers) => Some((false, Some(cause), numbers)),
         TestClock::DiagnosticClosing(cause, numbers) => Some((true, Some(cause), numbers)),
@@ -637,6 +795,23 @@ fn exercise_card(
     let ScorecardSource::Report { report } = card.source else {
         panic!("report card")
     };
+    if dispatch.is_some() {
+        assert_eq!(
+            card.result,
+            if verdicts
+                .iter()
+                .any(|v| v.0 == Outcome::ProducedValuesFailed)
+            {
+                RunResult::Failed
+            } else {
+                RunResult::NotFullyCompared
+            }
+        );
+        assert_eq!(
+            report.rules_print,
+            crate::power_bi::bracket::rule::live_print()
+        );
+    }
     assert_eq!(
         report.capture_digest,
         capture_bytes.as_deref().map(rfm_run::util::sha256)
@@ -654,16 +829,25 @@ fn exercise_card(
             "card verdict for {id}"
         );
         if verdict == HOLD {
+            assert_eq!(v.reasons, [Reason::RevisionMismatch]);
             assert_eq!((v.candidate_rows, v.independent_count), (None, None));
         }
     }
-    let wire = transcript(&server, &tokens, &steps, sent);
+    let repeated_change = match timing {
+        TestClock::Dispatch {
+            accounting: Some([_, _, _, _, 2]),
+            ..
+        } => &[14, 15][..],
+        _ => &[],
+    };
+    let wire = transcript(&server, &tokens, &steps, sent, repeated_change);
     if matches!(timing, TestClock::RefusedCount) {
         return proof;
     }
     let selected: &[usize] = match n {
         47 => &[0, 1, 2, 1, 2],
         44 => &[0, 1, 2, 3, 4],
+        43 if dispatch.is_some() => &[0, 1, 1, 2],
         43 if matches!(timing, TestClock::DiagnosticClosing(..)) => &[0, 1, 2, 1, 2],
         43 if verdicts[1..] == [HOLD; 2] => &[0, 1, 2, 3, 4],
         43 => &[0, 1, 3, 4],
@@ -684,7 +868,7 @@ fn exercise_card(
         ];
         let hashes: Vec<_> = selected.iter().map(|&i| expected[i]).collect();
         assert_eq!(wire, hashes);
-        if n == 44 && verdicts[1..] == [MATCH; 2] {
+        if dispatch.is_none() && n == 44 && verdicts[1..] == [MATCH; 2] {
             let requests = server.requests();
             #[rustfmt::skip]
             let expected = [
@@ -910,6 +1094,297 @@ fn answer_scalar(steps: &mut Vec<Step>) {
 }
 
 #[test]
+fn live_dispatch_writes_the_three_legs_and_discards_provisional_verdicts_on_drift() {
+    let root = fixture();
+    let values = [BAR_VALUES; 2];
+    let original = pilot_record();
+    let mut changed = original.clone();
+    changed["pages"][0]["visuals"][2]["rows"][2]["cells"][1] = json!("200");
+    let run = |record, alter: fn(&mut Vec<Step>) -> usize, verdicts, closes, cause| {
+        exercise_card(
+            &root,
+            (record, None, values),
+            alter,
+            verdicts,
+            TestClock::Dispatch {
+                target: ["AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA", R, M],
+                closes,
+                cause,
+                accounting: None,
+            },
+        );
+    };
+    let scalar = |steps: &mut Vec<Step>| {
+        answer_scalar(steps);
+        47
+    };
+    let missing = (Outcome::ProducedNotCompared, Some(Reason::NoRecord));
+    run(
+        Some(original.clone()),
+        |steps| {
+            let mut item = steps[0].2.json_body();
+            item["displayName"] = json!("private-sentinel");
+            steps[0].2 = json_reply(item);
+            answer_scalar(steps);
+            47
+        },
+        [UNDECIDED, MATCH, MATCH],
+        true,
+        None,
+    );
+    run(
+        None,
+        |steps| {
+            let cell = raw([vec![], 5197.681_f64.to_le_bytes().to_vec()]);
+            steps[14].2 = stream(&[("[value0]", Kind::Float)], 1, &[cell]);
+            without_counts(steps)
+        },
+        [missing; 3],
+        true,
+        None,
+    );
+    run(
+        Some(changed.clone()),
+        scalar,
+        [UNDECIDED, MATCH, FAIL],
+        true,
+        None,
+    );
+    run(
+        Some(changed),
+        |steps| {
+            answer_scalar(steps);
+            steps[45].2 = change([1, 0, 0], None);
+            46
+        },
+        [HOLD; 3],
+        true,
+        Some("changed during the run"),
+    );
+    run(
+        None,
+        |steps| {
+            steps[14].2 = HttpReply::status(200).bytes(
+                &rfm_fabric::encoding::base64_decode(include_str!(
+                    "../../../../../../packages/kit/testdata/refusal.arrow.b64"
+                ))
+                .unwrap(),
+            );
+            without_counts(steps)
+        },
+        [
+            (Outcome::ProducedValuesFailed, Some(Reason::AppQueryRefused)),
+            missing,
+            missing,
+        ],
+        true,
+        None,
+    );
+    for (index, id, request, mut target) in [
+        (0, W, 0, [W, R, M]),
+        (1, R, 0, [W, R, M]),
+        (2, M, 1, [W, R, M]),
+    ] {
+        target[index] = ID;
+        exercise_card(
+            &root,
+            (Some(original.clone()), None, values),
+            |steps| {
+                steps[request].0 = steps[request].0.replace(id, &ID.to_ascii_lowercase());
+                request + 1
+            },
+            [HOLD; 3],
+            TestClock::Dispatch {
+                target,
+                closes: false,
+                cause: Some("service evidence unavailable"),
+                accounting: None,
+            },
+        );
+    }
+}
+
+#[test]
+fn live_dispatch_settles_without_a_cause_for_a_capture_of_another_report() {
+    let mut record = pilot_record();
+    record["report"]["id"] = json!(ID);
+    exercise_card(
+        &fixture(),
+        (Some(record), None, [BAR_VALUES; 2]),
+        |steps| {
+            let cell = raw([vec![], 5197.681_f64.to_le_bytes().to_vec()]);
+            steps[14].2 = stream(&[("[value0]", Kind::Float)], 1, &[cell]);
+            without_counts(steps)
+        },
+        [HOLD; 3],
+        TestClock::Dispatch {
+            target: [W, R, M],
+            closes: true,
+            cause: None,
+            accounting: None,
+        },
+    );
+}
+
+#[test]
+fn live_dispatch_settles_with_a_chart_error_and_prints_its_cause() {
+    settled_chart_hold(Some("service evidence unavailable"), |steps| {
+        steps[21].2 = HttpReply::status(500);
+        steps.drain(25..29);
+        43
+    });
+}
+
+#[test]
+fn live_dispatch_settles_with_an_unusable_group_count_and_no_cause() {
+    settled_chart_hold(None, |steps| {
+        steps[25].2 = stream(
+            &[("[GroupCount]", Kind::Float)],
+            1,
+            &[raw([vec![], 3f64.to_le_bytes().to_vec()])],
+        );
+        47
+    });
+}
+
+fn settled_chart_hold(cause: Option<&'static str>, alter: impl FnOnce(&mut Vec<Step>) -> usize) {
+    exercise_card(
+        &fixture(),
+        (Some(pilot_record()), None, [BAR_VALUES; 2]),
+        |steps| {
+            answer_scalar(steps);
+            alter(steps)
+        },
+        [UNDECIDED, UNDECIDED, MATCH],
+        TestClock::Dispatch {
+            target: [W, R, M],
+            closes: true,
+            cause,
+            accounting: None,
+        },
+    );
+}
+
+#[test]
+fn live_dispatch_reports_copy_age_and_sign_in_holds() {
+    for (cause, sent) in [
+        ("local project differs from the published copy", 11),
+        ("capture is older than the published data", 14),
+        ("not signed in", 1),
+    ] {
+        let mut record = pilot_record();
+        if sent == 14 {
+            record["pages"][0]["visuals"][1]["provenance"]["observedAt"] =
+                json!("2031-02-03T04:05:17Z");
+        }
+        exercise_card(
+            &fixture(),
+            (Some(record), None, [BAR_VALUES; 2]),
+            |steps| {
+                if sent == 11 {
+                    steps[9].2 = change_part(
+                        &steps[9].2,
+                        "definition/version.json",
+                        &json!({"version":"9.9.9"}),
+                    );
+                } else if sent == 1 {
+                    steps[0].2 = HttpReply::status(401);
+                }
+                sent
+            },
+            [HOLD; 3],
+            TestClock::Dispatch {
+                target: [W, R, M],
+                closes: false,
+                cause: Some(cause),
+                accounting: None,
+            },
+        );
+    }
+}
+
+#[test]
+fn live_dispatch_reports_model_quota_and_deadline_holds() {
+    let tree = project::copy_fixture();
+    let file = tree
+        .path()
+        .join("Invented.SemanticModel/definition/model.tmdl");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(file, format!("{text}\nrole SyntheticReader\n")).unwrap();
+    for (probe, root, stop) in [
+        (DispatchProbe::Model, tree.path().to_path_buf(), 11),
+        (DispatchProbe::Paused, fixture(), 13),
+        (DispatchProbe::Deadline, fixture(), 11),
+    ] {
+        exercise_card(
+            &root,
+            (Some(pilot_record()), None, [BAR_VALUES; 2]),
+            |_| stop,
+            [HOLD; 3],
+            TestClock::DispatchProbe(probe),
+        );
+    }
+}
+
+#[test]
+fn live_dispatch_reports_missing_definition_evidence_and_the_shared_query_retry_cap() {
+    let root = fixture();
+    let prove = |alter: fn(&mut Vec<Step>) -> usize, counts| {
+        exercise_card(
+            &root,
+            (Some(pilot_record()), None, [BAR_VALUES; 2]),
+            alter,
+            [HOLD; 3],
+            TestClock::Dispatch {
+                target: [W, R, M],
+                closes: false,
+                cause: Some("service evidence unavailable"),
+                accounting: Some(counts),
+            },
+        );
+    };
+    prove(
+        |steps| {
+            steps[10].2 = HttpReply::status(0);
+            11
+        },
+        [2, 1, 0, 0, 0],
+    );
+    prove(
+        |steps| {
+            let op = operation(0);
+            steps[9].2 = HttpReply::status(202)
+                .header("Retry-After", "1")
+                .header("x-ms-operation-id", op.rsplit('/').next().unwrap());
+            steps[11] = Step(op, "GET", HttpReply::status(0));
+            12
+        },
+        [2, 2, 1, 0, 0],
+    );
+    prove(
+        |steps| {
+            answer_scalar(steps);
+            let failure = || {
+                HttpReply::status(502)
+                    .header("Retry-After", "1")
+                    .bytes(b"private-sentinel")
+            };
+            steps[17].2 = failure();
+            let (path, method) = (steps[13].0.clone(), steps[13].1);
+            steps.splice(
+                13..13,
+                [
+                    Step(path.clone(), method, failure()),
+                    Step(path, method, failure()),
+                ],
+            );
+            20
+        },
+        [2, 2, 0, 0, 2],
+    );
+}
+
+#[test]
 fn guarded_capture_holds_preserve_evidence_without_lookup_or_send() {
     let mut native = capture(None);
     for kind in ["report", "model"] {
@@ -1003,9 +1478,9 @@ fn guarded_capture_holds_preserve_evidence_without_lookup_or_send() {
     ] {
         let out = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
         let path = out.path().join("observed.json");
-        let evidence = bytes.as_ref().map_or(ReportCapture::Missing, |data| {
+        let evidence = bytes.as_ref().map(|data| {
             fs::write(&path, data).unwrap();
-            ReportCapture::File(&path)
+            path
         });
         let server = FakeServer::handle(|_| HttpReply::status(403));
         let calls = Arc::new(Tokens::default());
@@ -1027,10 +1502,17 @@ fn guarded_capture_holds_preserve_evidence_without_lookup_or_send() {
         let dest = out.path().join("card");
         let entry = fixture().join("invented_comparison.pbip");
         let mut lines = vec![];
-        let finished = run_report(input(&entry, &dest, evidence), |input, capture| {
-            clock.sleep(Duration::from_millis(7));
-            compare_for_live(input, capture, &service, |line| lines.push(line.to_owned()))
-        })
+        let exit = dispatch_live(
+            &super::super::Args {
+                project: entry,
+                out: dest.clone(),
+                capture: evidence,
+            },
+            |input, capture| {
+                clock.sleep(Duration::from_millis(7));
+                compare_for_live(input, capture, &service, |line| lines.push(line.to_owned()))
+            },
+        )
         .unwrap();
         assert_eq!(
             calls.0.lock().unwrap().len(),
@@ -1056,14 +1538,15 @@ fn guarded_capture_holds_preserve_evidence_without_lookup_or_send() {
                 lines[0], "Power BI comparison: checking published evidence",
                 "{case}"
             );
+            assert_eq!(lines[1], "not permitted", "{case}");
         }
-        assert_eq!(
-            finished.scorecard.result,
-            RunResult::NotFullyCompared,
-            "{case}"
-        );
+        assert_eq!(exit, std::process::ExitCode::from(5), "{case}");
         assert!(dest.join("scorecard.json").is_file() && dest.join("scorecard.html").is_file());
-        let ScorecardSource::Report { report } = finished.scorecard.source else {
+        assert!(!dest.join("run.unfinished").exists());
+        let finished: RunScorecard =
+            serde_json::from_slice(&fs::read(dest.join("scorecard.json")).unwrap()).unwrap();
+        assert_eq!(finished.result, RunResult::NotFullyCompared, "{case}");
+        let ScorecardSource::Report { report } = finished.source else {
             panic!("report card");
         };
         assert_eq!(report.evidence_status, status, "{case}");
@@ -1366,17 +1849,30 @@ fn matching_modified_definitions_and_unreadable_capture_never_reach_lookup() {
             let path = root.join("Invented.Report/definition/version.json");
             let old = fs::read_to_string(&path).unwrap();
             fs::write(path, format!("{old} ")).unwrap();
-            ReportCapture::Missing
+            None
         } else {
-            ReportCapture::File(&absent)
+            Some(absent)
         };
         let dest = root.join(if modified { "modified" } else { "unreadable" });
-        let run = run_report(input(&entry, &dest, capture), |input, bytes| {
-            compare_ready(input, bytes, |_| {
-                panic!("unadmitted input reached service callback")
-            })
-        });
-        assert!(run.is_err());
+        let run = dispatch_live(
+            &super::super::Args {
+                project: entry.clone(),
+                out: dest.clone(),
+                capture,
+            },
+            |input, bytes| {
+                compare_ready(input, bytes, |_| {
+                    panic!("unadmitted input reached service callback")
+                })
+            },
+        );
+        let cause = run.unwrap_err().to_string();
+        if modified {
+            assert_eq!(cause, "project not supported");
+        } else {
+            assert!(cause.starts_with("cannot read report capture"));
+        }
+        assert!(dest.join("run.unfinished").is_file());
         assert!(!dest.join("scorecard.json").exists() && !dest.join("scorecard.html").exists());
     }
 }

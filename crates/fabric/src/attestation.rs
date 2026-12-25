@@ -1,5 +1,6 @@
-//! Opt-in metadata reads for Power BI report attestation. No command uses these reads.
-//! Use a resident token provider that answers at once: lookup cannot be interrupted.
+//! Opt-in metadata reads for Power BI report attestation.
+//! Reads without a session need a token provider that answers at once: their lookup cannot
+//! be interrupted. Session reads use an Azure CLI lookup that can be stopped.
 
 use std::time::Instant;
 

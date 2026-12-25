@@ -1,24 +1,29 @@
-//! Service I/O for certified comparison requests, deliberately not wired to dispatch.
+//! Typed results for the opt-in comparison's bounded requests.
 //!
-//! Before activation, a complete window and independent no-reduction claim must not
-//! turn an unrenderable count plan's `NotRun` into a match.
-//! Alongside the offline inputs, the live rule print needs this bridge, `bracket.rs`,
-//! `bracket/authority.rs`, `report/readiness.rs`, the Power BI definition/role matchers,
-//! `comparison/count.rs`, `dax_token.rs`, `produce/dax.rs`, and Fabric's attestation,
-//! HTTP, token, quota and Arrow readiness code. Leave the offline print unchanged.
+//! A complete window and an independent no-reduction claim must not turn an unrenderable
+//! count plan's `NotRun` into a match. `bracket/rule.rs` lists the files behind the live
+//! rule print. The offline print does not include the files listed there.
 
+#[cfg(test)]
 use std::time::Instant;
 
+#[cfg(test)]
+use rfm_fabric::dax_requests::{BoundedFailure, ExecuteDaxQueriesTransport};
 use rfm_fabric::{
     arrow::{ArrowTable, BoundedTable},
     dax::{DaxType, DaxValue},
-    dax_requests::{BoundedFailure, ExecuteDaxQueriesTransport},
+};
+#[cfg(test)]
+use rfm_powerbi::comparison::{
+    CountPlanError,
+    join::{AppRequest, CountPlan},
 };
 use rfm_powerbi::comparison::{
-    CountPlanError, NativeType,
-    join::{AppRequest, Atom, Band, CountPlan, QueryFailure, ResultColumn, ResultRow, TypedResult},
+    NativeType,
+    join::{Atom, Band, QueryFailure, ResultColumn, ResultRow, TypedResult},
 };
 
+#[cfg(test)]
 pub(super) fn app(
     transport: &ExecuteDaxQueriesTransport,
     deadline: Instant,
@@ -36,6 +41,7 @@ pub(super) fn app(
     Ok(result)
 }
 
+#[cfg(test)]
 pub(super) fn classify(error: BoundedFailure) -> QueryFailure {
     match error {
         BoundedFailure::NotRun => QueryFailure::NotRun,
@@ -44,6 +50,7 @@ pub(super) fn classify(error: BoundedFailure) -> QueryFailure {
     }
 }
 
+#[cfg(test)]
 pub(super) fn count(
     transport: &ExecuteDaxQueriesTransport,
     deadline: Instant,

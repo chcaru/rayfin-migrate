@@ -2,8 +2,10 @@
 
 **Status: in progress.** The offline reader inventories enhanced PBIR report definitions and
 local TMDL semantic models. The offline producer writes assembly input for a limited set of
-visuals. Its output is **produced, not compared with Power BI**. The offline `power-bi run`
-command writes a report scorecard; it runs no query.
+visuals. Its output is **produced, not compared with Power BI**.
+
+On Windows only, `power-bi run` can also compare one project with its published copy: the invented project in `crates/powerbi/tests/fixtures/invented_comparison`. It refuses every other project, including your own. It trusts the capture and the clock of the machine that took it. A hand-edited capture, another page state, personal filters or cached data can lead to a wrong verdict. This repository has no tool that writes a capture. Leave out `--workspace`, `--report` and `--model` to run offline, without any service call. The results of its first run against the service are published separately.
+
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
 
@@ -97,7 +99,7 @@ gets `PBI0101` and the inventory refuses its owner only where it carries data. W
 otherwise draw the visual, the producer names an unknown member at the file root or in
 `/position` and shows a placeholder instead.
 A known member with a new meaning would be read by the 2.13.0 rule, with `PBI0008` as the
-only sign. No live Power BI comparison has been made. Thirteen visuals in seven of the
+only sign. Thirteen visuals in seven of the
 38 public projects declare 2.15.0; that revision stays refused.
 
 ### Sources for reader vocabulary
@@ -840,21 +842,54 @@ report-wide. It is also printed on stderr and appears in `app-input --summary`. 
 `unpublishedRevisionFiles` is nonzero, both the full record and summary include the count
 and report-wide outcome, even if no page is produced. The full record omits the two
 top-level fields at zero. The app-input file does not carry them. Record and app-input
-format versions are unchanged. No query from a produced app has been run against a
-model. No produced page has been compared with Power BI.
+format versions are unchanged. This command runs no query and compares nothing with Power BI.
 
-## Offline report scorecard
+## Report scorecard
 
-```text
-rayfin-migrate power-bi run <project> --out <dir> [--capture <file>]
-```
+Run `rayfin-migrate power-bi run <project> --out <dir> [--capture <file>] [--workspace <id> --report <id> --model <id>]` with a new, empty output folder. Give all three IDs once each, or none. On other systems a command with the three IDs prints `live comparison needs Windows` and exits 1. If the folder has a `run.unfinished` file, the run did not finish. Ignore any card in it.
 
-Use the same project forms as `inventory` and a fresh output directory. This single-report
-command requires no account, network access, service permission or capacity. Live comparison
-is not in this build. The command can neither match nor fail visual values. Tests with invented
-typed replies exercise substantive and all-null matches, mismatches, query failures and window
-diagnostics through the card adapter. A bound visual holds as
-`queryNotRun`; earlier local holds and original conversion refusal codes are preserved.
+Before you use the three IDs, publish the invented project, unchanged, to a workspace of your own, and refresh its model once. The command does neither, and this guide does not say how. If the publishing tool changes a file, the command can stop with `local project differs from the published copy`.
+
+A match needs a capture of that published report. The `capture.json` beside the project is a test file. With the three IDs, the command answers it with `capture cannot be used`.
+
+Use the same project forms as `inventory`. Offline, a bound visual holds as `queryNotRun`;
+earlier local holds and original conversion refusal codes are preserved.
+
+### Reading the result
+
+Read the scorecard and the cause on stderr, not the exit code alone. `notFullyCompared` (exit 5) means that at least one visual has no full comparison. The invented project always ends this way when nothing fails, because one of its tables cannot be converted. `passedNotFullyEvaluated` (exit 5) means that every visual in scope matched, not that the report passed. A failure exits 1 and still writes both cards. Without a capture nothing can match, but a query that Power BI refuses is still a failure. An input error exits 1 without a finished card, and invalid usage exits 2.
+
+| Cause on stderr | What it means | What to do |
+|---|---|---|
+| `Azure CLI not available` | No Azure CLI from the Windows installer was found on `PATH`, or it could not be started. | Install it and open a new terminal. |
+| `not signed in` | The CLI gave no usable token, or the service refused it. | Run `az login`, then try again. |
+| `not permitted` | The service refused the account (403). | Get the permissions listed below. |
+| `project not supported` | The local project is not the invented one, or it could not be opened. | Check the path. Use the invented project exactly as it is in this repository. |
+| `local project differs from the published copy` | The report or model behind the IDs is not this project. | Check the three IDs. |
+| `capture cannot be used` | The file is not a valid capture, or does not say which report it shows and when. Nothing was sent. | Use another capture. |
+| `capture is older than the published data` | It was taken before the last refresh ended, or within ten seconds after. | Take a new capture. |
+| `changed during the run` | The report, model or data changed during the comparison. | Run again when nothing is changing. |
+| `query quota is paused` | An earlier query was throttled, or its reply is not accounted for. | Wait up to six minutes. If that does not help, check the shared quota folder (see below). |
+| `time limit` | The comparison or one query ran out of time. | Try again when the capacity is less busy. |
+| `service evidence unavailable` | A request was sent and gave no usable evidence. Examples: a lost reply, an ID the account cannot see, a paused capacity, a changed binding or dataset setting, a refresh still running. | Check the capacity and the refresh, then try again. |
+
+Only the first cause is printed. It can come from one chart while the others are still compared, so read the card for the others. A comparison that writes its cards and prints no cause reached its end. A visual can still be held without a cause. For example, the invented project's single number can never match, because the comparison sends no group count for it. At best it is held. A chart can also be held without a cause when Power BI returns a group count the comparison cannot use.
+
+The card gives a reason for each visual, also with exit 5. If every visual that is not refused says `revisionMismatch`, look at stderr. If there is a cause, go by the cause: the card uses this word when the whole comparison stopped. If there is no cause, the capture shows another report or model, another version of them, or it names another data epoch.
+
+### Account, requests and limits
+
+The command uses the account already signed in to Azure CLI. Azure CLI must be the Windows installer version and on `PATH`. The command does not sign in, switch accounts, refresh, rebind, publish or change anything in the service. The capacity must be running. A trial capacity has not been tried, and this guide gives no price. Reading definitions requires read and write permission on both items. Refresh history and full model metadata need Write on the dataset. One DAX query reads the model's own state with `INFO` functions, which may need more.
+
+Without repeats, a comparison with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
+
+The command reads facts about the workspace, report and model, their definitions, the refresh history, the grouped rows of each supported chart, and counts of those groups. It reads the capture once and does not upload it. If the IDs belong to another report or model, up to 11 requests, any repeats and the status requests are sent, and its definition is read into memory, before the comparison stops. No DAX query is sent in that case. Cards can contain names from the local project and digests of the evidence, so treat them as sensitive. No raw reply is kept. Azure CLI may renew its token cache, and your tenant may log the reads.
+
+The last refresh must be completed and have usable times. No two refreshes in the history may have the same start time. An older refresh without an end must be cancelled, and one that ended after the last refresh stops the comparison. The checks before and after can miss a late or unlisted refresh, a write through XMLA, and a change that was made and undone between reads. Any change they do see stops the comparison. The command does not check the browser's state, the engine's locale, the roles in effect, sorting, graphics or other reports.
+
+DAX queries share a quota with other runs of this tool under the same account. After a throttled query, or a run that was killed, the next comparison can stop with `query quota is paused` for up to six minutes. The comparison needs the shared quota folder. With `RFM_QUOTA_DIR=off`, or a folder that cannot be written, it also stops with this cause. A paused capacity gives `service evidence unavailable`, and so does a changed binding, a changed dataset setting or a refresh that is still running. A killed run can leave an unfinished output folder, and requests the service already accepted can keep running.
+
+### Card and evidence details
 
 The version 9 JSON and HTML cards declare scope from the project, even without capture.
 Native page names are case-sensitive; the card identifies visuals as `<page name>/<visual name>`,
@@ -879,18 +914,13 @@ The runner reads and hashes the optional capture once and gives those same bytes
 reader. Omission gives `missing` and `missing/noRecord` pages; strict rejection gives `invalid`
 and `missing/noUsableEvidence` pages with the exact capture digest and no timestamp. A parsed
 record gives `available` and its `capturedAt`, not a claim that every page is usable.
-For the match mapping exercised only in tests, a known independent nonblank-group count is
-omitted if it differs from the capture's detail row count.
+When a chart matches, a known independent nonblank-group count is omitted if it differs from the capture's detail row count.
 An unreadable capture or other input error exits 1 without a finished card; invalid usage exits
 2. A finished offline card exits 5 (`notFullyCompared`), never a pass. Neither card contains
 cell data, queries or the capture's published identities.
 
-Separately, the Fabric library's bounded Arrow path is tested against a local stand-in
-with a test-only typed app-result adapter. No command uses it, and it doesn't attest the model.
-The opt-in comparison session can stop its contained Azure CLI lookup on Windows; it holds if no
-contained lookup is available. The comparison bracket is still test-only. Each session query
-has up to 30 seconds, without passing the session deadline. The older `bounded_table` entry
-still waits for a token lookup it cannot interrupt. The bounded Arrow reader caps received bytes
+The opt-in comparison can stop its contained Azure CLI lookup; it holds if that lookup is
+unavailable. The Arrow reader does not attest the model on its own. It caps received bytes
 across attempts at 16 MiB and combined decoder
 inflation and allocation at 64 MiB. It allows up to
 10,000 rows per result or entries per dictionary, 128 columns per stream, 500,000 cells,
@@ -898,29 +928,23 @@ and 256 record and dictionary batches combined. It reads at most one data stream
 terminal error stream. Only the complete recorded refusal shape and code establish a
 refusal; local limits, incomplete replies and unverified trailers hold the comparison.
 
-The test-only bridge also counts distinct displayed groups with at least one nonblank measure
+The comparison also counts distinct displayed groups with at least one nonblank measure
 under the pinned project's certified text filters, not from app rows. Scalar visuals and unsupported
-plans send no count. The tests use invented replies; the query has not run on the service.
+plans send no count. The tests use invented replies.
 
-Checked ID and metadata reads and a definition revision recipe are built and tested,
-not used by a command. Missing evidence or a 403 does not prove a definition is
-unpublished. Fabric definition reads require read and write permissions, refresh history
-requires dataset Write, and Read alone can yield limited dataset metadata. The libraries
-do not establish a live revision, engine locale, query cache state or personal report state.
-Bounded definition reads and an exact match for the invented comparison project are built
-and tested with local stand-ins, not used by a command. The explicit `PBIR` and `TMDL`
-format options on Core Get Item Definition have not been verified against the service.
+The comparison checks the published IDs, metadata and exact definition bytes. Missing evidence
+or a 403 does not prove a definition is unpublished.
 Diagram-layout files, model Copilot parts and report images are outside this closed match.
 The revision recipe does not accept binary parts such as registered pictures, or paths with
 punctuation such as `(`, `)`, `&` and `%`.
 
-The test-only bracket checks definitions and refresh evidence around the exact app and count
+The comparison checks definitions and refresh evidence around the exact app and count
 requests for one pinned invented project. The Fabric crate's `test-read-session` feature exposes
 `ReadSession::stand_in` to supply a test clock and invented token. Only a development dependency
 enables it. A date paired with a date-time, or a filter that is not text, sends no count and stays
 undecided. Equal epochs are a tripwire: a model edit undone between reads or a report edit undone
-before the run can escape detection. Neither model time's behavior on edits nor the strict
-reader's live behavior has been proved. A future writer must read history and the change row
+before the run can escape detection. Model time's behavior on edits has not been proved.
+A capture writer must read history and the change row
 before opening the page. An older entry needs an end time no later than the selected refresh's
 end, or `Cancelled` status if its end time is missing. A newer non-completed entry also holds.
 The first observation must be more than 10 seconds after the selected refresh completed.

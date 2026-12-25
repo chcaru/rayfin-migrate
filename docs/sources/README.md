@@ -1,8 +1,9 @@
 # Adding a source
 
 **Status: one source works end to end.** Tableau workbooks are that source.
-Power BI is in progress: offline commands inventory enhanced PBIR reports and their local TMDL
-models and write assembly input for supported pages. No result is compared with Power BI.
+Power BI is in progress: offline commands inventory enhanced PBIR reports and local TMDL
+models and write assembly input for supported pages. An opt-in comparison works on Windows only
+and compares only one invented project.
 Access databases are in progress: offline commands read a database's parts and forms from its
 template and write its tables and rows as a SQL database project from an export. These commands deploy nothing,
 and no generated page reads that project's tables yet. This page says what
@@ -100,8 +101,8 @@ gates it stands for:
 | Reading an untrusted file within bounds | The Tableau reader's own: `rfm_tableau::Limits` for a file and an archive, and a limit on the nodes of its XML ([crates/tableau/src/lib.rs](../../crates/tableau/src/lib.rs)). The shared bounded reading, `rfm-bounded` ([crates/bounded](../../crates/bounded)): the budget and kept text, the XML guard and parse, the archive preflight and entry reading. The Access reader uses it | Shared for the budget, XML and archives; the Tableau reader does not use it yet. A new reader uses `rfm-bounded`, with the Access reader as the reference named in [Bounded by construction](#bounded-by-construction), and a maintainer pairs with its contributor on the budget |
 | Test helpers | `rfm-testkit` ([crates/testkit](../../crates/testkit)) | `Fixture` (a file in a temporary directory), `workspace_root` and `samples` (a source's fetched samples) are ready. `bounded` (the charged-output walk and the source scan of a budgeted reader) is shared. The builders and the `corpus` helpers are for Tableau workbooks |
 | The app generator and the component library | [packages/assembler](../../packages/assembler), [packages/kit](../../packages/kit); they read the assembly input, `rfm_ir::app` ([crates/ir/src/app.rs](../../crates/ir/src/app.rs)) | Built for one target: pages of visuals over a semantic model, each visual with a DAX query, in terms that still follow Tableau's. The Tableau front end produces the assembly input; the offline Power BI producer writes it for supported pages. What the full Power BI path still needs is in the [Power BI page](power-bi.md#what-the-full-migration-path-still-needs). For a target that this input cannot describe, see [below](#a-target-the-report-input-cannot-describe) |
-| The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | Tableau's value gate reads its capture (`rfm_ir::oracle`). The shared `ReferenceTable` accepts typed tables from another source and reuses the value matcher; no source uses it yet. The code-health gate (G6) judges a generated project in the shape the assembler writes |
-| The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | `power-bi run` writes a single offline report card without running queries. The top-level `run` and batch still take Tableau workbooks |
+| The gates' comparisons | [crates/validate/src/gates](../../crates/validate/src/gates), report types in `rfm_ir::gates` | Tableau's value gate reads its capture (`rfm_ir::oracle`). The shared `ReferenceTable` accepts typed tables from another source and reuses the value matcher; the Power BI comparison of one invented project uses it. The code-health gate (G6) judges a generated project in the shape the assembler writes |
+| The run, the scorecard and the batch | `rfm-run` ([crates/run](../../crates/run)), report types in `rfm_ir::gates` | `power-bi run` defaults to an offline card; three IDs select the Windows-only comparison of one invented project. Top-level `run` and batch still take Tableau workbooks |
 | The census | `cargo xtask census` ([xtask/src/census.rs](../../xtask/src/census.rs)) | It runs the Tableau commands on `.twb` and `.twbx` files. Its method carries over: each stage in a process of its own with a time limit, so that a crash or a hang is a counted outcome; the list and the files outside the repository; counts only. The runner does not take another source's stages |
 | The repair briefs | `rayfin-migrate repair` ([repair-and-learning.md](../repair-and-learning.md)) | They read a run's scorecard and its app, so they follow any run whose scorecard names a Tableau workbook. A report's scorecard has the same format, but `repair` refuses it: repair of a report comparison is not supported |
 | Deployment, fleet landing, the catalog | `rfm-run`, `rfm_ir::catalog` | They deploy and land a generated Rayfin app. A catalog entry identifies its source by a Tableau workbook's content digest and fingerprints worksheets and calculations |
@@ -677,10 +678,10 @@ The form then belongs to the source's contract:
 
 ## What CI proves and what a machine proves
 
-CI ([ci.yml](../../.github/workflows/ci.yml)) runs on Linux: formatting, Clippy, and the tests of
-the whole workspace with the Tableau samples fetched. For a source, **CI proves everything that
-reads its portable export, on synthetic fixtures**: the reader, the inventory and its coverage,
-and whatever is generated from them.
+CI ([ci.yml](../../.github/workflows/ci.yml)) runs on Linux: formatting, Clippy, the CLI check
+without test features, and the tests of the whole workspace with the Tableau samples fetched.
+For a source, **CI proves everything that reads its portable export, on synthetic fixtures**:
+the reader, the inventory and its coverage, and whatever is generated from them.
 
 **What needs the source's own engine is proved on a machine that has it**: an exporter run on a
 real file, and the oracle. The result is recorded in the pull request's evidence as counts, with

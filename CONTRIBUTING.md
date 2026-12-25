@@ -135,8 +135,9 @@ trailer where your tool writes one.
 ## What happens to a pull request
 
 - **Checks.** Every pull request runs `.github/workflows/ci.yml`: Rust formatting, Clippy with
-  warnings as errors, and the Rust tests with the 8 sample workbooks fetched; then, for the
-  TypeScript packages and the example apps, `npm ci`, typecheck, lint, tests and build.
+  warnings as errors, the CLI check without test features, and the Rust tests with the 8 sample
+  workbooks fetched; then, for the TypeScript packages and the example apps, `npm ci`, typecheck,
+  lint, tests and build.
 - **Evidence check.** `.github/workflows/pr-evidence.yml` reads the description and the list of
   changed files (it never runs the pull request's code). A pull request that changes only Markdown
   files or files under `docs/` passes. Otherwise it fails with one of these messages:

@@ -111,23 +111,196 @@ fn help_explains_the_sensitivity_of_the_full_output() {
 }
 
 #[test]
-fn offline_run_rejects_live_selectors() {
+fn live_selectors_require_the_complete_trio_of_guids_once() {
     let help = cli().args(["power-bi", "run", "--help"]).output().unwrap();
-    assert!(help.status.success(), "offline run must be registered");
+    assert!(help.status.success());
     let help = String::from_utf8(help.stdout).unwrap();
     assert!(help.contains("--capture") && help.contains("--out"));
+    assert!(help.contains(concat!(
+        "Write a Power BI report scorecard. Without `--workspace`, `--report` and ",
+        "`--model` this runs offline. On Windows only, those three together compare ",
+        "the invented project in this repository with its published copy, using ",
+        "read-only requests. Any other project is refused. Each value is a GUID. ",
+        "Without a usable capture nothing can match. A finished card without a failure ",
+        "exits 5. A failure or an input error exits 1. Invalid usage exits 2. ",
+        "No result is a full pass."
+    )));
     let scratch = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let out = scratch.path().join("card");
-    for selector in ["--workspace", "--report", "--model", "--attested"] {
-        let output = cli()
-            .args(["power-bi", "run", ENTRY, selector, "invented", "--out"])
-            .arg(&out)
+    let check = |args: &[&str], code| {
+        let output = live_command(&scratch.path().join(ENTRY), &out)
+            .args(args)
             .output()
             .unwrap();
-        assert_eq!(output.status.code(), Some(2), "{selector}");
+        assert_eq!(output.status.code(), Some(code), "{args:?}");
         assert!(output.stdout.is_empty());
         assert!(!out.exists());
+        String::from_utf8(output.stderr).unwrap()
+    };
+    for mask in 1..7 {
+        let args: Vec<_> = LIVE
+            .chunks_exact(2)
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .flat_map(|(_, pair)| pair.iter().copied())
+            .collect();
+        assert!(check(&args, 2).contains("required arguments"));
     }
+    for pair in LIVE.chunks_exact(2) {
+        assert!(check(&[&LIVE[..], pair].concat(), 2).contains("cannot be used multiple times"));
+    }
+    for value in [
+        "invented",
+        r"C:\private\report",
+        "00000000-0000-0000-0000-000000000000",
+        "aaaaaaaAAAAAAAAAaaaaaaaaaaaaaaaa",
+        "{aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa}",
+        "urn:uuid:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    ] {
+        for i in [1, 3, 5] {
+            let mut args = LIVE;
+            args[i] = value;
+            assert_eq!(
+                check(&args, 2).trim(),
+                "error: --workspace, --report and --model must each be a GUID"
+            );
+        }
+    }
+    assert!(check(&["--attested"], 2).contains("unexpected argument"));
+    #[cfg(not(windows))]
+    assert_eq!(
+        check(&LIVE, 1).trim(),
+        "error: live comparison needs Windows"
+    );
+}
+
+const LIVE: [&str; 6] = [
+    "--workspace",
+    "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",
+    "--report",
+    "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+    "--model",
+    "cccccccc-cccc-cccc-cccc-cccccccccccc",
+];
+
+fn live_command(entry: &Path, out: &Path) -> Command {
+    let mut command = cli();
+    command
+        .args(["power-bi", "run"])
+        .arg(entry)
+        .arg("--out")
+        .arg(out);
+    command
+}
+
+#[test]
+#[cfg(windows)]
+fn live_inputs_refuse_before_auth_and_the_missing_cli_writes_both_cards() {
+    use std::fs;
+
+    use rfm_ir::gates::{RunResult, RunScorecard, ScorecardSource};
+
+    let scratch = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let folder = scratch.path();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(r"..\powerbi\tests\fixtures\invented_comparison");
+    let launch = |project: &Path, out: &Path, capture: Option<&Path>| {
+        let mut command = live_command(project, out);
+        command
+            .args(LIVE)
+            .current_dir(folder)
+            .env("PATH", folder)
+            .env("USERPROFILE", folder)
+            .env("HOME", folder);
+        if let Some(path) = capture {
+            command.arg("--capture").arg(path);
+        }
+        command.output().unwrap()
+    };
+    let wrong = project();
+    let out = folder.join("card");
+    let other = launch(wrong.root(), &out, None);
+    assert_eq!(other.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&other.stderr).trim(),
+        "error: project not supported"
+    );
+    assert!(other.stdout.is_empty() && out.join("run.unfinished").is_file());
+    assert!(!out.join("scorecard.json").exists());
+    fs::write(out.join("scorecard.html"), "old card").unwrap();
+    let unreadable = launch(&fixture, &out, Some(&folder.join("missing.json")));
+    assert_eq!(unreadable.status.code(), Some(1));
+    assert!(unreadable.stdout.is_empty() && out.join("run.unfinished").is_file());
+    assert_eq!(
+        fs::read_to_string(out.join("scorecard.html")).unwrap(),
+        "old card"
+    );
+    let stderr = String::from_utf8_lossy(&unreadable.stderr);
+    assert!(stderr.starts_with("error: cannot read report capture"));
+    assert!(!stderr.contains("Power BI comparison:"));
+    let unusable = folder.join("not-a-directory");
+    fs::write(&unusable, "do not replace").unwrap();
+    let unwritable = launch(&fixture, &unusable, None);
+    assert_eq!(unwritable.status.code(), Some(1));
+    assert!(unwritable.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&unwritable.stderr);
+    assert!(stderr.starts_with("error: cannot create "));
+    assert!(!stderr.contains("Power BI comparison:"));
+    assert_eq!(fs::read_to_string(&unusable).unwrap(), "do not replace");
+
+    let no_cli = launch(&fixture, &out, None);
+    let stderr = String::from_utf8(no_cli.stderr).unwrap();
+    assert_eq!(no_cli.status.code(), Some(5), "{stderr}");
+    let lines: Vec<_> = stderr.lines().collect();
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[0], "Power BI comparison: checking published evidence");
+    assert_eq!(lines[1], "Azure CLI not available");
+    assert!(lines[2].starts_with(concat!(
+        "Power BI comparison: base requests 0 (DAX 0), definition follow-ups 0, ",
+        "definition requests sent 0, definition replies 0, operations accepted 0, ",
+        "operations finished 0, metadata retries 0, query retries 0, "
+    )));
+    assert!(lines[3].starts_with("The report was not fully compared: "));
+    let card: RunScorecard = serde_json::from_slice(&no_cli.stdout).unwrap();
+    assert_eq!(card.result, RunResult::NotFullyCompared);
+    let offline = live_command(&fixture, &folder.join("offline"))
+        .output()
+        .unwrap();
+    let offline: RunScorecard = serde_json::from_slice(&offline.stdout).unwrap();
+    let rule_print = |card: RunScorecard| match card.source {
+        ScorecardSource::Report { report } => report.rules_print,
+        _ => panic!("expected report scorecard"),
+    };
+    assert_ne!(rule_print(card), rule_print(offline));
+    let disk: Value =
+        serde_json::from_slice(&fs::read(out.join("scorecard.json")).unwrap()).unwrap();
+    assert_eq!(
+        disk,
+        serde_json::from_slice::<Value>(&no_cli.stdout).unwrap()
+    );
+    let html = fs::read_to_string(out.join("scorecard.html")).unwrap();
+    assert_ne!(html, "old card");
+    for text in [String::from_utf8(no_cli.stdout).unwrap(), stderr, html] {
+        let text = text.to_ascii_lowercase();
+        for id in LIVE.iter().skip(1).step_by(2) {
+            assert!(!text.contains(&id.to_ascii_lowercase()), "private target");
+        }
+        assert!(
+            !text.contains(&folder.to_string_lossy().to_ascii_lowercase()),
+            "private output path"
+        );
+        assert!(
+            !text.contains(
+                &folder
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+            ),
+            "private output folder name"
+        );
+    }
+    assert!(!out.join("run.unfinished").exists());
 }
 
 #[test]
@@ -165,6 +338,7 @@ fn offline_run_requires_output_and_accepts_all_project_entries() {
             String::from_utf8_lossy(&result.stderr)
         );
         let card: RunScorecard = serde_json::from_slice(&result.stdout).unwrap();
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("Power BI comparison:"));
         assert_eq!(card.result, RunResult::NotFullyCompared);
         let ScorecardSource::Report { report } = card.source else {
             panic!("report card")

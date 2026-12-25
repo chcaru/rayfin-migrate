@@ -1,4 +1,4 @@
-//! `rayfin-migrate power-bi`: offline inventory, app input and report scorecards.
+//! Offline Power BI commands and the opt-in, Windows-only comparison of one invented project.
 
 use std::ffi::OsStr;
 use std::fs::{self, File};
@@ -8,6 +8,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use anyhow::{Context, anyhow};
+use rfm_fabric::attestation::Target;
 use rfm_ir::coverage::Counts;
 use rfm_powerbi::inventory::{
     Coverage, DiagnosticCounts, IgnoreCounts, Inventory, InventoryCounts,
@@ -15,17 +16,13 @@ use rfm_powerbi::inventory::{
 use rfm_powerbi::{Entry, codes, produce};
 use serde::Serialize;
 
-#[cfg(test)]
 mod bounded;
-#[cfg(test)]
 mod bracket;
 mod report {
     include!("power_bi/report.rs");
 
-    #[cfg(test)]
     pub(super) const OFFLINE_RULES: &[(&str, &[u8])] = RULES;
 
-    #[cfg(test)]
     pub(super) mod readiness;
 }
 
@@ -49,10 +46,54 @@ enum Command {
     #[command(about = "Write app input for the pages the producer supports. \
                  No query is run and nothing is compared with Power BI.")]
     AppInput(AppInputArgs),
-    /// Write a report scorecard offline. No query or live comparison runs.
-    ///
-    /// A finished offline card exits 5 (not a full pass). Input errors exit 1; usage errors exit 2.
-    Run(report::Args),
+    #[command(
+        about = "Write a Power BI report scorecard.",
+        long_about = "Write a Power BI report scorecard. Without `--workspace`, `--report` and \
+                      `--model` this runs offline. On Windows only, those three together compare \
+                      the invented project in this repository with its published copy, using \
+                      read-only requests. Any other project is refused. Each value is a GUID. \
+                      Without a usable capture nothing can match. A finished card without a failure \
+                      exits 5. A failure or an input error exits 1. Invalid usage exits 2. \
+                      No result is a full pass."
+    )]
+    Run(RunArgs),
+}
+
+#[derive(Debug, clap::Args)]
+struct RunArgs {
+    #[command(flatten)]
+    offline: report::Args,
+    /// Published workspace GUID (Windows only).
+    #[arg(long, requires_all = ["report", "model"])]
+    workspace: Option<String>,
+    /// Published report GUID (Windows only).
+    #[arg(long, requires_all = ["workspace", "model"])]
+    report: Option<String>,
+    /// Published semantic model GUID (Windows only).
+    #[arg(long, requires_all = ["workspace", "report"])]
+    model: Option<String>,
+}
+
+fn target_from_args(
+    args: &RunArgs,
+) -> Option<Result<Target, rfm_fabric::attestation::RevisionMismatch>> {
+    Some(Target::parse(
+        args.workspace.as_deref()?,
+        args.report.as_deref()?,
+        args.model.as_deref()?,
+    ))
+}
+
+fn run_report(args: &RunArgs) -> anyhow::Result<ExitCode> {
+    let Some(target) = target_from_args(args) else {
+        return report::run(&args.offline);
+    };
+    let Ok(target) = target else {
+        eprintln!("error: --workspace, --report and --model must each be a GUID");
+        return Ok(ExitCode::from(2));
+    };
+    anyhow::ensure!(cfg!(windows), "live comparison needs Windows");
+    report::readiness::run_live(&args.offline, &target)
 }
 
 #[derive(Debug, clap::Args)]
@@ -151,7 +192,7 @@ pub fn run(args: &Args) -> anyhow::Result<ExitCode> {
                 crate::print_json(&output.record)
             }
         }
-        Command::Run(args) => return report::run(args),
+        Command::Run(args) => return run_report(args),
     }?;
     Ok(ExitCode::SUCCESS)
 }
@@ -268,6 +309,44 @@ fn portable_name(path: &Path) -> anyhow::Result<&str> {
 mod tests {
     use super::*;
     use serde::ser::{Error as _, SerializeSeq as _};
+
+    #[test]
+    fn target_keeps_each_guid_with_its_flag() {
+        use clap::Parser;
+
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            args: Args,
+        }
+
+        let cli = Cli::try_parse_from([
+            "rayfin-migrate",
+            "run",
+            "project",
+            "--out",
+            "cards",
+            "--model",
+            "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "--workspace",
+            "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",
+            "--report",
+            "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        ])
+        .unwrap();
+        let Command::Run(args) = cli.args.command else {
+            panic!("comparison command");
+        };
+        assert_eq!(
+            target_from_args(&args).unwrap().unwrap().ids(),
+            [
+                "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+                "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+                "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            ],
+            "workspace, report and model stay in that order",
+        );
+    }
 
     #[test]
     fn app_input_write_error_removes_the_reservation_and_temporary_file() {

@@ -67,6 +67,7 @@ pub(in crate::power_bi) fn manifest() -> Vec<(&'static str, &'static [u8])> {
     [OFFLINE_RULES, LIVE].concat()
 }
 
+#[cfg(test)]
 pub(in crate::power_bi) fn live_print() -> String {
     rfm_run::rules::report_rules_print(&manifest())
 }

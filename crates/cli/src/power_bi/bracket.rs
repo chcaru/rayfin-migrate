@@ -1,4 +1,4 @@
-//! Test-registered service bracket. Dispatch still uses the offline comparison.
+//! Bounded published-evidence bracket used by the opt-in comparison.
 use std::{collections::VecDeque, time::Duration};
 
 use rfm_fabric::{
@@ -42,7 +42,9 @@ pub(super) struct Service<'a> {
 
 #[derive(Default)]
 pub(super) struct Receipts {
+    #[cfg(test)]
     pub bindings: Vec<String>,
+    #[cfg(test)]
     pub pending: Pending,
     pub notes: Notes,
 }
@@ -105,7 +107,7 @@ impl Service<'_> {
             revision: Revision::Mismatch,
             no_reduction: &[], // The pilot has no independent no-reduction evidence.
         };
-        let held = |mut settings: Settings<'_>, pending| {
+        let held = |mut settings: Settings<'_>, _pending: Pending| {
             notes.keep(if self.live() {
                 Hold::Unavailable
             } else {
@@ -115,8 +117,10 @@ impl Service<'_> {
             (
                 opened.compare(evidence, settings, &mut Inert),
                 Receipts {
+                    #[cfg(test)]
                     bindings: vec![],
-                    pending,
+                    #[cfg(test)]
+                    pending: _pending,
                     notes: notes.clone(),
                 },
             )
@@ -196,6 +200,7 @@ impl Service<'_> {
         {
             return held(settings, boundary.pending);
         }
+        #[cfg(test)]
         let records = boundary
             .buffered
             .iter()
@@ -218,7 +223,9 @@ impl Service<'_> {
         (
             result,
             Receipts {
+                #[cfg(test)]
                 bindings: records,
+                #[cfg(test)]
                 pending: boundary.pending,
                 notes: notes.clone(),
             },
@@ -370,11 +377,12 @@ impl Boundary<'_> {
 
 fn disposition(
     error: ReadTableFailure,
-    pending: &mut Pending,
-    traffic: (u64, u64),
+    _pending: &mut Pending,
+    _traffic: (u64, u64),
 ) -> QueryFailure {
+    #[cfg(test)]
     if let ReadTableFailure::Read(ReadFailure::PendingQuota { already_sent, .. }) = &error {
-        pending.push((*already_sent, traffic));
+        _pending.push((*already_sent, _traffic));
     }
     match error {
         ReadTableFailure::Refused => QueryFailure::Refused,
