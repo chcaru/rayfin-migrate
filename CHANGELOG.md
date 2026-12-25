@@ -8,6 +8,16 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Raise the limits for saved Access joins
+
+On a rerun of `access data`, a saved join that was refused for its size can become a view. The tables of one join can
+hold up to 500,000 rows together, and each step can give up to 250,000; the [guide](docs/sources/access.md#queries)
+lists every limit. A join over a limit is still refused alone, but its cause is now `joinRows`, `joinMatches`,
+`joinSize` or `joinShared`. `joinLimit` is left for too many tables or levels of parentheses. A join with no result
+rows can open too; its view has no rows to check. Views carried before keep their SQL. But if the rows of a newly
+carried join differ from Access's, all query views are withheld and the command exits nonzero, on an export that passed
+before. The exporter has its own cap and can refuse a table long before these limits.
+
 ## 2026-12-24: Compare one invented Power BI project (Windows only)
 
 With `--workspace`, `--report` and `--model`, `power-bi run` compares the invented project in this repository with its published copy. It works on Windows only and refuses any other project. Without the three flags nothing changes. No result is a full pass.

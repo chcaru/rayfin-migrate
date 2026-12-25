@@ -1,3 +1,5 @@
+use std::fs;
+
 use super::super::super::{
     Column, Finding, Link, LinkKind, ReadFailure, Sha256Digest, bundle_budget, inspect,
 };
@@ -11,10 +13,13 @@ const FROM: &str = "FROM Parcel INNER JOIN Crate ON Crate.CrateId=Parcel.CrateId
 fn join_fixture() -> (rfm_testkit::Fixture, Bundle) {
     let f = bundle("synthetic4");
     let mut b = inspect(f.dir()).unwrap().bundle;
-    for table in &b.oracle.tables {
-        fs::write(f.dir().join(table.id.to_string()), b"bounded spool").unwrap();
+    for table in &mut b.oracle.tables {
+        if let Some(rows) = &mut table.rows {
+            rows.count = 0;
+        }
     }
     b.oracle.queries[1].result = b.oracle.queries[0].result.clone();
+    b.oracle.queries[1].result.as_mut().unwrap().count = 0;
     b.oracle.queries[1].sql = format!("SELECT Crate.Label, Parcel.ParcelId {FROM}");
     let cols = &mut b.oracle.queries[1].result.as_mut().unwrap().columns;
     cols.swap(0, 1);
@@ -455,21 +460,17 @@ fn append_join(b: &mut Bundle, mut q: Query, n: usize, filtered: bool, budget: &
 }
 
 #[test]
-fn joined_alias_preflight_enforces_per_view_work_without_displacing_a_control() {
+fn joined_alias_preflight_does_not_apply_the_retired_work_gate() {
     let (f, mut b) = full_join_spools();
     for width in [14, 15] {
         b.oracle.queries[1] = heavy_alias(b.oracle.queries[1].clone(), width);
-        if width == 14 {
-            let (views, reports) = joined(f.dir(), &b);
-            assert!(views.contains_key(&b.oracle.queries[1].id), "{reports:?}");
-        } else {
-            refused_join(f.dir(), &b, "joinLimit");
-        }
+        let (views, reports) = joined(f.dir(), &b);
+        assert!(views.contains_key(&b.oracle.queries[1].id), "{reports:?}");
     }
 }
 
 #[test]
-fn aliased_work_is_shared_without_displacing_landed_joins() {
+fn aliased_joins_fit_beside_a_plain_join() {
     let (f, mut b) = full_join_spools();
     let old = b.oracle.queries[1].id;
     let heavy = heavy_alias(b.oracle.queries[1].clone(), 14);
@@ -479,11 +480,9 @@ fn aliased_work_is_shared_without_displacing_landed_joins() {
     }
     let (views, reports) = joined(f.dir(), &b);
     assert!(views.contains_key(&old));
-    for q in &b.oracle.queries[2..5] {
+    for q in &b.oracle.queries[2..] {
         assert!(views.contains_key(&q.id), "{reports:?}");
     }
-    assert_eq!(reports[5].reasons.last().unwrap().cause, "joinLimit");
-    assert_eq!(reports[6].reasons.last().unwrap().cause, "limit");
 }
 
 #[test]
@@ -494,8 +493,17 @@ fn already_refused_joins_do_not_use_the_preflight_work_allowance() {
     for n in 3..=7 {
         append_join(&mut b, heavy.clone(), n, n < 7, &budget);
     }
-    let (views, reports) = joined(f.dir(), &b);
+    let [left, right] = [0, 1].map(|i| {
+        fs::metadata(f.dir().join(b.oracle.tables[i].id.to_string()))
+            .unwrap()
+            .len()
+    });
+    let (views, reports) =
+        query_proof::with_preflight_reads(2 * (left + right), || joined(f.dir(), &b));
     assert!(views.contains_key(&b.oracle.queries[6].id), "{reports:?}");
+    for i in 2..6 {
+        assert!(!views.contains_key(&b.oracle.queries[i].id));
+    }
     for refused in &reports[2..6] {
         assert_eq!(refused.reasons.len(), 1);
         assert_eq!(refused.reasons[0].cause, "savedFilter");
@@ -503,20 +511,18 @@ fn already_refused_joins_do_not_use_the_preflight_work_allowance() {
 }
 
 #[test]
-fn landed_joins_reserve_storage_even_if_an_alias_is_listed_first() {
+fn admitting_a_deferred_alias_does_not_reorder_the_reports() {
     let (f, mut b) = full_join_spools();
     let old = b.oracle.queries[1].clone();
     let budget = bundle_budget(f.dir());
     for n in 3..=12 {
         append_join(&mut b, old.clone(), n, false, &budget);
     }
-    let (baseline, _) = joined(f.dir(), &b);
-    let expected: Vec<_> = baseline.keys().copied().collect();
     append_join(&mut b, heavy_alias(old, 14), 13, false, &budget);
+    let extra = b.oracle.queries.last().unwrap().id;
     b.oracle.queries.rotate_right(1);
     let (actual, reports) = admit_at(&b, &plan(&b.oracle), &bundle_budget(f.dir()), f.dir());
-    assert_eq!(actual.keys().copied().collect::<Vec<_>>(), expected);
-    assert_eq!(reports[0].reasons.last().unwrap().cause, "joinLimit");
+    assert!(actual.contains_key(&extra), "{reports:?}");
     assert!(
         reports
             .iter()
@@ -582,12 +588,77 @@ fn tree_budget_report(f: &Path, b: &Bundle) -> serde_json::Value {
 }
 
 #[test]
+fn protected_join_and_then_smaller_candidates_admit_before_earlier_large_join() {
+    let (f, mut b) = tree_budget_fixture(&[300, 300, 100, 400, 50], 100, false);
+    let budget = bundle_budget(f.dir());
+    let large = b.oracle.queries[0].clone();
+    let mut medium = large.clone();
+    medium.sql = "SELECT Atlas.AId FROM Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey".into();
+    medium.result.as_mut().unwrap().count = 300;
+    let mut big = medium.clone();
+    big.sql = "SELECT Atlas.AId FROM Atlas INNER JOIN Delta ON Atlas.ToB=Delta.DKey".into();
+    append_join(&mut b, big, 12, false, &budget);
+    append_join(&mut b, medium.clone(), 10, false, &budget);
+    append_join(&mut b, medium, 9, false, &budget);
+    let mut small = large;
+    small.sql = "SELECT Atlas.AId FROM Atlas INNER JOIN Cedar ON Atlas.ToB=Cedar.CKey".into();
+    let mut least = small.clone();
+    least.sql = "SELECT Atlas.AId FROM Atlas INNER JOIN Elm ON Atlas.ToB=Elm.EKey".into();
+    least.result.as_mut().unwrap().count = 50;
+    append_join(&mut b, small, 11, false, &budget);
+    append_join(&mut b, least, 13, false, &budget);
+    let sizes: Vec<_> = b.oracle.tables[..5]
+        .iter()
+        .map(|t| fs::metadata(f.dir().join(t.id.to_string())).unwrap().len())
+        .collect();
+    let (views, reports) =
+        query_proof::with_preflight_reads(3 * sizes[0] + sizes[1] + sizes[2] + sizes[4], || {
+            admit_at(&b, &plan(&b.oracle), &budget, f.dir())
+        });
+    assert_eq!(
+        reports.iter().map(|r| r.id).collect::<Vec<_>>(),
+        b.oracle
+            .queries
+            .iter()
+            .map(|q| Some(q.id))
+            .collect::<Vec<_>>(),
+        "admission priority does not reorder the report"
+    );
+    assert_eq!(
+        reports[0].reasons.first().map(|r| r.cause),
+        Some("joinShared"),
+        "the protected and smaller joins take the space before the first large join"
+    );
+    assert_eq!(reports[2].reasons[0].cause, "joinShared");
+    assert_eq!(reports[4].reasons[0].cause, "joinShared");
+    for i in [3, 5, 6] {
+        assert!(
+            views
+                .get(&b.oracle.queries[i].id)
+                .and_then(|view| view.join.as_ref())
+                .is_some_and(|join| join.reservation.is_some()),
+            "report[{i}]: protected and smaller queries keep the available reservations"
+        );
+    }
+    let (views, reports) = query_proof::with_preflight_reads(sizes[0] + sizes[2], || {
+        admit_at(&b, &plan(&b.oracle), &budget, f.dir())
+    });
+    assert!(
+        views.contains_key(&b.oracle.queries[5].id),
+        "protected joins keep the listing order"
+    );
+    assert_eq!(reports[6].reasons[0].cause, "joinShared");
+}
+
+#[test]
 fn preflight_reserves_column_slots_from_the_verified_counts() {
     let (f, b) = tree_budget_fixture(&[2, 3, 2], 2, false);
     let plans = plan(&b.oracle);
     let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
     let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
-    let columns = &join.reservation.as_ref().unwrap().columns;
+    let reservation = join.reservation.as_ref().unwrap();
+    assert_eq!(reservation.eval.steps, 112, "grouped preflight steps");
+    let columns = &reservation.columns;
     assert_eq!(
         [
             columns[&(b.oracle.tables[0].id, 1)],
@@ -596,6 +667,33 @@ fn preflight_reserves_column_slots_from_the_verified_counts() {
         [128, 192],
         "preflight slot charge uses the verified count for each table"
     );
+}
+
+#[test]
+fn plain_join_preflight_reserves_matches_and_leaves_a_mismatch_to_the_proof() {
+    let (f, mut b) = tree_budget_fixture(&[2, 3], 2, false);
+    let q = &mut b.oracle.queries[0];
+    q.sql = "SELECT Atlas.AId FROM Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey".into();
+    let plans = plan(&b.oracle);
+    let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
+    let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
+    let reservation = join
+        .reservation
+        .as_ref()
+        .expect("plain join reserved before proof");
+    assert_eq!(reservation.eval.steps, 77, "plain preflight steps");
+    assert_eq!(
+        reservation.columns.values().sum::<u64>(),
+        448,
+        "reserve both retained left columns and the right key"
+    );
+    drop(views);
+    // Let the independent staged proof decide a late mismatch as before.
+    b.oracle.queries[0].result.as_mut().unwrap().count = 1;
+    let plans = plan(&b.oracle);
+    let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
+    let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
+    assert!(join.reservation.is_none());
 }
 
 #[test]
@@ -624,71 +722,87 @@ fn tree_names_a_missing_third_table_and_the_wrong_type_on_a_later_edge() {
 #[test]
 fn extended_trees_apply_the_input_row_cap_with_or_without_an_alias() {
     for alias in [false, true] {
-        for (first, carries) in [(510, true), (511, false)] {
-            let (f, b) = tree_budget_fixture(&[first, 1, 1], 1, alias);
+        let (f, mut b) = tree_budget_fixture(&[499_998, 1, 1], 1, alias);
+        for (first, carries) in [(499_998, true), (499_999, false)] {
+            b.oracle.tables[0].rows.as_mut().unwrap().count = first;
             let report = tree_budget_report(f.dir(), &b);
             if carries {
-                assert_eq!(report["proof"], "offlineJoinEvaluation");
+                assert_eq!(
+                    report["proof"], "offlineJoinEvaluation",
+                    "500,000 input rows fit"
+                );
             } else {
-                assert_eq!(report["reasons"][0]["cause"], "joinLimit");
+                assert_eq!(
+                    report["reasons"][0]["cause"], "joinRows",
+                    "500,001 input rows refuse"
+                );
             }
         }
     }
 }
 
 #[test]
-fn extended_trees_apply_the_pair_limit_on_the_later_edge_with_or_without_an_alias() {
+fn actual_and_recorded_match_caps_refuse_alone() {
+    let (f, mut b) = tree_budget_fixture(&[501, 501], 250_000, false);
+    b.oracle.queries[0].sql =
+        "SELECT Atlas.AId FROM Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey".into();
+    let plans = plan(&b.oracle);
+    let stage = |t: usize, last| {
+        let id = b.oracle.tables[t].id;
+        let prefix = super::super::sql::insert_prefix(&plans[&id]);
+        let mut spool = String::new();
+        for n in 1..=501 {
+            use std::fmt::Write as _;
+            let key = if n == 501 { last } else { 1 };
+            if t == 0 {
+                writeln!(spool, "{prefix}{n}, {key}, {n}, NULL);").unwrap();
+            } else {
+                writeln!(spool, "{prefix}{n}, {key}, {n}, {n}, NULL);").unwrap();
+            }
+        }
+        fs::write(f.dir().join(id.to_string()), spool).unwrap();
+    };
+    stage(0, 2);
+    stage(1, 3);
+    let report = tree_budget_report(f.dir(), &b);
+    assert_eq!(
+        report["proof"], "offlineJoinEvaluation",
+        "250,000 actual and recorded matches fit"
+    );
+    stage(1, 2);
+    assert_eq!(
+        tree_budget_report(f.dir(), &b)["reasons"][0]["cause"],
+        "joinMatches",
+        "actual match overflow must not become a count mismatch"
+    );
+    stage(1, 3);
+    b.oracle.queries[0].result.as_mut().unwrap().count = 250_001;
+    assert_eq!(
+        tree_budget_report(f.dir(), &b)["reasons"][0]["cause"],
+        "joinMatches",
+        "recorded match overflow is refused before staged reads"
+    );
+    b.oracle.tables[0].rows.as_mut().unwrap().count = 499_500;
+    assert_eq!(
+        tree_budget_report(f.dir(), &b)["reasons"][0]["cause"],
+        "joinRows",
+        "the verified input-row cap outranks the recorded match cap"
+    );
+}
+
+#[test]
+fn extended_trees_do_not_refuse_possible_pairs_on_a_later_edge() {
     for alias in [false, true] {
-        for (last, carries) in [(64, true), (65, false)] {
+        for last in [64, 65] {
             let (f, b) = tree_budget_fixture(&[64, 64, last], 64, alias);
             let report = tree_budget_report(f.dir(), &b);
-            if carries {
-                assert_eq!(report["proof"], "offlineJoinEvaluation");
-            } else {
-                assert_eq!(report["reasons"][0]["cause"], "joinLimit");
-            }
+            assert_eq!(report["proof"], "offlineJoinEvaluation");
         }
     }
 }
 
 #[test]
-fn extended_trees_reserve_shared_storage_with_or_without_an_alias() {
-    for alias in [false, true] {
-        let (f, b) = tree_budget_fixture(&[64, 64, 64], 64, alias);
-        assert_eq!(
-            tree_budget_report(f.dir(), &b)["proof"],
-            "offlineJoinEvaluation"
-        );
-        let q = &b.oracle.queries[0];
-        let plans = plan(&b.oracle);
-        let sources: Vec<_> = b.oracle.tables[..3].iter().map(|t| &plans[&t.id]).collect();
-        let bind = |retained: &mut u64| {
-            let budget = ReadBudget::new(16 << 20, 16 << 20);
-            bind_join(
-                projection::parse(&budget, &q.sql).unwrap(),
-                &sources,
-                q.result.as_ref().unwrap(),
-                None,
-                &budget,
-                &mut report(&q.name, Some(q.id)),
-                (f.dir(), retained),
-            )
-        };
-        let mut cost = 0;
-        assert!(bind(&mut cost).is_ok());
-        assert!(cost > 0);
-        let mut exact = (16 << 20) - cost;
-        assert!(bind(&mut exact).is_ok());
-        assert_eq!(exact, 16 << 20);
-        let old = exact - cost + 1;
-        let mut over = old;
-        assert_eq!(bind(&mut over).err().unwrap().cause, "joinLimit");
-        assert_eq!(over, old);
-    }
-}
-
-#[test]
-fn extended_preflight_counts_unused_text_in_storage_and_retained_bytes() {
+fn extended_preflight_does_not_retain_unused_text() {
     let (f, b) = tree_budget_fixture(&[2, 1, 1], 1, false);
     let plans = plan(&b.oracle);
     let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
@@ -697,32 +811,24 @@ fn extended_preflight_counts_unused_text_in_storage_and_retained_bytes() {
     let atlas = f.dir().join(join.tables[0].to_string());
     let original = fs::read_to_string(&atlas).unwrap();
     let retained = || {
-        let allowance = ReadBudget::new(1 << 20, 1 << 20);
-        let result = query_proof::preflight(join, &sources, f.dir(), 1, &allowance);
-        let Ok((bytes, Some(_))) = result else {
+        let result = query_proof::preflight(join, &sources, f.dir(), 1, &mut Default::default());
+        let Ok(Some(reservation)) = result else {
             panic!("the narrow preflight case must match");
         };
-        bytes
+        reservation.columns.values().sum::<u64>()
     };
     let baseline = retained();
     fs::write(&atlas, original.replacen("NULL);", "N'xxxxxxxxxxxx');", 1)).unwrap();
-    assert_eq!(retained(), baseline + 24, "retained whole-row bytes");
+    assert_eq!(retained(), baseline, "unused text is decoded, not retained");
 
     let wide = format!("N'{}');", "x".repeat(500_000));
-    for (count, carries) in [(2, true), (3, false)] {
+    for count in [2, 3] {
         let (f, b) = tree_budget_fixture(&[count, 1, 1], 1, false);
         let atlas = f.dir().join(b.oracle.tables[0].id.to_string());
         let spool = fs::read_to_string(&atlas).unwrap();
         fs::write(&atlas, spool.replace("NULL);", &wide)).unwrap();
         let report = tree_budget_report(f.dir(), &b);
-        if carries {
-            assert_eq!(report["proof"], "offlineJoinEvaluation");
-        } else {
-            assert_eq!(
-                report["reasons"][0]["cause"], "joinLimit",
-                "whole-row storage"
-            );
-        }
+        assert_eq!(report["proof"], "offlineJoinEvaluation");
     }
 }
 
@@ -764,34 +870,9 @@ fn unreadable_third_stage_is_a_proof_refusal_not_a_limit() {
 }
 
 #[test]
-fn shared_join_work_charges_both_staged_bytes_and_row_evaluation() {
-    let (f, b) = tree_budget_fixture(&[1, 1, 1], 1, true);
-    let plans = plan(&b.oracle);
-    let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
-    let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
-    let sources: Vec<_> = join.tables.iter().map(|id| &plans[id]).collect();
-    let bytes: u64 = join
-        .tables
-        .iter()
-        .map(|id| fs::metadata(f.dir().join(id.to_string())).unwrap().len())
-        .sum();
-    let exact = bytes + 2 * 128 + 1 + 64 + 2;
-    for (steps, matches) in [(exact - 1, false), (exact, true)] {
-        let allowance = ReadBudget::new(1 << 20, steps);
-        let result = query_proof::preflight(join, &sources, f.dir(), 1, &allowance);
-        if matches {
-            assert!(result.is_ok_and(|(_, cap)| cap.is_some()));
-            assert_eq!(allowance.used().steps, exact);
-        } else {
-            assert!(matches!(result, Err(PreflightFailure::Limit)));
-        }
-    }
-}
-
-#[test]
-fn joined_query_limits_each_of_pairs_rows_work_and_shared_storage() {
-    let (f, mut b) = join_fixture();
-    for (count, mismatch) in [(6, false), (7, true)] {
+fn plain_join_uses_staged_rows_for_mismatch_and_unreadable_input() {
+    let (f, mut b) = full_join_spools();
+    for (count, mismatch) in [(4096, false), (4097, true)] {
         b.oracle.queries[1].result.as_mut().unwrap().count = count;
         let (views, _) = joined(f.dir(), &b);
         assert_eq!(
@@ -799,73 +880,18 @@ fn joined_query_limits_each_of_pairs_rows_work_and_shared_storage() {
                 .join
                 .as_ref()
                 .unwrap()
-                .count_mismatch,
+                .reservation
+                .is_none(),
             mismatch
         );
     }
-    for ([crate_rows, parcels], carries) in [
-        ([64, 64], true),
-        ([64, 65], false),
-        ([2, 510], true),
-        ([2, 511], false),
-    ] {
-        b.oracle.tables[0].rows.as_mut().unwrap().count = crate_rows;
-        b.oracle.tables[1].rows.as_mut().unwrap().count = parcels;
-        if carries {
-            let (views, reports) = joined(f.dir(), &b);
-            assert!(views.contains_key(&b.oracle.queries[1].id), "{reports:?}");
-        } else {
-            refused_join(f.dir(), &b, "joinLimit");
-        }
-    }
-    b.oracle.tables[0].rows.as_mut().unwrap().count = 8;
-    b.oracle.tables[1].rows.as_mut().unwrap().count = 8;
-    let spool = f.dir().join("t0002");
-    fs::File::options()
-        .write(true)
-        .open(&spool)
-        .unwrap()
-        .set_len(600_000)
-        .unwrap();
-    refused_join(f.dir(), &b, "joinLimit");
-    fs::write(spool, b"bounded spool").unwrap();
-
-    b.oracle.tables[0].rows.as_mut().unwrap().count = 64;
-    b.oracle.tables[1].rows.as_mut().unwrap().count = 64;
-    let budget = bundle_budget(f.dir());
-    for n in 3..=12 {
-        let mut q = b.oracle.queries[1].clone();
-        q.id = serde_json::from_value(serde_json::json!(format!("q{n:04}"))).unwrap();
-        q.name = format!("Join{n}");
-        let mut part = b.package.inventory.queries[1].clone();
-        part.as_read_mut().unwrap().name = budget.keep(&q.name).unwrap();
-        b.oracle.queries.push(q);
-        budget.push(&mut b.package.inventory.queries, part).unwrap();
-    }
-    let (views, reports) = joined(f.dir(), &b);
-    assert_eq!(views.len(), 11, "{reports:?}");
-    assert_eq!(reports[11].reasons[0].cause, "joinLimit");
-}
-
-#[test]
-fn joined_query_accounts_for_calculated_text_before_the_shared_proof() {
-    let (f, mut b) = join_fixture();
-    b.oracle.tables[0].rows.as_mut().unwrap().count = 8;
-    let parcel = &mut b.oracle.tables[1];
-    parcel.rows.as_mut().unwrap().count = 500;
-    for n in 0..64 {
-        let mut field = parcel.fields[2].clone();
-        field.name = format!("Calculated{n}");
-        field.size = 255;
-        field.expression = Some("[Remark]".into());
-        parcel.fields.push(field);
-    }
-    refused_join(f.dir(), &b, "joinLimit");
+    fs::write(f.dir().join("t0002"), b"not an INSERT").unwrap();
+    refused_join(f.dir(), &b, "queryProofUnreadable");
 }
 
 #[test]
 fn joined_query_charges_binding_work_including_saved_sort() {
-    let (f, b) = join_fixture();
+    let (_, b) = join_fixture();
     let plans = plan(&b.oracle);
     let q = &b.oracle.queries[1];
     let parse_budget = ReadBudget::new(1_000_000, 1_000_000);
@@ -881,7 +907,6 @@ fn joined_query_charges_binding_work_including_saved_sort() {
             saved,
             budget,
             &mut report(&q.name, Some(q.id)),
-            (f.dir(), &mut 0),
         )
     };
     assert_eq!(

@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::{fs, path::Path};
+use std::path::Path;
 
 use rfm_ir::DiagnosticCode;
 use serde::Serialize;
@@ -143,8 +143,6 @@ pub(super) struct Join {
     pub tables: Vec<TableId>,
     pub edges: Vec<[(usize, usize); 2]>,
     pub slots: Vec<(usize, usize)>,
-    pub extended: bool,
-    pub count_mismatch: bool,
     pub reservation: Option<query_proof::Reservation>,
 }
 
@@ -203,7 +201,7 @@ pub(super) fn admit_at<'a>(
     let mut reports = Vec::new();
     let mut redacted = BTreeSet::new();
     let mut unavailable = BTreeMap::new();
-    let mut memory = 0;
+    let mut candidates = Vec::new();
     let mut deferred: VecDeque<(&Query, &'static str, usize)> = VecDeque::new();
     let extra = ReadBudget::new(16 << 20, 16 << 20);
     for finding in &oracle.findings {
@@ -356,16 +354,8 @@ pub(super) fn admit_at<'a>(
                     let plan = plans[0];
                     let saved = part.and_then(|p| p.saved_sort.as_deref());
                     match if ast.join.is_some() {
-                        bind_join(
-                            ast,
-                            &plans,
-                            schema,
-                            saved,
-                            budget,
-                            &mut report,
-                            (spool, &mut memory),
-                        )
-                        .map(|join| (Vec::new(), Some(join)))
+                        bind_join(ast, &plans, schema, saved, budget, &mut report)
+                            .map(|join| (Vec::new(), Some(join)))
                     } else {
                         bind(ast, plan, &schema.columns, saved, budget, &mut report)
                             .map(|fields| (fields, None))
@@ -376,6 +366,11 @@ pub(super) fn admit_at<'a>(
                                 .iter()
                                 .all(|r| r.code == codes::SQL_QUERY_ORDER) =>
                         {
+                            if join.is_some() {
+                                let rows = query_proof::input_rows(&plans);
+                                let priority = (rows > 512 || schema.count > 4096).then_some(rows);
+                                candidates.push((priority, q.id, index.unwrap_or(reports.len())));
+                            }
                             report.source = join.is_none().then_some(plan.table.id);
                             report.rows = schema.count;
                             result.insert(
@@ -411,6 +406,29 @@ pub(super) fn admit_at<'a>(
             reports.push(report);
         }
     }
+    candidates.sort_by_key(|&(priority, _, _)| priority);
+    let mut pool = query_proof::JoinPool::default();
+    #[cfg(test)]
+    query_proof::limit_preflight_reads(&mut pool);
+    for (_, id, index) in candidates {
+        let Some(join) = result.get_mut(&id).and_then(|view| view.join.as_mut()) else {
+            continue;
+        };
+        let sources = join.tables.iter().map(|t| &plans[t]).collect::<Vec<_>>();
+        let report = &mut reports[index];
+        match query_proof::preflight(join, &sources, spool, report.rows, &mut pool) {
+            Ok(reservation) => join.reservation = reservation,
+            Err(reason) => {
+                report.withhold(match reason {
+                    PreflightFailure::Limit(cause) => Issue::syntax(cause),
+                    PreflightFailure::Unreadable => {
+                        Issue::new(codes::SQL_QUERY_PROOF, "queryProofUnreadable")
+                    }
+                });
+                result.remove(&id);
+            }
+        }
+    }
     for finding in &oracle.findings {
         if let FindingDetail::ReadFailed {
             object:
@@ -428,11 +446,6 @@ pub(super) fn admit_at<'a>(
         }
     }
     (result, reports)
-}
-
-fn extended(ast: &projection::Select<'_>) -> bool {
-    ast.join.as_ref().is_some_and(|j| j.tables.len() > 2)
-        || ast.items.iter().any(|i| matches!(i, Item::Alias(..)))
 }
 
 fn report(name: &str, id: Option<QueryId>) -> QueryReport {
@@ -477,10 +490,8 @@ fn bind_join(
     saved: Option<&str>,
     budget: &ReadBudget,
     report: &mut QueryReport,
-    (spool, memory): (&Path, &mut u64),
 ) -> Result<Join, Issue> {
     let columns = &result.columns;
-    let extended = extended(&ast);
     if plans
         .iter()
         .map(|p| p.table.id)
@@ -683,80 +694,12 @@ fn bind_join(
             .reasons
             .push(Issue::new(codes::SQL_QUERY_ORDER, cause));
     }
-    let too_large = || Issue::syntax("joinLimit");
-    let mut join = Join {
+    let join = Join {
         tables: plans.iter().map(|p| p.table.id).collect(),
         edges,
         slots,
-        extended,
-        count_mismatch: false,
         reservation: None,
     };
-    let retained = if extended {
-        if report
-            .reasons
-            .iter()
-            .any(|r| r.code != codes::SQL_QUERY_ORDER)
-        {
-            return Ok(join);
-        }
-        let (retained, cap) = query_proof::preflight(&join, plans, spool, result.count, budget)
-            .map_err(|failure| match failure {
-                PreflightFailure::Limit => too_large(),
-                PreflightFailure::Unreadable => {
-                    Issue::new(codes::SQL_QUERY_PROOF, "queryProofUnreadable")
-                }
-            })?;
-        join.count_mismatch = cap.is_none();
-        join.reservation = cap;
-        retained
-    } else {
-        let [l, r] = [0, 1].map(|s| plans[s].table.rows.as_ref().map_or(0, |r| r.count));
-        let bytes = |s: usize, n| {
-            if n == 0 {
-                Ok(0)
-            } else {
-                fs::metadata(spool.join(plans[s].table.id.to_string()))
-                    .map(|m| m.len())
-                    .map_err(|_| too_large())
-            }
-        };
-        let (lb, rb) = (bytes(0, l)?, bytes(1, r)?);
-        let pairs = l.saturating_mul(r);
-        if pairs > 4096 || l.saturating_add(r) > 512 {
-            return Err(too_large());
-        }
-        join.count_mismatch = result.count > pairs;
-        let work = lb
-            .saturating_mul(r.max(1))
-            .saturating_add(rb.saturating_mul(l.max(1)))
-            .saturating_add(pairs.saturating_mul(32 * join.slots.len() as u64));
-        let cells = |p: &TablePlan<'_>, n| {
-            n * p
-                .table
-                .fields
-                .iter()
-                .map(|f| 32 + 2 * u64::from(f.size) * u64::from(f.expression.is_some()))
-                .sum::<u64>()
-        };
-        let retained = 2_u64
-            .saturating_mul(lb.saturating_add(rb))
-            .saturating_add(cells(plans[0], l) + cells(plans[1], r) + 384 * pairs);
-        if work > 4 << 20 {
-            return Err(too_large());
-        }
-        retained
-    };
-    if memory.saturating_add(retained) > 16 << 20 {
-        return Err(too_large());
-    }
-    if report
-        .reasons
-        .iter()
-        .all(|r| r.code == codes::SQL_QUERY_ORDER)
-    {
-        *memory += retained;
-    }
     report.proof = Some("offlineJoinEvaluation");
     report.expanded_columns = expanded;
     report.reads_calculated_field = join

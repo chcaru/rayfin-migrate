@@ -3,13 +3,12 @@ use super::super::plan;
 use super::*;
 use rfm_testkit::access::bundle;
 
-// The evaluator at 56ba61bb, with the physical identity exposed to the test.
+// Reference nested evaluator, without the retired resource accounting.
 fn evaluate_nested(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
     rows: &[&[Row]],
     count: u64,
-    budget: &ReadBudget,
     mut add: impl FnMut([usize; 5], &[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
     let slot = |s: usize, i: usize| {
@@ -28,27 +27,10 @@ fn evaluate_nested(
         {
             return Ok(false);
         }
-        if join.extended {
-            budget
-                .charge(rows.iter().map(|row| row_cost(row)).sum())
-                .map_err(BundleError::from)?;
-        }
     }
-    budget
-        .charge((rows[0].len() * size_of::<[usize; 5]>()) as u64)
-        .map_err(BundleError::from)?;
     let mut left: Vec<_> = (0..rows[0].len()).map(|i| [i, 0, 0, 0, 0]).collect();
     let mut line = Vec::new();
     for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
-        let candidate = left.len() * rows[b].len();
-        if candidate > 4096 {
-            return Err(
-                BundleError::Budget(rfm_bounded::budget::Spent::Steps { limit: 4096 }).into(),
-            );
-        }
-        budget
-            .step(128 * candidate as u64)
-            .map_err(BundleError::from)?;
         let (i, j) = (slot(a, i), slot(b, j));
         let final_edge = n + 1 == join.edges.len();
         let mut next = Vec::new();
@@ -71,12 +53,8 @@ fn evaluate_nested(
                     hits += 1;
                     line.clear();
                     line.extend(slots.iter().map(|&(s, i)| &rows[s][occurrence[s]][i]));
-                    budget
-                        .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
-                        .map_err(BundleError::from)?;
                     add(occurrence, &line)?;
                 } else {
-                    budget.record::<[usize; 5]>().map_err(BundleError::from)?;
                     next.push(occurrence);
                 }
             }
@@ -97,9 +75,6 @@ fn integer(value: i32) -> Cell {
 struct Run {
     matched: Result<bool, String>,
     output: Vec<([usize; 5], Row)>,
-    bytes: u64,
-    steps: u64,
-    pair_limit: bool,
 }
 
 fn observe(
@@ -109,7 +84,6 @@ fn observe(
     rows: &[&[Row]],
     count: u64,
 ) -> Run {
-    let budget = evaluation_budget();
     let mut output = Vec::new();
     let add = |id, cells: &[&Cell]| {
         output.push((id, cells.iter().map(|&cell| cell.clone()).collect()));
@@ -117,31 +91,21 @@ fn observe(
     };
     let matched = if indexed {
         let staged = stage(join, plans, rows);
-        evaluate_indexed::<false>(
+        evaluate_indexed(
             join,
             plans,
             &staged.iter().collect::<Vec<_>>(),
             count,
-            &budget,
-            &mut 0,
+            (usize::MAX, MATCHES),
+            &mut EvalWork::default(),
             add,
         )
     } else {
-        evaluate_nested(join, plans, rows, count, &budget, add)
+        evaluate_nested(join, plans, rows, count, add)
     };
-    let pair_limit = matches!(
-        matched,
-        Err(Error::Bundle(BundleError::Budget(
-            rfm_bounded::budget::Spent::Steps { limit: 4096 }
-        )))
-    );
-    let used = budget.used();
     Run {
         matched: matched.map_err(|error| error.to_string()),
         output,
-        bytes: used.bytes,
-        steps: used.steps,
-        pair_limit,
     }
 }
 
@@ -157,7 +121,7 @@ fn stage(join: &query::Join, plans: &[&TablePlan<'_>], full: &[&[Row]]) -> Vec<S
             let budget = ReadBudget::new(u64::MAX, u64::MAX);
             staged.allocate(full.len() as u64, &budget).unwrap();
             for row in *full {
-                staged.push(row, row_cost(row), &budget).unwrap();
+                staged.push(row, &budget).unwrap();
             }
             staged
         })
@@ -169,22 +133,14 @@ pub(super) fn evaluate_full(
     plans: &[&TablePlan<'_>],
     rows: &[&[Row]],
     count: u64,
-    budget: &ReadBudget,
     add: impl FnMut(&[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
     let staged = stage(join, plans, rows);
-    evaluate(
-        join,
-        plans,
-        &staged.iter().collect::<Vec<_>>(),
-        count,
-        budget,
-        add,
-    )
+    evaluate(join, plans, &staged.iter().collect::<Vec<_>>(), count, add)
 }
 
 #[test]
-fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
+fn shared_stage_prunes_unused_cells() {
     let source = bundle("query-join-tree");
     let mut oracle = open(source.dir()).unwrap().oracle;
     for table in &mut oracle.tables[..2] {
@@ -197,8 +153,6 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
         tables: tables.clone(),
         edges: vec![[(0, 1), (1, 1)]],
         slots: vec![(0, field)],
-        extended: true,
-        count_mismatch: false,
         reservation: None,
     };
     let (a, b) = (join(0), join(3));
@@ -213,7 +167,7 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
     for (&table, row) in tables.iter().zip([left.as_slice(), right.as_slice()]) {
         let cache = stage.get_mut(&table).unwrap();
         cache.allocate(1, &storage).unwrap();
-        cache.push(row, row_cost(row), &storage).unwrap();
+        cache.push(row, &storage).unwrap();
     }
     assert_eq!(
         stage[&tables[0]].columns,
@@ -222,20 +176,15 @@ fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
     assert_eq!(stage[&tables[1]].columns, [vec![integer(7)]]);
     let rows = [&stage[&tables[0]], &stage[&tables[1]]];
     for (join, value) in [(&a, 8), (&b, 9)] {
-        let budget = evaluation_budget();
         let mut actual = Vec::new();
         assert!(
-            evaluate(join, &pair, &rows, 1, &budget, |cells| {
+            evaluate(join, &pair, &rows, 1, |cells| {
                 actual.push(cells[0].clone());
                 Ok(())
             })
             .unwrap()
         );
         assert_eq!(actual, [integer(value)]);
-        assert_eq!(
-            budget.used().bytes,
-            row_cost(&left) + row_cost(&right) + size_of::<[usize; 5]>() as u64
-        );
     }
 }
 
@@ -248,7 +197,7 @@ fn staged_columns_reserve_the_verified_row_count_on_first_insert() {
     let row = [integer(1), integer(2), integer(3)];
     let budget = ReadBudget::new(u64::MAX, u64::MAX);
     staged.allocate(17, &budget).unwrap();
-    staged.push(&row, row_cost(&row), &budget).unwrap();
+    staged.push(&row, &budget).unwrap();
     assert!(
         matches!(&staged.columns[..], [left, right] if left.capacity() >= 17 && right.capacity() >= 17),
         "each retained column must reserve the verified count on first insert"
@@ -273,36 +222,46 @@ fn scratch_cap_includes_the_old_identity_buffer_at_growth() {
         tables: plans.iter().map(|plan| plan.table.id).collect(),
         edges: vec![[(0, 1), (1, 1)], [(1, 1), (2, 1)]],
         slots: vec![(0, 0)],
-        extended: true,
-        count_mismatch: false,
         reservation: Some(Reservation {
-            scratch: 656,
+            eval: EvalWork {
+                scratch: 656,
+                ..EvalWork::default()
+            },
             ..Reservation::default()
         }),
     };
     let full: Vec<_> = full.iter().map(Vec::as_slice).collect();
+    join.slots.push((0, 2)); // Also cached for a sibling view, not work for this join.
     let staged = stage(&join, &plans, &full);
+    join.slots.pop();
     let staged: Vec<_> = staged.iter().collect();
     let run = |join: &query::Join| {
-        let mut peak = 0;
-        let result = evaluate_indexed::<false>(
+        let mut work = EvalWork::default();
+        let result = evaluate_indexed(
             join,
             &plans,
             &staged,
             6,
-            &evaluation_budget(),
-            &mut peak,
+            (join.reservation.as_ref().unwrap().eval.scratch, MATCHES),
+            &mut work,
             |_, _| Ok(()),
         );
-        (result, peak)
+        (result, work)
     };
-    let (result, peak) = run(&join);
+    let (result, work) = run(&join);
     assert!(
         result.unwrap(),
         "the exact scratch cap admits all six matches"
     );
-    assert_eq!(peak, 656, "scratch peak includes the old identity buffer");
-    join.reservation.as_mut().unwrap().scratch = 655;
+    assert_eq!(
+        work.scratch, 656,
+        "scratch peak includes the old identity buffer"
+    );
+    assert_eq!(
+        work.steps, 82,
+        "count both edges, the retained inputs and projection"
+    );
+    join.reservation.as_mut().unwrap().eval.scratch = 655;
     let (result, _) = run(&join);
     assert!(
         matches!(
@@ -316,7 +275,7 @@ fn scratch_cap_includes_the_old_identity_buffer_at_growth() {
 }
 
 #[test]
-fn indexed_join_matches_generated_nested_rows_and_charges() {
+fn indexed_join_matches_generated_nested_rows() {
     const SEEDS: [u64; 4] = [1, 0xcafe, 0x5eed_2026, 0xe7d0_cf72_1e04_dbf6];
     const KEYS: [Option<i32>; 8] = [
         None,
@@ -330,8 +289,7 @@ fn indexed_join_matches_generated_nested_rows_and_charges() {
     ];
     let source = bundle("query-join-tree");
     let mut oracle = open(source.dir()).unwrap().oracle;
-    let (mut cases, mut comparisons, mut nonempty, mut null_skips, mut pair_limits) =
-        (0, 0, 0, 0, 0);
+    let (mut cases, mut comparisons, mut nonempty, mut null_skips) = (0, 0, 0, 0);
     for seed in SEEDS {
         let mut state = seed;
         let mut draw = |n: usize| {
@@ -400,8 +358,6 @@ fn indexed_join_matches_generated_nested_rows_and_charges() {
                         (t, slots[t][draw(3)])
                     })
                     .collect(),
-                extended: tables > 2 || case % 2 == 0,
-                count_mismatch: false,
                 reservation: None,
             };
             let rows: Vec<_> = rows.iter().map(Vec::as_slice).collect();
@@ -409,7 +365,6 @@ fn indexed_join_matches_generated_nested_rows_and_charges() {
             let total = full.output.len() as u64;
             cases += 1;
             nonempty += usize::from(total > 0);
-            pair_limits += usize::from(full.pair_limit);
             null_skips += usize::from(join.edges[0].iter().all(|&(table, field)| {
                 let slot = plans[table].table.fields[..field]
                     .iter()
@@ -421,17 +376,21 @@ fn indexed_join_matches_generated_nested_rows_and_charges() {
                 let old = observe(false, &join, &plans, &rows, count);
                 let new = observe(true, &join, &plans, &rows, count);
                 assert_eq!(
-                    old, new,
+                    old.matched, new.matched,
                     "seed {seed:#x}, case {case}, tables {tables}, DAO count {count}"
                 );
+                assert!(old.output.starts_with(&new.output));
+                if count >= total {
+                    assert_eq!(old.output, new.output);
+                }
                 comparisons += 1;
             }
         }
     }
-    assert!(nonempty > 0 && null_skips > 0 && pair_limits > 0);
+    assert!(nonempty > 0 && null_skips > 0);
     eprintln!(
         "{cases} cases, {comparisons} comparisons; {nonempty} nonempty, \
-         {null_skips} with NULL on both sides of the first edge, {pair_limits} at the pair limit; \
+         {null_skips} with NULL on both sides of the first edge; \
          seeds {SEEDS:x?}; 2–5 tables, 0–12 rows per table"
     );
 }
@@ -469,8 +428,6 @@ fn indexed_join_distinguishes_full_keys_and_orders_large_equal_ranges() {
         tables: plans.iter().map(|plan| plan.table.id).collect(),
         edges: vec![[(0, 1), (1, 1)]],
         slots: vec![(0, 0), (1, 0)],
-        extended: true,
-        count_mismatch: false,
         reservation: None,
     };
     let total = observe(false, &join, &plans, &rows, u64::MAX).output.len() as u64;
@@ -479,15 +436,16 @@ fn indexed_join_distinguishes_full_keys_and_orders_large_equal_ranges() {
         let old = observe(false, &join, &plans, &rows, count);
         let new = observe(true, &join, &plans, &rows, count);
         assert_eq!(old.matched, new.matched, "DAO count {count}: verdict");
-        assert_eq!(
-            old.output.len(),
-            new.output.len(),
-            "DAO count {count}: rows"
-        );
+        if count >= total {
+            assert_eq!(
+                old.output.len(),
+                new.output.len(),
+                "DAO count {count}: rows"
+            );
+        }
         for (r, (old, new)) in old.output.iter().zip(&new.output).enumerate() {
             assert_eq!(old, new, "DAO count {count}: ordered occurrence {r}");
         }
-        assert_eq!((old.bytes, old.steps), (new.bytes, new.steps));
     }
 }
 

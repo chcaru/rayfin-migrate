@@ -694,20 +694,60 @@ the converter bound. Rows reveal a wrong field only where the values differ. A j
 partner hold equal values, and a view with no rows does not confirm the source field, width
 behind an alias or join key. Only the live readback runs the SQL.
 
-The offline evaluator indexes the next table's non-NULL keys at each step, keeping every
-matching row in its original order. Limits still count possible pairs, not just matches.
-Join proof reads staged input a line at a time. It keeps only the join keys and projected
-columns, in arrays sized from each table's verified row count. The storage limits below
-still count whole decoded rows. A single very long input line can take tens of MiB to decode.
-One join is limited to 4,096 row pairs at each step (the rows joined so far times the next
-table's rows), 512 rows in all its tables together and 4 MiB of work. A join of three
-or more tables, or with an alias, is also limited to 4 MiB of storage. All joins in an export
-share 16 MiB of storage: two-table joins without an alias first, then the others in listing
-order. A join over a limit is refused alone, before the proof (`joinLimit`). `joinPredicate` and
+The offline evaluator indexes the next table's non-NULL keys at each step and counts actual
+matches, including duplicates. The proof reads the load script once for all views. It retains
+only join keys and projected columns, in arrays sized from verified table counts. A single very
+long input line can still take tens of MiB to decode. Joins with at most 512 input rows and at most
+4,096 recorded rows are checked first: two-table joins without an alias, then the others in
+listing order. The rest follow by increasing total input rows, ties in that same order.
+A shared column is counted once.
+
+A join that exceeds a resource limit is refused alone, before the proof (ACC0715).
+The tables are converted. This query is not: write its view by hand in Fabric, or change the
+query and export again.
+
+| Cause | Limit and what to do |
+|---|---|
+| `joinRows` | The tables of this join hold more than 500,000 rows together. |
+| `joinMatches` | One step of this join gives more than 250,000 rows, or Access recorded more than 250,000 result rows. |
+| `joinSize` | This join needs more memory or work than one query may use: 192 MiB charged or 128 million evaluation steps per pass. Selecting fewer columns, or shorter text, can bring it under the limit. |
+| `joinShared` | The joins checked before this one used the space that all joins share: 384 MiB charged, 512 million evaluation steps per pass, or 2 GiB of table rows read while checking joins. It might fit alone: in a copy of the database, delete saved joins you do not need and export again. |
+
+A charge counts, at worst case, what a join keeps in memory. It is not a cap on the memory the command uses. Each carried join is evaluated
+twice, and each pass has the same step limits. Comparing a join's rows has no limit of its own:
+the row, match and evaluation limits bound it. `joinPredicate` and
 `joinSelf` refuse unsupported edges, `joinKeyType` (ACC0716) a key that is not a stored Long
 Integer, and `joinSchema` (ACC0717) columns that differ from the export. An unreadable staged
-table in preflight gives `queryProofUnreadable` (ACC0718), not `joinLimit`. If the rows of any
+table in preflight gives `queryProofUnreadable` (ACC0718). If the rows of any
 admitted view differ from Access's, all query views are withheld.
+
+The exporter defaults to `-MaxRowsPerTable 100000` and `-TimeLimitSeconds 900` (maximum
+3,600 seconds). On one Windows machine while other work ran, a two-table export with
+10,000 rows per table and one saved join finished in 97 seconds. The tables streamed in the
+two runs at about 293 rows per second combined: 372–421 for the two-column table including startup and 224–243
+for the four-column table. The saved result streamed at 738–833 rows per second. These rates are
+observations, not a time guarantee.
+
+A second run, with 100,000 rows per table, finished reading both tables and the saved result, then the
+package cleaner refused at 851 seconds. It allows up to 2,000,000 nodes per XML part and
+depth 128. Neither exporter flag changes that check. The smaller export's two table parts
+had 120,056 and 200,060 nodes. A rough sum from those two measurements, not a rule for every
+table, is `rows × (4 + 4 × columns)` plus a small header. At that serialization the cap
+leaves about 166,000 rows at two columns, just under 100,000 at four, about 24,000 at 20, and
+about 10,000 at 50. For larger or wider tables the exporter can stop the run before the join check.
+
+If export succeeds, these sums, not measurements, estimate how many projected columns
+from the larger table fit in the join's memory allowance besides its key. They assume the
+other table is small and every row matches. Count actual text lengths, not field widths;
+Access's column limit also applies, including key columns.
+
+| Largest table | Up to 12 characters | About 20 | About 50 | 255 | 1,000 | 4,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| 10,000 rows | 255 | 245 | 136 | 35 | 9 | 2 |
+| 50,000 rows | 55 | 44 | 24 | 6 | 1 | 0 |
+
+The exporter's own cap is lower for short text. By the rough sum above, a table of 10,000 rows can hold about 48
+columns and one of 50,000 about 8, key included. A larger figure in this table cannot be exported today.
 
 The view is unordered. SQL `ORDER BY` and an active saved datasheet sort are reported
 (`ACC0719`), including key, direction and whether the view exposes the field where they
@@ -1136,7 +1176,7 @@ if none.
 | `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `actionNotRun`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
 | `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
 | `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
-| `ACC0715` | refusal | Unsupported syntax: a table alias, or a column alias on a star or in a query without an `INNER JOIN` (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A join needs one equality between qualified fields from different sides (`joinPredicate`) and distinct tables (`joinSelf`). A join over its limits, with more than five tables or with more than four levels of parentheses, gets `joinLimit`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement of more than 4,096 tokens, a list of more than 255 items or exhaustion while parsing gets `limit`, including if the budget was already spent; exhaustion while binding fields or resolving sort keys gets `bindingLimit`. All statements are first parsed within one budget, which also covers one-table queries, their proof and the binding of two-table joins without an alias. Other joins use a second shared budget for their second parse, binding and preflight; each join has its own proof allowance. Preflight can exhaust the shared budget (`joinLimit`), leaving a later join to encounter `limit` or `bindingLimit`. An unclosed token is `token`. |
+| `ACC0715` | refusal | Unsupported syntax: a table alias, or a column alias on a star or in a query without an `INNER JOIN` (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A join needs one equality between qualified fields from different sides (`joinPredicate`) and distinct tables (`joinSelf`). More than five tables or four levels of parentheses gives `joinLimit`; resource limits give `joinRows`, `joinMatches`, `joinSize`, or `joinShared`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement of more than 4,096 tokens, a list of more than 255 items or exhaustion while parsing gets `limit`, including if the budget was already spent; exhaustion while binding fields or resolving sort keys gets `bindingLimit`. All statements are first parsed within one budget, which also covers the binding of two-table joins without an alias and the proof of one-table views. Other joins share a second budget for their second parse and binding. Checking and proving joins draw from neither. An unclosed token is `token`. |
 | `ACC0716` | refusal | Unsupported `projection`, `expression`, field `type`, or a join key that is not a stored Long Integer (`joinKeyType`). A grouped outer join or table alias before any complete inner join, a grouped comma, a derived source, or redundant parentheses can give `expression`; the fifth nesting level gives `joinLimit`. A star over a non-inline (`starColumnNotCarried`) or calculated field (`starCalculatedField`) is refused. `starMixed` is a star mixed with another item on the single-table path, or any unqualified star in a join. |
 | `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field` (in a join, also an unqualified name that equals a column alias), unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). A join with mismatched columns or labels, duplicate names or more than 255 columns gets `joinSchema`. |
 | `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. If the query proof fails, the command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. If join preflight cannot read a staged table, only that join gets `queryProofUnreadable`; other views can stay, and the command still exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |

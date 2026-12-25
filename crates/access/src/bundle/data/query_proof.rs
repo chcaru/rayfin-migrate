@@ -24,15 +24,45 @@ use super::{
 mod accounting_tests;
 #[cfg(test)]
 mod indexed_tests;
+#[cfg(test)]
+pub(super) use accounting_tests::{limit_preflight_reads, with_preflight_reads};
 
 const SCHEMA: &str = "CREATE SCHEMA [rfm_query];\n";
+const MATCHES: u64 = 250_000;
+const LOCAL_STEPS: u64 = 128_000_000;
+const SHARED_STEPS: u64 = 512_000_000;
+const LOCAL_BYTES: u64 = 192 << 20;
+const SHARED_BYTES: u64 = 384 << 20;
+const PREFLIGHT_BYTES: u64 = 2 << 30;
+const DECODE_BYTES: u64 = 64 << 10;
 type Bag = BTreeMap<(QueryId, Sha256Digest), Counts>;
 type ColumnCharges = BTreeMap<(TableId, usize), u64>;
 
 #[derive(Debug, Default)]
+pub(super) struct EvalWork {
+    scratch: usize,
+    pub(super) steps: u64,
+    step_limit: Option<u64>,
+}
+
+impl EvalWork {
+    fn step(&mut self, steps: u64) -> Result<(), BundleError> {
+        let next = self.steps + steps;
+        if let Some(limit) = self.step_limit
+            && next > limit
+        {
+            return Err(rfm_bounded::budget::Spent::Steps { limit }.into());
+        }
+        self.steps = next;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default)]
 pub(super) struct Reservation {
     pub(super) columns: ColumnCharges,
-    scratch: usize,
+    pub(super) eval: EvalWork,
+    bag_bytes: u64,
 }
 
 pub(super) fn failure_cause(error: &Error) -> &'static str {
@@ -364,7 +394,7 @@ struct StagedRows {
     columns: Vec<Vec<Cell>>,
     charged: Vec<u64>,
     len: usize,
-    whole_bytes: u64,
+    steps: Vec<u64>,
 }
 
 impl StagedRows {
@@ -372,6 +402,7 @@ impl StagedRows {
         let bytes = count * size_of::<Cell>().max(32) as u64;
         budget.charge(bytes * self.fields.len() as u64)?;
         self.charged = vec![bytes; self.fields.len()];
+        self.steps = vec![0; self.fields.len()];
         self.columns = self
             .fields
             .iter()
@@ -380,17 +411,13 @@ impl StagedRows {
         Ok(())
     }
 
-    fn push(
-        &mut self,
-        row: &[Cell],
-        whole_bytes: u64,
-        budget: &ReadBudget,
-    ) -> Result<(), BundleError> {
-        for ((&field, column), charge) in self
+    fn push(&mut self, row: &[Cell], budget: &ReadBudget) -> Result<(), BundleError> {
+        for (((&field, column), charge), steps) in self
             .fields
             .iter()
             .zip(&mut self.columns)
             .zip(&mut self.charged)
+            .zip(&mut self.steps)
         {
             let cell = &row[field];
             let bytes = if matches!(cell, Cell::Null) {
@@ -400,10 +427,10 @@ impl StagedRows {
             };
             budget.charge(bytes)?;
             *charge += bytes;
+            *steps += hash_work(cell);
             column.push(cell.clone());
         }
         self.len += 1;
-        self.whole_bytes += whole_bytes;
         Ok(())
     }
 
@@ -437,12 +464,17 @@ fn evaluate(
     plans: &[&TablePlan<'_>],
     rows: &[&StagedRows],
     count: u64,
-    budget: &ReadBudget,
     mut add: impl FnMut(&[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
-    evaluate_indexed::<false>(join, plans, rows, count, budget, &mut 0, |_, cells| {
-        add(cells)
-    })
+    evaluate_indexed(
+        join,
+        plans,
+        rows,
+        count,
+        (usize::MAX, MATCHES),
+        &mut EvalWork::default(),
+        |_, cells| add(cells),
+    )
 }
 
 fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
@@ -453,18 +485,18 @@ fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
     }
 }
 
-fn evaluate_indexed<const SCALE: bool>(
+fn evaluate_indexed(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
     rows: &[&StagedRows],
     count: u64,
-    budget: &ReadBudget,
-    peak: &mut usize,
+    (scratch_limit, match_limit): (usize, u64),
+    work: &mut EvalWork,
     mut add: impl FnMut([usize; 5], &[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
     let slot = |s: usize, i| rows[s].slot(row_slot(plans[s], i));
     let slots: Vec<_> = join.slots.iter().map(|&(s, i)| (s, slot(s, i))).collect();
-    for (plan, rows) in plans.iter().zip(rows) {
+    for ((plan, rows), fields) in plans.iter().zip(rows).zip(selections(join, plans)) {
         if plan
             .table
             .rows
@@ -473,57 +505,47 @@ fn evaluate_indexed<const SCALE: bool>(
         {
             return Ok(false);
         }
-        if join.extended {
-            budget.charge(rows.whole_bytes).map_err(BundleError::from)?;
+        if rows.len != 0 {
+            work.step(
+                rows.len as u64
+                    + fields
+                        .iter()
+                        .map(|&f| rows.steps[rows.slot(f)])
+                        .sum::<u64>(),
+            )?;
         }
     }
-    budget
-        .charge((rows[0].len * size_of::<[usize; 5]>()) as u64)
-        .map_err(BundleError::from)?;
     let bytes = |identities, index| {
         identities * size_of::<[usize; 5]>()
             + index * size_of::<(&[u16], usize)>()
             + slots.len() * size_of::<&Cell>()
     };
-    let limit = join.reservation.as_ref().map_or(usize::MAX, |r| r.scratch);
-    let mut scratch = |identities, index| {
+    let scratch = |work: &mut EvalWork, identities, index| {
         let bytes = bytes(identities, index);
-        *peak = (*peak).max(bytes);
-        if bytes > limit {
+        work.scratch = work.scratch.max(bytes);
+        if bytes > scratch_limit {
             return Err(BundleError::from(rfm_bounded::budget::Spent::Bytes {
-                limit: limit as u64,
+                limit: scratch_limit as u64,
             }));
         }
         Ok(())
     };
-    scratch(rows[0].len, 0)?;
+    scratch(work, rows[0].len, 0)?;
     let mut left: Vec<_> = (0..rows[0].len).map(|i| [i, 0, 0, 0, 0]).collect();
     let mut line = Vec::with_capacity(slots.len());
     for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
-        // Admission and proof still charge for the same potential pairs.
-        let candidate = left.len() * rows[b].len;
-        if candidate > 4096 && !(cfg!(test) && SCALE) {
-            return Err(
-                BundleError::Budget(rfm_bounded::budget::Spent::Steps { limit: 4096 }).into(),
-            );
-        }
-        budget
-            .step(128 * candidate as u64)
-            .map_err(BundleError::from)?;
         let (i, j) = (slot(a, i), slot(b, j));
         let final_edge = n + 1 == join.edges.len();
         let keys = rows[b].column(j);
         let entries = keys.iter().filter(|c| !matches!(c, Cell::Null)).count();
-        scratch(left.capacity(), entries)?;
+        scratch(work, left.capacity(), entries)?;
+        let levels = bit_length(entries.saturating_sub(1));
+        work.step(entries as u64 * (1 + 8 * levels))?;
         let mut index = Vec::with_capacity(entries);
         for (r, cell) in keys.iter().enumerate() {
             if let Some(key) = index_key(cell)? {
                 index.push((key, r));
             }
-        }
-        #[cfg(test)]
-        if SCALE {
-            accounting_tests::sort(entries);
         }
         index.sort_unstable();
         let mut next = Vec::new();
@@ -532,41 +554,33 @@ fn evaluate_indexed<const SCALE: bool>(
             let Some(key) = index_key(&rows[a].columns[i][identity[a]])? else {
                 continue;
             };
-            #[cfg(test)]
-            if SCALE {
-                accounting_tests::search(entries);
-            }
+            work.step(2 * bit_length(entries))?;
             let first = index.partition_point(|(other, _)| *other < key);
-            for &(other, r) in &index[first..] {
-                if key != other {
-                    break;
-                }
+            let equal = index[first..].partition_point(|(other, _)| *other == key);
+            hits += equal as u64;
+            if hits > match_limit {
+                return Err(BundleError::OracleLimit("join matches").into());
+            }
+            if final_edge && hits > count {
+                return Ok(false);
+            }
+            for &(_, r) in &index[first..first + equal] {
+                work.step(1)?;
                 let mut occurrence = *identity;
                 occurrence[b] = r;
-                #[cfg(test)]
-                if SCALE {
-                    accounting_tests::matched();
-                }
                 if final_edge {
-                    if hits == count {
-                        return Ok(false);
-                    }
-                    hits += 1;
                     line.clear();
                     line.extend(
                         slots
                             .iter()
                             .map(|&(s, i)| &rows[s].columns[i][occurrence[s]]),
                     );
-                    budget
-                        .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
-                        .map_err(BundleError::from)?;
+                    work.step(line.iter().map(|cell| 1 + hash_work(cell)).sum())?;
                     add(occurrence, &line)?;
                 } else {
-                    budget.record::<[usize; 5]>().map_err(BundleError::from)?;
                     if next.len() == next.capacity() {
                         let new = (next.capacity() * 2).max(4);
-                        scratch(left.capacity() + next.capacity() + new, entries)?;
+                        scratch(work, left.capacity() + next.capacity() + new, entries)?;
                         next.reserve_exact(new - next.len());
                     }
                     next.push(occurrence);
@@ -581,13 +595,60 @@ fn evaluate_indexed<const SCALE: bool>(
     Ok(false)
 }
 
-fn evaluation_budget() -> ReadBudget {
-    ReadBudget::new(4 << 20, 4 << 20)
+fn bit_length(n: usize) -> u64 {
+    u64::from(usize::BITS - n.leading_zeros())
+}
+
+fn hash_work(cell: &Cell) -> u64 {
+    (9 + cell_bytes(cell)).div_ceil(64) as u64
+}
+
+pub(super) fn input_rows(plans: &[&TablePlan<'_>]) -> u64 {
+    plans
+        .iter()
+        .filter_map(|p| p.table.rows.as_ref())
+        .map(|r| r.count)
+        .sum()
 }
 
 pub(super) enum PreflightFailure {
-    Limit,
+    Limit(&'static str),
     Unreadable,
+}
+
+#[derive(Default)]
+pub(super) struct JoinPool {
+    columns: ColumnCharges,
+    bytes: u64,
+    scratch: u64,
+    read: u64,
+    steps: u64,
+}
+
+fn merge_columns(columns: &mut ColumnCharges, reservation: &Reservation) {
+    for (&column, &bytes) in &reservation.columns {
+        let n = columns.entry(column).or_default();
+        *n = (*n).max(bytes);
+    }
+}
+
+impl JoinPool {
+    fn admit(&mut self, r: &Reservation) -> Result<(), PreflightFailure> {
+        let extra: u64 = r
+            .columns
+            .iter()
+            .map(|(key, n)| n.saturating_sub(self.columns.get(key).copied().unwrap_or(0)))
+            .sum();
+        let bytes = self.bytes + extra + r.bag_bytes;
+        let scratch = self.scratch.max(r.eval.scratch as u64);
+        if bytes + scratch + DECODE_BYTES > SHARED_BYTES {
+            return Err(PreflightFailure::Limit("joinShared"));
+        }
+        merge_columns(&mut self.columns, r);
+        self.bytes = bytes;
+        self.scratch = scratch;
+        Ok(())
+    }
 }
 
 fn read_staged(
@@ -622,20 +683,26 @@ pub(super) fn preflight(
     plans: &[&TablePlan<'_>],
     spool: &Path,
     count: u64,
-    shared: &ReadBudget,
-) -> Result<(u64, Option<Reservation>), PreflightFailure> {
+    pool: &mut JoinPool,
+) -> Result<Option<Reservation>, PreflightFailure> {
     use PreflightFailure::{Limit, Unreadable};
+    if input_rows(plans) > 500_000 {
+        return Err(Limit("joinRows"));
+    }
+    if count > MATCHES {
+        return Err(Limit("joinMatches"));
+    }
     let entries: Vec<_> = plans
         .iter()
         .map(|p| p.table.rows.as_ref())
         .collect::<Option<_>>()
         .ok_or(Unreadable)?;
-    if entries.iter().map(|r| r.count).sum::<u64>() > 512 {
-        return Err(Limit);
-    }
-    let reserve = evaluation_budget();
-    let projected = ReadBudget::new(8 << 20, u64::MAX);
+    let (local_bytes, local_steps) = (LOCAL_BYTES, LOCAL_STEPS);
+    #[cfg(test)]
+    let (local_bytes, local_steps) = accounting_tests::local_caps(local_bytes, local_steps);
+    let projected = ReadBudget::new(local_bytes - DECODE_BYTES, u64::MAX);
     let mut rows = Vec::new();
+    let mut reservation = Reservation::default();
     for ((plan, entry), fields) in plans.iter().zip(entries).zip(selections(join, plans)) {
         let mut table = StagedRows {
             fields,
@@ -648,19 +715,21 @@ pub(super) fn preflight(
                 return Err(Unreadable);
             }
             let byte_size = metadata.len();
-            reserve.charge(byte_size).map_err(|_| Limit)?;
-            shared.step(byte_size).map_err(|_| Limit)?;
+            if byte_size > PREFLIGHT_BYTES - pool.read {
+                return Err(Limit("joinShared"));
+            }
+            pool.read += byte_size;
             let prefix = format!("    INSERT INTO [dbo].{}", identifier(&plan.table.name));
             let input = open_regular(&file).map_err(|_| Unreadable)?;
-            table.allocate(entry.count, &projected).map_err(|_| Limit)?;
+            table
+                .allocate(entry.count, &projected)
+                .map_err(|_| Limit("joinSize"))?;
             read_staged(input, byte_size, |mut line| {
                 if table.len as u64 >= entry.count || !consume(&mut line, &prefix) {
                     return Err(Unreadable);
                 }
                 let row = proof::insert(plan, &mut line).ok_or(Unreadable)?;
-                let bytes = row_cost(&row);
-                reserve.charge(bytes).map_err(|_| Limit)?;
-                table.push(&row, bytes, &projected).map_err(|_| Limit)
+                table.push(&row, &projected).map_err(|_| Limit("joinSize"))
             })?;
             if table.len as u64 != entry.count {
                 return Err(Unreadable);
@@ -668,29 +737,36 @@ pub(super) fn preflight(
         }
         rows.push(table);
     }
-    let eval = evaluation_budget();
-    let mut reservation = Reservation::default();
-    let result = evaluate_indexed::<false>(
+    let steps = local_steps.min(SHARED_STEPS - pool.steps);
+    reservation.eval.step_limit = Some(steps);
+    let scratch = local_bytes - DECODE_BYTES - projected.used().bytes;
+    let result = evaluate_indexed(
         join,
         plans,
         &rows.iter().collect::<Vec<_>>(),
         count,
-        &eval,
-        &mut reservation.scratch,
+        (scratch as usize, MATCHES),
+        &mut reservation.eval,
         |_, _| Ok(()),
     );
-    shared.step(eval.used().steps).map_err(|_| Limit)?;
+    pool.steps += reservation.eval.steps;
     let matched = result.map_err(|error| match error {
         Error::Io(_) => Unreadable,
-        _ => Limit,
+        Error::Bundle(BundleError::OracleLimit("join matches")) => Limit("joinMatches"),
+        Error::Bundle(BundleError::Budget(rfm_bounded::budget::Spent::Steps { .. }))
+            if steps < local_steps =>
+        {
+            Limit("joinShared")
+        }
+        _ => Limit("joinSize"),
     })?;
     if !matched {
-        return Ok((0, None));
+        return Ok(None);
     }
-    let retained = eval
-        .used()
-        .bytes
-        .saturating_add(384_u64.saturating_mul(count.saturating_add(1)));
+    reservation.bag_bytes = bag_bytes(count);
+    if reservation.bag_bytes + reservation.eval.scratch as u64 > scratch {
+        return Err(Limit("joinSize"));
+    }
     reservation.columns = plans
         .iter()
         .zip(rows)
@@ -701,7 +777,10 @@ pub(super) fn preflight(
                 .map(move |(f, bytes)| ((p.table.id, f), bytes))
         })
         .collect();
-    Ok((retained, Some(reservation)))
+    pool.admit(&reservation)?;
+    #[cfg(test)]
+    accounting_tests::capture_preflight(&reservation);
+    Ok(Some(reservation))
 }
 
 fn cell_bytes(cell: &Cell) -> usize {
@@ -710,10 +789,6 @@ fn cell_bytes(cell: &Cell) -> usize {
         Cell::Binary(bytes) => bytes.len(),
         Cell::Null => 0,
     }
-}
-
-fn row_cost(row: &[Cell]) -> u64 {
-    row.iter().map(|c| 32 + cell_bytes(c) as u64).sum()
 }
 
 fn bag_bytes(count: u64) -> u64 {
@@ -725,8 +800,6 @@ fn bag_bytes(count: u64) -> u64 {
 struct QueryBags {
     single: Bag,
     joined: BTreeMap<QueryId, (Bag, ReadBudget)>,
-    // Dropping a join must not change the legacy probe charge for its siblings.
-    entries: usize,
 }
 
 impl QueryBags {
@@ -737,19 +810,16 @@ impl QueryBags {
         side: Side,
         budget: &ReadBudget,
     ) -> Result<(), Error> {
+        if let Some((bag, cap)) = self.joined.get_mut(&id) {
+            return occurrence_at(bag, (id, hash_cells(cells)), side, budget, Some(cap));
+        }
         let hash = hash_cells(cells.into_iter().map_while(|cell| {
             budget.work(9 + cell_bytes(cell)).ok()?;
             Some(cell)
         }));
         budget.check().map_err(BundleError::from)?;
-        let (bag, cap) = self
-            .joined
-            .get_mut(&id)
-            .map_or((&mut self.single, None), |(bag, cap)| (bag, Some(&*cap)));
-        let before = bag.len();
-        occurrence_at(bag, self.entries, (id, hash), side, budget, cap)?;
-        self.entries += bag.len() - before;
-        Ok(())
+        proof::occurrence_work::<(QueryId, Sha256Digest)>(self.single.len(), budget)?;
+        occurrence_at(&mut self.single, (id, hash), side, budget, None)
     }
 }
 
@@ -861,11 +931,9 @@ pub(super) fn prove(
     }
     let mut failed = BTreeSet::new();
     let mut by_table = BTreeMap::<TableId, Vec<_>>::new();
-    let mut joins = BTreeMap::new();
     let mut rows = BTreeMap::<TableId, StagedRows>::new();
     let mut bags = QueryBags::default();
     let mut columns = ColumnCharges::new();
-    let mut legacy = false;
     for (&id, view) in views {
         let plan = &plans[&view.table];
         let filename = format!("{id}.sql");
@@ -878,22 +946,15 @@ pub(super) fn prove(
             continue;
         }
         if let Some(join) = &view.join {
-            if !join.count_mismatch && observed_join(text, view, join, &sources).is_some() {
-                joins.insert(id, ReadBudget::new(16 << 20, 32 << 20));
-                let count = view.query.result.as_ref().map_or(0, |q| q.count);
+            if let Some(reserved) = &join.reservation
+                && observed_join(text, view, join, &sources).is_some()
+            {
                 bags.joined.insert(
                     id,
-                    (Bag::new(), ReadBudget::new(bag_bytes(count), u64::MAX)),
+                    (Bag::new(), ReadBudget::new(reserved.bag_bytes, u64::MAX)),
                 );
                 select_join(&mut rows, join, &sources);
-                if let Some(reserved) = &join.reservation {
-                    for (&column, &bytes) in &reserved.columns {
-                        let n = columns.entry(column).or_default();
-                        *n = (*n).max(bytes);
-                    }
-                } else {
-                    legacy = true;
-                }
+                merge_columns(&mut columns, reserved);
             } else {
                 failed.insert(id);
             }
@@ -908,7 +969,7 @@ pub(super) fn prove(
     if expected(
         bundle,
         |id| views.contains_key(&id) && !failed.contains(&id),
-        |id, row| bags.add(id, row, Side::Expected, joins.get(&id).unwrap_or(budget)),
+        |id, row| bags.add(id, row, Side::Expected, budget),
     )? != *oracle
     {
         return Err(Error::ChangedBundle);
@@ -918,21 +979,13 @@ pub(super) fn prove(
         .filter(|p| p.reasons.is_empty())
         .map(|p| (p.table.name.as_str(), p))
         .collect();
-    let cache_budget = ReadBudget::new(16 << 20, u64::MAX);
-    let capacity = if legacy {
-        32 << 20
-    } else {
-        columns.values().sum()
-    };
-    let projected = ReadBudget::new(capacity, u64::MAX);
+    let projected = ReadBudget::new(columns.values().sum(), u64::MAX);
     proof::read_script(
         &project.join(SCRIPT),
         &active,
         children,
         |plan, row| {
             if let Some(cache) = rows.get_mut(&plan.table.id) {
-                let bytes = row_cost(row);
-                cache_budget.charge(bytes).map_err(BundleError::from)?;
                 let count = plan.table.rows.as_ref().map_or(0, |r| r.count);
                 if cache.len as u64 >= count {
                     return Err(io::Error::from(invalid()).into());
@@ -940,7 +993,7 @@ pub(super) fn prove(
                 if cache.len == 0 {
                     cache.allocate(count, &projected)?;
                 }
-                cache.push(row, bytes, &projected)?;
+                cache.push(row, &projected)?;
             }
             if let Some(list) = by_table.get(&plan.table.id) {
                 for (id, fields) in list {
@@ -953,25 +1006,31 @@ pub(super) fn prove(
     )?;
     #[cfg(test)]
     accounting_tests::inspect_proof(&rows);
-    for (id, budget) in joins {
-        let view = &views[&id];
-        let join = view
+    for (&id, view) in views {
+        let Some((join, reserved)) = view
             .join
             .as_ref()
-            .ok_or_else(|| io::Error::from(invalid()))?;
-        let eval = if join.extended {
-            evaluation_budget()
-        } else {
-            ReadBudget::new(u64::MAX, u64::MAX)
+            .and_then(|j| Some((j, j.reservation.as_ref()?)))
+        else {
+            continue;
         };
-        if !evaluate_indexed::<false>(
+        if failed.contains(&id) {
+            continue;
+        }
+        let mut work = EvalWork {
+            step_limit: Some(reserved.eval.steps),
+            ..EvalWork::default()
+        };
+        #[cfg(test)]
+        accounting_tests::apply_evaluator_fault(&mut work);
+        if !evaluate_indexed(
             join,
             &view_plans(view, plans),
             &join.tables.iter().map(|t| &rows[t]).collect::<Vec<_>>(),
             view.query.result.as_ref().map_or(0, |q| q.count),
-            &eval,
-            &mut 0,
-            |_, cells| bags.add(id, cells.iter().copied(), Side::Actual, &budget),
+            (reserved.eval.scratch, MATCHES),
+            &mut work,
+            |_, cells| bags.add(id, cells.iter().copied(), Side::Actual, budget),
         )? || bags.joined[&id].0.values().any(|n| n.expected != n.actual)
         {
             failed.insert(id);
@@ -1014,15 +1073,15 @@ mod tests {
         assert_eq!(lines, ["first", "", "last\r"]);
 
         assert!(matches!(
-            read_staged(&b"first\nlast"[..], 10, |_| Err(Limit)),
-            Err(Limit)
+            read_staged(&b"first\nlast"[..], 10, |_| Err(Limit("joinSize"))),
+            Err(Limit("joinSize"))
         ));
         for (input, max) in [(&b"first\n\xff"[..], 7), (&b"first\nlast"[..], 9)] {
             let mut visits = 0;
             assert!(matches!(
                 read_staged(input, max, |_| {
                     visits += 1;
-                    Err(Limit)
+                    Err(Limit("joinSize"))
                 }),
                 Err(Unreadable)
             ));
@@ -1153,6 +1212,20 @@ mod tests {
         );
         assert_eq!(join["orderBy"][0]["table"], "t0001");
         assert_eq!(report.queries[0].state, "offlineMatched");
+        accounting_tests::shorten_evaluator(|| {
+            let short = output.dir().join("one-step-short");
+            let report = write_project(source.dir(), &short).unwrap();
+            assert!(report.published);
+            assert!(
+                report
+                    .queries
+                    .iter()
+                    .all(|q| q.reasons.iter().any(|r| r.cause == "queryProofLimit")),
+                "one step short in a plain join withholds every view: {:?}",
+                report.queries
+            );
+            assert!(!short.join("Views/q0002.sql").exists());
+        });
         let view = "Views/q0002.sql";
         assert_eq!(
             fs::read_to_string(good.join(view)).unwrap(),
@@ -1253,8 +1326,6 @@ mod tests {
             tables: vec![oracle.tables[1].id, oracle.tables[0].id],
             edges: vec![[(0, 2), (1, 0)]],
             slots: vec![(0, 3), (1, 1)],
-            extended: false,
-            count_mismatch: false,
             reservation: None,
         };
         let plans = plan::plan(&oracle);
@@ -1278,7 +1349,7 @@ mod tests {
         let mut bag = QueryBags::default();
         let budget = ReadBudget::new(1_000_000, 1_000_000);
         assert!(
-            evaluate(&join, &pair, &[&l, &r], 4, &budget, |cells| bag.add(
+            evaluate(&join, &pair, &[&l, &r], 4, |cells| bag.add(
                 view.query.id,
                 cells.iter().copied(),
                 Side::Actual,
@@ -1653,8 +1724,6 @@ FROM (
             tables: sources.iter().map(|p| p.table.id).collect(),
             edges: vec![[(0, 1), (1, 1)], [(1, 2), (2, 1)]],
             slots: vec![(0, 0), (2, 0)],
-            extended: true,
-            count_mismatch: false,
             reservation: None,
         };
         let key = Cell::Text(vec![u16::from(b'1')]);
@@ -1664,17 +1733,10 @@ FROM (
         for (cached, matches, read) in [(&cedar[..1], true, 1), (&cedar[..], false, 0)] {
             let mut rows = 0;
             assert_eq!(
-                evaluate(
-                    &join,
-                    &sources,
-                    &[&atlas, &birch, cached],
-                    1,
-                    &evaluation_budget(),
-                    |_| {
-                        rows += 1;
-                        Ok(())
-                    }
-                )
+                evaluate(&join, &sources, &[&atlas, &birch, cached], 1, |_| {
+                    rows += 1;
+                    Ok(())
+                })
                 .unwrap(),
                 matches
             );
@@ -1683,7 +1745,7 @@ FROM (
     }
 
     #[test]
-    fn exact_evaluator_budget_and_first_excess_are_not_rounded() {
+    fn evaluator_rejects_an_excess_before_projecting_its_range() {
         let source = bundle("query-join-tree");
         let mut oracle = open(source.dir()).unwrap().oracle;
         oracle.tables[0].rows.as_mut().unwrap().count = 64;
@@ -1694,8 +1756,6 @@ FROM (
             tables: pair.iter().map(|p| p.table.id).collect(),
             edges: vec![[(0, 1), (1, 1)]],
             slots: vec![(0, 3); 14],
-            extended: true,
-            count_mismatch: false,
             reservation: None,
         };
         let key = Cell::Text(vec![u16::from(b'1')]);
@@ -1704,31 +1764,21 @@ FROM (
         a[1] = key.clone();
         b[1] = key;
         let (a, b) = (vec![a; 64], vec![b; 64]);
-        let (exact, short) = (evaluation_budget(), ReadBudget::new(4 << 20, (4 << 20) - 1));
-        assert!(evaluate(&join, &pair, &[&a, &b], 4096, &exact, |_| Ok(())).unwrap());
-        assert!(matches!(
-            evaluate(&join, &pair, &[&a, &b], 4096, &short, |_| Ok(())),
-            Err(Error::Bundle(BundleError::Budget(_)))
-        ));
+        assert!(evaluate(&join, &pair, &[&a, &b], 4096, |_| Ok(())).unwrap());
         let mut seen = 0;
         assert!(
-            !evaluate(&join, &pair, &[&a, &b], 1, &evaluation_budget(), |_| {
+            !evaluate(&join, &pair, &[&a, &b], 1, |_| {
                 seen += 1;
                 Ok(())
             })
             .unwrap()
         );
-        assert_eq!(seen, 1);
-        assert!(
-            !evaluate(&join, &pair, &[&a, &b], 4097, &evaluation_budget(), |_| Ok(
-                ()
-            ))
-            .unwrap()
-        );
+        assert_eq!(seen, 0, "an oversized equal range projects no rows");
+        assert!(!evaluate(&join, &pair, &[&a, &b], 4097, |_| Ok(())).unwrap());
     }
 
     #[test]
-    fn a_join_at_the_exact_preflight_work_limit_passes_project_proof() {
+    fn an_expanded_join_passes_project_proof() {
         let source = bundle("synthetic4");
         let mut oracle = open(source.dir()).unwrap().oracle;
         let root = source.dir().join("oracle");
@@ -1971,105 +2021,200 @@ FROM (
     }
 
     #[test]
-    fn query_proof_cache_charges_whole_rows_even_when_no_join_uses_the_text() {
+    fn proof_enforces_exact_join_bag_reservation() {
         let source = bundle("query-join-tree");
         let inspected = inspect(source.dir()).unwrap();
         let oracle = &inspected.bundle.oracle;
         let plans = plan::plan(oracle);
         let output = Fixture::new("sentinel", b"");
-        let report =
-            write_project_with(
-                source.dir(),
-                &output.dir().join("project"),
-                |boundary, staged| {
-                    if boundary != ReadBoundary::Queries {
-                        return;
+        let report = write_project_with(
+            source.dir(),
+            &output.dir().join("project"),
+            |boundary, staged| {
+                if boundary != ReadBoundary::Queries {
+                    return;
+                }
+                let budget = bundle_budget(source.dir());
+                let (mut views, _) =
+                    query::admit_at(&inspected.bundle, &plans, &budget, staged.parent().unwrap());
+                let id = *views
+                    .iter()
+                    .find(|(_, v)| {
+                        v.join.is_some() && v.query.result.as_ref().is_some_and(|q| q.count > 0)
+                    })
+                    .unwrap()
+                    .0;
+                let distinct = query_hashes(source.dir(), &[id]).unwrap().len() as u64;
+                let exact = bag_bytes(distinct) / 2;
+                let check = |views: &BTreeMap<QueryId, View<'_>>| {
+                    prove(
+                        source.dir(),
+                        staged,
+                        oracle,
+                        views,
+                        &plans,
+                        &BTreeMap::new(),
+                        &bundle_budget(source.dir()),
+                    )
+                };
+                assert_eq!(
+                    views[&id]
+                        .join
+                        .as_ref()
+                        .unwrap()
+                        .reservation
+                        .as_ref()
+                        .unwrap()
+                        .bag_bytes,
+                    3168,
+                    "both sides of nine rows"
+                );
+                for limit in [exact, exact - 1] {
+                    views
+                        .get_mut(&id)
+                        .unwrap()
+                        .join
+                        .as_mut()
+                        .unwrap()
+                        .reservation
+                        .as_mut()
+                        .unwrap()
+                        .bag_bytes = limit;
+                    let result = check(&views);
+                    if limit == exact {
+                        assert!(
+                            result.as_ref().is_ok_and(BTreeSet::is_empty),
+                            "exact bag reservation must pass proof: {result:?}"
+                        );
+                    } else {
+                        assert!(
+                            matches!(
+                                result,
+                                Err(Error::Bundle(BundleError::Budget(
+                                    rfm_bounded::budget::Spent::Bytes { limit: found }
+                                ))) if found == limit
+                            ),
+                            "one byte below the exact bag reservation must refuse: {result:?}"
+                        );
                     }
-                    let budget = bundle_budget(source.dir());
-                    let admit = || {
-                        query::admit_at(
-                            &inspected.bundle,
-                            &plans,
-                            &budget,
-                            staged.parent().unwrap(),
-                        )
-                        .0
-                    };
-                    let views = admit();
-                    let check = |views| {
-                        prove(
-                            source.dir(),
-                            staged,
-                            oracle,
-                            views,
-                            &plans,
-                            &BTreeMap::new(),
-                            &bundle_budget(source.dir()),
-                        )
-                    };
-                    assert!(check(&views).unwrap().is_empty());
+                }
+                let reservation = views
+                    .get_mut(&id)
+                    .unwrap()
+                    .join
+                    .as_mut()
+                    .unwrap()
+                    .reservation
+                    .as_mut()
+                    .unwrap();
+                reservation.bag_bytes = exact;
+                reservation.eval.steps -= 1;
+                let limit = reservation.eval.steps;
+                let result = check(&views);
+                assert!(
+                    matches!(
+                        result,
+                        Err(Error::Bundle(BundleError::Budget(
+                            rfm_bounded::budget::Spent::Steps { limit: found }
+                        ))) if found == limit
+                    ),
+                    "one step below the exact evaluation reservation must refuse: {result:?}"
+                );
+            },
+        )
+        .unwrap();
+        assert!(report.published && !report.query_proof_failed());
+    }
 
-                    let mut short = admit();
-                    let mut distinct = ColumnCharges::new();
-                    let mut shared = None;
-                    for column in short
-                        .values()
-                        .filter_map(|view| view.join.as_ref())
-                        .flat_map(|join| &join.reservation.as_ref().unwrap().columns)
+    #[test]
+    fn query_proof_reserves_the_column_union_without_unused_text() {
+        let source = bundle("query-join-tree");
+        let inspected = inspect(source.dir()).unwrap();
+        let oracle = &inspected.bundle.oracle;
+        let plans = plan::plan(oracle);
+        let output = Fixture::new("sentinel", b"");
+        let report = write_project_with(
+            source.dir(),
+            &output.dir().join("project"),
+            |boundary, staged| {
+                if boundary != ReadBoundary::Queries {
+                    return;
+                }
+                let budget = bundle_budget(source.dir());
+                let admit = || {
+                    query::admit_at(&inspected.bundle, &plans, &budget, staged.parent().unwrap()).0
+                };
+                let views = admit();
+                let check = |views| {
+                    prove(
+                        source.dir(),
+                        staged,
+                        oracle,
+                        views,
+                        &plans,
+                        &BTreeMap::new(),
+                        &bundle_budget(source.dir()),
+                    )
+                };
+                assert!(check(&views).unwrap().is_empty());
+
+                let mut short = admit();
+                let mut distinct = ColumnCharges::new();
+                let mut shared = None;
+                for column in short
+                    .values()
+                    .filter_map(|view| view.join.as_ref())
+                    .flat_map(|join| &join.reservation.as_ref().unwrap().columns)
+                {
+                    if distinct.insert(*column.0, *column.1).is_some() {
+                        shared = Some(*column.0);
+                    }
+                }
+                let shared = shared.expect("two joins sharing a projected column");
+                let limit = distinct.values().sum::<u64>() - 1;
+                for join in short.values_mut().filter_map(|view| view.join.as_mut()) {
+                    if let Some(bytes) = join.reservation.as_mut().unwrap().columns.get_mut(&shared)
                     {
-                        if distinct.insert(*column.0, *column.1).is_some() {
-                            shared = Some(*column.0);
-                        }
+                        *bytes -= 1;
                     }
-                    let shared = shared.expect("two joins sharing a projected column");
-                    let limit = distinct.values().sum::<u64>() - 1;
-                    for join in short.values_mut().filter_map(|view| view.join.as_mut()) {
-                        if let Some(bytes) =
-                            join.reservation.as_mut().unwrap().columns.get_mut(&shared)
-                        {
-                            *bytes -= 1;
-                        }
-                    }
-                    let result = check(&short);
-                    assert!(
-                        matches!(
-                            result,
-                            Err(Error::Bundle(BundleError::Budget(
-                                rfm_bounded::budget::Spent::Bytes { limit: found }
-                            ))) if found == limit
-                        ),
-                        "one byte below the distinct column union must refuse: {result:?}"
-                    );
+                }
+                let result = check(&short);
+                assert!(
+                    matches!(
+                        result,
+                        Err(Error::Bundle(BundleError::Budget(
+                            rfm_bounded::budget::Spent::Bytes { limit: found }
+                        ))) if found == limit
+                    ),
+                    "one byte below the distinct column union must refuse: {result:?}"
+                );
 
-                    // Widen an unused field after the table proof to reach the query cache limit.
-                    let script = staged.join(SCRIPT);
-                    let original = fs::read_to_string(&script).unwrap();
-                    let wide = "x".repeat(1_700_000);
-                    let mut changed = String::new();
-                    let mut widened = 0;
-                    for line in original.lines() {
-                        if line.starts_with("    INSERT INTO [dbo].[Atlas] ") {
-                            let (keys, _) = line.rsplit_once(", ").unwrap();
-                            writeln!(changed, "{keys}, N'{wide}');").unwrap();
-                            widened += 1;
-                        } else {
-                            writeln!(changed, "{line}").unwrap();
-                        }
+                // This unused field used to exhaust the old whole-row cache limit.
+                let script = staged.join(SCRIPT);
+                let original = fs::read_to_string(&script).unwrap();
+                let wide = "x".repeat(1_700_000);
+                let mut changed = String::new();
+                let mut widened = 0;
+                for line in original.lines() {
+                    if line.starts_with("    INSERT INTO [dbo].[Atlas] ") {
+                        let (keys, _) = line.rsplit_once(", ").unwrap();
+                        writeln!(changed, "{keys}, N'{wide}');").unwrap();
+                        widened += 1;
+                    } else {
+                        writeln!(changed, "{line}").unwrap();
                     }
-                    assert_eq!(widened, 5);
-                    fs::write(&script, changed).unwrap();
-                    let error = check(&views).unwrap_err();
-                    fs::write(script, original).unwrap();
-                    let Error::Bundle(BundleError::Budget(rfm_bounded::budget::Spent::Bytes {
-                        limit,
-                    })) = error
-                    else {
-                        panic!("expected query proof cache byte limit, got {error:?}");
-                    };
-                    assert_eq!(limit, 16 << 20, "query proof cache byte limit");
-                },
-            )
-            .unwrap();
+                }
+                assert_eq!(widened, 5);
+                fs::write(&script, changed).unwrap();
+                let result = check(&views);
+                fs::write(script, original).unwrap();
+                assert!(
+                    result.as_ref().is_ok_and(BTreeSet::is_empty),
+                    "unused wide values do not spend the proof reservation: {result:?}"
+                );
+            },
+        )
+        .unwrap();
         assert!(report.published && !report.query_proof_failed());
     }
 

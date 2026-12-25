@@ -43,6 +43,16 @@ the tables:
 - **controlled workbook**: a workbook made for the purpose and published, when no public workbook
   settles the question ([Needs a Tableau site](#needs-a-tableau-site)).
 
+## Access exporter: package-cleaning ceiling
+
+**Open; starts with a design reading, not with code.** The Access exporter can finish
+reading table and query rows but still refuse to publish: the package cleaner caps each XML part
+at 2,000,000 nodes, independently of the row and time limits. A wider table can reach this cap
+with only tens of thousands of rows. Larger join limits do not help a table that cannot be exported.
+Begin with a design reading: why is this bound in place,
+what does it protect, and do table rows need to be in the package XML when the export separately
+records them for proof? Measure representative invented widths before proposing a change.
+
 ## Good first contributions
 
 Small and self-contained. Worksheet changes can be proven with unit tests and a synthetic workbook
