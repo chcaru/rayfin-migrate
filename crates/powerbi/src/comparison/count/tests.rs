@@ -31,10 +31,26 @@ FILTER(ALL('Data'[Bucket]), ('Data'[Bucket] IN { 0, 1, 2 })), "@rfmCount0", 'Dat
 NOT ISBLANK([@rfmCount0]) || NOT ISBLANK([@rfmCount1]))), 0), INTEGER))
 "#
     );
-    // Worked example, not executed.
-    // (a,0,9,9) and (b,3,9,9) are filtered out. (b,0,blank,blank) is dropped.
-    // Duplicated source rows for (b,1,blank,7) keep one group; (b,2,0,blank) keeps one.
-    // The full count is 2. Restricting Bucket to 0 alone would give 0, not BLANK.
+    // Independent worked oracle, not DAX execution.
+    let input = [
+        ('a', 0, Some(9), Some(9)),
+        ('b', 3, Some(9), Some(9)),
+        ('b', 0, None, None),
+        ('b', 1, None, Some(7)),
+        ('b', 1, None, Some(7)),
+        ('b', 2, Some(0), None),
+    ];
+    let observed = |buckets: &[i32]| {
+        input
+            .iter()
+            .filter(|(color, bucket, a, b)| {
+                *color == 'b' && buckets.contains(bucket) && (a.is_some() || b.is_some())
+            })
+            .map(|&(color, bucket, ..)| (color, bucket))
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    assert_eq!(observed(&[0, 1, 2]), [('b', 1), ('b', 2)].into());
+    assert_eq!(observed(&[0]).len(), 0);
 }
 
 #[test]
@@ -118,11 +134,12 @@ fn refuse_uncertified_grain_aggregates_and_filters() {
         let measures = measures.iter().copied();
         assert_eq!(
             render("page", "visual", groups, measures, filters),
-            Err(NotRepresentable)
+            Err(NotRepresentable),
+            "{field:?} {filters:?}"
         );
     };
     let measures = [("Data", "First", None)];
-    for field in ["", "a\0b"] {
+    for field in ["", "a\0b", "@rfmCount0"] {
         check(field, &measures, &[]);
     }
     check("Color", &[], &[]);
@@ -133,6 +150,12 @@ fn refuse_uncertified_grain_aggregates_and_filters() {
         ("other", "visual", "text", json!(["a"])),
         ("page", "page", "text", json!([])),
         ("page", "page", "date", json!(["2026-01-02"])),
+        (
+            "page",
+            "page",
+            "f64",
+            json!([f64::from_bits(1).to_string()]),
+        ),
     ] {
         check("Color", &measures, &[f(scope, owner, ty, values)]);
     }
@@ -141,6 +164,8 @@ fn refuse_uncertified_grain_aggregates_and_filters() {
         f("visual", "visual", "i64", json!(["1"])),
     ];
     check("Color", &measures, &conflict);
+    let date = f("page", "page", "date", json!(["2026-01-02"]));
+    assert!(checked_filter("page", "visual", &date).is_err());
     for name in ["@rfmCount0", "groupCOUNT"] {
         assert!(!pilot_group(name));
     }

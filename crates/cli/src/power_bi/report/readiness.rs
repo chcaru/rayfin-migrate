@@ -10,6 +10,8 @@ use crate::power_bi::at_entry;
 const PILOT: &str = "de5f9faa9e1158f4d0251ae1fc4e65a8aedb81e2c65472263122fac49df8f5f1";
 #[cfg(test)]
 const DISTINCT: &str = "827bdd855d9e5bc5cc176137e71da357683671a4ba1a65ced168cbc4b6d734e7";
+#[cfg(test)]
+const RESERVED_GROUP: &str = "148a461dedbd0555e75d63b0fbdae0af96a1be75aedd5f95b347f61c288a0a8c";
 
 fn admitted(project: &ComparisonProject) -> bool {
     let parts: Vec<_> = project.definition_parts().collect();
@@ -18,7 +20,7 @@ fn admitted(project: &ComparisonProject) -> bool {
             digest == PILOT || {
                 #[cfg(test)]
                 {
-                    digest == DISTINCT
+                    digest == DISTINCT || digest == RESERVED_GROUP
                 }
                 #[cfg(not(test))]
                 {
@@ -52,7 +54,7 @@ pub(in crate::power_bi) fn compare_ready(
         .and_then(Result::ok)
         .filter(admitted)
         .ok_or_else(|| Error::Step("project not supported".into()))?;
-    // Both pins cover the complete opened definition, including the names the mapper checks.
+    // Each pin covers the complete opened definition, including the names the mapper checks.
     // Construct the witness only inside that mapper's parse, from the very same immutable input.
     compare_opened(Ok(project), bytes, |project, evidence| {
         let observed = match evidence {

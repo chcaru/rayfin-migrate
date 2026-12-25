@@ -33,6 +33,8 @@ pub(super) struct Service<'a> {
     pub session: &'a ReadSession,
     #[cfg(test)]
     pub checkpoint: &'a dyn Fn(&str),
+    #[cfg(test)]
+    pub extra_reply: bool,
 }
 
 #[derive(Default)]
@@ -169,6 +171,12 @@ impl Service<'_> {
             .collect();
         boundary.replay = true;
         boundary.module = None;
+        #[cfg(test)]
+        if self.extra_reply {
+            boundary
+                .buffered
+                .push_back(("extra".into(), Err(QueryFailure::NotRun)));
+        }
         let result = opened.compare(evidence, settings, &mut boundary);
         #[cfg(test)]
         (self.checkpoint)("settle");
@@ -460,6 +468,12 @@ fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
     let valid = ExecuteDaxQueriesTransport::new(pbi.clone(), w, m);
     assert!(matches!(valid.readiness_table_checked(&session, "wrong dax",
         |r| r.matches_arrow_query(&url, "expected dax")), Err(ReadTableFailure::Read(ReadFailure::Binding))));
+    let extra_args = valid.readiness_table_checked(&session, "expected dax", |request| {
+        assert!(request.matches_arrow_query(&url, "expected dax"));
+        request.clone().bytes(br#"{"query":"expected dax","args":[]}"#.to_vec())
+            .matches_arrow_query(&url, "expected dax")
+    });
+    assert!(matches!(extra_args, Err(ReadTableFailure::Read(ReadFailure::Binding))), "checked transport refused extra args");
     for (audience, json) in [
         (Audience::PowerBi, r#"{"query":"expected dax","args":[]}"#),
         (Audience::PowerBi, r#"{"query":"x","query":"expected dax"}"#),
@@ -469,7 +483,7 @@ fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
             .header("Accept", "application/vnd.apache.arrow.stream").header("content-type", "application/json");
         assert!(!req.matches_arrow_query(&url, "expected dax"));
     }
-    let service = Service { fabric: &fabric, pbi: &pbi, target: &target, session: &session, checkpoint: &|_| {} };
+    let service = Service { fabric: &fabric, pbi: &pbi, target: &target, session: &session, checkpoint: &|_| {}, extra_reply: false };
     let transport = ExecuteDaxQueriesTransport::new(pbi.clone(), w, r);
     let refresh = newest(vec![rfm_fabric::powerbi::RefreshEntry {
         request_id: rfm_fabric::attestation::Guid::parse(r).unwrap(), status: "Completed".into(),
@@ -481,6 +495,42 @@ fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
     let mut boundary = Boundary { service: &service, settings, refresh: &refresh, transport: &transport,
         url, lost: false, replay: false,
         module: None, evidence: Evidence::Missing, app_columns: vec![], buffered: VecDeque::new(), pending: vec![] };
+    struct CountFirst<'a, 'b>(&'a mut Boundary<'b>);
+    impl QueryBoundary for CountFirst<'_, '_> {
+        fn app(&mut self, r: AppRequest<'_>) -> Reply {
+            let result = if r.visual() == "e2000000000000000002" {
+                Ok(TypedResult {
+                    columns: [("[group0]", rfm_powerbi::comparison::NativeType::I64),
+                        ("[value0]", rfm_powerbi::comparison::NativeType::F64)]
+                        .map(|(name, ty)| ResultColumn { name: name.into(), ty }).into(),
+                    rows: vec![],
+                })
+            } else { Err(QueryFailure::NotRun) };
+            Reply { revision: Revision::Verified, result }
+        }
+        fn count(&mut self, r: CountPlan<'_>) -> Reply {
+            assert!(!self.0.lost);
+            let reply = self.0.count(r);
+            assert!(self.0.lost, "count first cannot certify an owner");
+            reply
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../powerbi/tests/fixtures/invented_comparison/invented_comparison.pbip");
+    let capture = rfm_powerbi::comparison::Capture::parse(include_bytes!(
+        "../../../powerbi/tests/fixtures/invented_comparison/capture.json"
+    )).unwrap();
+    let project = super::at_entry(&root, rfm_powerbi::comparison::join::ComparisonProject::open).unwrap().unwrap();
+    let compared = project.compare(Evidence::Capture(&capture), Settings {
+        report_id: capture.report_id(), model_id: capture.model_id(), report_revision: capture.report_revision(),
+        model_revision: capture.model_revision(), data_epoch: capture.data_epoch(), viewport: [1280, 720],
+        security_context: "invented-fixture-owner", ..settings
+    }, &mut CountFirst(&mut boundary));
+    assert!(boundary.lost, "count-first row was exercised");
+    assert_eq!(compared.pages[0].visuals.iter().find(|v| v.id == "e2000000000000000002").unwrap().values.reasons,
+        [rfm_ir::gates::ReportVisualReason::RevisionMismatch]);
+    assert_eq!(tokens.load(Ordering::SeqCst), 0);
+    assert!(server.requests().is_empty());
+    boundary.lost = false;
     for _ in 0..2 {
         assert_eq!(boundary.request(["page", "visual"], "module", "app", Statement::Send("test DAX"), []).revision, Revision::Mismatch);
         assert!(boundary.lost);

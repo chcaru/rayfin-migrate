@@ -5,7 +5,7 @@ use rfm_fabric::{
     attestation::Target,
     encoding::base64_encode,
     http::{Clock, ReadSession},
-    quota::RequestQuota,
+    quota::{Endpoint, RequestQuota},
 };
 use rfm_powerbi::{comparison::State, revision::Revision as Digest};
 
@@ -298,13 +298,34 @@ enum TestClock {
     LateResult,
     LateSend(usize),
     Advance(&'static str, usize, u64),
+    Pending,
+    ExtraReply,
+    RefusedCount,
 }
 
 fn exercise_leg(
     root: &Path,
-    (record, marker, responses): (Option<Value>, Option<&str>, [[f64; 3]; 2]),
+    data: (Option<Value>, Option<&str>, [[f64; 3]; 2]),
     alter: impl FnOnce(&mut Vec<Step>) -> usize,
     expected: [Verdict; 2],
+    timing: TestClock,
+) -> Vec<String> {
+    let scalar = if data.0.is_none() {
+        (Outcome::ProducedNotCompared, Some(Reason::NoRecord))
+    } else if expected == [HOLD; 2] {
+        HOLD
+    } else {
+        UNDECIDED
+    };
+    let verdicts = [scalar, expected[0], expected[1]];
+    exercise_card(root, data, alter, verdicts, timing)
+}
+
+fn exercise_card(
+    root: &Path,
+    (record, marker, responses): (Option<Value>, Option<&str>, [[f64; 3]; 2]),
+    alter: impl FnOnce(&mut Vec<Step>) -> usize,
+    verdicts: [Verdict; 3],
     timing: TestClock,
 ) -> Vec<String> {
     let budget = matches!(timing, TestClock::Budget(_));
@@ -339,6 +360,14 @@ fn exercise_leg(
     let dest = out.path().join("card");
     let mut proof = Vec::new();
     let mut steps = script(&local, marker, responses);
+    // Let an erroneous extra count get a valid reply rather than fail on the script.
+    let extra = match timing {
+        TestClock::Advance("app", 19, 28_500) => &steps[22..26],
+        TestClock::RefusedCount => &steps[22..23],
+        _ => &[],
+    };
+    let extra: Vec<_> = extra.iter().map(|s| s.2.clone()).collect();
+    let mut extra = extra.into_iter();
     let n = alter(&mut steps);
     let tokens = Arc::new(Tokens::default());
     let clock = Arc::new(FakeClock::new());
@@ -352,9 +381,10 @@ fn exercise_leg(
         TestClock::Budget(_) => steps.len(),
         _ => n,
     };
-    let replies: Vec<_> = steps[..sent].iter().map(|s| s.2.clone()).collect();
+    let replies: Vec<_> = steps.iter().map(|s| s.2.clone()).collect();
     let mut replies = replies.into_iter();
     let mut sends = 0;
+    let mut added_count = false;
     let mut eligible = [start; 2];
     let server = FakeServer::handle(move |request| {
         sends += 1;
@@ -376,7 +406,16 @@ fn exercise_leg(
         {
             server_clock.sleep(Duration::from_secs(240));
         }
-        let reply = replies.next().unwrap_or_else(|| HttpReply::status(599));
+        if sends == 23 && request.method == "POST" {
+            added_count = request.body_json()["query"]
+                .as_str()
+                .is_some_and(|q| q.starts_with("EVALUATE ROW(\"GroupCount\","));
+        }
+        let reply = added_count
+            .then(|| extra.next())
+            .flatten()
+            .or_else(|| replies.next())
+            .unwrap_or_else(|| HttpReply::status(599));
         if let Some(i) = op
             && repeated
             && reply.json_body()["status"] == "Running"
@@ -393,8 +432,15 @@ fn exercise_leg(
         AccessToken::new(bearer(audience))
     });
     let http = HttpClient::new(tokens.clone());
+    if matches!(timing, TestClock::Pending) {
+        let marker = out
+            .path()
+            .join("toy_test.endpoints.executeDaxQueries.pending");
+        fs::write(marker, "1800000000000 test").unwrap();
+    }
+    let quota = RequestQuota::shared_in(100, out.path()).for_endpoint(Endpoint::ExecuteDaxQueries);
     let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"))
-        .with_quota(Arc::new(RequestQuota::shared_in(100, out.path())));
+        .with_quota(Arc::new(quota));
     let fabric = FabricClient::with_base_url(http, server.base());
     let target = Target::parse(W, R, M).unwrap();
     let checkpoint = |phase: &str| {
@@ -411,17 +457,26 @@ fn exercise_leg(
         target: &target,
         session: &session,
         checkpoint: &checkpoint,
+        extra_reply: matches!(timing, TestClock::ExtraReply),
     };
     run_report(input(&entry, &dest, capture), |input, bytes| {
         if let Some(record) = &record {
             let mut stale = record.clone();
             let path = "/pages/0/visuals/0/provenance/observedAt";
-            *stale.pointer_mut(path).unwrap() = json!("2031-02-03T04:05:07Z");
+            if let Some(time) = stale.pointer_mut(path) {
+                *time = json!("2031-02-03T04:05:07Z");
+            }
             fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
         }
         compare_ready(input, bytes, |opened| {
             let (comparison, records) = service.compare(opened);
-            assert!(records.pending.is_empty());
+            let pending =
+                matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
+            assert_eq!(
+                records.pending,
+                pending.as_slice(),
+                "opening change row pending before send"
+            );
             proof = records.bindings;
             comparison
         })
@@ -454,27 +509,30 @@ fn exercise_leg(
         report.capture_digest,
         capture_bytes.as_deref().map(rfm_run::util::sha256)
     );
-    let scalar = if record.is_none() {
-        (Outcome::ProducedNotCompared, Some(Reason::NoRecord))
-    } else if expected == [HOLD; 2] {
-        HOLD
-    } else {
-        UNDECIDED
-    };
-    let verdicts = [scalar, expected[0], expected[1]];
-    for (id, verdict) in [SCALAR, BAR, LINE].into_iter().zip(verdicts) {
+    for (id, verdict) in
+        [BAR, LINE, SCALAR]
+            .into_iter()
+            .zip([verdicts[1], verdicts[2], verdicts[0]])
+    {
         let key = format!("{PAGE}/{id}");
         let v = report.visuals.iter().find(|v| v.id == key).unwrap();
-        assert_eq!((v.outcome, v.reasons.first().copied()), verdict);
+        assert_eq!(
+            (v.outcome, v.reasons.first().copied()),
+            verdict,
+            "card verdict for {id}"
+        );
         if verdict == HOLD {
             assert_eq!((v.candidate_rows, v.independent_count), (None, None));
         }
     }
     let wire = transcript(&server, &tokens, &steps, sent);
+    if matches!(timing, TestClock::RefusedCount) {
+        return proof;
+    }
     let selected: &[usize] = match n {
         47 => &[0, 1, 2, 1, 2],
         44 => &[0, 1, 2, 3, 4],
-        43 if expected == [HOLD; 2] => &[0, 1, 2, 3, 4],
+        43 if verdicts[1..] == [HOLD; 2] => &[0, 1, 2, 3, 4],
         43 => &[0, 1, 3, 4],
         36 if budget => &[0, 1, 1],
         40 if matches!(timing, TestClock::Advance("app", ..)) => &[0, 1, 3, 4],
@@ -493,6 +551,25 @@ fn exercise_leg(
         ];
         let hashes: Vec<_> = selected.iter().map(|&i| expected[i]).collect();
         assert_eq!(wire, hashes);
+        if n == 44 && verdicts[1..] == [MATCH; 2] {
+            let requests = server.requests();
+            #[rustfmt::skip]
+            let expected = [
+                (14, SCALAR, "pbi-p0-v0", "app"), (18, BAR, "pbi-p0-v1", "app"),
+                (22, BAR, "pbi-p0-v1", "count"), (26, LINE, "pbi-p0-v2", "app"),
+                (30, LINE, "pbi-p0-v2", "count"),
+            ].map(|(index, id, module, kind)| {
+                let record = record.as_ref().unwrap();
+                let body = requests[index].body_json();
+                let witness = json!([
+                    [PAGE, id], module, kind, "POST", format!("{}{}", server.base(), steps[index].0),
+                    "PowerBi", [W, R, M], record["report"]["revision"], record["model"]["revision"],
+                    record["model"]["dataEpoch"], body["query"], [], ""
+                ]);
+                rfm_run::util::sha256(witness.to_string().as_bytes())
+            });
+            assert_eq!(proof, expected, "owner/module/wire witness");
+        }
         println!("bindings: {proof:?}; wire: {wire:?}");
     }
     proof
@@ -837,4 +914,181 @@ fn closing_replicas_must_still_be_zero() {
     let mut reply = dataset();
     reply["queryScaleOutSettings"]["maxReadOnlyReplicas"] = json!(1);
     toy(tree.path(), 43, json_reply(reply), 44, [HOLD; 2]);
+}
+
+const fn held(reason: Reason) -> Verdict {
+    (Outcome::ProducedNotCompared, Some(reason))
+}
+
+#[test]
+fn opening_pending_quota_and_extra_replay_cannot_attest() {
+    let tree = distinct();
+    for (timing, sends) in [(TestClock::Pending, 13), (TestClock::ExtraReply, 44)] {
+        let data = (Some(capture(None)), None, VALUES);
+        assert!(exercise_leg(tree.path(), data, |_| sends, [HOLD; 2], timing).is_empty());
+    }
+}
+
+#[test]
+#[rustfmt::skip]
+fn missing_invalid_and_stale_observations_keep_their_card_precedence() {
+    let tree = distinct();
+    let root = tree.path();
+    let cases = [
+        ("bad time", "/pages/0/visuals/1/provenance/observedAt", json!("invalid"), Reason::CaptureFailed),
+        ("missing time", "/pages/0/visuals/1/provenance/observedAt", Value::Null, Reason::CaptureFailed),
+        ("bad owner", "/pages/0/visuals/1/provenance/binding", json!("none"), Reason::CaptureFailed),
+        ("fixture with bad state", "/idForm", json!("fixtureAlias"), Reason::RevisionMismatch),
+        ("old epoch", "/model/dataEpoch", json!(EPOCH.replacen("12345678", "22345678", 1)), Reason::RevisionMismatch),
+        ("wrong id and missing page", "/report/id", json!(W), Reason::RevisionMismatch),
+        ("missing page", "/pages/0/pageId", json!("other"), Reason::NoRecord),
+        ("bad state", "/pages/0/state/viewport/value", json!([640, 480]), Reason::UnsupportedState),
+    ];
+    for (case, field, value, reason) in cases {
+        let mut record = capture(None);
+        *record.pointer_mut(field).unwrap() = value;
+        if matches!(case, "wrong id and missing page" | "missing page") {
+            record["pages"][0]["pageId"] = json!("other");
+            record["pages"][0]["state"]["filters"]["value"][0]["ownerId"] = json!("other");
+        }
+        if matches!(case, "bad state" | "fixture with bad state" | "bad time") {
+            record["pages"][0]["state"]["viewport"]["value"] = json!([640, 480]);
+        }
+        let state: State = serde_json::from_value(record["pages"][0]["state"].clone()).unwrap();
+        record["pages"][0]["stateKey"] = json!(state.key().unwrap());
+        let n = if case == "fixture with bad state" { 14 } else { 36 };
+        assert_eq!(exercise_card(
+            root, (Some(record), None, VALUES), |s| if n == 14 { n } else { without_counts(s) },
+            [held(reason); 3], TestClock::Plain,
+        ).len(), if n == 14 { 0 } else { 3 }, "{case}");
+    }
+}
+
+#[test]
+fn every_bad_app_reply_still_checks_history_link_and_change_row() {
+    let tree = distinct();
+    let refusal = || {
+        HttpReply::status(200).bytes(
+            &rfm_fabric::encoding::base64_decode(include_str!(
+                "../../../../../../packages/kit/testdata/refusal.arrow.b64"
+            ))
+            .unwrap(),
+        )
+    };
+    for failed_app in [
+        HttpReply::status(401),
+        HttpReply::status(200).bytes(b"cut"),
+        refusal(),
+    ] {
+        for (i, drift) in [
+            (19, history("2031-02-03T04:05:08Z")),
+            (
+                20,
+                json_reply(json!({"id":R,"datasetId":W,"format":"PBIR"})),
+            ),
+            (21, change([1, 0, 0], None)),
+            (21, change([0; 3], Some("-"))),
+        ] {
+            exercise(
+                tree.path(),
+                capture(None),
+                None,
+                VALUES,
+                |s| {
+                    s[18].2 = failed_app.clone();
+                    s[i].2 = drift;
+                    s.drain(22..26);
+                    i + 1
+                },
+                [HOLD; 2],
+            );
+        }
+    }
+    let refused = (Outcome::ProducedValuesFailed, Some(Reason::AppQueryRefused));
+    for (record, fallback) in [
+        (None, held(Reason::NoRecord)),
+        (Some(capture(None)), MATCH),
+        (
+            {
+                let mut record = capture(None);
+                record["pages"][0]["visuals"][1]["provenance"]["observedAt"] = Value::Null;
+                Some(record)
+            },
+            held(Reason::CaptureFailed),
+        ),
+    ] {
+        let scalar = if fallback == MATCH {
+            UNDECIDED
+        } else {
+            fallback
+        };
+        exercise_card(
+            tree.path(),
+            (record, None, VALUES),
+            |s| {
+                s[18].2 = refusal();
+                if fallback == MATCH {
+                    s.drain(22..26);
+                    40
+                } else {
+                    without_counts(s)
+                }
+            },
+            [scalar, refused, fallback],
+            TestClock::Plain,
+        );
+    }
+}
+
+#[test]
+#[rustfmt::skip]
+fn pilot_count_render_refusal_does_not_send_or_certify_a_group() {
+    let tree = distinct();
+    for path in [
+        format!("{}/{BAR}/visual.json", project::VISUALS),
+        "Invented.SemanticModel/definition/tables/Invented.tmdl".into(),
+    ] {
+        let path = tree.path().join(path);
+        fs::write(&path, fs::read_to_string(&path).unwrap().replace("Bucket", "GroupCount")).unwrap();
+    }
+    let mut record: Value = serde_json::from_str(&capture(None).to_string().replace("Bucket", "GroupCount")).unwrap();
+    record["pages"][0]["visuals"][1]["window"] = json!({
+        "mode":"complete","offset":0,"shownDetailRows":3,"totalDetailRows":3,"sort":[],
+        "requested":null,"basis":"noReduction"
+    });
+    assert_eq!(exercise_card(
+        tree.path(), (Some(record), None, VALUES), |s| { s.remove(22); 43 },
+        [UNDECIDED, UNDECIDED, MATCH], TestClock::RefusedCount,
+    ).len(), 5);
+}
+
+#[test]
+#[rustfmt::skip]
+fn a_window_or_empty_pair_cannot_borrow_the_siblings_count() {
+    let tree = distinct();
+    for (case, outcome) in [
+        ("window", held(Reason::Windowed)),
+        ("empty", held(Reason::BothTablesEmpty)),
+        ("reduced", held(Reason::ReductionPossible)),
+    ] {
+        let mut record = capture(None);
+        let bar = &mut record["pages"][0]["visuals"][1];
+        if case == "window" {
+            bar["window"]["totalDetailRows"] = json!(4);
+        } else {
+            let shown = if case == "empty" { 0 } else { 2 };
+            bar["rows"].as_array_mut().unwrap().truncate(shown);
+            bar["window"]["shownDetailRows"] = json!(shown);
+        }
+        exercise_card(
+            tree.path(), (Some(record), None, VALUES),
+            |s| if case == "empty" {
+                s[18].2 = stream(&[("[group0]", Kind::Int), ("[value0]", Kind::Float)], 0,
+                    &[raw([vec![], vec![]]), raw([vec![], vec![]])]);
+                s[22].2 = stream(&[("[GroupCount]", Kind::Int8)], 1, &[raw([vec![], vec![0]])]);
+                44
+            } else if case == "window" { s.drain(22..26); 40 } else { 44 },
+            [UNDECIDED, outcome, MATCH], TestClock::Plain,
+        );
+    }
 }

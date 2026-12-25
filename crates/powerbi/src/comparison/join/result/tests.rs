@@ -64,6 +64,71 @@ fn count_cannot_be_a_total_band() {
 }
 
 #[test]
+#[rustfmt::skip]
+fn pilot_count_checks_dates_in_both_roles_and_needs_the_projection() {
+    let doc: Value = serde_json::from_slice(include_bytes!(
+        "../../../../tests/fixtures/invented_comparison/capture.json"
+    )).unwrap();
+    let page = &doc["pages"][0];
+    let visual = &page["visuals"][1];
+    let b = crate::budget::Budget::new(crate::Limits::default());
+    let text = |value: &Value| b.text(value.as_str().unwrap()).unwrap();
+    let binding = VisualBinding {
+        page: text(&page["pageId"]), visual: text(&visual["sdkVisualId"]), visual_type: text(&visual["kind"]),
+        sheet: "sheet:example".parse().unwrap(), query: "toy".into(),
+        columns: [("group", "Bucket", "[group0]"), ("measure", "Amount Total", "[value0]")]
+            .map(|(role, field, name)| ColumnBinding {
+                role, field: field.into(), table: "Invented".into(), result_column: name.into(), aggregate: None,
+            }).into(),
+    };
+    let plan = CountPlan { binding: &binding, filters: vec![] };
+    for slot in 0..2 {
+        for (reference, result, matches) in [
+            ("date", NativeType::DateTime, false), ("dateTime", NativeType::Date, false),
+            ("date", NativeType::Date, true),
+        ] {
+            let mut observed = doc.clone();
+            let visual = &mut observed["pages"][0]["visuals"][1];
+            visual["columns"][slot]["type"] = json!(reference);
+            for (i, row) in visual["rows"].as_array_mut().unwrap().iter_mut().enumerate() {
+                let suffix = if reference == "dateTime" { "T00:00:00" } else { "" };
+                row["cells"][slot] = json!(format!("2026-01-0{}{suffix}", i + 1));
+            }
+
+            let capture = Capture::parse(&serde_json::to_vec(&observed).unwrap()).unwrap();
+            let mut columns = binding.columns.iter().zip([NativeType::I64, NativeType::F64])
+                .map(|(col, ty)| ResultColumn { name: col.result_column.clone(), ty }).collect::<Vec<_>>();
+            columns[slot].ty = result;
+            assert_eq!(plan.pilot_dates_match(&capture, &columns), matches, "{slot} {reference} {result:?}");
+            columns.remove(slot);
+            assert!(!plan.pilot_dates_match(&capture, &columns), "missing slot {slot}");
+        }
+    }
+}
+
+#[test]
+#[rustfmt::skip]
+fn count_plan_omits_sort_keys_and_keeps_both_measures() {
+    let b = crate::budget::Budget::new(crate::Limits::default());
+    let text = |s| b.text(s).unwrap();
+    let mut binding = VisualBinding {
+        page: text("page"), visual: text("visual"), visual_type: text("barChart"),
+        sheet: "sheet:example".parse().unwrap(), query: "toy".into(),
+        columns: [("group", "Color", None), ("group", "Bucket", None), ("sort", "Rank", None),
+            ("measure", "First", None), ("aggregate", "Second", Some("MAX"))]
+            .map(|(role, field, aggregate)| ColumnBinding {
+                role, field: field.into(), table: "Data".into(), result_column: format!("[{field}]"), aggregate,
+            }).into(),
+    };
+    let dax = CountPlan { binding: &binding, filters: vec![] }.render_pilot_count().unwrap().unwrap();
+    assert!(!dax.contains("Rank"), "sort-only key is not part of the detail grain");
+    assert!(dax.contains("SUMMARIZECOLUMNS('Data'[Color], 'Data'[Bucket], \"@rfmCount0\", 'Data'[First], \"@rfmCount1\", MAX('Data'[Second]))"));
+    assert!(dax.contains("NOT ISBLANK([@rfmCount0]) || NOT ISBLANK([@rfmCount1])"));
+    binding.columns.retain(|b| b.role != "group");
+    assert_eq!(CountPlan { binding: &binding, filters: vec![] }.render_pilot_count().unwrap(), None);
+}
+
+#[test]
 fn window_cut_must_be_stable_even_before_the_tiebreaker() {
     let mut doc: Value = serde_json::from_slice(include_bytes!(
         "../../../../tests/fixtures/invented_comparison/capture.json"

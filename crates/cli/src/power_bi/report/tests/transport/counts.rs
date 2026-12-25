@@ -145,6 +145,7 @@ fn count_wire_shapes_and_revision_precedence() {
         ("nan", shape(wire(&[float], 1, &[f64::NAN.to_bits()], 0))),
         ("no rows", shape(wire(&[I64], 0, &[], 0))),
         ("two rows", shape(wire(&[I64], 2, &[3, 3], 0))),
+        ("over budget", failed(wire(&[I64], 10_001, &[3; 10_001], 0))),
         ("two columns", shape(wire(&[I64, spare], 1, &[3], 0))),
         ("two streams", failed([integer(3), integer(3)].concat())),
         ("trailing", failed(trailing)),
@@ -153,6 +154,7 @@ fn count_wire_shapes_and_revision_precedence() {
         ("refusal", (200, refusal.clone(), Disp::QueryFailed(Failure::Refused))),
         ("lookalike", failed(lookalike)),
         ("lost revision after data", lost(integer(3))),
+        ("unpublished count", (200, integer(3), Disp::Unverified(Revision::Unpublished))),
         ("lost revision after refusal", lost(refusal)),
     ];
     for (name, (status, bytes, expected)) in cases {
@@ -181,6 +183,7 @@ fn count_wire_shapes_and_revision_precedence() {
         );
         let expected = match (revision, count) {
             (Revision::Mismatch, _) => Some(Reason::RevisionMismatch),
+            (Revision::Unpublished, _) => Some(Reason::UnpublishedRevision),
             (_, Some(3)) => None,
             _ => Some(Reason::CompletenessUndecided),
         };
