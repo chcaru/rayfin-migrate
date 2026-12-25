@@ -122,7 +122,7 @@ fn script(project: &ComparisonProject, marker: Option<&str>, responses: [[f64; 3
             let path = path.strip_prefix(prefix)?;
             let payload = if path == "definition.pbir" {
                 let mut value: Value = serde_json::from_slice(bytes).unwrap();
-                value["datasetReference"] = json!({"byConnection":{"connectionString":format!("semanticModelId={M}")}});
+                value["datasetReference"] = json!({"byConnection":{"connectionString":format!("Data Source=powerbi://api.powerbi.com/v1.0/myorg/Workspace Toy;initial catalog=Toy;integrated security=ClaimsToken;semanticmodelid={M}")}});
                 base64_encode(&serde_json::to_vec(&value).unwrap())
             } else { base64_encode(bytes) };
             Some(part(path, payload))
@@ -135,7 +135,7 @@ fn script(project: &ComparisonProject, marker: Option<&str>, responses: [[f64; 3
     let pbir = ("Invented.Report/", R, "PBIR", "Report");
     let tmdl = ("Invented.SemanticModel/", M, "TMDL", "SemanticModel");
     let pair = || [
-        get(workspace.clone(), json!({"id":W, "displayName":"Toy"})),
+        get(workspace.clone(), json!({"id":W, "displayName":"Workspace Toy"})),
         item(R, "Report"), item(M, "SemanticModel"), report(), definition(pbir, "Toy"), definition(tmdl, "Toy"),
     ];
     let count = || stream(&[("[GroupCount]", Kind::Int8)], 1, &[raw([vec![], vec![3]])]);
@@ -427,7 +427,6 @@ fn exercise_leg(
         })
     })
     .unwrap();
-    let wire = transcript(&server, &tokens, &steps, sent);
     if budget {
         let elapsed = clock.now() - start;
         let waits = if repeated { 4 } else { 2 };
@@ -471,6 +470,7 @@ fn exercise_leg(
             assert_eq!((v.candidate_rows, v.independent_count), (None, None));
         }
     }
+    let wire = transcript(&server, &tokens, &steps, sent);
     let selected: &[usize] = match n {
         47 => &[0, 1, 2, 1, 2],
         44 => &[0, 1, 2, 3, 4],

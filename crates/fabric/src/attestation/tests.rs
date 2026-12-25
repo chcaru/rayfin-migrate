@@ -1,13 +1,14 @@
+use std::cell::Cell;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 
 use super::*;
-use crate::http::Clock;
+use crate::http::{Clock, Method};
 use crate::testing::{FakeClock, FakeServer, Reply};
 use crate::{AccessToken, Error, FabricClient, PowerBiClient, TokenProvider};
 
@@ -221,6 +222,112 @@ impl Clock for ExpiringClock {
     fn wall(&self) -> SystemTime {
         SystemTime::UNIX_EPOCH
     }
+}
+
+struct SessionCutoff {
+    start: Instant,
+    ticks: AtomicUsize,
+    cutoff: usize,
+    final_bytes: OnceLock<(Weak<ReadSession>, u64)>,
+}
+
+thread_local! { static DECODED: Cell<bool> = const { Cell::new(false) }; }
+
+impl SessionCutoff {
+    fn new(cutoff: usize) -> Arc<Self> {
+        Arc::new(Self {
+            start: Instant::now(),
+            ticks: AtomicUsize::new(0),
+            cutoff,
+            final_bytes: OnceLock::new(),
+        })
+    }
+}
+
+impl Clock for SessionCutoff {
+    fn now(&self) -> Instant {
+        let count = self.final_bytes.get().is_none_or(|(session, bytes)| {
+            session.upgrade().is_some_and(|s| s.traffic().1 == *bytes)
+        });
+        if DECODED.get() || (count && self.ticks.fetch_add(1, Ordering::Relaxed) >= self.cutoff) {
+            return self.start + Duration::from_secs(240);
+        }
+        self.start
+    }
+
+    fn sleep(&self, _: Duration) {
+        panic!("no retry expected")
+    }
+}
+
+#[test]
+fn session_rejects_a_complete_reply_at_the_acceptance_boundary() {
+    for (follow, path, body) in [
+        (false, READS[2].0, report()),
+        (
+            true,
+            "/v1/operations/dddddddd-dddd-dddd-dddd-dddddddddddd/result",
+            definitions::envelope(ItemKind::Report),
+        ),
+    ] {
+        let server = FakeServer::start(vec![ok(body.clone()), ok(body.clone())]);
+        let timely = Test::session(SessionCutoff::new(usize::MAX));
+        // After the final bytes: next read, EOF, transport acceptance, telemetry, then
+        // the reader's own acceptance. Tick zero was spent constructing the session.
+        let clock = SessionCutoff::new(5);
+        let late = Arc::new(Test::session(clock.clone()));
+        let bound = (Arc::downgrade(&late), body.to_string().len() as u64);
+        assert!(clock.final_bytes.set(bound).is_ok());
+        let response = |session| {
+            if follow {
+                ready_follow(session, server.url(path))
+            } else {
+                ready_read(session, Method::Get, Audience::PowerBi, server.url(path))
+            }
+        };
+        assert_eq!(
+            response(&timely).unwrap().json::<Value>("test").unwrap(),
+            body
+        );
+        assert_eq!(
+            response(&late).map(|reply| reply.json::<Value>("test").unwrap()),
+            Err(RevisionMismatch::new(Cause::Deadline)),
+            "complete reply for {path}"
+        );
+        assert_eq!(clock.ticks.load(Ordering::Relaxed), 6);
+    }
+}
+
+#[test]
+fn session_rejects_a_successful_decode_after_its_deadline() {
+    #[derive(Debug, PartialEq)]
+    struct Probe;
+    impl<'de> serde::Deserialize<'de> for Probe {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            <Value as serde::Deserialize>::deserialize(d)?;
+            DECODED.set(true);
+            Ok(Self)
+        }
+    }
+    let server = FakeServer::start(vec![ok(report())]);
+    let session = Test::session(SessionCutoff::new(usize::MAX));
+    let url = server.url(READS[2].0);
+    let reply = ready_read(&session, Method::Get, Audience::PowerBi, url).unwrap();
+    let result = ready_decode::<Probe>(&session, &reply);
+    assert!(DECODED.replace(false));
+    assert_eq!(result, Err(RevisionMismatch::new(Cause::Deadline)));
+}
+
+#[test]
+fn session_report_requires_an_object_even_if_the_array_deserializes() {
+    let positional = ok(json!([R, M, "PBIR"]));
+    let t = Test::new(vec![positional.clone(), positional]);
+    assert_eq!(t.pbi.check_report(&target(), t.deadline), Ok(()));
+    let session = Test::session(Arc::new(FakeClock::new()));
+    assert_eq!(
+        t.pbi.readiness_report(&session, &target()),
+        Err(mismatch(2, Cause::InvalidReply))
+    );
 }
 
 #[test]

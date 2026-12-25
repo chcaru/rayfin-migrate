@@ -429,6 +429,19 @@ fn serve(
     if let Ok(mut all) = recorded.lock() {
         all.push(request);
     }
+    let write_result = |stage, result: std::io::Result<()>| {
+        result
+            .inspect_err(|error| {
+                eprintln!(
+                    "fake reply HTTP {}, {} body bytes, {stage}: {:?} (OS {:?})",
+                    reply.status,
+                    reply.body.len(),
+                    error.kind(),
+                    error.raw_os_error()
+                );
+            })
+            .ok()
+    };
     if reply.hang {
         if reply.status != 0 {
             let mut out = &stream;
@@ -460,7 +473,7 @@ fn serve(
         "Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     ));
-    out.write_all(head.as_bytes()).ok()?;
-    out.write_all(&body).ok()?;
-    out.flush().ok()
+    write_result("headers", out.write_all(head.as_bytes()))?;
+    write_result("body", out.write_all(&body))?;
+    write_result("flush", out.flush())
 }

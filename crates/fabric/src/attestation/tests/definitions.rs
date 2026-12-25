@@ -127,7 +127,7 @@ fn paired_reads_check_every_input_before_using_the_definitions() {
     );
 }
 
-fn envelope(kind: ItemKind) -> Value {
+pub(super) fn envelope(kind: ItemKind) -> Value {
     #[rustfmt::skip]
     let paths = match kind {
         ItemKind::Report => ["definition.pbir", "definition/report.json", "definition/version.json", "definition/pages/pages.json"],
@@ -171,7 +171,7 @@ const OTHER_STATE: &str = "/v1/operations/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
 const OTHER_RESULT: &str = "/v1/operations/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/result";
 
 struct PairRun {
-    result: Result<(), RevisionMismatch>,
+    result: Result<(String, String), RevisionMismatch>,
     definitions: Vec<(String, u64)>,
     waits: Vec<Duration>,
 }
@@ -183,7 +183,7 @@ fn readiness_pair<const N: usize>(posts: [Reply; 2], followups: [Reply; N]) -> P
     let mut replies = [
         ok(json!({"id":W,"displayName":"Workspace Toy"})),
         ok(report_item(R, "Report")),
-        ok(report_item(M, "SemanticModel")),
+        ok(json!({"workspaceId":W,"id":M,"type":"SemanticModel","displayName":"Toy Model"})),
         ok(report()),
     ]
     .into_iter()
@@ -206,11 +206,84 @@ fn readiness_pair<const N: usize>(posts: [Reply; 2], followups: [Reply; N]) -> P
     let fabric = FabricClient::with_base_url(http.clone(), server.base());
     let pbi = PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg"));
     let session = Test::session(clock.clone());
-    let result = fabric.readiness_definition_pair(&pbi, &session, &target(), |_, _, _, _| Ok(()));
+    let result =
+        fabric.readiness_definition_pair(&pbi, &session, &target(), |_, _, workspace, model| {
+            Ok((workspace.to_owned(), model.to_owned()))
+        });
     PairRun {
         result,
         definitions: std::mem::take(&mut *trace.lock().unwrap()),
         waits: clock.sleeps(),
+    }
+}
+
+#[test]
+fn readiness_pair_passes_expanded_names_and_accepts_a_date_only_state() {
+    let post = |id, path| {
+        Reply::status(202)
+            .header("x-ms-operation-id", id)
+            .header("location", &format!("http://regional.invalid:81{path}"))
+            .header("retry-after", "20")
+    };
+    let done = || {
+        ok(json!({"status":"Succeeded", "percentComplete":100,
+            "createdTimeUtc":START, "lastUpdatedTimeUtc":END}))
+        .header("date", "Fri, 15 Jan 2027 08:00:20 GMT")
+    };
+    let run = readiness_pair(
+        [post(E, STATE).bytes(b"null"), post(OTHER_OP, OTHER_STATE)],
+        [
+            done(),
+            ok(envelope(ItemKind::Report)),
+            done(),
+            ok(envelope(ItemKind::SemanticModel)),
+        ],
+    );
+    assert_eq!(
+        run.result,
+        Ok(("Workspace Toy".into(), "Toy Model".into())),
+        "the matcher must receive the checked display names after both state replies"
+    );
+    let paths = [REPORT, MODEL, STATE, RESULT, OTHER_STATE, OTHER_RESULT];
+    let times = [0, 0, 20, 20, 20, 20];
+    let expected: Vec<_> = std::iter::zip(paths.map(str::to_owned), times).collect();
+    assert_eq!(run.definitions, expected);
+}
+
+#[test]
+fn readiness_operation_retry_after_defaults_floors_and_rejects() {
+    for (headers, delay, cause) in [
+        (&[][..], 3, None),
+        (&["0"][..], 1, None),
+        (&["Fri, 15 Jan 2027 08:00:04 GMT"][..], 4, None),
+        (&["Fri, 15 Jan 2027 07:59:59 GMT"][..], 1, None),
+        (&["invalid"][..], 0, Some(Cause::InvalidReply)),
+        (&["5", "7"][..], 0, Some(Cause::Evidence)),
+    ] {
+        let accepted = headers
+            .iter()
+            .fold(accept(), |reply, value| reply.header("Retry-After", value));
+        let run = readiness_pair(
+            [accepted, ok(envelope(ItemKind::SemanticModel))],
+            [state("Succeeded"), ok(envelope(ItemKind::Report))],
+        );
+        assert_eq!(
+            run.result.err().map(|error| error.cause),
+            cause,
+            "{headers:?}"
+        );
+        let mut expected = vec![(REPORT.to_owned(), 0)];
+        if cause.is_none() {
+            expected.extend(
+                [(MODEL, 0), (STATE, delay), (RESULT, delay)].map(|(p, t)| (p.to_owned(), t)),
+            );
+        }
+        assert_eq!(run.definitions, expected, "{headers:?}");
+        assert_eq!(
+            run.waits,
+            (delay > 0).then(|| Duration::from_secs(delay)).as_slice(),
+            "{headers:?}"
+        );
     }
 }
 
@@ -254,19 +327,24 @@ fn readiness_pair_polls_only_the_accepted_side_when_other_is_synchronous() {
     let pending = || accept().header("retry-after", "5");
     let report = || ok(envelope(ItemKind::Report));
     let model = || ok(envelope(ItemKind::SemanticModel));
-    for (posts, reply) in [
-        ([report(), pending()], model()),
-        ([pending(), model()], report()),
+    for (immediate, posts, reply) in [
+        ("report", [report(), pending()], model()),
+        ("model", [pending(), model()], report()),
     ] {
         let run = readiness_pair(posts, [state("Succeeded"), reply]);
         run.result
-            .expect("one immediate and one accepted definition");
+            .unwrap_or_else(|error| panic!("{immediate} synchronous: {error:?}"));
         assert_eq!(
             run.definitions,
             [(REPORT, 0), (MODEL, 0), (STATE, 5), (RESULT, 5)]
-                .map(|(path, at)| (path.to_owned(), at))
+                .map(|(path, at)| (path.to_owned(), at)),
+            "{immediate} synchronous"
         );
-        assert_eq!(run.waits, [Duration::from_secs(5)]);
+        assert_eq!(
+            run.waits,
+            [Duration::from_secs(5)],
+            "{immediate} synchronous"
+        );
     }
 }
 
@@ -445,7 +523,7 @@ fn definition_refusals_and_limited_successes_are_unverifiable() {
         ];
         for (reply, cause) in cases {
             let t = Test::new(vec![reply.clone()]);
-            assert_eq!(read(&t, kind, 0).unwrap_err().cause, cause);
+            assert_eq!(read(&t, kind, 0).unwrap_err().cause, cause, "legacy {path}");
             trace(&t, path, &[]);
             session_definition(vec![reply], kind, cause, 1);
         }
@@ -458,9 +536,11 @@ fn session_definition(replies: Vec<Reply>, kind: ItemKind, cause: Cause, sends: 
     assert_eq!(
         t.fabric
             .readiness_definition(&session, &target(), kind)
-            .unwrap_err()
-            .cause,
-        cause
+            .map(|_| ())
+            .map_err(|e| e.cause),
+        Err(cause),
+        "session {}",
+        kind.item_type()
     );
     assert_eq!(t.server.requests_at_least(sends).len(), sends);
 }

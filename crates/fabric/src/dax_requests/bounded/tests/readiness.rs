@@ -422,6 +422,29 @@ fn readiness_query_wire_and_reply_contract() {
 }
 
 #[test]
+fn ordinary_readiness_query_cannot_use_partial_http_success() {
+    let data = row(Kind::Int, 7i64.to_le_bytes().to_vec());
+    let replies = [200, 206].map(|status| Reply::status(status).bytes(&data));
+    let server = FakeServer::start(replies.into());
+    let dir = ReadSession::test_scratch();
+    let mut tx = super::transport(&server, HttpClient::new(Arc::new(StaticTokens)));
+    tx.client = tx
+        .client
+        .with_quota(Arc::new(RequestQuota::shared_in(0, dir.path())));
+    let session = ReadSession::with_test_tokens(Arc::new(FakeClock::new()), test_tokens(|_, _| {}));
+    let rows = |table: super::ReadTable| table.table.table.rows;
+    assert_eq!(
+        tx.readiness_table(&session, QUERY).map(rows),
+        Ok(vec![vec![DaxValue::Int64(7)]])
+    );
+    assert_eq!(
+        tx.readiness_table(&session, QUERY).map(rows),
+        Err(ReadFailure::Incomplete.into())
+    );
+    assert_eq!(session.traffic(), (2, 2 * data.len() as u64));
+}
+
+#[test]
 fn readiness_query_admission_and_shared_cutoffs() {
     use ReadFailure::{Binding, Deadline, NotRun};
     let data = row(Kind::Int, 7i64.to_le_bytes().to_vec());

@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Test more Power BI comparison reads
+
+Loopback tests cover definition names and waits, late or non-object replies, and
+query replies marked as partial (HTTP 206). No command changes.
+
 ## 2026-12-24: Refuse three uncertain Tableau dual-axis arrangements
 
 Three previously planned worksheets now refuse as `layerCopies`; the census's private list
