@@ -178,6 +178,27 @@ $observed.columns = @('Field|int','Other|nvarchar(9)')
 Assert-Case (Compare-Tables $emptyJoin $readQuery).matched 'An empty joined view with the exact catalog columns matches.'
 $observed.columns = @('Field|int','Other|nvarchar(20)')
 Assert-Case (!(Compare-Tables $emptyJoin $readQuery).matched) 'Empty join must reject the wrong source width.'
+$queryOracle.queries[0].result.columns[1].name = 'Banner'
+$joined.queries[0].columns[1].alias = 'Banner'
+$emptyAlias = @{ tables=@(); queries=@(Read-QueryCases $frozen 'invented-bundle' $queryOracle $joined) }
+$observed.columns = @('Field|int','Banner|nvarchar(9)')
+Assert-Case (Compare-Tables $emptyAlias $readQuery).matched 'DAO names the empty alias; its bound source supplies the width.'
+foreach ($columns in @(@('Field|int','Other|nvarchar(9)'), @('Field|int','Banner|nvarchar(20)'))) {
+    $observed.columns = $columns
+    Assert-Case (!(Compare-Tables $emptyAlias $readQuery).matched) 'An underlying name or wrong width cannot match an empty alias.'
+}
+foreach ($bad in 'Other','banner') {
+    $joined.queries[0].columns[1].alias = $bad
+    try {
+        $null = Read-QueryCases $frozen 'invented-bundle' $queryOracle $joined
+        throw "Unexpected acceptance of a non-exact reported alias: $bad."
+    } catch { if ($_.Exception.Message -cne 'Result field differs from the export.') { throw } }
+}
+$joined.queries[0].columns[1] = @{ table='t0001'; field='Field'; alias='Banner' }
+try {
+    $null = Read-QueryCases $frozen 'invented-bundle' $queryOracle $joined
+    throw 'Unexpected acceptance of an alias bound to a field of another type.'
+} catch { if ($_.Exception.Message -cne 'Result field differs from the export.') { throw } }
 $QueryCli = $null
 'Query readback: column order and facets, hash occurrences and reserved schemas.'
 

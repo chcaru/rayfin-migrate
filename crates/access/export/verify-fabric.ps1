@@ -163,12 +163,16 @@ function Read-QueryCases($Entry, [string]$Bundle, $Oracle, $Report) {
         $columns = @(for ($n = 0; $n -lt $sources[0].result.columns.Count; $n++) {
             $col = $sources[0].result.columns[$n]
             $source = $tables
+            $fieldName = $col.name
             if ($joined) {
                 $slot = $q.columns[$n]
                 $source = @($Oracle.tables | Where-Object id -CEQ $slot.table)
-                if ($source.Count -ne 1 -or $slot.field -cne $col.name) { throw 'Result field differs from the export.' }
+                if ($source.Count -ne 1 -or
+                    ($null -ne $slot.alias -and $slot.alias -cne $col.name) -or
+                    ($null -eq $slot.alias -and $slot.field -cne $col.name)) { throw 'Result field differs from the export.' }
+                $fieldName = $slot.field
             }
-            $field = @($source[0].fields | Where-Object name -CEQ $col.name)
+            $field = @($source[0].fields | Where-Object name -CEQ $fieldName)
             if ($field.Count -ne 1 -or $field[0].type -cne $col.type -or
                 $field[0].typeCode -ne $col.typeCode) { throw 'Result field differs from the export.' }
             $type = switch -CaseSensitive ($col.type) {

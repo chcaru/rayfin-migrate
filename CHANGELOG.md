@@ -8,6 +8,17 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: Carry nested Access inner joins and column aliases
+
+On a rerun of `access data`, a saved SELECT that joins two to five carried tables can
+become a view. Each inner join must use one equality of stored Long Integer fields,
+and one that is an operand of another must be in parentheses. A named field in such
+a join can have an alias. Chains without parentheses, outer joins, table aliases and
+aliases in one-table queries stay refused; the [guide](docs/sources/access.md#queries)
+gives the limits. Views carried before keep their SQL. But if the rows of a newly
+carried join differ from Access's, all query views are withheld and the command exits
+nonzero. The converter compares the rows with its own evaluation; it runs no SQL.
+
 ## 2026-12-24: Test Power BI comparison card decisions
 
 Loopback tests cover authority, counts and replay. No command reaches the comparison.

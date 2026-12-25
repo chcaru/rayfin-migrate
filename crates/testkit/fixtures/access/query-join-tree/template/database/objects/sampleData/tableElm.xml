@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:od="urn:schemas-microsoft-com:officedata">
+<xsd:schema>
+<xsd:element name="dataroot">
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element ref="Elm" minOccurs="0" maxOccurs="unbounded"/>
+</xsd:sequence>
+<xsd:attribute name="generated" type="xsd:dateTime"/>
+</xsd:complexType>
+</xsd:element>
+<xsd:element name="Elm">
+<xsd:annotation>
+<xsd:appinfo/>
+</xsd:annotation>
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element name="EId" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="EKey" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="Alt" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="Mark" minOccurs="0" od:jetType="text" od:sqlSType="nvarchar">
+<xsd:simpleType>
+<xsd:restriction base="xsd:string">
+<xsd:maxLength value="20"/>
+</xsd:restriction>
+</xsd:simpleType>
+</xsd:element>
+</xsd:sequence>
+</xsd:complexType>
+</xsd:element>
+</xsd:schema>
+<dataroot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" generated="2000-01-01T00:00:00">
+<Elm>
+<EId>41</EId>
+<EKey>1000</EKey>
+<Alt>2000</Alt>
+<Mark>e-red</Mark>
+</Elm>
+<Elm>
+<EId>42</EId>
+<EKey>1000</EKey>
+<Alt>3000</Alt>
+<Mark>e-blue</Mark>
+</Elm>
+<Elm>
+<EId>43</EId>
+<EKey>2000</EKey>
+<Alt>1000</Alt>
+<Mark>e-green</Mark>
+</Elm>
+<Elm>
+<EId>44</EId>
+<Alt>1000</Alt>
+<Mark>e-null</Mark>
+</Elm>
+<Elm>
+<EId>45</EId>
+<EKey>5000</EKey>
+<Alt>1000</Alt>
+<Mark>e-miss</Mark>
+</Elm>
+</dataroot>
+</root>

@@ -1,0 +1,6 @@
+dbMemo "SQL" ="SELECT Atlas.AId\015\012FROM Atlas;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

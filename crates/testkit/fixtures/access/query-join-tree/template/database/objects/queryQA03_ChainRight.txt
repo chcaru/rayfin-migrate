@@ -1,0 +1,7 @@
+dbMemo "SQL" ="SELECT Cedar.CId, Atlas.AId\015\012FROM Atlas INNER JOIN (Birch INNER JOIN Cedar"
+    " ON Birch.ToC=Cedar.CKey) ON Birch.BKey=Atlas.ToB;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

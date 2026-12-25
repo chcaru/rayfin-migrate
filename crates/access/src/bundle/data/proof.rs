@@ -403,7 +403,7 @@ pub(super) fn identifier(input: &mut &str) -> Option<String> {
     }
 }
 
-fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
+pub(super) fn insert(plan: &TablePlan<'_>, input: &mut &str) -> Option<Row> {
     if !consume(input, " (") {
         return None;
     }

@@ -85,21 +85,78 @@ fn slots<'a>(view: &'a View<'_>) -> impl Iterator<Item = (usize, usize)> + 'a {
         .chain(view.join.iter().flat_map(|j| j.slots.iter().copied()))
 }
 
-fn hash_sql(view: &View<'_>, pair: [&TablePlan<'_>; 2]) -> io::Result<Vec<u8>> {
+fn hash_sql(view: &View<'_>, plans: &[&TablePlan<'_>]) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
+    let columns = &view
+        .query
+        .result
+        .as_ref()
+        .ok_or(io::ErrorKind::InvalidData)?
+        .columns;
     sql::hash_view(
         &mut bytes,
         view.query.id,
         "rfm_query",
         &view.query.name,
-        slots(view).map(|(s, i)| {
+        slots(view).zip(columns).map(|((s, i), col)| {
             (
-                pair[s].kinds[i].ok_or(io::ErrorKind::InvalidData),
-                pair[s].table.fields[i].name.as_str(),
+                plans[s].kinds[i].ok_or(io::ErrorKind::InvalidData),
+                col.name.as_str(),
             )
         }),
     )?;
     Ok(bytes)
+}
+
+fn view_plans<'a, 'p>(
+    view: &View<'_>,
+    plans: &'p BTreeMap<TableId, TablePlan<'a>>,
+) -> Vec<&'p TablePlan<'a>> {
+    view.join.as_ref().map_or_else(
+        || vec![&plans[&view.table]],
+        |j| j.tables.iter().map(|id| &plans[id]).collect(),
+    )
+}
+
+fn view_sql(view: &View<'_>, plans: &[&TablePlan<'_>]) -> io::Result<String> {
+    const SOURCE: [&str; 5] = ["s", "r", "t", "u", "v"];
+    let slot = |(s, i): (usize, usize)| {
+        format!(
+            "{}.{}",
+            SOURCE[s],
+            identifier(&plans[s].table.fields[i].name)
+        )
+    };
+    let columns = &view
+        .query
+        .result
+        .as_ref()
+        .ok_or(io::ErrorKind::InvalidData)?
+        .columns;
+    let fields = slots(view)
+        .zip(columns)
+        .map(|(field, col)| format!("{} AS {}", slot(field), identifier(&col.name)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut sql = format!(
+        "CREATE VIEW [rfm_query].{} AS\nSELECT {fields} FROM [dbo].{} AS s",
+        identifier(&view.query.name),
+        identifier(&plans[0].table.name)
+    );
+    if let Some(join) = &view.join {
+        for &[left, right] in &join.edges {
+            let _ = write!(
+                sql,
+                " INNER JOIN [dbo].{} AS {} ON {} = {}",
+                identifier(&plans[right.0].table.name),
+                SOURCE[right.0],
+                slot(left),
+                slot(right)
+            );
+        }
+    }
+    sql.push_str(";\n");
+    Ok(sql)
 }
 
 pub(super) fn emit(
@@ -111,33 +168,10 @@ pub(super) fn emit(
     fs::create_dir(project.join("Views"))?;
     fs::write(project.join("Views").join("schema.sql"), SCHEMA)?;
     for (&id, view) in views {
-        let plan = &plans[&view.table];
         let name = format!("{id}.sql");
-        let pair = [plan, view.join.as_ref().map_or(plan, |j| &plans[&j.right])];
-        let tail = view.join.as_ref().map_or_else(String::new, |j| {
-            format!(
-                " INNER JOIN [dbo].{} AS r ON s.{} = r.{}",
-                identifier(&pair[1].table.name),
-                identifier(&plan.table.fields[j.keys[0]].name),
-                identifier(&pair[1].table.fields[j.keys[1]].name)
-            )
-        });
-        let fields = slots(view)
-            .map(|(s, i)| {
-                let col = identifier(&pair[s].table.fields[i].name);
-                format!("{}.{col} AS {col}", ["s", "r"][s])
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        fs::write(
-            project.join("Views").join(&name),
-            format!(
-                "CREATE VIEW [rfm_query].{} AS\nSELECT {fields} FROM [dbo].{} AS s{tail};\n",
-                identifier(&view.query.name),
-                identifier(&plan.table.name),
-            ),
-        )?;
-        fs::write(project.join("Check").join(&name), hash_sql(view, pair)?)?;
+        let sources = view_plans(view, plans);
+        fs::write(project.join("Views").join(&name), view_sql(view, &sources)?)?;
+        fs::write(project.join("Check").join(&name), hash_sql(view, &sources)?)?;
     }
     fs::write(
         project.join("database.sqlproj"),
@@ -214,80 +248,237 @@ fn observed_join(
     mut sql: &str,
     view: &View<'_>,
     join: &query::Join,
-    pair: [&TablePlan<'_>; 2],
-) -> bool {
-    let named = |sql: &mut &str, prefix, name: &str| {
-        consume(sql, prefix) && proof::identifier(sql).is_some_and(|got| got == name)
+    plans: &[&TablePlan<'_>],
+) -> Option<()> {
+    let alias = |sql: &mut &str| {
+        let (name, rest) = sql.split_at_checked(1)?;
+        *sql = rest;
+        ["s", "r", "t", "u", "v"].iter().position(|&a| a == name)
     };
-    let slot = |sql: &mut &str, s: usize, i: usize| {
-        named(sql, ["s.", "r."][s], &pair[s].table.fields[i].name)
+    let field = |sql: &mut &str| {
+        let a = alias(sql)?;
+        consume(sql, ".").then_some(())?;
+        Some((a, proof::identifier(sql)?))
     };
-    if !named(&mut sql, "CREATE VIEW [rfm_query].", &view.query.name)
+    let source = |sql: &mut &str, s: usize, declared: &mut [Option<usize>; 5]| {
+        if !consume(sql, "[dbo].")
+            || proof::identifier(sql)? != plans[s].table.name
+            || !consume(sql, " AS ")
+        {
+            return None;
+        }
+        let a = alias(sql)?;
+        (a == s && declared[a].replace(s).is_none()).then_some(())
+    };
+    let matches =
+        |(a, name): &(usize, String), (s, i): (usize, usize), declared: &[Option<usize>; 5]| {
+            declared[*a] == Some(s) && *name == plans[s].table.fields[i].name
+        };
+    if !consume(&mut sql, "CREATE VIEW [rfm_query].")
+        || proof::identifier(&mut sql)? != view.query.name
         || !consume(&mut sql, " AS\nSELECT ")
     {
-        return false;
+        return None;
     }
-    let Some(result) = &view.query.result else {
-        return false;
-    };
-    for (n, (&(s, i), col)) in join.slots.iter().zip(&result.columns).enumerate() {
-        if (n != 0 && !consume(&mut sql, ", "))
-            || !slot(&mut sql, s, i)
-            || !named(&mut sql, " AS ", &col.name)
-        {
-            return false;
+    let mut outputs = Vec::new();
+    loop {
+        let f = field(&mut sql)?;
+        consume(&mut sql, " AS ").then_some(())?;
+        outputs.push((f, proof::identifier(&mut sql)?));
+        if !consume(&mut sql, ", ") {
+            break;
+        }
+        if outputs.len() == 255 {
+            return None;
         }
     }
-    named(&mut sql, " FROM [dbo].", &pair[0].table.name)
-        && named(&mut sql, " AS s INNER JOIN [dbo].", &pair[1].table.name)
-        && consume(&mut sql, " AS r ON ")
-        && slot(&mut sql, 0, join.keys[0])
-        && consume(&mut sql, " = ")
-        && slot(&mut sql, 1, join.keys[1])
+    if !consume(&mut sql, " FROM ") {
+        return None;
+    }
+    let mut declared = [None; 5];
+    source(&mut sql, 0, &mut declared)?;
+    let mut edges = join.edges.iter();
+    while consume(&mut sql, " INNER JOIN ") {
+        let &[left, right] = edges.next()?;
+        source(&mut sql, right.0, &mut declared)?;
+        consume(&mut sql, " ON ").then_some(())?;
+        let a = field(&mut sql)?;
+        consume(&mut sql, " = ").then_some(())?;
+        let b = field(&mut sql)?;
+        if !matches(&a, left, &declared) || !matches(&b, right, &declared) {
+            return None;
+        }
+    }
+    let columns = &view.query.result.as_ref()?.columns;
+    (edges.next().is_none()
         && sql == ";\n"
+        && outputs.len() == join.slots.len()
+        && outputs.len() == columns.len()
+        && outputs
+            .iter()
+            .zip(&join.slots)
+            .zip(columns)
+            .all(|(((field, label), &slot), column)| {
+                matches(field, slot, &declared) && *label == column.name
+            }))
+    .then_some(())
 }
 
-fn join_rows(
-    view: &View<'_>,
+fn evaluate(
     join: &query::Join,
-    pair: [&TablePlan<'_>; 2],
-    rows: [&[Row]; 2],
-    bag: &mut Bag,
+    plans: &[&TablePlan<'_>],
+    rows: &[&[Row]],
+    count: u64,
     budget: &ReadBudget,
+    mut add: impl FnMut(&[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
     let slot = |s: usize, i| {
-        pair[s].table.fields[..i]
+        plans[s].table.fields[..i]
             .iter()
             .filter(|f| f.in_row)
             .count()
     };
-    let [a, b] = [slot(0, join.keys[0]), slot(1, join.keys[1])];
     let slots: Vec<_> = join.slots.iter().map(|&(s, i)| (s, slot(s, i))).collect();
-    let count = view.query.result.as_ref().map_or(0, |q| q.count);
-    let mut n = 0;
-    for l in rows[0] {
-        if l[a] == Cell::Null {
-            continue;
+    for (plan, rows) in plans.iter().zip(rows) {
+        if plan
+            .table
+            .rows
+            .as_ref()
+            .is_none_or(|r| r.count != rows.len() as u64)
+        {
+            return Ok(false);
         }
-        for r in rows[1] {
-            if l[a] != r[b] {
-                continue;
-            }
-            if n == count {
-                return Ok(false);
-            }
-            n += 1;
-            let row = [l, r];
-            add(
-                bag,
-                view.query.id,
-                slots.iter().map(|&(s, i)| &row[s][i]),
-                Side::Actual,
-                budget,
-            )?;
+        if join.extended {
+            budget
+                .charge(rows.iter().map(|row| row_cost(row)).sum())
+                .map_err(BundleError::from)?;
         }
     }
-    Ok(n == count)
+    budget
+        .charge((rows[0].len() * size_of::<[usize; 5]>()) as u64)
+        .map_err(BundleError::from)?;
+    let mut left: Vec<_> = (0..rows[0].len()).map(|i| [i, 0, 0, 0, 0]).collect();
+    let mut line = Vec::new();
+    for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
+        let candidate = left.len() * rows[b].len();
+        if candidate > 4096 {
+            return Err(
+                BundleError::Budget(rfm_bounded::budget::Spent::Steps { limit: 4096 }).into(),
+            );
+        }
+        budget
+            .step(128 * candidate as u64)
+            .map_err(BundleError::from)?;
+        let (i, j) = (slot(a, i), slot(b, j));
+        let final_edge = n + 1 == join.edges.len();
+        let mut next = Vec::new();
+        let mut hits = 0;
+        for identity in &left {
+            let key = &rows[a][identity[a]][i];
+            if *key == Cell::Null {
+                continue;
+            }
+            for (r, row) in rows[b].iter().enumerate() {
+                if key != &row[j] {
+                    continue;
+                }
+                let mut occurrence = *identity;
+                occurrence[b] = r;
+                if final_edge {
+                    if hits == count {
+                        return Ok(false);
+                    }
+                    hits += 1;
+                    line.clear();
+                    line.extend(slots.iter().map(|&(s, i)| &rows[s][occurrence[s]][i]));
+                    budget
+                        .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
+                        .map_err(BundleError::from)?;
+                    add(&line)?;
+                } else {
+                    budget.record::<[usize; 5]>().map_err(BundleError::from)?;
+                    next.push(occurrence);
+                }
+            }
+        }
+        if final_edge {
+            return Ok(hits == count);
+        }
+        left = next;
+    }
+    Ok(false)
+}
+
+fn evaluation_budget() -> ReadBudget {
+    ReadBudget::new(4 << 20, 4 << 20)
+}
+
+pub(super) enum PreflightFailure {
+    Limit,
+    Unreadable,
+}
+
+pub(super) fn preflight(
+    join: &query::Join,
+    plans: &[&TablePlan<'_>],
+    spool: &Path,
+    count: u64,
+    shared: &ReadBudget,
+) -> Result<(bool, u64), PreflightFailure> {
+    use PreflightFailure::{Limit, Unreadable};
+    let entries: Vec<_> = plans
+        .iter()
+        .map(|p| p.table.rows.as_ref())
+        .collect::<Option<_>>()
+        .ok_or(Unreadable)?;
+    if entries.iter().map(|r| r.count).sum::<u64>() > 512 {
+        return Err(Limit);
+    }
+    let reserve = evaluation_budget();
+    let mut rows = Vec::new();
+    for (plan, entry) in plans.iter().zip(entries) {
+        let mut table = Vec::new();
+        if entry.count > 0 {
+            let file = spool.join(plan.table.id.to_string());
+            let metadata = fs::symlink_metadata(&file).map_err(|_| Unreadable)?;
+            if !metadata.is_file() {
+                return Err(Unreadable);
+            }
+            let byte_size = metadata.len();
+            reserve.charge(byte_size).map_err(|_| Limit)?;
+            shared.step(byte_size).map_err(|_| Limit)?;
+            let prefix = format!("    INSERT INTO [dbo].{}", identifier(&plan.table.name));
+            let bytes = read(&file, byte_size as usize).map_err(|_| Unreadable)?;
+            for mut line in std::str::from_utf8(&bytes).map_err(|_| Unreadable)?.lines() {
+                if table.len() as u64 >= entry.count || !consume(&mut line, &prefix) {
+                    return Err(Unreadable);
+                }
+                let row = proof::insert(plan, &mut line).ok_or(Unreadable)?;
+                reserve.charge(row_cost(&row)).map_err(|_| Limit)?;
+                table.push(row);
+            }
+            if table.len() as u64 != entry.count {
+                return Err(Unreadable);
+            }
+        }
+        rows.push(table);
+    }
+    let eval = evaluation_budget();
+    let result = evaluate(
+        join,
+        plans,
+        &rows.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+        count,
+        &eval,
+        |_| Ok(()),
+    );
+    shared.step(eval.used().steps).map_err(|_| Limit)?;
+    let matched = result.map_err(|_| Limit)?;
+    let retained = eval
+        .used()
+        .bytes
+        .saturating_add(384_u64.saturating_mul(count.saturating_add(1)));
+    Ok((matched, if matched { retained } else { 0 }))
 }
 
 fn cell_bytes(cell: &Cell) -> usize {
@@ -296,6 +487,10 @@ fn cell_bytes(cell: &Cell) -> usize {
         Cell::Binary(bytes) => bytes.len(),
         Cell::Null => 0,
     }
+}
+
+fn row_cost(row: &[Cell]) -> u64 {
+    row.iter().map(|c| 32 + cell_bytes(c) as u64).sum()
 }
 
 fn add<'a>(
@@ -381,7 +576,13 @@ pub(super) fn prove(
     }
     let parents: BTreeSet<_> = views
         .values()
-        .flat_map(|v| std::iter::once(v.table).chain(v.join.iter().map(|j| j.right)))
+        .flat_map(|v| {
+            v.join
+                .as_ref()
+                .map_or(std::slice::from_ref(&v.table), |j| j.tables.as_slice())
+                .iter()
+                .copied()
+        })
         .collect();
     for id in parents {
         let mut ddl = Vec::new();
@@ -418,20 +619,18 @@ pub(super) fn prove(
         let filename = format!("{id}.sql");
         let ddl = read(&project.join("Views").join(&filename), 512 * 1024)?;
         let text = std::str::from_utf8(&ddl).map_err(|_| io::Error::from(invalid()))?;
-        let pair = [plan, view.join.as_ref().map_or(plan, |j| &plans[&j.right])];
-        let check = hash_sql(view, pair)?;
+        let sources = view_plans(view, plans);
+        let check = hash_sql(view, &sources)?;
         if read(&project.join("Check").join(&filename), check.len())? != check {
             failed.insert(id);
             continue;
         }
         if let Some(join) = &view.join {
-            let [l, r] = pair.map(|p| p.table.rows.as_ref().map_or(0, |rows| rows.count));
-            if view.query.result.as_ref().is_some_and(|q| q.count <= l * r)
-                && observed_join(text, view, join, pair)
-            {
+            if !join.count_mismatch && observed_join(text, view, join, &sources).is_some() {
                 joins.insert(id, ReadBudget::new(16 << 20, 32 << 20));
-                rows.entry(view.table).or_default();
-                rows.entry(join.right).or_default();
+                for &table in &join.tables {
+                    rows.entry(table).or_default();
+                }
             } else {
                 failed.insert(id);
             }
@@ -466,7 +665,7 @@ pub(super) fn prove(
         |plan, row| {
             if let Some(cache) = rows.get_mut(&plan.table.id) {
                 cache_budget
-                    .charge(row.iter().map(|c| 32 + cell_bytes(c) as u64).sum())
+                    .charge(row_cost(row))
                     .map_err(BundleError::from)?;
                 if plan
                     .table
@@ -499,14 +698,22 @@ pub(super) fn prove(
             .join
             .as_ref()
             .ok_or_else(|| io::Error::from(invalid()))?;
-        let pair = [view.table, join.right];
-        if !join_rows(
-            view,
+        let eval = if join.extended {
+            evaluation_budget()
+        } else {
+            ReadBudget::new(u64::MAX, u64::MAX)
+        };
+        if !evaluate(
             join,
-            pair.map(|t| &plans[&t]),
-            pair.map(|t| rows[&t].as_slice()),
-            &mut bag,
-            &budget,
+            &view_plans(view, plans),
+            &join
+                .tables
+                .iter()
+                .map(|t| rows[t].as_slice())
+                .collect::<Vec<_>>(),
+            view.query.result.as_ref().map_or(0, |q| q.count),
+            &eval,
+            |cells| add(&mut bag, id, cells.iter().copied(), Side::Actual, &budget),
         )? {
             failed.insert(id);
         }
@@ -737,10 +944,15 @@ mod tests {
         oracle.tables[1].fields.insert(1, out_of_row);
         let q = &mut oracle.queries[1];
         q.result.as_mut().unwrap().count = 4;
+        for table in &mut oracle.tables {
+            table.rows.as_mut().unwrap().count = 4;
+        }
         let join = query::Join {
-            right: oracle.tables[0].id,
-            keys: [2, 0],
+            tables: vec![oracle.tables[1].id, oracle.tables[0].id],
+            edges: vec![[(0, 2), (1, 0)]],
             slots: vec![(0, 3), (1, 1)],
+            extended: false,
+            count_mismatch: false,
         };
         let plans = plan::plan(&oracle);
         let pair = [&plans[&oracle.tables[1].id], &plans[&oracle.tables[0].id]];
@@ -761,15 +973,15 @@ mod tests {
         ]
         .map(|(key, label)| vec![key.map_or(Cell::Null, text), text(label)]);
         let mut bag = Bag::new();
+        let budget = ReadBudget::new(1_000_000, 1_000_000);
         assert!(
-            join_rows(
-                &view,
-                &join,
-                pair,
-                [&l, &r],
+            evaluate(&join, &pair, &[&l, &r], 4, &budget, |cells| add(
                 &mut bag,
-                &ReadBudget::new(1_000_000, 1_000_000)
-            )
+                view.query.id,
+                cells.iter().copied(),
+                Side::Actual,
+                &budget
+            ),)
             .unwrap()
         );
         assert_eq!(bag.len(), 2);
@@ -779,6 +991,542 @@ mod tests {
                 2
             );
         }
+    }
+
+    #[test]
+    fn access_recorded_join_tree_keeps_ordinal_values_and_swapped_labels() {
+        let source = bundle("query-join-tree");
+        let out = Fixture::new("sentinel", b"");
+        let project = out.dir().join("project");
+        let report = write_project(source.dir(), &project).unwrap();
+        let queries = serde_json::to_value(&report.queries).unwrap();
+        let queries = queries.as_array().unwrap();
+        let outcomes = [
+            ("refused", 0),
+            ("offlineMatched", 9),
+            ("offlineMatched", 9),
+            ("offlineMatched", 17),
+            ("offlineMatched", 17),
+            ("schemaOnly", 0),
+            ("offlineMatched", 5),
+            ("refused", 0),
+            ("refused", 0),
+        ];
+        assert!(report.published);
+        assert_eq!(queries.len(), outcomes.len());
+        for (i, (query, (state, rows))) in queries.iter().zip(outcomes).enumerate() {
+            assert_eq!(query["id"], format!("q{:04}", i + 1));
+            assert_eq!(
+                query["state"],
+                state,
+                "query #{}; published views: {}; proof: {:?}",
+                i + 1,
+                project.join("Views").is_dir(),
+                report.queries[i].reasons
+            );
+            assert_eq!(query["rows"].as_u64().unwrap_or(0), rows);
+        }
+        assert_eq!(
+            queries[0]["reasons"][0],
+            serde_json::json!({"code":"ACC0715","cause":"alias"})
+        );
+        assert_eq!(
+            queries[1]["columns"],
+            serde_json::json!([
+                {"table":"t0001","field":"AId"}, {"table":"t0002","field":"BId"},
+                {"table":"t0003","field":"CId"}, {"table":"t0001","field":"ToB","alias":"Alt"},
+                {"table":"t0001","field":"Alt","alias":"ToB"}
+            ])
+        );
+        // DAO recorded the same source table and field at each ordinal.
+        assert_eq!(
+            queries[2]["columns"],
+            serde_json::json!([
+                {"table":"t0003","field":"CId"}, {"table":"t0001","field":"AId"}
+            ])
+        );
+        assert_eq!(
+            queries[3]["columns"],
+            serde_json::json!([
+                {"table":"t0001","field":"AId"}, {"table":"t0002","field":"BId"},
+                {"table":"t0003","field":"CId"}, {"table":"t0005","field":"EId"}
+            ])
+        );
+        assert_eq!(
+            queries[4]["columns"],
+            serde_json::json!([
+                {"table":"t0004","field":"DId"}, {"table":"t0004","field":"DKey"},
+                {"table":"t0004","field":"Alt"}, {"table":"t0004","field":"Mark"},
+                {"table":"t0003","field":"Mark","alias":"ChosenMark"},
+                {"table":"t0002","field":"Caption","alias":"Card"},
+                {"table":"t0005","field":"EKey","alias":"SideKey"}
+            ])
+        );
+        assert_eq!(queries[3]["orderBy"][0]["table"], "t0003");
+        assert_eq!(queries[3]["orderBy"][0]["field"], "CId");
+        assert_eq!(queries[4]["savedOrderBy"][0]["alias"], "ChosenMark");
+        assert_eq!(queries[4]["savedOrderBy"][0]["field"], "Mark");
+        assert_eq!(queries[4]["expandedColumns"], 4);
+        assert_eq!(queries[4]["readsCalculatedField"], true);
+        assert_eq!(
+            queries[5]["columns"],
+            serde_json::json!([
+                {"table":"t0003","field":"Mark","alias":"EmptyBanner"}
+            ])
+        );
+        assert_eq!(
+            fs::read_to_string(project.join("Views/q0002.sql")).unwrap(),
+            "CREATE VIEW [rfm_query].[QA02_ChainLeft] AS\n\
+             SELECT s.[AId] AS [AId], r.[BId] AS [BId], t.[CId] AS [CId], s.[ToB] AS [Alt], s.[Alt] AS [ToB] FROM [dbo].[Atlas] AS s INNER JOIN [dbo].[Birch] AS r ON s.[ToB] = r.[BKey] INNER JOIN [dbo].[Cedar] AS t ON r.[ToC] = t.[CKey];\n"
+        );
+        assert_eq!(
+            fs::read_to_string(project.join("Check/q0002.sql")).unwrap(),
+            concat!(
+                "CREATE VIEW [rfm_check].[q0002] AS\n",
+                "SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]\n",
+                "FROM (\n    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',\n",
+                "        CONVERT(varbinary(max), 0x)\n",
+                "        + CASE WHEN [AId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [AId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [AId])) END\n",
+                "        + CASE WHEN [BId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [BId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [BId])) END\n",
+                "        + CASE WHEN [CId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [CId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [CId])) END\n",
+                "        + CASE WHEN [Alt] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [Alt])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [Alt])) END\n",
+                "        + CASE WHEN [ToB] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [ToB])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [ToB])) END), 2)) AS [h]\n",
+                "    FROM [rfm_query].[QA02_ChainLeft]\n) AS [x];\n"
+            )
+        );
+    }
+
+    #[test]
+    fn recorded_tree_views_and_hash_views_match_hand_pinned_sql() {
+        let source = bundle("query-join-tree");
+        let out = Fixture::new("sentinel", b"");
+        let project = out.dir().join("project");
+        assert!(write_project(source.dir(), &project).unwrap().published);
+        for (id, view, hash_view) in [
+            (
+                "q0003",
+                "CREATE VIEW [rfm_query].[QA03_ChainRight] AS\n\
+                 SELECT t.[CId] AS [CId], s.[AId] AS [AId] FROM [dbo].[Atlas] AS s INNER JOIN [dbo].[Birch] AS r ON s.[ToB] = r.[BKey] INNER JOIN [dbo].[Cedar] AS t ON r.[ToC] = t.[CKey];\n",
+                "CREATE VIEW [rfm_check].[q0003] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [CId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [CId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [CId])) END
+        + CASE WHEN [AId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [AId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [AId])) END), 2)) AS [h]
+    FROM [rfm_query].[QA03_ChainRight]
+) AS [x];\n",
+            ),
+            (
+                "q0004",
+                "CREATE VIEW [rfm_query].[QA04_Hub] AS\n\
+                 SELECT s.[AId] AS [AId], r.[BId] AS [BId], t.[CId] AS [CId], u.[EId] AS [EId] FROM [dbo].[Atlas] AS s INNER JOIN [dbo].[Birch] AS r ON s.[ToB] = r.[BKey] INNER JOIN [dbo].[Cedar] AS t ON r.[ToC] = t.[CKey] INNER JOIN [dbo].[Elm] AS u ON r.[ToE] = u.[EKey];\n",
+                "CREATE VIEW [rfm_check].[q0004] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [AId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [AId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [AId])) END
+        + CASE WHEN [BId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [BId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [BId])) END
+        + CASE WHEN [CId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [CId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [CId])) END
+        + CASE WHEN [EId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [EId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [EId])) END), 2)) AS [h]
+    FROM [rfm_query].[QA04_Hub]
+) AS [x];\n",
+            ),
+            (
+                "q0005",
+                "CREATE VIEW [rfm_query].[QA05_Fork] AS\n\
+                 SELECT u.[DId] AS [DId], u.[DKey] AS [DKey], u.[Alt] AS [Alt], u.[Mark] AS [Mark], t.[Mark] AS [ChosenMark], r.[Caption] AS [Card], v.[EKey] AS [SideKey] FROM [dbo].[Atlas] AS s INNER JOIN [dbo].[Birch] AS r ON s.[ToB] = r.[BKey] INNER JOIN [dbo].[Cedar] AS t ON r.[ToC] = t.[CKey] INNER JOIN [dbo].[Delta] AS u ON t.[ToD] = u.[DKey] INNER JOIN [dbo].[Elm] AS v ON r.[ToE] = v.[EKey];\n",
+                "CREATE VIEW [rfm_check].[q0005] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [DId] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [DId])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [DId])) END
+        + CASE WHEN [DKey] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [DKey])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [DKey])) END
+        + CASE WHEN [Alt] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [Alt])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [Alt])) END
+        + CASE WHEN [Mark] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Mark]))) + CONVERT(varbinary(max), [Mark]) END
+        + CASE WHEN [ChosenMark] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([ChosenMark]))) + CONVERT(varbinary(max), [ChosenMark]) END
+        + CASE WHEN [Card] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([Card]))) + CONVERT(varbinary(max), [Card]) END
+        + CASE WHEN [SideKey] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH(CONVERT(nvarchar(20), [SideKey])))) + CONVERT(varbinary(max), CONVERT(nvarchar(20), [SideKey])) END), 2)) AS [h]
+    FROM [rfm_query].[QA05_Fork]
+) AS [x];\n",
+            ),
+            (
+                "q0006",
+                "CREATE VIEW [rfm_query].[QA06_Empty] AS\n\
+                 SELECT t.[Mark] AS [EmptyBanner] FROM [dbo].[Atlas] AS s INNER JOIN [dbo].[Cedar] AS t ON s.[ToB] = t.[ToD] INNER JOIN [dbo].[Birch] AS r ON t.[CKey] = r.[ToC];\n",
+                "CREATE VIEW [rfm_check].[q0006] AS
+SELECT ROW_NUMBER() OVER (ORDER BY [h]) AS [n], [h]
+FROM (
+    SELECT LOWER(CONVERT(char(64), HASHBYTES('SHA2_256',
+        CONVERT(varbinary(max), 0x)
+        + CASE WHEN [EmptyBanner] IS NULL THEN 0x00 ELSE 0x02 + CONVERT(binary(8), CONVERT(bigint, DATALENGTH([EmptyBanner]))) + CONVERT(varbinary(max), [EmptyBanner]) END), 2)) AS [h]
+    FROM [rfm_query].[QA06_Empty]
+) AS [x];\n",
+            ),
+        ] {
+            assert_eq!(fs::read_to_string(project.join(format!("Views/{id}.sql"))).unwrap(), view, "{id}");
+            assert_eq!(fs::read_to_string(project.join(format!("Check/{id}.sql"))).unwrap(), hash_view, "{id}");
+        }
+    }
+
+    #[test]
+    fn staged_join_tree_faults_withhold_even_the_legacy_control() {
+        let source = bundle("query-join-tree");
+        let out = Fixture::new("sentinel", b"");
+        for (label, file, old, bad) in [
+            (
+                "later-edge",
+                "Views/q0002.sql",
+                "r.[ToC] = t.[CKey]",
+                "s.[ToB] = t.[CKey]",
+            ),
+            (
+                "slot",
+                "Views/q0002.sql",
+                "s.[ToB] AS [Alt]",
+                "s.[Alt] AS [Alt]",
+            ),
+            (
+                "hash-label",
+                "Check/q0002.sql",
+                "CASE WHEN [Alt]",
+                "CASE WHEN [ToB]",
+            ),
+            (
+                "table-width",
+                "Tables/t0003.sql",
+                "nvarchar(40)",
+                "nvarchar(41)",
+            ),
+            (
+                "table-order",
+                "Views/q0002.sql",
+                "[dbo].[Cedar] AS t",
+                "[dbo].[Delta] AS t",
+            ),
+            (
+                "schema",
+                "Views/q0002.sql",
+                "[dbo].[Cedar]",
+                "[other].[Cedar]",
+            ),
+            (
+                "kind",
+                "Views/q0002.sql",
+                "INNER JOIN [dbo].[Cedar]",
+                "LEFT JOIN [dbo].[Cedar]",
+            ),
+            (
+                "predicate",
+                "Views/q0002.sql",
+                " = t.[CKey]",
+                " <> t.[CKey]",
+            ),
+            ("right-edge", "Views/q0002.sql", " = t.[CKey]", " = t.[ToD]"),
+            (
+                "early-alias",
+                "Views/q0002.sql",
+                " AS r ON s.[ToB]",
+                " AS r ON t.[ToB]",
+            ),
+            ("duplicate-alias", "Views/q0002.sql", " AS t ON", " AS r ON"),
+            (
+                "label-order",
+                "Views/q0002.sql",
+                "AS [Alt], s.[Alt] AS [ToB]",
+                "AS [ToB], s.[Alt] AS [Alt]",
+            ),
+            (
+                "slot-source",
+                "Views/q0005.sql",
+                "t.[Mark] AS [ChosenMark]",
+                "r.[Mark] AS [ChosenMark]",
+            ),
+            ("column-count", "Views/q0002.sql", ", s.[Alt] AS [ToB]", ""),
+            (
+                "join-count",
+                "Views/q0006.sql",
+                " INNER JOIN [dbo].[Birch] AS r ON t.[CKey] = r.[ToC]",
+                "",
+            ),
+            (
+                "alias-spelling",
+                "Views/q0006.sql",
+                " AS r ON t.[CKey] = r.[ToC]",
+                " AS u ON t.[CKey] = u.[ToC]",
+            ),
+            ("terminator", "Views/q0002.sql", ";\n", ";\n-- extra\n"),
+        ] {
+            let project = out.dir().join(label);
+            let report = write_project_with(source.dir(), &project, |boundary, staged| {
+                if boundary == ReadBoundary::Queries {
+                    let path = staged.join(file);
+                    let text = fs::read_to_string(&path).unwrap();
+                    assert_eq!(text.matches(old).count(), 1, "{label}");
+                    fs::write(path, text.replacen(old, bad, 1)).unwrap();
+                }
+            })
+            .unwrap();
+            assert!(report.published && report.query_proof_failed(), "{label}");
+            assert!(
+                !project.join("Views").exists() && project.join(SCRIPT).exists(),
+                "{label}"
+            );
+            let queries = serde_json::to_value(&report.queries).unwrap();
+            let affected = match label {
+                "slot-source" => 4,
+                "join-count" | "alias-spelling" => 5,
+                _ => 1,
+            };
+            assert_eq!(queries[affected]["state"], "refused");
+            assert_eq!(queries[6]["state"], "refused");
+            assert!(queries[affected].get("columns").is_none());
+            if label != "table-width" {
+                assert_eq!(
+                    report.queries[affected].reasons.last().unwrap().cause,
+                    "queryProof",
+                    "{label}"
+                );
+            }
+            assert!(queries[6].get("proof").is_none());
+        }
+    }
+
+    #[test]
+    fn join_tree_withholds_all_views_for_a_wrong_dao_count_or_bag() {
+        let out = Fixture::new("sentinel", b"");
+        for fault in ["missing", "extra", "wrong-slot"] {
+            let source = bundle("query-join-tree");
+            let mut oracle = open(source.dir()).unwrap().oracle;
+            let result = oracle.queries[1].result.as_mut().unwrap();
+            let path = source.dir().join("oracle").join(&result.file);
+            let data = fs::read_to_string(&path).unwrap();
+            let first = data.lines().next().unwrap();
+            let mut fields: Vec<_> = first.split('\t').collect();
+            assert_ne!(fields[3], fields[4]);
+            fields.swap(3, 4);
+            let changed = match fault {
+                "missing" => data.split_once('\n').unwrap().1.to_owned(),
+                "extra" => format!("{first}\n{data}"),
+                _ => data.replacen(first, &fields.join("\t"), 1),
+            };
+            result.count = changed.lines().count() as u64;
+            result.sha256 = Sha256Digest::of(changed.as_bytes());
+            fs::write(path, changed).unwrap();
+            fs::write(
+                source.dir().join("oracle/oracle.json"),
+                serde_json::to_string_pretty(&oracle).unwrap() + "\n",
+            )
+            .unwrap();
+            let project = out.dir().join(fault);
+            let report = write_project(source.dir(), &project).unwrap();
+            assert!(report.published && report.query_proof_failed(), "{fault}");
+            assert!(
+                !project.join("Views").exists() && project.join(SCRIPT).exists(),
+                "{fault}"
+            );
+            assert_eq!(
+                report.queries[1].reasons.last().unwrap().cause,
+                "queryProof"
+            );
+            assert_eq!(
+                report.queries[6].reasons.last().unwrap().cause,
+                "withheldAfterQueryProof"
+            );
+        }
+    }
+
+    #[test]
+    fn a_third_cached_table_must_match_its_count_even_with_the_same_join_rows() {
+        let source = bundle("query-join-tree");
+        let mut oracle = open(source.dir()).unwrap().oracle;
+        for table in &mut oracle.tables[..3] {
+            table.rows.as_mut().unwrap().count = 1;
+        }
+        let plans = plan::plan(&oracle);
+        let sources: Vec<_> = oracle.tables[..3].iter().map(|t| &plans[&t.id]).collect();
+        let join = query::Join {
+            tables: sources.iter().map(|p| p.table.id).collect(),
+            edges: vec![[(0, 1), (1, 1)], [(1, 2), (2, 1)]],
+            slots: vec![(0, 0), (2, 0)],
+            extended: true,
+            count_mismatch: false,
+        };
+        let key = Cell::Text(vec![u16::from(b'1')]);
+        let atlas = [vec![key.clone(); 4]];
+        let birch = [vec![key.clone(); 5]];
+        let cedar = [vec![key; 4], vec![Cell::Null; 4]];
+        for (cached, matches, read) in [(&cedar[..1], true, 1), (&cedar[..], false, 0)] {
+            let mut rows = 0;
+            assert_eq!(
+                evaluate(
+                    &join,
+                    &sources,
+                    &[&atlas, &birch, cached],
+                    1,
+                    &evaluation_budget(),
+                    |_| {
+                        rows += 1;
+                        Ok(())
+                    }
+                )
+                .unwrap(),
+                matches
+            );
+            assert_eq!(rows, read);
+        }
+    }
+
+    #[test]
+    fn exact_evaluator_budget_and_first_excess_are_not_rounded() {
+        let source = bundle("query-join-tree");
+        let mut oracle = open(source.dir()).unwrap().oracle;
+        oracle.tables[0].rows.as_mut().unwrap().count = 64;
+        oracle.tables[1].rows.as_mut().unwrap().count = 64;
+        let plans = plan::plan(&oracle);
+        let pair = [&plans[&oracle.tables[0].id], &plans[&oracle.tables[1].id]];
+        let join = query::Join {
+            tables: pair.iter().map(|p| p.table.id).collect(),
+            edges: vec![[(0, 1), (1, 1)]],
+            slots: vec![(0, 3); 14],
+            extended: true,
+            count_mismatch: false,
+        };
+        let key = Cell::Text(vec![u16::from(b'1')]);
+        let mut a = vec![Cell::Null; 4];
+        let mut b = vec![Cell::Null; 6];
+        a[1] = key.clone();
+        b[1] = key;
+        let (a, b) = (vec![a; 64], vec![b; 64]);
+        let (exact, short) = (evaluation_budget(), ReadBudget::new(4 << 20, (4 << 20) - 1));
+        assert!(evaluate(&join, &pair, &[&a, &b], 4096, &exact, |_| Ok(())).unwrap());
+        assert!(matches!(
+            evaluate(&join, &pair, &[&a, &b], 4096, &short, |_| Ok(())),
+            Err(Error::Bundle(BundleError::Budget(_)))
+        ));
+        let mut seen = 0;
+        assert!(
+            !evaluate(&join, &pair, &[&a, &b], 1, &evaluation_budget(), |_| {
+                seen += 1;
+                Ok(())
+            })
+            .unwrap()
+        );
+        assert_eq!(seen, 1);
+        assert!(
+            !evaluate(&join, &pair, &[&a, &b], 4097, &evaluation_budget(), |_| Ok(
+                ()
+            ))
+            .unwrap()
+        );
+    }
+
+    #[test]
+    fn a_join_at_the_exact_preflight_work_limit_passes_project_proof() {
+        let source = bundle("synthetic4");
+        let mut oracle = open(source.dir()).unwrap().oracle;
+        let root = source.dir().join("oracle");
+        let crate_rows: String = (1..=64).map(|id| format!("{id}\tX\t1\t0\n")).collect();
+        let parcel_rows: String = (1..=64).map(|id| format!("{id}\t1\t\\N\n")).collect();
+        for (table, data) in oracle.tables.iter_mut().zip([crate_rows, parcel_rows]) {
+            let rows = table.rows.as_mut().unwrap();
+            let mut bag: Vec<_> = data
+                .lines()
+                .map(|line| {
+                    let cells: Vec<_> = line
+                        .split('\t')
+                        .map(|value| {
+                            if value == "\\N" {
+                                Cell::Null
+                            } else {
+                                Cell::Text(value.encode_utf16().collect())
+                            }
+                        })
+                        .collect();
+                    (hash_row(&cells), line)
+                })
+                .collect();
+            bag.sort_unstable();
+            let (mut hashes, mut data) = (String::new(), String::new());
+            for (hash, line) in bag {
+                writeln!(hashes, "{hash}").unwrap();
+                writeln!(data, "{line}").unwrap();
+            }
+            rows.count = 64;
+            rows.sha256 = Sha256Digest::of(data.as_bytes());
+            rows.hashes_sha256 = Sha256Digest::of(hashes.as_bytes());
+            fs::write(root.join(&rows.file), data).unwrap();
+            fs::write(root.join(&rows.file).with_extension("hashes"), hashes).unwrap();
+        }
+        let control = "SELECT ParcelId FROM Parcel";
+        let projection = (0..14)
+            .map(|n| format!("Parcel.Remark AS C{n}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let join = format!(
+            "SELECT {projection} FROM Parcel INNER JOIN Crate ON Parcel.CrateId=Crate.Kind"
+        );
+        let package = fixture("synthetic4")
+            .replace_file(
+                "template/database/objects/queryCrateLabels.txt",
+                format!("dbMemo \"SQL\" =\"{control}\"\r\n").into_bytes(),
+            )
+            .replace_file(
+                "template/database/objects/queryParcelsPerCrate.txt",
+                format!("dbMemo \"SQL\" =\"{join}\"\r\n").into_bytes(),
+            )
+            .build();
+        oracle.package.bytes = package.len() as u64;
+        oracle.package.sha256 = Sha256Digest::of(&package);
+        fs::write(source.dir().join("package.accdt"), package).unwrap();
+        let results = [
+            (
+                control,
+                (1..=64).map(|id| format!("{id}\n")).collect::<String>(),
+                vec![("ParcelId".into(), 4, ValueType::LongInteger)],
+            ),
+            (
+                &join,
+                (vec!["\\N"; 14].join("\t") + "\n").repeat(4096),
+                (0..14)
+                    .map(|n| (format!("C{n}"), 10, ValueType::Text))
+                    .collect(),
+            ),
+        ];
+        for (query, (sql, data, columns)) in oracle.queries.iter_mut().zip(results) {
+            query.sql = sql.into();
+            let result = query.result.as_mut().unwrap();
+            result.columns = columns
+                .into_iter()
+                .map(|(name, type_code, value_type)| Column {
+                    name,
+                    type_code,
+                    value_type,
+                    scale: None,
+                })
+                .collect();
+            result.count = data.lines().count() as u64;
+            result.sha256 = Sha256Digest::of(data.as_bytes());
+            fs::write(root.join(&result.file), data).unwrap();
+        }
+        fs::write(
+            root.join("oracle.json"),
+            serde_json::to_string_pretty(&oracle).unwrap() + "\n",
+        )
+        .unwrap();
+        let out = Fixture::new("sentinel", b"");
+        let report = write_project(source.dir(), out.dir().join("project")).unwrap();
+        assert_eq!(
+            (report.queries[1].state, report.queries[1].rows),
+            ("offlineMatched", 4096),
+            "{report:?}"
+        );
+        assert_eq!(
+            (report.queries[0].state, report.queries[0].rows),
+            ("offlineMatched", 64)
+        );
     }
 
     #[test]

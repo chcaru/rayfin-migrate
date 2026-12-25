@@ -1,0 +1,8 @@
+dbMemo "SQL" ="SELECT Atlas.AId, Birch.BId, Cedar.CId, Elm.EId\015\012FROM ((Atlas INNER JOIN B"
+    "irch ON Atlas.ToB=Birch.BKey) INNER JOIN Cedar ON Birch.ToC=Cedar.CKey) INNER JO"
+    "IN Elm ON Birch.ToE=Elm.EKey\015\012ORDER BY Cedar.CId;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End

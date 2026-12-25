@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:od="urn:schemas-microsoft-com:officedata">
+<xsd:schema>
+<xsd:element name="dataroot">
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element ref="Cedar" minOccurs="0" maxOccurs="unbounded"/>
+</xsd:sequence>
+<xsd:attribute name="generated" type="xsd:dateTime"/>
+</xsd:complexType>
+</xsd:element>
+<xsd:element name="Cedar">
+<xsd:annotation>
+<xsd:appinfo/>
+</xsd:annotation>
+<xsd:complexType>
+<xsd:sequence>
+<xsd:element name="CId" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="CKey" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="ToD" minOccurs="0" od:jetType="longinteger" od:sqlSType="int" type="xsd:int"/>
+<xsd:element name="Mark" minOccurs="0" od:jetType="text" od:sqlSType="nvarchar">
+<xsd:simpleType>
+<xsd:restriction base="xsd:string">
+<xsd:maxLength value="40"/>
+</xsd:restriction>
+</xsd:simpleType>
+</xsd:element>
+</xsd:sequence>
+</xsd:complexType>
+</xsd:element>
+</xsd:schema>
+<dataroot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" generated="2000-01-01T00:00:00">
+<Cedar>
+<CId>21</CId>
+<CKey>100</CKey>
+<ToD>7</ToD>
+<Mark>c-red</Mark>
+</Cedar>
+<Cedar>
+<CId>22</CId>
+<CKey>100</CKey>
+<ToD>8</ToD>
+<Mark>c-blue</Mark>
+</Cedar>
+<Cedar>
+<CId>23</CId>
+<CKey>200</CKey>
+<ToD>7</ToD>
+<Mark>c-green</Mark>
+</Cedar>
+<Cedar>
+<CId>24</CId>
+<Mark>c-null</Mark>
+</Cedar>
+<Cedar>
+<CId>25</CId>
+<CKey>300</CKey>
+<ToD>9</ToD>
+<Mark>c-miss</Mark>
+</Cedar>
+</dataroot>
+</root>

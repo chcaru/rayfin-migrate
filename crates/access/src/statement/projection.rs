@@ -13,6 +13,7 @@ pub(crate) struct Field<'a>(pub Option<&'a str>, pub &'a str);
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Item<'a> {
     Field(Field<'a>),
+    Alias(Field<'a>, &'a str),
     Star(Option<&'a str>),
 }
 
@@ -28,7 +29,11 @@ pub(crate) struct Select<'a> {
 }
 
 type Parsed<T> = Result<T, &'static str>;
-type Inner<'a> = (&'a str, [Field<'a>; 2]);
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Inner<'a> {
+    pub tables: Vec<&'a str>,
+    pub edges: Vec<[Field<'a>; 2]>,
+}
 
 struct Parser<'a>(Peekable<IntoIter<Token<'a>>>);
 
@@ -146,11 +151,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn join(&mut self) -> Parsed<Inner<'a>> {
-        let right = self.name()?;
-        if self.punct('.') {
-            return Err("externalSource");
-        }
+    fn predicate(&mut self) -> Parsed<[Field<'a>; 2]> {
         if !self.word("on") {
             return Err(self.cause("clause"));
         }
@@ -171,21 +172,169 @@ impl<'a> Parser<'a> {
         {
             return Err("joinPredicate");
         }
-        Ok((right, [left, other]))
+        Ok([left, other])
+    }
+
+    fn relation(&mut self, tree: &mut Inner<'a>, depth: usize, group: bool) -> Parsed<()> {
+        let start = tree.tables.len();
+        self.operand(tree, depth)?;
+        if !self.word("inner") {
+            return if group {
+                Err(self.cause("expression"))
+            } else {
+                Ok(())
+            };
+        }
+        if !self.word("join") {
+            return Err("join");
+        }
+        let mid = tree.tables.len();
+        self.operand(tree, depth)?;
+        let keys = self.predicate()?;
+        let side = |k: &Field<'_>, range: &[&str]| {
+            k.0.is_some_and(|q| range.iter().any(|name| q.eq_ignore_ascii_case(name)))
+        };
+        let (left, right) = tree.tables[start..].split_at(mid - start);
+        if !(side(&keys[0], left) && side(&keys[1], right)
+            || side(&keys[1], left) && side(&keys[0], right))
+        {
+            return Err("joinPredicate");
+        }
+        tree.edges.push(keys);
+        Ok(())
+    }
+
+    fn operand(&mut self, tree: &mut Inner<'a>, depth: usize) -> Parsed<()> {
+        if self.punct('(') {
+            if matches!(self.0.peek(), Some(Token::Word(w)) if w.eq_ignore_ascii_case("select")) {
+                return Err("expression");
+            }
+            if depth == 4 {
+                return Err("joinLimit");
+            }
+            self.relation(tree, depth + 1, true)?;
+            return self
+                .punct(')')
+                .then_some(())
+                .ok_or_else(|| self.cause("expression"));
+        }
+        let table = self.name()?;
+        if self.punct('.') {
+            return Err("externalSource");
+        }
+        if tree.tables.len() == 5 {
+            return Err("joinLimit");
+        }
+        if tree
+            .tables
+            .iter()
+            .any(|name| table.eq_ignore_ascii_case(name))
+        {
+            return Err("joinSelf");
+        }
+        tree.tables.push(table);
+        Ok(())
     }
 }
 
-pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
+pub(crate) enum FirstPass<'a> {
+    Select(Select<'a>),
+    Extend(&'static str),
+}
+
+pub(crate) fn parse_first<'a>(budget: &Budget, text: &'a str) -> Parsed<FirstPass<'a>> {
     let mut p = Parser::new(budget, text)?;
+    let mut opening = false;
+    let why = match legacy(&mut p, &mut opening) {
+        Ok(select) => return Ok(FirstPass::Select(select)),
+        Err(why) => why,
+    };
+    if !opening {
+        return Err(why);
+    }
+    if why != "join" {
+        let mut inner = false;
+        let mut source = p.0.take_while(|t| match t {
+            Token::Punctuation(';') => false,
+            Token::Word(w) => !["select", "where", "order", "group", "union"]
+                .iter()
+                .any(|k| w.eq_ignore_ascii_case(k)),
+            _ => true,
+        });
+        if !source.any(|token| {
+            let pair = inner && matches!(token, Token::Word(w) if w.eq_ignore_ascii_case("join"));
+            inner = matches!(token, Token::Word(w) if w.eq_ignore_ascii_case("inner"));
+            pair
+        }) {
+            return Err(why);
+        }
+    }
+    Ok(FirstPass::Extend(why))
+}
+
+pub(crate) fn parse_extension<'a>(
+    budget: &Budget,
+    text: &'a str,
+    legacy_cause: &'static str,
+) -> Parsed<Select<'a>> {
+    let mut p = Parser::new(budget, text)?;
+    p.word("select");
+    let items = p.list(|p| match p.item(true)? {
+        Item::Field(f) if p.word("as") => Ok(Item::Alias(f, p.name()?)),
+        item => Ok(item),
+    })?;
+    if !p.word("from") {
+        return Err(p.cause("projection"));
+    }
+    let mut tree = Inner {
+        tables: Vec::new(),
+        edges: Vec::new(),
+    };
+    p.relation(&mut tree, 0, false).map_err(|why| {
+        if tree.edges.is_empty()
+            && legacy_cause == "expression"
+            && matches!(
+                why,
+                "expression" | "identifier" | "externalSource" | "alias" | "join"
+            )
+        {
+            "expression"
+        } else {
+            why
+        }
+    })?;
+    if tree.edges.is_empty() {
+        return Err(legacy_cause);
+    }
+    let order = finish(&mut p)?;
+    Ok(Select {
+        items,
+        table: tree.tables[0],
+        join: Some(tree),
+        order,
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
+    match parse_first(budget, text)? {
+        FirstPass::Select(select) => Ok(select),
+        FirstPass::Extend(why) => parse_extension(budget, text, why),
+    }
+}
+
+fn legacy<'a>(p: &mut Parser<'a>, opening: &mut bool) -> Parsed<Select<'a>> {
     if !p.word("select") {
         return Err(p.cause("statement"));
     }
     let items = p.list(|p| p.item(true))?;
     if !p.word("from") {
+        *opening = matches!(items.last(), Some(Item::Field(_))) && p.cause("") == "alias";
         return Err(p.cause("projection"));
     }
     let enclosed = p.punct('(');
     let source_error = |why| if enclosed { "expression" } else { why };
+    *opening = enclosed && matches!(p.0.peek(), Some(Token::Punctuation('(')));
     let table = p.name().map_err(source_error)?;
     if p.punct('.') {
         return Err(source_error("externalSource"));
@@ -194,7 +343,15 @@ pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
         if !p.word("join") {
             return Err("join");
         }
-        Some(p.join()?)
+        *opening = matches!(p.0.peek(), Some(Token::Punctuation('(')));
+        let right = p.name()?;
+        if p.punct('.') {
+            return Err("externalSource");
+        }
+        Some(Inner {
+            tables: vec![table, right],
+            edges: vec![p.predicate()?],
+        })
     } else {
         if enclosed {
             return Err("expression");
@@ -204,6 +361,20 @@ pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
     if enclosed && !p.punct(')') {
         return Err(p.cause("joinPredicate"));
     }
+    if join.is_some() && p.word("inner") {
+        *opening = p.word("join");
+        return Err("join");
+    }
+    let order = finish(p)?;
+    Ok(Select {
+        items,
+        table,
+        join,
+        order,
+    })
+}
+
+fn finish<'a>(p: &mut Parser<'a>) -> Parsed<Vec<Order<'a>>> {
     let order = if p.word("order") {
         if !p.word("by") {
             return Err("orderByUnsupported");
@@ -226,12 +397,7 @@ pub(crate) fn parse<'a>(budget: &Budget, text: &'a str) -> Parsed<Select<'a>> {
             "orderByUnsupported"
         }));
     }
-    Ok(Select {
-        items,
-        table,
-        join,
-        order,
-    })
+    Ok(order)
 }
 
 pub(crate) fn saved_order<'a>(budget: &Budget, text: &'a str) -> Parsed<Vec<Order<'a>>> {
@@ -321,14 +487,6 @@ mod tests {
             ("T INNER JOIN U", "clause"),
             ("T INNER JOIN U ON T.X=U.X, V", "join"),
             ("T INNER JOIN U ON T.X=U.X INNER JOIN V ON U.X=V.X", "join"),
-            (
-                "(T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X",
-                "join",
-            ),
-            (
-                "T INNER JOIN (U INNER JOIN V ON U.X=V.X) ON T.X=U.X",
-                "expression",
-            ),
             ("T LEFT JOIN U ON T.X=U.X", "join"),
             ("T RIGHT JOIN U ON T.X=U.X", "join"),
             ("T FULL JOIN U ON T.X=U.X", "join"),
@@ -339,6 +497,11 @@ mod tests {
             ("(T AS L INNER JOIN U ON L.X=U.X)", "expression"),
             ("(T LEFT JOIN U ON T.X=U.X)", "expression"),
             ("(T, U)", "expression"),
+            (
+                "T INNER JOIN (U LEFT JOIN V ON U.X=V.X) ON T.X=U.X",
+                "expression",
+            ),
+            ("((T INNER JOIN U ON T.X=U.X))", "expression"),
         ] {
             assert_eq!(
                 parse(&budget, &format!("SELECT T.X FROM {tail}")),
@@ -355,13 +518,174 @@ mod tests {
                 Err("distinct")
             );
         }
-        assert_eq!(
-            parse(
-                &budget,
-                "SELECT T.X AS [Named] FROM T INNER JOIN U ON T.X=U.X"
+        for (tail, tables, edges) in [
+            (
+                "T INNER JOIN U ON T.X=U.X",
+                &["T", "U"][..],
+                &[["T", "U"]][..],
             ),
-            Err("alias")
+            (
+                "(T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X",
+                &["T", "U", "V"][..],
+                &[["T", "U"], ["U", "V"]][..],
+            ),
+            (
+                "T INNER JOIN (U INNER JOIN V ON U.X=V.X) ON T.X=U.X",
+                &["T", "U", "V"][..],
+                &[["U", "V"], ["T", "U"]][..],
+            ),
+            (
+                "(T INNER JOIN U ON T.X=U.X) INNER JOIN (V INNER JOIN W ON V.X=W.X) ON W.X=U.X",
+                &["T", "U", "V", "W"],
+                &[["T", "U"], ["V", "W"], ["W", "U"]],
+            ),
+        ] {
+            let sql = format!("SELECT T.X AS [Named] FROM {tail}");
+            let ast = parse(&budget, &sql).unwrap();
+            let join = ast.join.unwrap();
+            assert_eq!(join.tables, tables);
+            assert_eq!(
+                join.edges,
+                edges
+                    .iter()
+                    .map(|[a, b]| [Field(Some(a), "X"), Field(Some(b), "X")])
+                    .collect::<Vec<_>>(),
+            );
+            assert_eq!(ast.items, [Item::Alias(Field(Some("T"), "X"), "Named")]);
+        }
+        for (sql, cause) in [
+            (
+                "SELECT T.X AS Y, (SELECT Max(U.Z) FROM U INNER JOIN V ON U.K=V.K) AS M FROM T",
+                "alias",
+            ),
+            ("SELECT X AS Y, X+1 AS Z FROM T", "alias"),
+            ("SELECT X AS Y FROM D.T", "alias"),
+            (
+                "SELECT T.X FROM ((T INNER JOIN U ON T.X=U.X) INNER JOIN (SELECT A.X FROM A) AS D ON D.X=U.X)",
+                "expression",
+            ),
+            (
+                "SELECT T.X FROM (T INNER JOIN U ON T.X=U.X) INNER JOIN (SELECT A.X FROM A) AS D ON D.X=U.X",
+                "expression",
+            ),
+            (
+                "SELECT T.X AS Y FROM T INNER JOIN (SELECT A.X FROM A) AS D ON T.X=D.X",
+                "expression",
+            ),
+            (
+                "SELECT T.X FROM ((T LEFT JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X)",
+                "expression",
+            ),
+            (
+                "SELECT T.X FROM ((T AS L INNER JOIN U ON L.X=U.X) INNER JOIN V ON U.X=V.X)",
+                "expression",
+            ),
+            (
+                "SELECT T.X FROM ((D.T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X)",
+                "expression",
+            ),
+            (
+                "SELECT T.X AS A, T.* AS B FROM (T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X",
+                "alias",
+            ),
+            (
+                "SELECT T.X FROM (T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X WHERE V.X=1",
+                "filter",
+            ),
+            (
+                "SELECT T.X FROM (T INNER JOIN U ON T.X=U.X) INNER JOIN V ON T.X=U.X",
+                "joinPredicate",
+            ),
+            (
+                "SELECT T.X FROM T INNER JOIN (U INNER JOIN V ON T.X=V.X) ON T.X=U.X",
+                "joinPredicate",
+            ),
+            (
+                "SELECT T.X AS Named FROM T INNER JOIN T ON T.X=T.Y",
+                "joinSelf",
+            ),
+            (
+                "SELECT T.X AS Named FROM T INNER JOIN U ON T.X=U.X AND T.Y=U.Y",
+                "joinPredicate",
+            ),
+            (
+                "SELECT T.X AS Named FROM T INNER JOIN U ON T.X=U.X OR T.Y=U.Y",
+                "joinPredicate",
+            ),
+            (
+                "SELECT T.X FROM ((((T INNER JOIN U ON T.X=U.X) INNER JOIN V ON U.X=V.X) INNER JOIN W ON V.X=W.X) INNER JOIN Y ON W.X=Y.X) INNER JOIN Z ON Y.X=Z.X",
+                "joinLimit",
+            ),
+        ] {
+            assert_eq!(parse(&budget, sql), Err(cause), "{sql}");
+        }
+    }
+
+    #[test]
+    fn opened_tree_refuses_an_outer_join_a_source_alias_and_a_repeated_third_table() {
+        let cases = [
+            (
+                "SELECT A.X FROM (A INNER JOIN B ON A.X=B.X) INNER JOIN (C LEFT JOIN D ON C.X=D.X) ON B.X=C.X",
+                "join",
+            ),
+            (
+                "SELECT A.X FROM (A INNER JOIN B ON A.X=B.X) INNER JOIN (C AS T INNER JOIN D ON T.X=D.X) ON B.X=T.X",
+                "alias",
+            ),
+            (
+                "SELECT A.X FROM (A INNER JOIN B ON A.X=B.X) INNER JOIN [a] ON B.X=a.X",
+                "joinSelf",
+            ),
+        ];
+        for (sql, cause) in cases {
+            assert!(matches!(
+                parse_first(&Budget::new(1 << 20, 1 << 20), sql),
+                Ok(FirstPass::Extend("join"))
+            ));
+            assert_eq!(
+                parse(&Budget::new(1 << 20, 1 << 20), sql),
+                Err(cause),
+                "{sql}"
+            );
+        }
+    }
+
+    #[test]
+    fn opened_tree_includes_four_grouping_levels_but_not_five() {
+        let four = "((((A INNER JOIN B ON A.X=B.X) INNER JOIN C ON B.X=C.X) INNER JOIN D ON C.X=D.X) INNER JOIN E ON D.X=E.X)";
+        let sql = format!("SELECT A.X FROM {four}");
+        let budget = Budget::new(1 << 20, 1 << 20);
+        assert_eq!(
+            parse(&budget, &sql).unwrap().join.unwrap().tables,
+            ["A", "B", "C", "D", "E"]
         );
+        assert_eq!(
+            parse(&budget, &format!("SELECT A.X FROM ({four})")),
+            Err("joinLimit")
+        );
+    }
+
+    #[test]
+    fn the_extension_spends_the_callers_shared_parse_allowance() {
+        let sql = "SELECT A.X AS Label FROM (A INNER JOIN B ON A.X=B.X) INNER JOIN C ON B.X=C.X";
+        let legacy = Budget::new(1 << 20, 1 << 20);
+        let Ok(FirstPass::Extend(why)) = parse_first(&legacy, sql) else {
+            panic!("expected an explicit alias opening");
+        };
+        let measured = Budget::new(1 << 20, 1 << 20);
+        assert!(parse_extension(&measured, sql, why).is_ok());
+        let used = measured.used();
+        let shared = Budget::new(used.bytes * 2, used.steps * 2 - 1);
+        assert!(parse_extension(&shared, sql, why).is_ok());
+        assert_eq!(parse_extension(&shared, sql, why), Err("limit"));
+        assert!(matches!(
+            parse_first(&legacy, "SELECT X AS Label FROM A"),
+            Err("alias")
+        ));
+        assert!(matches!(
+            parse_first(&legacy, "SELECT X FROM A"),
+            Ok(FirstPass::Select(_))
+        ));
     }
 
     #[test]

@@ -1,0 +1,771 @@
+{
+  "format": "rayfin-migrate/access-oracle",
+  "version": 2,
+  "exporter": "1.1.0",
+  "engine": {
+    "version": "16.0",
+    "bits": 64
+  },
+  "database": {
+    "bytes": 311296,
+    "sha256": "186cc29c0c0cb1748eac32fcec8821db5d9325da1e78cb2ad471ffb285012533"
+  },
+  "package": {
+    "bytes": 26468,
+    "sha256": "ea0304f3f76f15807730c1f52fad0f8b22ec70d162f5e48b6086f095064eff85"
+  },
+  "tables": [
+    {
+      "id": "t0001",
+      "name": "Atlas",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "AId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ToB",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Alt",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 12,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 5,
+        "file": "tables/t0001.rows",
+        "sha256": "272963752d9e400844b849b59e037eef7260ee46986aae85ba7ecec8f1abea6b",
+        "hashesSha256": "b47cd84c26365a4d4db129543773b2705232be476339983999d40d51827c5091"
+      }
+    },
+    {
+      "id": "t0002",
+      "name": "Birch",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "BId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "BKey",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ToC",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ToE",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 24,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Caption",
+          "typeCode": 10,
+          "type": "text",
+          "size": 243,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": "[Mark] & \"!\"",
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 5,
+        "file": "tables/t0002.rows",
+        "sha256": "016b297ab8d4c96ea3b89f0097130231d9d70c0df577f72f9214f58acbe7cb3b",
+        "hashesSha256": "e158dbf89d4b66ae9992f06fb330fe0af5896be462edccb0d368fa21c45e37a0"
+      }
+    },
+    {
+      "id": "t0003",
+      "name": "Cedar",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "CId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "CKey",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "ToD",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 40,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 5,
+        "file": "tables/t0003.rows",
+        "sha256": "2e4cb716b63d7eb89024d286efdc93bfc9a0cfe2cbcb1cd32223c2466a7f8160",
+        "hashesSha256": "c2b8492906b706704e4c5b2c107c02fbcb907d07a67425872bec7574e249b02b"
+      }
+    },
+    {
+      "id": "t0004",
+      "name": "Delta",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "DId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "DKey",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Alt",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 16,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 5,
+        "file": "tables/t0004.rows",
+        "sha256": "97f57b89f986229f82ce3f84b220d454e0986053e5b620b3ea1aef15dbebc978",
+        "hashesSha256": "031d8a74305ed1064867b3edae574800a1739a5590a918d8cb2157bf641e0088"
+      }
+    },
+    {
+      "id": "t0005",
+      "name": "Elm",
+      "hidden": false,
+      "validationRule": null,
+      "fields": [
+        {
+          "name": "EId",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "EKey",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Alt",
+          "typeCode": 4,
+          "type": "longInteger",
+          "size": 4,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        },
+        {
+          "name": "Mark",
+          "typeCode": 10,
+          "type": "text",
+          "size": 20,
+          "required": false,
+          "allowZeroLength": false,
+          "autoNumber": false,
+          "precision": null,
+          "scale": null,
+          "expression": null,
+          "defaultValue": null,
+          "validationRule": null,
+          "complex": null,
+          "inRow": true
+        }
+      ],
+      "indexes": [],
+      "rows": {
+        "count": 5,
+        "file": "tables/t0005.rows",
+        "sha256": "71359686983a31c578121d4600415ddc00e5d9a0bc32e361235c9d694fbe0b82",
+        "hashesSha256": "4b434658e1b5c534ae589d6e19595cf6a66ba9d2584ee9c294b389b74594f1b1"
+      }
+    }
+  ],
+  "links": [],
+  "relationships": [],
+  "queries": [
+    {
+      "id": "q0001",
+      "name": "QA01_Alias",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Atlas.Mark AS Banner\r\nFROM Atlas;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "Banner",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 5,
+        "file": "queries/q0001.rows",
+        "sha256": "c52d110e754e171a6d7882ed315dbe97ff50c18f95bc784020f2b165f22a869f"
+      }
+    },
+    {
+      "id": "q0002",
+      "name": "QA02_ChainLeft",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Atlas.AId, Birch.BId, Cedar.CId, Atlas.ToB AS Alt, Atlas.Alt AS ToB\r\nFROM (Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey) INNER JOIN Cedar ON Birch.ToC=Cedar.CKey;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "AId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "BId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "CId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Alt",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "ToB",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 9,
+        "file": "queries/q0002.rows",
+        "sha256": "16a64bc6e5cbc09df1eaf2c0b6f98c82a8cd54a2cbae85cb9657d73162a9613d"
+      }
+    },
+    {
+      "id": "q0003",
+      "name": "QA03_ChainRight",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Cedar.CId, Atlas.AId\r\nFROM Atlas INNER JOIN (Birch INNER JOIN Cedar ON Birch.ToC=Cedar.CKey) ON Birch.BKey=Atlas.ToB;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "CId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "AId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 9,
+        "file": "queries/q0003.rows",
+        "sha256": "2ce0ea7c22f8a839ac11b5543a15dbe490d9ce13fb2deea95274d7ed85f28202"
+      }
+    },
+    {
+      "id": "q0004",
+      "name": "QA04_Hub",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Atlas.AId, Birch.BId, Cedar.CId, Elm.EId\r\nFROM ((Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey) INNER JOIN Cedar ON Birch.ToC=Cedar.CKey) INNER JOIN Elm ON Birch.ToE=Elm.EKey\r\nORDER BY Cedar.CId;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "AId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "BId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "CId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "EId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 17,
+        "file": "queries/q0004.rows",
+        "sha256": "4d9554a593fe6e82c4e1cd4c343170c4cbeb1799230e6d9074b5568c3fa697c3"
+      }
+    },
+    {
+      "id": "q0005",
+      "name": "QA05_Fork",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Delta.*, Cedar.Mark AS ChosenMark, Birch.Caption AS Card, Elm.EKey AS SideKey\r\nFROM ((Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey) INNER JOIN (Cedar INNER JOIN Delta ON Cedar.ToD=Delta.DKey) ON Birch.ToC=Cedar.CKey) INNER JOIN Elm ON Birch.ToE=Elm.EKey;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "DId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "DKey",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Alt",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          },
+          {
+            "name": "Mark",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "ChosenMark",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "Card",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          },
+          {
+            "name": "SideKey",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 17,
+        "file": "queries/q0005.rows",
+        "sha256": "b8d626743bb10cc17c01a78f3dfe0e2b26c36f25b4446002edaac5af576ab8f7"
+      }
+    },
+    {
+      "id": "q0006",
+      "name": "QA06_Empty",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Cedar.Mark AS EmptyBanner\r\nFROM Atlas INNER JOIN (Birch INNER JOIN Cedar ON Birch.ToC=Cedar.CKey) ON Atlas.ToB=Cedar.ToD;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "EmptyBanner",
+            "typeCode": 10,
+            "type": "text",
+            "scale": null
+          }
+        ],
+        "count": 0,
+        "file": "queries/q0006.rows",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "id": "q0007",
+      "name": "QA07_Control",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Atlas.AId\r\nFROM Atlas;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "AId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 5,
+        "file": "queries/q0007.rows",
+        "sha256": "f6b49467f595b1a44e442c198b3df4d221e88efcaabc26254f8e0ad4f79b6242"
+      }
+    },
+    {
+      "id": "q0008",
+      "name": "QA08_TableAlias",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT X.AId\r\nFROM Atlas AS X;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "AId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 5,
+        "file": "queries/q0008.rows",
+        "sha256": "f6b49467f595b1a44e442c198b3df4d221e88efcaabc26254f8e0ad4f79b6242"
+      }
+    },
+    {
+      "id": "q0009",
+      "name": "QA09_Expression",
+      "hidden": false,
+      "typeCode": 0,
+      "kind": "select",
+      "sql": "SELECT Atlas.AId + 1 AS NextId\r\nFROM Atlas;\r\n",
+      "parameters": [],
+      "connection": null,
+      "result": {
+        "columns": [
+          {
+            "name": "NextId",
+            "typeCode": 4,
+            "type": "longInteger",
+            "scale": null
+          }
+        ],
+        "count": 5,
+        "file": "queries/q0009.rows",
+        "sha256": "b4dbe5c01e49e6e172ff1ab5353783193b7e6bd9a1c56c44454b11cf93d5c5e0"
+      }
+    }
+  ],
+  "forms": [],
+  "reports": [],
+  "macros": [],
+  "modules": [],
+  "findings": [
+    {
+      "kind": "openedAtStart",
+      "exporter": "1.1.0",
+      "forms": 0,
+      "reports": 0
+    },
+    {
+      "kind": "packageCleaned",
+      "exporter": "1.1.0",
+      "what": "savedAt",
+      "count": 6
+    },
+    {
+      "kind": "startsWith",
+      "exporter": "1.1.0",
+      "macro": false,
+      "form": false
+    },
+    {
+      "kind": "systemObjectsSkipped",
+      "exporter": "1.1.0",
+      "count": 5
+    }
+  ],
+  "complete": true
+}

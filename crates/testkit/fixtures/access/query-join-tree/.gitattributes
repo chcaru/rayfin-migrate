@@ -1,0 +1,2 @@
+# DAO rows preserve empty trailing cells.
+oracle/**/*.rows whitespace=-blank-at-eol

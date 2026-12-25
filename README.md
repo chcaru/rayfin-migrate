@@ -73,7 +73,8 @@ For [Access](docs/sources/access.md), `inventory` lists the database's parts, `f
 input for read-only forms, and `form-gates` checks a built fixture app against a reference.
 `datasheet` plans one read-only page from exported rows, not Fabric.
 `data` writes an offline SQL database project with supported tables, rows, primary keys,
-attachment child tables, Short Text computed columns, and views for supported saved SELECTs.
+attachment child tables, Short Text computed columns, and views for supported saved SELECTs,
+including inner joins of up to five tables and column aliases in those joins.
 It checks the written rows and views against the export without running a SQL database.
 
 The states are proposed, planned, in progress and supported

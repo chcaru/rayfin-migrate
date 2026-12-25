@@ -1,0 +1,394 @@
+[
+  {
+    "name": "[Content_Types].xml",
+    "bytes": 509,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "_rels/.rels",
+    "bytes": 435,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "docProps/core.xml",
+    "bytes": 518,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/_rels/template.xml.rels",
+    "bytes": 2969,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/databaseProperties.xml",
+    "bytes": 1456,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/navpane.xml",
+    "bytes": 29476,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA01_Alias.txt.rels",
+    "bytes": 338,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA02_ChainLeft.txt.rels",
+    "bytes": 346,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA03_ChainRight.txt.rels",
+    "bytes": 348,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA04_Hub.txt.rels",
+    "bytes": 334,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA05_Fork.txt.rels",
+    "bytes": 336,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA06_Empty.txt.rels",
+    "bytes": 338,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA07_Control.txt.rels",
+    "bytes": 342,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA08_TableAlias.txt.rels",
+    "bytes": 348,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/queryQA09_Expression.txt.rels",
+    "bytes": 348,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableAtlas.xsd.rels",
+    "bytes": 476,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableBirch.xsd.rels",
+    "bytes": 476,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableCedar.xsd.rels",
+    "bytes": 476,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableDelta.xsd.rels",
+    "bytes": 476,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/_rels/tableElm.xsd.rels",
+    "bytes": 468,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA01_Alias_Metadata.xml",
+    "bytes": 209,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA02_ChainLeft_Metadata.xml",
+    "bytes": 213,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA03_ChainRight_Metadata.xml",
+    "bytes": 214,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA04_Hub_Metadata.xml",
+    "bytes": 207,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA05_Fork_Metadata.xml",
+    "bytes": 208,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA06_Empty_Metadata.xml",
+    "bytes": 209,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA07_Control_Metadata.xml",
+    "bytes": 211,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA08_TableAlias_Metadata.xml",
+    "bytes": 214,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/queryQA09_Expression_Metadata.xml",
+    "bytes": 214,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableAtlas_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableBirch_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableCedar_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableDelta_Metadata.xml",
+    "bytes": 204,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/tableElm_Metadata.xml",
+    "bytes": 202,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/queryQA01_Alias.txt",
+    "bytes": 344,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA02_ChainLeft.txt",
+    "bytes": 638,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA03_ChainRight.txt",
+    "bytes": 528,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA04_Hub.txt",
+    "bytes": 714,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA05_Fork.txt",
+    "bytes": 988,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA06_Empty.txt",
+    "bytes": 536,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA07_Control.txt",
+    "bytes": 322,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA08_TableAlias.txt",
+    "bytes": 324,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/queryQA09_Expression.txt",
+    "bytes": 350,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/sampleData/tableAtlas.xml",
+    "bytes": 1620,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/sampleData/tableBirch.xml",
+    "bytes": 3271,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/sampleData/tableCedar.xml",
+    "bytes": 1619,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/sampleData/tableDelta.xml",
+    "bytes": 1636,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/sampleData/tableElm.xml",
+    "bytes": 1628,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableAtlas.xsd",
+    "bytes": 1087,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableBirch.xsd",
+    "bytes": 2528,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableCedar.xsd",
+    "bytes": 1088,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableDelta.xsd",
+    "bytes": 1088,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/tableElm.xsd",
+    "bytes": 1084,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/relationships.xml",
+    "bytes": 110,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/vbaReferences.xml",
+    "bytes": 549,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/template.xml",
+    "bytes": 496,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  }
+]

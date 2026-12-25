@@ -1,0 +1,11 @@
+dbMemo "SQL" ="SELECT Delta.*, Cedar.Mark AS ChosenMark, Birch.Caption AS Card, Elm.EKey AS Sid"
+    "eKey\015\012FROM ((Atlas INNER JOIN Birch ON Atlas.ToB=Birch.BKey) INNER JOIN (C"
+    "edar INNER JOIN Delta ON Cedar.ToD=Delta.DKey) ON Birch.ToC=Cedar.CKey) INNER JO"
+    "IN Elm ON Birch.ToE=Elm.EKey;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+dbText "OrderBy" ="[QA05_Fork].[ChosenMark]"
+dbBoolean "OrderByOn" ="-1"
+Begin
+End

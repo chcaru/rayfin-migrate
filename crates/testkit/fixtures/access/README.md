@@ -25,14 +25,30 @@ and are committed only as digests in the bundle payloads.
 | `attachments` | 13 | three keyed parents, two attachment fields and seven invented file occurrences, including an empty file and a file with every byte value. `originals/` holds separate copies for comparison. |
 | `query-star` | 30 | three tables, both whole-table star spellings, and three views with five rows total, including one schema-only view |
 | `query-calculated` | 16 | one table with an attachment field before a calculated Short Text field, and one view with six rows |
+| `query-join-tree` | 56 | five tables of five rows, nine saved SELECTs: five grouped inner joins of three to five tables (52 rows; one has none), a one-table control of five rows, and three refused (two aliases, one expression) |
 
 `calculated-text` and `synthetic1` through `synthetic6` keep their recorded format 1
-oracles on purpose. `attachments`, `query-star` and `query-calculated` are format 2.
+oracles on purpose. `attachments`, `query-star`, `query-calculated` and `query-join-tree`
+are format 2.
 
 The `query-calculated` package has no sample rows for its table, although Access
 recorded six in the database. The test compares the projected result against the
 engine oracle, not the package's sample data. `calculated-text` also has a
 calculated-text table with no package sample rows.
+
+Every database name, object name and value in `query-join-tree` is invented. It
+has no connection strings or source paths. To recreate it, use 64-bit Access
+with matching DAO. In a new local database, create the five table schemas from
+the template parts, including the calculated Short Text field (create it with
+width 255; Access records 243), enter the five rows per table from `oracle/tables/`,
+and save the nine statements from
+`oracle/oracle.json`. Keep the saved ascending sort by the query-qualified
+`ChosenMark` alias on the fork query. Open each query with DAO to record the
+result order and labels, and its `SourceTable` and `SourceField` by ordinal for
+comparison. Run `crates/access/export/export.ps1` with the database and a
+new output directory, then unpack the bundle with `crates/access/export/synthetic/unpack.ps1`
+and keep this fixture's `.gitattributes`. The oracle, not the template's sample
+data, supplies the proof rows.
 
 To recreate `synthetic6`, start a new database with one table. Create a form and a report
 with one control per `AcControlType` code that `CreateControl` and `CreateReportControl`

@@ -393,6 +393,40 @@ fn data_carries_the_fixture_tables_exactly_or_lists_every_refusal() {
 }
 
 #[test]
+fn data_join_tree_carries_the_recorded_views_without_promoting_a_table_alias() {
+    let source = bundle("query-join-tree");
+    let workspace = Fixture::new("sentinel", b"");
+    let out = workspace.dir().join("project");
+    let shown = report(&data(source.dir(), &out, false));
+    let queries = shown["queries"].as_array().unwrap();
+    let carried: Vec<_> = queries.iter().filter(|q| q["live"] == "pending").collect();
+    assert_eq!(carried.len(), 6);
+    assert_eq!(
+        carried
+            .iter()
+            .filter_map(|q| q["rows"].as_u64())
+            .sum::<u64>(),
+        57
+    );
+    assert_eq!(
+        carried
+            .iter()
+            .filter(|q| q["state"] == "schemaOnly")
+            .count(),
+        1
+    );
+    assert_eq!(
+        queries[7]["reasons"][0],
+        json!({"code":"ACC0715","cause":"alias"})
+    );
+    let view = fs::read_to_string(out.join("Views/q0005.sql")).unwrap();
+    assert!(view.contains("INNER JOIN [dbo].[Delta] AS u ON t.[ToD] = u.[DKey]"));
+    assert!(view.contains("r.[Caption] AS [Card]"));
+    assert!(out.join("Check/q0005.sql").is_file());
+    assert!(!out.join("Views/q0008.sql").exists());
+}
+
+#[test]
 fn data_query_star_writes_the_full_ordered_column_list() {
     let source = bundle("query-star");
     let workspace = Fixture::new("sentinel", b"");

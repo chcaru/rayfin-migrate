@@ -676,21 +676,40 @@ loaded Access value; offline proof uses the table evaluator, and live SQL is a s
 The export must contain the query part, an explicitly empty parameter list and an indexed
 result with the same column names, order and types. Re-export a bundle missing its result.
 
-A two-table `INNER JOIN` can also carry on one qualified stored Long Integer equality,
-with direct columns and qualified stars in the same list. No NULL key matches.
-Join reports give ordered `columns` (`table` and `field`), table-qualified sort keys
-and `proof: "offlineJoinEvaluation"`. The offline proof reads staged inserts and
-evaluates the join itself; only live readback tests actual SQL execution.
-`joinLimit` (ACC0715) refuses only the affected join before proof. `joinPredicate`
-and `joinSelf` refuse unsupported edges; `joinKeyType` (ACC0716) refuses non-`int`
-keys and `joinSchema` (ACC0717) refuses an incompatible projected schema.
-Each join allows at most 4,096 candidate pairs, 512 rows across its two inputs and 4 MiB of
-estimated work. All joins in one export share 16 MiB of estimated storage in listing order.
+A join can connect two to five different carried tables. Each join must be an `INNER JOIN` on one
+equality between qualified stored Long Integer fields, one from each side. An inner join that is
+an operand of another must be in parentheses. NULL matches nothing. A chain without parentheses,
+an outer or comma join and a table alias are refused as `join` or `alias`; inside parentheses the
+cause can be `expression` ([codes](#inventory-diagnostics)).
+
+Named fields and `table.*` can be mixed. A named field in a join can have an alias, which must be
+exactly the label Access recorded for that column. An unqualified name in the SELECT list or in
+`ORDER BY` that equals an alias of the list is refused (`field`): qualify it with its table. A
+saved datasheet sort can use the label, alone or qualified with the query's name.
+
+In the full report, `columns` gives each column's `table` and `field`, and its `alias` if it has
+one. Sort keys name their table, and a saved key its `alias`. `proof` is `offlineJoinEvaluation`.
+The export records no source field or width for a result column: `field` and the width are what
+the converter bound. Rows reveal a wrong field only where the values differ. A join key and its
+partner hold equal values, and a view with no rows does not confirm the source field, width
+behind an alias or join key. Only the live readback runs the SQL.
+
+One join is limited to 4,096 row pairs at each step (the rows joined so far times the next
+table's rows), 512 rows in all its tables together and 4 MiB of work. A join of three
+or more tables, or with an alias, is also limited to 4 MiB of storage. All joins in an export
+share 16 MiB of storage: two-table joins without an alias first, then the others in listing
+order. A join over a limit is refused alone, before the proof (`joinLimit`). `joinPredicate` and
+`joinSelf` refuse unsupported edges, `joinKeyType` (ACC0716) a key that is not a stored Long
+Integer, and `joinSchema` (ACC0717) columns that differ from the export. An unreadable staged
+table in preflight gives `queryProofUnreadable` (ACC0718), not `joinLimit`. If the rows of any
+admitted view differ from Access's, all query views are withheld.
 
 The view is unordered. SQL `ORDER BY` and an active saved datasheet sort are reported
 (`ACC0719`), including key, direction and whether the view exposes the field where they
-can be resolved. A consumer can reapply only exposed keys; collation and tie order are not
-promised. Nonempty saved filter text or an unreadable filter block refuses the query unless
+can be resolved. A consumer can reapply only exposed keys. For a statement sort in a join,
+`field` is the source field: match `table` and `field` in `columns` and use the alias where present. The source
+name can be another column's alias. Collation and tie order are not promised. Nonempty saved
+filter text or an unreadable filter block refuses the query unless
 `FilterOnLoad` is explicitly off. An unset `OrderByOn` is treated like on; an active unreadable
 sort block is reported as unresolved. An absent or empty sort value is not a setting. Older
 manifests aggregate skipped system objects and cannot give a separate count of skipped temporary
@@ -914,8 +933,11 @@ reason. The numbering is the tool's ([validation.md](../validation.md#gates)).
 | G6 Code health | Unchanged: the generated project type-checks, lints, builds and passes its generated tests |
 
 An offline row match checks the staged SQL load script without running it in a database.
-For saved queries, the verifier parses the staged view and projects the decoded load-script
-rows, then compares the full hash multiset with the indexed query export. `schemaOnly` means
+For saved queries, the verifier parses each staged view on its own. It compares its labels
+with Access's result and, for a join, its tables, join keys and columns with the converter's plan.
+It then projects or joins the decoded load-script rows and compares the full hash multiset
+with the indexed query export.
+This is the converter's own evaluation: no database has parsed or run the SQL. `schemaOnly` means
 the view's schema was checked against a verified zero-row result. `offlineMatched` means
 the exported nonempty result matched that offline projection. Both carry `live: pending`
 in the full report; neither means that the view was run by a database. The live gate is separate: after
@@ -928,7 +950,7 @@ without rewriting or re-proving them.
 An export with a saved query, including one whose description could not be read, adds
 `queries` and `counts.queryCounts` to the full report even if no view carries. Each query
 entry records its state and the applicable refusal or residue codes and causes; the full
-report is private. `queryCounts` counts states and causes, `rowsProved` totals the query
+report is private. `queryCounts` counts states and reason occurrences, `rowsProved` totals the query
 row occurrences proved, and `livePending` counts the views awaiting live readback.
 `--summary` prints the counts object (with `queryCounts` at the top level): counts and
 codes only, with no names, source SQL, or data. The live checker requires frozen query IDs
@@ -1109,11 +1131,11 @@ if none.
 | `ACC0712` | refusal | No exported result: `noResult` if there is no relevant finding, or `parameters`, `actionNotRun`, `dataDefinition`, `passThrough`, `crosstab`, `columnType`, `unknownKind`, `externalSourceNotRun`, `engineNotSandboxed`, `failed`, `resultTooLarge`, `valueTooLarge`, or `rowTooLarge`. |
 | `ACC0713` | refusal | `parameter`, `parameterMetadataUnknown`, or `controlReference`: the query might require a parameter or control value. |
 | `ACC0714` | refusal | An external (`externalSource`), absent (`sourceAbsent`), ambiguous (`sourceAmbiguous`), or unusable (`sourceName`) source. Only a carried local table qualifies (`sourceNotLocalTable`, `sourceNotCarried`, `tablesNotPublished`). |
-| `ACC0715` | refusal | Unsupported syntax: explicit alias (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A join needs one equality between qualified fields from different sides (`joinPredicate`); a self join (`joinSelf`) or a join over its limits (`joinLimit`) is refused. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement that exceeds a size limit or exhausts the query budget while being parsed gets `limit`, including if the budget was already spent. Exhaustion while binding fields, reading a saved sort or retaining sort keys gets `bindingLimit`. All queries in the export and their proof share this budget. An unclosed token is `token`. |
-| `ACC0716` | refusal | Unsupported `projection`, `expression`, field `type`, or a join key that is not a stored Long Integer (`joinKeyType`). A star over a non-inline (`starColumnNotCarried`) or calculated field (`starCalculatedField`) is refused. `starMixed` is a star mixed with another item on the single-table path, or any unqualified star in a join. |
-| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field`, unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). A join with mismatched columns, duplicate names or more than 255 columns gets `joinSchema`. |
-| `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. The command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |
-| `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name; unresolved settings, including an active unreadable sort block, report `savedOrderByUnresolved` without a guessed key. |
+| `ACC0715` | refusal | Unsupported syntax: a table alias, or a column alias on a star or in a query without an `INNER JOIN` (`alias`), `join`, `filter`, `group`, `having`, `distinct`, `top`, `setOperation`, `statement`, `clause`, or `orderByUnsupported`. A join needs one equality between qualified fields from different sides (`joinPredicate`) and distinct tables (`joinSelf`). A join over its limits, with more than five tables or with more than four levels of parentheses, gets `joinLimit`. A missing template part is `queryPartAbsent`. An active saved filter is `savedFilter`; an unreadable filter value block is active unless explicitly switched off. A statement of more than 4,096 tokens, a list of more than 255 items or exhaustion while parsing gets `limit`, including if the budget was already spent; exhaustion while binding fields or resolving sort keys gets `bindingLimit`. All statements are first parsed within one budget, which also covers one-table queries, their proof and the binding of two-table joins without an alias. Other joins use a second shared budget for their second parse, binding and preflight; each join has its own proof allowance. Preflight can exhaust the shared budget (`joinLimit`), leaving a later join to encounter `limit` or `bindingLimit`. An unclosed token is `token`. |
+| `ACC0716` | refusal | Unsupported `projection`, `expression`, field `type`, or a join key that is not a stored Long Integer (`joinKeyType`). A grouped outer join or table alias before any complete inner join, a grouped comma, a derived source, or redundant parentheses can give `expression`; the fifth nesting level gives `joinLimit`. A star over a non-inline (`starColumnNotCarried`) or calculated field (`starCalculatedField`) is refused. `starMixed` is a star mixed with another item on the single-table path, or any unqualified star in a join. |
+| `ACC0717` | refusal | Unusable `identifier`, query `name` (including names starting with `#`), unresolved `field` (in a join, also an unqualified name that equals a column alias), unmatched `starQualifier`, or a mismatch with the exported `schema` or `starSchema` (also when a star field's name ends in a space). A join with mismatched columns or labels, duplicate names or more than 255 columns gets `joinSchema`. |
+| `ACC0718` | error | `queryProof` marks an affected view and `withheldAfterQueryProof` its otherwise matched siblings. Whole-proof causes are `bundleChanged`, `queryProofLimit`, `queryProofOverflow`, and `queryProofUnreadable`. If the query proof fails, the command prints a fixed cause on stderr, withholds all query views, publishes the table project staged for the table proof without re-proving it, and exits nonzero. If join preflight cannot read a staged table, only that join gets `queryProofUnreadable`; other views can stay, and the command still exits nonzero. Without `--summary`, stderr still includes the count-only attachment re-export hints. |
+| `ACC0719` | residue | Views are unordered. `orderBy` and `savedOrderBy` list the bound keys, their direction and exposure. A saved sort can qualify an exposed key by the query's own name. In a join a saved key can also use a column's alias. Unresolved settings, including an active unreadable sort block, report `savedOrderByUnresolved` without a guessed key. |
 | `ACC0801` | info | The engine lists a hidden object absent from the package. |
 | `ACC0803` | info | The engine supplies the field's type code. |
 | `ACC0805` | info | The engine lists a relationship index absent from the package. |

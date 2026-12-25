@@ -1,0 +1,7 @@
+dbMemo "SQL" ="SELECT Cedar.Mark AS EmptyBanner\015\012FROM Atlas INNER JOIN (Birch INNER JOIN "
+    "Cedar ON Birch.ToC=Cedar.CKey) ON Atlas.ToB=Cedar.ToD;\015\012"
+dbMemo "Connect" =""
+dbBoolean "ReturnsRecords" ="-1"
+dbInteger "ODBCTimeout" ="60"
+Begin
+End
