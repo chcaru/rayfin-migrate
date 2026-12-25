@@ -8,6 +8,11 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Record the observed Power BI comparison
+
+The [Power BI guide](docs/sources/power-bi.md#observed-comparison-results) now gives the results of three comparisons against the service. No command and no result changes.
+[Compare one invented Power BI project (Windows only)](#2026-12-24-compare-one-invented-power-bi-project-windows-only) was merged on 2026-12-25, not on 2026-12-24 as its heading says.
+
 ## 2026-12-25: Leave out filter action targets the app does not draw
 
 A filter action no longer sets a filter that nothing in the app reads. An action left with no

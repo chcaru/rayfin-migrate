@@ -4,7 +4,7 @@
 local TMDL semantic models. The offline producer writes assembly input for a limited set of
 visuals. Its output is **produced, not compared with Power BI**.
 
-On Windows only, `power-bi run` can also compare one project with its published copy: the invented project in `crates/powerbi/tests/fixtures/invented_comparison`. It refuses every other project, including your own. It trusts the capture and the clock of the machine that took it. A hand-edited capture, another page state, personal filters or cached data can lead to a wrong verdict. This repository has no tool that writes a capture. Leave out `--workspace`, `--report` and `--model` to run offline, without any service call. The results of its first run against the service are published separately.
+On Windows only, `power-bi run` can also compare one project with its published copy: the invented project in `crates/powerbi/tests/fixtures/invented_comparison`. It refuses every other project, including your own. It trusts the capture and the clock of the machine that took it. A hand-edited capture, another page state, personal filters or cached data can lead to a wrong verdict. This repository has no tool that writes a capture. Leave out `--workspace`, `--report` and `--model` to run offline, without any service call. See the [observed comparison results](#observed-comparison-results).
 
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
@@ -889,6 +889,28 @@ The last refresh must be completed and have usable times. No two refreshes in th
 
 DAX queries share a quota with other runs of this tool under the same account. After a throttled query, or a run that was killed, the next comparison can stop with `query quota is paused` for up to six minutes. The comparison needs the shared quota folder. With `RFM_QUOTA_DIR=off`, or a folder that cannot be written, it also stops with this cause. A paused capacity gives `service evidence unavailable`, and so does a changed binding, a changed dataset setting or a refresh that is still running. A killed run can leave an unfinished output folder, and requests the service already accepted can keep running.
 
+### Observed comparison results
+
+On 2026-12-25, with one account and one paid capacity, the program as published in #114
+(`c5fff86`) compared the invented project three times. With its capture, two charts matched
+(one distinct result), one single-number visual stayed undecided and one table was refused
+(exit 5). Without a capture nothing matched (exit 5). With one value changed in a copy of the
+capture, that chart failed and the other still matched (exit 1). The three comparisons took
+126, 109 and 126 seconds respectively, before writing the cards.
+
+That program was built from the same tree as #114, under a private commit id. A tool outside this
+repository wrote the capture from the rendered page, in the same session.
+
+We did not observe a running definition operation, a failed definition operation, a throttle
+reply, a server error, a nonblank version marker, or these optional Arrow layouts: decimal
+values, dictionary updates, more than one record batch, a table without rows, a wide table,
+or more than 128 different values in one column. We looked at the Arrow layout only in the
+five query replies that our test harness saved. We did not read the model's query-caching
+setting. The tool does not set it, and the service documents the default as off.
+
+This covers one report, one page, one capacity, one account and one day. It shows nothing about
+another report, a slicer, a report filter, a drill or a second page. No result is a pass.
+
 ### Card and evidence details
 
 The version 9 JSON and HTML cards declare scope from the project, even without capture.
@@ -952,8 +974,11 @@ Record the epoch as `<lowercase refresh ID>/<r>/<m>/<s>/<v>`,
 using `YYYY-MM-DDTHH:MM:SS.fff` without zone conversion for the three times and `-` for a blank marker.
 Dataset replica and identity settings must still agree at the close.
 Times, filters and values remain writer claims. Confirm query cache is
-off, use no bookmark or binding override, and set `persistentFiltersEnabled: false`. SDK filters
-belong to report, page or visual; ordered sort, drill and sync exposure remain unverified.
+off, use no bookmark or binding override, and set `persistentFiltersEnabled: false`.
+We did not confirm the query cache in our own [observed comparison](#observed-comparison-results):
+we did not read the model's query-caching setting. The tool does not set it, and the service
+documents the default as off. Do not take that run as an example of this paragraph.
+SDK filters belong to report, page or visual; ordered sort, drill and sync exposure remain unverified.
 
 ## Version 1 capture records
 
