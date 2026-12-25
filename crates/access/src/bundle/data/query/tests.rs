@@ -671,6 +671,45 @@ fn extended_trees_reserve_shared_storage_with_or_without_an_alias() {
 }
 
 #[test]
+fn extended_preflight_counts_unused_text_in_storage_and_retained_bytes() {
+    let (f, b) = tree_budget_fixture(&[2, 1, 1], 1, false);
+    let plans = plan(&b.oracle);
+    let (views, _) = admit_at(&b, &plans, &bundle_budget(f.dir()), f.dir());
+    let join = views[&b.oracle.queries[0].id].join.as_ref().unwrap();
+    let sources: Vec<_> = join.tables.iter().map(|id| &plans[id]).collect();
+    let atlas = f.dir().join(join.tables[0].to_string());
+    let original = fs::read_to_string(&atlas).unwrap();
+    let retained = || {
+        let allowance = ReadBudget::new(1 << 20, 1 << 20);
+        let result = query_proof::preflight(join, &sources, f.dir(), 1, &allowance);
+        let Ok((true, bytes)) = result else {
+            panic!("the narrow preflight case must match");
+        };
+        bytes
+    };
+    let baseline = retained();
+    fs::write(&atlas, original.replacen("NULL);", "N'xxxxxxxxxxxx');", 1)).unwrap();
+    assert_eq!(retained(), baseline + 24, "retained whole-row bytes");
+
+    let wide = format!("N'{}');", "x".repeat(500_000));
+    for (count, carries) in [(2, true), (3, false)] {
+        let (f, b) = tree_budget_fixture(&[count, 1, 1], 1, false);
+        let atlas = f.dir().join(b.oracle.tables[0].id.to_string());
+        let spool = fs::read_to_string(&atlas).unwrap();
+        fs::write(&atlas, spool.replace("NULL);", &wide)).unwrap();
+        let report = tree_budget_report(f.dir(), &b);
+        if carries {
+            assert_eq!(report["proof"], "offlineJoinEvaluation");
+        } else {
+            assert_eq!(
+                report["reasons"][0]["cause"], "joinLimit",
+                "whole-row storage"
+            );
+        }
+    }
+}
+
+#[test]
 fn unreadable_third_stage_is_a_proof_refusal_not_a_limit() {
     let (f, b) = tree_budget_fixture(&[2, 1, 1], 1, true);
     let file = f.dir().join(b.oracle.tables[2].id.to_string());
@@ -679,12 +718,16 @@ fn unreadable_third_stage_is_a_proof_refusal_not_a_limit() {
         tree_budget_report(f.dir(), &b)["proof"],
         "offlineJoinEvaluation"
     );
-    for bytes in [
-        &[][..],
-        b"not an INSERT",
-        b"\xff",
-        &valid[..valid.len() - 2],
-        valid.repeat(2).as_slice(),
+    let bad_mark = std::str::from_utf8(&valid)
+        .unwrap()
+        .replace("NULL);", "1);");
+    for (case, bytes) in [
+        ("empty", &[][..]),
+        ("not an INSERT", b"not an INSERT"),
+        ("invalid UTF-8", b"\xff"),
+        ("truncated", &valid[..valid.len() - 2]),
+        ("extra row", valid.repeat(2).as_slice()),
+        ("unused Cedar.Mark", bad_mark.as_bytes()),
     ] {
         fs::write(&file, bytes).unwrap();
         let report = tree_budget_report(f.dir(), &b);
@@ -692,7 +735,8 @@ fn unreadable_third_stage_is_a_proof_refusal_not_a_limit() {
             report["reasons"],
             serde_json::json!([
                 {"code":"ACC0718","cause":"queryProofUnreadable"}
-            ])
+            ]),
+            "{case}"
         );
     }
     fs::remove_file(file).unwrap();

@@ -116,7 +116,15 @@ fn observe(
         Ok(())
     };
     let matched = if indexed {
-        evaluate_indexed(join, plans, rows, count, &budget, add)
+        let staged = stage(join, plans, rows);
+        evaluate_indexed(
+            join,
+            plans,
+            &staged.iter().collect::<Vec<_>>(),
+            count,
+            &budget,
+            add,
+        )
     } else {
         evaluate_nested(join, plans, rows, count, &budget, add)
     };
@@ -133,6 +141,96 @@ fn observe(
         bytes: used.bytes,
         steps: used.steps,
         pair_limit,
+    }
+}
+
+fn stage(join: &query::Join, plans: &[&TablePlan<'_>], full: &[&[Row]]) -> Vec<StagedRows> {
+    selections(join, plans)
+        .into_iter()
+        .zip(full)
+        .map(|(fields, full)| {
+            let mut staged = StagedRows {
+                fields,
+                ..StagedRows::default()
+            };
+            for row in *full {
+                staged.push(row, row_cost(row));
+            }
+            staged
+        })
+        .collect()
+}
+
+pub(super) fn evaluate_full(
+    join: &query::Join,
+    plans: &[&TablePlan<'_>],
+    rows: &[&[Row]],
+    count: u64,
+    budget: &ReadBudget,
+    add: impl FnMut(&[&Cell]) -> Result<(), Error>,
+) -> Result<bool, Error> {
+    let staged = stage(join, plans, rows);
+    evaluate(
+        join,
+        plans,
+        &staged.iter().collect::<Vec<_>>(),
+        count,
+        budget,
+        add,
+    )
+}
+
+#[test]
+fn shared_stage_prunes_unused_cells_without_discounting_whole_rows() {
+    let source = bundle("query-join-tree");
+    let mut oracle = open(source.dir()).unwrap().oracle;
+    for table in &mut oracle.tables[..2] {
+        table.rows.as_mut().unwrap().count = 1;
+    }
+    let plans = plan::plan(&oracle);
+    let pair = [&plans[&oracle.tables[0].id], &plans[&oracle.tables[1].id]];
+    let tables: Vec<_> = pair.iter().map(|plan| plan.table.id).collect();
+    let join = |field| query::Join {
+        tables: tables.clone(),
+        edges: vec![[(0, 1), (1, 1)]],
+        slots: vec![(0, field)],
+        extended: true,
+        count_mismatch: false,
+    };
+    let (a, b) = (join(0), join(3));
+    let mut stage = BTreeMap::new();
+    for join in [&a, &b] {
+        select_join(&mut stage, join, &pair);
+    }
+    let wide = Cell::Text(vec![u16::from(b'x'); 65_536]);
+    let left = [integer(8), integer(7), wide.clone(), integer(9)];
+    let right = [wide, integer(7)];
+    for (&table, row) in tables.iter().zip([left.as_slice(), right.as_slice()]) {
+        stage.get_mut(&table).unwrap().push(row, row_cost(row));
+    }
+    assert_eq!(stage[&tables[0]].rows[0].len(), 3);
+    assert_eq!(stage[&tables[1]].rows[0].len(), 1);
+    assert_eq!(
+        stage[&tables[0]].rows,
+        [vec![integer(8), integer(7), integer(9)]]
+    );
+    assert_eq!(stage[&tables[1]].rows, [vec![integer(7)]]);
+    let rows = [&stage[&tables[0]], &stage[&tables[1]]];
+    for (join, value) in [(&a, 8), (&b, 9)] {
+        let budget = evaluation_budget();
+        let mut actual = Vec::new();
+        assert!(
+            evaluate(join, &pair, &rows, 1, &budget, |cells| {
+                actual.push(cells[0].clone());
+                Ok(())
+            })
+            .unwrap()
+        );
+        assert_eq!(actual, [integer(value)]);
+        assert_eq!(
+            budget.used().bytes,
+            row_cost(&left) + row_cost(&right) + size_of::<[usize; 5]>() as u64
+        );
     }
 }
 

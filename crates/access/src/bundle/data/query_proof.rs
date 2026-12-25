@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
-use std::io::{self, Read as _};
+use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::path::Path;
 
 use super::super::{
@@ -203,12 +203,16 @@ pub(super) fn withhold(project: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn read(path: &Path, max: usize) -> io::Result<Vec<u8>> {
+fn open_regular(path: &Path) -> io::Result<fs::File> {
     if !fs::symlink_metadata(path)?.is_file() {
         return Err(io::ErrorKind::InvalidData.into());
     }
+    fs::File::open(path)
+}
+
+fn read(path: &Path, max: usize) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    fs::File::open(path)?
+    open_regular(path)?
         .take(max as u64 + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() > max {
@@ -327,10 +331,60 @@ fn observed_join(
     .then_some(())
 }
 
+fn row_slot(plan: &TablePlan<'_>, field: usize) -> usize {
+    plan.table.fields[..field]
+        .iter()
+        .filter(|f| f.in_row)
+        .count()
+}
+
+fn selections(join: &query::Join, plans: &[&TablePlan<'_>]) -> Vec<BTreeSet<usize>> {
+    let mut fields = vec![BTreeSet::new(); plans.len()];
+    for &(table, field) in join.slots.iter().chain(join.edges.iter().flatten()) {
+        fields[table].insert(row_slot(plans[table], field));
+    }
+    fields
+}
+
+#[derive(Default)]
+struct StagedRows {
+    // Ordinals in the fully decoded row, not schema field positions.
+    fields: BTreeSet<usize>,
+    rows: Vec<Row>,
+    whole_bytes: u64,
+}
+
+impl StagedRows {
+    fn push(&mut self, row: &[Cell], whole_bytes: u64) {
+        self.whole_bytes += whole_bytes;
+        self.rows.push(
+            self.fields
+                .iter()
+                .map(|&field| row[field].clone())
+                .collect(),
+        );
+    }
+
+    fn slot(&self, field: usize) -> usize {
+        debug_assert!(self.fields.contains(&field));
+        self.fields.range(..field).count()
+    }
+}
+
+fn select_join(
+    rows: &mut BTreeMap<TableId, StagedRows>,
+    join: &query::Join,
+    plans: &[&TablePlan<'_>],
+) {
+    for (&table, fields) in join.tables.iter().zip(selections(join, plans)) {
+        rows.entry(table).or_default().fields.extend(fields);
+    }
+}
+
 fn evaluate(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
-    rows: &[&[Row]],
+    rows: &[&StagedRows],
     count: u64,
     budget: &ReadBudget,
     mut add: impl FnMut(&[&Cell]) -> Result<(), Error>,
@@ -349,41 +403,34 @@ fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
 fn evaluate_indexed(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
-    rows: &[&[Row]],
+    rows: &[&StagedRows],
     count: u64,
     budget: &ReadBudget,
     mut add: impl FnMut([usize; 5], &[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
-    let slot = |s: usize, i| {
-        plans[s].table.fields[..i]
-            .iter()
-            .filter(|f| f.in_row)
-            .count()
-    };
+    let slot = |s: usize, i| rows[s].slot(row_slot(plans[s], i));
     let slots: Vec<_> = join.slots.iter().map(|&(s, i)| (s, slot(s, i))).collect();
     for (plan, rows) in plans.iter().zip(rows) {
         if plan
             .table
             .rows
             .as_ref()
-            .is_none_or(|r| r.count != rows.len() as u64)
+            .is_none_or(|r| r.count != rows.rows.len() as u64)
         {
             return Ok(false);
         }
         if join.extended {
-            budget
-                .charge(rows.iter().map(|row| row_cost(row)).sum())
-                .map_err(BundleError::from)?;
+            budget.charge(rows.whole_bytes).map_err(BundleError::from)?;
         }
     }
     budget
-        .charge((rows[0].len() * size_of::<[usize; 5]>()) as u64)
+        .charge((rows[0].rows.len() * size_of::<[usize; 5]>()) as u64)
         .map_err(BundleError::from)?;
-    let mut left: Vec<_> = (0..rows[0].len()).map(|i| [i, 0, 0, 0, 0]).collect();
+    let mut left: Vec<_> = (0..rows[0].rows.len()).map(|i| [i, 0, 0, 0, 0]).collect();
     let mut line = Vec::new();
     for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
         // Admission and proof still charge for the same potential pairs.
-        let candidate = left.len() * rows[b].len();
+        let candidate = left.len() * rows[b].rows.len();
         if candidate > 4096 {
             return Err(
                 BundleError::Budget(rfm_bounded::budget::Spent::Steps { limit: 4096 }).into(),
@@ -394,8 +441,8 @@ fn evaluate_indexed(
             .map_err(BundleError::from)?;
         let (i, j) = (slot(a, i), slot(b, j));
         let final_edge = n + 1 == join.edges.len();
-        let mut index = Vec::with_capacity(rows[b].len());
-        for (r, row) in rows[b].iter().enumerate() {
+        let mut index = Vec::with_capacity(rows[b].rows.len());
+        for (r, row) in rows[b].rows.iter().enumerate() {
             if let Some(key) = index_key(&row[j])? {
                 index.push((key, r));
             }
@@ -404,7 +451,7 @@ fn evaluate_indexed(
         let mut next = Vec::new();
         let mut hits = 0;
         for identity in &left {
-            let Some(key) = index_key(&rows[a][identity[a]][i])? else {
+            let Some(key) = index_key(&rows[a].rows[identity[a]][i])? else {
                 continue;
             };
             let first = index.partition_point(|(other, _)| *other < key);
@@ -420,7 +467,7 @@ fn evaluate_indexed(
                     }
                     hits += 1;
                     line.clear();
-                    line.extend(slots.iter().map(|&(s, i)| &rows[s][occurrence[s]][i]));
+                    line.extend(slots.iter().map(|&(s, i)| &rows[s].rows[occurrence[s]][i]));
                     budget
                         .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
                         .map_err(BundleError::from)?;
@@ -448,6 +495,33 @@ pub(super) enum PreflightFailure {
     Unreadable,
 }
 
+fn read_staged(
+    source: impl io::Read,
+    max: u64,
+    mut record: impl FnMut(&str) -> Result<(), PreflightFailure>,
+) -> Result<(), PreflightFailure> {
+    use PreflightFailure::Unreadable;
+    let mut input = BufReader::new(source.take(max + 1));
+    let mut raw = String::new();
+    let mut total = 0;
+    let mut result = Ok(());
+    loop {
+        raw.clear();
+        let bytes = input.read_line(&mut raw).map_err(|_| Unreadable)?;
+        if bytes == 0 {
+            return result;
+        }
+        total += bytes as u64;
+        if total > max {
+            return Err(Unreadable);
+        }
+        // Bad encoding or growth anywhere in the file outranks a row error.
+        if result.is_ok() {
+            result = record(raw.lines().next().unwrap_or_default());
+        }
+    }
+}
+
 pub(super) fn preflight(
     join: &query::Join,
     plans: &[&TablePlan<'_>],
@@ -466,8 +540,11 @@ pub(super) fn preflight(
     }
     let reserve = evaluation_budget();
     let mut rows = Vec::new();
-    for (plan, entry) in plans.iter().zip(entries) {
-        let mut table = Vec::new();
+    for ((plan, entry), fields) in plans.iter().zip(entries).zip(selections(join, plans)) {
+        let mut table = StagedRows {
+            fields,
+            ..StagedRows::default()
+        };
         if entry.count > 0 {
             let file = spool.join(plan.table.id.to_string());
             let metadata = fs::symlink_metadata(&file).map_err(|_| Unreadable)?;
@@ -478,16 +555,18 @@ pub(super) fn preflight(
             reserve.charge(byte_size).map_err(|_| Limit)?;
             shared.step(byte_size).map_err(|_| Limit)?;
             let prefix = format!("    INSERT INTO [dbo].{}", identifier(&plan.table.name));
-            let bytes = read(&file, byte_size as usize).map_err(|_| Unreadable)?;
-            for mut line in std::str::from_utf8(&bytes).map_err(|_| Unreadable)?.lines() {
-                if table.len() as u64 >= entry.count || !consume(&mut line, &prefix) {
+            let input = open_regular(&file).map_err(|_| Unreadable)?;
+            read_staged(input, byte_size, |mut line| {
+                if table.rows.len() as u64 >= entry.count || !consume(&mut line, &prefix) {
                     return Err(Unreadable);
                 }
                 let row = proof::insert(plan, &mut line).ok_or(Unreadable)?;
-                reserve.charge(row_cost(&row)).map_err(|_| Limit)?;
-                table.push(row);
-            }
-            if table.len() as u64 != entry.count {
+                let bytes = row_cost(&row);
+                reserve.charge(bytes).map_err(|_| Limit)?;
+                table.push(&row, bytes);
+                Ok(())
+            })?;
+            if table.rows.len() as u64 != entry.count {
                 return Err(Unreadable);
             }
         }
@@ -497,7 +576,7 @@ pub(super) fn preflight(
     let result = evaluate(
         join,
         plans,
-        &rows.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+        &rows.iter().collect::<Vec<_>>(),
         count,
         &eval,
         |_| Ok(()),
@@ -646,7 +725,7 @@ pub(super) fn prove(
     let mut failed = BTreeSet::new();
     let mut by_table = BTreeMap::<TableId, Vec<_>>::new();
     let mut joins = BTreeMap::new();
-    let mut rows = BTreeMap::<TableId, Vec<Row>>::new();
+    let mut rows = BTreeMap::<TableId, StagedRows>::new();
     for (&id, view) in views {
         let plan = &plans[&view.table];
         let filename = format!("{id}.sql");
@@ -661,9 +740,7 @@ pub(super) fn prove(
         if let Some(join) = &view.join {
             if !join.count_mismatch && observed_join(text, view, join, &sources).is_some() {
                 joins.insert(id, ReadBudget::new(16 << 20, 32 << 20));
-                for &table in &join.tables {
-                    rows.entry(table).or_default();
-                }
+                select_join(&mut rows, join, &sources);
             } else {
                 failed.insert(id);
             }
@@ -697,18 +774,17 @@ pub(super) fn prove(
         children,
         |plan, row| {
             if let Some(cache) = rows.get_mut(&plan.table.id) {
-                cache_budget
-                    .charge(row_cost(row))
-                    .map_err(BundleError::from)?;
+                let bytes = row_cost(row);
+                cache_budget.charge(bytes).map_err(BundleError::from)?;
                 if plan
                     .table
                     .rows
                     .as_ref()
-                    .is_none_or(|r| cache.len() as u64 >= r.count)
+                    .is_none_or(|r| cache.rows.len() as u64 >= r.count)
                 {
                     return Err(io::Error::from(invalid()).into());
                 }
-                cache.push(row.to_vec());
+                cache.push(row, bytes);
             }
             if let Some(list) = by_table.get(&plan.table.id) {
                 for (id, fields) in list {
@@ -739,11 +815,7 @@ pub(super) fn prove(
         if !evaluate(
             join,
             &view_plans(view, plans),
-            &join
-                .tables
-                .iter()
-                .map(|t| rows[t].as_slice())
-                .collect::<Vec<_>>(),
+            &join.tables.iter().map(|t| &rows[t]).collect::<Vec<_>>(),
             view.query.result.as_ref().map_or(0, |q| q.count),
             &eval,
             |cells| add(&mut bag, id, cells.iter().copied(), Side::Actual, &budget),
@@ -764,11 +836,43 @@ mod tests {
         Column, FindingDetail, QueryResult, ValueType, inspect, open, rows::hash_row,
     };
     use super::super::{ReadBoundary, plan, query, write_project, write_project_with};
+    use super::indexed_tests::evaluate_full as evaluate;
     use super::*;
     use rfm_testkit::{
         Fixture,
         access::{bundle, fixture},
     };
+
+    #[test]
+    fn staged_reader_validates_the_tail_before_returning_a_row_limit() {
+        use PreflightFailure::{Limit, Unreadable};
+        let input = "first\r\n\nlast\r";
+        let mut lines = Vec::new();
+        assert!(
+            read_staged(input.as_bytes(), input.len() as u64, |line| {
+                lines.push(line.to_owned());
+                Ok(())
+            })
+            .is_ok()
+        );
+        assert_eq!(lines, ["first", "", "last\r"]);
+
+        assert!(matches!(
+            read_staged(&b"first\nlast"[..], 10, |_| Err(Limit)),
+            Err(Limit)
+        ));
+        for (input, max) in [(&b"first\n\xff"[..], 7), (&b"first\nlast"[..], 9)] {
+            let mut visits = 0;
+            assert!(matches!(
+                read_staged(input, max, |_| {
+                    visits += 1;
+                    Err(Limit)
+                }),
+                Err(Unreadable)
+            ));
+            assert_eq!(visits, 1);
+        }
+    }
 
     #[test]
     fn query_hashes_rejects_an_empty_request() {
@@ -1697,6 +1801,73 @@ FROM (
                 }
             }
         }
+    }
+
+    #[test]
+    fn query_proof_cache_charges_whole_rows_even_when_no_join_uses_the_text() {
+        let source = bundle("query-join-tree");
+        let inspected = inspect(source.dir()).unwrap();
+        let oracle = &inspected.bundle.oracle;
+        let plans = plan::plan(oracle);
+        let output = Fixture::new("sentinel", b"");
+        let report =
+            write_project_with(
+                source.dir(),
+                &output.dir().join("project"),
+                |boundary, staged| {
+                    if boundary != ReadBoundary::Queries {
+                        return;
+                    }
+                    let budget = bundle_budget(source.dir());
+                    let (views, _) = query::admit_at(
+                        &inspected.bundle,
+                        &plans,
+                        &budget,
+                        staged.parent().unwrap(),
+                    );
+                    let check = || {
+                        prove(
+                            source.dir(),
+                            staged,
+                            oracle,
+                            &views,
+                            &plans,
+                            &BTreeMap::new(),
+                            &budget,
+                        )
+                    };
+                    assert!(check().unwrap().is_empty());
+
+                    // Widen an unused field after the table proof to reach the query cache limit.
+                    let script = staged.join(SCRIPT);
+                    let original = fs::read_to_string(&script).unwrap();
+                    let wide = "x".repeat(1_700_000);
+                    let mut changed = String::new();
+                    let mut widened = 0;
+                    for line in original.lines() {
+                        if line.starts_with("    INSERT INTO [dbo].[Atlas] ") {
+                            let (keys, _) = line.rsplit_once(", ").unwrap();
+                            writeln!(changed, "{keys}, N'{wide}');").unwrap();
+                            widened += 1;
+                        } else {
+                            writeln!(changed, "{line}").unwrap();
+                        }
+                    }
+                    assert_eq!(widened, 5);
+                    fs::write(&script, changed).unwrap();
+                    let error = check().unwrap_err();
+                    fs::write(script, original).unwrap();
+                    let Error::Bundle(BundleError::Budget(rfm_bounded::budget::Spent::Bytes {
+                        limit,
+                    })) = error
+                    else {
+                        panic!("expected query proof cache byte limit, got {error:?}");
+                    };
+                    assert_eq!(limit, 16 << 20, "query proof cache byte limit");
+                },
+            )
+            .unwrap();
+        assert!(report.published && !report.query_proof_failed());
     }
 
     #[test]
