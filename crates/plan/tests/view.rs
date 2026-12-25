@@ -91,6 +91,7 @@ use rfm_ir::semantic::{
 };
 use rfm_ir::workbook::Workbook;
 use rfm_ir::{NodeId, workbook::reference::FieldRef};
+use rfm_plan::names::KeyCounts;
 use rfm_plan::template::{self, Rendering, State};
 use rfm_plan::{Deviation, Experiments, NameMap, PlanOptions, Planning, plan, plan_with};
 use rfm_tableau::{Limits, extract, read};
@@ -7010,6 +7011,722 @@ fn finer_measure_filled_fills_a_finer_measure_on_the_coarser_rows() {
         .find(|g| g.group_by.len() == 1)
         .expect("a coarser grain");
     assert!(coarse.measures.contains(&"SUM(Amount)".to_owned()));
+}
+
+const LITERAL_AXIS: &str = "[federated.shop].[usr:Calc_Literal_Axis:qk]";
+const LITERAL_AXIS_NODE: &str = "inst:Two Panes/federated.shop/usr:Calc_Literal_Axis:qk";
+const COARSE_AXIS: &str = "[federated.shop].[avg:Amount:qk]";
+const FINE_CARD: &str = "<color column='[federated.shop].[none:Calc_Area_East:nk]' />";
+const COARSE_CARD: &str = "<text column='[federated.shop].[avg:Amount:qk]' />";
+const PANE_ROWS: &str = "<rows>[federated.shop].[none:Area:nk]</rows>";
+
+fn literal_axis_fixture(formula: &str, datatype: &str, rows: &str, coarse_card: &str) -> String {
+    let columns = format!(
+        "<column caption='Literal Axis' datatype='{datatype}' name='[Calc_Literal_Axis]' \
+          role='measure' type='quantitative'>\
+          <calculation class='tableau' formula='{formula}' /></column>"
+    );
+    let instances = "<column-instance column='[Calc_Literal_Axis]' derivation='User' \
+                     name='[usr:Calc_Literal_Axis:qk]' pivot='key' type='quantitative' />\
+                     <column-instance column='[Calc_Literal_Axis]' derivation='Min' \
+                     name='[min:Calc_Literal_Axis:qk]' pivot='key' type='quantitative' />";
+    let prefix = SHARED.split_once("<worksheets>").unwrap().0;
+    let prefix = prefix.replacen("<extract ", &format!("{columns}<extract "), 1);
+    format!(
+        "{prefix}<worksheets><worksheet name='Two Panes'><table><view>
+          <datasources><datasource caption='Shop' name='federated.shop' /></datasources>
+          <datasource-dependencies datasource='federated.shop'>{columns}{instances}
+            <column-instance column='[Area]' derivation='None' name='[none:Area:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calc_Area_East]' derivation='None' name='[none:Calc_Area_East:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies><aggregation value='true' />
+        </view><panes>
+          <pane><view><breakdown value='auto' /></view><mark class='Bar' /></pane>
+          <pane id='1' x-axis-name='{LITERAL_AXIS}'><view><breakdown value='auto' /></view>
+            <mark class='Bar' /><encodings>{FINE_CARD}</encodings></pane>
+          <pane id='2' x-axis-name='{COARSE_AXIS}'><view><breakdown value='auto' /></view>
+            <mark class='Bar' /><encodings>{coarse_card}</encodings></pane>
+        </panes>{rows}<cols>({LITERAL_AXIS} + {COARSE_AXIS})</cols>
+        </table></worksheet></worksheets>
+        <windows><window class='worksheet' name='Two Panes' /></windows></workbook>"
+    )
+}
+
+fn literal_axis_plan(xml: &str, deviation: Option<Deviation>) -> DataPlan {
+    plan_fixture(xml, "Two Panes.twb", deviation).plan
+}
+
+fn assert_literal_axis_mask(plan: &DataPlan, coarse_keys: usize) {
+    let q = query(plan, "Two Panes");
+    let masks = absent(q);
+    assert_eq!(q.grains.len(), 2);
+    for (grain, missing) in q.grains.iter().zip(masks) {
+        let coarse = grain.group_by.len() == coarse_keys;
+        assert_eq!(grain.group_by.len(), coarse_keys + usize::from(!coarse));
+        assert_eq!(
+            grain.measures.iter().any(|m| m == "Literal Axis"),
+            !coarse,
+            "finer constant must be null only on the coarser rows"
+        );
+        assert_eq!(grain.measures.iter().any(|m| m == "AVG(Amount)"), coarse);
+        assert_eq!(
+            grain.group_by.iter().any(|c| c.column == "East Flag")
+                && !missing.contains(&"East Flag"),
+            !coarse
+        );
+    }
+}
+
+#[test]
+fn nested_literal_axis_is_null_in_both_coarse_grain_regimes() {
+    for (rows, card, keys, formula) in [
+        ("", COARSE_CARD, 0, "MIN(0.5)"),
+        (PANE_ROWS, "", 1, "(MIN(-(0.25)))"),
+    ] {
+        let xml = literal_axis_fixture(formula, "real", rows, card);
+        let plan = literal_axis_plan(&xml, None);
+        assert_literal_axis_mask(&plan, keys);
+        if keys != 0 {
+            assert!(dax(&plan, "Two Panes").contains("0.25"));
+        }
+    }
+}
+
+type LiteralAxisRow<'a> = (Vec<&'a str>, Option<i64>, Option<&'static str>);
+
+fn project_literal_axis_rows<'a, K: Copy>(
+    q: &QueryPlan,
+    rows: &[(K, i64)],
+    value_of_key: impl Fn(&str, K) -> &'a str,
+    coarse_measure: &str,
+) -> Vec<LiteralAxisRow<'a>> {
+    let mut result = Vec::new();
+    for g in &q.grains {
+        let mut groups = std::collections::BTreeMap::<_, (i64, i64)>::new();
+        for &(values, amount) in rows {
+            let key = g
+                .group_by
+                .iter()
+                .map(|c| value_of_key(&c.column, values))
+                .collect::<Vec<_>>();
+            let (total, count) = groups.entry(key).or_default();
+            *total += amount;
+            *count += 1;
+        }
+        for (key, (total, count)) in groups {
+            let average = g
+                .measures
+                .iter()
+                .any(|m| m == coarse_measure)
+                .then_some(total / count);
+            let constant = g
+                .measures
+                .iter()
+                .any(|m| m == "Literal Axis")
+                .then_some("0.5");
+            result.push((key, average, constant));
+        }
+    }
+    result.sort_unstable();
+    result
+}
+
+#[test]
+fn nested_literal_axis_preserves_one_coarse_row_to_several_finer_rows() {
+    let rows = "<rows>([federated.shop].[none:Calc_Area_East:nk] * [federated.shop].[none:Year:ok])</rows>";
+    let xml = literal_axis_fixture("MIN(0.5)", "real", rows, "")
+        .replace(
+            FINE_CARD,
+            "<color column='[federated.shop].[none:Area:nk]' />",
+        )
+        .replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Year]' derivation='None' name='[none:Year:ok]' \
+             pivot='key' type='ordinal' /></datasource-dependencies>",
+        );
+    let rows = [
+        (("2024", "West"), 10),
+        (("2024", "West"), 30),
+        (("2024", "North"), 20),
+        (("2024", "East"), 40),
+        (("2025", "West"), 70),
+    ];
+    let materialize = |deviation| {
+        let plan = literal_axis_plan(&xml, deviation);
+        let q = query(&plan, "Two Panes");
+        project_literal_axis_rows(
+            q,
+            &rows,
+            |key, (year, area)| match key {
+                "Year" => year,
+                "Area" => area,
+                "East Flag" if area == "East" => "east",
+                "East Flag" => "other",
+                extra => panic!("unexpected key {extra}"),
+            },
+            "AVG(Amount)",
+        )
+    };
+    let ordinary = materialize(None);
+    assert_eq!(
+        ordinary,
+        [
+            (vec!["east", "2024"], Some(40), None),
+            (vec!["east", "2024", "East"], None, Some("0.5")),
+            (vec!["other", "2024"], Some(20), None),
+            (vec!["other", "2024", "North"], None, Some("0.5")),
+            (vec!["other", "2024", "West"], None, Some("0.5")),
+            (vec!["other", "2025"], Some(70), None),
+            (vec!["other", "2025", "West"], None, Some("0.5")),
+        ]
+    );
+    let wrong = materialize(Some(Deviation::FinerLiteralAxisFilled));
+    assert_eq!(ordinary.len(), wrong.len());
+    for (before, after) in ordinary.iter().zip(wrong) {
+        assert_eq!((&before.0, before.1), (&after.0, after.1));
+        assert_eq!(after.2, Some("0.5"));
+    }
+}
+
+#[test]
+fn nested_literal_axis_preserves_other_nestedness_and_shared_axis_decisions() {
+    let base = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, "");
+    let equal = base.replace(FINE_CARD, "");
+    let plan = literal_axis_plan(&equal, None);
+    let q = query(&plan, "Two Panes");
+    assert!(q.grains.is_empty(), "equal keys are still one grain");
+    assert!(q.measures.iter().any(|m| m.name == "Literal Axis"));
+
+    let unrelated = base.replace(
+        "<encodings></encodings>",
+        "<encodings><lod column='[federated.shop].[none:Channel:nk]' /></encodings>",
+    );
+    let plan = literal_axis_plan(&unrelated, None);
+    let q = query(&plan, "Two Panes");
+    assert_eq!(q.grains.len(), 2);
+    for grain in &q.grains {
+        assert_eq!(grain.group_by.len(), 2);
+        assert_eq!(
+            grain.measures.iter().any(|m| m == "Literal Axis"),
+            grain.group_by.iter().any(|c| c.column == "East Flag")
+        );
+    }
+}
+
+#[test]
+fn nested_literal_axis_keeps_two_constants_on_the_finer_grain() {
+    let other_axis = "[federated.shop].[usr:Calc_Second:qk]";
+    let column = "<column caption='Second Axis' datatype='real' name='[Calc_Second]' \
+                  role='measure' type='quantitative'>\
+                  <calculation class='tableau' formula='MIN(-0.25)' /></column>";
+    let xml = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, "")
+        .replacen("<extract ", &format!("{column}<extract "), 1)
+        .replace(
+            "</datasource-dependencies>",
+            &format!(
+                "{column}<column-instance column='[Calc_Second]' derivation='User' \
+                 name='[usr:Calc_Second:qk]' pivot='key' type='quantitative' />\
+                 </datasource-dependencies>"
+            ),
+        )
+        .replace(
+            "</panes>",
+            &format!(
+                "<pane id='3' x-axis-name='{other_axis}'><view><breakdown value='auto' /></view>
+                 <mark class='Bar' /><encodings>{FINE_CARD}</encodings></pane></panes>"
+            ),
+        )
+        .replace(
+            &format!("({LITERAL_AXIS} + {COARSE_AXIS})"),
+            &format!("({LITERAL_AXIS} + {COARSE_AXIS} + {other_axis})"),
+        );
+    let plan = literal_axis_plan(&xml, None);
+    let q = query(&plan, "Two Panes");
+    let fine = q.grains.iter().find(|g| g.group_by.len() == 2).unwrap();
+    assert_eq!(fine.measures, ["Literal Axis", "Second Axis"]);
+    let coarse = q.grains.iter().find(|g| g.group_by.len() == 1).unwrap();
+    assert_eq!(coarse.measures, ["AVG(Amount)"]);
+}
+
+#[test]
+fn nested_literal_axis_does_not_cover_names_or_a_dimension_set_apart() {
+    let xml = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, "");
+    let names = xml.replace(
+        FINE_CARD,
+        &format!("{FINE_CARD}<lod column='[federated.shop].[:Measure Names]' />"),
+    );
+    let apart = xml
+        .replace(
+            PANE_ROWS,
+            "<rows>([federated.shop].[none:Area:nk] * \
+             ([federated.shop].[none:Year:qk] + [federated.shop].[sum:Amount:qk]))</rows>",
+        )
+        .replace(
+            &format!("x-axis-name='{LITERAL_AXIS}'"),
+            &format!("x-axis-name='{LITERAL_AXIS}' y-axis-name='[federated.shop].[none:Year:qk]'"),
+        )
+        .replace(
+            &format!("x-axis-name='{COARSE_AXIS}'"),
+            &format!("x-axis-name='{COARSE_AXIS}' y-axis-name='[federated.shop].[sum:Amount:qk]'"),
+        )
+        .replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Year]' derivation='None' name='[none:Year:qk]' \
+             pivot='key' type='quantitative' />\
+             <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' \
+             pivot='key' type='quantitative' /></datasource-dependencies>",
+        );
+    for (xml, reason) in [(names, "measureNames"), (apart, "paneGrains")] {
+        let plan = literal_axis_plan(&xml, None);
+        let ws = sheet(&plan, "Two Panes");
+        assert!(ws.query.is_none(), "planned despite {reason}");
+        assert!(
+            ws.blockers.iter().any(|b| b.construct == reason
+                && (reason != "paneGrains"
+                    || b.node
+                        .as_ref()
+                        .is_some_and(|n| n.as_str() == LITERAL_AXIS_NODE))),
+            "{:?}",
+            ws.blockers
+        );
+    }
+}
+
+#[test]
+fn nested_literal_axis_fill_control_changes_only_its_coarse_cell() {
+    for (rows, card, keys) in [("", COARSE_CARD, 0), (PANE_ROWS, "", 1)] {
+        let xml = literal_axis_fixture("MIN(0.5)", "real", rows, card);
+        let ordinary = literal_axis_plan(&xml, None);
+        let wrong = literal_axis_plan(&xml, Some(Deviation::FinerLiteralAxisFilled));
+        assert_literal_axis_mask(&ordinary, keys);
+        let expected = query(&ordinary, "Two Panes");
+        let mut actual = query(&wrong, "Two Panes").clone();
+        let coarse = actual
+            .grains
+            .iter_mut()
+            .find(|g| g.group_by.len() == keys)
+            .unwrap();
+        let prior = coarse.measures.len();
+        coarse.measures.retain(|m| m != "Literal Axis");
+        assert_eq!(coarse.measures.len() + 1, prior);
+        assert_eq!(&actual, expected);
+        assert_ne!(dax(&ordinary, "Two Panes"), dax(&wrong, "Two Panes"));
+    }
+}
+
+#[test]
+fn nested_literal_axis_keeps_unwitnessed_aggregates_refused() {
+    for (formula, datatype) in [
+        ("MAX(0.5)", "real"),
+        ("MIN(1 + 1)", "real"),
+        ("MIN(&apos;a&apos;)", "string"),
+        ("MIN(#2025-01-02#)", "date"),
+        ("SUM(0.5)", "real"),
+        ("MIN([Amount])", "real"),
+        ("MIN([Parameters].[Parameter 1])", "integer"),
+        ("MIN(-(-1))", "integer"),
+    ] {
+        let xml = literal_axis_fixture(formula, datatype, PANE_ROWS, "");
+        let plan = literal_axis_plan(&xml, None);
+        let ws = sheet(&plan, "Two Panes");
+        assert!(ws.query.is_none(), "{formula} planned");
+        assert!(
+            ws.blockers.iter().any(|b| b.construct == "paneGrains"
+                && b.node
+                    .as_ref()
+                    .is_some_and(|n| n.as_str() == LITERAL_AXIS_NODE)),
+            "{formula}: {:?}",
+            ws.blockers
+        );
+    }
+    let xml = literal_axis_fixture("0.5", "real", PANE_ROWS, "")
+        .replace(LITERAL_AXIS, "[federated.shop].[min:Calc_Literal_Axis:qk]");
+    let plan = literal_axis_plan(&xml, None);
+    let ws = sheet(&plan, "Two Panes");
+    assert!(ws.query.is_none());
+    assert!(ws.blockers.iter().any(|b| b.construct == "paneGrains"
+        && b.node.as_ref().is_some_and(
+            |n| n.as_str() == "inst:Two Panes/federated.shop/min:Calc_Literal_Axis:qk"
+        )));
+
+    let constant = "<column name='[Constant]' datatype='real' role='measure' type='quantitative'>\
+                    <calculation class='tableau' formula='0.5' /></column>";
+    let xml = literal_axis_fixture("MIN([Constant])", "real", PANE_ROWS, "")
+        .replacen("<extract ", &format!("{constant}<extract "), 1)
+        .replace(
+            "</datasource-dependencies>",
+            &format!("{constant}</datasource-dependencies>"),
+        );
+    let plan = literal_axis_plan(&xml, None);
+    let ws = sheet(&plan, "Two Panes");
+    assert!(ws.query.is_none());
+    assert!(ws.blockers.iter().any(|b| {
+        b.construct == "paneGrains"
+            && b.node
+                .as_ref()
+                .is_some_and(|n| n.as_str() == LITERAL_AXIS_NODE)
+    }));
+}
+
+#[test]
+fn nested_literal_axis_does_not_remove_the_independent_finer_lod_refusal() {
+    let lod = "<column name='[Calc_Fine]' datatype='real' role='measure' type='quantitative'>\
+               <calculation class='tableau' formula='AVG({FIXED [Area], [Channel]: SUM([Amount])})' />\
+               </column>";
+    let xml = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, "")
+        .replacen("<extract ", &format!("{lod}<extract "), 1)
+        .replace(
+            "</datasource-dependencies>",
+            &format!(
+                "{lod}<column-instance column='[Calc_Fine]' derivation='User' \
+                 name='[usr:Calc_Fine:qk]' pivot='key' type='quantitative' /></datasource-dependencies>"
+            ),
+        )
+        .replace(
+            FINE_CARD,
+            &format!("{FINE_CARD}<text column='[federated.shop].[usr:Calc_Fine:qk]' />"),
+        );
+    let plan = literal_axis_plan(&xml, None);
+    let ws = sheet(&plan, "Two Panes");
+    assert!(ws.query.is_none());
+    assert!(
+        ws.blockers.iter().any(|b| b.construct == "paneGrains"
+            && b.message
+                .contains("a level-of-detail value finer than the view")),
+        "{:?}",
+        ws.blockers
+    );
+}
+
+#[test]
+fn nested_literal_axis_requires_an_owned_axis_and_a_card_at_the_empty_grain() {
+    let assert_refused = |label: &str, xml: &str| {
+        let plan = literal_axis_plan(xml, None);
+        let ws = sheet(&plan, "Two Panes");
+        assert!(ws.query.is_none(), "planned despite {label}");
+        assert!(
+            ws.blockers.iter().any(|b| b.construct == "paneGrains"
+                && b.node
+                    .as_ref()
+                    .is_some_and(|n| n.as_str() == LITERAL_AXIS_NODE)),
+            "{label}: {:?}",
+            ws.blockers
+        );
+    };
+    assert_refused(
+        "empty coarse grain without an owned card",
+        &literal_axis_fixture("MIN(0.5)", "real", "", ""),
+    );
+    let xml = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, "");
+    let card_only = xml
+        .replace(
+            &format!("x-axis-name='{LITERAL_AXIS}'"),
+            "x-axis-name='[federated.shop].[avg:Year:qk]'",
+        )
+        .replace(
+            &format!("({LITERAL_AXIS} + {COARSE_AXIS})"),
+            &format!("([federated.shop].[avg:Year:qk] + {COARSE_AXIS})"),
+        )
+        .replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Year]' derivation='Avg' \
+             name='[avg:Year:qk]' pivot='key' type='quantitative' /></datasource-dependencies>",
+        )
+        .replace(
+            FINE_CARD,
+            &format!("{FINE_CARD}<text column='{LITERAL_AXIS}' />"),
+        );
+    assert_refused("literal on the finer card alone", &card_only);
+
+    let shared = xml.replacen(
+        "<encodings></encodings>",
+        &format!("<encodings><text column='{LITERAL_AXIS}' /></encodings>"),
+        1,
+    );
+    let plan = literal_axis_plan(&shared, None);
+    let q = query(&plan, "Two Panes");
+    assert_eq!(q.grains.len(), 2);
+    assert!(
+        q.grains
+            .iter()
+            .all(|g| g.measures.iter().any(|m| m == "Literal Axis"))
+    );
+}
+
+#[test]
+fn nested_literal_axis_direct_and_transitive_sort_dependencies_still_refuse() {
+    let reference = "<column datatype='real' name='[Calc_Sort]' role='measure' type='quantitative'>\
+                     <calculation class='tableau' formula='[Calc_Literal_Axis] + 1' /></column>";
+    let older = "reads every column the drawing pane's dimensions read";
+    let rule = "is not established for its kind of aggregation";
+    let transitive = "[federated.shop].[usr:Calc_Sort:qk]";
+    for (rows, card, sorted, using, reason) in [
+        (
+            "",
+            COARSE_CARD,
+            "none:Calc_Area_East:nk",
+            LITERAL_AXIS,
+            rule,
+        ),
+        ("", COARSE_CARD, "none:Calc_Area_East:nk", transitive, rule),
+        (PANE_ROWS, "", "none:Area:nk", LITERAL_AXIS, older),
+        (PANE_ROWS, "", "none:Area:nk", transitive, rule),
+    ] {
+        let xml = literal_axis_fixture("MIN(0.5)", "real", rows, card)
+            .replacen("<extract ", &format!("{reference}<extract "), 1)
+            .replace(
+                "</datasource-dependencies>",
+                &format!(
+                    "{reference}<column-instance column='[Calc_Sort]' derivation='User' \
+                     name='[usr:Calc_Sort:qk]' pivot='key' type='quantitative' />\
+                     </datasource-dependencies>"
+                ),
+            )
+            .replace(
+                "<aggregation value='true' />",
+                &format!(
+                    "<computed-sort column='[federated.shop].[{sorted}]' direction='DESC' \
+                     using='{using}' /><aggregation value='true' />"
+                ),
+            );
+        let plan = literal_axis_plan(&xml, None);
+        let ws = sheet(&plan, "Two Panes");
+        assert!(
+            ws.query.is_none(),
+            "planned despite sort by {using} over {rows:?}"
+        );
+        assert!(
+            ws.blockers.iter().any(|b| b.construct == "paneGrains"
+                && b.message.contains(reason)
+                && b.node
+                    .as_ref()
+                    .is_some_and(|n| n.as_str() == LITERAL_AXIS_NODE)),
+            "{using} over {rows:?}: {:?}",
+            ws.blockers
+        );
+    }
+}
+
+#[test]
+fn nested_literal_axis_drawn_table_calc_refuses_at_different_grains() {
+    let column = "<column datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>\
+                    <calculation class='tableau' formula='INDEX()' /></column>";
+    let coarse = "<text column='[federated.shop].[usr:Calc_Index:qk]' />";
+    let xml = literal_axis_fixture("MIN(0.5)", "real", PANE_ROWS, coarse)
+        .replacen("<extract ", &format!("{column}<extract "), 1)
+        .replace(
+            "</datasource-dependencies>",
+            &format!(
+                "{column}<column-instance column='[Calc_Index]' derivation='User' \
+                     name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>\
+                     <table-calc ordering-type='Field'>\
+                     <order field='[federated.shop].[none:Area:nk]' />\
+                     <order field='[federated.shop].[none:Calc_Area_East:nk]' />\
+                     <sort direction='DESC' using='{LITERAL_AXIS}' />\
+                     </table-calc></column-instance></datasource-dependencies>"
+            ),
+        );
+    let plan = literal_axis_plan(&xml, None);
+    let ws = sheet(&plan, "Two Panes");
+    let refused = ws.blockers.iter().any(|b| {
+        b.construct == "paneGrains"
+            && b.message
+                .contains("a table calculation in a view whose panes are at different grains")
+    });
+    assert!(
+        ws.query.is_none() && refused,
+        "drawn calculation at different grains: {:?}",
+        ws.blockers
+    );
+}
+
+fn related_literal_axis(distinct: u64, sort: Option<&str>) -> Planning {
+    let source = include_str!("fixtures/relationship_lookup.twb");
+    let formula = "<column caption='Literal Axis' datatype='real' name='[Calc_Literal_Axis]' \
+                   role='measure' type='quantitative'>\
+                   <calculation class='tableau' formula='MIN(0.5)' /></column>";
+    let xml = literal_axis_fixture("MIN(0.5)", "real", "", COARSE_CARD);
+    let mut pane = xml.split_once("<worksheets>").unwrap().1
+        .replace("federated.shop", "federated.lookup")
+        .replace("caption='Shop'", "caption='Lookup'")
+        .replace("avg:Amount:qk", "avg:Units:qk")
+        .replace("column='[Amount]'", "column='[Units]'")
+        .replace("none:Calc_Area_East:nk", "none:Unit Cost:ok")
+        .replace(
+            "column='[Calc_Area_East]' derivation='None' name='[none:Unit Cost:ok]' pivot='key' type='nominal'",
+            "column='[Unit Cost]' derivation='None' name='[none:Unit Cost:ok]' pivot='key' type='ordinal'",
+        );
+    let mut columns = formula.to_owned();
+    if let Some(using) = sort {
+        let sort = if using.is_empty() {
+            String::new()
+        } else {
+            format!("<sort direction='DESC' using='{using}' />")
+        };
+        let sorts = "<column datatype='real' name='[Calc_Sort]' role='measure' type='quantitative'>\
+                     <calculation class='tableau' formula='[Calc_Literal_Axis] + 1' /></column>\
+                     <column datatype='integer' name='[Calc_Index]' role='measure' type='quantitative'>\
+                     <calculation class='tableau' formula='INDEX()' /></column>";
+        columns.push_str(sorts);
+        pane = pane
+            .replace(
+                "</datasource-dependencies>",
+                &format!(
+                    "{sorts}<column-instance column='[Calc_Sort]' derivation='User' \
+                     name='[usr:Calc_Sort:qk]' pivot='key' type='quantitative' />\
+                     <column-instance column='[Calc_Index]' derivation='User' \
+                     name='[usr:Calc_Index:qk]' pivot='key' type='quantitative'>\
+                     <table-calc ordering-type='Field'>\
+                     <order field='[federated.lookup].[none:Unit Cost:ok]' />\
+                     {sort}</table-calc></column-instance></datasource-dependencies>"
+                ),
+            )
+            .replace(
+                "<aggregation value='true' />",
+                "<computed-sort column='[federated.lookup].[none:Unit Cost:ok]' \
+                 direction='DESC' using='[federated.lookup].[usr:Calc_Index:qk]' />\
+                 <aggregation value='true' />",
+            );
+    }
+    let prefix = source.split_once("<worksheets>").unwrap().0.replacen(
+        "<extract ",
+        &format!("{columns}<extract "),
+        1,
+    );
+    let xml = format!("{prefix}<worksheets>{pane}");
+    let raw = read(
+        Cursor::new(xml.as_bytes()),
+        "Related panes.twb",
+        &Limits::default(),
+    )
+    .unwrap();
+    let workbook = extract(&raw).unwrap().workbook;
+    let model = rfm_resolve::resolve(&workbook).model;
+    if let Some(using) = sort {
+        let ws = &model.worksheets[0];
+        let index = ws.sorts[0].using.as_ref().unwrap();
+        assert!(index.as_str().ends_with("/usr:Calc_Index:qk"));
+        assert!(!ws.measures.contains(index), "the sort must not be drawn");
+        let calc = &model.instance(index).unwrap().table_calcs[0];
+        let by = calc.sort_using.as_ref().and_then(|s| s.instance.as_ref());
+        assert_eq!(
+            by.and_then(|id| id.as_str().rsplit('/').next()),
+            using
+                .rsplit_once('.')
+                .map(|(_, f)| f.trim_matches(['[', ']']))
+        );
+    }
+    let mut names = NameMap::synthetic(&workbook);
+    let binding = names.sources.get_mut("federated.lookup").unwrap();
+    binding.statistics_command = Some("rayfin-migrate migrate statistics".to_owned());
+    for table in &mut binding.tables {
+        table.row_count = Some(if table.relation == "Sales_0A1B" { 4 } else { 3 });
+    }
+    let counts = |distinct| KeyCounts {
+        distinct,
+        null_keys: 0,
+        unmatched: 0,
+    };
+    for (field, keys) in [("[Product ID]", 2), ("[Product ID (Catalogue)]", distinct)] {
+        let column = binding.fields.get_mut(field).unwrap();
+        column.distinct_count = Some(keys);
+        column.null_count = Some(0);
+    }
+    names.set_key_counts("federated.lookup", 0, counts(2), counts(distinct));
+    plan(&model, &names, &PlanOptions::default())
+}
+
+#[test]
+fn nested_literal_axis_used_by_undrawn_addressing_sort_is_refused() {
+    let control = related_literal_axis(3, Some(""));
+    let q = query(&control.plan, "Two Panes");
+    assert_eq!(q.grains.len(), 2);
+    for grain in &q.grains {
+        assert_eq!(
+            grain.measures.iter().any(|m| m == "Literal Axis"),
+            !grain.group_by.is_empty()
+        );
+    }
+    let mut unexpected = Vec::new();
+    for using in [
+        "[federated.lookup].[usr:Calc_Literal_Axis:qk]",
+        "[federated.lookup].[usr:Calc_Sort:qk]",
+    ] {
+        let planning = related_literal_axis(3, Some(using));
+        let ws = sheet(&planning.plan, "Two Panes");
+        if ws.query.is_some() {
+            unexpected.push(using);
+            continue;
+        }
+        assert!(
+            ws.blockers.iter().any(|b| b.construct == "paneGrains"
+                && b.node.as_ref().is_some_and(|node| node.as_str()
+                    == "inst:Two Panes/federated.lookup/usr:Calc_Literal_Axis:qk")
+                && b.message
+                    .contains("is not established for its kind of aggregation")),
+            "addressing sort by {using}: {:?}",
+            ws.blockers
+        );
+    }
+    assert!(
+        unexpected.is_empty(),
+        "planned despite addressing sort by {unexpected:?}"
+    );
+}
+
+#[test]
+fn nested_literal_axis_across_related_tables_plans_with_a_unique_one_side() {
+    let planning = related_literal_axis(3, None);
+    let q = query(&planning.plan, "Two Panes");
+    assert_eq!(q.grains.len(), 2);
+    let fine = q.grains.iter().find(|g| g.group_by.len() == 1).unwrap();
+    assert_eq!(fine.measures, ["Literal Axis"]);
+    assert_eq!(fine.group_by[0].column, "Unit Cost");
+    let coarse = q.grains.iter().find(|g| g.group_by.is_empty()).unwrap();
+    assert_eq!(coarse.measures, ["AVG(Units)"]);
+    // Joined rows: the units of a sale and the unit cost of its product.
+    let rows = [("2", 10), ("2", 20), ("5", 60)];
+    assert_eq!(
+        project_literal_axis_rows(
+            q,
+            &rows,
+            |key, cost| {
+                assert_eq!(key, "Unit Cost");
+                cost
+            },
+            "AVG(Units)",
+        ),
+        [
+            (vec![], Some(30), None),
+            (vec!["2"], None, Some("0.5")),
+            (vec!["5"], None, Some("0.5")),
+        ]
+    );
+}
+
+#[test]
+fn nested_literal_axis_across_related_tables_refuses_a_repeating_one_side() {
+    let planning = related_literal_axis(2, None);
+    let ws = sheet(&planning.plan, "Two Panes");
+    assert!(ws.query.is_none());
+    let b = ws
+        .blockers
+        .iter()
+        .find(|b| b.construct == "multipleTables")
+        .unwrap();
+    assert!(
+        ws.blockers.iter().all(|b| b.construct != "paneGrains"),
+        "{:?}",
+        ws.blockers
+    );
+    assert!(
+        b.message.contains(
+            "the key [Product ID (Catalogue)] of `Products` is not unique \
+             (2 distinct values on 3 rows, nulls not counted): a many-to-many relationship is not planned"
+        ),
+        "{b:?}"
+    );
 }
 
 #[test]

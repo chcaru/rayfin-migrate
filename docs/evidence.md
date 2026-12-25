@@ -301,6 +301,47 @@ Across two many sides of a unique bridge, the opposite side's FIXED must be on e
 | `multipleTables:unmatchedDimension` | A lookup used as a dimension, filter or sort needs full matching; the treatment of unmatched or null keys in that role is not covered. A FIXED over a lookup also cannot partition by a one-side dimension. |
 | `multipleTables:unmatchedMembers` | A worksheet grouped by one-side members not reached from the many side needs a full-domain capture. |
 
+### A constant axis at a finer pane grain
+
+Saved Tableau summaries distinguish keeping a finer pane's axis constant on its own
+rows from also filling it on coarser rows. The new rule covers only a user aggregate
+written as `MIN` of one numeric literal, with parentheses and one unary minus allowed.
+It reads no field or parameter, has no quick table calculation, and no sort reads it
+directly or through a calculation. A view sorted by a table calculation whose own
+addressing is sorted by the constant is refused too. A table calculation that the panes
+draw, other than a total such as a percent of total, is refused at different pane grains
+by its own rule. The fine pane draws the constant axis, the coarse pane does not, and the
+effective fine keys properly contain the coarse keys. No added key is Measure Names or was
+set apart by concatenation. An empty coarse grain must have a field on its own marks card.
+Each pane keeps its keys and rows; the constant is null
+outside the grain that draws it.
+
+An older rule decides first where the coarser pane has keys and an added key reads a
+column that they do not: it leaves every measure of the finer pane blank there. This rule
+decides where the coarser grain is empty, and where the added keys are not known to read
+more than the coarser keys do. There, a constant `MIN` that a sort reads stays refused.
+Established fills and independent refusals do not change.
+
+The evidence is which rows hold the constant in saved summaries. Thirteen worksheets in
+six workbooks show it blank on the coarser rows in all 34 of their saved states; eleven of
+them newly plan, and two stay refused for a level-of-detail value finer than the view.
+Twenty-four more worksheets in two workbooks, across related tables, show the same in all
+34 of theirs, and all newly plan. The states are repeated observations of those worksheets,
+not independent shapes. In all 35 newly planned worksheets (of which at most 16 can plan
+with their data) each coarser row has one finer row. Three other worksheets show the same
+blank where a coarser row has several finer rows; this change plans none of them. Seven
+observed constant `SUM` axes are blank too, but that form is not admitted. A field-dependent
+calculation on a card alone, and an empty coarse grain whose pane has no field on its own
+card, are outside the rule.
+
+On the maps-off census, 35 worksheets newly plan offline (3,808 to 3,843), with at
+most 16 able to plan live. The other 19 need a one-side key that repeats in staged
+data; the census lacks those counts. The saved summaries are not a live verdict. In one
+live window those 16 planned and their query rows matched the saved ones, four of them
+without a check in an app; the other 19 were refused on both builds.
+The rule does not establish drawing or appearance, and a capture that does not
+establish the worksheet's state cannot prove the answer at opening.
+
 ## What blocks the visual path, by construct
 
 The assembler emits each worksheet on the most specific layer of the component library that fits it, or as a visible placeholder that names what blocks it (`rayfin-migrate assemble`; the corpus test asserts these counts). Of the 112 worksheets it emits across the 8 samples, 96 land on the chart grammar (86%), 8 on a composite (7%) and 8 on a placeholder (7%). The composite is `ValueCard`, the first component promoted from the pattern index: a single-value card that recurs in two workbooks ([record](spikes/reuse-loop.md)). The level-of-detail sample is emitted with no placeholder and passes gates G6, G4b and G4a against Tableau.

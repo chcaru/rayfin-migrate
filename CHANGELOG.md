@@ -8,6 +8,44 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Keep a Tableau constant axis on its own pane's rows
+
+Where only the finer of two nested panes draws an axis that is `MIN` of a number, the
+planner now computes that constant on the finer pane's rows and leaves it blank on the
+coarser pane's rows. The
+[bounded rule](docs/evidence.md#a-constant-axis-at-a-finer-pane-grain) comes from saved
+Tableau summaries, not Tableau documentation. The worksheets it decides were refused
+before. It does not admit a constant `SUM`, a constant that a sort reads, or a calculation
+drawn only on the finer pane's marks card.
+
+With maps off, over 300 public workbooks, 35 worksheets newly plan offline (3,808 to
+3,843), and **at most 16** of them can plan with their data: the other 19 need a
+relationship whose one-side key repeats there, and a run refuses it. No worksheet lost its
+plan, and no existing plan changed its own query. Another 15 worksheets lose this refusal
+and stay refused for other reasons; three are refused with a different explanation.
+
+On a rerun, the saved requests of nine dashboards gain one statement for each new
+worksheet (three go from one request to two), and one more dashboard's requests are
+renumbered. In one workbook, the new worksheet joins the click actions and the highlighting
+of its page: it and the page's other charts clear each other's selection, and it takes part
+in one highlight. A click on it also sets three filters, but the app draws the worksheets
+they filter as placeholders, so nothing shown is filtered. In the other apps, filter
+controls, click actions and highlighting do not change. Shared models gain the columns and
+the one relationship that the new plans read, and lose one hidden column that nothing read.
+
+Three live windows ran. The live evidence is one window with maps off: both builds on
+seven workbooks, then two controls, each a deliberate fault that must be caught. The 16
+worksheets that can plan with their data matched their saved rows: 12 also matched in the
+built apps, and four were judged by query rows only. The other 19 were refused on both
+builds. The 268 existing worksheets compared returned the same rows on both builds; a
+run refuses two more on both, because a key repeats in their data. Of 148 existing charts
+drawn at opening with a query, 146 matched; two were not judged. Each control filled one
+cell this change leaves blank, in a different worksheet. Both were caught on null
+handling only, with all other cells and keys unchanged. Neither filled a zero. The
+other three axis constants that are blank in the first control's coarse row come from
+an older rule and were not tested. The actions and selections of the built apps were
+compared, but no click was made, and nothing is claimed about appearance or hovering.
+
 ## 2026-12-25: Cover more source files in the Power BI rule prints
 
 On an offline rerun of `power-bi run`, the scorecard has a new `rulesPrint` and a new build commit. Nothing else in

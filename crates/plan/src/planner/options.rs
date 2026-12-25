@@ -619,6 +619,8 @@ pub enum Deviation {
     /// where a dimension of the finer pane reads something the coarser dimensions do not,
     /// instead of left empty there.
     FinerMeasureFilled,
+    /// A finer pane's numeric literal axis is also filled on the coarser rows.
+    FinerLiteralAxisFilled,
     /// A count that a finer pane draws is empty on the rows of a coarser pane at the view's
     /// empty grain that holds no field on its marks card, instead of the count over all rows.
     EmptyGrainCountUnfilled,
@@ -796,6 +798,7 @@ impl Deviation {
         Self::SortMeasureNegated,
         Self::SortMeasureUnfilled,
         Self::FinerMeasureFilled,
+        Self::FinerLiteralAxisFilled,
         Self::EmptyGrainCountUnfilled,
         Self::EmptyGrainFillUnshared,
         Self::FixedGrainOverRows,
@@ -908,6 +911,7 @@ impl Deviation {
             Self::SortMeasureNegated => "sort-measure-negated",
             Self::SortMeasureUnfilled => "sort-measure-unfilled",
             Self::FinerMeasureFilled => "finer-measure-filled",
+            Self::FinerLiteralAxisFilled => "finer-literal-axis-filled",
             Self::EmptyGrainCountUnfilled => "empty-grain-count-unfilled",
             Self::EmptyGrainFillUnshared => "empty-grain-fill-unshared",
             Self::FixedGrainOverRows => "fixed-grain-over-rows",

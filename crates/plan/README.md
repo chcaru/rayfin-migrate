@@ -160,6 +160,15 @@ the saved query and `ASM0408` names the first applicable reason:
 (more than 27 members), `arm` (an additional measure does not plan), `order` (the saved
 drawing order would change) or `unlistedOrder` (a sort's unlisted tail is not established).
 
+### Nested pane grains
+
+The planner admits an independent numeric literal under `MIN` on a finer pane's
+axis, with a typed blank on strictly coarser rows, only in the
+[witnessed shape](../../docs/evidence.md#a-constant-axis-at-a-finer-pane-grain).
+Older fill rules and other refusals still apply. The test deviation
+`finer-literal-axis-filled` puts the constant on the wrong rows without changing
+their grouping keys.
+
 ### `layerCopies`
 
 Tableau lists a layered mark once or once per layer. At one grain, the planner now lists it once

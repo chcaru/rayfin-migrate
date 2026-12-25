@@ -5,14 +5,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfm_ir::calc::{BinaryOp, Expr, FieldRef, QualifiedRef};
+use rfm_ir::calc::{BinaryOp, Expr, FieldRef, QualifiedRef, UnaryOp};
 use rfm_ir::plan::{
     ColumnRef, FullRange, GrainSet, LodValue, ParameterSite, ResultColumn, ResultSource,
     ScalarType, TypedExpr,
 };
 use rfm_ir::semantic::{
-    AggregateFunction, Calc, CalcLevel, ColumnInstance, DatePart, Field, FieldKind, FilterInfo,
-    FilterKind, FilterScope, InstanceDerivation, MemberMode, PaneGrain, Place, Stage,
+    AggregateFunction, Calc, CalcLevel, CalcStatus, ColumnInstance, DatePart, Field, FieldKind,
+    FilterInfo, FilterKind, FilterScope, InstanceDerivation, MemberMode, PaneGrain, Place, Stage,
     UnnamedLayers, ViewRole, WorksheetSemantics,
 };
 use rfm_ir::{NodeId, Span};
@@ -699,6 +699,8 @@ impl<'a> Sheet<'a> {
     /// A pair whose finer set adds a dimension a concatenation leaves out of a pane's grain
     /// keeps the kind rules: no capture shows such a pair.
     /// Panes whose grains do not nest leave every measure of the other empty, a sum included.
+    /// Also leave empty an independent literal `MIN` drawn only by the finer axis, in the
+    /// nested shape described in `docs/evidence.md`, "A constant axis at a finer pane grain".
     ///
     /// A coarser set at the empty grain whose panes hold no field on their marks cards (the
     /// hole of a donut whose axis is a constant) is another regime: Tableau lists a count or a
@@ -794,6 +796,12 @@ impl<'a> Sheet<'a> {
                     if (sums || counts) && !on_axis {
                         continue;
                     }
+                    if on_axis && self.finer_literal_axis(instance, coarse, fine, &apart) {
+                        if self.options.deviation == Some(Deviation::FinerLiteralAxisFilled) {
+                            fills.push((k, id.clone()));
+                        }
+                        continue;
+                    }
                     return Err((
                         id.clone(),
                         if sums {
@@ -806,6 +814,91 @@ impl<'a> Sheet<'a> {
             }
         }
         Ok(fills)
+    }
+
+    fn finer_literal_axis(
+        &self,
+        instance: &ColumnInstance,
+        coarse: &PaneSet,
+        fine: &PaneSet,
+        apart: &BTreeSet<NodeId>,
+    ) -> bool {
+        fn bare(mut expr: &Expr) -> &Expr {
+            while let Expr::Paren(wrapped) = expr {
+                expr = &wrapped.inner;
+            }
+            expr
+        }
+
+        if instance.derivation != InstanceDerivation::UserAggregate
+            || instance.has_quick_table_calc()
+        {
+            return false;
+        }
+        let Some(field) = instance.field.as_ref().and_then(|id| self.model.field(id)) else {
+            return false;
+        };
+        let Some(calc) = &field.calc else {
+            return false;
+        };
+        let Some(Expr::Call(call)) = calc.expr.as_ref().map(bare) else {
+            return false;
+        };
+        let [argument] = call.args.as_slice() else {
+            return false;
+        };
+        let number = match bare(argument) {
+            Expr::Unary(u) if u.op == UnaryOp::Neg => bare(&u.operand),
+            expr => expr,
+        };
+        calc.status == CalcStatus::Resolved
+            && calc.references.is_empty()
+            && call
+                .function
+                .as_ref()
+                .is_some_and(|f| f.name == "MIN" && f.aggregate && !f.table_calculation)
+            && matches!(number, Expr::Number(_))
+            && fine.dimensions.difference(&coarse.dimensions).all(|id| {
+                !apart.contains(id)
+                    && self
+                        .model
+                        .instance(id)
+                        .and_then(|i| i.field.as_ref())
+                        .and_then(|id| self.model.field(id))
+                        .is_some_and(|f| f.kind != FieldKind::MeasureNames)
+            })
+            && !self.sort_reads_axis(instance, &field.id)
+    }
+
+    /// Whether a sort of the view reads the constant axis: directly, through a calculation, or
+    /// as what the addressing of the table calculation it sorts by is sorted by. The settings
+    /// of a table calculation the panes draw are not read: [`Self::grain_sets`] refuses one over
+    /// panes at different grains, and a total ignores the sort of its addressing.
+    fn sort_reads_axis(&self, axis: &ColumnInstance, field: &NodeId) -> bool {
+        let reads = |instance: Option<&NodeId>, id: Option<&NodeId>| {
+            instance == Some(&axis.id)
+                || id.is_some_and(|id| {
+                    id == field
+                        || self
+                            .model
+                            .field(id)
+                            .and_then(|f| f.calc.as_ref())
+                            .is_some_and(|c| c.dependencies.transitive.calcs.contains(field))
+                })
+        };
+        self.ws
+            .sorts
+            .iter()
+            .filter_map(|s| s.using.as_ref())
+            .any(|id| {
+                let by = self.model.instance(id);
+                reads(Some(id), by.and_then(|i| i.field.as_ref()))
+                    || by
+                        .into_iter()
+                        .flat_map(|i| &i.table_calcs)
+                        .filter_map(|calc| calc.sort_using.as_ref())
+                        .any(|s| reads(s.instance.as_ref(), s.field.as_ref()))
+            })
     }
 
     /// Whether a pane of the set holds any field on its own marks card: a measure (a constant
