@@ -192,6 +192,63 @@ fn count_wire_shapes_and_revision_precedence() {
     }
 }
 
+#[test]
+fn zero_count_request_omits_the_charts_technical_sort_column() {
+    let tree = project::copy_fixture();
+    let path = tree
+        .path()
+        .join("Invented.SemanticModel/definition/tables/Invented.tmdl");
+    let model = fs::read_to_string(&path).unwrap();
+    assert!(model.contains("\tcolumn Bucket\n"));
+    fs::write(
+        path,
+        model.replace(
+            "\tcolumn Bucket\n",
+            "\tcolumn Bucket\n\t\tsortByColumn: RowKey\n",
+        ),
+    )
+    .unwrap();
+
+    let mut capture: Value = serde_json::from_slice(CAPTURE).unwrap();
+    let bar = &mut capture["pages"][0]["visuals"][1];
+    bar["status"] = json!("noData");
+    bar["reason"] = json!("bothTablesEmpty");
+    bar["columns"] = json!([]);
+    bar["rows"] = json!([]);
+    bar["grainKeys"] = json!([]);
+    bar["window"] = json!({
+        "mode":"complete", "offset":0, "shownDetailRows":0, "totalDetailRows":0,
+        "sort":[], "requested":null, "basis":"noReduction"
+    });
+    let count_hash = rfm_run::util::sha256(grouped_dax("").as_bytes());
+    let fields = [
+        ("[group0]", ipc::Kind::Int, false),
+        ("[value0]", ipc::Kind::Float, false),
+        ("[sort0]", ipc::Kind::Int, false),
+    ];
+    let empty = wire(&fields, 0, &[], 0);
+    let replies = vec![
+        (200, scalar(), Some(SCALAR_APP)),
+        (200, empty, None),
+        (200, integer(0), Some(count_hash.as_str())),
+        (403, vec![], None),
+    ];
+    let (result, rejected) = compare_count(
+        tree.path(),
+        &serde_json::to_vec(&capture).unwrap(),
+        &[],
+        replies,
+        Revision::Verified,
+    );
+    let bar = outcome(&result, BAR);
+    assert_eq!(rejected, None);
+    assert_eq!(
+        (bar.count_disposition, bar.full_count),
+        (Some(Disp::Read), Some(0))
+    );
+    assert_eq!(bar.values.reasons, [Reason::BothTablesEmpty]);
+}
+
 fn scoped_fixture(refuse: bool) -> (tempfile::TempDir, Vec<u8>) {
     let tree = project::copy_fixture();
     let visuals = tree.path().join(project::VISUALS);

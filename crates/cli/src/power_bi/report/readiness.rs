@@ -1,12 +1,16 @@
 use jiff::Timestamp;
+use rfm_powerbi::comparison::{Candidate, compare_visual};
 use serde::Deserialize;
 
 use super::{
-    ComparisonProject, Error, Evidence, ReportComparison, ReportInput, compare_opened, join,
-    report_source_digest,
+    Capture, ComparisonProject, Error, Evidence, Offline, Reason, ReportComparison, ReportInput,
+    compare_opened, join, report_source_digest,
 };
 use crate::power_bi::at_entry;
-use crate::power_bi::bracket::diagnostics::Hold;
+use crate::power_bi::bracket::{
+    Service,
+    diagnostics::{Hold, Notes},
+};
 
 const PILOT: &str = "de5f9faa9e1158f4d0251ae1fc4e65a8aedb81e2c65472263122fac49df8f5f1";
 #[cfg(test)]
@@ -43,6 +47,53 @@ impl<'a> CheckedInput<'a> {
     ) -> (&'a ComparisonProject, Evidence<'a>, Option<Timestamp>) {
         (self.project, self.evidence, self.observed)
     }
+}
+
+pub(in crate::power_bi) fn compare_for_live(
+    input: &ReportInput<'_>,
+    bytes: Option<&[u8]>,
+    service: &Service<'_>,
+    mut emit: impl FnMut(&str),
+) -> Result<ReportComparison, Error> {
+    compare_ready(input, bytes, |ready| {
+        let Some(held) = hold_capture(&ready) else {
+            return service.compare_logged(ready, emit).0;
+        };
+        let notes = Notes::default();
+        notes.keep(Hold::CaptureUnusable);
+        notes.lines(&service.session.counts(), &mut emit);
+        held
+    })
+}
+
+fn hold_capture(ready: &CheckedInput<'_>) -> Option<join::ReportComparison> {
+    let (project, evidence, observed) = ready.parts();
+    let (reason, unowned) = match evidence {
+        Evidence::Invalid => (Reason::CaptureFailed, None),
+        Evidence::Capture(capture) if capture.is_fixture() => (Reason::RevisionMismatch, None),
+        Evidence::Capture(capture) if observed.is_none() => (Reason::CaptureFailed, Some(capture)),
+        _ => return None,
+    };
+    let mut report = project.compare_offline(evidence, &mut Offline);
+    for page in &mut report.pages {
+        for visual in &mut page.visuals {
+            if visual.values.reasons == [Reason::QueryNotRun] {
+                visual.values.reasons[0] = unowned.map_or(reason, |capture| {
+                    unavailable_visual(capture, &page.id, &visual.id).unwrap_or(Reason::NoRecord)
+                });
+            }
+        }
+    }
+    Some(report)
+}
+
+fn unavailable_visual(capture: &Capture, page: &str, visual: &str) -> Option<Reason> {
+    let page = capture.pages().iter().find(|p| p.id() == page)?;
+    let visual = page.visuals().iter().find(|v| v.id() == visual)?;
+    compare_visual(Some(visual), Candidate::Held(Reason::CaptureFailed))
+        .reasons
+        .into_iter()
+        .next()
 }
 
 pub(in crate::power_bi) fn compare_ready(

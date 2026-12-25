@@ -15,7 +15,7 @@ use crate::power_bi::bracket::stand_in::{FakeClock, FakeServer, Reply as HttpRep
 use crate::power_bi::{
     at_entry,
     bracket::Service,
-    report::readiness::{CheckedInput, compare_model_fixture, compare_ready},
+    report::readiness::{CheckedInput, compare_for_live, compare_model_fixture, compare_ready},
 };
 
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -304,11 +304,13 @@ enum TestClock {
     LateSend(usize),
     Advance(&'static str, usize, u64),
     Pending,
+    LatePending(usize, &'static [u64], [u64; 12]),
     RecordedPause,
     ExtraReply,
     RefusedCount,
     Diagnostic(&'static str, [u64; 12]),
     DiagnosticClosing(&'static str, [u64; 12]),
+    GuardedStale,
     ModelFixture,
     Settled,
 }
@@ -397,8 +399,15 @@ fn exercise_card(
     let mut sends = 0;
     let mut added_count = false;
     let mut eligible = [start; 2];
+    let quota_marker = out
+        .path()
+        .join("toy_test.endpoints.executeDaxQueries.pending");
+    let late_marker = quota_marker.clone();
     let server = FakeServer::handle(move |request| {
         sends += 1;
+        if matches!(timing, TestClock::LatePending(at, ..) if sends == at) {
+            fs::write(&late_marker, "1800000000000 test").unwrap();
+        }
         let now = server_clock.now();
         let op = (0..2).find(|i| request.target == operation(*i));
         if operations {
@@ -445,10 +454,7 @@ fn exercise_card(
     });
     let http = HttpClient::new(tokens.clone());
     if matches!(timing, TestClock::Pending) {
-        let marker = out
-            .path()
-            .join("toy_test.endpoints.executeDaxQueries.pending");
-        fs::write(marker, "1800000000000 test").unwrap();
+        fs::write(quota_marker, "1800000000000 test").unwrap();
     }
     if matches!(timing, TestClock::RecordedPause | TestClock::Settled) {
         let delay = if matches!(timing, TestClock::RecordedPause) {
@@ -496,16 +502,29 @@ fn exercise_card(
             }
             fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
         }
+        if matches!(timing, TestClock::GuardedStale) {
+            return compare_for_live(input, bytes, &service, |line| lines.push(line.to_owned()));
+        }
         let judge = |opened: CheckedInput<'_>| {
             let (comparison, records) =
                 service.compare_logged(opened, |line| lines.push(line.to_owned()));
-            let pending =
-                matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
-            assert_eq!(
-                records.pending,
-                pending.as_slice(),
-                "opening change row pending before send"
-            );
+            if let TestClock::LatePending(_, expected, _) = timing {
+                let blocked: Vec<_> = records
+                    .pending
+                    .iter()
+                    .map(|&(sent, (base, _))| (sent, base))
+                    .collect();
+                let expected: Vec<_> = expected.iter().map(|&base| (false, base)).collect();
+                assert_eq!(blocked, expected, "late quota stopped before the send");
+            } else {
+                let pending =
+                    matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
+                assert_eq!(
+                    records.pending,
+                    pending.as_slice(),
+                    "opening change row pending before send"
+                );
+            }
             proof = records.bindings;
             comparison
         };
@@ -519,6 +538,14 @@ fn exercise_card(
     let diagnostic = match timing {
         TestClock::Diagnostic(cause, numbers) => Some((false, Some(cause), numbers)),
         TestClock::DiagnosticClosing(cause, numbers) => Some((true, Some(cause), numbers)),
+        TestClock::LatePending(at, _, numbers) => {
+            Some((at == 45, Some("query quota is paused"), numbers))
+        }
+        TestClock::GuardedStale => Some((
+            false,
+            Some("capture is older than the published data"),
+            [14, 1, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 24_800],
+        )),
         TestClock::LateState => Some((
             false,
             Some("time limit"),
@@ -880,6 +907,245 @@ fn answer_scalar(steps: &mut Vec<Step>) {
     steps[14].2 = stream(&[("[value0]", Kind::Float)], 1, &[cell]);
     let cheap = steps[15..18].to_vec();
     steps.splice(18..18, cheap);
+}
+
+#[test]
+fn guarded_capture_holds_preserve_evidence_without_lookup_or_send() {
+    let mut native = capture(None);
+    for kind in ["report", "model"] {
+        native[kind]["revision"] = json!("0".repeat(64));
+    }
+    let time = "/pages/0/visuals/1/provenance/observedAt";
+    let with_time = |time_value| {
+        let mut record = native.clone();
+        *record.pointer_mut(time).unwrap() = time_value;
+        serde_json::to_vec(&record).unwrap()
+    };
+    let mut unowned = native.clone();
+    for (visual, reason) in unowned["pages"][0]["visuals"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip([
+            "captureFailed",
+            "unbound",
+            "ambiguousResult",
+            "captureFailed",
+        ])
+    {
+        visual["status"] = json!("failed");
+        visual["reason"] = json!(reason);
+        visual["rows"] = json!([]);
+        visual["window"] = Value::Null;
+        visual["provenance"] = json!({"channel":"pageResult","binding":"none","observedAt":null});
+    }
+    let mut partial = native.clone();
+    partial["pages"][0]["visuals"][2] = unowned["pages"][0]["visuals"][2].clone();
+    let mut absent = unowned.clone();
+    absent["pages"][0]["visuals"]
+        .as_array_mut()
+        .unwrap()
+        .remove(2);
+    absent["pages"][0]["sdkVisualCount"] = json!(3);
+    use Reason::{AmbiguousResult, CaptureFailed, NoRecord, RevisionMismatch, Unbound};
+    use ReportEvidenceStatus::{Available, Invalid, Missing};
+    for (case, bytes, status, reasons, sends) in [
+        (
+            "bad JSON",
+            Some(b"{".to_vec()),
+            Invalid,
+            [CaptureFailed; 3],
+            0,
+        ),
+        (
+            "bad time",
+            Some(with_time(json!("bad time"))),
+            Invalid,
+            [CaptureFailed; 3],
+            0,
+        ),
+        (
+            "missing time",
+            Some(with_time(Value::Null)),
+            Invalid,
+            [CaptureFailed; 3],
+            0,
+        ),
+        (
+            "no owners",
+            Some(serde_json::to_vec(&unowned).unwrap()),
+            Available,
+            [CaptureFailed, Unbound, AmbiguousResult],
+            0,
+        ),
+        (
+            "absent visual",
+            Some(serde_json::to_vec(&absent).unwrap()),
+            Available,
+            [CaptureFailed, Unbound, NoRecord],
+            0,
+        ),
+        (
+            "some owners",
+            Some(serde_json::to_vec(&partial).unwrap()),
+            Available,
+            [RevisionMismatch; 3],
+            1,
+        ),
+        (
+            "fixture alias",
+            Some(CAPTURE.to_vec()),
+            Available,
+            [RevisionMismatch; 3],
+            0,
+        ),
+        ("no file", None, Missing, [RevisionMismatch; 3], 1),
+    ] {
+        let out = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let path = out.path().join("observed.json");
+        let evidence = bytes.as_ref().map_or(ReportCapture::Missing, |data| {
+            fs::write(&path, data).unwrap();
+            ReportCapture::File(&path)
+        });
+        let server = FakeServer::handle(|_| HttpReply::status(403));
+        let calls = Arc::new(Tokens::default());
+        let looked_up = calls.clone();
+        let clock = Arc::new(FakeClock::new());
+        let session = ReadSession::stand_in(clock.clone(), move |audience| {
+            looked_up.0.lock().unwrap().push(audience);
+            AccessToken::new(bearer(audience))
+        });
+        let http = HttpClient::new(calls.clone());
+        let service = Service {
+            fabric: &FabricClient::with_base_url(http.clone(), server.base()),
+            pbi: &PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg")),
+            target: &Target::parse(W, R, M).unwrap(),
+            session: &session,
+            checkpoint: &|_| {},
+            extra_reply: false,
+        };
+        let dest = out.path().join("card");
+        let entry = fixture().join("invented_comparison.pbip");
+        let mut lines = vec![];
+        let finished = run_report(input(&entry, &dest, evidence), |input, capture| {
+            clock.sleep(Duration::from_millis(7));
+            compare_for_live(input, capture, &service, |line| lines.push(line.to_owned()))
+        })
+        .unwrap();
+        assert_eq!(
+            calls.0.lock().unwrap().len(),
+            sends,
+            "lookup count for {case}"
+        );
+        assert_eq!(server.requests().len(), sends, "wire count for {case}");
+        if sends == 0 {
+            assert_eq!(lines.len(), 2, "{case}");
+            assert_eq!(lines[0], "capture cannot be used", "{case}");
+            let (summary, elapsed) = lines[1].rsplit_once(", elapsed ").unwrap();
+            assert_eq!(
+                summary,
+                "Power BI comparison: base requests 0 (DAX 0), definition follow-ups 0, \
+                 definition requests sent 0, definition replies 0, operations accepted 0, \
+                 operations finished 0, metadata retries 0, query retries 0, quota wait 0 ms, \
+                 slowest query 0 ms",
+                "{case}"
+            );
+            assert!(elapsed.strip_suffix(" ms").unwrap().parse::<u64>().unwrap() >= 7);
+        } else {
+            assert_eq!(
+                lines[0], "Power BI comparison: checking published evidence",
+                "{case}"
+            );
+        }
+        assert_eq!(
+            finished.scorecard.result,
+            RunResult::NotFullyCompared,
+            "{case}"
+        );
+        assert!(dest.join("scorecard.json").is_file() && dest.join("scorecard.html").is_file());
+        let ScorecardSource::Report { report } = finished.scorecard.source else {
+            panic!("report card");
+        };
+        assert_eq!(report.evidence_status, status, "{case}");
+        assert_eq!(
+            report.capture_digest,
+            bytes.as_deref().map(rfm_run::util::sha256),
+            "{case}"
+        );
+        let visual = |id| {
+            let key = format!("{PAGE}/{id}");
+            report
+                .visuals
+                .iter()
+                .find(|visual| visual.id == key)
+                .unwrap()
+        };
+        for (id, reason) in [SCALAR, BAR, LINE].into_iter().zip(reasons) {
+            assert_eq!(
+                (visual(id).outcome, visual(id).reasons.as_slice()),
+                (Outcome::ProducedNotCompared, &[reason][..]),
+                "held visual reason for {case}"
+            );
+        }
+        assert_eq!(visual(REFUSED).outcome, Outcome::NotProduced);
+        assert_eq!(
+            visual(REFUSED).refusal_code.as_deref(),
+            Some("typeNotMapped")
+        );
+        assert_eq!(
+            report
+                .page_scope
+                .iter()
+                .map(|p| (p.id.as_str(), p.in_scope))
+                .collect::<Vec<_>>(),
+            [(PAGE, true)]
+        );
+        assert_eq!(report.visuals.len(), 4);
+    }
+}
+
+#[test]
+fn guarded_comparison_checks_a_real_stale_owner_time_against_history() {
+    let mut record = pilot_record();
+    record["pages"][0]["visuals"][1]["provenance"]["observedAt"] = json!("2031-02-03T04:05:17Z");
+    exercise_leg(
+        &fixture(),
+        (Some(record), None, [BAR_VALUES; 2]),
+        |_| 14,
+        [HOLD; 2],
+        TestClock::GuardedStale,
+    );
+}
+
+#[test]
+fn late_query_quota_stops_the_app_send() {
+    late_query_quota(21, &[21, 23], [23, 4, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 38_300]);
+}
+
+#[test]
+fn late_query_quota_stops_the_post_app_change_send() {
+    late_query_quota(22, &[24], [24, 5, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 39_800]);
+}
+
+#[test]
+fn late_query_quota_stops_the_close_send() {
+    late_query_quota(45, &[45], [45, 12, 0, 4, 4, 0, 0, 0, 0, 0, 1500, 71_300]);
+}
+
+fn late_query_quota(arm: usize, blocked: &'static [u64], numbers: [u64; 12]) {
+    exercise_leg(
+        &fixture(),
+        (Some(pilot_record()), None, [BAR_VALUES; 2]),
+        |steps| {
+            answer_scalar(steps);
+            if arm == 21 {
+                steps.remove(arm);
+            }
+            numbers[0] as usize
+        },
+        [HOLD; 2],
+        TestClock::LatePending(arm, blocked, numbers),
+    );
 }
 
 #[test]

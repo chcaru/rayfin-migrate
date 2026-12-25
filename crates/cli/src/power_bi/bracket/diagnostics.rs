@@ -14,6 +14,7 @@ pub(in crate::power_bi) enum Hold {
     Deadline,
     Unsupported,
     LocalProject,
+    CaptureUnusable,
     CaptureAge,
     Changed,
     Unavailable,
@@ -29,6 +30,7 @@ impl Hold {
             Self::Deadline => "time limit",
             Self::Unsupported => "project not supported",
             Self::LocalProject => "local project differs from the published copy",
+            Self::CaptureUnusable => "capture cannot be used",
             Self::CaptureAge => "capture is older than the published data",
             Self::Changed => "changed during the run",
             Self::Unavailable => "service evidence unavailable",
@@ -51,7 +53,7 @@ impl Hold {
 pub(in crate::power_bi) struct Notes(Cell<Option<Hold>>);
 
 impl Notes {
-    pub(super) fn keep(&self, cause: Hold) {
+    pub(in crate::power_bi) fn keep(&self, cause: Hold) {
         if self.0.get().is_none() {
             self.0.set(Some(cause));
         }
@@ -83,7 +85,7 @@ impl Notes {
         same
     }
 
-    pub(super) fn lines(&self, counts: &ReadCounts, mut emit: impl FnMut(&str)) {
+    pub(in crate::power_bi) fn lines(&self, counts: &ReadCounts, mut emit: impl FnMut(&str)) {
         if let Some(first) = self.0.get() {
             emit(first.line());
         }
@@ -159,6 +161,7 @@ fn typed_holds_keep_auth_access_timeout_pause_and_drift_distinct() {
         (Hold::NoCli, "Azure CLI not available"),
         (Hold::SignedOut, "not signed in"),
         (Hold::Unsupported, "project not supported"),
+        (Hold::CaptureUnusable, "capture cannot be used"),
         (Hold::Paused, "query quota is paused"),
         (
             Hold::LocalProject,
@@ -168,4 +171,34 @@ fn typed_holds_keep_auth_access_timeout_pause_and_drift_distinct() {
     ] {
         assert_eq!(cause.line(), text);
     }
+}
+
+#[test]
+fn each_count_prints_under_its_own_label() {
+    let counts = ReadCounts {
+        base: 1,
+        dax: 2,
+        follows: 3,
+        definitions: 4,
+        replies: 5,
+        accepted: 6,
+        finished: 7,
+        retries: 99,
+        metadata_retries: 8,
+        query_retries: 9,
+        quota_ms: 10,
+        slowest_ms: 11,
+        elapsed_ms: 12,
+    };
+    let mut lines = vec![];
+    Notes::default().lines(&counts, |line| lines.push(line.to_owned()));
+    assert_eq!(
+        lines,
+        [
+            "Power BI comparison: base requests 1 (DAX 2), definition follow-ups 3, \
+              definition requests sent 4, definition replies 5, operations accepted 6, \
+              operations finished 7, metadata retries 8, query retries 9, \
+              quota wait 10 ms, slowest query 11 ms, elapsed 12 ms"
+        ]
+    );
 }
