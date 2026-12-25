@@ -10,10 +10,10 @@ use rfm_fabric::{
 };
 use rfm_powerbi::{
     comparison::join::ComparisonProject,
-    revision::{DefinitionEvidence, DefinitionParts},
+    revision::{DefinitionEvidence, DefinitionParts, Error},
 };
 
-use super::Service;
+use super::{Hold, Notes, Service};
 
 #[cfg(test)]
 mod tests;
@@ -113,6 +113,8 @@ impl Service<'_> {
     pub(super) fn definitions(
         &self,
         project: &ComparisonProject,
+        notes: &Notes,
+        closing: bool,
     ) -> Option<[DefinitionEvidence; 2]> {
         let (mut saved, mut model) = (BTreeMap::new(), BTreeMap::new());
         for (path, bytes) in project.definition_parts() {
@@ -130,21 +132,32 @@ impl Service<'_> {
             )
             .map_err(|_| BAD_DEFINITION)
         }
-        self.fabric
-            .readiness_definition_pair(self.pbi, self.session, self.target, |r, m, w, name| {
+        let mismatch = |error| {
+            match error {
+                Error::Changed | Error::Addition if closing => notes.keep(Hold::Changed),
+                Error::Changed | Error::Addition => notes.keep(Hold::LocalProject),
+                Error::Mode => notes.keep(Hold::Unsupported),
+                _ => {}
+            }
+            BAD_DEFINITION
+        };
+        notes.read(self.fabric.readiness_definition_pair(
+            self.pbi,
+            self.session,
+            self.target,
+            |r, m, w, name| {
                 let connection = |c: &str| self.target.matches_connection(c, w, name);
                 let report = decode(&r)?
                     .match_report(&saved, connection)
-                    .map_err(|_| BAD_DEFINITION)?;
-                let model = decode(&m)?
-                    .match_model(&model)
-                    .map_err(|_| BAD_DEFINITION)?;
+                    .map_err(mismatch)?;
+                let model = decode(&m)?.match_model(&model).map_err(mismatch)?;
                 if !model.declares_no_roles() {
+                    notes.keep(Hold::Unsupported);
                     return Err(BAD_DEFINITION);
                 }
                 Ok([report, model])
-            })
-            .ok()
+            },
+        ))
     }
 }
 

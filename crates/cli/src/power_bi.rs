@@ -23,6 +23,9 @@ mod report {
     include!("power_bi/report.rs");
 
     #[cfg(test)]
+    pub(super) const OFFLINE_RULES: &[(&str, &[u8])] = RULES;
+
+    #[cfg(test)]
     pub(super) mod readiness;
 }
 

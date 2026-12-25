@@ -14,6 +14,8 @@ use rfm_powerbi::comparison::join::{
 };
 
 mod authority;
+pub(super) mod diagnostics;
+pub(super) mod rule;
 
 #[cfg(test)]
 #[allow(
@@ -25,6 +27,7 @@ pub(super) mod stand_in;
 
 use super::{bounded::project, report::readiness::CheckedInput};
 use authority::{CHANGE, NO_ROLES, Refresh, covers, epoch, newest, presentation};
+use diagnostics::{Hold, Notes};
 
 pub(super) struct Service<'a> {
     pub fabric: &'a FabricClient,
@@ -41,13 +44,14 @@ pub(super) struct Service<'a> {
 pub(super) struct Receipts {
     pub bindings: Vec<String>,
     pub pending: Pending,
+    pub notes: Notes,
 }
 
 type Pending = Vec<(bool, (u64, u64))>;
 
 impl Service<'_> {
-    fn refresh(&self) -> Option<Refresh> {
-        newest(self.pbi.readiness_history(self.session, self.target).ok()?)
+    fn refresh(&self, notes: &Notes) -> Option<Refresh> {
+        newest(notes.read(self.pbi.readiness_history(self.session, self.target))?)
     }
 
     fn check(
@@ -55,25 +59,39 @@ impl Service<'_> {
         refresh: &Refresh,
         query: &ExecuteDaxQueriesTransport,
         pending: &mut Pending,
+        notes: &Notes,
     ) -> Option<String> {
-        if self.refresh()? != *refresh {
+        if self.refresh(notes)? != *refresh {
+            notes.keep(Hold::Changed);
             return None;
         }
-        self.pbi.readiness_report(self.session, self.target).ok()?;
+        notes.read(self.pbi.readiness_report(self.session, self.target))?;
         let answer = query
             .readiness_table(self.session, CHANGE)
-            .map_err(|why| disposition(why, pending, self.session.traffic()))
+            .map_err(|why| {
+                notes.query(&why);
+                disposition(why, pending, self.session.traffic())
+            })
             .ok()?;
         let value = epoch(refresh, answer.table)?;
-        (self.session.clock().now() < answer.deadline).then_some(value)
+        if self.session.clock().now() >= answer.deadline {
+            notes.keep(Hold::Deadline);
+            return None;
+        }
+        Some(value)
     }
 
     fn live(&self) -> bool {
         self.session.clock().now() < self.session.deadline()
     }
 
-    pub(super) fn compare(&self, input: CheckedInput<'_>) -> (ReportComparison, Receipts) {
+    fn compare(
+        &self,
+        input: CheckedInput<'_>,
+        emit: &mut impl FnMut(&str),
+    ) -> (ReportComparison, Receipts) {
         let (opened, evidence, observed) = input.parts();
+        let notes = Notes::default();
         let [workspace, report, model] = self.target.ids();
         let mut settings = Settings {
             report_id: report,
@@ -88,12 +106,18 @@ impl Service<'_> {
             no_reduction: &[], // The pilot has no independent no-reduction evidence.
         };
         let held = |mut settings: Settings<'_>, pending| {
+            notes.keep(if self.live() {
+                Hold::Unavailable
+            } else {
+                Hold::Deadline
+            });
             settings.revision = Revision::Mismatch;
             (
                 opened.compare(evidence, settings, &mut Inert),
                 Receipts {
                     bindings: vec![],
                     pending,
+                    notes: notes.clone(),
                 },
             )
         };
@@ -104,17 +128,18 @@ impl Service<'_> {
                 return None;
             }
             for kind in [ItemKind::Report, ItemKind::SemanticModel] {
-                self.fabric
-                    .readiness_item(self.session, self.target, kind)
-                    .ok()?;
+                notes.read(self.fabric.readiness_item(self.session, self.target, kind))?;
             }
-            self.pbi.readiness_report(self.session, self.target).ok()?;
-            self.pbi.readiness_dataset(self.session, self.target).ok()?;
-            let refresh = self.refresh()?;
-            let pair = self.definitions(opened)?;
-            let epoch = self.check(&refresh, &transport, &mut pending)?;
-            if let Evidence::Capture(_) = evidence {
-                covers(&refresh, observed?)?;
+            notes.read(self.pbi.readiness_report(self.session, self.target))?;
+            notes.read(self.pbi.readiness_dataset(self.session, self.target))?;
+            let refresh = self.refresh(&notes)?;
+            let pair = self.definitions(opened, &notes, false)?;
+            let epoch = self.check(&refresh, &transport, &mut pending, &notes)?;
+            if matches!(evidence, Evidence::Capture(_))
+                && observed.and_then(|time| covers(&refresh, time)).is_none()
+            {
+                notes.keep(Hold::CaptureAge);
+                return None;
             }
             self.live().then_some((refresh, pair, epoch))
         };
@@ -142,25 +167,32 @@ impl Service<'_> {
             app_columns: vec![],
             buffered: VecDeque::new(),
             pending,
+            notes: &notes,
         };
         // The join discovers eligible requests, but its provisional verdict never reaches the mapper.
         drop(opened.compare(evidence, settings, &mut boundary));
+        if !boundary.lost {
+            emit("Power BI comparison: checking closing evidence");
+        }
         if boundary.lost
-            || !self.definitions(opened).is_some_and(|closing| {
-                closing
-                    .iter()
-                    .zip(&pair)
-                    .all(|(a, b)| a.raw == b.raw && a.digest == b.digest)
-            })
-            || self
-                .check(&refresh, &transport, &mut boundary.pending)
-                .as_ref()
-                != Some(&epoch)
-            || self
-                .pbi
-                .readiness_dataset(self.session, self.target)
-                .is_err()
+            || !self
+                .definitions(opened, &notes, true)
+                .is_some_and(|closing| {
+                    notes.unchanged(
+                        closing
+                            .iter()
+                            .zip(&pair)
+                            .all(|(a, b)| a.raw == b.raw && a.digest == b.digest),
+                    )
+                })
+            || !self
+                .check(&refresh, &transport, &mut boundary.pending, &notes)
+                .is_some_and(|end| notes.unchanged(end == epoch))
+            || notes
+                .read(self.pbi.readiness_dataset(self.session, self.target))
+                .is_none()
             || !self.live()
+            || !self.session.counts().definitions_settled()
         {
             return held(settings, boundary.pending);
         }
@@ -188,8 +220,20 @@ impl Service<'_> {
             Receipts {
                 bindings: records,
                 pending: boundary.pending,
+                notes: notes.clone(),
             },
         )
+    }
+
+    pub(super) fn compare_logged(
+        &self,
+        input: CheckedInput<'_>,
+        mut emit: impl FnMut(&str),
+    ) -> (ReportComparison, Receipts) {
+        emit("Power BI comparison: checking published evidence");
+        let (report, receipts) = self.compare(input, &mut emit);
+        receipts.notes.lines(&self.session.counts(), emit);
+        (report, receipts)
     }
 }
 
@@ -213,6 +257,7 @@ struct Boundary<'a> {
     app_columns: Vec<ResultColumn>,
     buffered: VecDeque<(String, Answer)>,
     pending: Pending,
+    notes: &'a Notes,
 }
 
 impl Boundary<'_> {
@@ -230,6 +275,9 @@ impl Boundary<'_> {
         arguments: [(); 0],
     ) -> Reply {
         if self.lost || !self.service.live() {
+            if !self.lost {
+                self.notes.keep(Hold::Deadline);
+            }
             return self.lose();
         }
         let (text, unsent) = match statement {
@@ -277,14 +325,17 @@ impl Boundary<'_> {
                 ) {
                     Ok(ReadTable { table, deadline }) => (Ok(table), deadline),
                     Err(ReadTableFailure::Read(ReadFailure::Binding)) => return self.lose(),
-                    Err(error) => (
-                        Err(disposition(
-                            error,
-                            &mut self.pending,
-                            self.service.session.traffic(),
-                        )),
-                        cutoff,
-                    ),
+                    Err(error) => {
+                        self.notes.query(&error);
+                        (
+                            Err(disposition(
+                                error,
+                                &mut self.pending,
+                                self.service.session.traffic(),
+                            )),
+                            cutoff,
+                        )
+                    }
                 },
                 None => (Err(QueryFailure::NotRun), cutoff),
             };
@@ -292,15 +343,15 @@ impl Boundary<'_> {
             #[cfg(test)]
             (self.service.checkpoint)(kind);
             if clock.now() >= deadline {
+                self.notes.keep(Hold::Deadline);
                 answer = Err(QueryFailure::Incomplete);
                 result = Err(QueryFailure::Incomplete);
             }
             if !self.service.live()
-                || self
+                || !self
                     .service
-                    .check(self.refresh, self.transport, &mut self.pending)
-                    .as_deref()
-                    != Some(self.settings.data_epoch)
+                    .check(self.refresh, self.transport, &mut self.pending, self.notes)
+                    .is_some_and(|end| self.notes.unchanged(end == self.settings.data_epoch))
             {
                 return self.lose();
             }
@@ -494,7 +545,7 @@ fn bracket_refuses_the_wrong_wire_before_token_or_send_and_checks_replay_key() {
         security_context: NO_ROLES, revision: Revision::Verified, no_reduction: &[] };
     let mut boundary = Boundary { service: &service, settings, refresh: &refresh, transport: &transport,
         url, lost: false, replay: false,
-        module: None, evidence: Evidence::Missing, app_columns: vec![], buffered: VecDeque::new(), pending: vec![] };
+        module: None, evidence: Evidence::Missing, app_columns: vec![], buffered: VecDeque::new(), pending: vec![], notes: &Notes::default() };
     struct CountFirst<'a, 'b>(&'a mut Boundary<'b>);
     impl QueryBoundary for CountFirst<'_, '_> {
         fn app(&mut self, r: AppRequest<'_>) -> Reply {

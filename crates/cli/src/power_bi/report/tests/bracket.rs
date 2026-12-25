@@ -12,7 +12,11 @@ use rfm_powerbi::{comparison::State, revision::Revision as Digest};
 use super::transport::ipc::{self, Batch, Buffer, Kind, batch, dictionary_schema, raw, schema};
 use super::*;
 use crate::power_bi::bracket::stand_in::{FakeClock, FakeServer, Reply as HttpReply};
-use crate::power_bi::{at_entry, bracket::Service, report::readiness::compare_ready};
+use crate::power_bi::{
+    at_entry,
+    bracket::Service,
+    report::readiness::{CheckedInput, compare_model_fixture, compare_ready},
+};
 
 const W: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const R: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -296,11 +300,17 @@ enum TestClock {
     Plain,
     Budget(bool),
     LateResult,
+    LateState,
     LateSend(usize),
     Advance(&'static str, usize, u64),
     Pending,
+    RecordedPause,
     ExtraReply,
     RefusedCount,
+    Diagnostic(&'static str, [u64; 12]),
+    DiagnosticClosing(&'static str, [u64; 12]),
+    ModelFixture,
+    Settled,
 }
 
 fn exercise_leg(
@@ -330,7 +340,7 @@ fn exercise_card(
 ) -> Vec<String> {
     let budget = matches!(timing, TestClock::Budget(_));
     let repeated = matches!(timing, TestClock::Budget(true));
-    let operations = budget || matches!(timing, TestClock::LateResult);
+    let operations = budget || matches!(timing, TestClock::LateResult | TestClock::LateState);
     let out = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
     let entry = root.join("invented_comparison.pbip");
     let local = at_entry(&entry, ComparisonProject::open).unwrap().unwrap();
@@ -378,6 +388,7 @@ fn exercise_card(
     }
     let sent = match timing {
         TestClock::LateResult => n + 2,
+        TestClock::LateState => n + 1,
         TestClock::Budget(_) => steps.len(),
         _ => n,
     };
@@ -402,6 +413,7 @@ fn exercise_card(
                 server_clock.now() + Duration::from_secs(20);
         }
         if (matches!(timing, TestClock::LateResult) && request.target.ends_with("/result"))
+            || (matches!(timing, TestClock::LateState) && op.is_some())
             || matches!(timing, TestClock::LateSend(n) if sends == n)
         {
             server_clock.sleep(Duration::from_secs(240));
@@ -438,6 +450,21 @@ fn exercise_card(
             .join("toy_test.endpoints.executeDaxQueries.pending");
         fs::write(marker, "1800000000000 test").unwrap();
     }
+    if matches!(timing, TestClock::RecordedPause | TestClock::Settled) {
+        let delay = if matches!(timing, TestClock::RecordedPause) {
+            60
+        } else {
+            29
+        };
+        let until = (clock.wall().duration_since(std::time::UNIX_EPOCH).unwrap()
+            + Duration::from_secs(delay))
+        .as_millis() as u64;
+        fs::write(
+            out.path().join("toy_test.endpoints.json"),
+            json!({"executeDaxQueries":{"pausedUntil":until}}).to_string(),
+        )
+        .unwrap();
+    }
     let quota = RequestQuota::shared_in(100, out.path()).for_endpoint(Endpoint::ExecuteDaxQueries);
     let pbi = PowerBiClient::with_base_url(http.clone(), &server.url("/v1.0/myorg"))
         .with_quota(Arc::new(quota));
@@ -459,6 +486,7 @@ fn exercise_card(
         checkpoint: &checkpoint,
         extra_reply: matches!(timing, TestClock::ExtraReply),
     };
+    let mut lines = vec![];
     run_report(input(&entry, &dest, capture), |input, bytes| {
         if let Some(record) = &record {
             let mut stale = record.clone();
@@ -468,8 +496,9 @@ fn exercise_card(
             }
             fs::write(&capture_path, serde_json::to_vec(&stale).unwrap()).unwrap();
         }
-        compare_ready(input, bytes, |opened| {
-            let (comparison, records) = service.compare(opened);
+        let judge = |opened: CheckedInput<'_>| {
+            let (comparison, records) =
+                service.compare_logged(opened, |line| lines.push(line.to_owned()));
             let pending =
                 matches!(timing, TestClock::Pending).then_some((false, session.traffic()));
             assert_eq!(
@@ -479,9 +508,85 @@ fn exercise_card(
             );
             proof = records.bindings;
             comparison
-        })
+        };
+        if matches!(timing, TestClock::ModelFixture) {
+            compare_model_fixture(local, bytes, judge)
+        } else {
+            compare_ready(input, bytes, judge)
+        }
     })
     .unwrap();
+    let diagnostic = match timing {
+        TestClock::Diagnostic(cause, numbers) => Some((false, Some(cause), numbers)),
+        TestClock::DiagnosticClosing(cause, numbers) => Some((true, Some(cause), numbers)),
+        TestClock::LateState => Some((
+            false,
+            Some("time limit"),
+            [11, 0, 1, 2, 2, 2, 0, 0, 0, 0, 0, 281_800],
+        )),
+        TestClock::RecordedPause => Some((
+            false,
+            Some("query quota is paused"),
+            [13, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 23_300],
+        )),
+        TestClock::ModelFixture => Some((
+            false,
+            Some("project not supported"),
+            [11, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 20_300],
+        )),
+        TestClock::Settled => Some((
+            true,
+            None,
+            [48, 13, 0, 4, 4, 0, 0, 1, 0, 3200, 4700, 80_000],
+        )),
+        _ => None,
+    };
+    if let Some((
+        closing,
+        cause,
+        [
+            base,
+            dax,
+            follow,
+            defs,
+            replies,
+            accepted,
+            finished,
+            meta,
+            queries,
+            quota,
+            slow,
+            elapsed,
+        ],
+    )) = diagnostic
+    {
+        let mut phases = vec!["Power BI comparison: checking published evidence"];
+        if closing {
+            phases.push("Power BI comparison: checking closing evidence");
+        }
+        phases.extend(cause);
+        assert_eq!(
+            &lines[..lines.len() - 1],
+            phases,
+            "comparison phases and first cause"
+        );
+        assert_eq!(
+            lines.last().unwrap(),
+            &format!(
+                "Power BI comparison: base requests {base} (DAX {dax}), definition follow-ups {follow}, \
+                     definition requests sent {defs}, definition replies {replies}, operations accepted {accepted}, \
+                     operations finished {finished}, metadata retries {meta}, query retries {queries}, \
+                     quota wait {quota} ms, slowest query {slow} ms, elapsed {elapsed} ms"
+            ),
+            "actual comparison summary",
+        );
+        for private in [W, R, M, "private-sentinel", server.base()] {
+            assert!(
+                lines.iter().all(|line| !line.contains(private)),
+                "private comparison text"
+            );
+        }
+    }
     if budget {
         let elapsed = clock.now() - start;
         let waits = if repeated { 4 } else { 2 };
@@ -532,6 +637,7 @@ fn exercise_card(
     let selected: &[usize] = match n {
         47 => &[0, 1, 2, 1, 2],
         44 => &[0, 1, 2, 3, 4],
+        43 if matches!(timing, TestClock::DiagnosticClosing(..)) => &[0, 1, 2, 1, 2],
         43 if verdicts[1..] == [HOLD; 2] => &[0, 1, 2, 3, 4],
         43 => &[0, 1, 3, 4],
         36 if budget => &[0, 1, 1],
@@ -706,6 +812,240 @@ fn late_definition_result_and_late_metadata_cannot_attest() {
         let data = (Some(capture(None)), None, values);
         let timing = TestClock::LateSend(send);
         assert!(exercise_leg(tree.path(), data, |_| send, [HOLD; 2], timing).is_empty());
+    }
+}
+
+#[test]
+fn comparison_keeps_the_first_cause_and_prints_its_own_counts() {
+    let tree = distinct();
+    let data = || (Some(capture(None)), None, VALUES);
+    for (reply_index, reply, diagnostic) in [
+        (
+            14,
+            HttpReply::status(403).bytes(b"private-sentinel"),
+            TestClock::Diagnostic(
+                "not permitted",
+                [16, 2, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 27_800],
+            ),
+        ),
+        (
+            9,
+            HttpReply::status(0),
+            TestClock::Diagnostic(
+                "service evidence unavailable",
+                [10, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 18_800],
+            ),
+        ),
+        (
+            11,
+            history("2031-02-03T04:05:08Z"),
+            TestClock::Diagnostic(
+                "changed during the run",
+                [12, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 21_800],
+            ),
+        ),
+    ] {
+        exercise_leg(
+            tree.path(),
+            data(),
+            |steps| {
+                steps[reply_index].2 = reply;
+                if reply_index == 14 {
+                    steps[15].2 = history("2031-02-03T04:05:08Z");
+                }
+                if reply_index == 14 {
+                    16
+                } else {
+                    reply_index + 1
+                }
+            },
+            [HOLD; 2],
+            diagnostic,
+        );
+    }
+    exercise_leg(tree.path(), data(), |_| 11, [HOLD; 2], TestClock::LateState);
+}
+
+fn pilot_record() -> Value {
+    let mut record = capture(None);
+    let bar = record["pages"][0]["visuals"][1].clone();
+    for field in ["columns", "grainKeys", "rows"] {
+        record["pages"][0]["visuals"][2][field] = bar[field].clone();
+    }
+    record
+}
+
+fn answer_scalar(steps: &mut Vec<Step>) {
+    let cell = raw([vec![], 5197.681_f64.to_le_bytes().to_vec()]);
+    steps[14].2 = stream(&[("[value0]", Kind::Float)], 1, &[cell]);
+    let cheap = steps[15..18].to_vec();
+    steps.splice(18..18, cheap);
+}
+
+#[test]
+fn settled_comparison_labels_the_retry_and_quota_wait_and_has_no_cause() {
+    let records = exercise_leg(
+        &fixture(),
+        (Some(pilot_record()), None, [BAR_VALUES; 2]),
+        |steps| {
+            answer_scalar(steps);
+            let Step(path, method, _) = &steps[0];
+            steps.insert(
+                0,
+                Step(
+                    path.clone(),
+                    method,
+                    HttpReply::status(502).header("Retry-After", "1"),
+                ),
+            );
+            48
+        },
+        [MATCH; 2],
+        TestClock::Settled,
+    );
+    assert_eq!(records.len(), 6);
+}
+
+#[test]
+fn a_recorded_pause_prevents_the_opening_query_and_keeps_its_cause() {
+    assert!(
+        exercise_leg(
+            &fixture(),
+            (Some(pilot_record()), None, [BAR_VALUES; 2]),
+            |_| 13,
+            [HOLD; 2],
+            TestClock::RecordedPause,
+        )
+        .is_empty()
+    );
+}
+
+fn change_part(reply: &HttpReply, path: &str, value: &Value) -> HttpReply {
+    let mut envelope = reply.json_body();
+    let part = envelope["definition"]["parts"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|p| p["path"] == path)
+        .unwrap();
+    part["payload"] = json!(base64_encode(&serde_json::to_vec(value).unwrap()));
+    json_reply(envelope)
+}
+
+#[test]
+fn comparison_distinguishes_opening_definition_mismatch_from_observed_drift() {
+    let local = "local project differs from the published copy";
+    let drift = "changed during the run";
+    for (index, stop, change, diagnostic) in [
+        (
+            9,
+            11,
+            "normalized",
+            TestClock::Diagnostic(local, [11, 0, 0, 2, 2, 0, 0, 0, 0, 0, 0, 20_300]),
+        ),
+        (
+            41,
+            43,
+            "normalized",
+            TestClock::DiagnosticClosing(drift, [43, 12, 0, 4, 4, 0, 0, 0, 0, 0, 1500, 68_300]),
+        ),
+        (
+            41,
+            43,
+            "raw",
+            TestClock::DiagnosticClosing(drift, [43, 12, 0, 4, 4, 0, 0, 0, 0, 0, 1500, 68_300]),
+        ),
+        (
+            17,
+            18,
+            "epoch",
+            TestClock::Diagnostic(drift, [18, 3, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 30_800]),
+        ),
+        (
+            45,
+            46,
+            "epoch",
+            TestClock::DiagnosticClosing(drift, [46, 13, 0, 4, 4, 0, 0, 0, 0, 0, 1500, 72_800]),
+        ),
+    ] {
+        assert!(exercise_leg(
+            &fixture(), (Some(pilot_record()), None, [BAR_VALUES; 2]),
+            |steps| {
+                answer_scalar(steps);
+                steps[index].2 = match change {
+                    "normalized" => change_part(&steps[index].2, "definition/version.json", &json!({"version":"9.9.9"})),
+                    "raw" => change_part(&steps[index].2, ".platform", &json!({"metadata":{"type":"Report","displayName":"Synthetic changed label"}})),
+                    _ => self::change([0, 1, 0], None),
+                };
+                stop
+            },
+            [HOLD; 2], diagnostic,
+        ).is_empty(), "{change} at {index}");
+    }
+}
+
+#[test]
+fn comparison_reports_stale_or_unobserved_capture_before_app_reads() {
+    for observed in [true, false] {
+        let mut record = pilot_record();
+        if observed {
+            record["pages"][0]["visuals"][1]["provenance"]["observedAt"] =
+                json!("2031-02-03T04:05:17Z");
+        } else {
+            for visual in record["pages"][0]["visuals"].as_array_mut().unwrap() {
+                visual["status"] = json!("failed");
+                visual["reason"] = json!("captureFailed");
+                visual["rows"] = json!([]);
+                visual["window"] = Value::Null;
+                visual["provenance"] =
+                    json!({"channel":"pageResult","binding":"none","observedAt":null});
+            }
+        }
+        let timing = TestClock::Diagnostic(
+            "capture is older than the published data",
+            [14, 1, 0, 2, 2, 0, 0, 0, 0, 0, 1500, 24_800],
+        );
+        assert!(
+            exercise_leg(
+                &fixture(),
+                (Some(record), None, [BAR_VALUES; 2]),
+                |_| 14,
+                [HOLD; 2],
+                timing
+            )
+            .is_empty()
+        );
+    }
+}
+
+#[test]
+fn comparison_reports_matched_model_with_roles_or_nonimport_storage_as_unsupported() {
+    for role in [true, false] {
+        let tree = project::copy_fixture();
+        let root = tree.path();
+        let definition = root.join("Invented.SemanticModel/definition");
+        let file = definition.join(if role {
+            "model.tmdl"
+        } else {
+            "tables/Invented.tmdl"
+        });
+        let text = fs::read_to_string(&file).unwrap();
+        let changed = if role {
+            format!("{text}\nrole SyntheticReader\n")
+        } else {
+            text.replace("mode: import", "mode: directQuery")
+        };
+        fs::write(file, changed).unwrap();
+        assert!(
+            exercise_leg(
+                root,
+                (Some(pilot_record()), None, [BAR_VALUES; 2]),
+                |_| 11,
+                [HOLD; 2],
+                TestClock::ModelFixture
+            )
+            .is_empty()
+        );
     }
 }
 

@@ -6,6 +6,7 @@ use super::{
     report_source_digest,
 };
 use crate::power_bi::at_entry;
+use crate::power_bi::bracket::diagnostics::Hold;
 
 const PILOT: &str = "de5f9faa9e1158f4d0251ae1fc4e65a8aedb81e2c65472263122fac49df8f5f1";
 #[cfg(test)]
@@ -53,7 +54,24 @@ pub(in crate::power_bi) fn compare_ready(
         .ok()
         .and_then(Result::ok)
         .filter(admitted)
-        .ok_or_else(|| Error::Step("project not supported".into()))?;
+        .ok_or_else(|| Error::Step(Hold::Unsupported.line().into()))?;
+    compare_admitted(project, bytes, judge)
+}
+
+#[cfg(test)]
+pub(in crate::power_bi) fn compare_model_fixture(
+    project: ComparisonProject,
+    bytes: Option<&[u8]>,
+    judge: impl FnOnce(CheckedInput<'_>) -> join::ReportComparison,
+) -> Result<ReportComparison, Error> {
+    compare_admitted(project, bytes, judge)
+}
+
+fn compare_admitted(
+    project: ComparisonProject,
+    bytes: Option<&[u8]>,
+    judge: impl FnOnce(CheckedInput<'_>) -> join::ReportComparison,
+) -> Result<ReportComparison, Error> {
     // Each pin covers the complete opened definition, including the names the mapper checks.
     // Construct the witness only inside that mapper's parse, from the very same immutable input.
     compare_opened(Ok(project), bytes, |project, evidence| {
