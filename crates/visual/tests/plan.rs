@@ -30,6 +30,7 @@ const PROFIT: &str = "[ds].[sum:Profit:qk]";
 const AVG_SALES: &str = "[ds].[avg:Sales:qk]";
 const YEAR: &str = "[ds].[yr:Order Date:ok]";
 const MONTH: &str = "[ds].[tmn:Order Date:qk]";
+const MONTH_PART: &str = "[ds].[mn:Order Date:qk]";
 const NAMES: &str = "[ds].[:Measure Names]";
 const VALUES: &str = "[ds].[Multiple Values]";
 const LATITUDE: &str = "[ds].[Latitude (generated)]";
@@ -49,7 +50,8 @@ const INSTANCES: &str = "\
 <column-instance column='[Sales]' derivation='Avg' name='[avg:Sales:qk]' pivot='key' type='quantitative'/>\
 <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative'/>\
 <column-instance column='[Order Date]' derivation='Year' name='[yr:Order Date:ok]' pivot='key' type='ordinal'/>\
-<column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative'/>";
+<column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative'/>\
+<column-instance column='[Order Date]' derivation='Month' name='[mn:Order Date:qk]' pivot='key' type='quantitative'/>";
 
 /// One worksheet of a synthetic workbook; empty parts are left out.
 #[derive(Default)]
@@ -1521,10 +1523,12 @@ fn colour_assignments_map_members_to_colours() {
 #[test]
 fn automatic_marks_are_inferred_by_rule() {
     let cross = format!("({REGION} / {MONTH})");
-    let cases: [(&str, &str, &str, MarkType); 7] = [
+    let cases: [(&str, &str, &str, MarkType); 9] = [
         ("map", LATITUDE, LONGITUDE, MarkType::Circle),
         ("text table", REGION, YEAR, MarkType::Text),
         ("date axis", SALES, MONTH, MarkType::Line),
+        ("continuous date part", SALES, MONTH_PART, MarkType::Line),
+        ("transposed date part", MONTH_PART, SALES, MarkType::Line),
         ("date axis across the pane", SALES, &cross, MarkType::Line),
         ("scatter", SALES, PROFIT, MarkType::Circle),
         ("date header", SALES, YEAR, MarkType::Line),

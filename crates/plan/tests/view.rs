@@ -2364,6 +2364,500 @@ fn layer_copies_different_measures_under_a_category_header_list_once() {
     assert_layers_list_once(GRAINS, "Layers Two Measures", &["Area"]);
 }
 
+const LAYER_FOLD: &str = "Layers Two Measures Trend";
+
+fn assert_fold_lists_both_measures_once(fixture: &str, grouping: &[&str]) {
+    assert_layers_list_once(fixture, LAYER_FOLD, grouping);
+    let plan = plan_fixture(fixture, "Grains.twb", None).plan;
+    let query = query(&plan, LAYER_FOLD);
+    for axis in ["SUM(Amount)", "AVG(Amount)"] {
+        assert!(query.measures.iter().any(|m| m.name == axis), "{axis}");
+    }
+}
+
+fn layer_fold_shelf(ws: &str, reference: &str) -> String {
+    ws.replace(
+        "<cols>[federated.shop].[tmn:Sold On:qk]</cols>",
+        &format!("<cols>[federated.shop].{reference}</cols>"),
+    )
+}
+
+fn layer_fold_date(ws: &str, derivation: &str, prefix: &str, suffix: &str, ty: &str) -> String {
+    let reference = format!("[{prefix}:Sold On:{suffix}]");
+    layer_fold_shelf(ws, &reference).replace(
+        "<column-instance column='[Sold On]'",
+        &format!(
+            "<column-instance column='[Sold On]' derivation='{derivation}' \
+             name='{reference}' pivot='key' type='{ty}' />\
+             <column-instance column='[Sold On]'",
+        ),
+    )
+}
+
+fn layer_fold_card(ws: &str, reference: &str) -> String {
+    ws.replace(
+        "<lod column='[federated.shop].[none:Area:nk]' />",
+        &format!("<lod column='[federated.shop].{reference}' />"),
+    )
+}
+
+fn layer_fold_reason(fixture: &str, reason: &str) {
+    let plan = plan_fixture(fixture, "Grains.twb", None).plan;
+    let worksheet = sheet(&plan, LAYER_FOLD);
+    assert!(worksheet.query.is_none(), "must not plan: {reason}");
+    assert!(
+        worksheet
+            .blockers
+            .iter()
+            .any(|b| b.construct == "layerCopies" && b.message.contains(reason)),
+        "expected layerCopies for {reason}: {:?}",
+        worksheet.blockers
+    );
+}
+
+#[test]
+fn layer_fold_shared_shelf_dimension_does_not_make_copies() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| layer_fold_shelf(ws, "[none:Area:nk]"));
+    assert_fold_lists_both_measures_once(&fixture, &["Area"]);
+}
+
+fn with_fold_mark(mut worksheet: String, pane: usize, mark: &str) -> String {
+    let start = worksheet.find(&format!("<pane id='{pane}'")).unwrap();
+    let end = start + worksheet[start..].find("</pane>").unwrap();
+    let pane =
+        worksheet[start..end].replace("<mark class='Line' />", &format!("<mark class='{mark}' />"));
+    worksheet.replace_range(start..end, &pane);
+    worksheet
+}
+
+fn with_second_fold_mark(worksheet: String, mark: &str) -> String {
+    with_fold_mark(worksheet, 2, mark)
+}
+
+fn transpose_fold_shelves(worksheet: &str) -> String {
+    worksheet
+        .replace("scope='rows'", "scope='cols'")
+        .replace("y-axis-name", "x-axis-name")
+        .replace("y-index", "x-index")
+        .replace("<cols>", "<swap>")
+        .replace("</cols>", "</swap>")
+        .replace("<rows>", "<cols>")
+        .replace("</rows>", "</cols>")
+        .replace("<swap>", "<rows>")
+        .replace("</swap>", "</rows>")
+}
+
+const FOLD_SYMBOL_REASON: &str = "folds a line with circles or shapes";
+
+fn assert_fold_symbols_refused(symbol: &str, transpose: bool) {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = with_second_fold_mark(layer_fold_shelf(ws, "[none:Area:nk]"), symbol);
+        if transpose {
+            transpose_fold_shelves(&ws)
+        } else {
+            ws
+        }
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_line_and_circles_under_a_plain_header_stay_refused() {
+    assert_fold_symbols_refused("Circle", false);
+}
+
+#[test]
+fn layer_fold_shapes_before_line_under_a_plain_header_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        with_fold_mark(layer_fold_shelf(ws, "[none:Area:nk]"), 1, "Shape")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_line_and_circles_under_a_transposed_header_stay_refused() {
+    assert_fold_symbols_refused("Circle", true);
+}
+
+#[test]
+fn layer_fold_line_and_circles_over_a_date_part_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "qk", "quantitative");
+        with_second_fold_mark(layer_fold_card(&ws, "[mn:Sold On:qk]"), "Circle")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_automatic_line_and_circles_over_a_date_part_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "qk", "quantitative");
+        let ws = with_fold_mark(layer_fold_card(&ws, "[mn:Sold On:qk]"), 1, "Automatic");
+        with_second_fold_mark(ws, "Circle")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_circles_before_automatic_line_over_a_date_part_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "qk", "quantitative");
+        let ws = with_fold_mark(layer_fold_card(&ws, "[mn:Sold On:qk]"), 1, "Circle");
+        with_second_fold_mark(ws, "Automatic")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_automatic_and_circles_under_an_innermost_date_aggregate_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = ws
+            .replace(
+                "<cols>[federated.shop].[tmn:Sold On:qk]</cols>",
+                "<cols>([federated.shop].[none:Area:nk] * [federated.shop].[max:Sold On:ok])</cols>",
+            )
+            .replace(
+                "</datasource-dependencies>",
+                "<column-instance column='[Sold On]' derivation='Max' name='[max:Sold On:ok]' \
+                pivot='key' type='ordinal' /></datasource-dependencies>",
+            );
+        with_second_fold_mark(with_fold_mark(ws, 1, "Automatic"), "Circle")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_automatic_bars_and_circles_under_a_plain_header_list_once() {
+    // Named bars among the gains support this control; no captured Automatic worksheet does.
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = with_fold_mark(layer_fold_shelf(ws, "[none:Area:nk]"), 1, "Automatic");
+        with_second_fold_mark(ws, "Circle")
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Area"]);
+}
+
+fn layer_fold_group(worksheet: &str) -> String {
+    layer_fold_card(worksheet, "[Area Group]").replace(
+        "<column-instance column='[Area]'",
+        "<column datatype='string' name='[Area Group]' role='dimension' type='nominal'>\
+                <calculation class='categorical-bin' column='[Area]' new-bin='true'>\
+                    <bin default-name='false' value='&quot;East&quot;'>\
+                        <value>&quot;E1&quot;</value>\
+                    </bin>\
+                </calculation>\
+            </column><column-instance column='[Area]'",
+    )
+}
+
+#[test]
+fn layer_fold_grouped_header_lists_once() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_group(&layer_fold_shelf(ws, "[Area Group]"))
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Area Group"]);
+}
+
+#[test]
+fn layer_fold_line_and_area_under_a_grouped_header_list_once() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        with_second_fold_mark(
+            layer_fold_group(&layer_fold_shelf(ws, "[Area Group]")),
+            "Area",
+        )
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Area Group"]);
+}
+
+#[test]
+fn layer_fold_line_and_circles_under_a_grouped_header_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        with_second_fold_mark(
+            layer_fold_group(&layer_fold_shelf(ws, "[Area Group]")),
+            "Circle",
+        )
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+fn layer_fold_group_beside_axes(worksheet: &str) -> String {
+    layer_fold_group(worksheet).replace(
+        "<rows>([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk])</rows>",
+        "<rows>([federated.shop].[Area Group] * \
+         ([federated.shop].[sum:Amount:qk] + [federated.shop].[avg:Amount:qk]))</rows>",
+    )
+}
+
+#[test]
+fn layer_fold_line_and_shapes_with_only_a_header_beside_the_axes_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_group_beside_axes(ws)
+            .replace("<cols>[federated.shop].[tmn:Sold On:qk]</cols>", "<cols />");
+        with_second_fold_mark(ws, "Shape")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_line_and_shapes_with_a_discrete_measure_opposite_the_axes_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_shelf(&layer_fold_group_beside_axes(ws), "[avg:Amount:ok]").replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:ok]' \
+                pivot='key' type='ordinal' /></datasource-dependencies>",
+        );
+        with_second_fold_mark(ws, "Shape")
+    });
+    layer_fold_reason(&fixture, FOLD_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_fold_later_discrete_aggregate_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let mut ws = layer_fold_shelf(ws, "[none:Area:nk]").replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:ok]' \
+                pivot='key' type='ordinal' /></datasource-dependencies>",
+        );
+        ws.insert_str(
+            ws.rfind("</encodings>").unwrap(),
+            "<text column='[federated.shop].[avg:Amount:ok]' />",
+        );
+        ws
+    });
+    layer_fold_reason(
+        &fixture,
+        "only the later marks card holds a discrete aggregate",
+    );
+}
+
+#[test]
+fn layer_fold_different_discrete_aggregates_on_both_cards_list_once() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let mut ws = layer_fold_shelf(ws, "[none:Area:nk]").replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Amount]' derivation='Min' name='[min:Amount:ok]' \
+                pivot='key' type='ordinal' />\
+             <column-instance column='[Amount]' derivation='Max' name='[max:Amount:ok]' \
+                pivot='key' type='ordinal' /></datasource-dependencies>",
+        );
+        for (pane, agg) in [(1, "min"), (2, "max")] {
+            let start = ws.find(&format!("<pane id='{pane}'")).unwrap();
+            let end = start + ws[start..].find("</encodings>").unwrap();
+            ws.insert_str(
+                end,
+                &format!("<text column='[federated.shop].[{agg}:Amount:ok]' />"),
+            );
+        }
+        ws
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Area"]);
+}
+
+#[test]
+fn layer_fold_continuous_date_part_lists_once() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "qk", "quantitative");
+        layer_fold_card(&ws, "[mn:Sold On:qk]")
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Sold On (Month)"]);
+}
+
+#[test]
+fn layer_fold_filter_only_measure_names_does_not_make_copies() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_shelf(ws, "[none:Area:nk]").replacen(
+            "<aggregation value='true' />",
+            "<filter class='categorical' column='[federated.shop].[:Measure Names]'>\
+                <groupfilter function='member' level='[:Measure Names]' \
+                  member='&quot;[federated.shop].[sum:Amount:qk]&quot;' />\
+             </filter><slices><column>[federated.shop].[:Measure Names]</column></slices>\
+             <aggregation value='true' />",
+            1,
+        )
+    });
+    assert_fold_lists_both_measures_once(&fixture, &["Area"]);
+}
+
+#[test]
+fn layer_fold_card_dimension_beside_a_plain_header_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_shelf(ws, "[none:Area:nk]")
+            .replace(
+                "</datasource-dependencies>",
+                "<column-instance column='[Sold On]' derivation='None' name='[none:Sold On:ok]' \
+                    pivot='key' type='ordinal' /></datasource-dependencies>",
+            )
+            .replace(
+                "<lod column='[federated.shop].[none:Area:nk]' />",
+                "<lod column='[federated.shop].[none:Area:nk]' />\
+                 <lod column='[federated.shop].[none:Sold On:ok]' />",
+            )
+    });
+    layer_fold_reason(
+        &fixture,
+        "a marks-card dimension is absent from the shelves,",
+    );
+}
+
+#[test]
+fn layer_fold_card_dimension_beside_a_continuous_date_part_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_date(ws, "Month", "mn", "qk", "quantitative")
+    });
+    layer_fold_reason(
+        &fixture,
+        "a marks-card dimension is absent from the shelves,",
+    );
+}
+
+#[test]
+fn layer_fold_card_dimension_beside_a_discrete_date_part_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_date(ws, "Month", "mn", "ok", "ordinal")
+    });
+    layer_fold_reason(&fixture, "beside a discrete date-part header");
+}
+
+fn layer_fold_measure_tooltip(field: &str) -> String {
+    with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_shelf(ws, "[none:Area:nk]").replace(
+            "</encodings>",
+            &format!(
+                "</encodings><customized-tooltip><formatted-text>\
+                   <run>&lt;[federated.shop].[:{field}]&gt;</run>\
+                 </formatted-text></customized-tooltip>",
+            ),
+        )
+    })
+}
+
+#[test]
+fn layer_fold_displayed_measure_names_stays_refused() {
+    layer_fold_reason(
+        &layer_fold_measure_tooltip("Measure Names"),
+        "Measure Names or Measure Values is on the view",
+    );
+}
+
+#[test]
+fn layer_fold_displayed_measure_values_stays_refused() {
+    layer_fold_reason(
+        &layer_fold_measure_tooltip("Measure Values"),
+        "Measure Names or Measure Values is on the view",
+    );
+}
+
+#[test]
+fn layer_fold_discrete_date_part_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "ok", "ordinal");
+        layer_fold_card(&ws, "[mn:Sold On:ok]")
+    });
+    layer_fold_reason(&fixture, "a discrete date-part header");
+}
+
+#[test]
+fn layer_fold_discrete_truncation_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month-Trunc", "tmn", "ok", "ordinal");
+        layer_fold_card(&ws, "[tmn:Sold On:ok]")
+    });
+    layer_fold_reason(&fixture, "a discrete date-truncation header");
+}
+
+#[test]
+fn layer_fold_raw_continuous_dimension_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "None", "none", "qk", "quantitative");
+        layer_fold_card(&ws, "[none:Sold On:qk]")
+    });
+    layer_fold_reason(&fixture, "a raw continuous shelf dimension");
+}
+
+#[test]
+fn layer_fold_raw_discrete_date_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "None", "none", "ok", "ordinal");
+        layer_fold_card(&ws, "[none:Sold On:ok]")
+    });
+    layer_fold_reason(&fixture, "a raw discrete date header");
+}
+
+#[test]
+fn layer_fold_opposite_continuous_measure_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_shelf(ws, "[none:Area:nk] * [federated.shop].[min:Amount:qk]").replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' \
+                    pivot='key' type='quantitative' /></datasource-dependencies>",
+        )
+    });
+    layer_fold_reason(
+        &fixture,
+        "both layers share a continuous measure on a shelf",
+    );
+}
+
+#[test]
+fn layer_fold_neither_kind_of_shelf_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_group(&layer_fold_date(ws, "Month", "mn", "qk", "quantitative")).replace(
+            "<cols>[federated.shop].[mn:Sold On:qk]</cols>",
+            "<cols>([federated.shop].[Area Group] * [federated.shop].[mn:Sold On:qk])</cols>",
+        )
+    });
+    layer_fold_reason(&fixture, "the shelves have neither");
+}
+
+#[test]
+fn layer_fold_three_layers_stay_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let mut ws = layer_fold_shelf(ws, "[none:Area:nk]")
+            .replace(
+                "</datasource-dependencies>",
+                "<column-instance column='[Amount]' derivation='Min' name='[min:Amount:qk]' \
+                    pivot='key' type='quantitative' /></datasource-dependencies>",
+            )
+            .replace(
+                " + [federated.shop].[avg:Amount:qk])</rows>",
+                " + [federated.shop].[avg:Amount:qk] + [federated.shop].[min:Amount:qk])</rows>",
+            );
+        let start = ws.find("<pane id='2'").unwrap();
+        let end = start + ws[start..].find("</pane>").unwrap() + "</pane>".len();
+        let third = ws[start..end]
+            .replace("id='2'", "id='3'")
+            .replace("y-index='1'", "y-index='2'")
+            .replace("avg:Amount:qk", "min:Amount:qk");
+        ws.insert_str(end, &third);
+        ws
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(blocked(&plan).contains(&(LAYER_FOLD, vec!["layerCopies"])));
+}
+
+#[test]
+fn layer_fold_without_two_single_axes_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        layer_fold_shelf(ws, "[none:Area:nk]").replace(
+            "<pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>",
+            "<pane id='2'>",
+        )
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert!(blocked(&plan).contains(&(LAYER_FOLD, vec!["layerCopies"])));
+}
+
+#[test]
+fn layer_fold_continuous_truncation_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        ws.replace("<lod ", "<color ").replace(
+            "[federated.shop].[none:Area:nk]' />",
+            "[federated.shop].[tmn:Sold On:qk]' />",
+        )
+    });
+    layer_fold_reason(&fixture, "a continuous date truncation");
+}
+
 #[test]
 fn layer_copies_different_measures_under_a_truncation_header_block() {
     let name = "Layers Two Measures";
@@ -2499,6 +2993,24 @@ fn layer_listing_guards_hold_raw_continuous_date_without_card_aggregates() {
 }
 
 #[test]
+fn layer_listing_guards_hold_same_grain_layers_above_a_coarser_pane() {
+    let name = "Layers Two Measures Over Time";
+    let fixture = with_grains_worksheet(name, |ws| {
+        let ws = raw_continuous_date(ws).replace(
+            "</datasource-dependencies>",
+            "<column datatype='string' name='[Channel]' role='dimension' type='nominal' />\
+             <column-instance column='[Channel]' derivation='None' name='[none:Channel:nk]' \
+             pivot='key' type='nominal' /></datasource-dependencies>",
+        );
+        let colour = "<color column='[federated.shop].[none:Channel:nk]' />";
+        let ws = with_card_encodings(ws, "<pane id='1'", colour);
+        with_card_encodings(ws, "<pane id='2'", colour)
+    });
+    let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+    assert_listing_refused(&plan, name, HEADER_CONTINUOUS_REASON);
+}
+
+#[test]
 fn layer_listing_guards_a_discrete_truncation_does_not_clear_a_raw_continuous_date() {
     let name = "Layers Two Measures Over Time";
     let fixture = with_grains_worksheet(name, |ws| {
@@ -2563,6 +3075,42 @@ fn quick_percent_axis(worksheet: &str, axis: &str, stacked: bool) -> String {
              <table-calc ordering-type='Rows' type='PctTotal' /></column-instance>"
         ),
     )
+}
+
+const SHARED_FOLD_PERCENT_REASON: &str = "a quick percent of total on either axis";
+
+#[test]
+fn layer_fold_percent_when_older_rules_cannot_tell_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        quick_percent_axis(
+            &layer_fold_shelf(ws, "[none:Area:nk]"),
+            "[sum:Amount:qk]",
+            false,
+        )
+    });
+    layer_fold_reason(&fixture, SHARED_FOLD_PERCENT_REASON);
+}
+
+#[test]
+fn layer_fold_percent_under_a_grouped_header_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_group(&layer_fold_shelf(ws, "[Area Group]"));
+        quick_percent_axis(&ws, "[avg:Amount:qk]", false)
+    });
+    layer_fold_reason(&fixture, SHARED_FOLD_PERCENT_REASON);
+}
+
+#[test]
+fn layer_fold_percent_over_a_continuous_date_part_stays_refused() {
+    let fixture = with_grains_worksheet(LAYER_FOLD, |ws| {
+        let ws = layer_fold_date(ws, "Month", "mn", "qk", "quantitative");
+        quick_percent_axis(
+            &layer_fold_card(&ws, "[mn:Sold On:qk]"),
+            "[avg:Amount:qk]",
+            false,
+        )
+    });
+    layer_fold_reason(&fixture, SHARED_FOLD_PERCENT_REASON);
 }
 
 fn percent_header_cards(worksheet: String) -> String {
@@ -2760,20 +3308,35 @@ fn layer_listing_guards_hold_line_and_circles_on_raw_headers() {
 fn layer_listing_guards_hold_line_and_circles_on_a_raw_rows_header() {
     let name = "Layer Copies";
     let fixture = with_grains_worksheet(name, |ws| {
-        mixed_layer_marks(&header_without_continuous_dimension(ws), "Line", "Circle")
-            .replace("scope='rows'", "scope='cols'")
-            .replace("y-axis-name", "x-axis-name")
-            .replace("y-index", "x-index")
-            .replace("<rows>", "<cols>")
-            .replace("</rows>", "</cols>")
-            .replacen(
-                "<cols>[federated.shop].[none:Area:nk]</cols>",
-                "<rows>[federated.shop].[none:Area:nk]</rows>",
-                1,
-            )
+        transpose_fold_shelves(&mixed_layer_marks(
+            &header_without_continuous_dimension(ws),
+            "Line",
+            "Circle",
+        ))
     });
     let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
     assert_listing_refused(&plan, name, LINE_SYMBOL_REASON);
+}
+
+#[test]
+fn layer_listing_guards_hold_a_discrete_date_part_but_not_a_truncation() {
+    let name = "Layer Copies";
+    for (derivation, prefix) in [("Month", "mn"), ("Month-Trunc", "tmn")] {
+        let fixture = with_grains_worksheet(name, |ws| {
+            let ws = header_without_continuous_dimension(ws).replace(
+                "<cols>[federated.shop].[none:Area:nk]</cols>",
+                "<cols>[federated.shop].[tmn:Sold On:qk]</cols>",
+            );
+            let ws = layer_fold_date(&ws, derivation, prefix, "ok", "ordinal");
+            mixed_layer_marks(&ws, "Line", "Circle")
+        });
+        if derivation == "Month" {
+            let plan = plan_fixture(&fixture, "Grains.twb", None).plan;
+            assert_listing_refused(&plan, name, "beside a discrete date-part header");
+        } else {
+            assert_layers_list_once(&fixture, name, &["Sold On (Start of Month)"]);
+        }
+    }
 }
 
 #[test]
@@ -5980,6 +6543,39 @@ fn values_and_named_with(edits: &[(&str, &str)], deviation: Option<Deviation>) -
     }
     let fixture = format!("{}{text}{}", &fixture[..start], &fixture[end..]);
     plan_fixture(&fixture, "Layers.twb", deviation).plan
+}
+
+#[test]
+fn layer_listing_guards_keep_a_raw_fold_with_measure_values_on_one_axis() {
+    let plan = values_and_named_with(
+        &[
+            (
+                "<style />",
+                "<style><style-rule element='axis'>\
+                 <encoding attr='space' class='1' field='[federated.shop].[Multiple Values]' \
+                 field-type='quantitative' fold='true' scope='rows' type='space' />\
+                 </style-rule></style>",
+            ),
+            (
+                concat!(
+                    "<pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>\n",
+                    "            <view>\n",
+                    "              <breakdown value='auto' />\n",
+                    "            </view>\n",
+                    "            <mark class='Line' />",
+                ),
+                "<pane id='2' y-axis-name='[federated.shop].[avg:Amount:qk]' y-index='1'>\
+                 <view><breakdown value='auto' /></view><mark class='Circle' />",
+            ),
+        ],
+        None,
+    );
+    let q = query(&plan, "Values And Named");
+    assert_eq!(
+        layer_copy_sets(q),
+        [(&[1][..], vec!["Area"]), (&[2][..], vec!["Area"])]
+    );
+    assert!(q.grains[0].measure_values && !q.grains[1].measure_values);
 }
 
 const MIN_AMOUNT: (&str, &str) = (

@@ -110,17 +110,32 @@ identified by the census's private list.
 | R6 | 5 | 1 | Once: different measures over a continuous dimension that is not a date, Automatic layers drawn alike |
 | R3 | 10 (5 folded) | 9 | Once within the shared grain, in a view whose panes are at different grains |
 | R4 | 2 | 2 | Once per layer at the view's grain, with no rows from an empty coarser pane |
+| Shared fold | 83 in the original shape; 76 with the holds | 26 in the original shape | Original shape: 69 once, 13 indeterminate, 1 once per layer (quick percent of total). With the holds: 69 once, 7 indeterminate |
 
-R8 checks for discrete aggregates on later cards that the first card lacks. At one grain,
-the arm for different measures with a header and continuous dimensions lists once only when
-the continuous dimensions are date truncations. One fold has a raw continuous dimension
-and lists twice (722 rows, 361 distinct). Two views have a continuous date truncation and
-list once: one in the same workbook (192 distinct rows) and one in a different workbook
-(53 distinct rows). Two other twice-listed views have different arrangements: one has a
+The shared-fold count uses the planner's shape check on the frozen 300-workbook census, before
+the quick percent-of-total and raw-date holds, joined to saved summaries captured after the
+workbooks' publication dates. It includes views already classified by an older arm. The
+twice-listed view has quick percent of total; the raw discrete dates are indeterminate. No
+otherwise eligible fold shares another continuous shelf measure. Of the 69 once-listings, 25
+in eight workbooks depend on the new rule. Among the 27 views that depend on it, one summary
+is indeterminate and one is missing. These are saved summaries from Tableau, not a live
+check of equivalent state or a rule from Tableau's documentation.
+See [the six conditions](architecture.md#the-shape-of-the-result).
+
+In the observed per-layer arrangement (R8), only a later marks card holds a discrete aggregate;
+the first holds none. The older arms that check for matching cards retain their subset test.
+At one grain, the arm for different measures with a header and continuous dimensions lists
+once only when the continuous dimensions are date truncations. This includes unions in which
+the drawn layers share their effective dimensions, even if the pane for all layers is coarser.
+One fold has a raw continuous dimension and lists twice (722 rows, 361 distinct). Two views
+have a continuous date truncation and list once: one in the same workbook (192 distinct
+rows) and one in a different workbook (53 distinct rows). Two other twice-listed views
+have different arrangements: one has a
 discrete header but no continuous dimension (24 rows, 12 distinct); the other has no header
-(308 rows, 154 distinct) and is also refused because its marks are not Automatic. In a
-union of grains, the older once-listing for a merged group is unchanged. Two such views list
-once, with a raw continuous dimension on another layer (15,080 and 876 distinct rows).
+(308 rows, 154 distinct) and is also refused because its marks are not Automatic. When the
+drawn layers have distinct grains, the older once-listing for a merged group is unchanged.
+Two such views list once, with a raw continuous dimension on another layer (15,080 and 876
+distinct rows).
 Two other unions list once, and two are indeterminate, with a truncation on another layer.
 
 The older once-listings for folds of two different axis measures, including R5, no longer
@@ -129,16 +144,23 @@ cumulative total followed by percent of total list twice (8 rows, 4 distinct, an
 rows, 793 distinct). Two folds in one workbook have percent of total alone, list once
 (three distinct rows each), and keep their earlier refusal. Four other sheets that gain
 this cause have no saved summary. The hold on a single percent of total is caution, not
-an observed double listing. A repeated axis measure is unchanged.
+an observed double listing. The shared-fold rule refuses a quick percent of total on either
+axis for the same reason. Older specific refusals take precedence. A repeated axis measure
+is unchanged.
 
 The line-and-symbol hold replaces an older `Once` only in R1 and R2: two layers at the view's
-grain draw a line and circles or shapes on the same ordinary measure. The shelf opposite the
-folded axes has a raw discrete header; neither shelf has a date part, truncation or continuous
+grain draw a line and circles or shapes on the same ordinary axis measure. An additional
+measure on the opposite shelf is not a layer axis. The shelf opposite the folded axes has
+a raw or date-part discrete header; neither shelf has a date truncation or continuous
 dimension. Three saved summaries list twice: a fold with no marks-card dimension (12 rows,
 6 distinct), another with a colour dimension (24 rows, 12 distinct), and a third with a
 colour dimension and a table calculation on the repeated measure (60 rows, 30 distinct).
 The first two were planned; the third already lacked a plan because of its table-calculation
-text order.
+text order. No summary establishes a once-listing under a discrete date part: the two nearest
+cases in one workbook list twice (96 rows, 48 distinct each) but are already refused by R8.
+Including date-part headers changes no real plan in the probe. No worksheet exercises the
+older, unverified once-listing for a line with symbols under a raw header in R5 or a
+date-truncation header in R1/R2.
 
 The pinned-sample test caught an earlier, broader hold. A fold in `drill` has a raw continuous
 date, no header and Detail on the cards. It lists once (four rows, all distinct) and passed
@@ -147,14 +169,18 @@ continuous date-time, no header and no saved summary. No worksheet known to list
 refused by the narrowed hold.
 
 For comparison, the broader **public census** summary cohort at one grain or over a coarser
-pane excludes views with Measure Names or Measure Values on the layers. Its counts are not
-the number of worksheets this hold applies to:
+pane counts mark types named in the workbook, not marks rendered from Automatic, and
+excludes views with Measure Names or Measure Values on the layers. Its counts are not the
+number of worksheets this hold applies to:
 
 | Shelf dimensions | Twice | Once | Indeterminate |
 |---|---:|---:|---:|
 | At least one, all raw | 8 in 7 workbooks | 0 | 2 in 1 workbook |
 | A date part or truncation | 0 | 8 in 3 workbooks | 5 in 1 workbook |
 | None | 0 | 2 in 1 workbook | 0 |
+
+All eight dated once-listings have a continuous date truncation and no header. Seven draw
+different measures; one repeats its axis measure.
 
 This is not a rule that raw shelves always list twice. Six excluded worksheets in two
 workbooks (five in one and one in the other) have Measure Values on both axes and list
@@ -165,13 +191,56 @@ Measure Values on one axis, also list once: two in one workbook plan with separa
 sets for their layers, three in another are refused as `dynamicFixed`, and one in a third
 keeps older refusals.
 
+The shared-fold rule refuses any fold that pairs circles or shapes with either a line or an
+Automatic mark that the planner does not infer as bars. Seven public worksheets with a saved
+summary reach the rule and pair a drawn line with circles or shapes: two have a named line
+and five have an Automatic layer drawn as a line. All seven list twice: six repeat every
+row, and the remaining summary has 147 rows and repeats 72 of 75 distinct rows. Earlier
+conditions already refuse all seven. No saved
+summary exists for a fold that only the mark condition refuses. In particular, Automatic
+drawn as a line over a continuous date part or under an innermost discrete aggregate of a
+date is refused without a saved summary either way. The holds are tested with invented
+workbooks. None of the 22 newly planned worksheets pairs a named or drawn line with circles
+or shapes, or has a quick percent of total on either axis.
+These shared-fold findings compare saved summaries.
+
+One paired run on Fabric on 2026-12-24 compared `main` as of pull request #103 with the
+build that adds the shared-fold rule, on eight workbooks. Of the 22 newly planned worksheets,
+20 returned the saved rows with each shelf key once. Guards on the sort of a table calculation
+refused the other two at run: one sorts by a measure whose values tie or are null, the other
+by a measure with a null value or by tied marks with a null member.
+
+- Seven passed the row comparison, the live data comparison and the comparison of drawn data
+  points. The appearance comparison gave no verdict on any of them. The recorded colours
+  suggest that four of them lack a main mark colour ([backlog](backlog.md#drawing-and-layout)).
+- Ten are not established as correct: the two refused; five that fail the appearance
+  comparison (axes on three, guide colours on one, mark and guide colours on one); two whose
+  saved data has columns the row comparison cannot map; and one whose drawing could not be
+  compared.
+- Five passed the row comparison against captures that do not establish their filters. Three
+  of them fail the appearance comparison, and the other two have no verdict from it.
+
+No previously planned worksheet lost its plan. As a check of the comparison itself, two
+worksheets were also run with their rows deliberately listed once per layer. Each returned
+every row twice and failed only the row count and multiplicity checks.
+
+The run used one capacity and one account on one day, with maps off. It did not cover three
+more worksheets whose saved requests change only with maps on; with maps off, both builds
+refuse them.
+
+In the 300-workbook offline census with maps off, the shared-fold change takes the planned
+count from 3,786 to 3,808 of 6,190 worksheets: 22 gains in seven workbooks and none lost.
+The `layerCopies` blocker falls from 275 worksheets in 82 workbooks to 248 in 77, and from
+103 to 81 as the sole blocker. Five worksheets lose it but stay refused; 84 stay refused
+with changed explanation text only. No previously planned worksheet's own query text changes.
+
 The census findings compare summaries of the saved state; some worksheets also have other
-captured states. One of the three newly refused worksheets
+captured states. One of the three worksheets newly refused by the holds on the older rules
 was run on Fabric on both builds on 2026-12-24: the published build returned each of 12
 distinct rows once where the capture lists 24 rows. The corrected build refuses it, and
-the nine surviving worksheets returned the same rows on both builds. The other two newly
-refused worksheets were not run live for this correction. The fold with a raw continuous
-dimension had already failed live, as the
+the nine surviving worksheets returned the same rows on both builds. The other two were
+not run live for those holds. The fold with a raw continuous dimension had already failed
+live, as the
 [changelog entry of 2026-12-19](../CHANGELOG.md#2026-12-19-grand-totals-layer-copies-panes-at-their-own-grain-header-padding-measure-names-controls-selection-rules-actions-counted-by-worksheet-map-layers-pinned-captures)
 records.
 

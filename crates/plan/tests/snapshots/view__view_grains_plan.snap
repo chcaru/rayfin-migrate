@@ -4861,7 +4861,7 @@ expression: grains()
           "code": "PLN0105",
           "construct": "layerCopies",
           "node": "inst:Layers Two Measures Trend Coloured/federated.shop/sum:Amount:qk",
-          "message": "a dual axis draws different measures at one grain, in an arrangement Tableau has not been seen to list; views like it are listed once by Tableau in some workbooks and once per layer in others"
+          "message": "a marks-card dimension is absent from the shelves, so a shared row set is not established for this fold"
         }
       ],
       "finishing": {

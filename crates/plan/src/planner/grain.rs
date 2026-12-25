@@ -17,7 +17,7 @@ use rfm_ir::semantic::{
 };
 use rfm_ir::{NodeId, Span};
 
-use rfm_ir::workbook::{EncodingChannel, MarkClass, TableCalcType};
+use rfm_ir::workbook::{DataType, EncodingChannel, MarkClass, TableCalcType};
 
 use super::options::Deviation;
 use super::worksheet::{Dimension, Sheet, oracle_field};
@@ -153,16 +153,21 @@ enum Listing {
     Once,
     /// Once per layer, each copy a whole row.
     PerLayer,
-    /// Not established for the arrangement: the reason.
+    /// Not established for the arrangement; a narrower rule may apply.
     Unknown(&'static str),
+    /// A specific refusal that takes precedence over fallback rules.
+    Refused(&'static str),
 }
 
 #[derive(Clone, Copy)]
 enum ListingContext {
-    ViewGrain,
+    SameLayerGrain,
     AboveCoarserPane,
-    MergingGrains,
+    MixedLayerGrains,
 }
+
+const RAW_LINE_AND_SYMBOLS_REFUSAL: &str = "a dual axis folds a line with circles or shapes under a raw discrete header; \
+     whether Tableau lists each mark once or once per layer is not established";
 
 /// What else a view computes that an area chart's padding is not planned beside.
 #[derive(Debug, Clone, Copy)]
@@ -1434,14 +1439,31 @@ impl<'a> Sheet<'a> {
                     &layers,
                     &axis_of,
                     repeated.cloned(),
-                    ListingContext::ViewGrain,
+                    ListingContext::SameLayerGrain,
                 );
             }
         } else if self.options.deviation == Some(Deviation::PanesAtViewGrain) {
             return None;
         }
+        let layer_dimensions: Vec<BTreeSet<NodeId>> = layers
+            .iter()
+            .map(|pane| {
+                pane.dimensions
+                    .iter()
+                    .filter(|d| !apart.get(&pane.pane).is_some_and(|s| s.contains(*d)))
+                    .cloned()
+                    .collect()
+            })
+            .collect();
+        // A coarser pane 0 or computations that run apart can reach this union even when
+        // every drawn layer has the same effective dimensions.
+        let context = if layer_dimensions.windows(2).all(|pair| pair[0] == pair[1]) {
+            ListingContext::SameLayerGrain
+        } else {
+            ListingContext::MixedLayerGrains
+        };
         let mut sets: Vec<PaneSet> = Vec::new();
-        for pane in &layers {
+        for (pane, dimensions) in layers.iter().zip(layer_dimensions) {
             let k = pane.pane;
             let mut measures = measures_at(&|p| match p {
                 Place::Axis { pane } | Place::Encoding { pane, .. } => *pane == k,
@@ -1458,12 +1480,6 @@ impl<'a> Sheet<'a> {
                 &is_values,
             ));
             measures.extend(shared_values.iter().cloned());
-            let dimensions: BTreeSet<NodeId> = pane
-                .dimensions
-                .iter()
-                .filter(|d| !apart.get(&k).is_some_and(|s| s.contains(*d)))
-                .cloned()
-                .collect();
             match sets
                 .iter_mut()
                 .find(|s| s.dimensions == dimensions && !self.computed_apart(&s.panes, &[k]))
@@ -1478,18 +1494,13 @@ impl<'a> Sheet<'a> {
                             .copied()
                             .filter(|p| p.pane == k || s.panes.contains(&p.pane))
                             .collect();
-                        let reason = match self.listing(
-                            &group,
-                            &axis_of,
-                            None,
-                            ListingContext::MergingGrains,
-                        ) {
+                        let reason = match self.listing(&group, &axis_of, None, context) {
                             Listing::Once => None,
                             Listing::PerLayer => Some(
                                 "layers of a dual axis at one grain, in a view whose panes are \
                                  at different grains, are listed once per layer",
                             ),
-                            Listing::Unknown(reason) => Some(reason),
+                            Listing::Unknown(reason) | Listing::Refused(reason) => Some(reason),
                         };
                         if let Some(reason) = reason {
                             let node = axis_of(k).pop_first();
@@ -1675,6 +1686,86 @@ impl<'a> Sheet<'a> {
         })
     }
 
+    fn discrete_card_aggregates(&self, pane: usize) -> BTreeSet<NodeId> {
+        self.ws
+            .usages
+            .iter()
+            .filter(|u| matches!(u.place, Place::Encoding { pane: p, .. } if p == pane))
+            .filter_map(|u| u.field.instance.as_ref())
+            .filter(|id| {
+                self.model
+                    .instance(id)
+                    .is_some_and(|i| i.role == ViewRole::Measure && i.continuous == Some(false))
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn folds_line_and_symbols(first: &PaneGrain, second: &PaneGrain) -> bool {
+        matches!(
+            (&first.mark, &second.mark),
+            (
+                Some(MarkClass::Line),
+                Some(MarkClass::Circle | MarkClass::Shape)
+            ) | (
+                Some(MarkClass::Circle | MarkClass::Shape),
+                Some(MarkClass::Line)
+            )
+        )
+    }
+
+    fn line_and_symbols_under_header(
+        &self,
+        layers: &[&PaneGrain],
+        is_axis: impl Fn(&NodeId) -> bool,
+    ) -> bool {
+        if !matches!(layers, [a, b] if Self::folds_line_and_symbols(a, b)) {
+            return false;
+        }
+        let on_shelf = |shelf| {
+            self.ws
+                .usages
+                .iter()
+                .filter(move |u| u.place == shelf)
+                .filter_map(|u| u.field.instance.as_ref())
+        };
+        let opposite = match (
+            on_shelf(Place::Rows).any(&is_axis),
+            on_shelf(Place::Columns).any(&is_axis),
+        ) {
+            (true, false) => Place::Columns,
+            (false, true) => Place::Rows,
+            _ => return false,
+        };
+        let is_header = |i: &ColumnInstance| i.continuous == Some(false);
+        let is_header_id = |id| {
+            self.model
+                .instance(id)
+                .is_some_and(|i| i.role == ViewRole::Dimension && is_header(i))
+        };
+        on_shelf(opposite).any(is_header_id)
+            && on_shelf(Place::Rows)
+                .chain(on_shelf(Place::Columns))
+                .filter(|id| !is_axis(id))
+                .filter_map(|id| self.model.instance(id))
+                .all(|i| {
+                    (i.role != ViewRole::Dimension || i.continuous != Some(true))
+                        && match i.derivation {
+                            InstanceDerivation::DatePart { .. } => is_header(i),
+                            InstanceDerivation::DateTrunc { .. } => false,
+                            _ => true,
+                        }
+                })
+    }
+
+    fn quick_percent_axis(&self, id: &NodeId) -> bool {
+        self.model.instance(id).is_some_and(|i| {
+            i.table_calcs
+                .iter()
+                .any(|c| c.quick == Some(TableCalcType::PctTotal))
+        })
+    }
+
     /// How Tableau lists the marks of a view whose layers (two or more) are all at its grain:
     /// once (`None`, the layers share their rows), or once per layer (one set per layer, each
     /// with every measure: a copy is a whole row). `repeated` is an axis measure several layers
@@ -1692,6 +1783,9 @@ impl<'a> Sheet<'a> {
     ///   same fields, is once.
     /// - A dual axis of one measure:
     ///   - no dimension on the marks cards, a header and a continuous dimension: once per layer;
+    ///   - a header without a continuous dimension, card dimensions only on colour (or none):
+    ///     once if the cards pass their aggregate check, except a folded line with circles or
+    ///     shapes under a raw or date-part header opposite its repeated axis;
     ///   - no header, dimensions on the marks cards only on colour, a continuous date: once,
     ///     unless the measure is a table calculation, which blocks;
     ///   - no header, dimensions on detail, a continuous dimension that is not a date and none
@@ -1704,9 +1798,9 @@ impl<'a> Sheet<'a> {
     ///   on detail (or none): once.
     ///
     /// Quick percent of total on either axis of a two-layer fold of different measures makes a
-    /// once-listing uncertain. The header branch for a repeated measure also holds a fold of a
-    /// line with circles or shapes at the view's grain if the opposite shelf has a raw discrete
-    /// header and neither shelf has a date part, truncation or continuous dimension.
+    /// once-listing uncertain without replacing an existing refusal or per-layer answer.
+    /// `shared_fold_listing` checks another bounded arrangement only when the older arms
+    /// have no established listing or specific refusal.
     ///
     /// A dual axis of two dimensions, each its own layer's axis, does not reach here: it is
     /// refused before (`concatenated_dimension`), since Tableau lists it once per axis.
@@ -1726,13 +1820,7 @@ impl<'a> Sheet<'a> {
             && layers.len() == 2
             && axes.len() == 2
             && layers.iter().all(|p| axis_of(p.pane).len() == 1)
-            && axes.iter().any(|id| {
-                model.instance(id).is_some_and(|i| {
-                    i.table_calcs
-                        .iter()
-                        .any(|c| c.quick == Some(TableCalcType::PctTotal))
-                })
-            });
+            && axes.iter().any(|id| self.quick_percent_axis(id));
         let on_shelves: Vec<&ColumnInstance> = ws
             .usages
             .iter()
@@ -1794,26 +1882,14 @@ impl<'a> Sheet<'a> {
                 })
         });
         let drawn = |pane: usize| self.split_by(pane);
-        // R8 rejects later-card aggregates not present on the first card.
-        let discrete_aggregates = |pane: usize| -> BTreeSet<NodeId> {
-            ws.usages
-                .iter()
-                .filter(|u| matches!(u.place, Place::Encoding { pane: p, .. } if p == pane))
-                .filter_map(|u| u.field.instance.as_ref())
-                .filter(|id| {
-                    model
-                        .instance(id)
-                        .is_some_and(|i| i.role == ViewRole::Measure && i.continuous == Some(false))
-                })
-                .cloned()
-                .collect()
-        };
+        // These older arms keep the subset check. The per-layer evidence in R8 has
+        // a later-card aggregate and no first-card aggregate, not two different aggregates.
         let cards_alike = layers.first().is_some_and(|f| {
-            let first = discrete_aggregates(f.pane);
+            let first = self.discrete_card_aggregates(f.pane);
             layers
                 .iter()
                 .skip(1)
-                .all(|p| discrete_aggregates(p.pane).is_subset(&first))
+                .all(|p| self.discrete_card_aggregates(p.pane).is_subset(&first))
         });
         let alike = self.layers_alike(layers);
         if matches!(context, ListingContext::AboveCoarserPane) {
@@ -1849,7 +1925,7 @@ impl<'a> Sheet<'a> {
             // twice over, split on the cards, once (a public workbook, five worksheets), and two
             // different measures with a dimension on detail only once (another, four), and two
             // layers of one mark split and sized alike once (another, two).
-            Listing::Unknown(
+            Listing::Refused(
                 "a dual axis with no dimension on its shelves splits its marks by dimensions on \
                  the marks cards; Tableau lists such a view once per layer in a public workbook \
                  and has not been seen to list one once",
@@ -1871,47 +1947,23 @@ impl<'a> Sheet<'a> {
                 // A header, no continuous dimension, dimensions on the cards only on colour (or
                 // none), and no later layer's card holds a discrete aggregate the first layer's
                 // lacks: once.
-                let line = |p: &PaneGrain| matches!(p.mark, Some(MarkClass::Line));
-                let symbols =
-                    |p: &PaneGrain| matches!(p.mark, Some(MarkClass::Circle | MarkClass::Shape));
-                let on_axis = |shelf| {
-                    ws.usages.iter().any(|u| {
-                        u.place == shelf
-                            && u.field
-                                .instance
-                                .as_ref()
-                                .is_some_and(|id| axes.contains(id))
-                    })
-                };
-                let opposite_header = || {
-                    let opposite = match (on_axis(Place::Rows), on_axis(Place::Columns)) {
-                        (true, false) => Place::Columns,
-                        (false, true) => Place::Rows,
-                        _ => return false,
-                    };
-                    ws.usages.iter().any(|u| {
-                        u.place == opposite
-                            && u.field
-                                .instance
-                                .as_ref()
-                                .and_then(|id| model.instance(id))
-                                .is_some_and(|i| {
-                                    i.role == ViewRole::Dimension && i.continuous == Some(false)
-                                })
-                    })
-                };
-                if matches!(context, ListingContext::ViewGrain)
+                if matches!(context, ListingContext::SameLayerGrain)
                     && axes.len() == 1
                     && !names_or_values
-                    && matches!(layers, [a, b] if (line(a) && symbols(b)) || (line(b) && symbols(a)))
-                    && !on_shelves.iter().any(|i| is_date(i))
-                    && opposite_header()
+                    && self.line_and_symbols_under_header(layers, |id| axes.contains(id))
                 {
-                    Listing::Unknown(
-                        "a dual axis folds a line with circles or shapes under a raw discrete \
-                         header; whether Tableau lists each mark once or once per layer is not \
-                         established",
-                    )
+                    if on_shelves
+                        .iter()
+                        .any(|i| matches!(i.derivation, InstanceDerivation::DatePart { .. }))
+                    {
+                        Listing::Refused(
+                            "a dual axis folds a line with circles or shapes beside a discrete \
+                             date-part header; whether Tableau lists each mark once or once per \
+                             layer is not established",
+                        )
+                    } else {
+                        Listing::Refused(RAW_LINE_AND_SYMBOLS_REFUSAL)
+                    }
                 } else {
                     Listing::Once
                 }
@@ -1958,14 +2010,14 @@ impl<'a> Sheet<'a> {
             && header
             && !continuous.is_empty()
         {
-            if matches!(context, ListingContext::MergingGrains)
+            if matches!(context, ListingContext::MixedLayerGrains)
                 || continuous
                     .iter()
                     .all(|i| matches!(i.derivation, InstanceDerivation::DateTrunc { .. }))
             {
                 Listing::Once
             } else {
-                Listing::Unknown(
+                Listing::Refused(
                     "a dual axis of different measures has a header beside a continuous \
                      dimension that is not a continuous date truncation; whether Tableau lists \
                      each mark once or once per layer is not established",
@@ -2017,7 +2069,7 @@ impl<'a> Sheet<'a> {
             } else if measures && own_axis && named {
                 Listing::PerLayer
             } else {
-                Listing::Unknown(
+                Listing::Refused(
                     "a dual axis draws different measures over a continuous date, its layers \
                      differing in what their cards draw in a way Tableau has not been seen to \
                      list; layers that draw alike are listed once, named marks one of which \
@@ -2065,13 +2117,175 @@ impl<'a> Sheet<'a> {
             )
         };
         if percent_axis && matches!(listing, Listing::Once) {
-            Listing::Unknown(
+            Listing::Refused(
                 "a dual axis of two different measures has a quick percent of total on an \
                  axis; whether Tableau lists each mark once or once per layer is not established",
             )
         } else {
             listing
         }
+    }
+
+    /// The saved-summary rule for a fold of two different axes where the older arms cannot tell.
+    fn shared_fold_listing(
+        &self,
+        first: &PaneGrain,
+        second: &PaneGrain,
+        axes: [&NodeId; 2],
+    ) -> Listing {
+        let ws = self.ws;
+        let model = self.model;
+        let field_kind = |i: &ColumnInstance| {
+            i.field
+                .as_ref()
+                .and_then(|id| model.field(id))
+                .map(|field| field.kind)
+        };
+        if ws.usages.iter().any(|u| {
+            // A filter-only Measure Names instance does not put Measure Names on the view.
+            !matches!(u.place, Place::Filter { .. } | Place::FilterShelf)
+                && u.field
+                    .instance
+                    .as_ref()
+                    .and_then(|id| model.instance(id))
+                    .and_then(field_kind)
+                    .is_some_and(|kind| {
+                        matches!(kind, FieldKind::MeasureNames | FieldKind::MeasureValues)
+                    })
+        }) {
+            return Listing::Unknown(
+                "Measure Names or Measure Values is on the view, so a shared row set is not \
+                 established for this fold",
+            );
+        }
+
+        let shelves: BTreeSet<_> = ws
+            .usages
+            .iter()
+            .filter(|u| matches!(u.place, Place::Rows | Place::Columns))
+            .filter_map(|u| u.field.instance.as_ref())
+            .collect();
+        let dimensions: Vec<_> = shelves
+            .iter()
+            .filter_map(|id| model.instance(id))
+            .filter(|i| i.role == ViewRole::Dimension)
+            .collect();
+        if shelves.iter().any(|id| {
+            !axes.contains(id)
+                && model
+                    .instance(id)
+                    .is_some_and(|i| i.role == ViewRole::Measure && i.continuous == Some(true))
+        }) {
+            return Listing::Unknown(
+                "both layers share a continuous measure on a shelf outside their own axes, \
+                 so a shared row set is not established for this fold",
+            );
+        }
+        let discrete_date_part = dimensions.iter().any(|i| {
+            i.continuous == Some(false)
+                && matches!(i.derivation, InstanceDerivation::DatePart { .. })
+        });
+        if ws.grain.dimensions.iter().any(|id| !shelves.contains(id)) {
+            return Listing::Unknown(if discrete_date_part {
+                "a marks-card dimension is absent from the shelves beside a discrete date-part \
+                 header, so a shared row set is not established for this fold"
+            } else {
+                "a marks-card dimension is absent from the shelves, so a shared row set is not \
+                 established for this fold"
+            });
+        }
+        if let Some(reason) = dimensions
+            .iter()
+            .find_map(|i| match (&i.derivation, i.continuous) {
+                (InstanceDerivation::DateTrunc { .. }, Some(false)) => Some(
+                    "a discrete date-truncation header does not establish a shared row set \
+                          for this fold",
+                ),
+                (InstanceDerivation::DateTrunc { .. }, Some(true)) => Some(
+                    "a continuous date truncation does not establish a shared row set for \
+                          this fold",
+                ),
+                (InstanceDerivation::DatePart { .. }, Some(false)) => Some(
+                    "a discrete date-part header does not establish a shared row set for \
+                          this fold",
+                ),
+                (InstanceDerivation::None, Some(true)) => Some(
+                    "a raw continuous shelf dimension does not establish a shared row set \
+                          for this fold",
+                ),
+                (InstanceDerivation::None, Some(false))
+                    if i.field
+                        .as_ref()
+                        .and_then(|id| model.field(id))
+                        .is_some_and(|f| {
+                            matches!(f.datatype, Some(DataType::Date | DataType::DateTime))
+                        }) =>
+                {
+                    Some(
+                        "a raw discrete date header does not establish a shared row set for \
+                          this fold",
+                    )
+                }
+                _ => None,
+            })
+        {
+            return Listing::Unknown(reason);
+        }
+        let is_plain_header = |i: &ColumnInstance| {
+            matches!(i.derivation, InstanceDerivation::None)
+                && (i.continuous == Some(false)
+                    || (i.continuous.is_none() && field_kind(i) == Some(FieldKind::Group)))
+        };
+        let plain_header = !dimensions.is_empty() && dimensions.iter().all(|i| is_plain_header(i));
+        let date_part_without_header = !dimensions.is_empty()
+            && dimensions.iter().all(|i| {
+                i.continuous == Some(true)
+                    && matches!(i.derivation, InstanceDerivation::DatePart { .. })
+            })
+            && !shelves.iter().any(|id| {
+                model
+                    .instance(id)
+                    .is_some_and(|i| i.continuous == Some(false))
+            });
+        if !(plain_header || date_part_without_header) {
+            return Listing::Unknown(
+                "the shelves have neither a plain or grouped header nor a continuous date \
+                 part without a header, so a shared row set is not established for this fold",
+            );
+        }
+        // Keep the later-aggregate exception when the first card holds none. The new
+        // witnesses with different aggregates use both cards, not an empty first one.
+        if self.discrete_card_aggregates(first.pane).is_empty()
+            && !self.discrete_card_aggregates(second.pane).is_empty()
+        {
+            return Listing::Unknown(
+                "only the later marks card holds a discrete aggregate, so a shared row set is \
+                 not established for this fold",
+            );
+        }
+        if axes.iter().any(|id| self.quick_percent_axis(id)) {
+            return Listing::Refused(
+                "a quick percent of total on either axis can affect the listing, so a shared \
+                 row set is not established for this fold",
+            );
+        }
+        let automatic_not_bar_with_symbols = matches!(
+            (&first.mark, &second.mark),
+            (
+                Some(MarkClass::Automatic),
+                Some(MarkClass::Circle | MarkClass::Shape)
+            ) | (
+                Some(MarkClass::Circle | MarkClass::Shape),
+                Some(MarkClass::Automatic)
+            )
+        ) && self.automatic_is_bar() != Some(true);
+        if Self::folds_line_and_symbols(first, second) || automatic_not_bar_with_symbols {
+            return Listing::Refused(
+                "a dual axis folds a line with circles or shapes, so a shared row set is \
+                 not established for this fold",
+            );
+        }
+        Listing::Once
     }
 
     /// The sets of a view whose layers (two or more) are all at its grain, as Tableau lists them
@@ -2085,6 +2299,25 @@ impl<'a> Sheet<'a> {
     ) -> Option<Vec<PaneSet>> {
         let ws = self.ws;
         let listing = self.listing(layers, axis_of, repeated.as_ref(), context);
+        let listing = match (&listing, layers) {
+            (Listing::Unknown(_), [first, second])
+                if matches!(context, ListingContext::SameLayerGrain)
+                    && ws.grain.folded
+                    && repeated.is_none() =>
+            {
+                let first_axes = axis_of(first.pane);
+                let second_axes = axis_of(second.pane);
+                match (first_axes.iter().next(), second_axes.iter().next()) {
+                    (Some(a), Some(b))
+                        if first_axes.len() == 1 && second_axes.len() == 1 && a != b =>
+                    {
+                        self.shared_fold_listing(first, second, [a, b])
+                    }
+                    _ => listing,
+                }
+            }
+            _ => listing,
+        };
         let listing = match (listing, self.options.deviation) {
             (Listing::PerLayer, Some(Deviation::MergeLayerCopies)) => Listing::Once,
             (Listing::Once, Some(Deviation::LayersListedPerLayer)) => Listing::PerLayer,
@@ -2108,7 +2341,7 @@ impl<'a> Sheet<'a> {
                         .collect(),
                 )
             }
-            Listing::Unknown(reason) => {
+            Listing::Unknown(reason) | Listing::Refused(reason) => {
                 let node =
                     repeated.or_else(|| layers.iter().find_map(|p| axis_of(p.pane).pop_first()));
                 self.block(b::LAYER_COPIES.raise(), node.as_ref(), reason);

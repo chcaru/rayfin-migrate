@@ -1458,7 +1458,7 @@ impl<'a> Sheet<'a> {
     /// continuous field on the shelves but not on both, no continuous date dimension across a
     /// continuous measure, and no date as the innermost header. `None` when an instance on the
     /// shelves is not known.
-    fn automatic_is_bar(&self) -> Option<bool> {
+    pub(super) fn automatic_is_bar(&self) -> Option<bool> {
         let model = self.model;
         let entries = |shelf: &Place| -> Option<Vec<&ColumnInstance>> {
             self.ws

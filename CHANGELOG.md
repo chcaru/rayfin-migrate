@@ -8,6 +8,33 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-24: List the rows once for more Tableau dual axes
+
+The planner now shares one row set for more folded dual axes whose two layers draw different
+measures at the same grain. The shelves must already hold every marks-card dimension and have
+plain or grouped headers, or continuous date parts without a header. A raw date header, another
+continuous shelf measure shared by both layers, Measure Names or Measure Values on the view,
+and a discrete aggregate on the later card alone prevent a shared listing. The new rule also
+refuses quick percent of total on either axis and any fold that pairs circles or shapes
+with either a line or an Automatic mark that the planner does not infer as bars.
+Established older listings and specific refusals take precedence.
+
+The older line-and-symbol hold for a repeated axis now also covers a discrete date-part
+header. The offline probe found no additional real worksheet refused.
+
+The rule comes from saved summaries, not Tableau's documentation. Before the percent and
+raw-date holds, the planner's shape check matched 83 worksheets with saved summaries: 69 listed
+once, including 25 in eight workbooks that depend on the new rule; 13 did not distinguish the
+cases, and one with quick percent of total listed twice.
+In the offline census with maps off, 3,808 of 6,190 worksheets plan, up from 3,786. There
+are 22 gains in seven workbooks and none lost. In a live run, 20 of the 22 returned the saved
+rows. Guards on the sort of a table calculation refused the other two, which show a query
+error ([evidence](docs/evidence.md#layercopies)). The 3,786 already planned worksheets keep
+their own query text. On a rerun, seven saved requests change and two are added; one fused
+statement gains a grain. Eighty-four refused worksheets change only their explanation, and
+five lose `layerCopies` but stay refused for other reasons. Complete apps stay at 53, and
+wholly migrated workbooks stay at 27.
+
 ## 2026-12-24: Bound Power BI comparison retries and follow-ups
 
 The comparison limits repeated metadata and query reads separately and checks that definition

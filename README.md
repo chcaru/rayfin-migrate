@@ -62,6 +62,10 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 
 [source guide]: docs/sources/tableau.md
 
+The planner shares one row set across a Tableau dual axis with different measures only in the
+same-grain arrangements described in
+[The shape of the result](docs/architecture.md#the-shape-of-the-result).
+
 For [Power BI](docs/sources/power-bi.md), `inventory` reads enhanced PBIR and local TMDL,
 `app-input` writes input for supported report pages, and `run` writes JSON and HTML scorecards
 with report scope and capture coverage. None of these commands compares values with Power BI
@@ -95,15 +99,16 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Status
 
-This is `main` as of [pull request #90][latest-merge] (2026-12-24). The Tableau results below are
-for public workbooks, not your portfolio, and each row gives the date and the set it was measured
-on.
+This section was last updated with the changelog entry
+[List the rows once for more Tableau dual axes][latest-merge] (2026-12-24); later changes are
+listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
+and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Worksheets that plan | **3,786 of 6,190 (61%)** | 2026-12-24, offline census |
-| Complete apps | **53 of 300 (18%)** | 2026-12-23, offline census |
-| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-23, offline census |
+| Worksheets that plan | **3,808 of 6,190 (62%)** | 2026-12-24, offline census |
+| Complete apps | **53 of 300 (18%)** | 2026-12-24, offline census |
+| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-24, offline census |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
 | Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
@@ -122,15 +127,16 @@ on.
 | Failing rendered checks (G4c) | 94 across 6 samples | 2026-12-23, 8 live samples |
 | Sample code health (G6) | 8 pass | 2026-12-23, 8 live samples |
 
-[latest-merge]: CHANGELOG.md#2026-12-23-harden-saved-access-query-reporting
+[latest-merge]: CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes
 
-The offline census ran on Windows on `main` as of pull request #82, with maps off, over 300 public
-workbooks. A second census on 2026-12-23, on `main` as of pull request #86 plus the Power BI library
-change that has since landed as pull request #89, gave the same results. A worksheet that plans has
-a query, but a check that needs the staged data may still refuse it at run time. A complete app
-draws every sheet without a placeholder or named omission. To count as wholly migrated as planned,
-every worksheet a viewer can reach must also plan, including published tabs and worksheets inside
-tooltips. The census does not judge tooltip contents or visual fidelity.
+The offline census ran on Linux on 2026-12-24, with maps off, over 300 public workbooks, on
+`main` with the change in the changelog entry
+[List the rows once for more Tableau dual axes](CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes).
+The census of `main` just before that change gave 3,786 planned worksheets.
+A worksheet that plans has a query, but a check that needs the staged data may still refuse it
+at run time. A complete app draws every sheet without a placeholder or named omission. To count as
+wholly migrated as planned, every worksheet a viewer can reach must also plan, including published
+tabs and worksheets inside tooltips. The census does not judge tooltip contents or visual fidelity.
 
 The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
 worksheets the value gate marked wrong, 18 had a column the gate could not map, 1 was compared to

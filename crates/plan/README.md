@@ -179,13 +179,24 @@ in these arrangements:
   (R6).
 
 R8 checks for later-card discrete aggregates absent from the first card in the rules it guards.
+The observed per-layer arrangement has a discrete aggregate on the later card and none on the
+first card.
 Quick percent of total on either axis of a two-layer fold of different measures replaces an
 older once-listing with `layerCopies` but leaves an older refusal or per-layer listing alone.
 The repeated-measure header rules (R1 and R2) also hold a line folded with circles or shapes
 at the view's grain: both axes draw the same ordinary measure, the opposite shelf has a raw
-discrete header, and neither shelf has a date part, truncation or continuous dimension.
+or date-part discrete header, and neither shelf has a date truncation or continuous dimension.
 The pinned-sample test stopped a broader rule that also held a raw continuous date with no
-header, even though its worksheet lists once.
+header, even though its worksheet lists once. These specific refusals take precedence over the
+shared-fold rule.
+
+If the older rules cannot tell, a fold of exactly two different single axes at one grain can
+share a row set. Every card dimension must already be on the shelves, which hold only plain
+or grouped headers (not raw dates) or continuous date parts without a header and no additional
+shared continuous measure. Measure Names and Measure Values cannot be displayed. A discrete
+aggregate on the later card is allowed only if the first card holds a discrete aggregate too.
+This rule does not admit quick percent of total on either axis or a fold that pairs circles
+or shapes with either a line or an Automatic mark that the planner does not infer as bars.
 See [listing evidence](../../docs/evidence.md#layercopies) for the limits of these holds.
 In a union of grains, layers can merge at one grain even if they repeat an axis
 measure; a folded view still needs an established once-listing for that group (R3). A folded
