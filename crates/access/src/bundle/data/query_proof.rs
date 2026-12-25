@@ -18,6 +18,9 @@ use super::{
     sql::{self, identifier},
 };
 
+#[cfg(test)]
+mod indexed_tests;
+
 const SCHEMA: &str = "CREATE SCHEMA [rfm_query];\n";
 type Bag = BTreeMap<(QueryId, Sha256Digest), Counts>;
 
@@ -332,6 +335,25 @@ fn evaluate(
     budget: &ReadBudget,
     mut add: impl FnMut(&[&Cell]) -> Result<(), Error>,
 ) -> Result<bool, Error> {
+    evaluate_indexed(join, plans, rows, count, budget, |_, cells| add(cells))
+}
+
+fn index_key(cell: &Cell) -> io::Result<Option<&[u16]>> {
+    match cell {
+        Cell::Null => Ok(None),
+        Cell::Text(key) => Ok(Some(key)),
+        Cell::Binary(_) => Err(io::ErrorKind::InvalidData.into()),
+    }
+}
+
+fn evaluate_indexed(
+    join: &query::Join,
+    plans: &[&TablePlan<'_>],
+    rows: &[&[Row]],
+    count: u64,
+    budget: &ReadBudget,
+    mut add: impl FnMut([usize; 5], &[&Cell]) -> Result<(), Error>,
+) -> Result<bool, Error> {
     let slot = |s: usize, i| {
         plans[s].table.fields[..i]
             .iter()
@@ -360,6 +382,7 @@ fn evaluate(
     let mut left: Vec<_> = (0..rows[0].len()).map(|i| [i, 0, 0, 0, 0]).collect();
     let mut line = Vec::new();
     for (n, &[(a, i), (b, j)]) in join.edges.iter().enumerate() {
+        // Admission and proof still charge for the same potential pairs.
         let candidate = left.len() * rows[b].len();
         if candidate > 4096 {
             return Err(
@@ -371,16 +394,23 @@ fn evaluate(
             .map_err(BundleError::from)?;
         let (i, j) = (slot(a, i), slot(b, j));
         let final_edge = n + 1 == join.edges.len();
+        let mut index = Vec::with_capacity(rows[b].len());
+        for (r, row) in rows[b].iter().enumerate() {
+            if let Some(key) = index_key(&row[j])? {
+                index.push((key, r));
+            }
+        }
+        index.sort_unstable();
         let mut next = Vec::new();
         let mut hits = 0;
         for identity in &left {
-            let key = &rows[a][identity[a]][i];
-            if *key == Cell::Null {
+            let Some(key) = index_key(&rows[a][identity[a]][i])? else {
                 continue;
-            }
-            for (r, row) in rows[b].iter().enumerate() {
-                if key != &row[j] {
-                    continue;
+            };
+            let first = index.partition_point(|(other, _)| *other < key);
+            for &(other, r) in &index[first..] {
+                if key != other {
+                    break;
                 }
                 let mut occurrence = *identity;
                 occurrence[b] = r;
@@ -394,7 +424,7 @@ fn evaluate(
                     budget
                         .step(line.iter().map(|c| 64 + cell_bytes(c) as u64).sum())
                         .map_err(BundleError::from)?;
-                    add(&line)?;
+                    add(occurrence, &line)?;
                 } else {
                     budget.record::<[usize; 5]>().map_err(BundleError::from)?;
                     next.push(occurrence);
@@ -473,7 +503,10 @@ pub(super) fn preflight(
         |_| Ok(()),
     );
     shared.step(eval.used().steps).map_err(|_| Limit)?;
-    let matched = result.map_err(|_| Limit)?;
+    let matched = result.map_err(|error| match error {
+        Error::Io(_) => Unreadable,
+        _ => Limit,
+    })?;
     let retained = eval
         .used()
         .bytes

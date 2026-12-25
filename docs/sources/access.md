@@ -694,6 +694,8 @@ the converter bound. Rows reveal a wrong field only where the values differ. A j
 partner hold equal values, and a view with no rows does not confirm the source field, width
 behind an alias or join key. Only the live readback runs the SQL.
 
+The offline evaluator indexes the next table's non-NULL keys at each step, keeping every
+matching row in its original order. Limits still count possible pairs, not just matches.
 One join is limited to 4,096 row pairs at each step (the rows joined so far times the next
 table's rows), 512 rows in all its tables together and 4 MiB of work. A join of three
 or more tables, or with an alias, is also limited to 4 MiB of storage. All joins in an export
