@@ -21,7 +21,11 @@ use rfm_tableau::{Limits, extract, read};
 const MAKEPOINT: &str = include_str!("fixtures/maps_makepoint.twb");
 
 fn plan(maps: bool, deviation: Option<Deviation>) -> DataPlan {
-    let xml = MAKEPOINT.replace("\r\n", "\n");
+    plan_xml(MAKEPOINT, maps, deviation)
+}
+
+fn plan_xml(xml: &str, maps: bool, deviation: Option<Deviation>) -> DataPlan {
+    let xml = xml.replace("\r\n", "\n");
     let raw = read(
         Cursor::new(xml.as_bytes()),
         "Points.twb",
@@ -382,4 +386,49 @@ fn a_dual_axis_listed_per_layer_keeps_each_layers_point() {
     let merged = plan(true, Some(Deviation::MergeLayerCopies));
     let found = blockers(&merged, sheet);
     assert!(found.contains(&"generated:makepoint:layers"), "{found:?}");
+}
+
+/// A map's rows and columns carry its generated coordinates: a header beside them, sorted by a sum
+/// the query returns on both layers, keeps the note that its order is left out.
+#[test]
+fn a_sorted_header_beside_a_maps_coordinates_keeps_its_note() {
+    let (before, sheet) = MAKEPOINT
+        .split_once("<worksheet name='Grouped Layer Points'>")
+        .unwrap();
+    let (sheet, after) = sheet.split_once("</worksheet>").unwrap();
+    let sheet = sheet
+        .replace(
+            "</datasource-dependencies>",
+            "<column-instance column='[Lat]' derivation='Sum' name='[sum:Lat:qk]' pivot='key' type='quantitative' /></datasource-dependencies>\
+             <computed-sort column='[federated.stops].[none:Name:nk]' direction='DESC' using='[federated.stops].[sum:Lat:qk]' />",
+        )
+        .replace(
+            "<lod column='[federated.stops].[none:Name:nk]' />",
+            "<lod column='[federated.stops].[none:Name:nk]' /><tooltip column='[federated.stops].[sum:Lat:qk]' />",
+        )
+        .replace(
+            "<rows>[federated.stops].[Latitude (generated)]</rows>",
+            "<rows>([federated.stops].[none:Name:nk] / [federated.stops].[Latitude (generated)])</rows>",
+        );
+    let plan = plan_xml(
+        &format!("{before}<worksheet name='Grouped Layer Points'>{sheet}</worksheet>{after}"),
+        true,
+        None,
+    );
+    let q = query(&plan, "Grouped Layer Points");
+    assert_eq!(q.grains.len(), 2);
+    assert!(
+        q.result
+            .iter()
+            .any(|r| r.oracle_field.ends_with("[sum:Lat:qk]"))
+    );
+    let sheet = plan
+        .worksheets
+        .iter()
+        .find(|w| w.name == "Grouped Layer Points")
+        .unwrap();
+    let [note] = sheet.order_values_left_out.as_slice() else {
+        panic!("{:?}", sheet.order_values_left_out);
+    };
+    assert_eq!(note.reason.construct, "orderValue:paneGrains");
 }

@@ -4141,3 +4141,59 @@ fn a_worksheet_of_constants_reads_the_root_even_when_the_relationship_is_not_bou
     assert_eq!(binding.root.as_deref(), Some("Targets_3C4D"));
     assert_eq!(table(&unbound), "Targets");
 }
+
+#[test]
+fn a_sort_by_a_sum_the_query_does_not_return_keeps_its_note_across_levels_of_detail() {
+    // Rule S1: in a data source of several logical tables the query returns no measure the view is
+    // only sorted by. The two arms group by Product, and one of them by Zone too.
+    let tree = TREE.replace("\r\n", "\n");
+    let (head, tail) = tree.split_once("<worksheet name='Snowflake'>").unwrap();
+    let (snowflake, after) = tail.split_once("</worksheet>").unwrap();
+    let arm = |id: u8, axis: &str, marks: &str| {
+        format!(
+            "<pane id='{id}' x-axis-name='[federated.tree].[{axis}:Amount:qk]'>\
+               <view><breakdown value='auto' /></view><mark class='Bar' />{marks}</pane>"
+        )
+    };
+    let arms = arm(
+        1,
+        "avg",
+        "<encodings><color column='[federated.tree].[none:Zone:nk]' /></encodings>",
+    ) + &arm(2, "max", "");
+    let snowflake = snowflake
+        .replace("Region Name", "Product")
+        .replace(
+            "</datasource-dependencies>",
+            "<column datatype='string' name='[Zone]' role='dimension' type='nominal' />\
+             <column-instance column='[Zone]' derivation='None' name='[none:Zone:nk]' pivot='key' type='nominal' />\
+             <column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' pivot='key' type='quantitative' />\
+             <column-instance column='[Amount]' derivation='Max' name='[max:Amount:qk]' pivot='key' type='quantitative' />\
+             </datasource-dependencies>\
+             <computed-sort column='[federated.tree].[none:Product:nk]' direction='DESC' using='[federated.tree].[sum:Amount:qk]' />",
+        )
+        .replace("</panes>", &format!("{arms}</panes>"))
+        .replace(
+            "<cols>[federated.tree].[sum:Amount:qk]</cols>",
+            "<cols>([federated.tree].[avg:Amount:qk] + [federated.tree].[max:Amount:qk])</cols>",
+        );
+    let (model, names) = tree_names_of(&format!(
+        "{head}<worksheet name='Snowflake'>{snowflake}</worksheet>{after}"
+    ));
+    let plan = plan_with(
+        &model,
+        &names,
+        &PlanOptions::default(),
+        &Experiments::default(),
+    )
+    .plan;
+    let q = query(&plan, "Snowflake");
+    assert_eq!(q.grains.len(), 2);
+    let using = "sum:Amount:qk";
+    assert!(q.result.iter().all(|r| !r.oracle_field.contains(using)));
+    let notes = &sheet(&plan, "Snowflake").order_values_left_out;
+    let [note] = notes.as_slice() else {
+        panic!("{notes:?}");
+    };
+    assert_eq!(note.reason.construct, "orderValue:paneGrains");
+    assert!(note.using.as_str().ends_with(using));
+}

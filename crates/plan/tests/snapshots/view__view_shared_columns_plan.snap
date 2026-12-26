@@ -6647,19 +6647,7 @@ expression: shared()
             ]
           }
         ]
-      },
-      "orderValuesLeftOut": [
-        {
-          "header": "inst:Sorted By The Finer Pane Measure/federated.shop/none:Area:nk",
-          "using": "inst:Sorted By The Finer Pane Measure/federated.shop/sum:Amount:qk",
-          "reason": {
-            "code": "PLN0507",
-            "construct": "orderValue:paneGrains",
-            "node": "inst:Sorted By The Finer Pane Measure/federated.shop/none:Area:nk",
-            "message": "the view's rows are of several grains, and over which of them Tableau takes the value is not established"
-          }
-        }
-      ]
+      }
     },
     {
       "worksheet": "ws:Sum On The Empty Grain",

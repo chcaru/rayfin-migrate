@@ -3087,11 +3087,11 @@ impl Lowering<'_, '_, '_> {
 
     /// A header sorted by a field, where the query's rows give the field's value per member: each
     /// member (with the headers enclosing it, for a nested order) is one row, or the rows are finer
-    /// and the field's aggregate is a sum, count, minimum or maximum, which combine over them; or
+    /// or at several grains and the field's aggregate is a sum, count, minimum or maximum; or
     /// else where the query returns the value per member as a column of its own
     /// ([`OrderField`]), the same on every row of the member. Never a guess: an average, a
     /// distinct count, a ratio or a table calculation over finer rows, a field the query does not
-    /// return, or rows of several grains, is a note and the rows' order.
+    /// return: draw the rows' order and leave a note instead.
     ///
     /// Over the whole view, the value is the member's over every pane; nested, over the panes of
     /// one combination of the enclosing headers, which is Tableau's nested sort.
@@ -3106,7 +3106,8 @@ impl Lowering<'_, '_, '_> {
     ) -> Option<HeaderSort> {
         let nested = nested && !enclosing.is_empty();
         let column = self.sort_column(&using.instance);
-        let finer = {
+        let several_grains = self.sheet.grain.is_some();
+        let finer = several_grains || {
             let mut member: BTreeSet<&NodeId> = BTreeSet::from([&field.instance]);
             if nested {
                 member.extend(enclosing.iter().copied());
@@ -3130,7 +3131,9 @@ impl Lowering<'_, '_, '_> {
         };
         let refused = match &column {
             None => Some("the query does not return"),
-            Some(_) if self.sheet.grain.is_some() => Some("rows of several grains do not give"),
+            Some((_, instance)) if several_grains && self.combined(instance).is_none() => {
+                Some("rows of several grains do not give")
+            }
             Some((_, instance)) if finer && self.combined(instance).is_none() => {
                 Some("its aggregate over the query's finer rows does not give")
             }

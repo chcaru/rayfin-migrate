@@ -8277,7 +8277,6 @@ fn a_header_that_needs_a_value_per_member_and_gets_none_names_why() {
     let plan = order_values();
     for (name, construct) in [
         ("Measure Filtered", "orderValue:measureFilter"),
-        ("Two Grains Sorted", "orderValue:paneGrains"),
         ("Sorted By A Dimension", "orderValue:dimension"),
     ] {
         let w = sheet(plan, name);
@@ -8297,10 +8296,125 @@ fn a_header_that_needs_a_value_per_member_and_gets_none_names_why() {
         "Sum Over Finer Rows",
         "Count Over Finer Rows",
         "Nested Within Channel",
+        "Two Grains Sorted",
     ] {
         let w = sheet(plan, name);
         assert!(w.order_values_left_out.is_empty(), "{name}");
     }
+}
+
+#[test]
+fn a_two_grain_average_still_names_why_its_order_is_left_out() {
+    let (before, sorted) = ORDER_VALUES
+        .split_once("<worksheet name='Two Grains Sorted'>")
+        .unwrap();
+    let sorted = sorted.replacen(
+        "direction='DESC' using='[federated.shop].[sum:Amount:qk]'",
+        "direction='DESC' using='[federated.shop].[avg:Amount:qk]'",
+        1,
+    );
+    let fixture = format!("{before}<worksheet name='Two Grains Sorted'>{sorted}");
+    let name = "Two Grains Sorted";
+    let planning = plan_fixture(&fixture, "Order.twb", None);
+    let q = query(&planning.plan, name);
+    assert_eq!(q.grains.len(), 2);
+    assert!(q.result.iter().any(|r| r.name == "AVG(Amount)"));
+    let [note] = sheet(&planning.plan, name).order_values_left_out.as_slice() else {
+        panic!("missing paneGrains note");
+    };
+    assert_eq!(note.reason.construct, "orderValue:paneGrains");
+    assert!(note.using.as_str().ends_with("/avg:Amount:qk"));
+}
+
+#[test]
+fn both_arms_of_a_donut_group_by_its_sorted_row_header() {
+    let (before, donut) = ORDER_VALUES
+        .split_once("<worksheet name='Two Grains Sorted'>")
+        .unwrap();
+    let (donut, after) = donut.split_once("</worksheet>").unwrap();
+    let donut = donut
+        .replacen("<mark class='Bar' />", "<mark class='Pie' />", 2)
+        .replace("<mark class='Bar' />", "<mark class='Circle' />")
+        .replace("<style />", "<style><style-rule element='axis'><encoding attr='space' class='1' field='[federated.shop].[avg:Amount:qk]' field-type='quantitative' fold='true' scope='cols' type='space' /></style-rule></style>")
+        .replace("id='2' x-axis-name", "id='2' x-index='1' x-axis-name");
+    let fixture = format!("{before}<worksheet name='Two Grains Sorted'>{donut}</worksheet>{after}");
+    let planning = plan_fixture(&fixture, "Donut.twb", None);
+    let name = "Two Grains Sorted";
+    let q = query(&planning.plan, name);
+    assert_eq!(q.grains.len(), 2);
+    assert!(q.grains.iter().all(|g| {
+        g.group_by.iter().any(|c| c.column == "Area")
+            && g.measures.iter().any(|m| m == "SUM(Amount)")
+    }));
+    assert!(sheet(&planning.plan, name).order_values_left_out.is_empty());
+}
+
+#[test]
+fn a_sorted_header_on_columns_needs_no_note_across_levels_of_detail() {
+    let (before, sorted) = ORDER_VALUES
+        .split_once("<worksheet name='Two Grains Sorted'>")
+        .unwrap();
+    let (sorted, after) = sorted.split_once("</worksheet>").unwrap();
+    let sorted = sorted
+        .replace("x-axis-name", "y-axis-name")
+        .replace("<rows>", "<shelf>")
+        .replace("</rows>", "</shelf>")
+        .replace("<cols>", "<rows>")
+        .replace("</cols>", "</rows>")
+        .replace("<shelf>", "<cols>")
+        .replace("</shelf>", "</cols>");
+    let fixture =
+        format!("{before}<worksheet name='Two Grains Sorted'>{sorted}</worksheet>{after}");
+    let plan = plan_fixture(&fixture, "ColumnSort.twb", None).plan;
+    let name = "Two Grains Sorted";
+    assert_eq!(query(&plan, name).grains.len(), 2);
+    assert!(sheet(&plan, name).order_values_left_out.is_empty());
+}
+
+#[test]
+fn a_sort_on_the_marks_card_keeps_its_note_without_a_header() {
+    let (before, sorted) = ORDER_VALUES
+        .split_once("<worksheet name='Two Grains Sorted'>")
+        .unwrap();
+    let (sorted, after) = sorted.split_once("</worksheet>").unwrap();
+    let detail = "<lod column='[federated.shop].[none:Area:nk]' />";
+    let sorted = sorted
+        .replace("<rows>[federated.shop].[none:Area:nk]</rows>", "<rows />")
+        .replace("<encodings>", &format!("<encodings>{detail}"))
+        .replace(
+            "</pane>\n        </panes>",
+            &format!("<encodings>{detail}</encodings></pane>\n        </panes>"),
+        );
+    let fixture =
+        format!("{before}<worksheet name='Two Grains Sorted'>{sorted}</worksheet>{after}");
+    let plan = plan_fixture(&fixture, "MarksCardSort.twb", None).plan;
+    let name = "Two Grains Sorted";
+    assert_eq!(query(&plan, name).grains.len(), 2);
+    let [note] = sheet(&plan, name).order_values_left_out.as_slice() else {
+        panic!("missing marks-card sort note");
+    };
+    assert_eq!(note.reason.construct, "orderValue:paneGrains");
+}
+
+#[test]
+fn a_sort_on_the_marks_card_needs_no_value_at_one_level_of_detail() {
+    let name = "Average One Row Each";
+    let open = format!("<worksheet name='{name}'>");
+    let (before, sorted) = ORDER_VALUES.split_once(&open).unwrap();
+    let (sorted, after) = sorted.split_once("</worksheet>").unwrap();
+    let detail = "<lod column='[federated.shop].[none:Area:nk]' />";
+    let sorted = sorted
+        .replace("<rows>[federated.shop].[none:Area:nk]</rows>", "<rows />")
+        .replace(
+            "</pane>",
+            &format!("<encodings>{detail}</encodings></pane>"),
+        );
+    let fixture = format!("{before}{open}{sorted}</worksheet>{after}");
+    let plan = plan_fixture(&fixture, "OneLevelMarksCardSort.twb", None).plan;
+    let q = query(&plan, name);
+    assert!(q.grains.is_empty());
+    assert!(q.order_values.is_empty(), "{:?}", q.order_values);
+    assert!(sheet(&plan, name).order_values_left_out.is_empty());
 }
 
 #[test]

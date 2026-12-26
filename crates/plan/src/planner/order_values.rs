@@ -27,8 +27,9 @@ use rfm_ir::NodeId;
 use rfm_ir::plan::{
     ExprNode, FilterPredicate, OrderValue, OrderValueLeftOut, ParameterSite, QueryFilter,
 };
+use rfm_ir::semantic::FieldKind::{GeneratedLatitude, GeneratedLongitude};
 use rfm_ir::semantic::{
-    AggregateFunction, ColumnInstance, INSTANCE, InstanceDerivation, Place, Stage, ViewRole,
+    AggregateFunction, ColumnInstance, INSTANCE, InstanceDerivation, Place, Stage, Usage, ViewRole,
     ViewSortKind,
 };
 
@@ -96,7 +97,7 @@ impl<'a> Sheet<'a> {
             };
             let mut member = enclosing.clone();
             member.push(header.clone());
-            let finer = dimensions.iter().any(|d| !member.contains(&d.instance));
+            let finer = view.panes || dimensions.iter().any(|d| !member.contains(&d.instance));
             let folded = |id: &NodeId| view.folded.is_some_and(|f| f.contains(id));
             let returned = measures.iter().any(|m| {
                 m.calc.is_none()
@@ -104,8 +105,16 @@ impl<'a> Sheet<'a> {
                     && same_instance(&m.instance, using)
                     && !folded(&m.instance)
             }) || dimensions.iter().any(|d| &d.instance == using);
-            // Rows of several grains never give it: the app does not combine across them.
-            if !view.panes && returned && (!finer || combines(instance)) {
+            let shelf = |u: &&Usage| matches!(u.place, Place::Rows | Place::Columns);
+            let header_on_table = || {
+                let uses = ws.usages.iter().filter(shelf);
+                uses.clone()
+                    .any(|u| u.field.instance.as_ref() == Some(header))
+                    && !uses
+                        .filter_map(|u| model.field(u.field.field.as_ref()?))
+                        .any(|f| matches!(f.kind, GeneratedLatitude | GeneratedLongitude))
+            };
+            if returned && (!finer || combines(instance)) && (!view.panes || header_on_table()) {
                 continue;
             }
             let left_out = |reason: &str, message: String| OrderValueLeftOut {

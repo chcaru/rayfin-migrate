@@ -10,6 +10,21 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Keep more Tableau measure sorts across levels of detail
+
+When a worksheet draws marks at several levels of detail, a header can now
+sort by a sum, count, minimum or maximum that its query already returns.
+This can put a chart's rows in the same order as a separately sorted list
+of names. Averages, ratios, distinct counts, calculations with their own
+aggregate (even a sum), and measures the query does not return still leave
+the header in the query's order in these views.
+
+Rerun a workbook to get the order. In an offline replay of 300 Tableau
+workbooks, 15 planned worksheets in 10 of them gained one.
+
+No query text changed in an offline comparison of 300 Tableau workbooks
+in each mode, with maps on or off.
+
 ## 2026-12-26: Document Tableau zones that stay in their opening state
 
 The app does not follow a value that shows or hides a Tableau dashboard zone.

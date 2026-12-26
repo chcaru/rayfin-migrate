@@ -1180,6 +1180,33 @@ describe('computed member order', () => {
     const desc: ChartDescription = { id: 'test', ...regionByUnits, layers: [{ mark: 'bar' }], headers: [{ field: f.region, order: { by: f.units, direction: 'descending' } }] };
     expect([...rowHeaders(sales, [f.region], desc).of]).toEqual([2, 0, 1, 3, 2, 0, 1, 3]);
   });
+
+  it('orders members over the rows of several levels of detail', () => {
+    // The query's rows by region alone, then by region and fruit. A measure is null on the rows of
+    // a level that does not return it, and the order must not come from each member's first row.
+    const day = (d: number): Date => new Date(Date.UTC(2024, 0, d));
+    const rows: Row[] = [
+      { region: 'South', fruit: null, coarse: 2, fine: null, both: 5, tied: 0.5, on: null, buyer: null },
+      { region: 'North', fruit: null, coarse: 1, fine: null, both: 9, tied: 0.75, on: null, buyer: null },
+      { region: 'East', fruit: null, coarse: 3, fine: null, both: 3, tied: 0.5, on: null, buyer: null },
+      { region: 'South', fruit: 'Apple', coarse: null, fine: 1, both: 1, tied: 0.375, on: day(6), buyer: 'Joe' },
+      { region: 'South', fruit: 'Pear', coarse: null, fine: 4, both: 4, tied: 0.125, on: day(2), buyer: 'Zoe' },
+      { region: 'North', fruit: 'Apple', coarse: null, fine: 3, both: 9, tied: 0.75, on: day(4), buyer: 'Lee' },
+      { region: 'East', fruit: 'Apple', coarse: null, fine: 2, both: 1, tied: 0.25, on: day(5), buyer: 'Kim' },
+      { region: 'East', fruit: 'Pear', coarse: null, fine: 2, both: 2, tied: 0.25, on: day(9), buyer: 'Ann' },
+    ];
+    const by = (name: string, type: 'number' | 'date' | 'string', order: { aggregate?: 'min' | 'max'; direction?: 'descending' } = {}): unknown[] =>
+      ordered(byUnits([{ field: f.region, order: { by: field(name, type), ...order } }], rows));
+    expect(by('coarse', 'number')).toEqual(['North', 'South', 'East']);
+    expect(by('fine', 'number', { direction: 'descending' })).toEqual(['South', 'East', 'North']);
+    expect(by('both', 'number', { direction: 'descending' })).toEqual(['North', 'South', 'East']);
+    // South and East have equal sums over both levels: by name.
+    expect(by('tied', 'number', { direction: 'descending' })).toEqual(['North', 'East', 'South']);
+    expect(by('on', 'date', { aggregate: 'min' })).toEqual(['South', 'North', 'East']);
+    expect(by('on', 'date', { aggregate: 'max', direction: 'descending' })).toEqual(['East', 'South', 'North']);
+    expect(by('buyer', 'string', { aggregate: 'min' })).toEqual(['East', 'South', 'North']);
+    expect(by('buyer', 'string', { aggregate: 'max', direction: 'descending' })).toEqual(['South', 'North', 'East']);
+  });
 });
 
 describe('stacking', () => {
