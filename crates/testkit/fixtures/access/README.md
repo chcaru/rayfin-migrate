@@ -26,6 +26,7 @@ and are committed only as digests in the bundle payloads.
 | `query-star` | 30 | three tables, both whole-table star spellings, and three views with five rows total, including one schema-only view |
 | `query-calculated` | 16 | one table with an attachment field before a calculated Short Text field, and one view with six rows |
 | `query-join-tree` | 56 | five tables of five rows, nine saved SELECTs: five grouped inner joins of three to five tables (52 rows; one has none), a one-table control of five rows, and three refused (two aliases, one expression) |
+| `unbound-single` | 19 | one unbound Single form with a label, rectangle, shared picture, button and unsupported toggle button that the command keeps by name with a render slot |
 
 `calculated-text` and `synthetic1` through `synthetic6` keep their recorded format 1
 oracles on purpose. `attachments`, `query-star`, `query-calculated` and `query-join-tree`
@@ -89,3 +90,20 @@ CI compares the Rust reader's output with the committed goldens. It does not reg
 fixture or goldens, check them against a fresh Access recording, or run the Python tests.
 Run `python -B crates\testkit\fixtures\access\forms\test_forms_access.py` manually to check
 the fixture exporter and geometry repeat with COM fakes. This does not need Access or pywin32.
+
+To recreate `unbound-single`, make an unbound form named `UnboundWitness` with `DefaultView = 0`
+and add the five controls with the names, types, captions and twip rectangles in
+`unbound-single/reference.json`. Add the invented `EMBLEM` PNG from `forms/forms_access.py` with
+`AddSharedImage` as `WitnessMark` and set `Mark` to use that shared picture. Save and reopen the
+form in Access, read its current view, binding and control properties, and save the database as
+a template without rows.
+
+The recorded `CurrentView = 1` means the form was open in form view; Single comes from the
+fixture's `DefaultView`, not the recording. The image digest is from the invented original PNG.
+`engine.json` supplies the recorded regional settings with no entities. The CLI test rebuilds
+the template from the committed parts and compares `access forms` with the recording without
+starting Access or reading a service:
+
+```powershell
+cargo test -p rayfin-migrate --test access forms_match_unbound_access_recording -- --exact
+```

@@ -1,0 +1,266 @@
+Version =21
+VersionRequired =20
+PublishOption =1
+Checksum =2081586272
+Begin Form
+    RecordSelectors = NotDefault
+    NavigationButtons = NotDefault
+    DividingLines = NotDefault
+    AllowDesignChanges = NotDefault
+    DefaultView =0
+    TabularFamily =0
+    PictureAlignment =2
+    DatasheetGridlinesBehavior =3
+    GridX =24
+    GridY =24
+    Width =4200
+    DatasheetFontHeight =11
+    ItemSuffix =5
+    Right =19992
+    Bottom =8532
+    DatasheetGridlinesColor =15263976
+    RecSrcDt = Begin
+        0x7609fe50b7a5e640
+    End
+    GUID = Begin
+        0xe887107a1a3f82419a46508fe33fd4bd
+    End
+    NameMap = Begin
+        0x0acc0e5500000000000000000000000000000000000000000c00000005000000 ,
+        0x0000000000000000000000000000
+    End
+    Caption ="Unbound witness"
+    DatasheetFontName ="Aptos"
+    FilterOnLoad =0
+    ShowPageMargins =0
+    DisplayOnSharePointSite =1
+    DatasheetAlternateBackColor =15921906
+    DatasheetGridlinesColor12 =0
+    FitToScreen =1
+    DatasheetBackThemeColorIndex =1
+    BorderThemeColorIndex =3
+    ThemeFontIndex =1
+    ForeThemeColorIndex =0
+    AlternateBackThemeColorIndex =1
+    AlternateBackShade =95.0
+    NoSaveCTIWhenDisabled =1
+    Begin
+        Begin Label
+            BackStyle =0
+            TextFontFamily =0
+            FontSize =11
+            BorderColor =8355711
+            ForeColor =6710886
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ThemeFontIndex =1
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =0
+            BorderTint =50.0
+            ForeThemeColorIndex =0
+            ForeTint =60.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Rectangle
+            SpecialEffect =3
+            BackStyle =0
+            BorderLineStyle =0
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin Image
+            BackStyle =0
+            OldBorderStyle =0
+            BorderLineStyle =0
+            SizeMode =3
+            PictureAlignment =2
+            BorderColor =10921638
+            GridlineColor =10921638
+            BackThemeColorIndex =1
+            BorderThemeColorIndex =1
+            BorderShade =65.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+        End
+        Begin CommandButton
+            TextFontFamily =0
+            FontSize =11
+            FontWeight =400
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =1
+            Gradient =12
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeColor =4210752
+            PressedForeThemeColorIndex =0
+            PressedForeTint =75.0
+        End
+        Begin ToggleButton
+            TextFontFamily =0
+            ForeColor =4210752
+            FontName ="Aptos"
+            GridlineColor =10921638
+            ForeThemeColorIndex =0
+            ForeTint =75.0
+            GridlineThemeColorIndex =1
+            GridlineShade =65.0
+            UseTheme =1
+            Shape =2
+            Bevel =1
+            BackColor =14790982
+            BackThemeColorIndex =4
+            BackTint =60.0
+            OldBorderStyle =0
+            BorderLineStyle =0
+            BorderColor =14790982
+            BorderThemeColorIndex =4
+            BorderTint =60.0
+            ThemeFontIndex =1
+            HoverColor =15453059
+            HoverThemeColorIndex =4
+            HoverTint =40.0
+            PressedColor =6440976
+            PressedThemeColorIndex =4
+            PressedShade =75.0
+            HoverForeColor =4210752
+            HoverForeThemeColorIndex =0
+            HoverForeTint =75.0
+            PressedForeThemeColorIndex =1
+        End
+        Begin Section
+            Height =7560
+            Name ="Detail"
+            GUID = Begin
+                0x5048e40d00bfcf43a3799d0beb1b3bc5
+            End
+            AutoHeight =1
+            AlternateBackColor =15921906
+            AlternateBackThemeColorIndex =1
+            AlternateBackShade =95.0
+            BackThemeColorIndex =1
+            Begin
+                Begin Label
+                    OverlapFlags =85
+                    Left =150
+                    Top =150
+                    Width =1200
+                    Height =360
+                    Name ="Heading"
+                    Caption ="Invented heading"
+                    GUID = Begin
+                        0xa5fe7d263a468d4f972dbe2c6552c2a3
+                    End
+                    LayoutCachedLeft =150
+                    LayoutCachedTop =150
+                    LayoutCachedWidth =1350
+                    LayoutCachedHeight =510
+                End
+                Begin Rectangle
+                    OverlapFlags =93
+                    Left =120
+                    Top =600
+                    Width =2400
+                    Height =1200
+                    Name ="Frame"
+                    GUID = Begin
+                        0x0e240e92fbd4c146ad7554823436ed93
+                    End
+                    LayoutCachedLeft =120
+                    LayoutCachedTop =600
+                    LayoutCachedWidth =2520
+                    LayoutCachedHeight =1800
+                End
+                Begin Image
+                    PictureType =2
+                    Left =300
+                    Top =720
+                    Width =600
+                    Height =600
+                    Name ="Mark"
+                    Picture ="WitnessMark"
+                    GUID = Begin
+                        0x35b71a0897ea1c4bb16ee9d34b0708cf
+                    End
+
+                    LayoutCachedLeft =300
+                    LayoutCachedTop =720
+                    LayoutCachedWidth =900
+                    LayoutCachedHeight =1320
+                    TabIndex =2
+                End
+                Begin CommandButton
+                    OverlapFlags =215
+                    Left =1080
+                    Top =720
+                    Width =1000
+                    Height =450
+                    Name ="Button"
+                    Caption ="Invented button"
+                    GUID = Begin
+                        0x1f5c7dcf75f5ec44a600b69bb39e357f
+                    End
+
+                    LayoutCachedLeft =1080
+                    LayoutCachedTop =720
+                    LayoutCachedWidth =2080
+                    LayoutCachedHeight =1170
+                    WebImagePaddingLeft =3
+                    WebImagePaddingTop =3
+                    WebImagePaddingRight =2
+                    WebImagePaddingBottom =2
+                    Overlaps =1
+                End
+                Begin ToggleButton
+                    OverlapFlags =85
+                    Left =150
+                    Top =1950
+                    Width =1200
+                    Height =450
+                    TabIndex =1
+                    Name ="Uncarried"
+                    Caption ="Invented toggle"
+                    GUID = Begin
+                        0xdde3fa3c5af00946a5c1f6bcb9b4d3c8
+                    End
+
+                    LayoutCachedLeft =150
+                    LayoutCachedTop =1950
+                    LayoutCachedWidth =1350
+                    LayoutCachedHeight =2400
+                    WebImagePaddingLeft =3
+                    WebImagePaddingTop =3
+                    WebImagePaddingRight =3
+                    WebImagePaddingBottom =2
+                End
+            End
+        End
+    End
+End

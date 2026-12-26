@@ -1425,6 +1425,102 @@ fn forms_prints_a_data_app_input_for_the_requested_hosts() {
 }
 
 #[test]
+fn forms_match_unbound_access_recording() {
+    let package = fixture("unbound-single").write_temp("unbound-single.accdt");
+    let engine = Fixture::new(
+        "engine.json",
+        include_bytes!("../../testkit/fixtures/access/unbound-single/engine.json"),
+    );
+    let reference: Value = serde_json::from_slice(include_bytes!(
+        "../../testkit/fixtures/access/unbound-single/reference.json"
+    ))
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "forms"])
+        .arg(package.path())
+        .arg("--sources")
+        .arg(engine.path())
+        .args(["--form", "UnboundWitness"])
+        .output()
+        .unwrap();
+    let data = report(&output);
+    let [form] = data["forms"].as_array().unwrap().as_slice() else {
+        panic!("expected exactly one form");
+    };
+    assert_eq!(form["source"], "form:UnboundWitness");
+    assert_eq!(form["view"]["kind"], "single");
+    assert_eq!(
+        form.get("recordSource").is_some(),
+        reference["bound"].as_bool().unwrap()
+    );
+
+    let controls: BTreeMap<_, _> = form["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|control| (control["name"].as_str().unwrap(), control))
+        .collect();
+    let recorded = reference["controls"].as_object().unwrap();
+    assert_eq!(form["controls"].as_array().unwrap().len(), recorded.len());
+    for (name, expected) in recorded {
+        let control = controls[name.as_str()];
+        assert_eq!(control["rect"], expected["rect"], "{name}: wrong rectangle");
+        let kind = match expected["type"].as_u64().unwrap() {
+            100 => "label",
+            101 => "rectangle",
+            103 => "image",
+            104 => "commandButton",
+            122 => "residue",
+            other => panic!("unexpected Access control type {other}"),
+        };
+        assert_eq!(control["kind"]["kind"], kind, "{name}: wrong control kind");
+        if let Some(caption) = expected.get("caption") {
+            assert_eq!(
+                &control["kind"]["caption"], caption,
+                "{name}: wrong caption"
+            );
+        }
+    }
+
+    let asset = data["assets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|asset| asset["file"] == controls["Mark"]["kind"]["picture"])
+        .unwrap();
+    let mark = &recorded["Mark"];
+    assert_eq!(mark["pictureType"], 2);
+    assert!(
+        asset["name"]
+            .as_str()
+            .unwrap()
+            .eq_ignore_ascii_case(mark["picture"].as_str().unwrap()),
+        "Mark: wrong shared picture name"
+    );
+    let picture = rfm_fabric::encoding::base64_decode(asset["base64"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        Sha256Digest::of(&picture).to_string(),
+        reference["pictureSha256"].as_str().unwrap()
+    );
+    let refused = &controls["Uncarried"]["kind"];
+    assert_eq!(refused["accessKind"], "ToggleButton");
+    let residue = data["residue"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == refused["item"])
+        .unwrap();
+    assert_eq!(residue["code"], "ACC0601");
+    assert!(
+        data["slots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|slot| slot["id"] == residue["slot"])
+    );
+}
+
+#[test]
 fn forms_forwards_inventory_diagnostics_only_for_reached_objects() {
     fn picture_warning(form: &str) -> String {
         let changed = form.replacen(

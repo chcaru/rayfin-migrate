@@ -1,0 +1,56 @@
+{
+  "view": 1,
+  "bound": false,
+  "controls": {
+    "Heading": {
+      "type": 100,
+      "rect": {
+        "left": 150,
+        "top": 150,
+        "width": 1200,
+        "height": 360
+      },
+      "caption": "Invented heading"
+    },
+    "Frame": {
+      "type": 101,
+      "rect": {
+        "left": 120,
+        "top": 600,
+        "width": 2400,
+        "height": 1200
+      }
+    },
+    "Mark": {
+      "type": 103,
+      "rect": {
+        "left": 300,
+        "top": 720,
+        "width": 600,
+        "height": 600
+      },
+      "pictureType": 2,
+      "picture": "WitnessMark"
+    },
+    "Button": {
+      "type": 104,
+      "rect": {
+        "left": 1080,
+        "top": 720,
+        "width": 1000,
+        "height": 450
+      },
+      "caption": "Invented button"
+    },
+    "Uncarried": {
+      "type": 122,
+      "rect": {
+        "left": 150,
+        "top": 1950,
+        "width": 1200,
+        "height": 450
+      }
+    }
+  },
+  "pictureSha256": "74c77f08e0fdc833299f31b2d0929e6402abd962a5fcf608a03648b4c2c43fd8"
+}

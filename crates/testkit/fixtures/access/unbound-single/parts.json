@@ -1,0 +1,135 @@
+[
+  {
+    "name": "[Content_Types].xml",
+    "bytes": 638,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "_rels/.rels",
+    "bytes": 435,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "docProps/core.xml",
+    "bytes": 501,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/_rels/template.xml.rels",
+    "bytes": 1392,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/databaseProperties.xml",
+    "bytes": 3096,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/navpane.xml",
+    "bytes": 21796,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf",
+    "scrubbed": [
+      "generated"
+    ]
+  },
+  {
+    "name": "template/database/objects/_rels/formUnboundWitness.txt.rels",
+    "bytes": 531,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/formUnboundWitness.txt",
+    "bytes": 17118,
+    "encoding": "utf-16le",
+    "bom": true,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/objects/properties/formUnboundWitness_Metadata.xml",
+    "bytes": 212,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/objects/properties/formUnboundWitness_Properties.axl",
+    "bytes": 1312,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/relationships.xml",
+    "bytes": 110,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/Res1-name.txt",
+    "bytes": 22,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res1.png",
+    "bytes": 79,
+    "binary": true,
+    "stored": true
+  },
+  {
+    "name": "template/database/resources/Res2-name.txt",
+    "bytes": 24,
+    "encoding": "utf-16le",
+    "bom": false,
+    "newline": "none"
+  },
+  {
+    "name": "template/database/resources/Res2.thmx",
+    "bytes": 3428,
+    "binary": true
+  },
+  {
+    "name": "template/database/resources/_rels/Res1.png.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/resources/_rels/Res2.thmx.rels",
+    "bytes": 281,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/database/vbaReferences.xml",
+    "bytes": 676,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  },
+  {
+    "name": "template/template.xml",
+    "bytes": 496,
+    "encoding": "utf-8",
+    "bom": false,
+    "newline": "crlf"
+  }
+]
