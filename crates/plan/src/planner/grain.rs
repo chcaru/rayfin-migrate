@@ -24,6 +24,13 @@ use super::worksheet::{Dimension, Sheet, oracle_field};
 use crate::blockers as b;
 use crate::expr::{date_node, field_label};
 
+fn bare(mut expr: &Expr) -> &Expr {
+    while let Expr::Paren(wrapped) = expr {
+        expr = &wrapped.inner;
+    }
+    expr
+}
+
 /// The panes of one grain: its dimension instances and the measure instances drawn at it.
 pub(super) struct PaneSet {
     pub(super) dimensions: BTreeSet<NodeId>,
@@ -641,7 +648,8 @@ impl<'a> Sheet<'a> {
     /// field on their marks cards, a count that sizes the finer set's wedges is filled: the
     /// coarser set computes it too, over all its rows.
     pub(super) fn pane_grains(&mut self) -> Option<Vec<PaneSet>> {
-        let mut sets = self.pane_sets()?;
+        let mut sorted_literal = None;
+        let mut sets = self.pane_sets(&mut sorted_literal)?;
         match self.filled_coarser(&sets) {
             Ok(fills) => {
                 if self.options.deviation != Some(Deviation::EmptyGrainCountUnfilled) {
@@ -678,6 +686,15 @@ impl<'a> Sheet<'a> {
                 );
                 return None;
             }
+        }
+        if let Some(id) = sorted_literal {
+            self.block(
+                b::PANE_GRAINS.raise(),
+                Some(&id),
+                "a sort reads a constant (such as AVG(0)) that only some panes draw: whether \
+                 Tableau also lists the constant on the other panes' rows is not established",
+            );
+            return None;
         }
         Some(sets)
     }
@@ -823,13 +840,6 @@ impl<'a> Sheet<'a> {
         fine: &PaneSet,
         apart: &BTreeSet<NodeId>,
     ) -> bool {
-        fn bare(mut expr: &Expr) -> &Expr {
-            while let Expr::Paren(wrapped) = expr {
-                expr = &wrapped.inner;
-            }
-            expr
-        }
-
         if instance.derivation != InstanceDerivation::UserAggregate
             || instance.has_quick_table_calc()
         {
@@ -868,6 +878,47 @@ impl<'a> Sheet<'a> {
                         .is_some_and(|f| f.kind != FieldKind::MeasureNames)
             })
             && !self.sort_reads_axis(instance, &field.id)
+    }
+
+    fn is_folded_literal_aggregate(&self, id: &NodeId) -> bool {
+        let literal = |expr| match bare(expr) {
+            Expr::Unary(u) if u.op == UnaryOp::Neg => matches!(bare(&u.operand), Expr::Number(_)),
+            Expr::Number(_)
+            | Expr::String(_)
+            | Expr::Boolean(_)
+            | Expr::Date(_)
+            | Expr::Null(_) => true,
+            _ => false,
+        };
+        let Some(instance) = self.model.instance(id) else {
+            return false;
+        };
+        let Some(calc) = instance
+            .field
+            .as_ref()
+            .and_then(|id| self.model.field(id))
+            .and_then(|field| field.calc.as_ref())
+        else {
+            return false;
+        };
+        if calc.status != CalcStatus::Resolved || instance.has_quick_table_calc() {
+            return false;
+        }
+        let Some(expr) = calc.expr.as_ref().map(bare) else {
+            return false;
+        };
+        match (&instance.derivation, expr) {
+            (InstanceDerivation::Aggregate { function }, expr) => {
+                super::measures::folds_constant(*function, self.lowering.constants_per_mark)
+                    && literal(expr)
+            }
+            (InstanceDerivation::UserAggregate, Expr::Call(call)) => {
+                call.function.as_ref().is_some_and(|f| {
+                    matches!(f.name.as_str(), "MIN" | "MAX" | "AVG" | "ATTR" | "MEDIAN")
+                }) && matches!(call.args.as_slice(), [arg] if literal(arg))
+            }
+            _ => false,
+        }
     }
 
     /// Whether a sort of the view reads the constant axis: directly, through a calculation, or
@@ -1391,7 +1442,7 @@ impl<'a> Sheet<'a> {
     }
 
     /// [`Self::pane_grains`] before the check of measures on coarser panes.
-    fn pane_sets(&mut self) -> Option<Vec<PaneSet>> {
+    fn pane_sets(&mut self, sorted_literal: &mut Option<NodeId>) -> Option<Vec<PaneSet>> {
         let ws = self.ws;
         let model = self.model;
         let full: BTreeSet<&NodeId> = ws.grain.dimensions.iter().collect();
@@ -1650,11 +1701,10 @@ impl<'a> Sheet<'a> {
         }
         // A measure the view sorts by and no pane draws is listed, when it is listed at all
         // ([`Self::sort_measure_listed_across`]), on the rows of every set without Measure
-        // Names, at that set's own grain, and null on the rows of a set with Measure Names. One
-        // some panes draw is null on the other sets' rows where every drawing set reads
-        // something that set does not, and refused otherwise: on a set finer than a set that
-        // draws it, and on a set whose dimensions read every column a drawing set's read,
-        // Tableau was once seen to fill it (`view-shape.md`, "A sort across grains").
+        // Names, at that set's own grain, and null on the rows of a set with Measure Names.
+        // A varying measure drawn by only some panes is null on another set's rows only if
+        // every drawing set reads something that set does not. Otherwise it is refused.
+        // A partly drawn constant (rule M1) is refused even when the null rule would apply.
         let sorted_by = measures_at(&|p| matches!(p, Place::Sort { .. }));
         // Grains that differ because of a concatenation are not in the captures that settle
         // the sort across grains: there the sort keeps the refusal it had.
@@ -1723,6 +1773,9 @@ impl<'a> Sheet<'a> {
                      lists it on that pane's rows is not established",
                 );
                 return None;
+            }
+            if self.is_folded_literal_aggregate(id) {
+                sorted_literal.get_or_insert_with(|| id.clone());
             }
         }
         if self.options.deviation == Some(Deviation::FinerMeasureFilled) {

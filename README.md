@@ -96,13 +96,13 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[List the rows once for more Tableau dual axes][latest-merge] (2026-12-24); later changes are
+[Refuse a Tableau sort by a constant drawn on only some panes][latest-merge] (2026-12-25); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
-| Worksheets that plan | **3,808 of 6,190 (62%)** | 2026-12-24, offline census |
+| Worksheets planned without the data | **3,842 of 6,190 (62%)** | 2026-12-25 census, maps off, less one refusal confirmed in offline pairs |
 | Complete apps | **53 of 300 (18%)** | 2026-12-24, offline census |
 | Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-24, offline census |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
@@ -123,14 +123,15 @@ and each row gives the date and the set it was measured on.
 | Failing rendered checks (G4c) | 94 across 6 samples | 2026-12-23, 8 live samples |
 | Sample code health (G6) | 8 pass | 2026-12-23, 8 live samples |
 
-[latest-merge]: CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes
+A run with the data can refuse some of the worksheets planned without the data when a key
+repeats or text differs only in case.
 
-The offline census ran on Linux on 2026-12-24, with maps off, over 300 public workbooks, on
-`main` with the change in the changelog entry
+[latest-merge]: CHANGELOG.md#2026-12-25-refuse-a-tableau-sort-by-a-constant-drawn-on-only-some-panes
+
+The census used for the complete and wholly migrated app counts ran on Linux on
+2026-12-24, with maps off, over 300 public workbooks, on `main` with the change in the changelog entry
 [List the rows once for more Tableau dual axes](CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes).
-The census of `main` just before that change gave 3,786 planned worksheets.
-A worksheet that plans has a query, but a check that needs the staged data may still refuse it
-at run time. A complete app draws every sheet without a placeholder or named omission. To count as
+A complete app draws every sheet without a placeholder or named omission. To count as
 wholly migrated as planned, every worksheet a viewer can reach must also plan, including published
 tabs and worksheets inside tooltips. The census does not judge tooltip contents or visual fidelity.
 
@@ -158,9 +159,9 @@ judged, because Tableau's data for it was not captured; no wrong value was found
 [CHANGELOG.md](CHANGELOG.md) for what changed between runs and when completeness rules became
 stricter.
 
-In one sentence: about three in five worksheets in the census plan, about one workbook in
-eleven is wholly migrated as planned, and 2,375 of the 2,395 worksheets judged in the last
-large values rerun were right.
+In one sentence: about three in five worksheets in the census are planned without the data,
+about one workbook in eleven is wholly migrated as planned, and 2,375 of the 2,395 worksheets
+judged in the last large values rerun were right.
 
 ## What it does not do yet
 

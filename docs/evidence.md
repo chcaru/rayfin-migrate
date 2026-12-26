@@ -228,8 +228,9 @@ The run used one capacity and one account on one day, with maps off. It did not 
 more worksheets whose saved requests change only with maps on; with maps off, both builds
 refuse them.
 
-In the 300-workbook offline census with maps off, the shared-fold change takes the planned
-count from 3,786 to 3,808 of 6,190 worksheets: 22 gains in seven workbooks and none lost.
+In the 300-workbook census with maps off, the shared-fold change takes the count of worksheets
+planned without the data from 3,786 to 3,808 of 6,190: 22 gains in seven workbooks and none lost.
+A run with the data can refuse some of them when a key repeats or text differs only in case.
 The `layerCopies` blocker falls from 275 worksheets in 82 workbooks to 248 in 77, and from
 103 to 81 as the sole blocker. Five worksheets lose it but stay refused; 84 stay refused
 with changed explanation text only. No previously planned worksheet's own query text changes.
@@ -320,7 +321,11 @@ An older rule decides first where the coarser pane has keys and an added key rea
 column that they do not: it leaves every measure of the finer pane blank there. This rule
 decides where the coarser grain is empty, and where the added keys are not known to read
 more than the coarser keys do. There, a constant `MIN` that a sort reads stays refused.
-Established fills and independent refusals do not change.
+Established fills and independent refusals do not change. A view sorted directly by
+a constant such as `AVG(0)` that only some panes draw is refused rather than leaving
+it blank on other panes' rows. A saved Tableau summary filled the constant on all
+5,000 rows of one worksheet where the app left 4,000 empty, and an earlier live value
+check failed there. One saved state does not establish a rule for filling it.
 
 The evidence is which rows hold the constant in saved summaries. Thirteen worksheets in
 six workbooks show it blank on the coarser rows in all 34 of their saved states; eleven of
@@ -334,8 +339,9 @@ observed constant `SUM` axes are blank too, but that form is not admitted. A fie
 calculation on a card alone, and an empty coarse grain whose pane has no field on its own
 card, are outside the rule.
 
-On the maps-off census, 35 worksheets newly plan offline (3,808 to 3,843), with at
-most 16 able to plan live. The other 19 need a one-side key that repeats in staged
+On the maps-off census for the constant-axis change, 35 more worksheets were planned
+without the data (3,808 to 3,843), with at most 16 able to plan live. The other 19
+need a one-side key that repeats in staged
 data; the census lacks those counts. The saved summaries are not a live verdict. In one
 live window those 16 planned and their query rows matched the saved ones, four of them
 without a check in an app; the other 19 were refused on both builds.
@@ -425,7 +431,10 @@ The 8 samples steered the work until the census, and they are too few to rank wh
 | A generated app with no placeholder (`assemble --no-gates`) | 26; 273 incomplete, 1 error. After more visual coverage work: **65**; 235 incomplete, 0 errors |
 | Wholly migrated: a complete app and every worksheet planned | 5. After more visual coverage work: **13** |
 
-Of 5,784 worksheets, **2,126 plan and 3,658 are blocked**. 14 workbooks plan every worksheet, 163 some, 106 none, and 17 have no worksheet.
+Of 5,784 worksheets, **2,126 are planned without the data and 3,658 are blocked**.
+For every census planning count on this page, a run with the data can refuse some
+of the planned worksheets when a key repeats or text differs only in case.
+Of the workbooks, 14 plan every worksheet, 163 some, 106 none, and 17 have no worksheet.
 
 | What blocks the data path | Area | Workbooks | Worksheets | Sole blocker |
 |---|---|---:|---:|---:|
@@ -468,7 +477,7 @@ Of 5,784 worksheets, **2,126 plan and 3,658 are blocked**. 14 workbooks plan eve
 - Constructs the samples have no instance of are common: sets (75 workbooks), a week that starts on Monday (73), context filters (46), top N (36), blends (28). Relative dates are moderate (8) and fiscal calendars rare (3).
 - 279 of 300 workbooks use only extracts, 182 have a source of several tables (61 by relationships, 30 by joins, 10 by unions), 28 blend, 21 have a live connection.
 - Reading the XML held up: one guess was wrong (the anchor of a relative-date filter, and a second form written by version 18.1), found by the census and fixed.
-- **Parameter rules, rerun on the same 300.** Its rules ([record](spikes/parameters.md#the-census-lane-parameters-in-public-workbooks): a filter condition computed in the query, a condition compared with `TRUE`, and a level-of-detail value a parameter picks) and the reader of a real parameter saved with a bare point, plan 2,205 worksheets where the tree before them, after the shared filters were read, plans 2,102 (+103, none lost, compared worksheet by worksheet in two runs; 21 workbooks gain, 106 plan none). "A parameter that switches a dimension" falls from 50 workbooks, 415 worksheets, 114 as sole blocker to 38, 246, 70; a parameter's row expression inside an aggregate from 27, 222, 86 to 24, 151, 71; an unreadable parameter value (16 workbooks, 108 worksheets) is gone: it was one cause. The rest of the first is mostly not a switch of dimensions: a value of more than 16 parameter values, or of an open domain, used as a dimension, and a boolean dimension that can be null (80 worksheets). 74 workbooks hold 723 parameter actions, which scenarios used to drop silently. Gated against Tableau on six public workbooks in every scenario: 57 newly planned worksheets, 55 pass, and the 2 that fail are a layered view (a rule of the view's shape, not a parameter's). The same runs judge every worksheet of those workbooks, and 21 worksheets that the earlier tree already planned fail in every scenario, with the same query text there: 2 are a union of grains that keys a pane's columns on the physical column where two fields share one (a rule of the view's shape), 1 sums a calculation that is constant per row where Tableau shows the constant, and 18 in two workbooks are not diagnosed yet. They are planned and wrong today, found only because the whole run was reported.
+- **Parameter rules, rerun on the same 300.** Its rules ([record](spikes/parameters.md#the-census-lane-parameters-in-public-workbooks): a filter condition computed in the query, a condition compared with `TRUE`, and a level-of-detail value a parameter picks) and the reader of a real parameter saved with a bare point, plan 2,205 worksheets without the data where the tree before them, after the shared filters were read, plans 2,102 (+103, none lost, compared worksheet by worksheet in two runs; 21 workbooks gain, 106 plan none). "A parameter that switches a dimension" falls from 50 workbooks, 415 worksheets, 114 as sole blocker to 38, 246, 70; a parameter's row expression inside an aggregate from 27, 222, 86 to 24, 151, 71; an unreadable parameter value (16 workbooks, 108 worksheets) is gone: it was one cause. The rest of the first is mostly not a switch of dimensions: a value of more than 16 parameter values, or of an open domain, used as a dimension, and a boolean dimension that can be null (80 worksheets). 74 workbooks hold 723 parameter actions, which scenarios used to drop silently. Gated against Tableau on six public workbooks in every scenario: 57 newly planned worksheets, 55 pass, and the 2 that fail are a layered view (a rule of the view's shape, not a parameter's). The same runs judge every worksheet of those workbooks, and 21 worksheets that the earlier tree already planned fail in every scenario, with the same query text there: 2 are a union of grains that keys a pane's columns on the physical column where two fields share one (a rule of the view's shape), 1 sums a calculation that is constant per row where Tableau shows the constant, and 18 in two workbooks are not diagnosed yet. They are planned and wrong today, found only because the whole run was reported.
 
 **How much reuse to expect.** `fleet organize` over the same 300 workbooks gives the first number of its kind ([record](spikes/organize.md#1-how-much-reuse-to-expect-the-coverage-curve)). Of 5,233 worksheets on dashboards, 4,287 are drawable today, in 620 coarse shapes. If the N most frequent coarse shapes were components, they would draw:
 
@@ -518,7 +527,7 @@ Every rule was written against the 8 samples, so their gates say little about th
 
 Four more worksheets of those runs had failed for a fault of the machine and pass when run again; they are still planned.
 
-No worksheet that was right is lost and every worksheet that was wrong is blocked or fixed. On the 300 public workbooks 2,239 worksheets plan where 2,326 did: 220 are blocked (175 layered, 43 across grains, 2 on Measure Names) and 133 newly plan, of which 74 pass G1 on six public workbooks with none failing, 50 are a republished copy with identical queries, 6 are assumed and 3 could not be judged. One workbook leaves the set that plans every worksheet: its blocked worksheet fails G1. Two checks follow from this and now gate every change to the planner: the census compared with main's worksheet by worksheet, and the plans compared with these G1 outcomes (a worksheet that passes may not become blocked, and one that fails may not stay planned unchanged, without a stated reason).
+No worksheet that was right is lost and every worksheet that was wrong is blocked or fixed. Across the 300 public workbooks, 2,239 worksheets are planned without the data (2,326 before): 220 are blocked (175 layered, 43 across grains, 2 on Measure Names) and 133 newly plan, of which 74 pass G1 on six public workbooks with none failing, 50 are a republished copy with identical queries, 6 are assumed and 3 could not be judged. One workbook leaves the set that plans every worksheet: its blocked worksheet fails G1. Two checks follow from this and now gate every change to the planner: the census compared with main's worksheet by worksheet, and the plans compared with these G1 outcomes (a worksheet that passes may not become blocked, and one that fails may not stay planned unchanged, without a stated reason).
 
 ## Experiments
 

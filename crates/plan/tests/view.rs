@@ -6970,8 +6970,8 @@ fn a_sort_by_a_measure_one_pane_draws_blocks_where_the_other_reads_the_same_colu
 #[test]
 fn an_undrawn_sort_measure_is_listed_at_each_grain_and_a_drawn_one_on_its_panes_only() {
     // On a single-table data source Tableau lists a sort measure no pane draws on every grain's
-    // rows, each at its own grain (42 worksheets, none otherwise), and one a finer pane draws
-    // empty on a coarser or unrelated pane's rows (17, none filled).
+    // rows, each at its own grain (42 worksheets, none otherwise), and leaves a varying measure
+    // a finer pane draws empty on a coarser or unrelated pane's rows (17, none filled).
     let undrawn = query(shared(), "Sorted By An Undrawn Measure Across Grains");
     assert_eq!(undrawn.grains.len(), 2);
     assert!(
@@ -7055,6 +7055,105 @@ fn literal_axis_fixture(formula: &str, datatype: &str, rows: &str, coarse_card: 
 
 fn literal_axis_plan(xml: &str, deviation: Option<Deviation>) -> DataPlan {
     plan_fixture(xml, "Two Panes.twb", deviation).plan
+}
+
+fn sortable_literal_axis(formula: &str, datatype: &str, coarse_card: &str) -> String {
+    literal_axis_fixture(formula, datatype, PANE_ROWS, coarse_card).replace(
+        FINE_CARD,
+        "<color column='[federated.shop].[none:Channel:nk]' />",
+    )
+}
+
+fn sort_by_literal_axis(xml: &str, axis: &str) -> String {
+    xml.replace(
+        "<aggregation value='true' />",
+        &format!(
+            "<shelf-sorts><shelf-sort-v2 dimension-to-sort='[federated.shop].[none:Area:nk]' \
+             direction='DESC' is-on-innermost-dimension='true' measure-to-sort-by='{axis}' \
+             shelf='rows' /></shelf-sorts><aggregation value='true' />"
+        ),
+    )
+}
+
+#[test]
+fn a_sort_by_a_literal_aggregate_drawn_at_only_one_grain_is_refused() {
+    let unsorted = sortable_literal_axis("AVG(-7)", "real", COARSE_CARD);
+    assert_eq!(
+        query(&literal_axis_plan(&unsorted, None), "Two Panes")
+            .grains
+            .len(),
+        2
+    );
+    let min_axis = "[federated.shop].[min:Calc_Literal_Axis:qk]";
+    let min = sortable_literal_axis("1", "integer", COARSE_CARD).replace(LITERAL_AXIS, min_axis);
+    for (xml, axis) in [(unsorted, LITERAL_AXIS), (min, min_axis)] {
+        let plan = literal_axis_plan(&sort_by_literal_axis(&xml, axis), None);
+        let sheet = plan
+            .worksheets
+            .iter()
+            .find(|w| w.name == "Two Panes")
+            .unwrap();
+        assert!(
+            sheet.query.is_none(),
+            "must not plan a partially drawn constant sort measure: {axis}"
+        );
+        assert!(sheet.blockers.iter().any(|r| r.code.as_str() == "PLN0105"
+            && r.construct == "paneGrains"
+            && r.message
+                == "a sort reads a constant (such as AVG(0)) that only some panes draw: whether \
+                    Tableau also lists the constant on the other panes' rows is not established"));
+    }
+}
+
+fn assert_sorted_axis_coverage(xml: &str, axis: &str, every_pane: bool) {
+    let plan = literal_axis_plan(&sort_by_literal_axis(xml, axis), None);
+    let q = query(&plan, "Two Panes");
+    assert_eq!(q.grains.len(), 2);
+    let measure = q
+        .measures
+        .iter()
+        .find(|m| m.name.contains("Literal Axis"))
+        .expect("project the sorted axis measure");
+    for grain in &q.grains {
+        assert_eq!(
+            grain.measures.contains(&measure.name),
+            grain.group_by.len() > 1 || every_pane
+        );
+    }
+}
+
+#[test]
+fn a_sort_by_a_row_count_calculation_still_plans() {
+    for formula in ["SUM(1)", "COUNT(1)"] {
+        assert_sorted_axis_coverage(
+            &sortable_literal_axis(formula, "integer", COARSE_CARD),
+            LITERAL_AXIS,
+            false,
+        );
+    }
+}
+
+#[test]
+fn a_sort_by_a_row_count_instance_still_plans() {
+    let axis = "[federated.shop].[sum:Calc_Literal_Axis:qk]";
+    let xml = sortable_literal_axis("1", "integer", COARSE_CARD)
+        .replace("derivation='Min'", "derivation='Sum'")
+        .replace(
+            "name='[min:Calc_Literal_Axis:qk]'",
+            "name='[sum:Calc_Literal_Axis:qk]'",
+        )
+        .replace(LITERAL_AXIS, axis);
+    assert_sorted_axis_coverage(&xml, axis, false);
+}
+
+#[test]
+fn a_sort_by_a_constant_every_pane_draws_still_plans() {
+    let xml = sortable_literal_axis(
+        "AVG(-7)",
+        "real",
+        &format!("<text column='{LITERAL_AXIS}' />"),
+    );
+    assert_sorted_axis_coverage(&xml, LITERAL_AXIS, true);
 }
 
 fn assert_literal_axis_mask(plan: &DataPlan, coarse_keys: usize) {

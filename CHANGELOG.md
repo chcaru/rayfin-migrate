@@ -6,7 +6,22 @@ history is not published.
 What each merge to `main` changes for someone who runs the tool, newest first. Read the entry
 before you rerun a workbook: it says which results can move and why. Numbers are measured on
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
-and [reading a result](docs/user/reading-results.md) explains the terms.
+and [reading a result](docs/user/reading-results.md) explains the terms. In every entry, a census
+count of worksheets that plan or convert is of worksheets planned without the data: a run with
+the data can refuse some of them when a key repeats or text differs only in case.
+
+## 2026-12-25: Refuse a Tableau sort by a constant drawn on only some panes
+
+On a rerun, a worksheet that sorts by a constant such as `AVG(0)`, drawn by only some of its
+panes at different levels of detail, is now refused with `paneGrains`. The app says in its place
+that it is not migrated yet, even if the chart looked right before. Tableau can fill the
+constant on rows where the app left it blank: a saved summary showed that for one worksheet, and
+an earlier live run failed its value check there. The tool refuses rather than guessing which
+rows to fill. A sort through another calculation that uses the constant is not covered.
+
+Of 6,190 worksheets in 300 public workbooks, 3,842 are planned without the data with
+maps off (3,843 before), and 3,976 with maps on (3,977 before). A run with the data can
+refuse some of them when a key repeats or text differs only in case.
 
 ## 2026-12-25: Use one Power BI definition recipe for both reads
 
