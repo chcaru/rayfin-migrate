@@ -1,7 +1,8 @@
 # Blockers and omissions: what each name means and what to do
 
-The tool never guesses. When it cannot migrate something exactly, it names what stopped it. You
-will meet these names in four places:
+The tool never guesses. When it cannot migrate something exactly, it names what stopped it, with
+one known exception: it does not yet name when it fails to follow a zone that Tableau shows or
+hides by a value. You will meet the names it does report in four places:
 
 - `migrate plan` output: a worksheet's `blockers[].construct`.
 - The census report: the tables **Held back, by cause** and **Blocking constructs**.
@@ -49,7 +50,8 @@ Every name has a link of its own: `blockers.md#<name>` for a planner blocker (fo
 ## What the app draws without, or draws as a placeholder (app omissions)
 
 A sheet the app cannot draw is a placeholder; a sheet drawn without part of what Tableau shows
-carries an omission. Both are named.
+carries an omission. Both are named, except that the tool does not yet name the missing behavior
+of zones that Tableau shows or hides by a value.
 
 | Name | In Tableau terms | What to do |
 |---|---|---|

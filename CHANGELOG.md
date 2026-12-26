@@ -10,6 +10,29 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Document Tableau zones that stay in their opening state
+
+The app does not follow a value that shows or hides a Tableau dashboard zone.
+Such a zone stays as it is at opening: if hidden, it is never shown; if shown,
+it is never hidden and may cover what Tableau would show in its place. The tool
+does not yet name this omission in the result.
+
+In the offline census of 300 public Tableau workbooks, 433 zones on 54 dashboards
+in 30 workbooks are bound to such a value: 307 start hidden and 126 start shown.
+The workbook has a control or an action that changes the value for 396 of them.
+In those 300 workbooks, 240 of the 3,842 worksheets planned without the data
+are nowhere in the app for this cause alone, in 24 workbooks. With maps on,
+247 of the 3,976 planned worksheets are absent for this cause, also in 24
+workbooks. By the saved controls and actions, a Tableau viewer can change the
+value that shows 216 of the 240, or 220 of the 247 with maps on. Whether the
+data holds each value needed was not checked.
+
+This corrects the completeness definitions in the 2026-12-19 grand totals
+entry, in the README and in the user guide. Of the same 300 workbooks with maps
+off, two of the 53 counted as complete apps and one of the 27 counted as wholly
+migrated did not meet those definitions as published before, for this reason.
+No published figure changes here: the counts follow the rule as built.
+
 ## 2026-12-26: Keep Tableau member labels in worksheet text
 
 When a worksheet uses a parameter as a field, or defines a column of its own,

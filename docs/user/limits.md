@@ -27,6 +27,9 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    but does not drive an agent ([Finishing with an agent](finishing-with-an-agent.md)).
 7. **Two workspaces in one live batch** is unit-tested only. Several site time zones is a
    setting in the manifest (`time_zones`); the tool does not discover them.
+8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** are not followed:
+   a zone hidden when the dashboard opens is never shown, and a zone shown then is never hidden
+   and may cover what Tableau would show in its place.
 
 ## What is not verified
 

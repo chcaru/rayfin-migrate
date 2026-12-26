@@ -131,9 +131,11 @@ repeats or text differs only in case.
 The census used for the complete and wholly migrated app counts ran on Linux on
 2026-12-24, with maps off, over 300 public workbooks, on `main` with the change in the changelog entry
 [List the rows once for more Tableau dual axes](CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes).
-A complete app draws every sheet without a placeholder or named omission. To count as
-wholly migrated as planned, every worksheet a viewer can reach must also plan, including published
-tabs and worksheets inside tooltips. The census does not judge tooltip contents or visual fidelity.
+A complete app draws every sheet without a placeholder or named omission, except that a sheet in
+a zone Tableau shows or hides by a value may be missing: the app keeps such a zone as it is at
+opening. To count as wholly migrated as planned, every worksheet a viewer can reach must also
+plan, including published tabs and worksheets inside tooltips. The census does not judge tooltip
+contents or visual fidelity.
 
 The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
 worksheets the value gate marked wrong, 18 had a column the gate could not map, 1 was compared to
@@ -171,6 +173,9 @@ judged in the last large values rerun were right.
 - Row-level security and user filters.
 - Maps, except behind `--experimental-maps`.
 - A worksheet inside a tooltip, stories, forecasts, extensions.
+- Zones that Tableau shows or hides by a value (dynamic zone visibility) are not followed:
+  a zone hidden when the dashboard opens is never shown, and a zone shown then is never hidden
+  and may cover what Tableau would show in its place.
 - Automatically finish what is left. `rayfin-migrate repair` lists the items, writes a brief for
   one item, and rechecks the resulting edit. You still drive the coding agent
   ([Finishing with an agent](docs/user/finishing-with-an-agent.md)).

@@ -1,6 +1,6 @@
 # Finishing an app with an agent
 
-A run names everything it left undone: failed gate checks, placeholders, worksheets without a
+A run names what it knows it left undone: failed gate checks, placeholders, worksheets without a
 query. `rayfin-migrate repair` turns that into small, bounded pieces of work for a coding agent of
 your choosing. The tool calls no model and sends nothing anywhere: it writes the inputs and checks
 the result.
