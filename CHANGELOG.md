@@ -10,6 +10,25 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Keep Tableau member labels in worksheet text
+
+When a worksheet uses a parameter as a field, or defines a column of its own,
+its labels and tooltips now show the label saved for a value instead of the
+raw value. Rerun a workbook to get them.
+
+A source column's own aliases still come first, and a source with aliases
+switched off still shows raw values. A parameter value saved with two
+different labels keeps its old text. Filter lists are unchanged. The label wins
+over the field's own number format; a label or tooltip with a different number
+format still shows that format.
+
+In an offline replay of 300 Tableau workbooks, 73 worksheets gained labels:
+61 from a parameter and 12 from a column only the worksheet defines. Opening
+text changed on 22 drawn worksheets in 11 of those workbooks, all of them
+parameter labels. The 12 are refused without the data, as before, so only
+synthetic tests cover them. No query text changed, and the count of
+worksheets planned without the data stayed at 3,842.
+
 ## 2026-12-25: Check the package for an Access forms source record
 
 `export.ps1 -FormsSources` writes a version 2 record for the exact bytes of

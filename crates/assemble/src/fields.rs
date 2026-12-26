@@ -1,7 +1,7 @@
 //! Query fields: one per column instance a sheet uses, with a readable key, the column it is read
 //! from, its type, role and title.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rfm_ir::NodeId;
 use rfm_ir::app::{MemberAlias, QueryField, QueryFieldRole, QueryFieldType};
@@ -9,6 +9,7 @@ use rfm_ir::semantic::{
     AggregateFunction, DatePart, FieldKind, InstanceDerivation, SemanticModel, ViewRole,
 };
 use rfm_ir::visual::{AxisPlan, FieldUse, WorksheetPlan};
+use rfm_ir::workbook::parameter::Parameter;
 use rfm_ir::workbook::reference::unbracket;
 use rfm_ir::workbook::{
     Aggregation, DataType, Derivation, FieldRef, OrderingType, TableCalcType, Workbook,
@@ -407,6 +408,32 @@ fn member_aliases(column: &rfm_ir::workbook::datasource::Column) -> Vec<MemberAl
         .collect()
 }
 
+/// Labels on the parameter's list, not the control's picker or the saved value's alias.
+fn parameter_labels(parameter: &Parameter) -> Vec<MemberAlias> {
+    let members = parameter
+        .members
+        .iter()
+        .filter_map(|m| Some((&m.value, m.alias.as_ref()?)));
+    let aliases = parameter.aliases.iter().map(|a| (&a.key, &a.value));
+    let mut labels = BTreeMap::<_, BTreeSet<_>>::new();
+    for (value, label) in members.chain(aliases) {
+        if let Some(value) = crate::literal::member(value) {
+            labels.entry(value.member_key()).or_default().insert(label);
+        }
+    }
+    // A value saved with different labels keeps its own text.
+    labels
+        .into_iter()
+        .filter(|(_, labels)| labels.len() == 1)
+        .filter_map(|(member, labels)| {
+            Some(MemberAlias {
+                member,
+                label: (*labels.first()?).clone(),
+            })
+        })
+        .collect()
+}
+
 fn strip_numbering(name: &str) -> String {
     let trimmed = name.trim_start();
     let digits = trimmed.len()
@@ -616,7 +643,7 @@ impl QueryFields {
     }
 
     /// Records each field's column default format (see [`QueryField::column_format`]).
-    pub fn add_column_formats(&mut self, model: &SemanticModel, workbook: &Workbook) {
+    pub fn add_column_formats(&mut self, model: &SemanticModel, workbook: &Workbook, id: &NodeId) {
         for field in &mut self.fields {
             let Some(base) = model
                 .instance(&field.instance)
@@ -641,7 +668,28 @@ impl QueryFields {
                 .find(|ds| ds.name == base.datasource)
                 .is_none_or(|ds| ds.aliases_enabled != Some(false));
             if enabled && shows_members(model, &field.instance) {
-                field.aliases = column.map(member_aliases).unwrap_or_default();
+                field.aliases = if base.kind == FieldKind::Parameter {
+                    workbook
+                        .parameters
+                        .iter()
+                        .find(|p| p.name == base.name)
+                        .map(parameter_labels)
+                        .unwrap_or_default()
+                } else {
+                    // A column only this worksheet defines keeps its aliases in the worksheet.
+                    let local = || {
+                        let sheet = workbook.worksheets.iter().find(|w| w.id == *id)?;
+                        let dep = sheet
+                            .dependencies
+                            .iter()
+                            .find(|d| d.datasource == base.datasource)?;
+                        dep.columns.iter().find(|c| c.name == base.name)
+                    };
+                    column
+                        .or_else(local)
+                        .map(member_aliases)
+                        .unwrap_or_default()
+                };
             }
             field.date_bin = column
                 .and_then(|c| c.date_bin.as_ref())

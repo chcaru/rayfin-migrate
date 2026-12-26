@@ -4509,7 +4509,7 @@ mod tests {
         let model = rfm_resolve::resolve(&workbook).model;
         let plans = rfm_visual::plan(&workbook, &model, None);
         let mut fields = QueryFields::build(&model, &plans.worksheets[0]);
-        fields.add_column_formats(&model, &workbook);
+        fields.add_column_formats(&model, &workbook, &plans.worksheets[0].id);
         let keys = fields
             .as_slice()
             .iter()

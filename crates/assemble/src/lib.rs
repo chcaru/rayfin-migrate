@@ -689,7 +689,7 @@ impl<'a> Builder<'a> {
             None
         };
         let mut fields = QueryFields::build(model, prepared.as_ref().map_or(plan, |p| &p.query));
-        fields.add_column_formats(model, self.inputs.workbook);
+        fields.add_column_formats(model, self.inputs.workbook, &plan.id);
         if let Some(prepared) = &prepared {
             prepared.coordinates_are_numbers(&mut fields);
         }

@@ -3789,6 +3789,214 @@ fn prepare_twb(twb: String) -> (rfm_assemble::stages::Prepared, OracleCapture) {
     (prepared, capture)
 }
 
+fn aliased_fields(source: &str, dependency: &str) -> AppInput {
+    let columns = |name: &str| {
+        format!(
+            "<column name='[Answer]' datatype='string' role='dimension' type='nominal'>\
+                <calculation class='tableau' formula='&quot;A&quot;'/>\
+                <aliases><alias key='&quot;A&quot;' value='{name}'/></aliases>\
+            </column>"
+        )
+    };
+    let sheet = |name: &str, label: &str| {
+        let local = columns(label);
+        format!(
+            "<worksheet name='{name}'><table><view>\
+                <datasources><datasource name='ds'/><datasource name='Parameters'/></datasources>\
+                {dependency}<datasource-dependencies datasource='ds'>\
+                    <column name='[Before]' datatype='string' role='dimension' type='nominal'>\
+                        <aliases><alias key='&quot;A&quot;' value='Not this column'/></aliases></column>{local}\
+                    <column-instance column='[Answer]' derivation='None' name='[none:Answer:nk]' pivot='key' type='nominal'/>\
+                    <column-instance column='[Answer]' derivation='Count' name='[cnt:Answer:qk]' pivot='key' type='quantitative'/>\
+                </datasource-dependencies>\
+            </view><panes><pane><mark class='Text'/><encodings>\
+                <text column='[ds].[none:Answer:nk]'/>\
+                <text column='[Parameters].[Choice]'/>\
+                <text column='[ds].[cnt:Answer:qk]'/>\
+                <tooltip column='[Parameters].[Choice]'/>\
+            </encodings></pane></panes><rows/><cols/></table></worksheet>"
+        )
+    };
+    let xml = format!(
+        "<workbook version='18.1'><datasources>\
+            <datasource name='ds'>{source}</datasource>\
+            <datasource name='other'>{decoy}</datasource>\
+            <datasource name='Parameters' inline='true' hasconnection='false'>\
+                <column name='[Decoy]' caption='Choice' datatype='integer' value='2022' param-domain-type='list' role='measure' type='ordinal'>\
+                    <members><member value='2022' alias='Not this parameter'/></members>\
+                </column>\
+                <column name='[Choice]' caption='Choice' datatype='integer' value='2022' alias='Saved value' param-domain-type='list' role='measure' type='ordinal'>\
+                    <members><member value='2022' alias='2022'/><member value='5' alias='First'/>\
+                        <member value='5' alias='Second'/><member value='6' alias='Sixth'/>\
+                        <member value='6' alias='Sixth'/><member value='7'/><member value='8' alias='Eighth'/>\
+                        <member value='9'/><member value='10'/><member value='11' alias='Eleventh'/></members>\
+                    <aliases><alias key='2022.0' value='2022'/><alias key='6' value='Sixth'/>\
+                        <alias key='9.0' value='Ninth'/><alias key='10' value='Tenth'/><alias key='11' value='Not eleventh'/></aliases>\
+                </column>\
+            </datasource>\
+        </datasources><worksheets>{left}{right}</worksheets>\
+        <dashboards><dashboard name='Board'><zones><zone id='1' type-v2='layout-basic' w='100000' h='100000'>\
+            <zone id='2' name='Left' w='50000' h='100000'/><zone id='3' name='Right' x='50000' w='50000' h='100000'/>\
+        </zone></zones></dashboard></dashboards></workbook>",
+        decoy = columns("Other source"),
+        left = sheet("Left", "Left label"),
+        right = sheet("Right", "Right label"),
+    );
+    let fixture = TwbxBuilder::new()
+        .file("alias.twb", xml.into_bytes())
+        .write_temp("alias.twbx");
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), None).unwrap();
+    rfm_assemble::build(&prepared.inputs(None))
+}
+
+fn alias_labels(input: &AppInput, sheet: &str, field: &str) -> Vec<(String, String)> {
+    let sheet = input.sheets.iter().find(|s| s.name == sheet).unwrap();
+    let query = input.queries.iter().find(|q| q.sheet == sheet.id).unwrap();
+    let field = query
+        .fields
+        .iter()
+        .find(|f| f.tableau_id == field)
+        .unwrap_or_else(|| panic!("{field} is not a query field: {:?}", query.fields));
+    field
+        .aliases
+        .iter()
+        .map(|a| (a.member.clone(), a.label.clone()))
+        .collect()
+}
+
+#[test]
+fn aliases_on_a_column_defined_by_a_worksheet_stay_on_that_worksheet() {
+    let decoy = "<datasource-dependencies datasource='other'>\
+        <column name='[Answer]' datatype='string' role='dimension' type='nominal'>\
+            <aliases><alias key='&quot;A&quot;' value='Dependency decoy'/></aliases>\
+        </column></datasource-dependencies>";
+    let input = aliased_fields("", decoy);
+    for (sheet, label) in [("Left", "Left label"), ("Right", "Right label")] {
+        assert_eq!(
+            alias_labels(&input, sheet, "[ds].[none:Answer:nk]"),
+            [("A".to_owned(), label.to_owned())],
+            "{sheet}'s own drawn field must carry its alias"
+        );
+    }
+}
+
+#[test]
+fn aliases_of_a_placed_parameter_follow_its_values_not_its_caption() {
+    let input = aliased_fields("", "");
+    let labels: BTreeMap<_, _> = alias_labels(&input, "Left", "[Parameters].[Choice]")
+        .into_iter()
+        .collect();
+    assert_eq!(labels.get("2022").map(String::as_str), Some("2022"));
+    assert_eq!(labels.get("6").map(String::as_str), Some("Sixth"));
+    assert!(
+        !labels.contains_key("7"),
+        "the unlabelled value keeps its format"
+    );
+}
+
+#[test]
+fn aliases_read_a_placed_parameter_label_saved_only_on_the_member() {
+    let labels = alias_labels(&aliased_fields("", ""), "Left", "[Parameters].[Choice]");
+    assert_eq!(
+        labels
+            .iter()
+            .find(|(key, _)| key == "8")
+            .map(|(_, label)| label.as_str()),
+        Some("Eighth"),
+        "the member is the only place that names this label"
+    );
+}
+
+#[test]
+fn aliases_read_a_placed_parameter_label_saved_only_among_the_aliases() {
+    let labels = alias_labels(&aliased_fields("", ""), "Left", "[Parameters].[Choice]");
+    assert_eq!(
+        labels
+            .iter()
+            .find(|(key, _)| key == "10")
+            .map(|(_, label)| label.as_str()),
+        Some("Tenth"),
+        "the alias entry is the only place that names this label"
+    );
+}
+
+#[test]
+fn aliases_match_the_same_number_in_different_literal_spellings() {
+    let labels = alias_labels(&aliased_fields("", ""), "Left", "[Parameters].[Choice]");
+    assert_eq!(
+        labels
+            .into_iter()
+            .filter(|(key, _)| key == "9" || key == "9.0")
+            .collect::<Vec<_>>(),
+        [("9".to_owned(), "Ninth".to_owned())],
+        "the label for 9.0 must be keyed by the member 9"
+    );
+}
+
+#[test]
+fn aliases_switched_off_at_the_source_stay_off_for_a_worksheet_column() {
+    let input = aliased_fields("<aliases enabled='no'/>", "");
+    for sheet in ["Left", "Right"] {
+        assert!(
+            alias_labels(&input, sheet, "[ds].[none:Answer:nk]").is_empty(),
+            "the source's switch also governs {sheet}'s own column"
+        );
+    }
+}
+
+#[test]
+fn aliases_switched_off_at_the_source_stay_off_for_its_own_column() {
+    let input = aliased_fields(
+        "<aliases enabled='no'/>\
+        <column name='[Answer]' datatype='string' role='dimension' type='nominal'>\
+            <aliases><alias key='&quot;A&quot;' value='Source label'/></aliases>\
+        </column>",
+        "",
+    );
+    assert_eq!(alias_labels(&input, "Left", "[ds].[none:Answer:nk]"), []);
+}
+
+#[test]
+fn aliases_do_not_label_a_count_of_the_column() {
+    let input = aliased_fields("", "");
+    assert_eq!(alias_labels(&input, "Left", "[ds].[cnt:Answer:qk]"), []);
+}
+
+#[test]
+fn aliases_conflicting_for_one_parameter_value_do_not_choose_a_label() {
+    let input = aliased_fields("", "");
+    let labels = alias_labels(&input, "Left", "[Parameters].[Choice]");
+    for value in ["5", "11"] {
+        assert!(
+            !labels.iter().any(|(v, _)| v == value),
+            "{value}: {labels:?}"
+        );
+    }
+}
+
+#[test]
+fn aliases_on_a_source_column_stay_as_before_even_with_a_worksheet_copy() {
+    let input = aliased_fields(
+        "<column name='[Answer]' datatype='string' role='dimension' type='nominal'>\
+            <aliases><alias key='&quot;A&quot;' value='Source label'/></aliases>\
+        </column>",
+        "",
+    );
+    assert_eq!(
+        alias_labels(&input, "Left", "[ds].[none:Answer:nk]"),
+        [("A".to_owned(), "Source label".to_owned())]
+    );
+}
+
+#[test]
+fn aliases_missing_on_a_source_column_are_not_taken_from_a_worksheet_copy() {
+    let input = aliased_fields(
+        "<column name='[Answer]' datatype='string' role='dimension' type='nominal'/>",
+        "",
+    );
+    assert_eq!(alias_labels(&input, "Left", "[ds].[none:Answer:nk]"), []);
+}
+
 #[test]
 fn a_control_takes_the_authors_title_else_tableaus_default() {
     use rfm_ir::app::ZoneRender;
@@ -3898,7 +4106,11 @@ user:ui-domain='database' user:ui-enumeration='inclusive' user:ui-marker='enumer
 
 #[test]
 fn a_member_list_control_lists_its_domain_through_the_planned_query() {
-    let (prepared, capture) = prepare_twb(member_list_controls());
+    let (prepared, capture) = prepare_twb(member_list_controls().replace(
+        "name='[Region]' role='dimension' type='nominal' />",
+        "name='[Region]' role='dimension' type='nominal'>\
+            <aliases><alias key='&quot;East&quot;' value='Eastern'/></aliases></column>",
+    ));
     let data = data(&prepared);
     let input = rfm_assemble::build(&prepared.inputs(Some(&capture)).with_data(&data));
     let domain_of = |id: i64| match input.dashboards[0]
@@ -3950,6 +4162,17 @@ fn a_member_list_control_lists_its_domain_through_the_planned_query() {
     assert_eq!(
         domain.query.fields[0].tableau_id,
         "[federated.golden].[none:Region:nk]"
+    );
+    assert!(
+        domain.query.fields[0].aliases.is_empty(),
+        "domain labels are unchanged"
+    );
+    assert!(
+        input.queries.iter().flat_map(|q| &q.fields).any(|field| {
+            field.tableau_id == domain.query.fields[0].tableau_id
+                && field.aliases.iter().any(|alias| alias.label == "Eastern")
+        }),
+        "the same source column has an alias in the sheet"
     );
     let dax = domain.query.dax.as_deref().unwrap();
     assert!(dax.contains(&domain.query.fields[0].column), "{dax}");
