@@ -80,14 +80,19 @@ fn import_calculated_partition_uses_the_attested_refresh_epoch() {
 }
 
 #[test]
-fn only_a_plain_list_slicer_can_certify_empty_saved_selection() {
+fn plain_slicers_can_certify_empty_saved_selection_in_any_mode() {
     for (case, mode, extra) in [
         ("plain-list", "Basic", None),
-        ("non-list", "Between", None),
+        ("plain-range", "Between", None),
+        ("plain-dropdown", "Dropdown", Some("self-filter")),
         ("unread-data", "Basic", Some("data")),
         ("unread-selection", "Basic", Some("selection")),
+        ("saved-filter", "Basic", Some("filter")),
+        ("observed-selection", "Dropdown", None),
     ] {
         let variant = ProjectVariant::new(case);
+        let page: Value =
+            serde_json::from_slice(&fs::read(page_json(&variant, PAGE)).unwrap()).unwrap();
         edit(&variant.visual(TABLE), |v| {
             v["visual"] = json!({
                 "visualType":"slicer",
@@ -101,6 +106,12 @@ fn only_a_plain_list_slicer_can_certify_empty_saved_selection() {
                 Some("selection") => {
                     objects["selection"] = json!([{"properties":{"singleSelect":true}}])
                 }
+                Some("self-filter") => {
+                    objects["general"] = json!([{"properties":{"selfFilterEnabled":{
+                        "expr":{"Literal":{"Value":"true"}}
+                    }}}]);
+                }
+                Some("filter") => v["filterConfig"] = page["filterConfig"].clone(),
                 _ => {}
             }
         });
@@ -109,11 +120,32 @@ fn only_a_plain_list_slicer_can_certify_empty_saved_selection() {
             .as_array_mut()
             .unwrap()
             .retain(|sort| sort["visualId"] != json!(TABLE));
-        doc["pages"][0]["visuals"]
-            .as_array_mut()
-            .unwrap()
-            .retain(|visual| visual["sdkVisualId"] != json!(TABLE));
-        doc["pages"][0]["sdkVisualCount"] = json!(3);
+        let visuals = doc["pages"][0]["visuals"].as_array_mut().unwrap();
+        if case == "saved-filter" {
+            *visuals
+                .iter_mut()
+                .find(|v| v["sdkVisualId"] == TABLE)
+                .unwrap() = json!({
+                "sdkVisualId": TABLE, "kind": "slicer", "status": "unknownShape",
+                "reason": "unknownShape", "columns": [], "grainKeys": [], "rows": [],
+                "window": null, "provenance": {
+                    "channel": "pageResult", "binding": "none", "observedAt": null
+                }
+            });
+            let filters = doc["pages"][0]["state"]["filters"]["value"]
+                .as_array_mut()
+                .unwrap();
+            let mut saved = filters[0].clone();
+            saved["scope"] = json!("visual");
+            saved["ownerId"] = json!(TABLE);
+            filters.push(saved);
+        } else {
+            visuals.retain(|visual| visual["sdkVisualId"] != json!(TABLE));
+            doc["pages"][0]["sdkVisualCount"] = json!(3);
+        }
+        if case == "observed-selection" {
+            doc["pages"][0]["state"]["slicers"]["value"] = json!(["selected"]);
+        }
         rekey(&mut doc);
         let out = compare(
             &variant.open(),
@@ -124,15 +156,97 @@ fn only_a_plain_list_slicer_can_certify_empty_saved_selection() {
             },
         );
         let bar = visual(&out, BAR);
-        if case == "plain-list" {
+        if case.starts_with("plain-") {
             assert_eq!(
                 bar.values.outcome,
                 Outcome::ProducedValuesMatched,
-                "{:?}",
+                "{case}: {:?}",
                 bar.values.reasons
             );
         } else {
             assert_eq!(bar.values.reasons, [Reason::UnsupportedState], "{case}");
+        }
+    }
+}
+
+#[test]
+fn clock_accepts_only_qna_culture_metadata() {
+    const HEAD: &str = "cultureInfo en-US";
+    const BODY: &str = "\tlinguisticMetadata =\n\t\t\t{\"intent\":\"invented\"}\n";
+    const CHILD: &str = "\t\tcontentType: json\n";
+    const TRANSLATION: &str =
+        "\ttranslations\n\t\ttable Invented\n\t\t\ttranslatedCaption: Example\n";
+    for (case, text, allows) in [
+        ("declaration", format!("{HEAD}\n{BODY}{CHILD}"), true),
+        (
+            "property",
+            format!("{HEAD}\n\t/// Invented metadata\n\tlinguisticMetadata = {{}}\n"),
+            true,
+        ),
+        ("translation", format!("{HEAD}\n{TRANSLATION}"), false),
+        (
+            "mixed",
+            format!("{HEAD}\n{BODY}{CHILD}{TRANSLATION}"),
+            false,
+        ),
+        (
+            "wrong-child",
+            format!("{HEAD}\n{BODY}\t\tother: json\n"),
+            false,
+        ),
+        (
+            "invalid-content-type",
+            format!("{HEAD}\n{BODY}\t\tcontentType: text\n"),
+            false,
+        ),
+        (
+            "extra-child",
+            format!("{HEAD}\n{BODY}{CHILD}\t\tother: json\n"),
+            false,
+        ),
+        (
+            "duplicate",
+            format!("{HEAD}\n{BODY}{CHILD}{BODY}{CHILD}"),
+            false,
+        ),
+        (
+            "culture-expression",
+            format!("{HEAD} = {{}}\n{BODY}{CHILD}"),
+            false,
+        ),
+        ("second-culture", format!("{HEAD}\n{BODY}{CHILD}"), false),
+        ("same-name-twice", format!("{HEAD}\n{BODY}{CHILD}"), false),
+    ] {
+        let variant = ProjectVariant::new(case);
+        let cultures = variant.0.join("Invented.SemanticModel/definition/cultures");
+        fs::create_dir_all(&cultures).unwrap();
+        fs::write(cultures.join("en-US.tmdl"), text).unwrap();
+        let second = match case {
+            "second-culture" => Some(format!("cultureInfo fr-FR\n{TRANSLATION}")),
+            "same-name-twice" => Some(format!("{HEAD}\n{BODY}{CHILD}")),
+            _ => None,
+        };
+        if let Some(second) = second {
+            fs::write(cultures.join("fr-FR.tmdl"), second).unwrap();
+        }
+        let out = compare(
+            &variant.open(),
+            &capture(),
+            &mut Fake {
+                count: Some(3),
+                ..Default::default()
+            },
+        );
+        let bar = visual(&out, BAR);
+        if allows {
+            assert_eq!(
+                bar.values.outcome,
+                Outcome::ProducedValuesMatched,
+                "{case}: {:?}",
+                bar.values.reasons
+            );
+        } else {
+            assert_eq!(bar.values.reasons, [Reason::ClockDependent], "{case}");
         }
     }
 }

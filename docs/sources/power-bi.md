@@ -906,7 +906,11 @@ capture, that chart failed and the other still matched (exit 1). The three compa
 126, 109 and 126 seconds respectively, before writing the cards.
 
 That program was built from the same tree as #114, under a private commit id. A tool outside this
-repository wrote the capture from the rendered page, in the same session.
+repository wrote the capture from the rendered page, in the same session. The capture took its
+empty drill state from the report definition. The comparison now requires an observed one, so
+with that capture the current program would hold both charts. The copy with one changed value
+would end with exit 5 instead of 1. We have not repeated the run. A new capture needs observed
+drill state; the tool that writes one is not in this repository.
 
 We did not observe a running definition operation, a failed definition operation, a throttle
 reply, a server error, a nonblank version marker, or these optional Arrow layouts: decimal
@@ -1008,7 +1012,7 @@ crate does not execute queries.
   bytes, and visual sorts by the UTF-8 bytes of the technical visual ID. Canonical
   object property names sort by UTF-16 code units; the order of keys inside a
   visual's sort is significant. `basis` is `observed` or `fromDefinition`; `filters`,
-  `slicers`, `sort` and `securityContext` must be `observed`. `mode` is `savedOpen`,
+  `slicers`, `sort`, `drill` and `securityContext` must be `observed`. `mode` is `savedOpen`,
   `viewport` is `[width, height]` in CSS pixels (1–16,384 each), `locale` is a language
   tag, and `slicers` and `drill` are empty arrays. `securityContext` is a nonempty
   opaque tag for the effective filters and roles; use the same tag for the same
@@ -1131,13 +1135,18 @@ It derives the expected saved-open key from the local definition and independent
 verified run settings. A capture supplies observed state, not the expected state.
 The saved-open proof does not cover bookmarks, default sort, hierarchies,
 synced or restricted slicers, or filters other than literal `in` and `And`.
+An ordinary slicer can be in any display mode if its only data setting is the mode,
+it has no saved selection or sync, its own filter list has no entry (even one without
+a condition), and the capture observes an empty list. A slicer with no saved mode
+still holds the page.
 `clockDependent` means query-time clock dependence could not be excluded, not
-that a clock was observed. Any role, culture, perspective, named expression or
-data-source declaration, report extension, calculation group, or non-import
-storage holds the whole page. A calculated column, field parameter, or non-plain
-measure expression can hold the owning visual; an unsafe report or page filter
-holds the whole page. A clock read only at refresh supplies the same stored
-values to both queries while the attested data epoch is unchanged.
+that a clock was observed. A readable culture whose only body is Q&A linguistic
+metadata does not hold a page; any other culture the tool can parse still does. A role,
+perspective, named expression or data-source declaration, report extension,
+calculation group, or non-import storage holds the whole page. A calculated column,
+field parameter, or non-plain measure expression can hold the owning visual; an unsafe
+report or page filter holds the whole page. A clock read only at refresh supplies the
+same stored values to both queries while the attested data epoch is unchanged.
 
 The caller must establish that the opened project is the definition at the
 attested report and model revisions. The join compares report ID and revision,

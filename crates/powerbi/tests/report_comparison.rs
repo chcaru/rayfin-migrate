@@ -597,7 +597,7 @@ fn capture_errors_name_the_position_without_showing_content() {
 #[test]
 fn state_certification_and_key() {
     let base = sample("i64", &[json!("1")]);
-    for part in ["filters", "slicers", "sort", "securityContext"] {
+    for part in ["filters", "slicers", "sort", "drill", "securityContext"] {
         let mut bad = base.clone();
         bad["pages"][0]["state"][part]["basis"] = json!("fromDefinition");
         assert_eq!(record(&bad).pages()[0].unsupported_state_part(), Some(part));
@@ -664,6 +664,20 @@ fn state_certification_and_key() {
             "{part}"
         );
     }
+}
+
+#[test]
+fn capture_requires_the_sort_state_part() {
+    let mut doc = sample("i64", &[json!("1")]);
+    assert!(record(&doc).pages()[0].certified_state().is_some());
+    doc["pages"][0]["state"]
+        .as_object_mut()
+        .unwrap()
+        .remove("sort");
+    assert!(matches!(
+        parse(&doc),
+        Err(rfm_powerbi::comparison::Error::Json)
+    ));
 }
 
 #[test]

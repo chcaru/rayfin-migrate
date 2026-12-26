@@ -262,6 +262,8 @@ pub struct ModelContext {
     /// Number of table filter declarations on a role, not their predicates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role_filters: Option<u64>,
+    #[serde(skip)]
+    pub(crate) qna_only: bool,
 }
 
 /// Headers in separate model definition files.

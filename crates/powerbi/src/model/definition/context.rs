@@ -87,6 +87,7 @@ pub(in crate::model) fn context(
             status: d.status(root.row.at, path)?,
             name: declared_name(d.b, name)?,
             role_filters: (kind == ModelContextKind::Role).then_some(0),
+            qna_only: false,
         };
         if matches!(
             kind,
@@ -97,7 +98,7 @@ pub(in crate::model) fn context(
         } else {
             d.declaration(root, &mut out.status, path, expression)?;
         }
-        let mut bodies = Blocks(root.children);
+        let (mut bodies, mut qna) = (Blocks(root.children), None);
         while let Some(block) = bodies.next(d.b)? {
             if let Some(count) = &mut out.role_filters
                 && let Kind::Declaration {
@@ -119,14 +120,35 @@ pub(in crate::model) fn context(
                 }
                 *count += u64::from(has_filter);
             } else if ignore_body(kind, block) {
+                qna = Some(qna.is_none() && expression.is_none() && qna_metadata(block));
                 d.note(block, BODY)?;
             } else {
                 d.unmapped(block, path)?;
             }
         }
+        out.qna_only = kind == ModelContextKind::Culture && qna == Some(true);
         d.b.list_push(&mut result, out)?;
     }
     Ok(result)
+}
+
+fn qna_metadata(block: Block<'_>) -> bool {
+    let expression = match block.row.kind {
+        Kind::Property { value, .. } => matches!(value, Value::Expression(_)),
+        Kind::Declaration {
+            name, expression, ..
+        } => name.is_none() && expression.is_some(),
+        Kind::Description => false,
+    };
+    expression
+        && is_body(block, &["linguisticMetadata"])
+        && match block.children {
+            [] => true,
+            [row] => {
+                matches!(row.kind, Kind::Property { key, value } if key == "contentType" && matches!(value, Value::Scalar("json")))
+            }
+            _ => false,
+        }
 }
 
 fn ignore_body(kind: ModelContextKind, body: Block<'_>) -> bool {

@@ -884,6 +884,7 @@ fn clock_dependence_cannot_be_excluded_with_model_context_or_calculation() {
                         kind,
                         name: budget.text("Invented").unwrap(),
                         role_filters: None,
+                        qna_only: false,
                     },
                 )
                 .unwrap();

@@ -517,6 +517,7 @@ fn output_fields_use_only_audited_types() {
                             | "pub(crate) facts: crate::facts::VisualFacts,"
                     )
                     | ("ModelTable", "pub(crate) calculation_group: bool,")
+                    | ("ModelContext", "pub(crate) qna_only: bool,")
                     | ("ModelMeasure", "pub(crate) has_dynamic_format: bool,")
                     | (
                         "ModelColumn",

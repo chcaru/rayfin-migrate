@@ -8,6 +8,20 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Check Power BI saved state without guessing drill
+
+On a comparison rerun, a readable culture with only Q&A linguistic metadata no longer
+holds a page on its own. Nor does a plain slicer in any display mode; before, only a list
+slicer could pass. The slicer must have no saved selection and no entry in its own filter
+list, and the capture must still observe an empty slicer state. Three cases now hold a
+page that could pass before: a list slicer with an entry in its own filter list, with or
+without a condition, and a capture that describes empty drill state from the definition
+rather than observing it. The live result in #114 used the latter kind of capture: this
+build would hold the two charts that matched then, and the copy with one changed value
+would end with exit 5 instead of 1. We have not repeated that run. Offline scorecards
+get a new build commit and `rulesPrint`; both rule prints change. What the tool draws
+and which reports the command can compare are unchanged.
+
 ## 2026-12-25: Keep a Tableau constant axis on its own pane's rows
 
 Where only the finer of two nested panes draws an axis that is `MIN` of a number, the

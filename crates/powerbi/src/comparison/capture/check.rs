@@ -236,7 +236,7 @@ impl State {
         {
             return Some("sort");
         }
-        if !self.drill.value.is_empty() {
+        if self.drill.basis != Basis::Observed || !self.drill.value.is_empty() {
             return Some("drill");
         }
         if !self

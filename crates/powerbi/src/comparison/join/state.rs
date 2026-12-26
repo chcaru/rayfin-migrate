@@ -84,7 +84,8 @@ pub(super) fn expected(
                 && !(visual.status.read
                     && visual.slicer_objects_read
                     && visual.facts.plain_slicer_data
-                    && matches!(&visual.content, Some(Content::Slicer(mode)) if mode.as_str() == "Basic")))
+                    && visual.filters.is_empty()
+                    && matches!(&visual.content, Some(Content::Slicer(_)))))
         {
             return None;
         }
@@ -289,8 +290,9 @@ pub(super) struct PageClock<'a> {
 impl<'a> PageClock<'a> {
     pub(super) fn new(inv: &'a Inventory, state: &'a State) -> Option<Self> {
         let model = inv.model.as_ref()?;
+        let opaque_context = model.context.iter().any(|c| !c.status.read || !c.qna_only);
         if !model.status.read
-            || !model.context.is_empty()
+            || opaque_context
             || !inv.extensions.is_empty()
             || model
                 .tables
