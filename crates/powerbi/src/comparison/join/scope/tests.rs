@@ -443,7 +443,9 @@ fn sync_and_advanced_slicer_each_block_expected_state() {
     for advanced in [false, true] {
         let mut project = project();
         let inv = &mut project.inventory;
-        assert!(state::expected(inv, &inv.pages[0], settings()).is_some());
+        assert!(
+            state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_some()
+        );
         let visual = inv.pages.get_mut(0).unwrap().visuals.get_mut(0).unwrap();
         if advanced {
             visual.advanced_slicer = Some(AdvancedSlicer {
@@ -458,7 +460,7 @@ fn sync_and_advanced_slicer_each_block_expected_state() {
             });
         }
         assert!(
-            state::expected(inv, &inv.pages[0], settings()).is_none(),
+            state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_none(),
             "advanced={advanced}"
         );
     }
@@ -485,7 +487,8 @@ fn clock_checks_cover_filters_model_storage_and_measure_reach() {
             .bindings
             .lookup(page.name.as_deref().unwrap(), BAR)
             .unwrap();
-        let expected = state::expected(inv, page, settings()).unwrap();
+        let expected =
+            state::expected(inv, page, &project.production.bindings, settings()).unwrap();
         assert!(
             state::PageClock::new(inv, &expected.state)
                 .unwrap()
@@ -626,7 +629,7 @@ fn page_binding_filter_blockers_and_unread_slicer_prevent_expected_state() {
             }
         }
         assert!(
-            state::expected(inv, &inv.pages[0], settings()).is_none(),
+            state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_none(),
             "{case}"
         );
     }
@@ -636,7 +639,9 @@ fn page_binding_filter_blockers_and_unread_slicer_prevent_expected_state() {
 fn refused_saved_filter_has_no_expected_state() {
     let mut project = project();
     let inv = &mut project.inventory;
-    assert!(state::expected(inv, &inv.pages[0], settings()).is_some());
+    assert!(
+        state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_some()
+    );
     inv.pages
         .get_mut(0)
         .unwrap()
@@ -644,7 +649,9 @@ fn refused_saved_filter_has_no_expected_state() {
         .get_mut(0)
         .unwrap()
         .refused_by = Some(crate::codes::INVALID_VALUE);
-    assert!(state::expected(inv, &inv.pages[0], settings()).is_none());
+    assert!(
+        state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_none()
+    );
 }
 
 #[test]
@@ -716,6 +723,7 @@ fn and_filters_preserve_scoped_native_literals() {
     ] {
         let mut first = project();
         let mut second = project();
+        let bindings = &first.production.bindings;
         let inv = &mut first.inventory;
         let table = inv.model.as_mut().unwrap().tables.get_mut(0).unwrap();
         table
@@ -756,7 +764,7 @@ fn and_filters_preserve_scoped_native_literals() {
             left: b.boxed(first).unwrap(),
             right: b.boxed(second).unwrap(),
         });
-        let expected = state::expected(inv, &inv.pages[0], settings()).unwrap();
+        let expected = state::expected(inv, &inv.pages[0], bindings, settings()).unwrap();
         let [left, right] = expected.state.filters.value.as_slice() else {
             panic!("expected two flattened filters")
         };
@@ -849,7 +857,7 @@ fn unproved_saved_controls_have_no_expected_key() {
             _ => {}
         }
         assert!(
-            state::expected(inv, &inv.pages[0], settings()).is_none(),
+            state::expected(inv, &inv.pages[0], &project.production.bindings, settings()).is_none(),
             "{case}"
         );
     }

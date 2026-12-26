@@ -89,7 +89,7 @@ fn closed_sibling(
             .unwrap();
         levels[0]["active"] = json!(true);
         levels.push(next);
-        change(&mut v["visual"], &mut doc["pages"][0]["state"]);
+        change(&mut v["visual"], &mut doc["pages"][0]);
     });
     rekey(&mut doc);
     let mut fake = Fake {
@@ -109,10 +109,29 @@ fn closed_sibling(
     (out, fake)
 }
 
+fn set_bar_sort(bar: &mut Value, default: bool) {
+    let query = &mut bar["query"];
+    query["sortDefinition"] = json!({
+        "isDefaultSort": default,
+        "sort": [{
+            "field": query["queryState"]["Category"]["projections"][0]["field"],
+            "direction": "Ascending"
+        }]
+    });
+}
+
 #[test]
 fn closed_neighbor_does_not_hold_the_target() {
-    for case in ["closed-neighbor", "stacked-neighbor"] {
-        let (out, fake) = closed_sibling(case, |_, _| {});
+    for (case, default_sort) in [
+        ("closed-neighbor", false),
+        ("stacked-neighbor", false),
+        ("refused-default", true),
+    ] {
+        let (out, fake) = closed_sibling(case, |sibling, _| {
+            if default_sort {
+                set_bar_sort(sibling, true);
+            }
+        });
         let target = visual(&out, BAR);
         assert_eq!(
             target.values.outcome,
@@ -123,6 +142,84 @@ fn closed_neighbor_does_not_hold_the_target() {
         assert_eq!(visual(&out, TABLE).values.outcome, Outcome::NotProduced);
         assert!(fake.calls.iter().all(|(id, _, _)| id != TABLE));
         assert!(fake.counts.iter().all(|id| id != TABLE));
+    }
+}
+
+#[test]
+fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
+    for (case, direction) in [
+        ("refused-explicit-matching", Some(Direction::Asc)),
+        ("refused-explicit-missing", None),
+        ("refused-explicit-wrong", Some(Direction::Desc)),
+    ] {
+        let (out, fake) = closed_sibling(case, |sibling, page| {
+            set_bar_sort(sibling, false);
+            let visuals = page["visuals"].as_array_mut().unwrap();
+            let column =
+                visuals.iter().find(|v| v["sdkVisualId"] == BAR).unwrap()["columns"][0].clone();
+            let captured = visuals
+                .iter_mut()
+                .find(|v| v["sdkVisualId"] == TABLE)
+                .unwrap();
+            captured["columns"] = json!([column]);
+            captured["grainKeys"] = json!([column["id"]]);
+            if let Some(direction) = direction {
+                let sort = page["state"]["sort"]["value"].as_array_mut().unwrap();
+                sort.push(json!({
+                    "visualId": TABLE,
+                    "keys": [{"columnId": column["id"], "direction": direction}]
+                }));
+            }
+        });
+        let target = visual(&out, BAR);
+        if matches!(direction, Some(Direction::Asc)) {
+            assert_eq!(
+                target.values.outcome,
+                Outcome::ProducedValuesMatched,
+                "{case}: {:?}",
+                target.values.reasons
+            );
+            assert_eq!(visual(&out, TABLE).values.outcome, Outcome::NotProduced);
+            assert!(fake.calls.iter().all(|(id, _, _)| id != TABLE));
+            assert!(fake.counts.iter().all(|id| id != TABLE));
+        } else {
+            assert_eq!(target.values.reasons, [Reason::UnsupportedState], "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_default_sort_with_a_produced_or_ambiguous_binding_holds() {
+    for (case, duplicate) in [("produced-default", false), ("ambiguous-default", true)] {
+        let variant = ProjectVariant::new(case);
+        let bar = variant.visual(BAR);
+        edit(&bar, |v| set_bar_sort(&mut v["visual"], true));
+        if duplicate {
+            let twin = variant.visual("e2000000000000000009");
+            fs::create_dir_all(twin.parent().unwrap()).unwrap();
+            fs::copy(&bar, twin).unwrap();
+        }
+        let mut fake = Fake {
+            count: Some(3),
+            ..Default::default()
+        };
+        let out = compare(&variant.open(), &capture(), &mut fake);
+        let target = visual(&out, BAR);
+        assert_eq!(
+            target.values.reasons,
+            [if duplicate {
+                Reason::AmbiguousResult
+            } else {
+                Reason::UnsupportedState
+            }],
+            "{case}: target: {:?}",
+            target.values.reasons
+        );
+        assert_eq!(
+            visual(&out, LINE).values.reasons,
+            [Reason::UnsupportedState],
+            "{case}: neighbour"
+        );
     }
 }
 
@@ -147,7 +244,7 @@ fn unread_or_drilled_neighbors_hold_the_page() {
         "assumed-drill",
         "observed-drill",
     ] {
-        let (out, _) = closed_sibling(case, |sibling, state| match case {
+        let (out, _) = closed_sibling(case, |sibling, page| match case {
             "saved-expansion" => sibling["expansionStates"] = json!([]),
             "switched-level" => {
                 let levels = &mut sibling["query"]["queryState"]["Category"]["projections"];
@@ -163,8 +260,8 @@ fn unread_or_drilled_neighbors_hold_the_page() {
                     "queryRef": "Invented.Cohort"
                 }]});
             }
-            "assumed-drill" => state["drill"]["basis"] = json!("fromDefinition"),
-            _ => state["drill"]["value"] = json!([{"visualId": TABLE}]),
+            "assumed-drill" => page["state"]["drill"]["basis"] = json!("fromDefinition"),
+            _ => page["state"]["drill"]["value"] = json!([{"visualId": TABLE}]),
         });
         assert_eq!(
             visual(&out, BAR).values.reasons,

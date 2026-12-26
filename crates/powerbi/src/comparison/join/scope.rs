@@ -218,7 +218,9 @@ impl ComparisonProject {
                         .map(|v| v.id().to_owned())
                         .collect();
                 }
-                let expected = settings.and_then(|s| state::expected(&self.inventory, page, s));
+                let expected = settings.and_then(|s| {
+                    state::expected(&self.inventory, page, &self.production.bindings, s)
+                });
                 let clock = OnceCell::new();
                 for source in page.visuals.iter() {
                     let name = source.name.as_deref().unwrap_or("");

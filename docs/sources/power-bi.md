@@ -1133,8 +1133,11 @@ producer's bindings and follows the emitted zone, sheet and static query. It
 reports exclusions and retains the producer's refusal code for a placeholder.
 It derives the expected saved-open key from the local definition and independently
 verified run settings. A capture supplies observed state, not the expected state.
-The saved-open proof does not cover bookmarks, default sort, hierarchies,
-synced or restricted slicers, or filters other than literal `in` and `And`.
+The saved-open proof does not cover bookmarks, hierarchies, synced or restricted
+slicers, or filters other than literal `in` and `And`. It leaves a default sort
+out of the expected state if the visual has no produced query, but keeps any
+explicit sort. A default sort on a produced chart still holds the page, as
+does a default sort whose visual binding is ambiguous.
 With observed empty drill, a readable bar can have one active category followed by
 one explicitly inactive category and one value, with no other field wells. The bar
 itself is still refused, but that closed level does not hold its neighbours. Any other

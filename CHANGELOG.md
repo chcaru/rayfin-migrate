@@ -8,6 +8,14 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Leave default sort out of Power BI state for an undrawn visual
+
+On a comparison rerun, a visual with no produced query no longer holds the other
+charts on its page just for having a default sort. It is still not drawn or compared.
+Explicit sort stays in the expected state. A default sort on a produced chart or an
+ambiguous binding still holds the page. Both rule prints change. On an offline rerun
+the scorecard gets a new `rulesPrint` and build commit only.
+
 ## 2026-12-25: Compare Power BI values beside a closed bar level
 
 On a comparison rerun, a readable bar with one active category, one explicitly closed

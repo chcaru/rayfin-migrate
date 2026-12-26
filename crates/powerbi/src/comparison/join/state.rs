@@ -7,7 +7,7 @@ use crate::{
         Content, Field, FieldKind, FieldScope, Filter as SavedFilter, Inventory, ModelCatalog,
         ModelColumn, ModelTable, Page, Predicate, Scalar,
     },
-    produce::VisualBinding,
+    produce::{BindingRefusal, BindingView, VisualBinding},
 };
 
 use super::{Settings, unique};
@@ -36,6 +36,7 @@ pub(super) struct ExpectedState {
 pub(super) fn expected(
     inv: &Inventory,
     page: &Page,
+    bindings: &BindingView,
     settings: Settings<'_>,
 ) -> Option<ExpectedState> {
     let id = page.name.as_deref()?;
@@ -134,9 +135,15 @@ pub(super) fn expected(
                     || p.field.level.is_some()
             })
             || (multi_level_bar && !closed)
-            || query.default_sort == Some(true)
         {
             return None;
+        }
+        if query.default_sort == Some(true) {
+            // A visual with no query has no verdict, so its default order cannot matter.
+            match bindings.lookup(id, visual.name.as_deref()?) {
+                Err(BindingRefusal::Unbound) => continue,
+                _ => return None,
+            }
         }
         if !query.sort.is_empty() {
             let keys = query
