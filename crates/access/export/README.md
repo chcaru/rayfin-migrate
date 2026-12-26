@@ -5,9 +5,10 @@ saved, and the engine's inventory and values. The package is a second witness, n
 source of the bundle's row values. The reader in `rfm-access` needs neither Access nor its
 database engine.
 
-A bundle contains private database values, including rows, expressions and whole attached files. Its privacy
-promise is narrower: it omits facts about the machine and person that made it, and
-represents structured connections by kind and digest, not by their original strings.
+A bundle contains private database values, including rows, expressions and whole attached files.
+The exporter removes saved timestamps and printer blocks and represents structured connections
+by kind and digest, not by their original strings. With `-FormsSources` it also holds your
+Windows regional settings.
 The inventory of a standalone template keeps its original values and is private too.
 Only the inventory command's `--summary` is intended for sharing counts.
 
@@ -22,15 +23,17 @@ oracle/
   tables/<id>-a<n>.jsonl
   queries/<id>.rows
 export.log
+forms-sources.json     only with -FormsSources
 ```
 
 `package.accdt` is the template including rows. `oracle.json` indexes the package, every
 exported table's row and hash files, each complete version 2 attachment part,
 and every exported query result. The table and query folders
 exist only if they contain an indexed file. A reader refuses other files and directories,
-including `.work`, links, and junctions. `export.log` is the one exception: the writer
-produces it for a person, without object names, values, host details, or a time of export.
-It is not indexed and the reader never opens it.
+including `.work`, links, and junctions. Two root files are exceptions: `export.log` and
+`forms-sources.json`. The writer produces `export.log` for a person, without object names,
+values, host details, or a time of export. Neither file is indexed and the bundle reader
+never opens either.
 
 The writer requires an absent or empty output folder. Neither the output folder nor
 its `.work` may itself be a link or junction. The writer keeps private copies in
@@ -58,7 +61,8 @@ folder that is not synced.
 Write the manifest to a temporary file beside its final name, with `"complete": true` as
 the final member, then rename it into place. A partial manifest, a missing manifest, or a
 manifest not marked complete is never a successful export. Two exports of the same
-database on the same Windows and .NET Framework build must produce identical files.
+database on the same Windows and .NET Framework build and, with `-FormsSources`, the same
+regional settings must produce identical files.
 
 Text is UTF-8 without a byte order mark, with LF line endings. Paths in the oracle use `/`
 and are relative to `oracle/`. Table ordinals are `t0001`, `t0002`, and so on; query
@@ -66,10 +70,11 @@ ordinals are `q0001`, `q0002`, and so on. The numeric part has at least four dig
 sequence starts at one, ordering names by their UTF-16 code units, not by locale and
 without folding case. A database name is never used in a filesystem path.
 
-To export a database you own or trust:
+From the clone's root, export a database you own or trust. Use an input file
+and an unused output path outside the clone:
 
 ```powershell
-powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database .\synthetic.accdb -Out .\bundle
+powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database ..\synthetic.accdb -Out ..\private-access-export
 ```
 
 If the PowerShell host's policy is `Restricted`, allow scripts for that one process.
@@ -84,6 +89,16 @@ inspect only a private database copy without starting Access. That mode leaves
 `<Out>\engine-oracle.json` with `package: null` and `complete: false`. It does
 not write `oracle\oracle.json` and cannot produce a complete bundle. The exporter
 refuses compiled or password-protected databases and databases with a lock file beside them.
+
+Add `-FormsSources` to a complete export to write `<Out>\forms-sources.json` for `access forms`.
+The private record holds saved-query and field names, field type codes, sizes, precision
+and scale, and your Windows regional settings, including Access's month and day names.
+Unread queries have a reason and, when available, an engine error number. The file has no
+database values, rows, SQL, connection paths or credentials. It is limited to 8 MiB and
+is installed before the complete bundle manifest. Do not combine `-FormsSources` with
+`-EngineOnly`. If the export stops late, a `forms-sources.json.pending` can stay
+in the output folder. It is private too: delete it after the export's processes have
+stopped.
 
 `-TimeLimitSeconds` defaults to 900 and accepts 1–3,600. Access opens a separate private
 copy with code disabled. The exporter removes startup properties from that copy and
@@ -154,7 +169,7 @@ It is not an entry in an oracle, because the export did not finish.
 | Encoded cell | 1 MiB | Version 1 |
 | Encoded row | 4 MiB including tabs and LF | Version 1 |
 | Manifest | 32 MiB | Version 1 |
-| Bundle | 512 MiB including manifest and indexed files, not `export.log` | Version 1 |
+| Bundle | 512 MiB including manifest and indexed files, not `export.log`; the exporter also counts `forms-sources.json` | Version 1 |
 | Version 2 attachment data | 512 KiB per file, 16 MiB and 10,000 occurrences per table; 4 MiB per encoded parent line | Bounds for reading and writing child tables |
 
 `-MaxRowsPerTable` defaults to 100,000, because the writer holds one table's rows to

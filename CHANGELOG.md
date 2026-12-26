@@ -10,6 +10,15 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Name unread sources in Access forms
+
+`export.ps1 -FormsSources` writes the saved-query field metadata and regional settings that
+`access forms` needs, without writing rows to that record.
+
+`access forms` names each source of a form that the engine record marks as not read,
+instead of saying that its bound fields are missing. `access inventory`, `access data`, and
+`access datasheet` ignore a root `forms-sources.json` file when opening an export bundle.
+
 ## 2026-12-25: Keep a place for an unshared Access picture
 
 `access forms` keeps the name, position and size of an Image control whose picture it cannot

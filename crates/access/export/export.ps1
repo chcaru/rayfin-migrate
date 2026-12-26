@@ -7,6 +7,7 @@ param(
     [ValidatePattern('^DAO\.DBEngine\.[0-9]{1,6}$')][string]$EngineProgId = 'DAO.DBEngine.120',
     [int]$TimeLimitSeconds = 900,
     [switch]$EngineOnly,
+    [switch]$FormsSources,
     [switch]$AllowAutoExec,
     [Parameter(DontShow)][long]$DeadlineTicks,
     [Parameter(DontShow)][ValidatePattern('^[0-9a-f]{32}$')][string]$WorkId
@@ -20,6 +21,7 @@ $script:MaxStatementBytes = 1048576
 $script:MaxCellBytes = 1048576
 $script:MaxRowBytes = 4194304
 $script:MaxOracleBytes = 33554432
+$script:MaxFormsSourceBytes = 8MB
 $script:MaxBundleBytes = 536870912
 $script:MaxRows = 1000000
 $script:MaxTables = 32768
@@ -1110,12 +1112,17 @@ function Read-ResultColumns($Recordset) {
             $precision = Get-ReadProperty $field 'Precision'
             $scale = Get-ReadProperty $field 'Scale'
         }
+        $name = Read-Name $field.Name
         $columns.Add(@{
             ordinal = $columns.Count
             schema = [ordered]@{
-                name = (Read-Name $field.Name); typeCode = $code; type = $script:ValueTypes[$code]
+                name = $name; typeCode = $code; type = $script:ValueTypes[$code]
                 scale = $(if ($null -ne $scale) { [int]$scale })
             }
+            source = $(if ($FormsSources) {
+                try { [ordered]@{ name = $name; type = $code; size = [int]$field.Size; precision = $precision; scale = $scale } }
+                catch { $null }
+            })
             supported = ($null -ne $script:ValueTypes[$code] -and
                 ($code -ne 20 -or ($null -ne $scale -and $null -ne $precision -and [int]$precision -le 28)))
         })
@@ -1135,6 +1142,7 @@ function Read-QueryResult($Definition, $Plan, [string]$Folder, [string]$Work, $B
     }
     try {
         $columns = Read-ResultColumns $records
+        if ($FormsSources) { $Plan.formsColumns = $columns }
         $supported = $true
         foreach ($column in $columns) {
             if ($column.supported) { continue }
@@ -1194,6 +1202,19 @@ function Write-ExportConsole([string]$Line) {
     $prefix = if ($script:IsWorker) { 'rfm: ' } else { '' }
     [Console]::Error.WriteLine($prefix + $Line)
 }
+function Add-FormsSource($Plan, $Budget) {
+    Assert-ExportTime
+    $id = 'query:' + $Plan.item.name.Replace('%', '%25').Replace('/', '%2F')
+    $columns = @($Plan.formsColumns | ForEach-Object { $_.source })
+    $entity = if ($columns.Count -and $null -notin $columns) { [ordered]@{ columns = $columns } } else {
+        [ordered]@{ notJudged = $(if ($Plan.reason) { $Plan.reason } else { 'noFields' }); engineErrorNumber = $Plan.failure.error }
+    }
+    $json = ConvertTo-Json -InputObject ([ordered]@{ $id = $entity }) -Compress -Depth 5
+    $Budget.formsBytes += $script:Utf8.GetByteCount($json) - 1
+    if ($Budget.formsBytes -gt $script:MaxFormsSourceBytes) { Stop-Export 'The forms source record exceeds the byte limit.' }
+    $Budget.forms.Add($json.Substring(1, $json.Length - 2))
+}
+
 function Read-Queries($Engine, $Descriptions, $External, [bool]$Sandbox, [string]$Folder,
     [string]$Work, [string]$EngineCopy, [string]$Log, $Budget, $Findings, $Locus) {
     $copy = $null
@@ -1249,6 +1270,11 @@ function Read-Queries($Engine, $Descriptions, $External, [bool]$Sandbox, [string
                     Read-QueryResult $definition $plan $Folder $Work $Budget $Findings
                 } catch { $plan.reason = 'failed'; $plan.failure = Get-ReadFailure $_ }
             }
+            if ($FormsSources -and $plan.reason -eq 'parameters') {
+                try { $plan.formsColumns = Read-ResultColumns ($copy.QueryDefs.Item($query.name)) }
+                catch { [void](Get-ReadFailure $_) }
+            }
+            if ($FormsSources) { Add-FormsSource $plan $Budget }
             if ($null -ne $plan.reason) {
                 $details = [ordered]@{ query = $query.id; reason = $plan.reason }
                 if ($plan.reason -eq 'failed') {
@@ -1469,6 +1495,9 @@ function Complete-Export([int]$Status, [bool]$Clean, [string]$Folder, [bool]$Ins
     if (-not $Clean) { return 1 }
     if (-not $InspectOnly) {
         $manifest = [IO.Path]::Combine($Folder, 'oracle', 'oracle.json')
+        if ($FormsSources) {
+            [IO.File]::Move([IO.Path]::Combine($Folder, 'forms-sources.json.pending'), [IO.Path]::Combine($Folder, 'forms-sources.json'))
+        }
         [IO.File]::Move("$manifest.pending", $manifest)
     }
     0
@@ -1510,6 +1539,7 @@ function Invoke-EngineExport($Engine, [string]$Source, [string]$Folder, $Locus) 
     $findings = [Collections.Generic.List[object]]::new()
     $external = [Collections.Generic.HashSet[string]]::new($script:OrdinalIgnoreCase)
     $budget = @{ remaining = [long]$script:MaxBundleBytes }
+    if ($FormsSources) { $budget.forms = [Collections.Generic.List[string]]::new(); $budget.formsBytes = 0L }
     try {
         $skippedMacros = 0L
         $macros = Read-Documents $db 'Scripts' $Locus ([ref]$skippedMacros)
@@ -1579,6 +1609,7 @@ function Invoke-ExportWorker([string]$Shell, [string]$Source, [string]$Folder, $
         '-EngineProgId', $EngineProgId, '-TimeLimitSeconds', [string]$TimeLimitSeconds,
         '-DeadlineTicks', [string]$script:DeadlineTicks, '-WorkId', $Locus.workId)
     if ($EngineOnly) { $arguments += '-EngineOnly' }
+    if ($FormsSources) { $arguments += '-FormsSources' }
     if ($AllowAutoExec) { $arguments += '-AllowAutoExec' }
     $info = [Diagnostics.ProcessStartInfo]::new($Shell, (Format-ProcessArguments $arguments))
     $info.UseShellExecute = $false
@@ -1637,6 +1668,7 @@ function Resolve-ExportOutputPath([string]$Path) {
 }
 
 function Invoke-Exporter($Locus) {
+    if ($FormsSources -and $EngineOnly) { Stop-Export 'Do not combine -FormsSources with -EngineOnly.' }
     if (-not $Database -or -not $Out) {
         Stop-Export 'Specify -Database and -Out.'
     }

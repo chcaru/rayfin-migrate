@@ -314,8 +314,11 @@ Rules for what it writes:
     tables/<id>.hashes     the hash of each of those rows, one per line, in the same order
     queries/<id>.rows      the rows a select query returns, canonical, one per line
   export.log               what was done, skipped and refused; no value from the database
+  forms-sources.json       private query field metadata and regional settings; only with -FormsSources
 ```
 
+- A root `forms-sources.json`, if present, is not read or indexed by the bundle proof.
+  Older versions refuse a bundle with this file as an unexpected file or directory.
 - `<id>` is an ordinal the exporter assigns (`t0001`, `q0001`): an object's name can hold any
   character and never becomes a file name. `oracle.json` maps ids to names.
 - `oracle.json` holds: the versions; the database's size and digest and the package's digest;
@@ -883,13 +886,30 @@ form. A path through a subform control is admitted for the form it contains at l
 An unsupported filter, computed argument, or other condition takes the whole macro off the
 list. That handler and any named macro handler stay finishing slots (`ACC0603`).
 
-`rayfin-migrate access forms <package.accdt> --sources <engine.json> --form <name>` writes the
-data app input for the host, its subforms, and reachable navigation targets. Repeat `--form` for
-additional hosts. The input is as sensitive as the database. The package supplies form designs
-and table schema; the engine record supplies view columns, stated SQL list order, regional
-settings, and a type for any untyped inventory field it matches exactly. An untyped field
-without a matching engine type stops assembly. The reference is used for validation, not
-assembly.
+`export.ps1 -FormsSources` also writes `forms-sources.json`: your regional settings and the
+names and types of saved-query fields, and no rows or database values. With it, `access forms`
+prints the app input as JSON for a form that has no data, or that reads local tables and saved
+queries. It names every source the exporter could not read. It refuses a form with a list
+built from SQL text or a total over an expression. The app has no data source yet: a form
+bound to data shows an error, not rows.
+
+Run from the clone's root. Keep the input outside the clone and choose unused
+paths outside it for the export and package copy:
+
+```powershell
+powershell.exe -NoProfile -File .\crates\access\export\export.ps1 -Database ..\Input.accdb -Out ..\private-access-export -FormsSources
+Copy-Item ..\private-access-export\package.accdt ..\MyApp.accdt
+rayfin-migrate access forms ..\MyApp.accdt --sources ..\private-access-export\forms-sources.json --form "MyForm"
+```
+
+The copy gives the app its name: use the file stem you want and keep the copy outside the
+bundle. Use the package and the record of the same export. `access forms` does not check
+that they belong together. The command writes no file; save its stdout as UTF-8 without
+a byte order mark. Repeat `--form` for additional hosts. Keep the export,
+sidecar and generated input private.
+The sidecar is not fixture data and the bundle proof does not read it.
+The package supplies the form designs and table schema. An untyped field without a matching
+engine type stops assembly. The reference is used for validation, not assembly.
 
 The kit's `RecordReader` reads records, counts, and aggregates one entity at a time. Columns
 marked exact preserve all decimal digits when read from JSON numbers or decimal strings;
@@ -1357,7 +1377,7 @@ inventory's codes, a message names objects and never holds a value.
 | Code | Severity | Meaning |
 |---|---|---|
 | `ACC0601` | warning | A control's kind, or the unshared picture of an Image control, is not carried; it is a residue item, and the form keeps a named place (a slot) for the finishing step to fill |
-| `ACC0602` | warning | An expression is outside the admitted subset (literals, field and control references, `&`, `+`, `-`, `*`, `/`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `IIf`, `Nz`, `Sum` and `Count`), or does arithmetic on exact numbers that is not admitted; its value comes from a slot |
+| `ACC0602` | warning | An expression could not be checked because the form's source was unread, is outside the admitted subset (literals, field and control references, `&`, `+`, `-`, `*`, `/`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `IIf`, `Nz`, `Sum` and `Count`), or does arithmetic on exact numbers that is not admitted; its value comes from a slot |
 | `ACC0603` | warning | A macro is off the closed list; it goes to the finishing step |
 | `ACC0604` | warning | A form allows writes on a source the tool reads only (a view, a grouped or `DISTINCT` select, or a select that does not return one table's key); drawn read only |
 | `ACC0605` | info | A subform is not linked by fields; the message gives the reason |
@@ -1366,6 +1386,7 @@ inventory's codes, a message names objects and never holds a value.
 | `ACC0608` | error | A record source or row source has parameters, a connection, a subquery, an external or unproved input or name, syntax the reader does not read, a saved-query chain deeper than 32 or circular, a call to a domain function, `Eval` or the database's VBA, or a form reference that cannot become a page filter |
 | `ACC0609` | warning | A plain ControlSource does not name a field in its record source |
 | `ACC0610` | warning | An engine metadata entry was skipped |
+| `ACC0611` | warning | A named source of the form was not read, so its fields are not known |
 
 The form reader does not establish locality through a subquery in a saved query design.
 A subquery in a field, criterion, join, `HAVING`, `ORDER BY` or `GROUP BY` is refused

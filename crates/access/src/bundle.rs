@@ -51,13 +51,14 @@ pub use rows::{Cell, Row};
 
 const ORACLE: &str = "oracle/oracle.json";
 const PACKAGE: &str = "package.accdt";
+const FORMS_SOURCES: &str = "forms-sources.json";
 // Each attachment index costs at least 80 manifest bytes (path, hash and JSON
 // syntax). The JSON element limit separately caps manifest decoding.
 const MAX_FILES: u64 =
-    3 + 2 * v1::MAX_TABLES as u64 + v1::MAX_QUERIES as u64 + v1::MAX_ORACLE_BYTES / 80;
+    4 + 2 * v1::MAX_TABLES as u64 + v1::MAX_QUERIES as u64 + v1::MAX_ORACLE_BYTES / 80;
 const INDEX_RECORD_BYTES: u64 = 512;
 const DIRECTORY_NAME_BYTES: u64 = 1_024;
-const MAX_LAYOUT_COMPONENT_BYTES: usize = "t32768-a255.jsonl".len();
+const MAX_LAYOUT_COMPONENT_BYTES: usize = FORMS_SOURCES.len();
 
 fn bundle_budget(dir: &Path) -> ReadBudget {
     let path_bytes = 2 * (dir.as_os_str().len() as u64 + 64);
@@ -382,7 +383,7 @@ fn visit_payload(
     let oracle = read_oracle(&manifest, &read_budget)?;
     drop(manifest);
     let index = file_index(&oracle, &read_budget)?;
-    let mut files_left = index.files.len() + 1;
+    let mut files_left = index.files.len() + 2;
     check_layout(dir, "", &index, &mut files_left, &read_budget)?;
 
     let mut payload = Payload {
@@ -607,7 +608,8 @@ fn check_layout(
         } else {
             *files_left = files_left.checked_sub(1).ok_or(Error::UnexpectedEntry)?;
             if !(metadata.is_file()
-                && (relative == "export.log" || index.files.contains(&relative)))
+                && (matches!(relative.as_str(), "export.log" | FORMS_SOURCES)
+                    || index.files.contains(&relative)))
             {
                 return Err(Error::UnexpectedEntry);
             }

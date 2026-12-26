@@ -561,6 +561,32 @@ function Remove-AccessStartupProperties([string]$Path) {
     $removed
 }
 
+function Read-FormsRegional($App) {
+    $keys = [ordered]@{
+        localeName = 'LocaleName'; decimal = 'sDecimal'; groupingSymbol = 'sThousand'; grouping = 'sGrouping'
+        digits = 'iDigits'; leadingZero = 'iLZero'; negativeNumber = 'iNegNumber'; negativeSign = 'sNegativeSign'
+        currencySymbol = 'sCurrency'; currencyPositive = 'iCurrency'; currencyNegative = 'iNegCurr'; currencyDigits = 'iCurrDigits'
+        currencyDecimal = 'sMonDecimalSep'; currencyGroupingSymbol = 'sMonThousandSep'; currencyGrouping = 'sMonGrouping'
+        dateSeparator = 'sDate'; shortDate = 'sShortDate'; longDate = 'sLongDate'; timeSeparator = 'sTime'
+        longTime = 'sTimeFormat'; shortTime = 'sShortTime'; am = 's1159'; pm = 's2359'
+    }
+    $settings = [ordered]@{}
+    foreach ($key in $keys.Keys) {
+        $settings[$key] = Get-ItemPropertyValue -LiteralPath 'HKCU:\Control Panel\International' -Name $keys[$key] -ErrorAction Stop
+    }
+    foreach ($key in 'digits', 'negativeNumber', 'currencyPositive', 'currencyNegative', 'currencyDigits') { $settings[$key] = [int]$settings[$key] }
+    $settings.leadingZero = $settings.leadingZero -ceq '1'
+    $patterns = [ordered]@{ months = 'mmmm'; monthsShort = 'mmm'; days = 'dddd'; daysShort = 'ddd' }
+    foreach ($key in $patterns.Keys) {
+        $last = if ($key.StartsWith('months')) { 12 } else { 7 }
+        $settings[$key] = @(for ($i = 1; $i -le $last; $i++) {
+            $date = if ($last -eq 12) { "2000, $i, 1" } else { "2000, 1, 1 + $i" }
+            [string]$App.Eval(('Format(DateSerial({0}), "{1}")' -f $date, $patterns[$key]))
+        })
+    }
+    $settings
+}
+
 function Save-AccessPackage($State, [string]$Package) {
     $copy = Join-Path $State.work 'access.accdb'
     [void](Copy-EngineDatabase $State.database $copy)
@@ -610,6 +636,7 @@ function Save-AccessPackage($State, [string]$Package) {
         $app.Visible = $false
         $app.AutomationSecurity = 3
         if ($app.Visible -or $app.AutomationSecurity -ne 3) { Stop-Export 'Access did not confirm safe automation settings.' }
+        if ($FormsSources) { $State.regional = Read-FormsRegional $app }
         $app.OpenCurrentDatabase($copy, $true)
         $forms = Close-StartupObjects $app 'Forms' 2
         $reports = Close-StartupObjects $app 'Reports' 3
@@ -672,6 +699,19 @@ function Save-AccessPackage($State, [string]$Package) {
     "Access process $closed; watchdog did not fire.$duration"
 }
 
+function Write-FormsSources($State) {
+    $regional = ConvertTo-Json -InputObject $State.regional -Compress -Depth 4
+    $record = '{"version":1,"complete":true,"regional":' + $regional +
+        ',"entities":{' + ($State.budget.forms -join ',') + "}}`n"
+    $bytes = $script:Utf8.GetBytes($record)
+    if ($bytes.Length -gt $script:MaxFormsSourceBytes) { Stop-Export 'The forms source record exceeds the byte limit.' }
+    Test-PayloadBudget $State.budget $bytes.Length
+    $path = Join-Path $State.folder 'forms-sources.json.pending'
+    $file = [IO.File]::Open($path, [IO.FileMode]::CreateNew)
+    try { $file.Write($bytes, 0, $bytes.Length) } finally { $file.Dispose() }
+    $State.budget.remaining -= $bytes.Length
+}
+
 function Complete-AccessExport($State, $Locus) {
     $Locus.value = 'Access package save'
     $raw = Join-Path $State.work 'saved.accdt'
@@ -694,6 +734,7 @@ function Complete-AccessExport($State, $Locus) {
     $Locus.value = 'bundle publication'
     $oracle = Join-Path $State.folder 'oracle'
     [void][IO.Directory]::CreateDirectory($oracle)
+    if ($FormsSources) { Write-FormsSources $State }
     Write-PrivateManifest $State.work $manifest $State.budget
     $pending = Join-Path $oracle 'oracle.json.pending'
     [IO.File]::Move((Join-Path $State.work 'engine-oracle.json'), $pending)

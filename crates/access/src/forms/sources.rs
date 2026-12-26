@@ -32,8 +32,8 @@ pub enum ViewSource {
         /// Stated ordering when not available from a design.
         order: Vec<OrderTerm>,
     },
-    /// The engine could not read the view.
-    NotJudged,
+    /// The engine could not read the view: safe reason and optional engine error.
+    NotJudged(&'static str, Option<i32>),
 }
 
 /// An engine-reported field, with its read representation.
@@ -67,6 +67,7 @@ struct EngineEntity {
     #[serde(default)]
     order: Vec<OrderTerm>,
     not_judged: Option<String>,
+    engine_error_number: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -189,14 +190,28 @@ impl Sources {
                 continue;
             }
             let view = match (entity.columns, entity.not_judged) {
-                (Some(columns), None) => ViewSource::Read {
-                    columns: columns
+                (Some(columns), None) if !columns.is_empty() => {
+                    let order = entity.order;
+                    match columns
                         .into_iter()
                         .map(SourceColumn::from_engine)
-                        .collect::<Result<_, _>>()?,
-                    order: entity.order,
-                },
-                (None, Some(_)) => ViewSource::NotJudged,
+                        .collect::<Result<_, _>>()
+                    {
+                        Ok(columns) => ViewSource::Read { columns, order },
+                        Err(_) => ViewSource::NotJudged("Unsupported field type", None),
+                    }
+                }
+                (Some(_), None) => ViewSource::NotJudged("The engine gave no fields", None),
+                (None, Some(reason)) => ViewSource::NotJudged(
+                    match (reason.as_str(), entity.engine_error_number) {
+                        ("failed", Some(3085)) => {
+                            "The query calls a function that the engine does not have outside Access"
+                        }
+                        ("parameters", _) => "The query needs parameters",
+                        _ => "The engine did not read this source",
+                    },
+                    entity.engine_error_number,
+                ),
                 _ => {
                     return Err(
                         "Expected columns or a reason the engine could not read them.".into(),
@@ -379,7 +394,7 @@ mod tests {
         }"#).unwrap();
         assert!(matches!(
             sources.views["query:Example"],
-            ViewSource::NotJudged
+            ViewSource::NotJudged(..)
         ));
     }
 }

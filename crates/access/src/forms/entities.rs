@@ -106,8 +106,8 @@ impl<'a> Entities<'a> {
         })
     }
 
-    fn view(&self, node: &NodeId) -> Option<&'a ViewSource> {
-        let id = node.as_str();
+    fn view(&self, id: impl AsRef<str>) -> Option<&'a ViewSource> {
+        let id = id.as_ref();
         self.budget
             .ordered_probe(self.sources.views.len(), id.len())
             .ok()?;
@@ -133,6 +133,10 @@ impl<'a> Entities<'a> {
         let entity = self.output.get(entity)?;
         let found = projection::find(self.budget, &entity.fields, name, |field| &field.name)?;
         (entity.source_order.as_ref() != Some(&found.name)).then_some(found)
+    }
+
+    pub(super) fn unread(&self, id: &str) -> bool {
+        matches!(self.view(id), Some(ViewSource::NotJudged(..)))
     }
 
     pub(super) fn field_design(&self, form: &Design, field: &str) -> Option<&'a Field> {
@@ -442,7 +446,16 @@ impl<'a> Entities<'a> {
                                 })
                                 .collect::<Result<_, Spent>>()?
                         }
-                        Some(ViewSource::NotJudged) => Vec::new(),
+                        #[expect(clippy::disallowed_methods, reason = "budgeted diagnostic")]
+                        Some(ViewSource::NotJudged(reason, error)) => {
+                            let error = error.map_or_else(String::new, |n| format!(" (error {n})"));
+                            let message = format!("{reason}{error}, so its fields are not known.");
+                            budget.output_records::<Diagnostic>(1)?;
+                            budget.charge_text(node.as_str().len() + message.len())?;
+                            let warning = Diagnostic::warning(codes::UNREAD_FORM_SOURCE, message);
+                            diagnostics.push(warning.with_node(node.clone()));
+                            Vec::new()
+                        }
                         None => {
                             return Err(AssemblyError::Unsupported(format!(
                                 "missing engine source {node}"

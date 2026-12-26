@@ -263,6 +263,12 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn exporter_captures_forms_fields_and_withholds_incomplete_bundles() {
+        assert_offline_exporter_test(r"tests\exporter-forms-sources.ps1");
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn every_named_export_limit_passes_at_the_limit_and_refuses_one_more() {
         use super::super::rows::{Cell, hash_row};
 

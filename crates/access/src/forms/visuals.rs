@@ -317,10 +317,13 @@ impl Build<'_> {
             return Ok(Binding::Unbound);
         }
         let field = |name: &str| self.entities.field(context.record?.read.as_str(), name);
+        let unread = |b: &Self| matches!(context.record, Some(r) if b.entities.unread(&r.read));
         if !source.starts_with('=') {
             let name = unbracket(source);
             let name = if let Some(field) = field(name) {
                 &field.name
+            } else if unread(self) {
+                name
             } else {
                 site.report(
                     &mut self.diagnostics,
@@ -369,11 +372,16 @@ impl Build<'_> {
             expr = None;
         }
         if expr.is_none() {
+            let message = if unread(self) {
+                "The control's value expression could not be checked, because the form's source was not read."
+            } else {
+                "The control's value expression is outside the supported subset."
+            };
             site.report(
                 &mut self.diagnostics,
                 codes::EXPRESSION_NOT_ADMITTED,
                 Severity::Warning,
-                "The control's value expression is outside the supported subset.".into(),
+                message.into(),
             );
             self.slots.push(slot(
                 context.id,

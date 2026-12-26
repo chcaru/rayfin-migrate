@@ -55,6 +55,24 @@ at 3.00 and 5.00 million nodes took 5.01 and 10.64 seconds, with peak private co
 317 MiB respectively. Weigh leaving out only the rows part that is over the limit, by name, before
 raising the cap.
 
+## Access forms: exact arithmetic when a source is unread
+
+**Open; follow up in the second part of the engine record.** `ACC0611` names an unread
+source, but arithmetic through a control bound to that source can miss `ACC0602`. For
+example, a control named `Price` bound to field `Price` makes `=[Price]*2` resolve to
+the control. With no field type to consult, the reader admits the expression as if
+the field were not exact. Treat a field-bound control on an unread source as exact
+for this check and test it with that pair of controls.
+
+Other open source-record diagnostics:
+
+- Give the exporter's `noFields` reason the specific text "The engine gave no
+  fields", rather than the generic unread-source text.
+- When `-FormsSources` succeeds, report that the record was written and how many
+  queries the exporter could not read, without naming them in the export log.
+- When a required Windows regional setting cannot be read, name the setting,
+  not its value. The exporter already stops without guessing.
+
 ## Good first contributions
 
 Small and self-contained. Worksheet changes can be proven with unit tests and a synthetic workbook

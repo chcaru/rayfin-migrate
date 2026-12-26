@@ -79,6 +79,68 @@ fn datasheet_refusal(source: &Path, field: &str, code: &str) {
 }
 
 #[test]
+fn forms_sources_sidecar_does_not_change_bundle_readers() {
+    fn files(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut files = fs::read_dir(dir)
+            .unwrap()
+            .flat_map(|entry| {
+                let entry = entry.unwrap();
+                let name = entry.file_name().into_string().unwrap();
+                if entry.file_type().unwrap().is_dir() {
+                    files(&entry.path())
+                        .into_iter()
+                        .map(|(child, bytes)| (format!("{name}/{child}"), bytes))
+                        .collect()
+                } else {
+                    vec![(name, fs::read(entry.path()).unwrap())]
+                }
+            })
+            .collect::<Vec<_>>();
+        files.sort();
+        files
+    }
+
+    let source = bundle("synthetic4");
+    fs::write(source.dir().join("export.log"), b"Invented export log.\n").unwrap();
+    let workspace = Fixture::new("sentinel", b"");
+    let run = |prefix| {
+        let dir = workspace.dir().join(prefix);
+        fs::create_dir(&dir).unwrap();
+        let project = dir.join("project");
+        let page = dir.join("page");
+        let commands = [
+            ("inventory", inventory(source.dir(), false)),
+            ("data", data(source.dir(), &project, false)),
+            ("datasheet", datasheet(source.dir(), "t0001", "2", &page)),
+        ];
+        let reports = commands.map(|(command, output)| {
+            assert!(
+                output.status.success(),
+                "{prefix}/{command}: {}",
+                stderr(&output)
+            );
+            (output.stdout, output.stderr)
+        });
+        (reports, files(&dir))
+    };
+    let before = run("before");
+    let sidecar = source.dir().join("forms-sources.json");
+    fs::write(&sidecar, FORMS_ENGINE).unwrap();
+    assert_eq!(run("with-sidecar"), before);
+
+    fs::remove_file(&sidecar).unwrap();
+    fs::create_dir(&sidecar).unwrap();
+    let rejected = inventory(source.dir(), false);
+    assert!(!rejected.status.success());
+    assert!(stderr(&rejected).contains("unexpected file or directory"));
+    fs::remove_dir(&sidecar).unwrap();
+    fs::write(source.dir().join("another.json"), b"{}").unwrap();
+    let rejected = inventory(source.dir(), false);
+    assert!(!rejected.status.success());
+    assert!(stderr(&rejected).contains("unexpected file or directory"));
+}
+
+#[test]
 fn datasheet_writes_plan_coverage_and_exported_rows() {
     let source = bundle("synthetic4");
     let workspace = Fixture::new("sentinel", b"");

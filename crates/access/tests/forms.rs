@@ -49,6 +49,183 @@ fn sources() -> Sources {
         .with_package("synthetic7")
 }
 
+fn with_unread_list(record_source: bool) -> Inventory {
+    let record = if record_source {
+        r#"    RecordSource ="qPartLots""#
+    } else {
+        ""
+    };
+    let form = format!(
+        r#"Version =21
+Begin Form
+    DefaultView =0
+    Width =2000
+{record}
+    Begin
+        Begin Section
+            Name ="Detail"
+            Height =900
+            Begin
+                Begin ComboBox
+                    Name ="ChooseLot"
+                    Width =1000
+                    Height =300
+                    RowSourceType ="Table/Query"
+                    RowSource ="qPartLots"
+                End
+                Begin TextBox
+                    Name ="Number"
+                    Top =300
+                    Width =1000
+                    Height =300
+                    ControlSource ="LotID"
+                End
+                Begin TextBox
+                    Name ="AlsoNumber"
+                    Top =600
+                    Width =1000
+                    Height =300
+                    ControlSource ="LotID"
+                End
+                Begin TextBox
+                    Name ="NextNumber"
+                    Width =1000
+                    Height =300
+                    ControlSource ="=[LotID]+1"
+                End
+            End
+        End
+    End
+End
+"#
+    );
+    inventory(fixture("synthetic7").replace_file("template/database/objects/formF2.txt", form))
+}
+
+fn with_lot_metadata(entity: serde_json::Value) -> Sources {
+    let mut json: serde_json::Value = serde_json::from_str(ENGINE).unwrap();
+    json["entities"]["query:qPartLots"] = entity;
+    serde_json::from_value::<Sources>(json)
+        .unwrap()
+        .with_package("synthetic7")
+}
+
+#[test]
+fn forms_sources_names_one_unread_source_used_for_record_and_list() {
+    let engine = with_lot_metadata(serde_json::json!({
+        "notJudged": "failed", "engineErrorNumber": 3085, "engineError": "MustStayPrivate"
+    }));
+    let input = assemble(&with_unread_list(true), &engine, &["F2"]).unwrap();
+    let diagnostic = serde_json::to_value(&input.diagnostics).unwrap();
+    let warnings: Vec<_> = diagnostic
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["code"] == "ACC0611")
+        .collect();
+    assert_eq!(warnings.len(), 1, "{diagnostic}");
+    assert_eq!(warnings[0]["node"], "query:qPartLots");
+    assert_eq!(
+        warnings[0]["message"],
+        "The query calls a function that the engine does not have outside Access (error 3085), so its fields are not known."
+    );
+    assert!(!diagnostic.to_string().contains("ACC0609"));
+    assert!(!diagnostic.to_string().contains("MustStayPrivate"));
+}
+
+#[test]
+fn forms_sources_reports_an_unread_list_without_a_record_source() {
+    let engine = with_lot_metadata(serde_json::json!({
+        "notJudged": "legacy message not for output", "engineError": "MustStayPrivate"
+    }));
+    let input = assemble(&with_unread_list(false), &engine, &["F2"]).unwrap();
+    let warnings = input
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.as_str() == "ACC0611");
+    let warnings: Vec<_> = warnings.collect();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(
+        warnings[0].node.as_ref().unwrap().as_str(),
+        "query:qPartLots"
+    );
+    assert!(!warnings[0].message.contains("MustStayPrivate"));
+    assert!(!warnings[0].message.contains("legacy message"));
+}
+
+#[test]
+fn forms_sources_still_warns_for_a_missing_field_on_a_read_source() {
+    let engine = with_lot_metadata(serde_json::json!({
+        "columns": [{"name": "Other", "type": 4, "size": 4}]
+    }));
+    let input = assemble(&with_unread_list(true), &engine, &["F2"]).unwrap();
+    assert!(
+        input
+            .diagnostics
+            .iter()
+            .any(|d| d.code == codes::UNRESOLVED_CONTROL_FIELD)
+    );
+}
+
+#[test]
+fn forms_sources_keeps_a_good_query_when_another_has_a_binary_field() {
+    let bad = serde_json::json!({"columns": [{"name": "Bits", "type": 9, "size": 8}]});
+    let mut json: serde_json::Value = serde_json::from_str(ENGINE).unwrap();
+    json["entities"]["query:UnusedBinary"] = bad.clone();
+    let engine = serde_json::from_value::<Sources>(json)
+        .expect("an unrelated query is unread")
+        .with_package("synthetic7");
+    let template = with_unread_list(true);
+    let good = assemble(&template, &engine, &["F2"]).unwrap();
+    assert!(
+        !good
+            .diagnostics
+            .iter()
+            .any(|d| d.code == codes::UNREAD_FORM_SOURCE)
+    );
+
+    let unread = assemble(&template, &with_lot_metadata(bad), &["F2"]).unwrap();
+    assert!(unread.diagnostics.iter().any(|d| {
+        d.code == codes::UNREAD_FORM_SOURCE && d.message.contains("Unsupported field type")
+    }));
+}
+
+#[test]
+fn forms_sources_empty_columns_warn_once_without_blaming_fields() {
+    let engine = with_lot_metadata(serde_json::json!({"columns": []}));
+    let input = assemble(&with_unread_list(true), &engine, &["F2"]).unwrap();
+    assert_eq!(
+        input
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == codes::UNREAD_FORM_SOURCE)
+            .count(),
+        1
+    );
+    assert!(
+        !input
+            .diagnostics
+            .iter()
+            .any(|d| d.code == codes::UNRESOLVED_CONTROL_FIELD)
+    );
+}
+
+#[test]
+fn forms_sources_warns_that_an_expression_could_not_be_checked() {
+    let engine = with_lot_metadata(serde_json::json!({"notJudged": "failed"}));
+    let input = assemble(&with_unread_list(true), &engine, &["F2"]).unwrap();
+    let warning = input
+        .diagnostics
+        .iter()
+        .find(|d| d.code == codes::EXPRESSION_NOT_ADMITTED);
+    assert_eq!(
+        warning.map(|d| d.message.as_str()),
+        Some(
+            "The control's value expression could not be checked, because the form's source was not read."
+        )
+    );
+}
+
 fn with_extra_image(picture: &str) -> Inventory {
     const FORM: &str = include_str!(
         "../../testkit/fixtures/access/unbound-single/template/database/objects/formUnboundWitness.txt"
