@@ -8,6 +8,17 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Compare Power BI values beside a closed bar level
+
+On a comparison rerun, a readable bar with one active category, one explicitly closed
+category and one value no longer holds the other charts on its page if the capture observes
+empty drill state. The closed bar is still not drawn. A bar with two active category levels
+now holds its neighbours. Any refused file in the model, or in the report other than a
+page, visual or bookmark, now holds every page. A plain slicer with an empty filter
+entry no longer holds; a saved condition or refused filter still does.
+Default sort, explicit sort, drawing and report admission do not change. Both rule prints
+change; on an offline rerun, the scorecard gets a new `rulesPrint` and build commit only.
+
 ## 2026-12-25: Check Power BI saved state without guessing drill
 
 On a comparison rerun, a readable culture with only Q&A linguistic metadata no longer

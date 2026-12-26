@@ -50,6 +50,130 @@ fn compare(project: &ComparisonProject, doc: &Value, fake: &mut Fake) -> ReportC
     project.compare(Evidence::Capture(&cap), settings(), fake)
 }
 
+fn closed_sibling(
+    case: &str,
+    change: impl FnOnce(&mut Value, &mut Value),
+) -> (ReportComparison, Fake) {
+    let kind = if case == "stacked-neighbor" {
+        "barChart"
+    } else {
+        "clusteredBarChart"
+    };
+    let variant = ProjectVariant::new(case);
+    let bar: Value = serde_json::from_slice(&fs::read(variant.visual(BAR)).unwrap()).unwrap();
+    let mut doc = capture();
+    doc["pages"][0]["state"]["sort"]["value"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|sort| sort["visualId"] != json!(TABLE));
+    let sibling = doc["pages"][0]["visuals"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|v| v["sdkVisualId"] == TABLE)
+        .unwrap();
+    *sibling = json!({
+        "sdkVisualId": TABLE, "kind": kind, "status": "unknownShape",
+        "reason": "unknownShape", "columns": [], "grainKeys": [], "rows": [],
+        "window": null, "provenance": {
+            "channel": "pageResult", "binding": "none", "observedAt": null
+        }
+    });
+    edit(&variant.visual(TABLE), |v| {
+        let mut next = v["visual"]["query"]["queryState"]["Values"]["projections"][0].clone();
+        next["active"] = json!(false);
+        v["visual"] = bar["visual"].clone();
+        v["visual"]["visualType"] = json!(kind);
+        let levels = v["visual"]["query"]["queryState"]["Category"]["projections"]
+            .as_array_mut()
+            .unwrap();
+        levels[0]["active"] = json!(true);
+        levels.push(next);
+        change(&mut v["visual"], &mut doc["pages"][0]["state"]);
+    });
+    rekey(&mut doc);
+    let mut fake = Fake {
+        count: Some(3),
+        ..Default::default()
+    };
+    let cap = record(&doc);
+    let drill_is_unproved = matches!(case, "assumed-drill" | "observed-drill");
+    assert_eq!(
+        cap.pages()[0].unsupported_state_part(),
+        drill_is_unproved.then_some("drill"),
+        "{case}"
+    );
+    let out = variant
+        .open()
+        .compare(Evidence::Capture(&cap), settings(), &mut fake);
+    (out, fake)
+}
+
+#[test]
+fn closed_neighbor_does_not_hold_the_target() {
+    for case in ["closed-neighbor", "stacked-neighbor"] {
+        let (out, fake) = closed_sibling(case, |_, _| {});
+        let target = visual(&out, BAR);
+        assert_eq!(
+            target.values.outcome,
+            Outcome::ProducedValuesMatched,
+            "{case}: {:?}",
+            target.values.reasons
+        );
+        assert_eq!(visual(&out, TABLE).values.outcome, Outcome::NotProduced);
+        assert!(fake.calls.iter().all(|(id, _, _)| id != TABLE));
+        assert!(fake.counts.iter().all(|id| id != TABLE));
+    }
+}
+
+#[test]
+fn two_active_neighbor_levels_hold_the_page() {
+    let (out, _) = closed_sibling("two-active", |sibling, _| {
+        sibling["query"]["queryState"]["Category"]["projections"][1]["active"] = json!(true);
+    });
+    assert_eq!(
+        visual(&out, BAR).values.reasons,
+        [Reason::UnsupportedState],
+        "two-active"
+    );
+}
+
+#[test]
+fn unread_or_drilled_neighbors_hold_the_page() {
+    for case in [
+        "saved-expansion",
+        "switched-level",
+        "extra-well",
+        "assumed-drill",
+        "observed-drill",
+    ] {
+        let (out, _) = closed_sibling(case, |sibling, state| match case {
+            "saved-expansion" => sibling["expansionStates"] = json!([]),
+            "switched-level" => {
+                let levels = &mut sibling["query"]["queryState"]["Category"]["projections"];
+                levels[0]["active"] = json!(false);
+                levels[1]["active"] = json!(true);
+            }
+            "extra-well" => {
+                let query = &mut sibling["query"]["queryState"];
+                query["Series"] = json!({"projections": [{
+                    "field": {"Column": {
+                        "Expression": {"SourceRef": {"Entity": "Invented"}}, "Property": "Cohort"
+                    }},
+                    "queryRef": "Invented.Cohort"
+                }]});
+            }
+            "assumed-drill" => state["drill"]["basis"] = json!("fromDefinition"),
+            _ => state["drill"]["value"] = json!([{"visualId": TABLE}]),
+        });
+        assert_eq!(
+            visual(&out, BAR).values.reasons,
+            [Reason::UnsupportedState],
+            "{case}"
+        );
+    }
+}
+
 #[test]
 fn import_calculated_partition_uses_the_attested_refresh_epoch() {
     let variant = ProjectVariant::new("calculated-partition-epoch");
@@ -85,9 +209,11 @@ fn plain_slicers_can_certify_empty_saved_selection_in_any_mode() {
         ("plain-list", "Basic", None),
         ("plain-range", "Between", None),
         ("plain-dropdown", "Dropdown", Some("self-filter")),
+        ("plain-empty-filter", "Basic", Some("empty-filter")),
         ("unread-data", "Basic", Some("data")),
         ("unread-selection", "Basic", Some("selection")),
         ("saved-filter", "Basic", Some("filter")),
+        ("refused-filter", "Basic", Some("refused-filter")),
         ("observed-selection", "Dropdown", None),
     ] {
         let variant = ProjectVariant::new(case);
@@ -111,7 +237,18 @@ fn plain_slicers_can_certify_empty_saved_selection_in_any_mode() {
                         "expr":{"Literal":{"Value":"true"}}
                     }}}]);
                 }
-                Some("filter") => v["filterConfig"] = page["filterConfig"].clone(),
+                Some(kind @ ("filter" | "empty-filter" | "refused-filter")) => {
+                    v["filterConfig"] = page["filterConfig"].clone();
+                    let entry = v["filterConfig"]["filters"][0].as_object_mut().unwrap();
+                    if kind == "empty-filter" {
+                        entry.remove("filter");
+                    } else if kind == "refused-filter" {
+                        entry.insert(
+                            "filter".into(),
+                            json!({"Version": 2, "From": [], "Where": []}),
+                        );
+                    }
+                }
                 _ => {}
             }
         });
@@ -170,7 +307,7 @@ fn plain_slicers_can_certify_empty_saved_selection_in_any_mode() {
 }
 
 #[test]
-fn clock_accepts_only_qna_culture_metadata() {
+fn clock_accepts_qna_metadata_but_holds_on_refused_project_parts() {
     const HEAD: &str = "cultureInfo en-US";
     const BODY: &str = "\tlinguisticMetadata =\n\t\t\t{\"intent\":\"invented\"}\n";
     const CHILD: &str = "\t\tcontentType: json\n";
@@ -216,6 +353,13 @@ fn clock_accepts_only_qna_culture_metadata() {
         ),
         ("second-culture", format!("{HEAD}\n{BODY}{CHILD}"), false),
         ("same-name-twice", format!("{HEAD}\n{BODY}{CHILD}"), false),
+        (
+            "unread-report-part",
+            format!("{HEAD}\n{BODY}{CHILD}"),
+            false,
+        ),
+        ("unread-part", format!("{HEAD}\n{BODY}{CHILD}"), false),
+        ("ignored-layout", format!("{HEAD}\n{BODY}{CHILD}"), true),
     ] {
         let variant = ProjectVariant::new(case);
         let cultures = variant.0.join("Invented.SemanticModel/definition/cultures");
@@ -228,6 +372,13 @@ fn clock_accepts_only_qna_culture_metadata() {
         };
         if let Some(second) = second {
             fs::write(cultures.join("fr-FR.tmdl"), second).unwrap();
+        }
+        if case == "unread-part" {
+            fs::write(cultures.join("fr-FR.tmdl"), [0xff]).unwrap();
+        } else if case == "unread-report-part" {
+            fs::write(variant.0.join("Invented.Report/definition/notes.txt"), "").unwrap();
+        } else if case == "ignored-layout" {
+            fs::write(cultures.parent().unwrap().join("diagramLayout.json"), "{}").unwrap();
         }
         let out = compare(
             &variant.open(),

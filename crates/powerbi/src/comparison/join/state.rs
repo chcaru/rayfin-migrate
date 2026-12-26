@@ -84,7 +84,7 @@ pub(super) fn expected(
                 && !(visual.status.read
                     && visual.slicer_objects_read
                     && visual.facts.plain_slicer_data
-                    && visual.filters.is_empty()
+                    && visual.filters.iter().all(|f| f.predicate.is_none())
                     && matches!(&visual.content, Some(Content::Slicer(_)))))
         {
             return None;
@@ -99,16 +99,41 @@ pub(super) fn expected(
             )?;
         }
         let Some(query) = &visual.query else { continue };
-        // The supported grain has no drillable hierarchy or alternate active projection.
+        let multi_level_bar = matches!(
+            visual.visual_type.as_deref(),
+            Some("barChart" | "clusteredBarChart")
+        ) && query
+            .roles
+            .iter()
+            .any(|r| r.name.as_str() == "Category" && r.projections.len() > 1);
+        let closed = if multi_level_bar
+            && visual.status.read
+            && let [category, value] = &*query.roles
+            && let [first, second] = &*category.projections
+            && let [measure] = &*value.projections
+        {
+            category.name.as_str() == "Category"
+                && value.name.as_str() == "Y"
+                && first.active == Some(true)
+                && second.active == Some(false)
+                && measure.active != Some(false)
+                && [first, second]
+                    .iter()
+                    .all(|p| p.field.kind == FieldKind::Column && p.field.aggregate.is_none())
+                && (measure.field.kind == FieldKind::Measure || measure.field.aggregate.is_some())
+        } else {
+            false
+        };
         if query
             .roles
             .iter()
             .flat_map(|role| role.projections.iter())
             .any(|p| {
                 p.field.kind == FieldKind::Hierarchy
-                    || p.active == Some(false)
+                    || (p.active == Some(false) && !closed)
                     || p.field.level.is_some()
             })
+            || (multi_level_bar && !closed)
             || query.default_sort == Some(true)
         {
             return None;
@@ -293,6 +318,7 @@ impl<'a> PageClock<'a> {
         let opaque_context = model.context.iter().any(|c| !c.status.read || !c.qna_only);
         if !model.status.read
             || opaque_context
+            || inv.excluded_parts.iter().any(|p| p.refused_by.is_some())
             || !inv.extensions.is_empty()
             || model
                 .tables

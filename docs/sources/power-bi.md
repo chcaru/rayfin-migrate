@@ -1135,13 +1135,25 @@ It derives the expected saved-open key from the local definition and independent
 verified run settings. A capture supplies observed state, not the expected state.
 The saved-open proof does not cover bookmarks, default sort, hierarchies,
 synced or restricted slicers, or filters other than literal `in` and `And`.
+With observed empty drill, a readable bar can have one active category followed by
+one explicitly inactive category and one value, with no other field wells. The bar
+itself is still refused, but that closed level does not hold its neighbours. Any other
+bar with more than one category field holds the page, including two active categories,
+a level with no saved active state, a hierarchy, another field well or saved expansion.
+The comparison does not check every other visual this way. A matrix with a saved
+expansion, a column or line chart with several active levels, or a visual whose query
+the reader did not keep may not hold the page. The capture writer must check the saved
+query of every visual on the page before recording an observed empty drill list. That
+check does not read the SDK's drill state.
+
 An ordinary slicer can be in any display mode if its only data setting is the mode,
-it has no saved selection or sync, its own filter list has no entry (even one without
-a condition), and the capture observes an empty list. A slicer with no saved mode
-still holds the page.
+it has no saved selection or sync, its filter list has no condition or refused entry,
+and the capture observes an empty list. An empty filter entry does not hold. A slicer
+with no saved mode still holds the page.
 `clockDependent` means query-time clock dependence could not be excluded, not
 that a clock was observed. A readable culture whose only body is Q&A linguistic
-metadata does not hold a page; any other culture the tool can parse still does. A role,
+metadata does not hold a page. Other culture entries hold it, and so does any refused
+file other than a page, visual or bookmark; ignored editor parts do not. A role,
 perspective, named expression or data-source declaration, report extension,
 calculation group, or non-import storage holds the whole page. A calculated column,
 field parameter, or non-plain measure expression can hold the owning visual; an unsafe
