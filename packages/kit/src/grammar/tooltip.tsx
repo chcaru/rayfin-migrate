@@ -40,17 +40,44 @@ export function tooltipLines(c: CompiledGrammar, layer: number, row: number): St
   return renderLines(template, data);
 }
 
+/**
+ * The hit path's nearest drawn point and points within half a pixel of it (all corners for a polygon);
+ * `null` for another mark. Measure along the axis of the one shelf whose innermost field is a
+ * dimension if the path moves along it. Vega's hit item is always the path's first.
+ */
+export function pathRows(c: CompiledGrammar, view: View, event: MouseEvent, item: unknown): number[] | null {
+  const path = (item as { mark?: SgMark } | null)?.mark;
+  if (path?.marktype !== 'line' && path?.marktype !== 'area') return null;
+  const box = view.container()?.querySelector('svg')?.getBoundingClientRect();
+  let [x, y] = surfaceOrigin(view);
+  for (let g = path.group; g; g = g.mark?.group) [x, y] = [x + (g.x ?? 0), y + (g.y ?? 0)];
+  const [alongX, alongY] = [c.structure.columns, c.structure.rows].map((shelf) => shelf.at(-1)?.role === 'dimension');
+  const points = (path.items ?? []).flatMap((p) => {
+    const row = p.datum?.[ROW_FIELD];
+    const dx = Math.floor(event.clientX) - (box?.left ?? 0) - x - (p.x ?? NaN);
+    const dy = Math.floor(event.clientY) - (box?.top ?? 0) - y - (p.y ?? NaN);
+    const along = alongX ? dx : dy;
+    return typeof row === 'number' && p.defined !== false ? [{ row, along, dx, dy }] : [];
+  });
+  const movesAlong = alongX !== alongY && points.some((p) => p.along !== points[0]?.along);
+  const distance = (p: typeof points[number], q = { along: 0, dx: 0, dy: 0 }): number => movesAlong ? Math.abs(p.along - q.along) : Math.hypot(p.dx - q.dx, p.dy - q.dy);
+  const nearest = points.reduce<typeof points[number] | undefined>((best, p) => distance(p) < (best ? distance(best) : Infinity) ? p : best, undefined);
+  return !nearest ? [] : (c.structure.layers[layerOfMark(path.name) ?? -1]?.mark === 'polygon' ? points : [nearest, ...points.filter((p) => p !== nearest && distance(p, nearest) < 0.5)]).map((p) => p.row);
+}
+
 /** The tooltip of the scenegraph item under the pointer, beside the pointer. */
-export function pointerTooltip(c: CompiledGrammar, event: MouseEvent, item: unknown): TooltipState | null {
+export function pointerTooltip(c: CompiledGrammar, event: MouseEvent, item: unknown, drawn?: number): TooltipState | null {
   const i = item as { mark?: { name?: string }; datum?: Record<string, unknown> } | null;
   const layer = layerOfMark(i?.mark?.name);
-  const row = i?.datum?.[ROW_FIELD];
+  const row = drawn ?? i?.datum?.[ROW_FIELD];
   if (layer === null || typeof row !== 'number') return null;
   const lines = tooltipLines(c, layer, row);
   return lines ? { lines, x: event.clientX + OFFSET, y: event.clientY + OFFSET } : null;
 }
 
 interface SgItem {
+  mark?: SgMark;
+  defined?: boolean;
   x?: number;
   y?: number;
   bounds?: { x1: number; y1: number; x2: number; y2: number };
@@ -58,6 +85,7 @@ interface SgItem {
   items?: SgMark[];
 }
 interface SgMark {
+  group?: SgItem;
   marktype: string;
   name?: string;
   items?: SgItem[];

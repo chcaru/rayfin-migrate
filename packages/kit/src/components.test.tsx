@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { View } from 'vega';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { byRegion, chartCases, componentCases, f, firstMonth, scales } from '../bench/gallery-cases.js';
+import type { ScalarType } from './dax/contract.js';
 import { dualAxis, field, measureValues, unpivotedMeasures, type Field } from './fields.js';
 import { FONT_WAIT_MS, fontWarning } from './fonts.js';
 import { formats } from './format.js';
@@ -743,6 +744,446 @@ describe('selection', () => {
         chart: 'sel', dimmed: true, rows: firstMonth.slice(0, 1).map(reported),
       });
     });
+  });
+});
+
+describe('path selection', () => {
+  const day = field('pickedDay', 'date', { format: formats.text });
+  const instant = field('pickedDay', 'date');
+  const index = field('pickedDay', 'number', { role: 'dimension' });
+  const category = field('pickedDay', 'string');
+  const pane = field('pickedPane', 'string');
+  const series = field('pickedSeries', 'string');
+  const calendar = ['2024-01-01', '2024-01-02', '2024-01-03', '2024-01-04', '2024-01-05'] as const;
+  const dateRows = calendar.map((date, i) => ({ pickedDay: new Date(date), units: [4, 9, 2, 8, 3][i] }));
+  const dailyRows = (days: number) => Array.from({ length: days }, (_, i) => ({
+    pickedDay: new Date(Date.UTC(2023, 0, i + 1)), pickedSeries: 'A', units: 5,
+  }));
+  const members = (kind: ScalarType, ...values: (string | number)[]) =>
+    ({ kind: 'in', values: values.map((value) => ({ kind, value })) });
+  const all = { kind: 'all' } as const;
+
+  async function pathChart(options: Partial<ChartProps> = {}, types: ScalarType[] = ['date'], fields = ['pickedDay']) {
+    const store = new InputStore();
+    const filter = store.defineFilter('path', {
+      id: 'action:path', caption: 'Point', shape: types.length === 1 ? 'members' : 'tuples',
+      valueTypes: types, source: { kind: 'action' }, default: all,
+    });
+    const onPick = vi.fn<(s: Selection, marks: readonly SelectedMark[]) => void>();
+    const onChange = vi.fn();
+    filter.subscribe(onChange);
+    const action = defineFilterAction({
+      id: 'point', caption: 'By point', sources: { path: { 0: fields } }, targets: [{ filter, clearing: 'showAll' }],
+    });
+    const source = selectOn('path', [0, 0], [action], store);
+    function Plot(): ReactElement {
+      const { selected, onSelect } = useSelectOn(source);
+      return (
+        <Chart id="path" data={dateRows} columns={[day.continuous]} rows={[f.units.continuous]} width={420} height={200}
+          selected={selected} onSelect={(next, marks) => {
+            onPick(next, marks);
+            return onSelect(next, marks);
+          }} {...options}>
+          {options.children ?? <Layer mark="line" tooltipText={text`Date: ${day}`} />}
+        </Chart>
+      );
+    }
+    const chart = await renderChart(<Plot />);
+    expect(chart.status, chart.error ?? '').toBe('rendered');
+    return { filter, onPick, onChange };
+  }
+
+  type Pixel = [x: number, y: number];
+  function pathMark(mark = 'line', index = 0): SVGPathElement {
+    const path = host.querySelectorAll<SVGPathElement>(`svg .mark-${mark}.role-mark > path`)[index];
+    if (!path) throw new Error(`no ${mark} path ${index}`);
+    return path;
+  }
+
+  // Read rendered path vertices and SVG translations, not the library's click resolver.
+  function vertices(path: SVGPathElement): Pixel[] {
+    let dx = 0;
+    let dy = 0;
+    for (let group = path.parentElement; group; group = group.parentElement) {
+      const translation = /translate\(([-.\d]+)[, ]+([-.\d]+)\)/.exec(group.getAttribute('transform') ?? '');
+      if (translation) { dx += Number(translation[1]); dy += Number(translation[2]); }
+      if (group.tagName === 'svg') break;
+    }
+    return [...(path.getAttribute('d') ?? '').matchAll(/[ML]([-.\d]+),([-.\d]+)/g)]
+      .map(([, x, y]) => [dx + Number(x), dy + Number(y)]);
+  }
+
+  function at(path: SVGPathElement, index: number): Pixel {
+    const pixel = vertices(path)[index];
+    if (!pixel) throw new Error(`no vertex ${index} in ${path.getAttribute('d')}`);
+    return pixel;
+  }
+
+  function pointEvent(path: SVGPathElement, [clientX, clientY]: Pixel, shiftKey = false, type = 'click'): void {
+    act(() => { path.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY, shiftKey })); });
+  }
+
+  it('uses the nonfirst drawn date for both tooltip and filter, then replaces and clears', async () => {
+    const { filter, onPick } = await pathChart();
+    const path = pathMark();
+    const [x, y] = at(path, 2);
+    const next = at(path, 3);
+    const nearThird: Pixel = [Math.round(x + (next[0] - x) / 4), Math.round(y + (next[1] - y) / 4)];
+    pointEvent(path, nearThird, false, 'pointermove');
+    const tip = document.querySelector('[data-rfm-tooltip]')?.textContent;
+    pointEvent(path, nearThird);
+    expect(filter.get()).toEqual(members('date', calendar[2]));
+    expect(tip).toBe(`Date: ${calendar[2]}`);
+    expect(onPick).toHaveBeenLastCalledWith([{}], [{ layer: 0, values: dateRows[2] }]);
+    pointEvent(path, at(path, 1));
+    expect(filter.get()).toEqual(members('date', calendar[1]));
+    pointEvent(path, at(path, 4), true);
+    expect(filter.get()).toEqual(members('date', calendar[1], calendar[4]));
+    pointEvent(path, at(path, 1), true);
+    expect(filter.get()).toEqual(members('date', calendar[4]));
+    pointEvent(path, at(path, 4));
+    expect(filter.get()).toEqual(all);
+    const chart = host.querySelector('[data-rfm-chart="path"]');
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter']) {
+      act(() => { chart?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key })); });
+    }
+    expect(filter.get()).toEqual(members('date', calendar[2]));
+  });
+
+  it.each([
+    { title: 'area date-time', use: instant.continuous, type: 'dateTime', value: '2024-01-03T08:30:00', mark: 'area', y: false,
+      source: [1, 2, 3, 4, 5].map((d) => new Date(Date.UTC(2024, 0, d, 8, 30))) },
+    { title: 'area integer', use: index.continuous, type: 'integer', value: 30, mark: 'area', y: false, source: [10, 20, 30, 40, 50] },
+    { title: 'column band', use: category.discrete, type: 'string', value: 'C', mark: 'area', y: false, source: ['A', 'B', 'C', 'D', 'E'] },
+    { title: 'row band', use: category.discrete, type: 'string', value: 'C', mark: 'line', y: true, source: ['A', 'B', 'C', 'D', 'E'] },
+    { title: 'vertical date', use: day.continuous, type: 'date', value: '2024-01-03', mark: 'line', y: true, source: calendar.map((d) => new Date(d)) },
+  ] as const)('uses the drawn $title member', async ({ use, type, value, mark, y, source }) => {
+    const { filter } = await pathChart({
+      data: source.map((pickedDay, i) => ({ pickedDay, units: i + 1 })),
+      columns: y ? [f.units.continuous] : [use], rows: y ? [use] : [f.units.continuous],
+      children: <Layer mark={mark} />,
+    }, [type]);
+    const path = pathMark(mark);
+    pointEvent(path, at(path, 2));
+    expect(filter.get()).toEqual(members(type, value));
+  });
+
+  it.each(['side by side', 'stacked'] as const)('uses the coordinates of the second pane when panes are %s', async (layout) => {
+    const { filter } = await pathChart({
+      data: ['A', 'B'].flatMap((pickedPane) => dateRows.map((row) => ({ ...row, pickedPane }))),
+      columns: layout === 'side by side' ? [pane.discrete, day.continuous] : [day.continuous],
+      rows: layout === 'stacked' ? [pane.discrete, f.units.continuous] : [f.units.continuous],
+    }, ['string', 'date'], ['pickedPane', 'pickedDay']);
+    const second = pathMark('line', 1);
+    pointEvent(second, at(second, 2));
+    expect(filter.get()).toEqual({ kind: 'tuples', rows: [[{ kind: 'string', value: 'B' }, { kind: 'date', value: calendar[2] }]] });
+  });
+
+  it('uses the vertical date in the second stacked pane', async () => {
+    const { filter } = await pathChart({
+      data: ['A', 'B'].flatMap((pickedPane) => dateRows.map((row) => ({ ...row, pickedPane }))),
+      columns: [f.units.continuous], rows: [pane.discrete, day.continuous], height: 400,
+    }, ['string', 'date'], ['pickedPane', 'pickedDay']);
+    const second = pathMark('line', 1);
+    pointEvent(second, at(second, 2));
+    expect(filter.get()).toEqual({ kind: 'tuples', rows: [[{ kind: 'string', value: 'B' }, { kind: 'date', value: calendar[2] }]] });
+  });
+
+  it('does not send an undrawn gap row', async () => {
+    const { filter } = await pathChart({
+      data: dateRows.map((row, i) => ({ ...row, pickedGrain: 1, units: i === 2 ? null : row.units })),
+      grain: field('pickedGrain', 'number', { role: 'dimension' }),
+      children: <Layer mark="line" grain={1} />,
+    });
+    const path = pathMark();
+    const [x, y] = at(path, 1);
+    const [previous] = at(path, 0);
+    pointEvent(path, [Math.round(x + (x - previous) * 2 / 3), y]);
+    expect(filter.get()).toEqual(members('date', calendar[1]));
+  });
+
+  it('does not send an undrawn gap row of a stacked line', async () => {
+    const { filter } = await pathChart({
+      data: ['A', 'B'].flatMap((pickedSeries) => dateRows.map((row, i) => ({
+        ...row, pickedSeries, pickedGrain: 1, units: pickedSeries === 'A' && i === 2 ? null : row.units,
+      }))),
+      grain: field('pickedGrain', 'number', { role: 'dimension' }),
+      children: <Layer mark="line" grain={1} stack="on" color={series.discrete} />,
+    });
+    const path = pathMark();
+    const [x, y] = at(path, 1);
+    const [previous] = at(path, 0);
+    pointEvent(path, [Math.round(x + (x - previous) * 2 / 3), y]);
+    expect(filter.get()).toEqual(members('date', calendar[1]));
+  });
+
+  it('picks a drawn date at every whole-pixel position between a year of days', async () => {
+    const { filter } = await pathChart({ data: dailyRows(365), width: 640 });
+    const path = pathMark();
+    const points = vertices(path);
+    expect(points).toHaveLength(365);
+    const [left, clientY] = at(path, 0);
+    const [right] = at(path, points.length - 1);
+    act(() => {
+      for (const offset of [0, 1]) {
+        // Two pixels apart avoids clicking the same date twice and clearing it.
+        for (let clientX = Math.ceil(left) + offset; clientX < right; clientX += 2) {
+          filter.set(all);
+          path.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
+          expect(filter.get(), `x = ${clientX}`).toMatchObject({ kind: 'in', values: [{ kind: 'date' }] });
+        }
+      }
+    });
+  });
+
+  it('keeps dates tied on a 2,000-day line in 420 pixels', async () => {
+    const { filter, onPick } = await pathChart({ data: dailyRows(2000), width: 420 });
+    const path = pathMark();
+    pointEvent(path, at(path, 1000));
+    expect(filter.get()).toEqual(all);
+    expect(onPick.mock.lastCall?.[1][0]?.values).not.toHaveProperty('pickedDay');
+    expect(host.querySelector('[data-rfm-refusal]')?.textContent).toContain('By point: a selected mark has no field pickedDay');
+  });
+
+  it('clears and toggles a series-only selection at the same dense tie', async () => {
+    const { filter, onPick } = await pathChart({
+      data: dailyRows(2000), width: 420, children: <Layer mark="line" color={series.discrete} />,
+    }, ['string'], ['pickedSeries']);
+    const path = pathMark();
+    const tie = at(path, 1000);
+    pointEvent(path, tie);
+    expect(filter.get()).toEqual(members('string', 'A'));
+    expect(onPick.mock.lastCall?.[1][0]?.values).not.toHaveProperty('pickedDay');
+    pointEvent(path, tie);
+    expect(filter.get()).toEqual(all);
+    pointEvent(path, tie, true);
+    expect(filter.get()).toEqual(members('string', 'A'));
+    expect(onPick.mock.lastCall?.[0]).toHaveLength(1);
+    pointEvent(path, tie, true);
+    expect(filter.get()).toEqual(all);
+    expect(onPick).toHaveBeenLastCalledWith([], []);
+  });
+
+  it('refuses a dense conflicting tie without overwriting the filter or clearing selection', async () => {
+    const data = [
+      ...[0, 1, 2].map((second) => ({ pickedDay: new Date(Date.UTC(2024, 0, 1, 8, 30, second)), units: second + 3 })),
+      { pickedDay: new Date('2024-01-05T08:30:00Z'), units: 7 },
+    ];
+    const { filter, onPick, onChange } = await pathChart({
+      data, columns: [instant.continuous], width: 640, children: <Layer mark="line" tooltipText={text`${instant}`} />,
+    }, ['dateTime']);
+    const path = pathMark();
+    pointEvent(path, at(path, 3));
+    const kept = members('dateTime', '2024-01-05T08:30:00');
+    expect(filter.get()).toEqual(kept);
+    onChange.mockClear();
+    const [x, y] = at(path, 1);
+    pointEvent(path, [Math.round(x), Math.round(y)]);
+    expect(filter.get()).toEqual(kept);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onPick.mock.lastCall?.[1][0]?.values).not.toHaveProperty('pickedDay');
+    expect(host.querySelector('[data-rfm-refusal]')?.textContent).toContain('By point: a selected mark has no field pickedDay');
+    pointEvent(path, at(path, 3));
+    expect(filter.get()).toEqual(all);
+  });
+
+  it('keeps only the common action member when two rows on one date tie', async () => {
+    const { filter, onPick } = await pathChart({
+      data: dateRows.flatMap((row, i) => i === 2 ? [row, { ...row, units: 7 }] : [row]),
+    });
+    const path = pathMark();
+    pointEvent(path, at(path, 2));
+    expect(filter.get()).toEqual(members('date', calendar[2]));
+    expect(onPick.mock.lastCall?.[1][0]?.values).toEqual({ pickedDay: new Date(calendar[2]) });
+    pointEvent(path, at(path, 3));
+    expect(filter.get()).toEqual(all);
+  });
+
+  it('does not treat an empty string and a null as an agreed tied field', async () => {
+    const data = dateRows.flatMap((row, i) => i === 2
+      ? [{ ...row, pickedKey: '' }, { ...row, pickedKey: null, units: 7 }]
+      : [{ ...row, pickedKey: 'kept' }]);
+    const { filter, onChange, onPick } = await pathChart({ data }, ['string'], ['pickedKey']);
+    const path = pathMark();
+    pointEvent(path, at(path, 5));
+    const kept = members('string', 'kept');
+    expect(filter.get()).toEqual(kept);
+    onChange.mockClear();
+    pointEvent(path, at(path, 2));
+    expect(filter.get()).toEqual(kept);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onPick.mock.lastCall?.[1][0]?.values).not.toHaveProperty('pickedKey');
+  });
+
+  it('keeps a series-only filter when another point on the same line is clicked', async () => {
+    const data = dateRows.map((row) => ({ ...row, pickedSeries: 'A' }));
+    const { filter, onPick } = await pathChart({
+      data, children: <Layer mark="line" color={series.discrete} />,
+    }, ['string'], ['pickedSeries']);
+    const path = pathMark();
+    pointEvent(path, at(path, 1));
+    expect(filter.get()).toEqual(members('string', 'A'));
+    pointEvent(path, at(path, 3));
+    expect(filter.get()).toEqual(members('string', 'A'));
+    expect(onPick).toHaveBeenLastCalledWith([{ pickedSeries: 'A' }], [{ layer: 0, values: data[3] }]);
+    pointEvent(path, at(path, 3));
+    expect(filter.get()).toEqual(all);
+  });
+
+  it('keeps coincident series and a line over an area separately selectable', async () => {
+    const { filter } = await pathChart({
+      data: dateRows.flatMap((row) => ['A', 'B'].map((pickedSeries) => ({ ...row, pickedSeries }))),
+      children: [<Layer key="area" mark="area" color={series.discrete} />, <Layer key="line" mark="line" color={series.discrete} />],
+    });
+    for (const path of [pathMark('line', 0), pathMark('line', 1), pathMark('area', 0)]) {
+      pointEvent(path, at(path, 2));
+      expect(filter.get()).toEqual(members('date', calendar[2]));
+      pointEvent(path, at(path, 2));
+      expect(filter.get()).toEqual(all);
+    }
+  });
+
+  const tipText = (): string | null => document.querySelector('[data-rfm-tooltip]')?.textContent ?? null;
+  const between = (p: Pixel, q: Pixel, t: number): Pixel => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+
+  it('sends and shows the first drawn date at the exact midpoint', async () => {
+    const { filter } = await pathChart({
+      data: dateRows.slice(0, 2), width: 420,
+      children: <><Axis field={day} visible={false} /><Axis field={f.units} visible={false} />
+        <Layer mark="line" tooltipText={text`${day}`} /></>,
+    });
+    const path = pathMark();
+    const [x, y] = between(at(path, 0), at(path, 1), 0.5);
+    const svg = path.ownerSVGElement!;
+    const box = svg.getBoundingClientRect();
+    const rect = vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({ ...box, left: Math.floor(x) - x });
+    try {
+      const midpoint: Pixel = [Math.floor(x), y];
+      pointEvent(path, [midpoint[0] + 0.75, midpoint[1] + 0.75], false, 'pointermove');
+      const tip = tipText();
+      pointEvent(path, midpoint);
+      expect(filter.get()).toEqual(members('date', calendar[0]));
+      expect(tip).toBe(calendar[0]);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it('does not overwrite a date with the first row when a measure is zero on a log axis', async () => {
+    const other = field('pickedOther', 'number');
+    const { filter } = await pathChart({
+      data: dateRows.map((row, i) => ({ ...row, units: i === 2 ? 0 : row.units, pickedOther: [10, 50, 12, 90, 30][i] })),
+      columns: [other.continuous], rows: [f.units.continuous],
+      children: <><Axis field={f.units} scale="log" /><Layer mark="line" path={day.discrete} /></>,
+    });
+    const path = pathMark();
+    const kept = { kind: 'in', values: [{ kind: 'date', value: calendar[4] }] } as const;
+    filter.set(kept);
+    pointEvent(path, at(path, vertices(path).length - 1));
+    expect(filter.get()).toEqual(kept);
+  });
+
+  it('picks along the dates when a measure is zero on a log axis', async () => {
+    const { filter, onPick } = await pathChart({
+      data: dateRows.map((row, i) => ({ ...row, pickedSeries: 'A', units: i === 2 ? 0 : row.units })),
+      children: <><Axis field={f.units} scale="log" /><Layer mark="line" color={series.discrete} /></>,
+    }, ['string'], ['pickedSeries']);
+    const path = pathMark();
+    pointEvent(path, at(path, 3));
+    expect(filter.get()).toEqual(members('string', 'A'));
+    expect(onPick.mock.lastCall?.[1][0]?.values).toMatchObject({ pickedDay: new Date(calendar[3]) });
+  });
+
+  it('sends nothing when a path has no finite distance', async () => {
+    const { filter, onPick } = await pathChart({ columns: [index.continuous], rows: [f.units.continuous],
+      data: dateRows.map((row, i) => ({ ...row, pickedDay: i })),
+    }, ['integer']);
+    const path = pathMark();
+    pointEvent(path, [Number.MAX_VALUE, Number.MAX_VALUE]);
+    expect(filter.get()).toEqual(all);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the series but refuses a corner field on a filled polygon', async () => {
+    const other = field('pickedOther', 'number');
+    const { filter, onPick } = await pathChart({
+      data: [
+        { pickedOther: 2, units: 2, pickedDay: 1, pickedSeries: 'A' },
+        { pickedOther: 8, units: 2, pickedDay: 2, pickedSeries: 'A' },
+        { pickedOther: 2, units: 8, pickedDay: 3, pickedSeries: 'A' },
+      ],
+      columns: [other.continuous], rows: [f.units.continuous],
+      children: <Layer mark="polygon" path={index.discrete} color={series.discrete} />,
+    }, ['string', 'integer'], ['pickedSeries', 'pickedDay']);
+    const path = pathMark();
+    const inside = between(at(path, 1), between(at(path, 0), at(path, 2), 0.5), 0.2);
+    pointEvent(path, inside);
+    expect(filter.get()).toEqual(all);
+    expect(onPick).toHaveBeenLastCalledWith([{ pickedSeries: 'A' }], [{ layer: 0, values: { pickedSeries: 'A' } }]);
+    expect(host.querySelector('[data-rfm-refusal]')?.textContent).toContain('By point: a selected mark has no field pickedDay');
+  });
+
+  it('takes the nearest point in the plane where both axes are measures', async () => {
+    const other = field('pickedOther', 'number');
+    const { filter } = await pathChart({
+      data: dateRows.map((r, i) => ({ ...r, pickedOther: [10, 50, 12, 90, 30][i] })), columns: [other.continuous], rows: [f.units.continuous],
+      children: <Layer mark="line" path={day.discrete} tooltipText={text`${day}`} />,
+    });
+    const path = pathMark();
+    for (const [i, date] of calendar.entries()) {
+      const here = between(at(path, i), at(path, i === 4 ? 3 : i + 1), 0.1);
+      pointEvent(path, here, false, 'pointermove');
+      const tip = tipText();
+      pointEvent(path, here);
+      expect(filter.get()).toEqual(members('date', date));
+      expect(tip).toBe(date);
+    }
+  });
+
+  it.each(['rows', 'columns'] as const)('tells the ends of a line across one category on %s apart', async (band) => {
+    const value = band === 'rows' ? 'columns' : 'rows';
+    const { filter } = await pathChart({
+      data: ['A', 'B'].flatMap((pickedPane, i) => dateRows.slice(0, 2).map((row, k) => ({ ...row, units: 2 + i * 3 + k * 4, pickedPane }))),
+      [band]: [pane.discrete], [value]: [f.units.continuous],
+      children: <Layer mark="line" path={day.discrete} detail={pane.discrete} tooltipText={text`${pane} ${day} ${f.units}`} />,
+    });
+    const path = pathMark();
+    for (const [t, date, tip] of [[0, calendar[0], 'A 2024-01-01 2'], [0.8, calendar[1], 'A 2024-01-02 6']] as const) {
+      const here = between(at(path, 0), at(path, 1), t);
+      pointEvent(path, here, false, 'pointermove');
+      const hovered = tipText();
+      pointEvent(path, here);
+      expect(filter.get()).toEqual(members('date', date));
+      expect(hovered).toBe(tip);
+    }
+  });
+
+  it('leaves the line of a grand total as it was: its tooltip, and no selection', async () => {
+    const { filter } = await pathChart({
+      data: ['A', 'B'].flatMap((pickedPane) => dateRows.map((row) => ({ ...row, pickedPane }))),
+      columns: [day.continuous], rows: [pane.discrete, f.units.continuous], height: 400,
+      totals: [{ rows: dateRows.map((r) => ({ ...r })), across: [pane] }],
+    });
+    const total = [...host.querySelectorAll<SVGPathElement>('svg .mark-line.role-mark > path')].at(-1)!;
+    pointEvent(total, at(total, 2), false, 'pointermove');
+    expect(tipText()).toContain(calendar[2]);
+    pointEvent(total, at(total, 2));
+    expect(filter.get()).toEqual(all);
+    expect(host.querySelector('[data-rfm-refusal]')).toBeNull();
+  });
+
+  it('shows the date before the click where two points of one date are drawn, and nothing on a label', async () => {
+    const { filter } = await pathChart({
+      data: dateRows.flatMap((row, i) => i === 2 ? [row, { ...row, units: 2.01 }] : [row]),
+      children: <Layer mark="line" label={f.units.continuous} tooltipText={text`Date: ${day} Units: ${f.units}`} />,
+    });
+    pointEvent(host.querySelector<SVGElement>('svg .mark-text.role-mark > text') as SVGPathElement, [100, 100], false, 'pointermove');
+    expect(tipText()).toBeNull();
+    const path = pathMark();
+    pointEvent(path, at(path, 2), false, 'pointermove');
+    expect(tipText()).toContain(calendar[2]);
+    pointEvent(path, at(path, 2));
+    expect(filter.get()).toEqual(members('date', calendar[2]));
   });
 });
 

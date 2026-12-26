@@ -26,7 +26,7 @@ import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph } fr
 import { markStage } from '../timing.js';
 import { compileGrammar, DATASET, FOCUS_SIGNAL, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, type CompiledGrammar } from './compile.js';
 import { memberKey, type Member } from './scales.js';
-import { drawAllTooltips, focusTooltip, pointerTooltip, TooltipBox, type TooltipState } from './tooltip.js';
+import { drawAllTooltips, focusTooltip, pathRows, pointerTooltip, TooltipBox, type TooltipState } from './tooltip.js';
 import { isTotalRow, totalRows, type ChartTotal } from './totals.js';
 import type {
   AxisDescription,
@@ -51,7 +51,7 @@ export interface SelectedMark {
    * say (a mark chosen by the keyboard on a chart whose layers draw the same rows).
    */
   readonly layer: number | null;
-  /** Its row's values by field name; for a whole line or area, its tuple's. */
+  /** Its row's values by field name; on a line or area, the nearest drawn point's that tied points agree on. */
   readonly values: SelectionTuple;
 }
 
@@ -576,10 +576,15 @@ export function Chart(props: ChartProps): ReactElement {
       view = chart.view;
       viewRef.current = view;
       compiledRef.current = c;
-      view.addEventListener('click', (event: ScenegraphEvent, item: unknown) => onMarkClick(event, item));
+      view.addEventListener('click', (event: ScenegraphEvent, item: unknown) => onMarkClick(chart.view, event, item));
       view.tooltip((_handler: unknown, event: MouseEvent, item: unknown, value: unknown) =>
         setPointerTip(value === null || value === undefined ? null : pointerTooltip(c, event, item)),
       );
+      // Vega's tooltip call names no item between a line's points; its event does, as a click's.
+      view.addEventListener('pointermove', (event: ScenegraphEvent, item: unknown) => {
+        const path = pathRows(c, chart.view, event as MouseEvent, item);
+        if (path) setPointerTip(pointerTooltip(c, event as MouseEvent, item, path[0] ?? -1));
+      });
       setCompiled(c);
       setError(null);
       setRendered((n) => n + 1);
@@ -615,42 +620,44 @@ export function Chart(props: ChartProps): ReactElement {
     // descKey stands for the description (compared by content, not identity); describeError derives from it.
   }, [id, zone, descKey, bounded, drawnTotals, orderRows, wholeViewRows, width, plotHeight, standard, scrollClip, titleHeight]);
 
-  const onMarkClick = (event: ScenegraphEvent, item: unknown): void => {
+  const onMarkClick = (view: View, event: ScenegraphEvent, item: unknown): void => {
     const c = compiledRef.current;
     if (!c) return;
     const mouse = event as MouseEvent;
     const additive = mouse.shiftKey || mouse.ctrlKey || mouse.metaKey;
     const datum = (item as { datum?: Record<string, unknown> } | null)?.datum;
-    const markType = (item as { mark?: { marktype?: string } } | null)?.mark?.marktype;
+    const path = pathRows(c, view, mouse, item);
     const markName = (item as { mark?: { name?: string } } | null)?.mark?.name;
-    const index = typeof datum?.[ROW_FIELD] === 'number' ? datum[ROW_FIELD] : -1;
+    const index = path ? path[0] ?? -1 : (typeof datum?.[ROW_FIELD] === 'number' ? datum[ROW_FIELD] : -1);
     if (index < 0) {
       if (!additive && currentRef.current.length > 0) commitRef.current([], []);
       return;
     }
     const drawn = typeof markName === 'string' ? LAYER_NAME.exec(markName) : null;
-    select(index, additive, markType === 'line' || markType === 'area', drawn ? Number(drawn[1]) : undefined);
+    select(index, additive, drawn ? Number(drawn[1]) : undefined, path);
   };
 
-  const select = (index: number, additive: boolean, series: boolean, layer?: number): void => {
+  const select = (index: number, additive: boolean, layer?: number, path: readonly number[] | null = null): void => {
     const c = compiledRef.current;
     const row = c?.data[DATASET][index];
     if (!c || !row || row[PLACEHOLDER_FIELD] === true || isTotalRow(row)) return;
-    const drop = series ? new Set(c.selection.positionFields) : new Set<string>();
+    const drop = new Set(path ? c.selection.positionFields : []);
     const tuple: Record<string, Member> = {};
     for (const f of c.selection.fields) if (!drop.has(f)) tuple[f] = (row[f] ?? null) as Member;
     const desc = descRef.current.value;
-    const mark: SelectedMark = { layer: layer ?? layerOfRow(desc, row), values: series ? tuple : rowValues(row) };
+    // Points the pointer cannot tell apart give only what they agree on: an action that reads more refuses.
+    const agreed = Object.entries(rowValues(row)).filter(([f, v]) => (path ?? []).map((i) => c.data[DATASET][i]?.[f]).every((u) => typeof u === typeof v && memberKey(u) === memberKey(v)));
+    const mark: SelectedMark = { layer: layer ?? layerOfRow(desc, row), values: Object.fromEntries(agreed) };
     const prev = currentRef.current;
     const marks = marksOf(prev);
     const pointFields = [...(desc?.rows ?? []), ...(desc?.columns ?? [])]
       .flatMap((u) => isFieldUse(u) ? [u] : [u.primary, u.secondary])
       .filter((u) => u.kind === 'continuous' && u.field.role === 'dimension')
       .map((u) => u.field.name);
-    const same = (t: SelectionTuple, i: number): boolean => sameTuple(t, tuple) && (series || pointFields.every((f) => {
+    const same = (t: SelectionTuple, i: number): boolean => sameTuple(t, tuple) && [...drop, ...pointFields].every((f) => {
       const values = marks[i]?.values;
-      return !Object.hasOwn(mark.values, f) || (values !== undefined && Object.hasOwn(values, f) && memberKey(values[f]) === memberKey(mark.values[f]));
-    }));
+      return !Object.hasOwn(row, f) || (values !== undefined && Object.hasOwn(values, f) === Object.hasOwn(mark.values, f) && memberKey(values[f]) === memberKey(mark.values[f]));
+    });
     if (!additive) {
       if (prev.length === 1 && prev[0] && same(prev[0], 0)) commitRef.current([], []);
       else commitRef.current([tuple], [mark]);
@@ -712,7 +719,7 @@ export function Chart(props: ChartProps): ReactElement {
         break;
       case 'Enter':
       case ' ':
-        if (focus >= 0) select(focus, e.shiftKey || e.ctrlKey || e.metaKey, false);
+        if (focus >= 0) select(focus, e.shiftKey || e.ctrlKey || e.metaKey);
         e.preventDefault();
         return;
       case 'Escape':

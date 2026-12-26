@@ -410,6 +410,14 @@ const [highlight, setHighlight] = useState<Selection>([]);
   even if their tuples are equal; the second argument of `onSelect` holds each mark's values.
   Keeping the same tuple objects preserves mark identity when the sheet reloads its data. Clicking
   the background clears.
+- On a line or area, the tooltip and the click use the nearest drawn point on the hit path,
+  including between vertices. Distance is measured on the dimension axis when it separates
+  the points, and in the plot otherwise. Points within half a pixel of the nearest drawn point
+  tie: the tooltip can still show that point, but `onSelect` receives only the fields the tied
+  points agree on. A filled polygon is one mark: anywhere inside, the tooltip shows its first
+  corner, and a click sends only fields common to its corners. The display tuple still describes
+  the series, not the point. A series-only action stays on if you click a distinct point of the
+  same line; a Shift-click there adds a mark.
 - `selected` highlights: a mark matches when every field the tuple names (and the chart has) is
   equal. Matching marks keep their opacity; the others take opacity × 0.2 (`DIM_FACTOR`). Without
   `selected` the chart highlights its own selection.

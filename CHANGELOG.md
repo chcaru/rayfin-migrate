@@ -10,6 +10,20 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Use the clicked point for line and area actions
+
+On a rerun, clicking a line or area can filter by the date or other field of a drawn point.
+Before, the click sent only the series' fields and a filter that needed the point's field
+refused. The tooltip shows the point between vertices too. Inside a filled polygon it shows the
+first corner. Points within half a pixel of the nearest drawn point tie. The click sends only
+the values they agree on; an action that needs another field still refuses. A series-only action
+now stays on when you click a distinct point on the same line, and a Shift-click there adds a
+mark instead of removing one. Clicking the same point again clears the selection. In the 300
+public workbooks, one line is too dense to identify its dates by pointer. In another workbook,
+picking a month now leaves all 14 sheets it filters without a result, because their queries are
+planned only without that filter; before, the refused click left them as they were. App inputs
+and generated worksheet query text are unchanged.
+
 ## 2026-12-25: Name unread sources in Access forms
 
 `export.ps1 -FormsSources` writes the saved-query field metadata and regional settings that
