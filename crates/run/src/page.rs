@@ -95,7 +95,7 @@ fn render_with(card: &RunScorecard, provisional: Option<(&str, &[String])>) -> S
     );
     counts(
         &mut h,
-        "Omissions by construct (sheets drawn without it; counted with the placeholders)",
+        "Omissions by construct (drawn without it; counted with the placeholders)",
         &card.omissions,
         "No omission.",
     );
@@ -796,7 +796,7 @@ fn dashboards(h: &mut String, card: &RunScorecard) {
         "<h2>Dashboards</h2>\n<table><thead><tr><th>Dashboard</th><th>Zones</th>\
          <th>G4b fixture</th><th>G4b live</th><th>G4c fixture</th><th>G4c live</th>\
          <th>Unchecked zones</th><th>Header issues</th>\
-         <th>Placeholders</th></tr></thead><tbody>"
+         <th>Placeholders</th><th>Omissions</th></tr></thead><tbody>"
     );
     let checked =
         |d: &rfm_ir::gates::DashboardScore| d.g4b_fixture.is_some() || d.g4b_live.is_some();
@@ -818,7 +818,7 @@ fn dashboards(h: &mut String, card: &RunScorecard) {
         let _ = writeln!(
             h,
             "<tr><td>{}</td><td class=\"n\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-             <td>{}</td><td>{}</td><td>{}</td></tr>",
+             <td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
             esc(&d.dashboard),
             d.zones,
             badge(d.g4b_fixture),
@@ -839,7 +839,8 @@ fn dashboards(h: &mut String, card: &RunScorecard) {
                     .collect(),
                 checked(d)
             ),
-            list(&d.placeholders)
+            list(&d.placeholders),
+            list(&d.omissions)
         );
     }
     let _ = writeln!(h, "</tbody></table>");
@@ -1610,6 +1611,7 @@ mod tests {
             dashboard: "Board".into(),
             zones: 9,
             placeholders: vec![],
+            omissions: vec![],
             g4b_fixture: Some(GateOutcome::Pass),
             g4b_live: Some(GateOutcome::Pass),
             g4c_fixture: None,
@@ -1621,6 +1623,7 @@ mod tests {
             dashboard: "Clean".into(),
             zones: 3,
             placeholders: vec![],
+            omissions: vec![],
             g4b_fixture: Some(GateOutcome::Pass),
             g4b_live: None,
             g4c_fixture: None,

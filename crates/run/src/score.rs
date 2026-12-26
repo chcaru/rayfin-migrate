@@ -121,7 +121,7 @@ pub fn scorecard(
     let mut placeholders: BTreeMap<String, usize> = BTreeMap::new();
     let mut omissions: BTreeMap<String, usize> = BTreeMap::new();
     let worksheets = worksheets(results, &mut placeholders, &mut omissions);
-    let dashboards = dashboards(results, &mut placeholders);
+    let dashboards = dashboards(results, &mut placeholders, &mut omissions);
     let pages = tab_pages(input);
     let migrated = results
         .app_worksheets
@@ -1939,6 +1939,7 @@ fn g3_of(report: &G3Report, worksheet: &str) -> Option<GateOutcome> {
 fn dashboards(
     results: &Results,
     placeholders: &mut BTreeMap<String, usize>,
+    omissions: &mut BTreeMap<String, usize>,
 ) -> Vec<DashboardScore> {
     let Some(input) = &results.input else {
         return Vec::new();
@@ -1964,10 +1965,16 @@ fn dashboards(
                     zone_placeholders.push(label);
                 }
             }
+            for o in &dashboard.omissions {
+                let construct = o.construct.as_str().to_owned();
+                *omissions.entry(construct).or_default() += 1;
+            }
+            let details = dashboard.omissions.iter().map(|o| o.detail.clone());
             DashboardScore {
                 dashboard: dashboard.name.clone(),
                 zones: dashboard.zones.len(),
                 placeholders: zone_placeholders,
+                omissions: details.collect(),
                 g4b_fixture: by_dashboard(
                     results.fixture.as_ref().map(|(_, b)| b),
                     &dashboard.name,
@@ -2761,6 +2768,9 @@ fn card_failures(card: &RunScorecard) -> Vec<String> {
                 dashboard.dashboard
             ));
         }
+        for detail in &dashboard.omissions {
+            out.push(format!("dashboard {}: {detail}", dashboard.dashboard));
+        }
     }
     for step in &card.steps {
         if step.status == StepStatus::Failed {
@@ -3331,6 +3341,74 @@ pub(crate) mod tests {
             lakehouse: "lh".into(),
             rules: BTreeMap::new(),
         }
+    }
+
+    #[test]
+    fn zone_visibility_fails_a_run_for_every_condition_and_is_never_accepted() {
+        use crate::accepted::{Loaded, parse};
+        use crate::fingerprint::Prints;
+        let mut v: serde_json::Value =
+            serde_json::from_str(include_str!("../../assemble/tests/golden/app-input.json"))
+                .unwrap();
+        v["sheets"] = serde_json::json!([]);
+        v["dashboards"].as_array_mut().unwrap().truncate(1);
+        v["dashboards"][0]["zones"] = serde_json::json!([]);
+        v["dashboards"][0]["omissions"] = serde_json::json!([
+            {"construct": "zoneVisibility", "detail": "<opening state>"},
+            {"construct": "zoneVisibility", "detail": "another condition"}
+        ]);
+        let results = Results {
+            input: Some(serde_json::from_value(v).unwrap()),
+            app_worksheets: Some(Vec::new()),
+            ..Results::default()
+        };
+        let mut card = scorecard(identity(), &results, Vec::new(), BTreeMap::new());
+        assert_eq!(
+            card.omissions,
+            BTreeMap::from([("zoneVisibility".to_owned(), 2)])
+        );
+        assert!(card.placeholders.is_empty());
+        let migrated = card.migrated.as_ref().unwrap();
+        assert!(!migrated.app_complete);
+        assert_eq!(migrated.causes["zoneVisibility"], 2);
+        // Once among the run's failures and once in the dashboard's own row.
+        let page = crate::page::render(&card);
+        assert_eq!(page.matches("&lt;opening state&gt;").count(), 2);
+        assert!(page.contains("<code>zoneVisibility</code></td><td class=\"n\">2</td>"));
+        assert!(!page.contains("<opening state>"));
+
+        // Nothing else fails: the omissions alone keep the run from passing, as a placeholder
+        // does, and an accepted deviation that names them changes nothing.
+        for gate in &mut card.gates {
+            gate.outcome = Some(GateOutcome::Pass);
+        }
+        card.unevaluated.clear();
+        let name = card.dashboards[0].dashboard.clone();
+        let entry = format!(
+            "version: 1\naccepted:\n  - gate: g4b\n    mode: fixture\n    subject: {name}\n    \
+             check: zoneVisibility\n    reason: r\n    acceptedBy: A. Person\n"
+        );
+        let accepted = Loaded {
+            file: "apps/x/accepted-deviations.yaml".into(),
+            source: "main".into(),
+            commit: None,
+            entries: parse(&entry).unwrap(),
+            error: None,
+        };
+        for loaded in [None, Some(&accepted)] {
+            settle(&mut card, loaded, card_failures);
+            assert_eq!(card.result, RunResult::Failed);
+            assert_eq!(
+                card.failures,
+                [
+                    format!("dashboard {name}: <opening state>"),
+                    format!("dashboard {name}: another condition")
+                ]
+            );
+        }
+        let none = BTreeMap::new();
+        let entry = crate::catalog::entry(&card, "d", None, &Prints::default(), &none, None);
+        assert_eq!(entry.verdict, rfm_ir::catalog::Verdict::NotPassing);
     }
 
     #[test]

@@ -27,9 +27,12 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    but does not drive an agent ([Finishing with an agent](finishing-with-an-agent.md)).
 7. **Two workspaces in one live batch** is unit-tested only. Several site time zones is a
    setting in the manifest (`time_zones`); the tool does not discover them.
-8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** are not followed:
-   a zone hidden when the dashboard opens is never shown, and a zone shown then is never hidden
-   and may cover what Tableau would show in its place.
+8. **Zones that Tableau shows or hides by a value (dynamic zone visibility)** do not follow
+   that value in the app. A change to the value does not reveal a zone hidden at opening or
+   hide a zone shown at opening. The app names this omission (`zoneVisibility`) when it
+   matches the driver of a drawable zone to a parameter or a calculation that reads one.
+   It does not name a zone driven by a calculation that reads no parameter or by a field
+   it cannot match. Ordinary show/hide buttons are a separate control.
 
 ## What is not verified
 

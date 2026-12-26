@@ -147,7 +147,7 @@ run_scorecard! {
     pub steps: Vec<StepScore>,
     /// Constructs drawn as placeholders, with their count.
     pub placeholders: BTreeMap<String, usize>,
-    /// What the drawn sheets leave out, by construct, with the sheets that leave it out: counted
+    /// One per sheet, one per condition of a dashboard, by construct: counted
     /// with the placeholders for completeness (an app with one is not complete).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub omissions: BTreeMap<String, usize>,
@@ -795,6 +795,9 @@ pub struct DashboardScore {
     /// Labels of zones drawn as placeholders.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub placeholders: Vec<String>,
+    /// What the dashboard leaves out, in words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omissions: Vec<String>,
     /// G4b in fixture mode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub g4b_fixture: Option<GateOutcome>,

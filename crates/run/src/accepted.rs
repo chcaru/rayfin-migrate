@@ -790,6 +790,7 @@ accepted:
             dashboard: "Board".into(),
             zones: 1,
             placeholders: Vec::new(),
+            omissions: Vec::new(),
             g4b_fixture: None,
             g4b_live: Some(GateOutcome::Pass),
             g4c_fixture: None,

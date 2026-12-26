@@ -621,7 +621,7 @@ rayfin-migrate power-bi app-input <path> --out <new-file> [--summary]
 ```
 
 The command accepts the same project folder, `.pbip` shortcut, or `definition.pbir` as
-`inventory`. It writes format-17 assembly input to a new file and prints one
+`inventory`. It writes format-18 assembly input to a new file and prints one
 `power-bi-record/1` JSON record. It reserves a new path, writes the input beside it,
 and replaces the reservation with the complete file. It does not replace a file
 that was already at the requested path.

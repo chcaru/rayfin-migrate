@@ -141,7 +141,8 @@ pub const fn omission_remedies(omission: Omission) -> &'static [Remedy] {
         | Omission::FilterControl
         | Omission::FilterControlDomain
         | Omission::ParameterControl
-        | Omission::Actions => &[Wait, ByHand],
+        | Omission::Actions
+        | Omission::ZoneVisibility => &[Wait, ByHand],
         Omission::Shelves
         | Omission::Channel
         | Omission::Scheme
@@ -882,6 +883,7 @@ mod tests {
             O::MarkBudget,
             O::MapLayer,
             O::Actions,
+            O::ZoneVisibility,
         ];
         for o in &all {
             match o {
@@ -903,7 +905,8 @@ mod tests {
                 | O::Totals
                 | O::MarkBudget
                 | O::MapLayer
-                | O::Actions => {}
+                | O::Actions
+                | O::ZoneVisibility => {}
             }
         }
         all

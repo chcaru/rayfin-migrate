@@ -18,6 +18,11 @@ const input = parseAppInput(readFileSync(join(repo, 'crates', 'assemble', 'tests
 // Each test assembles and formats the whole example: seconds alone, several times that on a
 // machine busy with other builds.
 describe('the golden example', { timeout: 30_000 }, () => {
+  it('refuses an input of the version before', () => {
+    const json = JSON.stringify({ ...input, version: 17 });
+    expect(() => parseAppInput(json)).toThrow('assembly input version 17 is not supported (expected 18)');
+  });
+
   it('refuses a page with neither a layout plan nor a page descriptor', () => {
     const [page] = input.dashboards;
     const json = JSON.stringify({ ...input, dashboards: [{ ...page, plan: undefined }] });

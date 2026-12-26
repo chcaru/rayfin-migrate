@@ -92,6 +92,8 @@ pub const BUTTON_FACE: DiagnosticCode = DiagnosticCode::from_static("ASM0204");
 /// A title or text run takes the library's base text style (10 pt, `#333333`, the page's font)
 /// for a setting the workbook leaves unset: Tableau's own default for it is not established.
 pub const TEXT_BASE_STYLE: DiagnosticCode = DiagnosticCode::from_static("ASM0205");
+/// Zones that follow a parameter in Tableau stay as they open in the app.
+pub const ZONE_VISIBILITY: DiagnosticCode = DiagnosticCode::from_static("ASM0206");
 
 /// Tableau's rows for a sheet are not known (by the rule G1 applies): its fixture is empty and no
 /// gate compares data with it.
@@ -265,6 +267,10 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo {
         code: TEXT_BASE_STYLE,
         meaning: "a title or text takes the library's base style where the workbook sets none",
+    },
+    CodeInfo {
+        code: ZONE_VISIBILITY,
+        meaning: "zones a parameter shows or hides stay as they open",
     },
     CodeInfo {
         code: NO_FIXTURE,

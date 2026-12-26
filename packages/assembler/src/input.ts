@@ -1,9 +1,9 @@
-// The assembly input (`rfm_ir::app::AppInput`, version 17), as far as the assembler reads it. The JSON
+// The assembly input (`rfm_ir::app::AppInput`, version 18), as far as the assembler reads it. The JSON
 // Schema snapshot in `crates/ir/tests/snapshots/app_schema__app_input.snap` is the full contract; the
 // plans it embeds are carried through untyped except for the parts read here.
 
 /** Version of the assembly input this assembler reads. */
-export const APP_INPUT_VERSION = 17;
+export const APP_INPUT_VERSION = 18;
 
 export interface AppInput {
   readonly version: number;
@@ -80,6 +80,7 @@ export interface DashboardModule {
   readonly toggles?: readonly ToggleState[];
   /** Selectable chart DOM IDs that share an unplanned on-select filter action. */
   readonly coSources?: readonly (readonly string[])[];
+  readonly omissions?: readonly Blocker[];
 }
 
 /** What a page is and the size it draws at, without a layout plan. */
@@ -222,7 +223,8 @@ export type Construct =
   | 'totals'
   | 'markBudget'
   | 'mapLayer'
-  | 'actions';
+  | 'actions'
+  | 'zoneVisibility';
 
 export interface SheetModule {
   readonly id: string;

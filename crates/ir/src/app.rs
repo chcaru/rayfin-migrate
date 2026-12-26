@@ -32,7 +32,7 @@ use crate::visual::{AxisLines, Direction, LabelScope, ReferenceScope, ShelfKind,
 use crate::{Diagnostics, NodeId};
 
 /// Version of the assembly input's shape. Bump on any change a consumer could observe.
-pub const APP_INPUT_VERSION: u32 = 17;
+pub const APP_INPUT_VERSION: u32 = 18;
 
 /// The assembly input of one workbook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -180,6 +180,9 @@ pub struct DashboardModule {
     /// Groups of selectable chart DOM IDs sharing an unplanned on-select filter action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub co_sources: Vec<Vec<String>>,
+    /// What Tableau does on the dashboard that the app does not; each counts as unfinished.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub omissions: Vec<Blocker>,
 }
 
 impl DashboardModule {
@@ -790,6 +793,8 @@ pub enum Construct {
     /// omission: the other is wired for it ([`AppParameterSource::stands_for`]).
     /// On a source drawn as a placeholder, every action naming it is left out as `sourceNotDrawn`.
     Actions,
+    /// Zones of a dashboard a parameter shows or hides: the app keeps them as they open.
+    ZoneVisibility,
 }
 
 impl Construct {
@@ -816,6 +821,7 @@ impl Construct {
             Self::MarkBudget => "markBudget",
             Self::MapLayer => "mapLayer",
             Self::Actions => "actions",
+            Self::ZoneVisibility => "zoneVisibility",
         }
     }
 }

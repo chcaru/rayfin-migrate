@@ -1,8 +1,7 @@
 # Blockers and omissions: what each name means and what to do
 
-The tool never guesses. When it cannot migrate something exactly, it names what stopped it, with
-one known exception: it does not yet name when it fails to follow a zone that Tableau shows or
-hides by a value. You will meet the names it does report in four places:
+When the tool recognizes a blocker or omission, it names it. You will meet these names in four
+places:
 
 - `migrate plan` output: a worksheet's `blockers[].construct`.
 - The census report: the tables **Held back, by cause** and **Blocking constructs**.
@@ -49,9 +48,8 @@ Every name has a link of its own: `blockers.md#<name>` for a planner blocker (fo
 
 ## What the app draws without, or draws as a placeholder (app omissions)
 
-A sheet the app cannot draw is a placeholder; a sheet drawn without part of what Tableau shows
-carries an omission. Both are named, except that the tool does not yet name the missing behavior
-of zones that Tableau shows or hides by a value.
+A sheet the app cannot draw is a placeholder. The tool names omissions it recognizes on drawn
+sheets and dashboards. See the [known limits](limits.md) for cases it does not name.
 
 | Name | In Tableau terms | What to do |
 |---|---|---|
@@ -73,6 +71,7 @@ of zones that Tableau shows or hides by a value.
 | <a id="omission-totals"></a>`totals` | A grand total or subtotal the drawn sheet leaves out. | **by hand**. |
 | <a id="omission-markBudget"></a>`markBudget` | More marks than the library draws (10,000); the sheet draws its first rows. | **by hand**: aggregate further or page the chart. |
 | <a id="omission-mapLayer"></a>`mapLayer` | A map layer other than the finest; the map component draws one layer. | **wait**. |
+| <a id="omission-zoneVisibility"></a>`zoneVisibility` | A recognized parameter condition shows or hides dashboard zones in Tableau. Changing the parameter does not switch those zones in the app. | **wait** or **by hand**. |
 | <a id="omission-actions"></a>`actions` | A dashboard action the sheet does not follow: a filter action whose selection it refuses, or an action the app does not wire, named for why (on hover `activationHover`, from the tooltip menu `activationMenu` (also an action written with no activation type), a highlight `highlightAction`, URL `urlAction`, navigation `navigationAction` or set action `setAction`; a filter action whose target or source is not planned, `filterTargetUnplanned` or `filterSourceUnplanned`, or whose targets the app does not draw, `filterTargetNotDrawn`; a parameter action nothing reads, `parameterUnread`; an action whose source is drawn as a placeholder, `sourceNotDrawn`, listed on the placeholder after its blockers). A parameter action that repeats another is not an omission: the app wires it through the other, and the report notes it (`parameterDuplicate`). | **wait** or **by hand** (see "Filter actions" below). |
 
 ## Planner blockers: the view

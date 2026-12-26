@@ -10,6 +10,26 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Name Tableau zones kept in their opening state
+
+The app still does not switch a dashboard zone when its Tableau visibility parameter changes.
+Assembly warnings name this omission (`zoneVisibility`) for drawable zones with a recognized
+parameter condition. The scorecard and repair list also report it. No worksheets, query text,
+requests, interactive inputs, actions or drawings change. The app-input format is version 18;
+use the matching assembler. Reassembly refuses a saved version 17 input.
+A run of an app with such a zone now ends `failed`, its catalog entry is not `validated`, and
+the failure cannot be accepted as a deviation. Among the 300 workbooks below this can change
+the result of one: a run of each of the other 28 would fail without this change too, for
+worksheets without a query or for actions that the app leaves out.
+
+In a paired offline replay of the same 300 public Tableau workbooks and saved plans with
+maps off, 254 conditions are now reported on 52 dashboards in 29 workbooks.
+They drive 385 of the 433 zones counted in the entry on zones that stay in their opening
+state; the other 48 follow a constant (7) or a parameter or field that the workbook no longer
+has (24), or would draw nothing (17).
+Complete apps fall from 53 to 51 and workbooks wholly migrated as planned from 27 to 26.
+The 3,842 of 6,190 worksheets planned without the data do not change.
+
 ## 2026-12-26: Keep more Tableau measure sorts across levels of detail
 
 When a worksheet draws marks at several levels of detail, a header can now

@@ -93,6 +93,229 @@ fn codes(input: &rfm_ir::app::AppInput) -> Vec<String> {
         .collect()
 }
 
+fn visibility_fixture(zones: &str, bindings: &[(u8, u16, &str)]) -> AppInput {
+    let dashboards: String = [1, 2]
+        .into_iter()
+        .map(|id| {
+            format!(
+                "<dashboard name='D{id}'><size maxheight='400' maxwidth='600' \
+                 minheight='400' minwidth='600'/><zones>{zones}</zones>\
+                 <simple-id uuid='{{00000000-0000-0000-0000-00000000000{id}}}'/></dashboard>"
+            )
+        })
+        .collect();
+    let mut nodes = String::new();
+    let mut edges = String::new();
+    for (i, (dashboard, zone, field)) in bindings.iter().enumerate() {
+        nodes += &format!(
+            "<dashboard-zone-visibility-node dashboard-identifier='{{00000000-0000-0000-0000-00000000000{dashboard}}}' \
+             visibility-input-guid='in{i}' zone-id='{zone}'/>\
+             <single-value-field-node fieldname='{field}' value-output-guid='out{i}'/>"
+        );
+        edges += &format!("<edge from='out{i}' to='in{i}'/>");
+    }
+    let twb = String::from_utf8(read("golden-orders.twb"))
+        .unwrap()
+        .replace("name='Totals'", "name='Totals / 100%'")
+        .replace(
+            "<aliases enabled='yes' />",
+            "<aliases enabled='yes' /><column datatype='boolean' name='[Show]' caption='Choice' \
+             param-domain-type='any' role='dimension' type='nominal' value='true'>\
+             <calculation class='tableau' formula='true'/></column>",
+        )
+        .replace(
+            "<column caption='Region'",
+            "<column datatype='boolean' name='[Show]' caption='Choice'><calculation class='tableau' \
+             formula='[Parameters].[Show]'/></column>\
+             <column datatype='boolean' name='[Through]'><calculation class='tableau' \
+             formula='[Show]'/></column>\
+             <column datatype='boolean' name='[True]'><calculation class='tableau' formula='true'/></column>\
+             <column datatype='boolean' name='[False]'><calculation class='tableau' formula='false'/></column>\
+             <column datatype='boolean' name='[Missing Parameter]'><calculation class='tableau' \
+             formula='[Parameters].[Gone]'/></column><column caption='Region'",
+        );
+    let (before, dashboards_and_rest) = twb.split_once("<dashboards>").unwrap();
+    let (_, after) = dashboards_and_rest.split_once("</dashboards>").unwrap();
+    let twb = format!(
+        "{before}<dashboards>{dashboards}</dashboards><datagraph><graph><nodes>{nodes}</nodes>\
+         <edges>{edges}</edges></graph></datagraph>{after}"
+    );
+    let fixture = TwbxBuilder::new()
+        .file("visibility.twb", twb.as_bytes())
+        .write_temp("visibility.twbx");
+    let prepared = rfm_assemble::stages::prepare(fixture.path(), None).unwrap();
+    rfm_assemble::build(&prepared.inputs(None))
+}
+
+const VISIBILITY_ZONES: &str = "
+    <zone id='101' type-v2='layout-flow' param='vert' hidden-by-user='true' x='0' y='0' w='90000' h='90000'>
+      <zone id='102' name='Totals / 100%' x='0' y='0' w='20000' h='20000'/>
+    </zone>
+    <zone id='103' type-v2='layout-flow' param='vert' x='0' y='0' w='90000' h='90000'>
+      <zone id='104' name='Sales by Region' hidden-by-user='true' x='0' y='0' w='20000' h='20000'/>
+      <zone id='105' name='Monthly Sales' x='20000' y='0' w='20000' h='20000'/>
+    </zone>
+    <zone id='106' type-v2='layout-flow' param='vert' x='0' y='0' w='90000' h='90000'/>";
+
+fn visibility_warnings(input: &AppInput) -> Vec<&str> {
+    input
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.as_str() == "ASM0206")
+        .map(|d| d.message.as_str())
+        .collect()
+}
+
+const CHOICE: &str = "[Parameters].[Show]";
+const CALC_CHOICE: &str = "[federated.golden].[Show]";
+const PREFIX: &str =
+    "Tableau shows or hides zones of `D1` by `Choice`, which the app does not follow";
+
+#[test]
+fn zone_visibility_orders_hidden_zones_first_then_zone_numbers_not_labels() {
+    let input = visibility_fixture(
+        "<zone id='10' type-v2='text' x='0' y='0' w='20000' h='20000'>\
+         <formatted-text><run>Ten</run></formatted-text></zone>\
+         <zone id='2' type-v2='text' x='20000' y='0' w='20000' h='20000'>\
+         <formatted-text><run>Two</run></formatted-text></zone>\
+         <zone id='30' type-v2='text' hidden-by-user='true' x='40000' y='0' w='20000' h='20000'>\
+         <formatted-text><run>Thirty</run></formatted-text></zone>",
+        &[(1, 10, CHOICE), (1, 2, CHOICE), (1, 30, CHOICE)],
+    );
+    let msg = format!(
+        "{PREFIX}; zone 30 is never shown there; zone 2 is always shown and may cover what Tableau would show in its place; \
+         zone 10 is always shown and may cover what Tableau would show in its place"
+    );
+    assert_eq!(visibility_warnings(&input), [msg.as_str()]);
+}
+
+#[test]
+fn zone_visibility_hidden_stays_hidden_without_a_control_and_decodes_sheet_name() {
+    let input = visibility_fixture(VISIBILITY_ZONES, &[(1, 101, CHOICE)]);
+    let msg = format!("{PREFIX}; zone 101 (`Totals / 100%`) is never shown there");
+    assert_eq!(visibility_warnings(&input), [msg.as_str()]);
+    let dashboard = input.dashboards.iter().find(|d| d.name == "D1").unwrap();
+    let mut warnings = input.diagnostics.iter();
+    let warning = warnings.find(|d| d.code.as_str() == "ASM0206").unwrap();
+    assert_eq!(warning.severity, rfm_ir::Severity::Warning);
+    assert_eq!(warning.support, Some(rfm_ir::SupportLevel::Unsupported));
+    assert_eq!(warning.node.as_ref(), Some(&dashboard.id));
+    let dashboard = serde_json::to_value(dashboard).unwrap();
+    assert_eq!(
+        dashboard["omissions"],
+        json!([{"construct": "zoneVisibility", "detail": msg}])
+    );
+    assert!(input.inputs.is_empty());
+}
+
+#[test]
+fn zone_visibility_shown_stays_shown_but_its_hidden_sheet_does_not() {
+    let input = visibility_fixture(VISIBILITY_ZONES, &[(1, 103, CHOICE)]);
+    let msg = format!(
+        "{PREFIX}; zone 103 (`Monthly Sales`) is always shown and may cover what Tableau would show in its place"
+    );
+    assert_eq!(visibility_warnings(&input), [msg.as_str()]);
+}
+
+#[test]
+fn zone_visibility_groups_by_field_and_dashboard_including_nested_zones() {
+    let input = visibility_fixture(
+        VISIBILITY_ZONES,
+        &[
+            (1, 101, CHOICE),
+            (1, 102, CHOICE),
+            (1, 103, CHOICE),
+            (1, 104, CALC_CHOICE),
+            (1, 105, CHOICE),
+            (2, 101, CHOICE),
+        ],
+    );
+    let messages = visibility_warnings(&input);
+    assert_eq!(messages.len(), 3, "{messages:?}");
+    let mixed = messages
+        .iter()
+        .find(|m| m.contains("zone 101") && m.contains("`D1`"))
+        .unwrap();
+    for part in [
+        "zone 101 (`Totals / 100%`) is never shown there",
+        "zone 102 (`Totals / 100%`) is never shown there",
+        "zone 103 (`Monthly Sales`) is always shown",
+        "zone 105 (`Monthly Sales`) is always shown",
+    ] {
+        assert!(mixed.contains(part), "{mixed}");
+    }
+    assert!(messages.contains(
+        &format!("{PREFIX}; zone 104 (`Sales by Region`) is never shown there").as_str()
+    ));
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("`D2`") && m.contains("zone 101"))
+    );
+    // Each condition is an omission of its own on its dashboard, with the warning's words.
+    let omissions = |name: &str| -> Vec<&str> {
+        let dashboard = input.dashboards.iter().find(|d| d.name == name).unwrap();
+        let details = dashboard.omissions.iter().map(|o| o.detail.as_str());
+        details.collect()
+    };
+    let (first, second) = (omissions("D1"), omissions("D2"));
+    assert_eq!((first.len(), second.len()), (2, 1));
+    let (mut omitted, mut warned) = ([first, second].concat(), messages.clone());
+    omitted.sort_unstable();
+    warned.sort_unstable();
+    assert_eq!(omitted, warned);
+}
+
+#[test]
+fn zone_visibility_names_a_calculation_that_reads_the_parameter_through_another() {
+    let input = visibility_fixture(
+        VISIBILITY_ZONES,
+        &[(1, 101, "[federated.golden].[Through]")],
+    );
+    assert_eq!(
+        visibility_warnings(&input),
+        [
+            "Tableau shows or hides zones of `D1` by `Through`, which the app does not follow; \
+          zone 101 (`Totals / 100%`) is never shown there"
+        ]
+    );
+}
+
+#[test]
+fn zone_visibility_names_a_zone_that_draws_only_a_frame() {
+    let input = visibility_fixture(
+        "<zone id='1' type-v2='layout-flow' param='vert' x='0' y='0' w='20000' h='20000'>\
+         <zone-style><format attr='background-color' value='#ff0000'/></zone-style></zone>",
+        &[(1, 1, CHOICE)],
+    );
+    let msg = format!(
+        "{PREFIX}; zone 1 is always shown and may cover what Tableau would show in its place"
+    );
+    assert_eq!(visibility_warnings(&input), [msg.as_str()]);
+}
+
+#[test]
+fn zone_visibility_silences_constants_unknown_drivers_missing_and_empty_zones() {
+    for (zone, field) in [
+        (103, "[federated.golden].[True]"),
+        (103, "[federated.golden].[False]"),
+        (103, "[other].[Show]"),
+        (103, "[Parameters].[Gone]"),
+        (103, "[federated.golden].[Missing Parameter]"),
+        (103, "[Parameters].[none:Show:nk]"),
+        (106, CHOICE),
+        (999, CHOICE),
+    ] {
+        let input = visibility_fixture(VISIBILITY_ZONES, &[(1, 101, CHOICE), (1, zone, field)]);
+        let msg = format!("{PREFIX}; zone 101 (`Totals / 100%`) is never shown there");
+        assert_eq!(
+            visibility_warnings(&input),
+            [msg.as_str()],
+            "{zone}, {field}"
+        );
+    }
+}
+
 fn measure_values_sheet(
     formats: &str,
     mark: &str,

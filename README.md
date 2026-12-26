@@ -96,15 +96,15 @@ not authorship ([CONTRIBUTING.md](CONTRIBUTING.md)).
 ## Status
 
 This section was last updated with the changelog entry
-[Refuse a Tableau sort by a constant drawn on only some panes][latest-merge] (2026-12-25); later changes are
+[Name Tableau zones kept in their opening state][latest-merge] (2026-12-26); later changes are
 listed above that entry. The Tableau results below are for public workbooks, not your portfolio,
 and each row gives the date and the set it was measured on.
 
 | Measure | Result | Measured on |
 |---|---|---|
 | Worksheets planned without the data | **3,842 of 6,190 (62%)** | 2026-12-25 census, maps off, less one refusal confirmed in offline pairs |
-| Complete apps | **53 of 300 (18%)** | 2026-12-24, offline census |
-| Workbooks wholly migrated as planned | **27 of 300 (9%)** | 2026-12-24, offline census |
+| Complete apps | **51 of 300 (17%)** | 2026-12-26, paired offline census replay, maps off |
+| Workbooks wholly migrated as planned | **26 of 300 (9%)** | 2026-12-26, paired offline census replay, maps off |
 | Values (2,583 ready) | **2,375 right; 20 wrong** | 2026-12-19, 135 workbooks |
 | Other ready worksheets | 117 not judged; 65 held; 6 refused | 2026-12-19, 135 workbooks |
 | Sample worksheets planned | 106 of 116 | 2026-12-23, 8 live samples |
@@ -126,15 +126,16 @@ and each row gives the date and the set it was measured on.
 A run with the data can refuse some of the worksheets planned without the data when a key
 repeats or text differs only in case.
 
-[latest-merge]: CHANGELOG.md#2026-12-25-refuse-a-tableau-sort-by-a-constant-drawn-on-only-some-panes
+[latest-merge]: CHANGELOG.md#2026-12-26-name-tableau-zones-kept-in-their-opening-state
 
-The census used for the complete and wholly migrated app counts ran on Linux on
-2026-12-24, with maps off, over 300 public workbooks, on `main` with the change in the changelog entry
-[List the rows once for more Tableau dual axes](CHANGELOG.md#2026-12-24-list-the-rows-once-for-more-tableau-dual-axes).
-A complete app draws every sheet without a placeholder or named omission, except that a sheet in
-a zone Tableau shows or hides by a value may be missing: the app keeps such a zone as it is at
-opening. To count as wholly migrated as planned, every worksheet a viewer can reach must also
-plan, including published tabs and worksheets inside tooltips. The census does not judge tooltip
+The complete and wholly migrated counts come from a 2026-12-26 paired offline replay of the
+same 300 public Tableau workbooks with maps off, using the same saved data plans on both builds.
+The new counts reflect dashboard omissions named in the replay, not newly judged values.
+A complete app draws every sheet without a placeholder or named omission on a sheet or dashboard.
+One such omission is a drawable dashboard zone that a recognized parameter condition shows or
+hides in Tableau and that the app keeps as it opens.
+To count as wholly migrated as planned, every worksheet a viewer can reach must also plan,
+including published tabs and worksheets inside tooltips. The census does not judge tooltip
 contents or visual fidelity.
 
 The 135-workbook rerun against Tableau has not been repeated since 2026-12-19. Of the 20
@@ -162,7 +163,7 @@ judged, because Tableau's data for it was not captured; no wrong value was found
 stricter.
 
 In one sentence: about three in five worksheets in the census are planned without the data,
-about one workbook in eleven is wholly migrated as planned, and 2,375 of the 2,395 worksheets
+about one workbook in twelve is wholly migrated as planned, and 2,375 of the 2,395 worksheets
 judged in the last large values rerun were right.
 
 ## What it does not do yet
@@ -173,9 +174,8 @@ judged in the last large values rerun were right.
 - Row-level security and user filters.
 - Maps, except behind `--experimental-maps`.
 - A worksheet inside a tooltip, stories, forecasts, extensions.
-- Zones that Tableau shows or hides by a value (dynamic zone visibility) are not followed:
-  a zone hidden when the dashboard opens is never shown, and a zone shown then is never hidden
-  and may cover what Tableau would show in its place.
+- The app does not follow Tableau's value-driven zone visibility. Changing the value does not
+  reveal a zone hidden at opening or hide a zone shown at opening.
 - Automatically finish what is left. `rayfin-migrate repair` lists the items, writes a brief for
   one item, and rechecks the resulting edit. You still drive the coding agent
   ([Finishing with an agent](docs/user/finishing-with-an-agent.md)).

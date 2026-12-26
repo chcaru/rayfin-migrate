@@ -136,6 +136,7 @@ export const CONSTRUCT_NAMES: Readonly<Record<Construct, string>> = {
   markBudget: 'Mark budget',
   mapLayer: 'Map layer',
   actions: 'Action',
+  zoneVisibility: 'Zone visibility',
 };
 
 /** The reason a placeholder gives for one construct it is blocked on or leaves out. */

@@ -1228,7 +1228,7 @@ fn grain_keys(source: &Source<'_>, grain: &SourceGrain) -> Result<Vec<String>, S
         .collect()
 }
 
-fn field_caption(model: &SemanticModel, id: &NodeId) -> String {
+pub(crate) fn field_caption(model: &SemanticModel, id: &NodeId) -> String {
     model.field(id).map_or_else(
         || id.as_str().to_owned(),
         |f| {

@@ -221,6 +221,7 @@ impl Projection<'_> {
             zones: vec![],
             toggles: vec![],
             co_sources: vec![],
+            omissions: vec![],
         };
         let mut produced = ProducedPage {
             page: owned(name),

@@ -373,8 +373,10 @@ pub(crate) fn findings(inputs: &Inputs) -> Vec<Finding> {
                 }
             }
         }
-        for sheet in &input.sheets {
-            let mut left_out: Vec<Omission> = sheet.omissions.iter().map(|o| o.construct).collect();
+        let sheets = input.sheets.iter().map(|s| (&s.name, &s.omissions));
+        let dashboards = input.dashboards.iter().map(|d| (&d.name, &d.omissions));
+        for (name, omissions) in sheets.chain(dashboards) {
+            let mut left_out: Vec<Omission> = omissions.iter().map(|o| o.construct).collect();
             left_out.sort();
             left_out.dedup();
             for construct in left_out {
@@ -383,19 +385,18 @@ pub(crate) fn findings(inputs: &Inputs) -> Vec<Finding> {
                     "plan",
                     "omission",
                     format!("plan|omission|{}", construct.as_str()),
-                    &sheet.name,
+                    name,
                 );
                 f.causes.push(Cause::Omission(construct));
                 f.message = Some(
-                    sheet
-                        .omissions
+                    omissions
                         .iter()
                         .filter(|o| o.construct == construct)
                         .map(|o| o.detail.as_str())
                         .collect::<Vec<_>>()
                         .join("; "),
                 );
-                app.worksheet(&mut f, &sheet.name);
+                app.subject(&mut f, name);
                 out.push(f);
             }
         }

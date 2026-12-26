@@ -525,6 +525,9 @@ fn scorecard(
                     zone_placeholders.push(label);
                 }
             }
+            for omission in &dashboard.omissions {
+                *placeholders.entry(omission.construct).or_default() += 1;
+            }
             Ok(DashboardCard {
                 dashboard: dashboard.name.clone(),
                 component: dashboard.component.clone(),
@@ -733,6 +736,40 @@ fn remove_dir(dir: &Path) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zone_visibility_counts_every_condition_without_a_placeholder() {
+        let mut v: serde_json::Value =
+            serde_json::from_str(include_str!("../../assemble/tests/golden/app-input.json"))
+                .unwrap();
+        v["sheets"].as_array_mut().unwrap().truncate(1);
+        v["sheets"][0]["blockers"] = serde_json::json!([]);
+        v["sheets"][0]["omissions"] = serde_json::json!([]);
+        v["dashboards"].as_array_mut().unwrap().truncate(1);
+        v["dashboards"][0]["zones"] = serde_json::json!([]);
+        v["dashboards"][0]["omissions"] = serde_json::json!([
+            {"construct": "zoneVisibility", "detail": "Opening state"},
+            {"construct": "zoneVisibility", "detail": "Another condition"}
+        ]);
+        let input = serde_json::from_value(v).unwrap();
+        let card = scorecard(
+            &input,
+            Path::new("fixture.twbx"),
+            &BTreeMap::new(),
+            Gates::default(),
+            None,
+            None,
+            BTreeMap::new(),
+            true,
+        )
+        .unwrap();
+        let card = serde_json::to_value(card).unwrap();
+        assert_eq!(
+            card["placeholders"],
+            serde_json::json!({"zoneVisibility": 2})
+        );
+        assert_eq!(card["passed"], false);
+    }
 
     #[test]
     fn the_fleet_holds_a_kit_without_development_dependencies_and_no_absolute_path() {

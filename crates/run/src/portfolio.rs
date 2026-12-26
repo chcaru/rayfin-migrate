@@ -57,7 +57,7 @@ pub struct Portfolio {
     /// work plan.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unserved: Vec<UnservedCount>,
-    /// Omissions by construct (sheets drawn without it), most first.
+    /// Omissions by construct (one per sheet or dashboard condition), most first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub omissions: Vec<ConstructCount>,
     /// The constructs that keep worksheets from being planned or drawn, most worksheets first:
@@ -1544,7 +1544,7 @@ pub struct Row {
     /// Placeholders by construct.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub placeholders: BTreeMap<String, usize>,
-    /// Omissions by construct: sheets drawn without it.
+    /// Omissions by construct: one per sheet or dashboard condition.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub omissions: BTreeMap<String, usize>,
     /// Unserved states by the construct serving them needs, over every worksheet: `[states,
@@ -2631,7 +2631,7 @@ pub fn render(p: &Portfolio) -> String {
     constructs(
         &mut h,
         "Omissions by construct (counted with the placeholders)",
-        "Sheets",
+        "Sheets or dashboard conditions",
         &p.omissions,
         "No omission.",
         false,
@@ -4511,6 +4511,30 @@ mod tests {
         assert_eq!(r.result, RunResult::Failed);
         let r = row(&job("a"), &record("a", Some(3)), Some(&passed), "s");
         assert_eq!(r.result, RunResult::PassedWithAcceptedDeviations);
+    }
+
+    #[test]
+    fn zone_visibility_counts_every_condition_of_a_workbook_in_the_portfolio() {
+        let mut card = card(RunResult::Failed, Vec::new());
+        card.omissions = BTreeMap::from([("zoneVisibility".to_owned(), 2)]);
+        let p = summarize(
+            ToolIdentity {
+                version: "0".into(),
+                commit: "c".into(),
+            },
+            "m.toml",
+            vec![row(&job("a"), &record("a", Some(1)), Some(&card), "s")],
+        );
+        assert_eq!(
+            p.omissions,
+            [ConstructCount {
+                lane: "drawing".into(),
+                construct: "zoneVisibility".into(),
+                count: 2,
+                workbooks: 1,
+            }]
+        );
+        assert!(render(&p).contains("<th>Sheets or dashboard conditions</th>"));
     }
 
     /// A run left not fully evaluated is its own result in the portfolio, from the exit code or

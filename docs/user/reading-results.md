@@ -40,7 +40,7 @@ that definition.
 | Term | Meaning | Defined in |
 |---|---|---|
 | **planned** (a worksheet "plans") | The tool emits the worksheet's query and refuses nothing in it. A worksheet that does not plan has one or more **blockers**: named planner constructs such as `measureNames`. | the blocker registry, `crates/plan/src/blockers.rs` |
-| **drawn** | The app's dashboard draws the worksheet with a component, not a **placeholder**. A sheet drawn without part of what Tableau shows carries a named **omission**: an assembler construct such as `legend`. | `Construct` in `crates/ir/src/app.rs` |
+| **drawn** | The app's dashboard draws the worksheet with a component, not a **placeholder**. An **omission** names a recognized gap in what the app draws or does, such as `legend` on a sheet or `zoneVisibility` on a dashboard. | `Construct` in `crates/ir/src/app.rs` |
 | **ready** | Drawn with a component and planned with a generated query, or blocked only by something the run finds in the staged data. Ready is the tool's own claim, from the workbook, that it can migrate the worksheet. | `Truth` in `crates/run/src/portfolio.rs` |
 | **right** | Ready, and gate G1 passes: the query returns Tableau's numbers for that worksheet, row by row, on at least one row. | same |
 | **pass** (truth table) | Right, and its tooltips pass: compared and agreeing with Tableau's, or switched off on both sides. A right worksheet whose tooltips differ is `fail`; one whose tooltips were not compared is `tooltipsNotJudged`. | `verdict` in the same file |
@@ -48,8 +48,8 @@ that definition.
 | **not judged** | Ready, and G1 could not judge it: Tableau's data for it was not captured, or Tableau's data for it has no rows (see below). | same |
 | **tooltips not judged** | Right, but its tooltips were not compared (for example `hoverMissed` or `noEvidence`). Never counted as a pass. | same |
 | **blocked at run** | Ready from the workbook, but held back by what the run found in the staged data (for example `caseVariants`), or because the data path stopped after planning its query and before running it (`dataStopped`, with the data path's message as the detail, for example a model it could not build). | same |
-| **complete app** | Every sheet on every dashboard is drawn, with no placeholder and no named omission, except that sheets in zones Tableau shows or hides by a value may be missing without an omission. The app keeps those zones as they are at opening. | `crates/ir/src/reach.rs` |
-| **wholly migrated** | Every worksheet a viewer can reach plans: on a dashboard, as a tab of its own, or inside a tooltip. The app is also complete and shows each of these worksheets the way the workbook does, except that a worksheet in a zone Tableau shows or hides by a value stays as it is at opening, and may never be shown. In a run, the tooltips of every one of them must also be compared and agree (or be switched off on both sides). This is a measure of completeness, not of visual identity: a wholly migrated workbook can still fail visual checks. | `rfm_ir::reach::migrated` in the same file |
+| **complete app** | Every sheet on every dashboard is drawn, with no placeholder and no named omission on a sheet or dashboard. | `crates/ir/src/reach.rs` |
+| **wholly migrated** | Every worksheet a viewer can reach plans: on a dashboard, as a tab of its own, or inside a tooltip. The app is also complete and shows each of these worksheets the way the workbook does. In a run, the tooltips of every one of them must also be compared and agree (or be switched off on both sides). This is a measure of completeness, not of visual identity: a wholly migrated workbook can still fail visual checks. | `rfm_ir::reach::migrated` in the same file |
 
 The app has a page for each dashboard and for each worksheet the published workbook shows as a
 tab, and its tooltips draw no worksheet. So a worksheet shown inside a tooltip (`vizInTooltip`)

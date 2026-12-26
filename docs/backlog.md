@@ -383,6 +383,7 @@ with more than one mark in a pane), in the order to build:
 
 | Item | What it is | Measured | Where | Evidence a fix needs | Status |
 |---|---|---|---|---|---|
+| Follow simple parameter-driven zones | Show or hide a zone when a Boolean parameter changes or when a parameter is compared with a literal. For now the app names the omission and keeps the opening state. | | `crates/assemble`, `packages/kit` | A zone driven by an input rather than a toggle; send requests only while shown and check both states in the browser. | open |
 | `filterControlDomain` | A filter control whose list of values is not established; the app shows a placeholder. A control lists what its dashboard zone says, else what its card says, else every value of the data. | census: 35 workbooks, 189 placeholders; the only cause holding back 1 workbook (once) | `crates/plan` (filters), `controls.tsx` | capture: a zone that writes nothing while its card names relevant values, where the two lists differ; a cascading listing | open |
 | `filterControl` | A filter control the app does not draw. | census: 93 workbooks, 407 placeholders; the only cause holding back no workbook | `controls.tsx`, `crates/assemble` | capture | open |
 | `parameterControl` | A parameter control the app does not draw. | census: 8 workbooks, 22 placeholders | `controls.tsx` | capture | open |
@@ -404,7 +405,7 @@ In the "Filter actions unserved" rows, the number in brackets is the planned tar
 those actions. The placeholder counts are from the apps of all 300 workbooks. The interaction
 rows retain the blocker names and counts from the earlier sample run.
 
-The census has 53 complete apps. In the comparison that changed only the recording of omissions,
+The maps-off census has 51 complete apps. In the earlier comparison that changed only the recording of omissions,
 17 of 66 otherwise complete apps acquired an omission. The table counts actions on drawn sources
 in that comparison. An action can leave more than one omission.
 
@@ -420,6 +421,10 @@ in that comparison. An action can leave more than one omission.
 
 | Item | What it is | Measured | Where | Status |
 |---|---|---|---|---|
+| Encoded worksheet names in older messages | Decode worksheet names written with percent escapes in older diagnostics. New zone visibility messages already decode them. | 15 `ASM0404` messages on each leg of the 300-workbook Tableau census. | `crates/assemble` | open |
+| Driven zone inside a toggleable container | Check whether an ordinary show/hide button can reveal a zone whose parameter-driven visibility the app does not follow. If so, distinguish the two controls in the omission message. | Possible from the code; no example in the 300-workbook Tableau census. | `crates/assemble/src/buttons.rs` | needs a fixture |
+| Repair brief message cutoff | A brief stops each dashboard's joined omission message at 600 characters. Keep each condition's name and detail readable in the brief, as they are in the full app input and diagnostics. | Of 254 zone visibility conditions across 52 dashboards in 29 of 300 workbooks on each census leg, 138 lack a full driver name in the brief; another 18 have the name but lose part of the detail. | `crates/run/src/repair` | open |
+| Run omission wording in code comments and schema | The acceptance helper and the scorecard's pass description do not name omissions. A named omission fails the run and cannot be accepted as a deviation. The scorecard description is copied into a schema snapshot. | | `crates/run/src/accepted.rs`, `crates/ir/src/gates/run.rs` | open |
 | Power BI `visualContainer` 2.14.0 schema | When Microsoft publishes it, compare it and its references with the 2.13.0 schemas. Record the differences by JSON pointer and read, name or refuse each one. Replace the temporary exception and remove `PBI0008`, or refuse what changed if the reader cannot handle it. | 189 files in three Microsoft sample reports; none in a public project that opens | [`docs/sources/power-bi.md`](sources/power-bi.md#current-offline-reader), `crates/powerbi/src/read.rs` | needs evidence: published schema |
 | Draw stacked series in Power BI bars, and the new Card | Map saved roles to supported shapes, read Card reference-label measures and aggregates, and refuse projection or filter shapes the producer cannot honor. A ready binding is not evidence that the visual can be drawn. | 56 visuals in the public projects: 8 stacked bars with one value and no series are drawn, 23 visuals (10 stacked bars, 13 new Cards) remain placeholders and 25 are on pages not produced | [Stacked bars and the new Card](sources/power-bi.md#stacked-bars-and-the-new-card) | open |
 | Maps | Maps are drawn only behind `--experimental-maps`; the bundled gazetteer lacks small places outside the US. | census with the switch on: 134 more worksheets are planned without the data in 56 workbooks, none lose a plan; complete apps rise from 53 to 61 (9 gained, 1 lost) | `crates/geo`, `packages/kit/src/map/` | in progress: waiting on a rendered check that needs a sign-in |

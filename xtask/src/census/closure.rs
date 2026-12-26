@@ -434,6 +434,13 @@ fn row(id: &str, runs: &Path, fleets: &[PathBuf], captures: usize) -> anyhow::Re
                 .as_str()
                 .or_else(|| d["title"].as_str())
                 .unwrap_or("?");
+            for o in d["omissions"].as_array().into_iter().flatten() {
+                let construct = text(o, "construct");
+                let key = fine_omission(construct, text(o, "detail"));
+                add(&mut app_coarse, construct, 1);
+                add(&mut app_fine, key.clone(), 1);
+                at(&mut places, &key, dashboard.to_owned());
+            }
             for z in d["zones"].as_array().into_iter().flatten() {
                 let Some((construct, label)) =
                     unfinished_zone(&z["content"]).with_context(|| {
@@ -1317,6 +1324,33 @@ fn markdown(c: &Closure, rows: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zone_visibility_adds_every_condition_to_the_offline_closure() {
+        let temp = tempfile::tempdir().unwrap();
+        let runs = temp.path();
+        let fleet = runs.join("fleet");
+        let app = fleet.join("runs").join("fixture");
+        std::fs::create_dir_all(&app).unwrap();
+        let input = serde_json::json!({
+            "sheets": [{"name": "Sheet"}],
+            "dashboards": [{"name": "Dashboard", "omissions": [
+                {"construct": "zoneVisibility", "detail": "Opening state"},
+                {"construct": "zoneVisibility", "detail": "Another condition"}
+            ]}]
+        });
+        std::fs::write(app.join("app-input.json"), input.to_string()).unwrap();
+        let card = serde_json::json!({
+            "app": "fixture", "passed": false, "placeholders": {"zoneVisibility": 2}
+        });
+        std::fs::write(runs.join("assemble.json"), card.to_string()).unwrap();
+        let closure = row("fixture", runs, &[fleet], 0).unwrap();
+        assert_eq!(
+            closure.app_causes,
+            BTreeMap::from([("zoneVisibility".to_owned(), 2)])
+        );
+        assert!(!closure.app_complete);
+    }
 
     #[test]
     fn a_message_is_generalized_as_the_census_counts_it() {

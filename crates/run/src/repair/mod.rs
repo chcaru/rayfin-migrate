@@ -503,6 +503,56 @@ mod tests {
         }
     }
 
+    #[test]
+    fn zone_visibility_groups_dashboard_handoffs_under_one_remedy() {
+        let mut i = inputs();
+        let mut v = serde_json::to_value(&i.input).unwrap();
+        let mut names = BTreeSet::new();
+        for dashboard in v["dashboards"].as_array_mut().unwrap() {
+            if !dashboard["id"].as_str().unwrap().starts_with("db:") {
+                continue;
+            }
+            names.insert(dashboard["name"].as_str().unwrap().to_owned());
+            dashboard["omissions"] = json!([
+                {"construct": "zoneVisibility", "detail": "Opening state"},
+                {"construct": "zoneVisibility", "detail": "Another condition"}
+            ]);
+        }
+        assert!(
+            names.len() > 1,
+            "the fixture needs multiple real dashboards"
+        );
+        i.input = Some(serde_json::from_value(v).unwrap());
+        let repair = list_of(&i);
+        let omissions: Vec<_> = repair
+            .items
+            .iter()
+            .filter(|item| item.key == "plan|omission|zoneVisibility")
+            .collect();
+        assert_eq!(omissions.len(), 1);
+        let item = omissions[0];
+        assert_eq!(item.subjects.len(), names.len());
+        assert_eq!(
+            item.subjects
+                .iter()
+                .map(|s| s.dashboard.clone().unwrap())
+                .collect::<BTreeSet<_>>(),
+            names
+        );
+        assert!(
+            item.blockers
+                .iter()
+                .any(|b| b.page.ends_with("#omission-zoneVisibility"))
+        );
+        assert!(!item.remedies.is_empty());
+        for line in &item.lines {
+            assert_eq!(
+                line.message.as_deref(),
+                Some("Opening state; Another condition")
+            );
+        }
+    }
+
     /// A G4c report of guide colour differences on zones of the golden app's first dashboard.
     pub(super) fn g4c(zones: &[(&str, i64, &str)]) -> G4cReport {
         let dashboards: Vec<Value> = zones

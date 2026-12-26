@@ -56,6 +56,7 @@ mod map;
 pub mod module;
 pub mod names;
 pub mod stages;
+mod zone_visibility;
 mod zones;
 
 use crate::buttons::Toggles;
@@ -345,7 +346,8 @@ impl<'a> Builder<'a> {
         let mut dashboards = Vec::new();
         for (plan, (component, file, dom_id)) in layout.dashboards.iter().zip(headers) {
             let toggles = self.toggles(plan);
-            let zones = self.zones(plan, &app.title, &toggles);
+            let mut drawable = BTreeSet::new();
+            let zones = self.zones(plan, &app.title, &toggles, &mut drawable);
             let module = DashboardModule {
                 id: plan.id.clone(),
                 name: plan.name.clone(),
@@ -357,6 +359,7 @@ impl<'a> Builder<'a> {
                 zones,
                 toggles: toggles.states(plan),
                 co_sources: Vec::new(),
+                omissions: self.zone_visibility(plan, &drawable),
             };
             dashboards.push((tab_order(workbook, plan), module));
         }
@@ -1664,6 +1667,7 @@ impl<'a> Builder<'a> {
         plan: &DashboardPlan,
         workbook_title: &str,
         toggles: &Toggles,
+        drawable: &mut BTreeSet<NodeId>,
     ) -> Vec<ZoneModule> {
         let mut ordered: Vec<&ZonePlan> = plan.zones.iter().collect();
         ordered.sort_by_key(|z| z.z);
@@ -1676,6 +1680,7 @@ impl<'a> Builder<'a> {
             if !draws {
                 continue;
             }
+            drawable.insert(zone.id.clone());
             let shown_by = toggles.shown_by(plan, zone);
             if !zone.visibility.initially_visible && shown_by.is_none() {
                 self.warn(
