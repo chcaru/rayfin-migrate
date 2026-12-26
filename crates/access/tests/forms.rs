@@ -135,22 +135,32 @@ fn forms_sources_names_one_unread_source_used_for_record_and_list() {
 
 #[test]
 fn forms_sources_reports_an_unread_list_without_a_record_source() {
-    let engine = with_lot_metadata(serde_json::json!({
-        "notJudged": "legacy message not for output", "engineError": "MustStayPrivate"
-    }));
-    let input = assemble(&with_unread_list(false), &engine, &["F2"]).unwrap();
-    let warnings = input
-        .diagnostics
-        .iter()
-        .filter(|d| d.code.as_str() == "ACC0611");
-    let warnings: Vec<_> = warnings.collect();
-    assert_eq!(warnings.len(), 1);
-    assert_eq!(
-        warnings[0].node.as_ref().unwrap().as_str(),
-        "query:qPartLots"
-    );
-    assert!(!warnings[0].message.contains("MustStayPrivate"));
-    assert!(!warnings[0].message.contains("legacy message"));
+    for (reason, message) in [
+        (
+            "parameters",
+            "The query needs parameters, so its fields are not known.",
+        ),
+        (
+            "legacy message not for output",
+            "The engine did not read this source, so its fields are not known.",
+        ),
+    ] {
+        let engine = with_lot_metadata(serde_json::json!({
+            "notJudged": reason, "engineError": "MustStayPrivate"
+        }));
+        let input = assemble(&with_unread_list(false), &engine, &["F2"]).unwrap();
+        let warnings: Vec<_> = input
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == codes::UNREAD_FORM_SOURCE)
+            .collect();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(
+            warnings[0].node.as_ref().unwrap().as_str(),
+            "query:qPartLots"
+        );
+        assert_eq!(warnings[0].message, message);
+    }
 }
 
 #[test]

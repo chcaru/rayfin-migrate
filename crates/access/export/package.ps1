@@ -699,9 +699,9 @@ function Save-AccessPackage($State, [string]$Package) {
     "Access process $closed; watchdog did not fire.$duration"
 }
 
-function Write-FormsSources($State) {
+function Write-FormsSources($State, [string]$PackageSha256) {
     $regional = ConvertTo-Json -InputObject $State.regional -Compress -Depth 4
-    $record = '{"version":1,"complete":true,"regional":' + $regional +
+    $record = '{"version":2,"complete":true,"packageSha256":"' + $PackageSha256 + '","regional":' + $regional +
         ',"entities":{' + ($State.budget.forms -join ',') + "}}`n"
     $bytes = $script:Utf8.GetBytes($record)
     if ($bytes.Length -gt $script:MaxFormsSourceBytes) { Stop-Export 'The forms source record exceeds the byte limit.' }
@@ -734,7 +734,7 @@ function Complete-AccessExport($State, $Locus) {
     $Locus.value = 'bundle publication'
     $oracle = Join-Path $State.folder 'oracle'
     [void][IO.Directory]::CreateDirectory($oracle)
-    if ($FormsSources) { Write-FormsSources $State }
+    if ($FormsSources) { Write-FormsSources $State $manifest.package.sha256 }
     Write-PrivateManifest $State.work $manifest $State.budget
     $pending = Join-Path $oracle 'oracle.json.pending'
     [IO.File]::Move((Join-Path $State.work 'engine-oracle.json'), $pending)

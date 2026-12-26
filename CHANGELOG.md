@@ -10,6 +10,18 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Check the package for an Access forms source record
+
+`export.ps1 -FormsSources` writes a version 2 record for the exact bytes of
+the cleaned package. `access forms` refuses a record for a different package,
+an incomplete record, or an older record. A byte-for-byte copy under the app's
+name still works. If you change your regional settings, export again and use
+the new record; the package does not store those settings.
+
+This also corrects the privacy claim in the exporter's README and the guide:
+a query that reads a crosstab without fixed headings has values from your
+data as field names.
+
 ## 2026-12-25: Use the clicked point for line and area actions
 
 On a rerun, clicking a line or area can filter by the date or other field of a drawn point.

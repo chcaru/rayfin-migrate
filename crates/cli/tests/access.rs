@@ -1467,10 +1467,159 @@ fn bundle_with_table_proof_difference() -> Fixture {
     proof
 }
 
+fn forms_record(package: &Path, metadata: &[u8]) -> Value {
+    let mut record: Value = serde_json::from_slice(metadata).unwrap();
+    record["version"] = json!(2);
+    record["packageSha256"] = json!(Sha256Digest::of(&fs::read(package).unwrap()));
+    record
+}
+
+fn bound_forms_record(package: &Path, metadata: &[u8]) -> Fixture {
+    Fixture::new(
+        "forms-sources.json",
+        &serde_json::to_vec(&forms_record(package, metadata)).unwrap(),
+    )
+}
+
+fn run_forms(package: &Path, record: &Path, host: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
+        .args(["access", "forms"])
+        .arg(package)
+        .arg("--sources")
+        .arg(record)
+        .args(["--form", host])
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn forms_sources_v2_works_with_a_renamed_copy() {
+    let original = fixture("synthetic7").write_temp("Original.accdt");
+    let record = bound_forms_record(original.path(), FORMS_ENGINE);
+    let copy = original.dir().join("MyApp.accdt");
+    fs::copy(original.path(), &copy).unwrap();
+    let input = report(&run_forms(&copy, record.path(), "F3"));
+    assert_eq!(input["app"]["title"], "MyApp");
+}
+
+#[test]
+fn forms_sources_v2_refuses_a_record_for_a_different_package() {
+    const QUERY: &str = "template/database/objects/queryqLots.txt";
+    const DESIGN: &str = include_str!(
+        "../../testkit/fixtures/access/synthetic7/template/database/objects/queryqLots.txt"
+    );
+    let original = fixture("synthetic7").write_temp("MyApp.accdt");
+    let changed = fixture("synthetic7")
+        .replace_file(
+            QUERY,
+            DESIGN.replacen(
+                "    Expression =\"Lots.Received\"",
+                "    Alias =\"Received\"\n    Expression =\"Lots.StageID\"",
+                1,
+            ),
+        )
+        .write_temp("MyApp.accdt");
+    let record = bound_forms_record(original.path(), FORMS_ENGINE);
+    let mut updated = forms_record(changed.path(), FORMS_ENGINE);
+    let field = &mut updated["entities"]["query:qLots"]["columns"][1];
+    assert_eq!(field["name"], "Received");
+    field["type"] = json!(4);
+    field["size"] = json!(4);
+    let updated = Fixture::new("forms-sources.json", &serde_json::to_vec(&updated).unwrap());
+    for (package, record, kind) in [
+        (&original, &record, "dateTime"),
+        (&changed, &updated, "longInteger"),
+    ] {
+        let input = report(&run_forms(package.path(), record.path(), "F3"));
+        let field = input["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["id"] == "query:qLots")
+            .and_then(|entity| {
+                entity["fields"]
+                    .as_array()?
+                    .iter()
+                    .find(|field| field["name"] == "Received")
+            })
+            .unwrap();
+        assert_eq!(field["accessType"]["kind"], kind);
+    }
+    let output = run_forms(changed.path(), record.path(), "F3");
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        stderr(&output).trim(),
+        "error: ACC0612: Forms source record \"forms-sources.json\" does not belong to package \
+         \"MyApp.accdt\". Take package.accdt and forms-sources.json from the same export; \
+         a renamed copy of package.accdt is fine."
+    );
+}
+
+#[test]
+fn forms_sources_v2_refuses_incomplete_records() {
+    let package = fixture("synthetic7").write_temp("MyApp.accdt");
+    let record = forms_record(package.path(), FORMS_ENGINE);
+    let changed = |key: &str, value: Option<Value>| {
+        let mut record = record.clone();
+        if let Some(value) = value {
+            record[key] = value;
+        } else {
+            record.as_object_mut().unwrap().remove(key).unwrap();
+        }
+        serde_json::to_vec(&record).unwrap()
+    };
+    let raw = serde_json::to_vec(&record).unwrap();
+    let control = Fixture::new("forms-sources.json", &raw);
+    assert_eq!(
+        report(&run_forms(package.path(), control.path(), "F3"))["forms"][0]["source"],
+        "form:F3"
+    );
+    let mut malformed = raw.clone();
+    malformed[0] = b'!';
+    let mut failures = Vec::new();
+    for (case, raw) in [
+        ("truncated", raw[..raw.len() - 1].to_vec()),
+        ("malformed", malformed),
+        ("unknown version", changed("version", Some(json!(99)))),
+        ("v1 with digest", changed("version", Some(json!(1)))),
+        ("old v1 record", FORMS_ENGINE.to_vec()),
+        ("not complete", changed("complete", Some(json!(false)))),
+        ("no regional settings", changed("regional", None)),
+        ("missing digest", changed("packageSha256", None)),
+        (
+            "malformed digest",
+            changed(
+                "packageSha256",
+                Some(json!("InventedSecretMustNotBePrinted")),
+            ),
+        ),
+    ] {
+        let record = Fixture::new("forms-sources.json", &raw);
+        let output = run_forms(package.path(), record.path(), "F3");
+        let error = stderr(&output);
+        if output.status.code() != Some(1)
+            || !output.stdout.is_empty()
+            || error.trim()
+                != "error: ACC0612: \"forms-sources.json\" is not a complete version 2 \
+                forms source record for \"MyApp.accdt\". Re-export with -FormsSources, using the \
+                export.ps1 that came with this version of the tool."
+        {
+            failures.push(format!(
+                "{case}: status {:?}, stdout {} bytes, stderr {:?}",
+                output.status.code(),
+                output.stdout.len(),
+                error.trim()
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 #[test]
 fn forms_prints_a_data_app_input_for_the_requested_hosts() {
     let package = fixture("synthetic7").write_temp("synthetic7.accdt");
-    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    let engine = bound_forms_record(package.path(), FORMS_ENGINE);
     let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
         .args(["access", "forms"])
         .arg(package.path())
@@ -1489,8 +1638,8 @@ fn forms_prints_a_data_app_input_for_the_requested_hosts() {
 #[test]
 fn forms_match_unbound_access_recording() {
     let package = fixture("unbound-single").write_temp("unbound-single.accdt");
-    let engine = Fixture::new(
-        "engine.json",
+    let engine = bound_forms_record(
+        package.path(),
         include_bytes!("../../testkit/fixtures/access/unbound-single/engine.json"),
     );
     let reference: Value = serde_json::from_slice(include_bytes!(
@@ -1633,7 +1782,7 @@ fn forms_forwards_inventory_diagnostics_only_for_reached_objects() {
                 && diagnostic["location"]["document"] == "template/database/objects/queryqLots.txt"
         })
         .unwrap();
-    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    let engine = bound_forms_record(package.path(), FORMS_ENGINE);
     let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
         .args(["access", "forms"])
         .arg(package.path())
@@ -1695,7 +1844,7 @@ fn assert_module_notice_is_repeated(
 }
 
 fn assert_forms_repeat_notices(package: &Fixture, expected: &[&Value], excluded: &[&Value]) {
-    let engine = Fixture::new("engine.json", FORMS_ENGINE);
+    let engine = bound_forms_record(package.path(), FORMS_ENGINE);
     for host in ["F4", "F5"] {
         let output = Command::new(env!("CARGO_BIN_EXE_rayfin-migrate"))
             .args(["access", "forms"])

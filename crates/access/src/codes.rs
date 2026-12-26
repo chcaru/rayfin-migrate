@@ -78,6 +78,8 @@ pub const UNRESOLVED_CONTROL_FIELD: DiagnosticCode = DiagnosticCode::from_static
 pub const SKIPPED_ENGINE_METADATA: DiagnosticCode = DiagnosticCode::from_static("ACC0610");
 /// A form reaches a source the engine did not read.
 pub const UNREAD_FORM_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0611");
+/// The forms source record is incomplete or does not match the package.
+pub const FORM_SOURCE_RECORD: DiagnosticCode = DiagnosticCode::from_static("ACC0612");
 /// The selected table cannot supply a generated datasheet.
 pub const DATASHEET_SOURCE: DiagnosticCode = DiagnosticCode::from_static("ACC0620");
 /// The selected key or field cannot be projected in a generated datasheet.

@@ -54,16 +54,33 @@ function Assert-SafePublication([string]$Folder) {
         -not [IO.File]::Exists("$manifest.pending")) {
         throw 'The complete oracle was published without its requested sidecar.'
     }
-    $state = @{ folder = $Folder; regional = @{ localeName = 'invented' }
+    [IO.File]::Delete("$manifest.pending")
+    function Save-AccessPackage($State, [string]$Path) {
+        [IO.File]::WriteAllText($Path, 'invented raw save')
+        'Invented package saved.'
+    }
+    function Rewrite-SavedPackage($From, $To, $Counts) {
+        if ([IO.File]::ReadAllText($From) -cne 'invented raw save') { throw 'Wrong save input.' }
+        [IO.File]::WriteAllText($To, 'invented cleaned package')
+    }
+    $work = [IO.Directory]::CreateDirectory((Join-Path $Folder '.binding')).FullName
+    $state = @{ folder = $Folder; work = $work; regional = @{ localeName = 'invented' }
+        manifest = [ordered]@{}; findings = [Collections.Generic.List[object]]::new()
         budget = @{ remaining = 1024L; forms = @() } }
-    Write-FormsSources $state
+    Complete-AccessExport $state @{}
     $staged = [IO.File]::ReadAllText("$sidecar.pending")
     $record = $staged | ConvertFrom-Json
-    if (!$record.complete -or $record.version -ne 1 -or $record.regional.localeName -cne 'invented' -or
-        $state.budget.remaining -ne (1024 - $script:Utf8.GetByteCount($staged))) {
+    $package = Join-Path $Folder 'package.accdt'
+    $identity = Get-FileIdentity $package
+    if ($record.version -ne 2 -or $record.packageSha256 -cne $identity.sha256) {
+        throw 'The sidecar must bind version 2 to the final cleaned package.'
+    }
+    if (!$record.complete -or $record.regional.localeName -cne 'invented' -or
+        $state.budget.remaining -ne (1024 - $identity.bytes - $script:Utf8.GetByteCount($staged))) {
         throw 'The sidecar was not staged or charged to the bundle budget.'
     }
-    try { Write-FormsSources $state; throw 'Existing staging was overwritten.' }
+    $stagedManifest = [IO.File]::ReadAllText("$manifest.pending")
+    try { Write-FormsSources $state $identity.sha256; throw 'Existing staging was overwritten.' }
     catch [IO.IOException] { }
     [IO.File]::WriteAllText($sidecar, 'already exists')
     try { $null = Complete-Export 0 $true $Folder $false }
@@ -74,7 +91,7 @@ function Assert-SafePublication([string]$Folder) {
     [IO.File]::Delete($sidecar)
     if ((Complete-Export 0 $true $Folder $false) -ne 0 -or
         [IO.File]::ReadAllText($sidecar) -cne $staged -or
-        [IO.File]::ReadAllText($manifest) -cne 'invented') {
+        [IO.File]::ReadAllText($manifest) -cne $stagedManifest) {
         throw 'Successful cleanup did not promote the sidecar and manifest.'
     }
     'Forms publication: missing and blocked sidecars withheld the manifest; both files promoted on success.'

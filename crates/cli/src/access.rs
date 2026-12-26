@@ -380,8 +380,30 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
                 .file_stem()
                 .and_then(|name| name.to_str())
                 .context("the package needs a UTF-8 file stem")?;
+            let bytes =
+                read_form_bytes(&args.sources, "engine metadata", MAX_ENGINE_METADATA_BYTES)?;
+            let record = args.sources.file_name().unwrap_or_default();
+            let name = package.package.source.file_name.as_str();
+            let code = codes::FORM_SOURCE_RECORD;
+            let incomplete = || {
+                anyhow::anyhow!(
+                    "{code}: {record:?} is not a complete version 2 forms source record for \
+                     {name:?}. Re-export with -FormsSources, using the export.ps1 that came \
+                     with this version of the tool."
+                )
+            };
             let sources: rfm_access::forms::Sources =
-                read_form_json(&args.sources, "engine metadata", MAX_ENGINE_METADATA_BYTES)?;
+                serde_json::from_slice(&bytes).map_err(|_| incomplete())?;
+            let digest = sources
+                .package_sha256()
+                .and_then(|hex| bundle::Sha256Digest::try_from(hex.to_owned()).ok())
+                .ok_or_else(incomplete)?;
+            anyhow::ensure!(
+                digest.to_string() == package.package.source.sha256.as_str(),
+                "{code}: Forms source record {record:?} does not belong to package {name:?}. \
+                 Take package.accdt and forms-sources.json from the same export; a renamed \
+                 copy of package.accdt is fine."
+            );
             let mut input = rfm_access::forms::assemble(
                 &package.inventory,
                 &sources.with_package(stem),
@@ -560,13 +582,18 @@ fn read_form_json<T: serde::de::DeserializeOwned>(
     kind: &str,
     max: usize,
 ) -> anyhow::Result<T> {
+    let bytes = read_form_bytes(path, kind, max)?;
+    serde_json::from_slice(&bytes).with_context(|| format!("cannot read {kind}"))
+}
+
+fn read_form_bytes(path: &Path, kind: &str, max: usize) -> anyhow::Result<Vec<u8>> {
     let file = File::open(path).with_context(|| format!("cannot open {kind}"))?;
     let mut bytes = Vec::new();
     file.take(u64::try_from(max + 1).unwrap_or(u64::MAX))
         .read_to_end(&mut bytes)
         .with_context(|| format!("cannot read {kind}"))?;
     anyhow::ensure!(bytes.len() <= max, "{kind} is larger than {max} bytes");
-    serde_json::from_slice(&bytes).with_context(|| format!("cannot read {kind}"))
+    Ok(bytes)
 }
 
 fn form_gate_result(report: &rfm_ir::form_gates::FormGateReports) -> anyhow::Result<()> {

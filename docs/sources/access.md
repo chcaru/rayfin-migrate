@@ -887,11 +887,12 @@ An unsupported filter, computed argument, or other condition takes the whole mac
 list. That handler and any named macro handler stay finishing slots (`ACC0603`).
 
 `export.ps1 -FormsSources` also writes `forms-sources.json`: your regional settings and the
-names and types of saved-query fields, and no rows or database values. With it, `access forms`
-prints the app input as JSON for a form that has no data, or that reads local tables and saved
-queries. It names every source the exporter could not read. It refuses a form with a list
-built from SQL text or a total over an expression. The app has no data source yet: a form
-bound to data shows an error, not rows.
+names and types of saved-query fields, and no rows. A query that reads a crosstab without
+fixed headings has values from your data as field names. With the record, `access forms`
+prints the app input as JSON for a form that has no data, or that reads local tables and
+saved queries. It names every source the exporter could not read. It refuses a form with
+a list built from SQL text or a total over an expression. The app has no data source yet:
+a form bound to data shows an error, not rows.
 
 Run from the clone's root. Keep the input outside the clone and choose unused
 paths outside it for the export and package copy:
@@ -903,10 +904,12 @@ rayfin-migrate access forms ..\MyApp.accdt --sources ..\private-access-export\fo
 ```
 
 The copy gives the app its name: use the file stem you want and keep the copy outside the
-bundle. Use the package and the record of the same export. `access forms` does not check
-that they belong together. The command writes no file; save its stdout as UTF-8 without
-a byte order mark. Repeat `--form` for additional hosts. Keep the export,
-sidecar and generated input private.
+bundle. Use the package and the record of the same export. `access forms` refuses a record
+written for a different package (`ACC0612`). It compares the package's bytes, so a renamed
+copy is fine and a package saved again is not. It does not compare regional settings: after
+you change them, export again and use the new record. The command writes no file; save its
+stdout outside the clone, as UTF-8 without a byte order mark. Repeat `--form` for additional
+hosts. Keep the export, sidecar and generated input private.
 The sidecar is not fixture data and the bundle proof does not read it.
 The package supplies the form designs and table schema. An untyped field without a matching
 engine type stops assembly. The reference is used for validation, not assembly.
@@ -1387,6 +1390,7 @@ inventory's codes, a message names objects and never holds a value.
 | `ACC0609` | warning | A plain ControlSource does not name a field in its record source |
 | `ACC0610` | warning | An engine metadata entry was skipped |
 | `ACC0611` | warning | A named source of the form was not read, so its fields are not known |
+| `ACC0612` | error | The forms source record is not a complete version 2 record or was written for a different package; the message names both files |
 
 The form reader does not establish locality through a subquery in a saved query design.
 A subquery in a field, criterion, join, `HAVING`, `ORDER BY` or `GROUP BY` is refused

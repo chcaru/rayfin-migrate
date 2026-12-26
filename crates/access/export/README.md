@@ -93,12 +93,19 @@ refuses compiled or password-protected databases and databases with a lock file 
 Add `-FormsSources` to a complete export to write `<Out>\forms-sources.json` for `access forms`.
 The private record holds saved-query and field names, field type codes, sizes, precision
 and scale, and your Windows regional settings, including Access's month and day names.
-Unread queries have a reason and, when available, an engine error number. The file has no
-database values, rows, SQL, connection paths or credentials. It is limited to 8 MiB and
-is installed before the complete bundle manifest. Do not combine `-FormsSources` with
-`-EngineOnly`. If the export stops late, a `forms-sources.json.pending` can stay
-in the output folder. It is private too: delete it after the export's processes have
-stopped.
+Unread queries have a reason and, when available, an engine error number.
+The file has no rows, SQL, connection paths or credentials. A field name can hold a value
+from your data in one case: a query that reads a crosstab without fixed headings.
+It is limited to 8 MiB and is installed before the complete bundle manifest. Do not combine
+`-FormsSources` with `-EngineOnly`. If the export stops late, a `forms-sources.json.pending`
+can stay in the output folder. It is private too: delete it after the export's processes
+have stopped.
+
+The version 2 record's `packageSha256` is the SHA-256 of the final cleaned
+`package.accdt`. A byte-for-byte renamed copy still matches. `access forms` refuses
+version 1 records and records for a different package. Use the `export.ps1` that came
+with your version of the tool. The digest does not check regional settings; if you
+change them, export again and use the new record.
 
 `-TimeLimitSeconds` defaults to 900 and accepts 1–3,600. Access opens a separate private
 copy with code disabled. The exporter removes startup properties from that copy and

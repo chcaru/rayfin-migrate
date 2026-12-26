@@ -19,6 +19,7 @@ pub struct Sources {
     pub table_types_from_engine: BTreeMap<String, BTreeMap<String, AccessType>>,
     /// A table's row-version column, when specified.
     pub row_versions: BTreeMap<String, String>,
+    package_sha256: Option<String>,
     skipped_metadata: Vec<String>,
 }
 
@@ -53,6 +54,7 @@ pub struct SourceColumn {
 #[serde(rename_all = "camelCase")]
 struct EngineSources {
     version: u32,
+    package_sha256: Option<String>,
     entities: BTreeMap<String, EngineEntity>,
     complete: bool,
     regional: Option<RegionalSettings>,
@@ -153,10 +155,20 @@ impl Sources {
         self
     }
 
+    /// The package digest of a complete version 2 record; version 1 is unbound.
+    #[must_use]
+    pub fn package_sha256(&self) -> Option<&str> {
+        self.package_sha256.as_deref()
+    }
+
     fn from_engine(engine: EngineSources) -> Result<Self, String> {
-        if engine.version != 1 || !engine.complete {
-            return Err("Expected a complete version 1 engine file.".into());
-        }
+        let package_sha256 = match (engine.version, engine.complete) {
+            (1, true) => None,
+            (2, true) if engine.regional.is_some() && engine.package_sha256.is_some() => {
+                engine.package_sha256
+            }
+            _ => return Err("Expected a complete version 1 or 2 engine file.".into()),
+        };
         let mut views = BTreeMap::new();
         let mut table_types_from_engine = BTreeMap::new();
         let mut skipped_metadata = Vec::new();
@@ -226,6 +238,7 @@ impl Sources {
             views,
             table_types_from_engine,
             row_versions: engine.row_versions,
+            package_sha256,
             skipped_metadata,
         })
     }
