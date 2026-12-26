@@ -45,13 +45,15 @@ the tables:
 
 ## Access exporter: package-cleaning ceiling
 
-**Open; starts with a design reading, not with code.** The Access exporter can finish
-reading table and query rows but still refuse to publish: the package cleaner caps each XML part
-at 2,000,000 nodes, independently of the row and time limits. A wider table can reach this cap
-with only tens of thousands of rows. Larger join limits do not help a table that cannot be exported.
-Begin with a design reading: why is this bound in place,
-what does it protect, and do table rows need to be in the package XML when the export separately
-records them for proof? Measure representative invented widths before proposing a change.
+**Open; the design was read and the cap stays for now.** The Access exporter can finish
+reading table and query rows but still refuse to write a complete bundle: the package cleaner caps
+each XML part at 2,000,000 nodes, independently of the row and time limits. A wider table can reach
+this cap with only tens of thousands of rows. Larger join limits do not help a table whose rows stop
+the export. No production database has been measured; real row and filled-cell counts are needed
+before changing the cap. With the cap raised in a private copy, cleaning two generated rows parts
+at 3.00 and 5.00 million nodes took 5.01 and 10.64 seconds, with peak private commit of 244 and
+317 MiB respectively. Weigh leaving out only the rows part that is over the limit, by name, before
+raising the cap.
 
 ## Good first contributions
 

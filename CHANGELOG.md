@@ -8,6 +8,13 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Correct what the Access exporter's cap refuses
+
+No command and no result changes. The entry
+[Raise the limits for saved Access joins](#2026-12-25-raise-the-limits-for-saved-access-joins)
+says that the exporter can refuse a table long before the join limits. It refuses the whole export,
+and there is no complete bundle to use. The [guide](docs/sources/access.md#known-limits) now says so.
+
 ## 2026-12-25: Compare Power BI groups with a default sort
 
 On a comparison rerun, a drawn chart with one group and one value can compare

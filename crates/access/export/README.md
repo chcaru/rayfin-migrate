@@ -158,8 +158,11 @@ It is not an entry in an oracle, because the export did not finish.
 | Version 2 attachment data | 512 KiB per file, 16 MiB and 10,000 occurrences per table; 4 MiB per encoded parent line | Bounds for reading and writing child tables |
 
 `-MaxRowsPerTable` defaults to 100,000, because the writer holds one table's rows to
-sort them. A table over that count or a query result over its own row limit is omitted.
-An oversized cell or line likewise omits the entire table's rows and hashes, or the
+sort them. The rows of a table over that count are omitted, but the table stays in
+the inventory with a `tableTooLarge` finding. A query result over its own row limit
+is omitted. The package Access saves still holds every local table's rows. If they
+pass a package limit (2,000,000 XML nodes or 64 MiB in one part), the whole export
+is refused. An oversized cell or line omits the entire table's rows and hashes, or the
 entire result; never write a prefix or a substitute. A manifest or bundle over its byte
 limit cannot be published. The reader enforces the format's ceilings; callers
 can lower their verification byte limits without changing the format.

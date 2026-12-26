@@ -204,7 +204,7 @@ Other facts, checked:
   at the NUL; and a surrogate with no partner replaced. Whole numbers, a Currency, a Decimal
   declared with its precision, a GUID, a binary value and dates in the years 100 and 9999 were
   written as held. This is why the rows and their hashes come from the engine, and the
-  package's rows are only compared with them, in the exporter's own proof.
+  package's rows are only compared with them, in this repository's tests.
 - **The engine's hand-over to a script can be empty where the database holds a value.**
   Measured on a Decimal field made through the engine's object model without a declared
   precision: the field's properties state a precision of 38, above the engine's own limit of
@@ -333,7 +333,7 @@ Rules for what it writes:
   multisets exactly when two files are equal, and a hash that finds no partner has its row
   beside it. The exporter computes the hashes from the engine's values itself, never from the
   file of rows, so that a fault in writing or reading that file shows as a row. The package's
-  own row parts are a second witness: the exporter's proof compares them with the engine's, and
+  own row parts are a second witness: this repository's tests compare them with the engine's, and
   nothing else reads them for values.
 - A query's file holds the canonical values themselves and not hashes, because the query gate
   compares floating-point values by the tool's rules, which need values. A query with
@@ -590,6 +590,13 @@ the pinned Starter template. It checked the two supplements separately.
 See the [evidence](access-sql-evidence.md) for counts and limits and the
 [Fabric readback guide](../../crates/access/export/fabric/README.md) to repeat the checks.
 
+On 2026-12-25 the checker deployed two invented exports with saved joins to SQL databases in
+Fabric. In the first, two inner joins over the same two 1,000-row tables gave 900 rows each and a
+one-table view gave three; in the second, five views gave 12 rows, two of them none. For every
+view the column names, their order and types, and the rows, duplicates included, matched what
+Access had recorded. Each of three deliberately wrong versions of one join was reported as not
+matching. No join near the limits was run in Fabric.
+
 ### Types
 
 "Access states" is the SQL type in the package (checked for every row that has one).
@@ -734,7 +741,8 @@ depth 128. Neither exporter flag changes that check. The smaller export's two ta
 had 120,056 and 200,060 nodes. A rough sum from those two measurements, not a rule for every
 table, is `rows × (4 + 4 × columns)` plus a small header. At that serialization the cap
 leaves about 166,000 rows at two columns, just under 100,000 at four, about 24,000 at 20, and
-about 10,000 at 50. For larger or wider tables the exporter can stop the run before the join check.
+about 10,000 at 50. For a larger or wider table the exporter refuses the whole export: no complete
+bundle is published, and lowering `-MaxRowsPerTable` does not help.
 
 If export succeeds, these sums, not measurements, estimate how many projected columns
 from the larger table fit in the join's memory allowance besides its key. They assume the
@@ -1330,6 +1338,7 @@ Other text-read errors fail, and the gate never classifies localized error messa
 
 Bound controls do not save input, and the tool does not run finishing slots. Embedded
 pictures, split forms, and appearance beyond the measured layout are not covered.
+A link set on a label or button is not carried, and no diagnostic names it.
 Live reading needs explicit entity and field bindings; the assembler leaves the binding
 table empty. The reader reaches `skip` by reading ordered cursor pages, so this work
 grows linearly with the number of skipped records. A live source without a key or an
@@ -1771,12 +1780,25 @@ A pull request says which gates it did not run.
   Access opens the copy, `export.log` says what will run. The exporter closes open objects
   without saving. A dialog at start does not leave the export waiting: it ends at the time
   limit with exit 1 and logs "Access did not finish; a startup dialog is the likely cause."
+- **One large table can stop the whole export.** Access writes every local table's rows into the
+  package it saves, whatever `-MaxRowsPerTable` says. If one table's rows pass 2,000,000 XML
+  nodes there, the exporter refuses, and there is no complete bundle to use, not even an
+  inventory. Rows it had already read stay in the output folder: they are private, and the next
+  run needs an empty folder. In the tables measured, each row and each filled cell cost four
+  nodes, so 100,000 rows with four filled columns are just over. The console says
+  `Refused at package cleaning: A saved package XML part exceeds its structural limit.`
+  It does not name the table. A rows part over 64 MiB is refused too, with
+  `Refused at package cleaning: The saved package exceeds its expanded byte limit.`
+  What works is a private copy with fewer rows in that table; the export then describes the
+  copy, not the database. For inspection, `-EngineOnly` writes `engine-oracle.json` and the rows it
+  reads, but no complete bundle.
 - **The data gate proves the target against the exporter's reading, not against the database
   itself.** A value the exporter lost on the way is wrong on both sides and passes. What
   guards that reading: an empty hand-over is a failed read and never a null; each field's
-  count of nulls is checked against the engine's own; and the exporter's proof compares its
-  rows with the rows Access wrote into the package, a second witness that shares none of the
-  code. Measured: the second witness showed a cell the first had lost.
+  count of nulls is checked against the engine's own. Only this repository's tests compare the
+  engine's rows with the rows Access wrote into the package; an export you run does not. The
+  package is a second witness that shares none of the code. Measured: it showed a cell the
+  first had lost.
 - `access data` writes and checks a project offline; it does not deploy it or prove the live
   database. It cannot carry a table that would lose a row value, and it does not recreate
   relationships, secondary indexes, defaults, validation rules or linked tables.
