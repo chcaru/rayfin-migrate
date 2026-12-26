@@ -10,6 +10,7 @@ use rfm_ir::{
 
 use crate::{
     Entry,
+    comparison::values::{capture_hold, known_window},
     inventory::{Page as SavedPage, Visual as SavedVisual},
     produce::BindingRefusal,
 };
@@ -459,6 +460,17 @@ impl<'a> EvidenceView<'a> {
         let state = page.certified_state().ok_or(Reason::UnsupportedState)?;
         if expected.key != page.state_key() {
             return Err(Reason::UnsupportedState);
+        }
+        if source.query.as_ref().and_then(|query| query.default_sort) == Some(true)
+            && capture_hold(visual).is_none()
+            && !known_window(visual)
+            && !visual
+                .record
+                .window
+                .as_ref()
+                .is_some_and(|window| window.below_request_limit())
+        {
+            return Err(Reason::CompletenessUndecided);
         }
         Ok((visual, state))
     }

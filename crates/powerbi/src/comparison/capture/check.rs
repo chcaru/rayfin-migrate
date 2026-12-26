@@ -443,6 +443,12 @@ impl VisualRecord {
 }
 
 impl Window {
+    pub(in crate::comparison) fn below_request_limit(&self) -> bool {
+        self.shown_detail_rows
+            .zip(self.requested.as_ref().and_then(|request| request.count))
+            .is_some_and(|(shown, limit)| shown < limit)
+    }
+
     pub fn hidden(&self, detail: usize) -> bool {
         self.mode == WindowMode::Prefix
             || self.offset.is_some_and(|n| n > 0)

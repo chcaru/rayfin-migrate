@@ -17,6 +17,8 @@ use serde_json::{Value, json};
 
 use super::record;
 
+#[path = "join/default_sort.rs"]
+mod default_sort;
 #[path = "join/evidence.rs"]
 mod evidence;
 #[path = "join/judgments.rs"]
@@ -140,6 +142,7 @@ struct Fake {
     visual_filter: bool,
     distinct_line: bool,
     budget_rows: bool,
+    bar_sort_column: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -218,20 +221,24 @@ impl QueryBoundary for Fake {
                     rows.push(row(1, 0.));
                 }
             }
-            Ok(TypedResult {
-                columns: vec![
-                    column("[value0]", NativeType::F64),
-                    column(
-                        if self.wrong_schema {
-                            "[other]"
-                        } else {
-                            "[group0]"
-                        },
-                        NativeType::I64,
-                    ),
-                ],
-                rows,
-            })
+            let mut columns = vec![
+                column("[value0]", NativeType::F64),
+                column(
+                    if self.wrong_schema {
+                        "[other]"
+                    } else {
+                        "[group0]"
+                    },
+                    NativeType::I64,
+                ),
+            ];
+            if self.bar_sort_column && request.visual() == BAR {
+                columns.push(column("[sort0]", NativeType::I64));
+                for (rank, row) in (0..).zip(&mut rows) {
+                    row.cells.push(Atom::Integer(rank));
+                }
+            }
+            Ok(TypedResult { columns, rows })
         };
         Reply { revision, result }
     }

@@ -139,9 +139,10 @@ pub(super) fn expected(
             return None;
         }
         if query.default_sort == Some(true) {
-            // A visual with no query has no verdict, so its default order cannot matter.
+            // A visual with no produced query has no verdict, so its default order cannot matter.
             match bindings.lookup(id, visual.name.as_deref()?) {
                 Err(BindingRefusal::Unbound) => continue,
+                Ok(b) if b.columns.iter().filter(|c| c.role == "group").count() == 1 => continue,
                 _ => return None,
             }
         }

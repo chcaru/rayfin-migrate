@@ -33,7 +33,7 @@ fn count_includes_own_visual_filter_but_not_its_neighbors() {
     );
 }
 
-fn edit(path: &Path, change: impl FnOnce(&mut Value)) {
+pub(super) fn edit(path: &Path, change: impl FnOnce(&mut Value)) {
     let mut doc = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
     change(&mut doc);
     fs::write(path, serde_json::to_vec(&doc).unwrap()).unwrap();
@@ -45,7 +45,11 @@ fn page_json(variant: &ProjectVariant, page: &str) -> PathBuf {
         .join(format!("Invented.Report/definition/pages/{page}/page.json"))
 }
 
-fn compare(project: &ComparisonProject, doc: &Value, fake: &mut Fake) -> ReportComparison {
+pub(super) fn compare(
+    project: &ComparisonProject,
+    doc: &Value,
+    fake: &mut Fake,
+) -> ReportComparison {
     let cap = record(doc);
     project.compare(Evidence::Capture(&cap), settings(), fake)
 }
@@ -109,7 +113,7 @@ fn closed_sibling(
     (out, fake)
 }
 
-fn set_bar_sort(bar: &mut Value, default: bool) {
+pub(super) fn set_bar_sort(bar: &mut Value, default: bool) {
     let query = &mut bar["query"];
     query["sortDefinition"] = json!({
         "isDefaultSort": default,
@@ -154,6 +158,10 @@ fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
     ] {
         let (out, fake) = closed_sibling(case, |sibling, page| {
             set_bar_sort(sibling, false);
+            sibling["query"]["sortDefinition"]
+                .as_object_mut()
+                .unwrap()
+                .remove("isDefaultSort");
             let visuals = page["visuals"].as_array_mut().unwrap();
             let column =
                 visuals.iter().find(|v| v["sdkVisualId"] == BAR).unwrap()["columns"][0].clone();
@@ -189,8 +197,11 @@ fn an_explicit_sort_on_an_unbound_neighbor_stays_in_the_state_key() {
 }
 
 #[test]
-fn a_default_sort_with_a_produced_or_ambiguous_binding_holds() {
-    for (case, duplicate) in [("produced-default", false), ("ambiguous-default", true)] {
+fn a_default_sort_without_window_proof_holds_only_its_unambiguous_chart() {
+    for (case, duplicate) in [
+        ("produced-default-without-request", false),
+        ("ambiguous-default", true),
+    ] {
         let variant = ProjectVariant::new(case);
         let bar = variant.visual(BAR);
         edit(&bar, |v| set_bar_sort(&mut v["visual"], true));
@@ -210,16 +221,25 @@ fn a_default_sort_with_a_produced_or_ambiguous_binding_holds() {
             [if duplicate {
                 Reason::AmbiguousResult
             } else {
-                Reason::UnsupportedState
+                Reason::CompletenessUndecided
             }],
             "{case}: target: {:?}",
             target.values.reasons
         );
-        assert_eq!(
-            visual(&out, LINE).values.reasons,
-            [Reason::UnsupportedState],
-            "{case}: neighbour"
-        );
+        let neighbour = visual(&out, LINE);
+        if duplicate {
+            assert_eq!(
+                neighbour.values.reasons,
+                [Reason::UnsupportedState],
+                "{case}: neighbour"
+            );
+        } else {
+            assert_eq!(
+                neighbour.values.outcome,
+                Outcome::ProducedValuesMatched,
+                "{case}: neighbour"
+            );
+        }
     }
 }
 

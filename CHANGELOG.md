@@ -8,6 +8,19 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Compare Power BI groups with a default sort
+
+On a comparison rerun, a drawn chart with one group and one value can compare
+by group without requiring its saved default order.
+It also no longer holds the other charts on its page, even if it is itself held.
+The capture must report fewer detail rows than its retained request limit, and a
+separately read count must agree with both sides. The order of the groups is not
+checked. A missing limit or row count, or rows at or above the limit, cannot pass.
+A drawn card with a default sort still holds its page. Explicit sort and the capture
+format are unchanged.
+Both rule prints change; on an offline rerun, the scorecard gets a new
+`rulesPrint` and build commit only.
+
 ## 2026-12-25: Leave default sort out of Power BI state for an undrawn visual
 
 On a comparison rerun, a visual with no produced query no longer holds the other

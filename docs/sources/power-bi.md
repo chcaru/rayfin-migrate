@@ -1081,11 +1081,19 @@ capture can declare `noReduction`; a request for reduction contradicts that basi
 With no independent count, the single-visual comparison accepts a complete claim
 as evidence, and a differing candidate fails.
 An independent nonblank group count above or below the captured count holds a
-claim of completeness as `completenessUndecided`. An empty sampled chart is
-`comparable` with zero rows, not `noData`, until independent evidence establishes
-whether any groups were withheld. `engineMark` and `belowCount` refuse the whole record. Without
-a completeness basis, the independent count can establish that no group was
-withheld. With a complete candidate that agrees with the count, a smaller result
+claim of completeness as `completenessUndecided`. For a produced chart eligible
+to compare with a saved default sort, the project join requires the capture to report
+fewer detail rows than its retained request limit. Both numbers are required, and a
+separately read count must agree with the captured and produced detail-group counts.
+The record has no member for a reply that restarted, came in parts or lacked its
+completion mark. For such a chart the capture writer must record that reply, or one
+at its limit, as `windowed` or `unknownShape`, never as `comparable`.
+
+An empty sampled chart is `comparable` with zero rows, not `noData`, until
+independent evidence establishes whether any groups were withheld. `engineMark` and
+`belowCount` refuse the whole record. Without a completeness basis, the independent
+count can establish that no group was withheld. With a complete candidate that agrees
+with the count, a smaller result
 can be `reductionPossible` or `differsUnderReduction` on row evidence. A column
 mapping mismatch fails; a candidate whose group count disagrees with the independent
 count cannot establish reduction. The first-N check requires a complete candidate in the
@@ -1136,8 +1144,9 @@ verified run settings. A capture supplies observed state, not the expected state
 The saved-open proof does not cover bookmarks, hierarchies, synced or restricted
 slicers, or filters other than literal `in` and `And`. It leaves a default sort
 out of the expected state if the visual has no produced query, but keeps any
-explicit sort. A default sort on a produced chart still holds the page, as
-does a default sort whose visual binding is ambiguous.
+explicit sort. It also leaves a default sort out for a produced chart with one
+group and one value. A default sort on any other produced visual, such as a
+card, or on a visual with an ambiguous binding still holds the page.
 With observed empty drill, a readable bar can have one active category followed by
 one explicitly inactive category and one value, with no other field wells. The bar
 itself is still refused, but that closed level does not hold its neighbours. Any other
@@ -1187,12 +1196,16 @@ The join decides in this order:
 7. Check the record's binding, shape, state, types and window. With those
    prerequisites verified, a proved column mismatch fails before unread
    types, row bands, window or completeness can hold the verdict.
+   One exception: a default-sorted chart whose record is otherwise usable, but
+   does not show fewer rows than its request limit, holds as
+   `completenessUndecided` before its columns are checked.
    Without a record nothing is compared, and a state the join cannot derive
    (a drill level, bookmark, or field parameter) can change the displayed
    columns. Checking the clock with the state can over-hold, never falsely match.
 8. Apply the single-visual value rules. The join requires an independently
    certified unreduced, uncapped result or a separate nonblank detail-group
    count to establish completeness; the capture claim alone is insufficient.
+   For an eligible default sort only the separate count will do.
    If a count is requested, a failed post-count revision check holds the verdict.
    Two complete empty tables whose column IDs and roles agree hold as
    `bothTablesEmpty` even if their declared types cannot be paired; the result
@@ -1203,8 +1216,11 @@ The join decides in this order:
    A contradictory positive count leaves completeness undecided.
 
 The caller supplies complete, typed results with exact aliases. No saved sort
-means no expected order: the value comparison does not depend on order. A
-first-N diagnostic requires explicit engine order (including null and collation
+means no expected order: the value comparison does not depend on order. The
+same applies to an eligible default sort: a match says that the groups and their
+values agree, not that either side shows them in the saved order. Don't put
+diagnostic order for that default in `state.sort` or `window.sort`. A first-N
+diagnostic requires explicit engine order (including null and collation
 semantics), a verified count, and a unique cut. An equal leading real sort
 measure cannot certify a cut merely because a later key differs. The diagnostic
 cannot turn a window into a match. The join has no service client and does not
