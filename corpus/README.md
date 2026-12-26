@@ -148,7 +148,7 @@ One `[[sample]]` per sample:
 
 | Field | What it is |
 |---|---|
-| `id` | Short identifier, `[a-z0-9][a-z0-9-]*`. Everywhere else the sample is referred to by it |
+| `id` | Short identifier, `[a-z0-9][a-z0-9-]*`. Everywhere else the sample is referred to by it, except where [docs/sources/README.md](../docs/sources/README.md#fixtures-and-samples) allows its name |
 | `title` | The sample's title |
 | `publisher` | Its author or publisher, for attribution |
 | `source_page` | The public page where it is published (`https`) |

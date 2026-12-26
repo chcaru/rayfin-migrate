@@ -245,7 +245,10 @@ workspace are how a change shows that it left everything else as it was.
 Files of a source that are not yours to publish (workbooks, reports, databases), or anything
 taken from one: data, object names, formulas, query or code text, screenshots (refer to a sample
 by its id); secrets, tokens or connection strings; workspace, model or tenant ids.
-The full list: [AGENTS.md](AGENTS.md), section 7.
+One exception, for a sample that the live Power BI comparison admits: the code that admits it,
+its pin table and their tests may name its project file, its project folders and the files they
+pin, and hold their digests. Everything else above stays out, also a path that shows the name of
+a table. The conditions and the full list: [AGENTS.md](AGENTS.md), section 7.
 
 A synthetic fixture whose test is about redaction may hold an invented connection string or path
 that resolves to nothing, when the README beside the fixture names it and says it is invented.

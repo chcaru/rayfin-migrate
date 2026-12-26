@@ -615,9 +615,12 @@ source to "in progress". When that pull request lands, the maintainer adds its c
   fetch --source <source>` fetches them into `corpus/<source>/files/`, which Git ignores.
 - **Two places may name a sample.** Its manifest; and the source's own page, for a sample that
   the source's vendor publishes as a template or an example, with its terms and the page it is
-  fetched from. Everywhere else a sample is referred to by its id. Nothing anywhere states a
-  name or a value from inside a sample: no object name, no formula, query or code text, no row
-  of data, no screenshot.
+  fetched from. Everywhere else a sample is referred to by its id. One exception, for a sample
+  that the live Power BI comparison admits: the code that admits it, its pin table and their
+  tests may name its project file, its project folders and the files they pin, and hold their
+  digests, on the conditions in [AGENTS.md](../../AGENTS.md), section 7. No other source has
+  this exception. Nothing anywhere states any other name or a value from inside a sample: no
+  object name, no formula, query or code text, no row of data, no screenshot.
 - **Check the terms first.** "Public" and "free to download" are not a licence. The proposal lists
   each sample with its terms, and a sample is used only when they allow fetching it and running
   the tool on it. Where a page states no licence, the manifest says so in plain words.

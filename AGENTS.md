@@ -227,7 +227,8 @@ Never commit:
 
 - third-party files of a source (workbooks, reports, databases), or anything extracted from them:
   formulas, query or code text, field, sheet, table or other object names, data, images,
-  screenshots;
+  screenshots (one exception, for the paths and digests of an admitted Power BI sample, is at the
+  end of this section);
 - names or data of any organisation whose files are migrated;
 - secrets, tokens, credentials or connection strings;
 - anything not public about Microsoft, Tableau or Salesforce products, or about any other product
@@ -249,8 +250,21 @@ corpus workbook, reproduce it synthetically rather than copying it. Another sour
 follow the same rule, in a manifest of their own that also carries each sample's licence or terms
 ([docs/sources/README.md](docs/sources/README.md#fixtures-and-samples)). Besides its manifest, a
 source's own page (`docs/sources/<source>.md`) may name a sample that the source's vendor
-publishes as a template or an example, with its terms and the page it is fetched from; nothing
-else in the tree names a sample, and nothing anywhere states a name or a value from inside one.
+publishes as a template or an example, with its terms and the page it is fetched from. There is
+one exception, for a sample that the live Power BI comparison admits. The vendor itself must
+publish the sample as a template or an example; the files that the manifest fetches may be a
+conversion of it that someone else publishes. The manifest entry must name the licence and
+link its text, and that licence must allow changed copies to be published, as MIT does. The code
+that admits the sample, its pin table and their tests may then name its project file, its project
+folders and the files they pin, and hold the digests of those files. The same holds for the one
+Power BI base theme that the project refers to and the service returns with it. The code, the
+table and the tests hold no byte of a file, no data, no field, measure or table name, no formula
+or query text, and no picture. The identifiers that Power BI gave to pages and visuals may stand
+in a path. A path that shows a name its author gave to something inside the sample may not: a
+table's TMDL file, for one, has the table's name. The exception covers one project, Revenue
+Opportunities, from the sample `ripbi`; another is added to this sentence before it is admitted.
+Nothing else in the tree names a sample, and nothing anywhere states any other name or a value
+from inside one.
 
 ## 8. CLI contract
 
