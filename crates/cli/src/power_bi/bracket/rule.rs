@@ -43,6 +43,7 @@ const LIVE: &[(&str, &[u8])] = inputs![
     "crates/powerbi/src/model/attested.rs",
     "crates/powerbi/src/revision.rs",
     "crates/powerbi/src/revision/definitions.rs",
+    "crates/powerbi/src/revision/definitions/first-sample.tsv",
 ];
 
 pub(in crate::power_bi) fn manifest() -> Vec<(&'static str, &'static [u8])> {

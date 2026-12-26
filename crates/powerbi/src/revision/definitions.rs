@@ -25,14 +25,31 @@ const MODEL: &[&str] = &["definition.pbism", "definition/database.tmdl", "defini
 /// A fixed recipe for reading back the definitions of an admitted project.
 pub struct DefinitionEntry {
     prefixes: [&'static str; 2],
-    opened: [&'static [&'static str]; 2],
+    opened: Option<[&'static [&'static str]; 2]>,
+    // Empty means no legacy theme exception.
+    theme_pin: &'static str,
+    // Empty means no required report additions.
+    report_pins: &'static str,
 }
 
 impl DefinitionEntry {
     /// The recipe for the invented comparison project.
     pub const INVENTED: Self = Self {
         prefixes: ["Invented.Report/", "Invented.SemanticModel/"],
-        opened: [REPORT, MODEL],
+        opened: Some([REPORT, MODEL]),
+        theme_pin: THEME_DIGEST,
+        report_pins: "",
+    };
+
+    /// The recipe for the pinned Revenue Opportunities sample.
+    pub const REVENUE_OPPORTUNITIES: Self = Self {
+        prefixes: [
+            "Revenue Opportunities.Report/",
+            "Revenue Opportunities.SemanticModel/",
+        ],
+        opened: None, // Admission pins the complete opened set.
+        theme_pin: "",
+        report_pins: include_str!("definitions/first-sample.tsv"),
     };
 
     /// The exact report and model folder prefixes, in that order.
@@ -125,8 +142,8 @@ impl DefinitionParts {
         Ok(Self(raw))
     }
 
-    /// Match the report under the selected recipe. The caller must independently prove
-    /// the opened part set is complete and check the returned connection against the scoped items.
+    /// Match the report and its returned additions under the selected recipe. The caller must
+    /// independently prove the opened set is complete and check the connection against the scoped items.
     ///
     /// # Errors
     /// The binding, additions or exact normalized parts do not match.
@@ -136,7 +153,9 @@ impl DefinitionParts {
         opened: &BTreeMap<&str, &[u8]>,
         connection: impl FnOnce(&str) -> bool,
     ) -> Result<DefinitionEvidence, Error> {
-        Self::complete(opened, entry.opened[0])?;
+        if let Some([report, _]) = entry.opened {
+            Self::complete(opened, report)?;
+        }
         let limits = Limits::default();
         let returned = self.0.get("definition.pbir").ok_or(Error::Binding)?;
         let canonical = canonical_json(returned, &Budget::new(limits), limits)?;
@@ -170,7 +189,13 @@ impl DefinitionParts {
             serde_json::from_str(&expected).map_err(|_| Error::Content)?,
         );
         let rewritten = serde_json::to_vec(&fields).map_err(|_| Error::Content)?;
-        self.match_parts(opened, "Report", Some(&rewritten), THEME_DIGEST)
+        self.match_parts(
+            opened,
+            "Report",
+            Some(&rewritten),
+            entry.theme_pin,
+            entry.report_pins,
+        )
     }
 
     /// Match the model under the selected recipe and check its partition storage.
@@ -183,8 +208,11 @@ impl DefinitionParts {
         entry: &DefinitionEntry,
         opened: &BTreeMap<&str, &[u8]>,
     ) -> Result<DefinitionEvidence, Error> {
-        Self::complete(opened, entry.opened[1])?;
-        let matched = self.match_parts(opened, "SemanticModel", None, THEME_DIGEST)?;
+        if let Some([_, model]) = entry.opened {
+            Self::complete(opened, model)?;
+        }
+        // The returned model has no extra pins; an added diagramLayout.json is refused.
+        let matched = self.match_parts(opened, "SemanticModel", None, "", "")?;
         crate::model::attested::import_only(&matched.raw).ok_or(Error::Mode)?;
         Ok(matched)
     }
@@ -204,7 +232,18 @@ impl DefinitionParts {
         kind: &'static str,
         rewrite: Option<&[u8]>,
         theme_pin: &str,
+        pins: &str,
     ) -> Result<DefinitionEvidence, Error> {
+        let pins: BTreeMap<_, _> = pins
+            .lines()
+            .map(|row| row.split_once('\t').unwrap_or((row, "")))
+            .collect();
+        if !pins
+            .iter()
+            .all(|(&path, &pin)| self.0.get(path).is_some_and(|bytes| hex(bytes) == pin))
+        {
+            return Err(Error::Changed);
+        }
         let mut exceptions = Vec::new();
         let mut parts = Vec::new();
         for (path, bytes) in &self.0 {
@@ -221,6 +260,7 @@ impl DefinitionParts {
                     THEME if rewrite.is_some() && theme_is_pinned(opened, bytes, theme_pin)? => {
                         "pinned base theme"
                     }
+                    path if pins.contains_key(path) => "pinned returned part",
                     _ => return Err(Error::Addition),
                 };
                 exceptions.push(accepted);

@@ -4,7 +4,7 @@
 local TMDL semantic models. The offline producer writes assembly input for a limited set of
 visuals. Its output is **produced, not compared with Power BI**.
 
-On Windows only, `power-bi run` can also compare one project with its published copy: the invented project in `crates/powerbi/tests/fixtures/invented_comparison`. It refuses every other project, including your own. It trusts the capture and the clock of the machine that took it. A hand-edited capture, another page state, personal filters or cached data can lead to a wrong verdict. This repository has no tool that writes a capture. Leave out `--workspace`, `--report` and `--model` to run offline, without any service call. See the [observed comparison results](#observed-comparison-results).
+On Windows only, `power-bi run` can also compare one of [two pinned projects](#report-scorecard) with its published copy. It refuses every other project, including your own. It trusts the capture and the clock of the machine that took it. A hand-edited capture, another page state, personal filters or cached data can lead to a wrong verdict. This repository has no tool that writes a capture. Leave out `--workspace`, `--report` and `--model` to run offline, without any service call. See the [observed comparison results](#observed-comparison-results).
 
 Where a fact about Power BI's formats or APIs has not yet been checked against what the tool
 needs, it says "to be established".
@@ -577,6 +577,7 @@ The public samples and their terms are listed in the
 [Power BI corpus manifest](../../corpus/power-bi/manifest.toml).
 Each archive is pinned to a commit. The lock pins the unpacked files.
 Neither the sample files nor their contents are committed.
+For the one sample that the live comparison accepts, twelve file paths and their digests are.
 
 | Corpus ID | Licence |
 |---|---|
@@ -855,9 +856,11 @@ format versions are unchanged. This command runs no query and compares nothing w
 
 Run `rayfin-migrate power-bi run <project> --out <dir> [--capture <file>] [--workspace <id> --report <id> --model <id>]` with a new, empty output folder. Give all three IDs once each, or none. On other systems a command with the three IDs prints `live comparison needs Windows` and exits 1. If the folder has a `run.unfinished` file, the run did not finish. Ignore any card in it.
 
-Before you use the three IDs, publish the invented project, unchanged, to a workspace of your own, and refresh its model once. The command does neither, and this guide does not say how. If the publishing tool changes a file, the command can stop with `local project differs from the published copy`.
+The live command accepts two projects. One is the invented project in `crates/powerbi/tests/fixtures/invented_comparison`. The other is Microsoft's Revenue Opportunities sample (MIT licence), converted to PBIP by another publisher, as pinned by the `ripbi` entry of the [sample manifest](../../corpus/power-bi/manifest.toml), which gives the page it is fetched from. After `cargo xtask corpus fetch --source power-bi` it is `corpus/power-bi/files/ripbi/Revenue Opportunities.pbip`. Giving the three IDs does not admit any other project. A different local project is refused before any requests.
 
-A match needs a capture of that published report. The `capture.json` beside the project is a test file. With the three IDs, the command answers it with `capture cannot be used`.
+Before you use the three IDs, publish the chosen project, unchanged, to a workspace of your own and refresh its model once. The command does not set up a workspace, publish, refresh, or write a capture. If the publishing tool changes a file, the command can stop with `local project differs from the published copy`.
+
+A match needs a capture of that published report. The `capture.json` beside the invented project is a test file. With the three IDs, the command answers it with `capture cannot be used`.
 
 Use the same project forms as `inventory`. Offline, a bound visual holds as `queryNotRun`;
 earlier local holds and original conversion refusal codes are preserved.
@@ -871,14 +874,14 @@ Read the scorecard and the cause on stderr, not the exit code alone. `notFullyCo
 | `Azure CLI not available` | No Azure CLI from the Windows installer was found on `PATH`, or it could not be started. | Install it and open a new terminal. |
 | `not signed in` | The CLI gave no usable token, or the service refused it. | Run `az login`, then try again. |
 | `not permitted` | The service refused the account (403). | Get the permissions listed below. |
-| `project not supported` | The local project is not the invented one, or it could not be opened. | Check the path. Use the invented project exactly as it is in this repository. |
-| `local project differs from the published copy` | The report or model behind the IDs is not this project. | Check the three IDs. |
+| `project not supported` | The local project did not match either pin for the parts the tool reads, or it could not be opened. | Check the path. Use the invented project or the pinned Revenue Opportunities sample unchanged. Changed line endings in the local copy count as a change. |
+| `local project differs from the published copy` | The report or model behind the IDs is not this project, or Power BI has changed a file that this version expects exactly, such as its base theme. | Check the three IDs. If the IDs are right, this version cannot compare that copy. |
 | `capture cannot be used` | The file is not a valid capture, or does not say which report it shows and when. Nothing was sent. | Use another capture. |
 | `capture is older than the published data` | It was taken before the last refresh ended, or within ten seconds after. | Take a new capture. |
 | `changed during the run` | The report, model or data changed during the comparison. | Run again when nothing is changing. |
 | `query quota is paused` | An earlier query was throttled, or its reply is not accounted for. | Wait up to six minutes. If that does not help, check the shared quota folder (see below). |
 | `time limit` | The comparison or one query ran out of time. | Try again when the capacity is less busy. |
-| `service evidence unavailable` | A request was sent and gave no usable evidence. Examples: a lost reply, an ID the account cannot see, a paused capacity, a changed binding or dataset setting, a refresh still running. | Check the capacity and the refresh, then try again. |
+| `service evidence unavailable` | A request was sent and gave no usable evidence. Examples: a lost reply, an ID the account cannot see, a paused capacity, a changed binding or dataset setting, a refresh still running, or a returned model layout. | Check the capacity and the refresh, then try again. A returned model layout is refused, not compared. |
 
 Only the first cause is printed. It can come from one chart while the others are still compared, so read the card for the others. A comparison that writes its cards and prints no cause reached its end. A visual can still be held without a cause. For example, the invented project's single number can never match, because the comparison sends no group count for it. At best it is held. A chart can also be held without a cause when Power BI returns a group count the comparison cannot use.
 
@@ -962,17 +965,25 @@ terminal error stream. Only the complete recorded refusal shape and code establi
 refusal; local limits, incomplete replies and unverified trailers hold the comparison.
 
 The comparison also counts distinct displayed groups with at least one nonblank measure
-under the pinned project's certified text filters, not from app rows. Scalar visuals and unsupported
+under the selected project's certified text filters, not from app rows. Scalar visuals and unsupported
 plans send no count. The tests use invented replies.
 
-The comparison checks the published IDs, metadata and exact definition bytes. Missing evidence
-or a 403 does not prove a definition is unpublished.
-Diagram-layout files, model Copilot parts and report images are outside this closed match.
+The comparison checks the published IDs and metadata and matches the parts the tool reads, with the
+published reference checked and restored for comparison. For Revenue Opportunities it also requires
+all twelve returned pins at their exact bytes. Eleven are digests of files in the sample. The
+twelfth is the base theme, which the sample names but does not hold: its digest was taken from a
+reply of the service. The revision label covers the parts the tool reads, not the twelve returned
+pins. The live rules print tells different versions of those pins apart.
+A local edit to a phone layout stays unseen; if the service returns different phone-layout bytes,
+the check stops. A service theme update breaks its pin and safely stops the comparison. The invented
+project keeps its existing optional base-theme check. The platform metadata type is checked if present.
+Missing evidence or a 403 does not prove a definition is unpublished. A returned diagram-layout file
+is refused, not compared or proved deleted. Model Copilot parts and report images are outside this closed match.
 The revision recipe does not accept binary parts such as registered pictures, or paths with
 punctuation such as `(`, `)`, `&` and `%`.
 
 The comparison checks definitions and refresh evidence around the exact app and count
-requests for one pinned invented project. The Fabric crate's `test-read-session` feature exposes
+requests for the selected pinned project. The Fabric crate's `test-read-session` feature exposes
 `ReadSession::stand_in` to supply a test clock and invented token. Only a development dependency
 enables it. A date paired with a date-time, or a filter that is not text, sends no count and stays
 undecided. Equal epochs are a tripwire: a model edit undone between reads or a report edit undone

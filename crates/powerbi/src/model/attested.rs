@@ -74,8 +74,9 @@ fn read<T>(
         position: b.location(&doc, At::START, "").ok()?,
     };
     let rows = tmdl::parse(bytes, b, Limits::default()).ok()?;
-    // The admitted project has no omitted partition declarations. Wider coverage needs
-    // to reconcile decoded partitions against the parsed rows before trusting Scan omissions.
+    // The admitted projects have one partition declaration per table, and it is decoded.
+    // Wider coverage needs to reconcile decoded partitions against the parsed rows before
+    // trusting Scan omissions.
     let out = parse(
         &mut definition::Decoder {
             b,

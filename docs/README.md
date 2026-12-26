@@ -36,7 +36,7 @@ not here; a figure in a record is the figure at the time it was written.
 | [architecture.md](architecture.md) | The design: purpose and thesis, design decisions D1 to D15, the pipeline, the intermediate representation, data staging and the semantic model, calculations and queries, visuals, the generated app and its component library, deployment, fleet repos and the catalog, reuse |
 | [alternatives.md](alternatives.md) | Design alternatives that were considered and rejected, why, and what was chosen instead |
 | [sources/tableau.md](sources/tableau.md) | Tableau workbooks as a source: where each of its parts lives |
-| [sources/power-bi.md](sources/power-bi.md) | Power BI reports: offline inventory and assembly input, report scorecards, and the Windows-only comparison of one invented project |
+| [sources/power-bi.md](sources/power-bi.md) | Power BI reports: offline inventory and assembly input, report scorecards, and Windows-only comparison for two pinned projects |
 | [sources/access.md](sources/access.md) | Microsoft Access databases as a source, the first data application, in progress: the plan, slice by slice, with what was measured for it |
 | [validation.md](validation.md) | How a migrated report is checked against Tableau: the oracle, gates G0 to G6, the scenario plan, the scorecard, and what "accepted" means |
 | [interaction.md](interaction.md) | Parameters, the clock and filter controls: the query module per worksheet, the app's answer to a change of state, and gate G3 |

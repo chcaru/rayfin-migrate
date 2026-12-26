@@ -2222,3 +2222,97 @@ fn a_window_or_empty_pair_cannot_borrow_the_siblings_count() {
         );
     }
 }
+
+#[test]
+fn strict_entry_dispatches_public_project_and_refuses_returned_changes() {
+    let Some(sample) = rfm_testkit::samples::sample("power-bi", "ripbi") else {
+        return;
+    };
+    let entry = sample.join("Revenue Opportunities.pbip");
+    let local = at_entry(&entry, ComparisonProject::open).unwrap().unwrap();
+    use rfm_powerbi::revision::DefinitionEntry;
+    let [report, model] = DefinitionEntry::REVENUE_OPPORTUNITIES.prefixes();
+    let definition = |prefix| {
+        local
+            .definition_parts()
+            .filter_map(|(path, body)| {
+                let path = path.strip_prefix(prefix)?;
+                let payload = if path == "definition.pbir" {
+                    let mut value: Value = serde_json::from_slice(body).unwrap();
+                    value["datasetReference"] =
+                        json!({"byConnection":{"connectionString":format!("semanticModelId={M}")}});
+                    base64_encode(&serde_json::to_vec(&value).unwrap())
+                } else {
+                    base64_encode(body)
+                };
+                Some(json!({"path":path, "payloadType":"InlineBase64", "payload":payload}))
+            })
+            .collect::<Vec<_>>()
+    };
+    let pin_paths =
+        include_str!("../../../../../powerbi/src/revision/definitions/first-sample.tsv");
+    for (layout, cause) in [
+        (false, "local project differs from the published copy"),
+        (true, "service evidence unavailable"),
+    ] {
+        let out = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let mut steps = script(&local, None, VALUES);
+        let mut report_parts = definition(report);
+        for row in pin_paths.lines() {
+            let (path, _) = row.split_once('\t').unwrap();
+            let bytes = if path.contains("/BaseThemes/") {
+                b"{\"name\":\"Stand-in\"}".to_vec()
+            } else {
+                fs::read(sample.join(report).join(path)).unwrap()
+            };
+            report_parts.push(
+                json!({"path":path, "payloadType":"InlineBase64", "payload":base64_encode(&bytes)}),
+            );
+        }
+        let mut model_parts = definition(model);
+        if layout {
+            model_parts.push(json!({"path":"diagramLayout.json", "payloadType":"InlineBase64", "payload":"e30="}));
+        }
+        steps[9].2 = json_reply(json!({"definition":{"format":"PBIR","parts":report_parts}}));
+        steps[10].2 = json_reply(json!({"definition":{"format":"TMDL","parts":model_parts}}));
+        let mut steps = steps.into_iter().take(11);
+        let server = FakeServer::handle(move |request| {
+            let step = steps.next().expect("sent past the opening refusals");
+            assert_eq!(request.target, step.0);
+            assert_eq!(request.method, step.1);
+            step.2
+        });
+        let http = HttpClient::new(Arc::new(Tokens::default()));
+        let target = Target::parse(W, R, M).unwrap();
+        let service = Service {
+            fabric: &FabricClient::with_base_url(http.clone(), server.base()),
+            pbi: &PowerBiClient::with_base_url(http, &server.url("/v1.0/myorg")),
+            target: &target,
+            session: &ReadSession::stand_in(Arc::new(FakeClock::new()), |a| {
+                AccessToken::new(bearer(a))
+            }),
+            checkpoint: &|_| {},
+            extra_reply: false,
+        };
+        let mut lines = vec![];
+        let args = super::super::Args {
+            project: entry.clone(),
+            out: out.path().join("card"),
+            capture: None,
+        };
+        let result = dispatch_live(&args, |input, bytes| {
+            compare_for_live(input, bytes, &service, |line| lines.push(line.to_owned()))
+        });
+        assert_eq!(result.unwrap(), std::process::ExitCode::from(5));
+        assert!(lines.iter().any(|line| line == cause), "{lines:?}");
+        assert_eq!(server.requests().len(), 11);
+        assert_eq!(service.session.counts().dax, 0);
+        let score: Value =
+            serde_json::from_slice(&fs::read(args.out.join("scorecard.json")).unwrap()).unwrap();
+        assert_eq!(score["result"], "notFullyCompared");
+        assert_eq!(score["report"]["rollup"]["expectedVisuals"], 7);
+        assert_eq!(score["report"]["rollup"]["substantiveMatches"], 0);
+        assert!(args.out.join("scorecard.html").is_file());
+        println!("admitted new entry; {cause}; 11 reads; no DAX; finalized exit 5");
+    }
+}

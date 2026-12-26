@@ -17,7 +17,7 @@ lakehouse, builds a Direct Lake semantic model, plans one DAX query per workshee
 app that reproduces the workbook's dashboards, and checks it against Tableau through a series of
 gates.
 
-For Power BI, inventory, app input and the default scorecard are offline. On Windows only, `power-bi run` with `--workspace`, `--report` and `--model` reads the published copy of one invented project and compares its values with a capture. It refuses any other project. Read the [Power BI guide](docs/sources/power-bi.md#report-scorecard) first for capture trust, permissions, quota and exit codes. The comparison does not migrate a report end to end, and no result is a full pass.
+For Power BI, inventory, app input and the default scorecard are offline. On Windows only, `power-bi run` with `--workspace`, `--report` and `--model` can compare one of two pinned projects with its published copy and a capture. It refuses any other project. The [Power BI guide](docs/sources/power-bi.md#report-scorecard) names the projects and explains capture trust, permissions, quota and exit codes. The comparison does not migrate a report end to end, and no result is a full pass.
 
 Access commands inventory a template or export bundle, write input for read-only forms and
 check a fixture build, and write and check a SQL database project from an export. No Access
@@ -57,7 +57,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: see [Status](#status) and the [source guide]. |
-| Power BI reports | In progress: offline inventory, app input and scorecard. On Windows only, an opt-in comparison of one invented project; it refuses your own. |
+| Power BI reports | In progress: offline inventory, app input and scorecard. On Windows only, an opt-in comparison of one of two pinned projects; it refuses any other project. |
 | Access databases | In progress: inventory, read-only forms, SQL project and an opt-in datasheet that reads exported rows, not Fabric. No deploy to Fabric. |
 
 [source guide]: docs/sources/tableau.md
@@ -213,7 +213,7 @@ input for supported pages. The full JSON and the assembly input are as sensitive
 `--summary` prints shareable counts and codes to stdout. See
 [Power BI reports](docs/sources/power-bi.md#current-offline-reader) for the accepted inputs.
 Use `rayfin-migrate power-bi run <project> --out <dir> [--capture <file>]` for offline JSON and
-HTML report scorecards. For the invented project's Windows-only comparison, see the
+HTML report scorecards. For the two projects eligible for Windows-only comparison, see the
 [Power BI guide](docs/sources/power-bi.md#report-scorecard).
 
 For Access, run `rayfin-migrate access inventory <PATH> [--summary]` on a database saved as a

@@ -18,7 +18,7 @@ report, a run's scorecard and a batch's portfolio. The blocker and omission name
   A wrong fixture outline can still fail the run. See
   [Why a workbook reads "failed"](#why-a-workbook-reads-failed-while-its-numbers-are-right).
 - **A single report comparison.** By default `power-bi run` is offline and a finished card is
-  `notFullyCompared` (exit 5). On Windows only, one invented project can be compared with its published copy.
+  `notFullyCompared` (exit 5). On Windows only, one of [two pinned projects](../sources/power-bi.md#report-scorecard) can be compared with its published copy.
   In the report card contract, a comparison failure is exit 1.
   Substantive matches for every in-scope visual, with at least one visual and no missing page,
   give `passedNotFullyEvaluated` (exit 5):

@@ -251,7 +251,7 @@ Version 9 requires exactly one of `workbook` and `report`. The previous reader i
 fields and did not check an upper version. The report reader accepts only complete version 9
 cards; it rejects earlier skeletal cards and unknown report versions. `power-bi run` defaults
 to offline, which runs no query and exits 5 for every finished card. Its opt-in comparison works
-on Windows only and is limited to one invented project.
+on Windows only and is limited to the two pinned projects named in the [Power BI guide](sources/power-bi.md#report-scorecard).
 Tableau retains its version handling, including
 no upper check. Adding a reason does not raise the version: a reader that does not know the code
 refuses the whole card.

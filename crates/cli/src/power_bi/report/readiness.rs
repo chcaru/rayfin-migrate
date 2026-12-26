@@ -22,6 +22,8 @@ use crate::power_bi::bracket::{
 };
 
 const PILOT: &str = "de5f9faa9e1158f4d0251ae1fc4e65a8aedb81e2c65472263122fac49df8f5f1";
+const REVENUE_OPPORTUNITIES: &str =
+    "ffddf54fb1b34c051d5fea28f34d5aa0cb4aecaa0b3e7943bd711ea66cada500";
 #[cfg(test)]
 const DISTINCT: &str = "827bdd855d9e5bc5cc176137e71da357683671a4ba1a65ced168cbc4b6d734e7";
 #[cfg(test)]
@@ -29,6 +31,9 @@ const RESERVED_GROUP: &str = "148a461dedbd0555e75d63b0fbdae0af96a1be75aedd5f95b3
 
 fn admitted(project: &ComparisonProject) -> Option<&'static DefinitionEntry> {
     let parts: Vec<_> = project.definition_parts().collect();
+    if report_source_digest(&parts).is_ok_and(|digest| digest == REVENUE_OPPORTUNITIES) {
+        return Some(&DefinitionEntry::REVENUE_OPPORTUNITIES);
+    }
     let pinned = parts.len() == 13
         && report_source_digest(&parts).is_ok_and(|digest| {
             digest == PILOT || {

@@ -119,8 +119,8 @@ fn live_selectors_require_the_complete_trio_of_guids_once() {
     assert!(help.contains(concat!(
         "Write a Power BI report scorecard. Without `--workspace`, `--report` and ",
         "`--model` this runs offline. On Windows only, those three together compare ",
-        "the invented project in this repository with its published copy, using ",
-        "read-only requests. Any other project is refused. Each value is a GUID. ",
+        "one of two pinned projects, named in the Power BI guide, with its published copy, ",
+        "using read-only requests. Any other project is refused. Each value is a GUID. ",
         "Without a usable capture nothing can match. A finished card without a failure ",
         "exits 5. A failure or an input error exits 1. Invalid usage exits 2. ",
         "No result is a full pass."

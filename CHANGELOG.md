@@ -10,6 +10,15 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Check definitions for one more pinned Power BI project
+
+The live command also accepts one public sample, named in the
+[Power BI guide](docs/sources/power-bi.md#report-scorecard). It checks the parts the tool reads,
+and requires the exact bytes of twelve more parts that the service returns. If Power BI changes
+its base theme, the comparison stops. Being accepted is not a result. On a comparison rerun of the
+invented project, the scorecard gets a new `rulesPrint` and build commit only. The offline rule
+print and offline results do not change.
+
 ## 2026-12-25: Refuse a Tableau sort by a constant drawn on only some panes
 
 On a rerun, a worksheet that sorts by a constant such as `AVG(0)`, drawn by only some of its

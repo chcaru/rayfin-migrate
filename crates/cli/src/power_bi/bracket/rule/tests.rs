@@ -177,3 +177,34 @@ fn changing_each_live_rule_input_changes_only_the_live_print() {
         );
     }
 }
+
+#[test]
+fn strict_returned_part_pins_are_a_live_only_rule_input() {
+    let path = "crates/powerbi/src/revision/definitions/first-sample.tsv";
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let table = fs::read(root.join(path)).unwrap();
+    let live = manifest();
+    assert_eq!(
+        live.iter()
+            .filter(|(name, _)| *name == path)
+            .map(|(_, bytes)| *bytes)
+            .collect::<Vec<_>>(),
+        [&table[..]]
+    );
+    assert!(!OFFLINE_RULES.iter().any(|(name, _)| *name == path));
+    let original = rfm_run::rules::report_rules_print(&live);
+    let offline = rfm_run::rules::report_rules_print(OFFLINE_RULES);
+    let mut table = table;
+    let byte = table.iter().position(|&b| b == b'\t').unwrap() + 1;
+    table[byte] = if table[byte] == b'0' { b'1' } else { b'0' };
+    let changed = live
+        .iter()
+        .map(|&(name, data)| (name, if name == path { table.as_slice() } else { data }))
+        .collect::<Vec<_>>();
+    assert_ne!(rfm_run::rules::report_rules_print(&changed), original);
+    let inherited = changed
+        .into_iter()
+        .filter(|(name, _)| OFFLINE_RULES.iter().any(|(offline, _)| offline == name))
+        .collect::<Vec<_>>();
+    assert_eq!(rfm_run::rules::report_rules_print(&inherited), offline);
+}
