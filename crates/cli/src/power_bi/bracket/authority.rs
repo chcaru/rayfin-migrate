@@ -10,7 +10,7 @@ use rfm_fabric::{
 };
 use rfm_powerbi::{
     comparison::join::ComparisonProject,
-    revision::{DefinitionEvidence, DefinitionParts, Error},
+    revision::{DefinitionEntry, DefinitionEvidence, DefinitionParts, Error},
 };
 
 use super::{Hold, Notes, Service};
@@ -113,15 +113,17 @@ impl Service<'_> {
     pub(super) fn definitions(
         &self,
         project: &ComparisonProject,
+        entry: &DefinitionEntry,
         notes: &Notes,
         closing: bool,
     ) -> Option<[DefinitionEvidence; 2]> {
         let (mut saved, mut model) = (BTreeMap::new(), BTreeMap::new());
+        let [report_prefix, model_prefix] = entry.prefixes();
         for (path, bytes) in project.definition_parts() {
-            if let Some(path) = path.strip_prefix("Invented.Report/") {
+            if let Some(path) = path.strip_prefix(report_prefix) {
                 saved.insert(path, bytes);
             } else {
-                model.insert(path.strip_prefix("Invented.SemanticModel/")?, bytes);
+                model.insert(path.strip_prefix(model_prefix)?, bytes);
             }
         }
         fn decode(item: &ItemDefinition) -> Result<DefinitionParts, RevisionMismatch> {
@@ -148,9 +150,9 @@ impl Service<'_> {
             |r, m, w, name| {
                 let connection = |c: &str| self.target.matches_connection(c, w, name);
                 let report = decode(&r)?
-                    .match_report(&saved, connection)
+                    .match_report(entry, &saved, connection)
                     .map_err(mismatch)?;
-                let model = decode(&m)?.match_model(&model).map_err(mismatch)?;
+                let model = decode(&m)?.match_model(entry, &model).map_err(mismatch)?;
                 if !model.declares_no_roles() {
                     notes.keep(Hold::Unsupported);
                     return Err(BAD_DEFINITION);

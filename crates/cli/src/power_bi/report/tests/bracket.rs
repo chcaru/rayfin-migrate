@@ -1839,6 +1839,34 @@ fn returned_model_connection_parts_and_change_status_must_agree() {
 }
 
 #[test]
+fn moved_model_with_the_same_part_count_is_not_admitted() {
+    let tree = project::copy_fixture();
+    let root = tree.path();
+    let entry = root.join("invented_comparison.pbip");
+    fs::rename(
+        root.join("Invented.SemanticModel"),
+        root.join("Renamed.SemanticModel"),
+    )
+    .unwrap();
+    let binding = root.join("Invented.Report/definition.pbir");
+    let original = fs::read_to_string(&binding).unwrap();
+    fs::write(
+        binding,
+        original.replace("../Invented.SemanticModel", "../Renamed.SemanticModel"),
+    )
+    .unwrap();
+
+    let opened = at_entry(&entry, ComparisonProject::open).unwrap().unwrap();
+    assert_eq!(opened.definition_parts().count(), 13);
+    let out = root.join("card");
+    let report = input(&entry, &out, ReportCapture::Missing);
+    let result = compare_ready(&report, None, |_| {
+        panic!("renamed model reached the comparison")
+    });
+    assert!(matches!(result, Err(Error::Step(cause)) if cause == "project not supported"));
+}
+
+#[test]
 fn matching_modified_definitions_and_unreadable_capture_never_reach_lookup() {
     let tree = project::copy_fixture();
     let root = tree.path();

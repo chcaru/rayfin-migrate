@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use rfm_fabric::{attestation::Target, encoding::base64_encode};
-use rfm_powerbi::revision::{DefinitionParts, Error as MatchError};
+use rfm_powerbi::revision::{DefinitionEntry, DefinitionParts, Error as MatchError};
 
 use super::*;
 
@@ -36,6 +36,7 @@ fn published_definition_parts_match_only_the_complete_opened_twin() {
         ),
         || {},
         |opened, evidence| {
+            let entry = &DefinitionEntry::INVENTED;
             let (mut saved, mut model) = (Parts::new(), Parts::new());
             for (path, bytes) in opened.definition_parts() {
                 if let Some(name) = path.strip_prefix("Invented.Report/") {
@@ -53,8 +54,9 @@ fn published_definition_parts_match_only_the_complete_opened_twin() {
             report.insert("definition.pbir", &live_wrapper);
             report.insert(".platform", br#"{"metadata":{"type":"Report"}}"#);
             let compare = |parts: &Parts<'_>| {
-                decode(parts)?
-                    .match_report(&saved, |c| target.matches_connection(c, WORKSPACE, "Toy"))
+                decode(parts)?.match_report(entry, &saved, |c| {
+                    target.matches_connection(c, WORKSPACE, "Toy")
+                })
             };
             let matched = compare(&report).unwrap();
             assert_eq!(
@@ -97,7 +99,7 @@ fn published_definition_parts_match_only_the_complete_opened_twin() {
             assert_eq!(
                 decode(&report)
                     .unwrap()
-                    .match_report(&other_opened, |_| true)
+                    .match_report(entry, &other_opened, |_| true)
                     .err(),
                 Some(MatchError::Binding)
             );
@@ -111,34 +113,46 @@ fn published_definition_parts_match_only_the_complete_opened_twin() {
             assert_eq!(compare(&report).err(), Some(MatchError::Changed));
             report.remove("definition/version.json");
             assert_eq!(compare(&report).err(), Some(MatchError::Changed));
+            let mut partial = saved.clone();
+            partial.remove("definition/version.json");
+            assert_eq!(
+                decode(&report)
+                    .unwrap()
+                    .match_report(entry, &partial, |_| true)
+                    .err(),
+                Some(MatchError::Coverage)
+            );
             let table = "definition/tables/Invented.tmdl";
             let crlf = str::from_utf8(model[table]).unwrap().replace('\n', "\r\n");
             let mut returned = model.clone();
             returned.insert(table, crlf.as_bytes());
             returned.insert(".platform", br#"{"metadata":{"type":"SemanticModel"}}"#);
-            let matched = decode(&returned).unwrap().match_model(&model).unwrap();
+            let matched = decode(&returned)
+                .unwrap()
+                .match_model(entry, &model)
+                .unwrap();
             assert_eq!(matched.kind(), "SemanticModel");
             assert_eq!(matched.exceptions, ["platform metadata"]);
             returned.insert(THEME, b"{}");
             assert_eq!(
-                decode(&returned).unwrap().match_model(&model).err(),
+                decode(&returned).unwrap().match_model(entry, &model).err(),
                 Some(MatchError::Addition)
             );
             returned.remove(THEME);
             let direct = crlf.replace("mode: import", "mode: directQuery");
             returned.insert(table, direct.as_bytes());
             assert_eq!(
-                decode(&returned).unwrap().match_model(&model).err(),
+                decode(&returned).unwrap().match_model(entry, &model).err(),
                 Some(MatchError::Changed)
             );
             model.insert(table, direct.as_bytes());
             assert_eq!(
-                decode(&returned).unwrap().match_model(&model).err(),
+                decode(&returned).unwrap().match_model(entry, &model).err(),
                 Some(MatchError::Mode)
             );
             model.remove(table);
             assert_eq!(
-                decode(&returned).unwrap().match_model(&model).err(),
+                decode(&returned).unwrap().match_model(entry, &model).err(),
                 Some(MatchError::Coverage)
             );
             assert_eq!(

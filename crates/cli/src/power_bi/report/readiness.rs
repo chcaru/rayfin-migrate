@@ -6,6 +6,7 @@ use rfm_fabric::{
     attestation::Target, http::ReadSession,
 };
 use rfm_powerbi::comparison::{Candidate, compare_visual};
+use rfm_powerbi::revision::DefinitionEntry;
 use serde::Deserialize;
 
 use super::{
@@ -26,9 +27,9 @@ const DISTINCT: &str = "827bdd855d9e5bc5cc176137e71da357683671a4ba1a65ced168cbc4
 #[cfg(test)]
 const RESERVED_GROUP: &str = "148a461dedbd0555e75d63b0fbdae0af96a1be75aedd5f95b347f61c288a0a8c";
 
-fn admitted(project: &ComparisonProject) -> bool {
+fn admitted(project: &ComparisonProject) -> Option<&'static DefinitionEntry> {
     let parts: Vec<_> = project.definition_parts().collect();
-    parts.len() == 13
+    let pinned = parts.len() == 13
         && report_source_digest(&parts).is_ok_and(|digest| {
             digest == PILOT || {
                 #[cfg(test)]
@@ -40,7 +41,8 @@ fn admitted(project: &ComparisonProject) -> bool {
                     false
                 }
             }
-        })
+        });
+    pinned.then_some(&DefinitionEntry::INVENTED)
 }
 
 struct SessionOnly;
@@ -106,6 +108,7 @@ pub(in crate::power_bi) fn dispatch_live(
 
 pub(in crate::power_bi) struct CheckedInput<'a> {
     project: &'a ComparisonProject,
+    pub(in crate::power_bi) entry: &'static DefinitionEntry,
     evidence: Evidence<'a>,
     observed: Option<Timestamp>,
 }
@@ -170,12 +173,12 @@ pub(in crate::power_bi) fn compare_ready(
     bytes: Option<&[u8]>,
     judge: impl FnOnce(CheckedInput<'_>) -> join::ReportComparison,
 ) -> Result<ReportComparison, Error> {
-    let project = at_entry(input.file, ComparisonProject::open)
+    let (project, entry) = at_entry(input.file, ComparisonProject::open)
         .ok()
         .and_then(Result::ok)
-        .filter(admitted)
+        .and_then(|project| admitted(&project).map(|entry| (project, entry)))
         .ok_or_else(|| Error::Step(Hold::Unsupported.line().into()))?;
-    compare_admitted(project, bytes, judge)
+    compare_admitted(project, entry, bytes, judge)
 }
 
 #[cfg(test)]
@@ -184,11 +187,12 @@ pub(in crate::power_bi) fn compare_model_fixture(
     bytes: Option<&[u8]>,
     judge: impl FnOnce(CheckedInput<'_>) -> join::ReportComparison,
 ) -> Result<ReportComparison, Error> {
-    compare_admitted(project, bytes, judge)
+    compare_admitted(project, &DefinitionEntry::INVENTED, bytes, judge)
 }
 
 fn compare_admitted(
     project: ComparisonProject,
+    entry: &'static DefinitionEntry,
     bytes: Option<&[u8]>,
     judge: impl FnOnce(CheckedInput<'_>) -> join::ReportComparison,
 ) -> Result<ReportComparison, Error> {
@@ -201,6 +205,7 @@ fn compare_admitted(
         };
         judge(CheckedInput {
             project,
+            entry,
             evidence,
             observed,
         })

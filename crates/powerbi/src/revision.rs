@@ -15,7 +15,7 @@ use crate::budget::Budget;
 use crate::json::{self, Json, Value};
 
 mod definitions;
-pub use definitions::{DefinitionEvidence, DefinitionParts};
+pub use definitions::{DefinitionEntry, DefinitionEvidence, DefinitionParts};
 
 /// A definition cannot supply a revision under the supported recipe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

@@ -8,6 +8,13 @@ before you rerun a workbook: it says which results can move and why. Numbers are
 public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms.
 
+## 2026-12-25: Use one Power BI definition recipe for both reads
+
+On a comparison rerun of the invented project, the scorecard gets a new `rulesPrint` and
+build commit only. The folders, parts and saved binding that the comparison checks now come
+from one recipe, used before and after the queries. The checks are the same, and the command
+still accepts only that project. The offline rule print is unchanged.
+
 ## 2026-12-25: Correct what the Access exporter's cap refuses
 
 No command and no result changes. The entry

@@ -22,6 +22,26 @@ const REPORT: &[&str] = &[
 #[rustfmt::skip]
 const MODEL: &[&str] = &["definition.pbism", "definition/database.tmdl", "definition/model.tmdl", "definition/tables/Invented.tmdl"];
 
+/// A fixed recipe for reading back the definitions of an admitted project.
+pub struct DefinitionEntry {
+    prefixes: [&'static str; 2],
+    opened: [&'static [&'static str]; 2],
+}
+
+impl DefinitionEntry {
+    /// The recipe for the invented comparison project.
+    pub const INVENTED: Self = Self {
+        prefixes: ["Invented.Report/", "Invented.SemanticModel/"],
+        opened: [REPORT, MODEL],
+    };
+
+    /// The exact report and model folder prefixes, in that order.
+    #[must_use]
+    pub fn prefixes(&self) -> [&'static str; 2] {
+        self.prefixes
+    }
+}
+
 /// Strictly decoded parts, before any normalization or exclusion.
 pub struct DefinitionParts(BTreeMap<String, Vec<u8>>);
 
@@ -105,17 +125,18 @@ impl DefinitionParts {
         Ok(Self(raw))
     }
 
-    /// Match the report of the invented comparison project. The caller must independently prove
+    /// Match the report under the selected recipe. The caller must independently prove
     /// the opened part set is complete and check the returned connection against the scoped items.
     ///
     /// # Errors
     /// The binding, additions or exact normalized parts do not match.
     pub fn match_report(
         self,
+        entry: &DefinitionEntry,
         opened: &BTreeMap<&str, &[u8]>,
         connection: impl FnOnce(&str) -> bool,
     ) -> Result<DefinitionEvidence, Error> {
-        Self::complete(opened, REPORT)?;
+        Self::complete(opened, entry.opened[0])?;
         let limits = Limits::default();
         let returned = self.0.get("definition.pbir").ok_or(Error::Binding)?;
         let canonical = canonical_json(returned, &Budget::new(limits), limits)?;
@@ -134,10 +155,11 @@ impl DefinitionParts {
             .pointer("/byConnection/connectionString")
             .and_then(Value::as_str)
             .ok_or(Error::Binding)?;
-        let expected = r#"{"byPath":{"path":"../Invented.SemanticModel"}}"#;
+        let model = entry.prefixes[1].trim_end_matches('/');
+        let expected = json!({"byPath":{"path":format!("../{model}")}}).to_string();
         // Compare canonical text: Value decoding can unwrap a private RawValue marker.
         let closed = json!({"byConnection":{"connectionString":bind}}).to_string();
-        if saved.get("datasetReference").map(|v| v.get()) != Some(expected)
+        if saved.get("datasetReference").map(|v| v.get()) != Some(expected.as_str())
             || raw != closed
             || !connection(bind)
         {
@@ -145,19 +167,23 @@ impl DefinitionParts {
         }
         fields.insert(
             "datasetReference".into(),
-            serde_json::from_str(expected).map_err(|_| Error::Content)?,
+            serde_json::from_str(&expected).map_err(|_| Error::Content)?,
         );
         let rewritten = serde_json::to_vec(&fields).map_err(|_| Error::Content)?;
         self.match_parts(opened, "Report", Some(&rewritten), THEME_DIGEST)
     }
 
-    /// Match the model of the invented comparison project and check its partition storage.
+    /// Match the model under the selected recipe and check its partition storage.
     /// The caller must independently prove the opened part set is complete.
     ///
     /// # Errors
     /// The additions, normalized parts or partition storage cannot be established.
-    pub fn match_model(self, opened: &BTreeMap<&str, &[u8]>) -> Result<DefinitionEvidence, Error> {
-        Self::complete(opened, MODEL)?;
+    pub fn match_model(
+        self,
+        entry: &DefinitionEntry,
+        opened: &BTreeMap<&str, &[u8]>,
+    ) -> Result<DefinitionEvidence, Error> {
+        Self::complete(opened, entry.opened[1])?;
         let matched = self.match_parts(opened, "SemanticModel", None, THEME_DIGEST)?;
         crate::model::attested::import_only(&matched.raw).ok_or(Error::Mode)?;
         Ok(matched)

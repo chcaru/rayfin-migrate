@@ -137,7 +137,7 @@ impl Service<'_> {
             notes.read(self.pbi.readiness_report(self.session, self.target))?;
             notes.read(self.pbi.readiness_dataset(self.session, self.target))?;
             let refresh = self.refresh(&notes)?;
-            let pair = self.definitions(opened, &notes, false)?;
+            let pair = self.definitions(opened, input.entry, &notes, false)?;
             let epoch = self.check(&refresh, &transport, &mut pending, &notes)?;
             if matches!(evidence, Evidence::Capture(_))
                 && observed.and_then(|time| covers(&refresh, time)).is_none()
@@ -180,7 +180,7 @@ impl Service<'_> {
         }
         if boundary.lost
             || !self
-                .definitions(opened, &notes, true)
+                .definitions(opened, input.entry, &notes, true)
                 .is_some_and(|closing| {
                     notes.unchanged(
                         closing
