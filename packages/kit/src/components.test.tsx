@@ -7,6 +7,7 @@ import { dualAxis, field, measureValues, unpivotedMeasures, type Field } from '.
 import { FONT_WAIT_MS, fontWarning } from './fonts.js';
 import { formats } from './format.js';
 import { Dashboard, Zone } from './layout.js';
+import { daxLiteral, defineQuery, type TabularResult } from './query.js';
 import { GUIDE_TEXT, readEvidence, richText, type ProbeEvidence } from './evidence.js';
 import { PROBE_VERSION, disableProbe, enableProbe, type ProbeChart, type ProbeComponent, type ProbeItem, type ProbeSnapshot } from './probe.js';
 import { Axis, Chart, Header, Layer, ReferenceLine, describeChart, descriptionKey, highlightRows, type ChartProps, type SelectedMark, type Selection } from './grammar/Chart.js';
@@ -17,9 +18,11 @@ import { ColorLegend, ShapeLegend, SizeLegend } from './grammar/legends.js';
 import { colorScale } from './grammar/scales.js';
 import { HighlightStore, defineHighlightAction, useHighlight } from './state/highlights.js';
 import { InputStore } from './state/inputs.js';
+import { defineParameterAction } from './state/parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './state/probe.js';
-import { selectOn, useSelectOn } from './state/selection.js';
+import { defineFilterAction, selectOn, useSelectOn } from './state/selection.js';
 import { ImageZone, KpiCard, StyledLines, TextBlock } from './text.js';
+import { QueryProvider, useQuery, type QueryExecutor } from './useQuery.js';
 import { ValueCard } from './ValueCard.js';
 
 declare global {
@@ -345,6 +348,14 @@ describe('selection', () => {
     return [selection, marks.map((m) => m.layer)];
   };
 
+  function clickBar(index: number, shiftKey = false): void {
+    const mark = barPaths()[index];
+    if (!mark) throw new Error(`no bar ${index}`);
+    act(() => {
+      mark.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey }));
+    });
+  }
+
   it('reports the clicked mark and its layer, and adds marks with a modifier key', async () => {
     const onSelect = vi.fn<OnSelect>();
     await renderChart(<Selectable onSelect={onSelect} />);
@@ -365,6 +376,22 @@ describe('selection', () => {
     ]);
   });
 
+  it('replaces, adds, removes and clears discrete marks', async () => {
+    const onSelect = vi.fn<OnSelect>();
+    await renderChart(<Selectable onSelect={onSelect} />);
+    const apple = { region: 'North', fruit: 'apple' };
+    const pear = { region: 'North', fruit: 'pear' };
+    clickBar(0);
+    clickBar(1);
+    expect(last(onSelect)).toEqual([[pear], [0]]);
+    clickBar(0, true);
+    expect(last(onSelect)).toEqual([[pear, apple], [0, 0]]);
+    clickBar(1, true);
+    expect(last(onSelect)).toEqual([[apple], [0]]);
+    clickBar(0);
+    expect(last(onSelect)).toEqual([[], []]);
+  });
+
   it('selects the focused mark from the keyboard and announces it', async () => {
     const onSelect = vi.fn<OnSelect>();
     await renderChart(<Selectable onSelect={onSelect} />);
@@ -380,6 +407,186 @@ describe('selection', () => {
     expect(last(onSelect)).toEqual([[{ region: 'North', fruit: 'pear' }], [0]]);
     key('Escape');
     expect(last(onSelect)).toEqual([[], []]);
+  });
+
+  it('updates a parameter when another number is picked on a continuous row axis', async () => {
+    const store = new InputStore();
+    const parameter = store.define('position', {
+      id: 'parameter:position', caption: 'Position', type: 'integer', domain: { kind: 'any' }, default: 0,
+    });
+    const position = field('position', 'number', { role: 'dimension' });
+    const data = [1, 2].map((position) => ({ position, units: 10 }));
+    const action = defineParameterAction({
+      id: 'position', caption: 'Set position', sources: { positions: 'position' }, parameter, combine: 'attr',
+      clearing: { kind: 'keep' },
+    });
+    const source = selectOn('positions', [0], [action], store);
+    function Positions(): ReactElement {
+      const { selected, onSelect } = useSelectOn(source);
+      return (
+        <Chart id="positions" data={data} columns={[f.units.continuous]} rows={[position.continuous]} width={300} height={200}
+          selected={selected} onSelect={onSelect}>
+          <Layer mark="bar" />
+        </Chart>
+      );
+    }
+    await renderChart(<Positions />);
+    clickBar(0);
+    expect(parameter.get()).toBe(1);
+    clickBar(1);
+    expect(parameter.get()).toBe(2);
+    clickBar(0, true);
+    expect(parameter.get()).toBe(2);
+    expect(host.querySelector('[data-rfm-refusal]')?.textContent ?? '').toContain('2 distinct values');
+  });
+
+  describe('continuous dates', () => {
+    const days = ['2024-02-02', '2024-02-04', '2024-02-06'] as const;
+    const dateField = field('testDay', 'date');
+    const seriesField = field('series', 'string');
+    const dateRows = days.map((date) => ({ testDay: new Date(date), units: 10 }));
+    const seriesRows = dateRows.flatMap((row) => ['A', 'B'].map((series) => ({ ...row, series })));
+    const dayFilter = (...values: string[]) => ({ kind: 'in', values: values.map((value) => ({ kind: 'date', value })) });
+    const query = defineQuery({
+      name: 'dates', text: 'EVALUATE ROW ( "Revision", {{revision}} )',
+      slots: ({ revision }: { revision: number }) => ({ revision: daxLiteral.number(revision) }),
+      fields: { testDay: { column: '[Day]', type: 'date' }, units: { column: '[Units]', type: 'number' } },
+    });
+
+    function dateFilterChart(seriesOnly = false) {
+      const store = new InputStore();
+      const filter = store.defineFilter('dates', {
+        id: 'action:dates', caption: 'Picked marks', shape: 'members', valueTypes: [seriesOnly ? 'string' : 'date'],
+        source: { kind: 'action' }, default: { kind: 'all' },
+      });
+      const action = defineFilterAction({
+        id: 'dates', caption: 'By day', sources: { dates: { 0: [seriesOnly ? 'series' : 'testDay'] } },
+        targets: [{ filter, clearing: 'showAll' }],
+      });
+      const source = selectOn('dates', [0], [action], store);
+      const onPick = vi.fn<OnSelect>();
+      function DateBars({ data = seriesOnly ? seriesRows : dateRows }: { data?: ChartProps['data'] }): ReactElement {
+        const { selected, onSelect } = useSelectOn(source);
+        return (
+          <Chart id="dates" data={data} columns={[dateField.continuous]} rows={[f.units.continuous]} width={300} height={200}
+            selected={selected} onSelect={(selection, marks) => {
+              onPick(selection, marks);
+              return onSelect(selection, marks);
+            }}>
+            <Layer mark="bar" {...(seriesOnly ? { color: seriesField.discrete } : {})} />
+          </Chart>
+        );
+      }
+
+      const pending: ((result: TabularResult) => void)[] = [];
+      const executor: QueryExecutor = () => new Promise((resolve) => pending.push(resolve));
+      function Sheet({ revision }: { revision: number }): ReactElement | null {
+        const state = useQuery(query, { revision });
+        return state.status === 'success' ? <DateBars data={state.rows} /> : null;
+      }
+      async function load(revision: number): Promise<void> {
+        act(() => root.render(<QueryProvider executor={executor}><Sheet revision={revision} /></QueryProvider>));
+        expect(barPaths()).toHaveLength(0);
+        const respond = pending.shift();
+        if (!respond) throw new Error('no pending query');
+        await act(() => {
+          respond({ columns: [{ name: '[Day]' }, { name: '[Units]' }], rows: days.map((day) => [`${day}T00:00:00`, 10 + revision]) });
+          return Promise.resolve();
+        });
+        await vi.waitFor(() => expect(barPaths()).toHaveLength(days.length));
+      }
+      return { DateBars, filter, load, onPick };
+    }
+
+    function key(k: string): void {
+      const chart = host.querySelector<HTMLElement>('[data-rfm-chart="dates"]');
+      if (!chart) throw new Error('no dates chart');
+      act(() => {
+        chart.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      });
+    }
+
+    it('distinguishes continuous dates picked with the keyboard', async () => {
+      const { DateBars, filter, onPick } = dateFilterChart();
+      await renderChart(<DateBars />);
+      key('ArrowRight');
+      key('Enter');
+      expect(filter.get()).toEqual(dayFilter(days[0]));
+      key('ArrowRight');
+      key('Enter');
+      expect(filter.get()).toEqual(dayFilter(days[1]));
+      expect(onPick).toHaveBeenLastCalledWith([{}], [{ layer: 0, values: dateRows[1] }]);
+      key('Enter');
+      expect(filter.get()).toEqual({ kind: 'all' });
+    });
+
+    it('replaces, adds and removes continuous dates picked on bars without clearing the other dates', async () => {
+      const { DateBars, filter, onPick } = dateFilterChart();
+      await renderChart(<DateBars />);
+      clickBar(0);
+      expect(filter.get()).toEqual(dayFilter(days[0]));
+      clickBar(1);
+      expect(filter.get()).toEqual(dayFilter(days[1]));
+      clickBar(2, true);
+      expect(filter.get()).toEqual(dayFilter(days[1], days[2]));
+      clickBar(1, true);
+      expect(filter.get()).toEqual(dayFilter(days[2]));
+      expect(onPick).toHaveBeenLastCalledWith([{}], [{ layer: 0, values: dateRows[2] }]);
+      clickBar(2);
+      expect(filter.get()).toEqual({ kind: 'all' });
+    });
+
+    it('replaces a selected date with another date after the sheet reloads its data', async () => {
+      const { filter, load } = dateFilterChart();
+      await load(0);
+      clickBar(0);
+      expect(filter.get()).toEqual(dayFilter(days[0]));
+      await load(1);
+      clickBar(1);
+      expect(filter.get()).toEqual(dayFilter(days[1]));
+    });
+
+    it('clears the same date after the sheet reloads its data', async () => {
+      const { filter, load } = dateFilterChart();
+      await load(0);
+      clickBar(0);
+      expect(filter.get()).toEqual(dayFilter(days[0]));
+      await load(1);
+      clickBar(0);
+      expect(filter.get()).toEqual({ kind: 'all' });
+    });
+
+    it('adds and removes dates with Shift after the sheet reloads its data', async () => {
+      const { filter, load } = dateFilterChart();
+      await load(0);
+      clickBar(0);
+      await load(1);
+      clickBar(1, true);
+      expect(filter.get()).toEqual(dayFilter(days[0], days[1]));
+      expect(host.querySelector('[data-rfm-refusal]')).toBeNull();
+      await load(2);
+      clickBar(0, true);
+      expect(filter.get()).toEqual(dayFilter(days[1]));
+      expect(host.querySelector('[data-rfm-refusal]')).toBeNull();
+      clickBar(1, true);
+      expect(filter.get()).toEqual({ kind: 'all' });
+    });
+
+    it('keeps a series-only filter when another date of the same series is picked', async () => {
+      const { DateBars, filter, onPick } = dateFilterChart(true);
+      await renderChart(<DateBars />);
+      key('ArrowRight');
+      key('Enter');
+      const series = { kind: 'in', values: [{ kind: 'string', value: 'A' }] };
+      expect(filter.get()).toEqual(series);
+      key('ArrowRight');
+      key('ArrowRight');
+      key('Enter');
+      expect(filter.get()).toEqual(series);
+      expect(onPick).toHaveBeenLastCalledWith([{ series: 'A' }], [{ layer: 0, values: seriesRows[2] }]);
+      key('Enter');
+      expect(filter.get()).toEqual({ kind: 'all' });
+    });
   });
 
   it.each(['an empty-space click', 'Escape'] as const)('only reports a clearing on %s when there is a selection', async (trigger) => {

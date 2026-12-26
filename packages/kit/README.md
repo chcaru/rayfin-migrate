@@ -406,7 +406,10 @@ const [highlight, setHighlight] = useState<Selection>([]);
 - A `Selection` is a list of tuples `{ field: member }`, one per selected mark, holding the
   `selectBy` fields (default: the discrete shelf dimensions, then color, size, shape and detail fields).
 - Click a mark: `onSelect([tuple])`; click it again: `onSelect([])`. Shift, Ctrl or Cmd-click adds or
-  removes a mark. Clicking the background clears.
+  removes a mark. Marks differing only by a date or number on a continuous axis are different marks
+  even if their tuples are equal; the second argument of `onSelect` holds each mark's values.
+  Keeping the same tuple objects preserves mark identity when the sheet reloads its data. Clicking
+  the background clears.
 - `selected` highlights: a mark matches when every field the tuple names (and the chart has) is
   equal. Matching marks keep their opacity; the others take opacity × 0.2 (`DIM_FACTOR`). Without
   `selected` the chart highlights its own selection.

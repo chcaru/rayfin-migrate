@@ -10,6 +10,17 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Keep picks distinct on continuous axes
+
+On a rerun, picking a single mark at another date or number on a continuous axis, by
+pointer or keyboard, replaces the filter or sets the parameter instead of treating the pick
+as a repeat. Clicking another date of a selected member now keeps the member selected;
+before, it cleared the filter. An action that reads only the series stays on when the same
+series is picked at another date. Picking the same mark again clears its selection, and
+adding or removing a mark keeps the others, even after the sheet reloads its data. Parameter
+actions can still refuse a pick with multiple distinct values. App inputs and pointer clicks
+on line and area paths are unchanged.
+
 ## 2026-12-25: Check definitions for one more pinned Power BI project
 
 The live command also accepts one public sample, named in the

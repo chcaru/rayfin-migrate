@@ -421,6 +421,9 @@ export async function compileScrollTail(
   return stillClipped === undefined ? fitted : compiled;
 }
 
+/** The mark each selected tuple came from, held as long as its selection, so also after a reload draws the chart anew. */
+const markOf = new WeakMap<SelectionTuple, SelectedMark>();
+
 /**
  * A chart in the grammar: shelves on the chart, one {@link Layer} per marks card, and formatting
  * children. Compiles to a Vega-Lite spec rendered with the CSP-safe interpreter. A compile or render
@@ -508,10 +511,14 @@ export function Chart(props: ChartProps): ReactElement {
   const compiledRef = useRef<CompiledGrammar | null>(null);
   const currentRef = useRef(current);
   currentRef.current = current;
-  // The marks of the last selection committed, by tuple.
+  // The marks of the last selection committed, in selection order.
   const marksRef = useRef<readonly { readonly tuple: SelectionTuple; readonly mark: SelectedMark }[]>([]);
   const marksOf = (selection: Selection): SelectedMark[] =>
-    selection.map((t) => marksRef.current.find((m) => sameTuple(m.tuple, t))?.mark ?? { layer: null, values: t });
+    selection.map((t, i) => {
+      const cached = marksRef.current[i];
+      const match = cached && sameTuple(cached.tuple, t) ? cached : marksRef.current.find((m) => sameTuple(m.tuple, t));
+      return markOf.get(t) ?? match?.mark ?? { layer: null, values: t };
+    });
 
   const commit = useCallback(
     (next: Selection, marks: readonly SelectedMark[]) => {
@@ -522,6 +529,7 @@ export function Chart(props: ChartProps): ReactElement {
       }
       setRefusal(null);
       marksRef.current = next.map((tuple, i) => ({ tuple, mark: marks[i] ?? { layer: null, values: tuple } }));
+      for (const { tuple, mark } of marksRef.current) markOf.set(tuple, mark);
       if (selected === undefined) setInternal(next);
     },
     [selected, onSelect],
@@ -631,16 +639,26 @@ export function Chart(props: ChartProps): ReactElement {
     const drop = series ? new Set(c.selection.positionFields) : new Set<string>();
     const tuple: Record<string, Member> = {};
     for (const f of c.selection.fields) if (!drop.has(f)) tuple[f] = (row[f] ?? null) as Member;
-    const mark: SelectedMark = { layer: layer ?? layerOfRow(descRef.current.value, row), values: series ? tuple : rowValues(row) };
+    const desc = descRef.current.value;
+    const mark: SelectedMark = { layer: layer ?? layerOfRow(desc, row), values: series ? tuple : rowValues(row) };
     const prev = currentRef.current;
+    const marks = marksOf(prev);
+    const pointFields = [...(desc?.rows ?? []), ...(desc?.columns ?? [])]
+      .flatMap((u) => isFieldUse(u) ? [u] : [u.primary, u.secondary])
+      .filter((u) => u.kind === 'continuous' && u.field.role === 'dimension')
+      .map((u) => u.field.name);
+    const same = (t: SelectionTuple, i: number): boolean => sameTuple(t, tuple) && (series || pointFields.every((f) => {
+      const values = marks[i]?.values;
+      return !Object.hasOwn(mark.values, f) || (values !== undefined && Object.hasOwn(values, f) && memberKey(values[f]) === memberKey(mark.values[f]));
+    }));
     if (!additive) {
-      if (prev.length === 1 && prev[0] && sameTuple(prev[0], tuple)) commitRef.current([], []);
+      if (prev.length === 1 && prev[0] && same(prev[0], 0)) commitRef.current([], []);
       else commitRef.current([tuple], [mark]);
       return;
     }
-    const without = prev.filter((t) => !sameTuple(t, tuple));
-    if (without.length < prev.length) commitRef.current(without, marksOf(without));
-    else commitRef.current([...prev, tuple], [...marksOf(prev), mark]);
+    const keep = prev.map((t, i) => !same(t, i));
+    if (keep.includes(false)) commitRef.current(prev.filter((_, i) => keep[i]), marks.filter((_, i) => keep[i]));
+    else commitRef.current([...prev, tuple], [...marks, mark]);
   };
 
   // Highlight: the rows matched by the selection or by a highlight action, in the view's signal.
