@@ -10,6 +10,14 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-25: Keep a place for an unshared Access picture
+
+`access forms` keeps the name, position and size of an Image control whose picture it cannot
+carry because it is not shared. It reports `ACC0601` and leaves a slot rather than refusing the
+form for that picture. It reads no linked file and carries no bytes for that image. A missing
+or malformed shared picture is still an error. So is an Image control with no picture at
+all. Button pictures are unchanged.
+
 ## 2026-12-25: Keep picks distinct on continuous axes
 
 On a rerun, picking a single mark at another date or number on a continuous axis, by

@@ -1336,9 +1336,13 @@ reason only when the reference records zero rows and the control's expression (`
 the input. This does not establish what an empty aggregate displays.
 Other text-read errors fail, and the gate never classifies localized error messages.
 
-Bound controls do not save input, and the tool does not run finishing slots. Embedded
-pictures, split forms, and appearance beyond the measured layout are not covered.
-A link set on a label or button is not carried, and no diagnostic names it.
+Bound controls do not save input, and the tool does not run finishing slots.
+Split forms and appearance beyond the measured layout are not covered. An embedded
+or linked picture is not carried: an Image control keeps a named place (`ACC0601`).
+The warning is the same for both kinds; `access inventory` shows `PictureType`.
+An unshared picture on a button, or an Image control with no picture at all, still
+refuses the form. A link set on a label, a button or an image is not carried, and
+no diagnostic names it.
 Live reading needs explicit entity and field bindings; the assembler leaves the binding
 table empty. The reader reaches `skip` by reading ordered cursor pages, so this work
 grows linearly with the number of skipped records. A live source without a key or an
@@ -1352,7 +1356,7 @@ inventory's codes, a message names objects and never holds a value.
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `ACC0601` | warning | A control's kind is refused; it is a residue item, and the page keeps a named place (a slot) for the finishing step to fill |
+| `ACC0601` | warning | A control's kind, or the unshared picture of an Image control, is not carried; it is a residue item, and the form keeps a named place (a slot) for the finishing step to fill |
 | `ACC0602` | warning | An expression is outside the admitted subset (literals, field and control references, `&`, `+`, `-`, `*`, `/`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `IIf`, `Nz`, `Sum` and `Count`), or does arithmetic on exact numbers that is not admitted; its value comes from a slot |
 | `ACC0603` | warning | A macro is off the closed list; it goes to the finishing step |
 | `ACC0604` | warning | A form allows writes on a source the tool reads only (a view, a grouped or `DISTINCT` select, or a select that does not return one table's key); drawn read only |

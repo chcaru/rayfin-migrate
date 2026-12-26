@@ -593,6 +593,10 @@ fn read_controls(
                 section: section_index,
                 kind: budget.keep(kind)?,
                 name: budget.keep(control)?,
+                has_picture_data: kind == "Image"
+                    && (block.declares(budget, "PictureData")?
+                        || block.children(budget)?.any(|child| matches!(&tree.blocks[child].kind,
+                            BlockKind::Value { name, hex_bytes: 1.., .. } if matches!(name.as_str(), "ImageData" | "PictureData")))),
                 parent,
                 control_source: values.optional(
                     block.nonempty_text(budget, "ControlSource")?,

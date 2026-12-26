@@ -794,6 +794,8 @@ pub struct Control {
     pub kind: Kept,
     /// The control's name.
     pub name: Kept,
+    #[serde(skip)]
+    pub(crate) has_picture_data: bool,
     /// Index of the immediate parent in the design's controls, when nested.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<usize>,

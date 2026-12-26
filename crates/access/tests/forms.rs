@@ -49,6 +49,109 @@ fn sources() -> Sources {
         .with_package("synthetic7")
 }
 
+fn with_extra_image(picture: &str) -> Inventory {
+    const FORM: &str = include_str!(
+        "../../testkit/fixtures/access/unbound-single/template/database/objects/formUnboundWitness.txt"
+    );
+    const BUTTON: &str = "                Begin CommandButton\n";
+    let extra = format!(
+        "                Begin Image\n\
+         \x20                   Name =\"Unshared\"\n\
+         \x20                   Left =120\n\
+         \x20                   Top =600\n\
+         \x20                   Width =240\n\
+         \x20                   Height =360\n\
+         {picture}\n                End\n{BUTTON}"
+    );
+    inventory(fixture("unbound-single").replace_file(
+        "template/database/objects/formUnboundWitness.txt",
+        FORM.replacen(BUTTON, &extra, 1),
+    ))
+}
+
+fn image_picture_placeholder(picture: &str) {
+    let data = assemble(&with_extra_image(picture), &sources(), &["UnboundWitness"]).unwrap();
+    let controls = &data.forms[0].controls;
+    let image = controls.iter().find(|c| c.name == "Unshared").unwrap();
+    let ControlKind::Residue { item, access_kind } = &image.kind else {
+        panic!("unshared image is not a named place");
+    };
+    assert_eq!(access_kind, "Image");
+    assert_eq!(
+        (
+            image.rect.left,
+            image.rect.top,
+            image.rect.width,
+            image.rect.height
+        ),
+        (120, 600, 240, 360)
+    );
+    assert_eq!(data.residue.len(), 2, "one existing residue and one image");
+    let residue = data.residue.iter().find(|x| &x.id == item).unwrap();
+    assert_eq!(residue.code, codes::REFUSED_CONTROL);
+    assert!(data.diagnostics.iter().any(|d| {
+        d.code == codes::REFUSED_CONTROL
+            && d.node.as_ref().map(|n| n.as_str()) == Some(item.as_str())
+    }));
+    assert!(
+        data.slots
+            .iter()
+            .any(|slot| Some(&slot.id) == residue.slot.as_ref())
+    );
+    assert_eq!(data.assets.len(), 1);
+    let shared = controls.iter().find(|c| c.name == "Mark").unwrap();
+    assert!(
+        matches!(&shared.kind, ControlKind::Image { picture, .. } if picture == &data.assets[0].file)
+    );
+    let report = serde_json::to_string(&data).unwrap();
+    assert!(report.contains("The picture is not shared."));
+    assert!(!report.contains("InventedMissing.png"));
+}
+
+#[test]
+fn image_picture_linked_keeps_a_place() {
+    image_picture_placeholder(
+        "                    PictureType =1\n                    Picture =\"InventedMissing.png\"",
+    );
+}
+
+#[test]
+fn image_picture_unnamed_embedded_keeps_a_place() {
+    image_picture_placeholder(
+        "                    PictureType =0\n                    PictureData = Begin\n                        0x0102\n                    End",
+    );
+    image_picture_placeholder(
+        "                    ImageData = Begin\n                        0x0102\n                    End",
+    );
+}
+
+#[test]
+fn image_picture_native_embedded_keeps_a_place() {
+    image_picture_placeholder(
+        "                    Picture =\"InventedMissing.png\"\n                    ImageData = Begin\n                        0x0102\n                    End",
+    );
+}
+
+#[test]
+fn image_picture_missing_shared_resource_still_refuses() {
+    let input = with_extra_image(
+        "                    PictureType =2\n                    Picture =\"AbsentResource\"",
+    );
+    assert!(matches!(
+        assemble(&input, &sources(), &["UnboundWitness"]),
+        Err(AssemblyError::Unsupported(message)) if message.contains("has no resource")
+    ));
+}
+
+#[test]
+fn image_picture_absent_still_refuses() {
+    let input = with_extra_image("");
+    assert!(matches!(
+        assemble(&input, &sources(), &["UnboundWitness"]),
+        Err(AssemblyError::Unsupported(message)) if message.contains("no shared picture")
+    ));
+}
+
 fn lots_query(text: impl AsRef<[u8]>) -> Inventory {
     inventory(
         fixture("synthetic7")
@@ -2304,7 +2407,7 @@ fn attaches_the_aggregate_only_to_a_generator_added_column() {
 }
 
 #[test]
-fn keeps_a_declined_control_in_residue_and_rejects_an_embedded_picture() {
+fn keeps_a_declined_control_in_residue_and_rejects_an_unshared_button_picture() {
     let web = F4.replacen(
         "Begin TextBox\n                    OverlapFlags",
         "Begin WebBrowser\n                    OverlapFlags",
@@ -2325,13 +2428,16 @@ fn keeps_a_declined_control_in_residue_and_rejects_an_embedded_picture() {
 
     let embedded = fixture("synthetic7").replace_file(
         "template/database/objects/formF1.txt",
-        F1.replace("PictureType =2", "PictureType =0"),
+        F1.replace(
+            "Begin CommandButton\n                    OverlapFlags =215\n                    PictureType =2",
+            "Begin CommandButton\n                    OverlapFlags =215\n                    PictureType =0",
+        ),
     );
     let error = assemble(&inventory(embedded), &sources(), &["F1"])
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("control:F1/Badge") && error.contains("not shared"),
+        error.contains("control:F1/Help") && error.contains("not shared"),
         "{error}"
     );
 }

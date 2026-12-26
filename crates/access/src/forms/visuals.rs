@@ -249,6 +249,18 @@ impl Build<'_> {
                 default: properties.flag("Default", false).unwrap_or(false),
             },
             "Rectangle" => ControlKind::Rectangle,
+            "Image"
+                if {
+                    let name = properties.get("Picture").unwrap_or("");
+                    let kind =
+                        parse_integer::<u8>(properties.get("PictureType").unwrap_or("0").trim());
+                    kind != Some(2)
+                        && (!name.is_empty() && projection::folded(self.budget, name)? != "(none)"
+                            || kind == Some(0) && control.has_picture_data)
+                } =>
+            {
+                self.residue(context.id, control, site, "The picture is not shared.")?
+            }
             "Image" => ControlKind::Image {
                 picture: self.picture(properties, site)?.ok_or_else(|| {
                     AssemblyError::Unsupported(format!("no shared picture for {}", site.node))
