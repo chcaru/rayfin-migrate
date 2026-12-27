@@ -33,6 +33,12 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    matches the driver of a drawable zone to a parameter or a calculation that reads one.
    It does not name a zone driven by a calculation that reads no parameter or by a field
    it cannot match. Ordinary show/hide buttons are a separate control.
+9. **Sideways scrolling.** Where a chart with many repeated columns is too wide for its zone, the
+   app draws narrower columns, also where Tableau would let you scroll sideways. Its column headers
+   can then be cut short, down to a single "…". Some charts stay wider than their zone: a chart
+   with one column, a chart whose long labels need more room than the zone has, and some charts
+   whose columns are still wide, which the app does not narrow. No check reports a header that is
+   cut or a chart that is wider than its zone.
 
 ## What is not verified
 

@@ -160,8 +160,10 @@ export interface CompileOptions {
   /**
    * Size of one pane cell for composite layouts (facets, several panes). Omitted: estimated from
    * the total size; the `Chart` component measures the first render and compiles again (two-pass fit).
+   * `compact`: no room between columns, and a column's header cut to its cell, for more columns than fit
+   * at 20 px each.
    */
-  readonly cell?: { readonly width: number; readonly height: number } | undefined;
+  readonly cell?: { readonly width: number; readonly height: number; readonly compact?: boolean | undefined } | undefined;
   /** Downward shift of the row header bands to align with the fitted facet body. */
   readonly rowBandAscent?: number | undefined;
   /**
@@ -532,7 +534,7 @@ class Compiler {
     this.composite = composite;
     // Divided axes' panes lie a pixel apart, the width of the line between them, as Tableau's do.
     const axesDivided = direction !== null && this.dividerCells.get(direction === 'v' ? 'rows' : 'columns')?.axes === true;
-    const paneSpacing = axesDivided ? 1 : FACET_SPACING;
+    const paneSpacing = axesDivided ? 1 : this.options.cell?.compact && direction === 'h' ? 0 : FACET_SPACING;
     // Nested headers on either shelf: every header level of both shelves is drawn as a band beside the cells.
     this.headerBands = (rowFacet?.levels.length ?? 0) > 1 || (colFacet?.levels.length ?? 0) > 1;
     const rowBandWidths = this.headerBands ? visibleLevels(rowFacet).map(rowBandWidth) : [];
@@ -1441,7 +1443,8 @@ class Compiler {
     const facet: Json = {};
     if (row) facet['row'] = this.facetChannel(row, showRow && !this.headerBands, 'row');
     if (col) facet['column'] = this.facetChannel(col, showCol && !this.headerBands, 'column');
-    const out: Json = { facet, spec: sized, spacing: this.facetSpacing() };
+    const spacing = this.facetSpacing();
+    const out: Json = { facet, spec: sized, spacing: this.options.cell?.compact ? { row: spacing, column: 0 } : spacing };
     // The header bands are laid out by the cells' size alone: axis labels must not widen a cell's slot.
     if (this.headerBands) out['bounds'] = 'flush';
     const independent: Json = {};
@@ -1480,7 +1483,7 @@ class Compiler {
     let out: Json = inner;
     const width = (col?.members ?? 1) * cell.width;
     if (colLevels.length > 0) {
-      const bandUnit = (level: GrammarHeaderLevel): Json => headerBandUnit('columns', level, width, level.height ?? BAND_HEIGHT, cell.width, 0);
+      const bandUnit = (level: GrammarHeaderLevel): Json => headerBandUnit('columns', level, width, level.height ?? BAND_HEIGHT, cell.width, 0, this.options.cell?.compact);
       const units = above.map(bandUnit);
       if (colLabel !== null) {
         units.unshift({
@@ -1552,6 +1555,7 @@ class Compiler {
       const room = f.title ? 0 : Math.max(0, Math.round(band / 2) - HEADER_INK_MIDDLE);
       Object.assign(header, { labelBaseline: 'top', labelPadding: f.title ? 0 : Math.max(0, band - HEADER_LABEL_BOX - room) });
       this.headerRoom = Math.max(this.headerRoom, room);
+      if (this.options.cell?.compact) header['labelLimit'] = this.options.cell.width;
     }
     // Vega fails to draw a sorted facet of no rows crossed with another facet (its cells' sort has no
     // items to sort), and with no rows there is nothing to order.
@@ -2894,7 +2898,7 @@ function bandsHeight(levels: readonly GrammarHeaderLevel[]): number {
   return levels.filter((v) => v.visible).reduce((sum, v) => sum + (v.height ?? BAND_HEIGHT), 0);
 }
 
-function headerBandUnit(shelf: 'rows' | 'columns', level: GrammarHeaderLevel, width: number, height: number, step: number, offset: number): Json {
+function headerBandUnit(shelf: 'rows' | 'columns', level: GrammarHeaderLevel, width: number, height: number, step: number, offset: number, compact = false): Json {
   const across = shelf === 'columns';
   const length = across ? width : Math.max(1, height - offset);
   const values = level.members.map((m) => {
@@ -2916,7 +2920,7 @@ function headerBandUnit(shelf: 'rows' | 'columns', level: GrammarHeaderLevel, wi
       {
         name,
         mark: across
-          ? { type: 'text', fontSize: 11, color: '#333333', baseline: 'middle' }
+          ? { type: 'text', fontSize: 11, color: '#333333', baseline: 'middle', ...(compact ? { limit: { expr: 'datum.to - datum.from' } } : {}) }
           : { type: 'text', fontSize: 11, color: '#333333', baseline: 'middle', align: 'left', limit: width - 8 },
         encoding: { [ch]: pos('mid'), text: { field: 'label' }, ...(across ? {} : { x: { value: 4 } }) },
       },

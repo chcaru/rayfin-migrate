@@ -162,6 +162,10 @@
       "what": "CompareOutcome: added"
     },
     {
+      "bump": "major",
+      "what": "CompileOptions.cell: type changed"
+    },
+    {
       "bump": "minor",
       "what": "CompileOptions.orderRows: added"
     },

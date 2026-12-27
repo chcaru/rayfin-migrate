@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CASE_SIZE, chartCases, f, firstMonth, orchard, t, tasks } from '../../bench/gallery-cases.js';
 import { dualAxis, field } from '../fields.js';
 import { CollectingLogger, createChartView, type Row } from '../render.js';
-import { compileToFit, describeChart, type ChartProps } from './Chart.js';
-import { compileGrammar } from './compile.js';
+import { compileScrollTail, compileToFit, describeChart, type ChartProps } from './Chart.js';
+import { compileGrammar, type CompiledGrammar } from './compile.js';
 import { average } from './reference.js';
 import { colorScale } from './scales.js';
 import type { ChartDescription } from './types.js';
@@ -28,6 +28,262 @@ describe('gallery cases compile and render headless', () => {
       }
     });
   }
+});
+
+describe('fitting repeated columns', () => {
+  const column = field('column', 'string');
+  const section = field('section', 'string');
+  const band = field('band', 'string');
+  const amount = field('amount', 'number');
+  const goal = field('goal', 'number');
+  const chart: ChartDescription = {
+    id: 'repeated',
+    columns: [column.discrete, band.discrete],
+    rows: [dualAxis(amount.continuous, goal.continuous, { synchronized: true })],
+    layers: [{ mark: 'bar', measure: amount }, { mark: 'gantt', measure: goal }],
+    headers: [{ field: column, title: null }, { field: band, visible: false }],
+  };
+  const data = (n: number, long = false): Row[] => Array.from({ length: n }, (_, i) => ({
+    column: long ? `Oversized column header ${i}` : String.fromCharCode(65 + i % 25),
+    section: String.fromCharCode(65 + i % 4), band: 'current', amount: i % 4 + 2, goal: i % 4 + 1,
+  }));
+  type Bounds = { x1: number; x2: number };
+  type Item = { x?: number; width?: number; bounds: Bounds; items?: Mark[]; datum?: { start?: number; end?: number } };
+  type Mark = { name?: string; marktype?: string; bounds: Bounds; items?: Item[] };
+
+  async function drawing(compiled: CompiledGrammar) {
+    const { view } = await createChartView({ spec: compiled.spec, data: compiled.data });
+    try {
+      const { root } = view.scenegraph() as unknown as { root: Mark };
+      const padding = view.padding() as { left?: number; right?: number };
+      const width = Math.ceil(root.bounds.x2 - root.bounds.x1) + (padding.left ?? 0) + (padding.right ?? 0);
+      const cells: { x: number; width: number; marks: Bounds[] }[] = [];
+      const headers: { name: string; x: number; width: number; start: number; end: number }[] = [];
+      const visit = (mark: Mark, x: number, marks?: (typeof cells)[number]['marks']): void => {
+        for (const item of mark.items ?? []) {
+          if (mark.marktype === 'group') {
+            const at = x + (item.x ?? 0);
+            let children = marks;
+            if (/(?:^|_)cell$/.test(mark.name ?? '')) {
+              children = [];
+              cells.push({ x: at, width: item.width!, marks: children });
+            }
+            for (const child of item.items ?? []) visit(child, at, children);
+          } else if (marks && mark.name?.startsWith('rfm_layer_')) {
+            marks.push(item.bounds);
+          } else if (mark.name?.startsWith('rfm_header_columns_') && item.datum?.start !== undefined) {
+            headers.push({ name: mark.name, x: x + (item.x ?? 0), width: item.width ?? 0,
+              start: item.datum.start, end: item.datum.end! });
+          }
+        }
+      };
+      visit(root, (padding.left ?? 0) - Math.floor(Math.min(0, root.bounds.x1)));
+      return { width, cells: cells.sort((a, b) => a.x - b.x), headers, svg: await view.toSVG() };
+    } finally {
+      view.finalize();
+    }
+  }
+
+  it.each([[12, 211], [4, 61]])('fits %i columns in %i px and keeps their bars and ticks inside the cells', async (n, width) => {
+    const desc = n === 12 ? chart : { ...chart, axes: [{ field: amount, visible: false }, { field: goal, visible: false }] };
+    const fit = await compileToFit(desc, data(n), width, 180);
+    const shown = await drawing(fit);
+    expect(shown.width).toBeLessThanOrEqual(width);
+    expect(shown.cells).toHaveLength(n);
+    for (const cell of shown.cells) {
+      expect(cell.marks).toHaveLength(2);
+      expect(cell.x).toBeGreaterThanOrEqual(0);
+      expect(cell.x + cell.width).toBeLessThanOrEqual(width);
+      for (const bounds of cell.marks) {
+        expect(bounds.x1).toBeGreaterThanOrEqual(-0.5);
+        expect(bounds.x2).toBeLessThanOrEqual(cell.width + 0.5);
+      }
+    }
+    expect(fit.spec).toMatchObject({ spacing: { column: 0 }, facet: { column: { header: { labelLimit: fit.layout.cell!.width } } } });
+    const roomy = await compileToFit(desc, data(n), 2000, 180);
+    expect(fit.layout.cell!.height).toBe(roomy.layout.cell!.height);
+  });
+
+  it('keeps the gaps between rows', async () => {
+    const rows = data(12).flatMap((r) => ['A', 'B'].map((s) => ({ ...r, section: s })));
+    const faceted = { ...chart, rows: [section.discrete, amount.continuous], layers: [{ mark: 'bar', measure: amount }] } satisfies ChartDescription;
+    expect((await compileToFit(faceted, rows, 211, 180)).spec).toMatchObject({ spacing: { row: 8, column: 0 } });
+    const panes = { ...chart, rows: [amount.continuous, goal.continuous], layers: [amount, goal].map((measure) => ({ mark: 'bar' as const, measure })) } satisfies ChartDescription;
+    const stacked = await compileToFit(panes, data(12), 211, 180);
+    expect(stacked.layout.cell).toHaveProperty('compact', true);
+    expect(stacked.spec).toMatchObject({ spacing: 8 });
+  });
+
+  it('keeps the row headers beside their rows under a top axis', async () => {
+    const row = field('row', 'string');
+    const rows = data(7, true).flatMap((r) => [0, 1, 2].map((i) => ({ ...r, section: i < 2 ? 'A' : 'B', row: String(i), amount: i })));
+    const desc: ChartDescription = {
+      ...chart, rows: [section.discrete, row.discrete], layers: [{ mark: 'text', label: amount.continuous }],
+      headers: [column, band, row, section].map((f) => ({ field: f, title: null })),
+    };
+    const fit = await compileToFit(desc, rows, 330, 120);
+    expect(fit.layout.cell).toHaveProperty('compact', true);
+    const aligned = compileGrammar(desc, rows, { width: 330, height: 120, cell: fit.layout.cell!, rowBandAscent: 15 });
+    expect(JSON.stringify(fit.spec)).toBe(JSON.stringify(aligned.spec));
+  });
+
+  it.each([0, 1])('keeps the old spec and gaps at the 20 px floor, %i px over', async (over) => {
+    const rows = data(12);
+    const options = { width: 211, height: 180, cell: { width: 20, height: 160 } };
+    const floor = await drawing(compileGrammar(chart, rows, options));
+    const width = floor.width - over;
+    const fit = await compileToFit(chart, rows, width, options.height);
+    expect(fit.spec).toMatchObject({ spacing: 8 });
+    const old = compileGrammar(chart, rows, { ...options, width, cell: fit.layout.cell! });
+    expect(JSON.stringify(fit.spec)).toBe(JSON.stringify(old.spec));
+    const shown = await drawing(fit);
+    expect(shown.svg).toBe((await drawing(old)).svg);
+    expect(shown.cells[1]!.x - shown.cells[0]!.x - shown.cells[0]!.width).toBeGreaterThan(0);
+  });
+
+  it('keeps the wide drawing instead of packing columns that already fit', async () => {
+    const width = 720;
+    const rows = data(12);
+    const fit = await compileToFit(chart, rows, width, 180);
+    const old = compileGrammar(chart, rows, { width, height: 180, cell: fit.layout.cell! });
+    expect(fit.spec).not.toHaveProperty('facet.column.header.labelLimit');
+    expect(JSON.stringify(fit.spec)).toBe(JSON.stringify(old.spec));
+    const shown = await drawing(fit);
+    expect(shown.width).toBeLessThanOrEqual(width + 1);
+    expect(fit.spec).toMatchObject({ spacing: 8 });
+    expect(shown.svg).toBe((await drawing(old)).svg);
+  });
+
+  it('keeps the old drawing when even 1 px per column would not fit', async () => {
+    const rows = data(12).map((row) => ({ ...row, label: 'a label wider than the entire drawing' }));
+    const label = field('label', 'string');
+    const labelled = { ...chart, layers: [{ ...chart.layers[0]!, label: label.discrete }, chart.layers[1]!] };
+    const width = 25;
+    const fit = await compileToFit(labelled, rows, width, 180);
+    const floor = compileGrammar(labelled, rows, { width, height: 180, cell: { ...fit.layout.cell!, width: 20 } });
+    expect(JSON.stringify(fit.spec)).toBe(JSON.stringify(floor.spec));
+    expect((await drawing(fit)).svg).toBe((await drawing(floor)).svg);
+  });
+
+  it('leaves one column alone, and columns that end wider than 20 px', async () => {
+    const label = field('label', 'string');
+    const one = { id: 'one', columns: [amount.continuous], rows: [section.discrete, column.discrete], layers: [{ mark: 'bar', measure: amount }] } satisfies ChartDescription;
+    const measures = [amount, goal];
+    const wide: ChartDescription = {
+      id: 'wide', columns: measures.map((f) => f.continuous), layers: measures.map((f) => ({ mark: 'square', measure: f, label: label.discrete })),
+      axes: measures.map((f) => ({ field: f, visible: false, grid: false })),
+    };
+    for (const [desc, value, width, cell] of [[one, 1, 106, 20], [wide, 0, 205, 27]] as const) {
+      const rows = [{ section: 'A', column: 'B', amount: value, goal: value, label: 'MMMMMMMMM' }];
+      const fit = await compileToFit(desc, rows, width, 180);
+      expect((await drawing(fit)).width).toBeGreaterThan(width + 1);
+      expect(fit.layout.cell!.width).toBe(cell);
+      expect(fit.layout.cell).not.toHaveProperty('compact');
+    }
+  });
+
+  it('paints an ellipsis when a facet header is too long for its cell', async () => {
+    const fit = await compileToFit(chart, data(12, true), 211, 180);
+    const { svg } = await drawing(fit);
+    expect([...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1])).toContain('…');
+  });
+
+  it.each([[12, 205], [75, 276], [75, 835], [40, 500], [12, 198]])('centres both header bands over %i columns in %i px', async (n, width) => {
+    const nested = { ...chart, columns: [section.discrete, column.discrete], layers: [{ mark: 'bar' }] } satisfies ChartDescription;
+    const rows = data(n, true);
+    const fit = await compileToFit({ ...nested, rows: [amount.continuous] }, rows, width, 180);
+    const shown = await drawing(fit);
+    expect(shown.width).toBeGreaterThan(width - n);
+    expect(shown.width).toBeLessThanOrEqual(width + 1);
+    expect(shown.cells).toHaveLength(n);
+    const outer = shown.headers.filter(({ name }) => name === 'rfm_header_columns_section_box_marks');
+    const inner = shown.headers.filter(({ name }) => name === 'rfm_header_columns_column_marks');
+    expect(outer).toHaveLength(4);
+    expect(inner).toHaveLength(n);
+    for (const { x, start } of inner) {
+      const cell = shown.cells[start]!;
+      expect(Math.abs(x - cell.x - cell.width / 2)).toBeLessThanOrEqual(0.5);
+    }
+    for (const { x, width: span, start, end } of outer) {
+      const first = shown.cells[start]!, last = shown.cells[end]!;
+      expect(Math.abs(x - first.x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(x + span - last.x - last.width)).toBeLessThanOrEqual(0.5);
+    }
+    if (width === 198) expect([fit.layout.cell?.width, shown.width]).toEqual([14, 199]);
+    expect(shown.svg).not.toMatch(/>Oversized column header \d+<\/text>/);
+  });
+
+  it('cuts an outer header to its span, not to one cell', async () => {
+    const desc = { ...chart, columns: [section.discrete, column.discrete], rows: [amount.continuous], layers: [{ mark: 'bar' }] } satisfies ChartDescription;
+    const rows = data(12, true).map((r) => ({ ...r, section: `No. ${String(r.section)}` }));
+    const fit = await compileToFit(desc, rows, 230, 180);
+    expect(fit.layout.cell).toHaveProperty('compact', true);
+    expect((await drawing(fit)).svg).toContain('>No. A</text>');
+  });
+
+  it('keeps the divider when two panes need to be narrower', async () => {
+    const label = field('label', 'string');
+    const measures = [amount, goal];
+    const desc: ChartDescription = {
+      id: 'divided-panes', columns: measures.map((f) => f.continuous),
+      layers: measures.map((f) => ({ mark: 'square', measure: f, label: label.discrete })),
+      axes: measures.map((f) => ({ field: f, visible: false, grid: false })),
+      dividers: [{ shelf: 'columns', level: 1 }],
+    };
+    const fit = await compileToFit(desc, [{ amount: 0, goal: 0, label: 'MMMMM' }], 120, 70);
+    expect(fit.spec).toMatchObject({ spacing: 1 });
+    expect(fit.spec).toHaveProperty('hconcat');
+    const shown = await drawing(fit);
+    expect(shown.width).toBeLessThanOrEqual(121);
+    expect(shown.svg).toContain('divider');
+  });
+
+  it('fits labels wider than their cells even when the first four trials do not fit', async () => {
+    const grain = field('grain', 'number');
+    const label = field('label', 'string');
+    const measures = Array.from({ length: 4 }, (_, i) => field(`measure${i}`, 'number'));
+    const desc: ChartDescription = {
+      id: 'labelled-panes', columns: measures.map((f) => f.continuous), grain,
+      layers: measures.map((f, i) => ({ mark: 'square', measure: f, label: label.discrete, grain: i })),
+      axes: measures.map((f) => ({ field: f, visible: false, grid: false })),
+    };
+    const rows = measures.map((_, i) => ({
+      grain: i, label: 'M'.repeat([5, 6, 6, 9][i]!),
+      ...Object.fromEntries(measures.map((f, j) => [f.name, i === j ? 0 : null])),
+    }));
+    const fit = await compileToFit(desc, rows, 281, 70);
+    expect((await drawing(fit)).width).toBeLessThanOrEqual(282);
+  });
+
+  it('fits when only the last trial reaches the 20 px floor', async () => {
+    const label = field('label', 'string');
+    const desc = { ...chart, columns: [column.discrete, amount.continuous], rows: [], layers: [{ mark: 'square', measure: amount, label: label.discrete }], headers: [] } satisfies ChartDescription;
+    const rows = data(2).map((r, i) => ({ ...r, amount: i + 1, label: i ? 'MMMMMMMM' : 'M' }));
+    const fit = await compileToFit(desc, rows, 215, 180);
+    expect((await drawing(fit)).width).toBeLessThanOrEqual(216);
+  });
+
+  it.each([[245, 0], [310, 20], [330, 23]])('keeps compact columns when tightening the %i px terminal row window', async (width, cellWidth) => {
+    const row = field('row', 'string');
+    const rows = data(7, true).flatMap((r) => [0, 1, 2].map((i) => ({
+      ...r, section: i < 2 ? 'A' : 'B', row: String(i), amount: i,
+    })));
+    const desc: ChartDescription = {
+      ...chart, rows: [section.discrete, row.discrete],
+      layers: [{ mark: 'text', label: amount.continuous }],
+      headers: [...chart.headers!, { field: row, title: null }, { field: section, title: null }],
+    };
+    const ordinary = await compileToFit(desc, rows, width, 78);
+    const tail = await compileScrollTail(desc, rows, width, 78, false, rows, [], 70);
+    if (cellWidth > 0) expect(ordinary.layout.cell?.width).toBe(cellWidth);
+    expect(tail.layout.cell?.width).toBe(ordinary.layout.cell?.width);
+    expect(tail.layout.cell?.height).toBeLessThan(ordinary.layout.cell!.height);
+    expect(tail.spec).toHaveProperty('hconcat');
+    const shown = await drawing(tail);
+    expect(shown.width).toBe((await drawing(ordinary)).width);
+    expect(shown.width).toBeLessThanOrEqual(width + 1);
+    expect(shown.svg).not.toMatch(/>Oversized column header \d+<\/text>/);
+  });
 });
 
 describe('reference values as drawn', () => {

@@ -113,10 +113,13 @@ listed per prop below.
 | `width`, `height` | `number` | the enclosing `Zone`'s inner size, else 400 × 300 | Total size in px. |
 | `className` | `string` | none | On the container. |
 
-Sizing: the chart fills its size exactly. For a single pane the spec uses Vega-Lite's `fit`
+Sizing: for a single pane the spec uses Vega-Lite's `fit`
 autosize. For faceted and multi-pane charts the cell size is computed, rendered headless and
-measured, and corrected up to three times until the whole fits; the result is the same on every
-render at the same size.
+measured, and corrected up to three times; the result is the same on every render at the same
+size. A drawing with several columns that is still more than 1 px too wide at 20 px per column is
+compiled again without the spacing between columns, in whole-pixel cells, with horizontal column
+headers cut to fit; the old drawing stays if none fits. Cells that end wider than 20 px are not narrowed
+further, so such a chart can stay wider than its zone.
 
 Mark budget: a chart draws at most `MARK_BUDGET` (10,000) marks. A chart whose rows would draw
 more (a mark per row per layer, times the measures when Measure Values folds a row) draws its first

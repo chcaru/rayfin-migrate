@@ -24,7 +24,7 @@ import { CollectingLogger, createChartView, type Row } from '../render.js';
 import { dropHighlight, noteHighlight } from '../state/probe.js';
 import { resolveRuns, TEXT_DEFAULTS, textContent, TitleView, type Paragraph } from '../text.js';
 import { markStage } from '../timing.js';
-import { compileGrammar, DATASET, FOCUS_SIGNAL, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, type CompiledGrammar } from './compile.js';
+import { compileGrammar, DATASET, FOCUS_SIGNAL, PLACEHOLDER_FIELD, ROW_FIELD, SELECTED_SIGNAL, type CompiledGrammar, type CompileOptions } from './compile.js';
 import { memberKey, type Member } from './scales.js';
 import { drawAllTooltips, focusTooltip, pathRows, pointerTooltip, TooltipBox, type TooltipState } from './tooltip.js';
 import { isTotalRow, totalRows, type ChartTotal } from './totals.js';
@@ -343,6 +343,26 @@ function rowBandAscent(view: View): number {
 }
 
 /**
+ * More columns than fit at 20 px each with room between them: cells that touch, as wide as the zone leaves
+ * room for; null when the chart stays too wide at 1 px (a long label, say). The rows' height is kept.
+ */
+async function compactColumns(desc: ChartDescription, rows: readonly Row[], options: CompileOptions, height: number): Promise<CompiledGrammar | null> {
+  for (let width = 20, first = true; width >= 1; first = false) {
+    const trial = { ...options, cell: { width, height, compact: true } };
+    const compiled = compileGrammar(desc, rows, trial);
+    const probe = await createChartView({ spec: compiled.spec, data: compiled.data });
+    // One pixel over is the panes' transparent border, as where the refit above ends.
+    const over = measure(probe.view).width - options.width - 1;
+    const ascent = 'hconcat' in compiled.spec ? rowBandAscent(probe.view) : 0;
+    probe.view.finalize();
+    if (!first && over <= 0) return ascent > 0 ? compileGrammar(desc, rows, { ...trial, rowBandAscent: ascent }) : compiled;
+    // Whole pixels: Vega's layout rounds each column up to one, and the header bands would drift off their columns.
+    width = Math.floor(width - over / compiled.layout.columns);
+  }
+  return null;
+}
+
+/**
  * Compiles, then for composite layouts (facets, several panes) renders headless, measures, and
  * compiles again with resized pane cells until it fits or reaches the resize limit. The final
  * measurement can also align the row header bands. Deterministic for the same inputs.
@@ -363,7 +383,8 @@ export async function compileToFit(
     const cell = compiled.layout.cell;
     if (!compiled.layout.composite || !cell) return compiled;
     const mayHaveRowBands = 'hconcat' in compiled.spec;
-    if (pass === FIT_PASSES && !mayHaveRowBands) return compiled;
+    const atFloor = cell.width === 20 && compiled.layout.columns > 1;
+    if (pass === FIT_PASSES && !mayHaveRowBands && !atFloor) return compiled;
     const probe = await createChartView({ spec: compiled.spec, data: compiled.data });
     const size = measure(probe.view);
     const dw = width - size.width;
@@ -376,6 +397,8 @@ export async function compileToFit(
     const done = pass === FIT_PASSES || fits || (next.width === cell.width && next.height === cell.height);
     const ascent = done && mayHaveRowBands ? rowBandAscent(probe.view) : 0;
     probe.view.finalize();
+    const compact = done && atFloor && dw < -1 ? await compactColumns(desc, rows, options, cell.height) : null;
+    if (compact) return compact;
     if (done) return ascent > 0 ? compileGrammar(desc, rows, { ...options, cell, rowBandAscent: ascent }) : compiled;
     compiled = compileGrammar(desc, rows, { ...options, cell: next });
   }

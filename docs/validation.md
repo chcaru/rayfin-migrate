@@ -47,6 +47,9 @@ About 5 s per dashboard state. Capture is throttled and schedulable so it does n
 
 ## Gates
 
+When the app narrows repeated columns to fit a zone, the drawn headers can be cut short;
+validation reads their full text, not the truncation.
+
 | Gate | Checks | Reference | Needs a browser |
 |---|---|---|---|
 | G0 Staging | Delta tables equal the extract. Always: row counts, null counts, distinct counts, minimum and maximum per column, key uniqueness. For acceptance: a checksum per column and per row over canonical value bytes. Each staged table must have its Delta log in OneLake; the Lakehouse tables API is asked once as a second witness, and a table it does not list yet is named as staged, not yet listed (`notYetListed`) without changing the outcome. An unmapped column type, a table with no Delta log or a stale result makes the gate incomplete, which is a failure | The extract | No |

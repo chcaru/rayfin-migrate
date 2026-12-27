@@ -10,6 +10,17 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Fit repeated Tableau chart columns inside their zones
+
+A chart with several columns that is still more than 1 px wider than its zone at 20 px per
+column is now made to fit where that is possible, also where Tableau would scroll sideways. The
+spacing between its columns goes, the columns share the width that is left, and a column header
+that no longer fits can be cut short, down to a single "…". The checks read the full header and do
+not report the cut. Bars get thinner with their columns, so on a rerun the mark geometry check
+can change as well as the picture. If no width fits, the chart keeps its original drawing. A chart
+whose columns end wider than 20 px is not changed and can stay wider than its zone. The app-input
+format and query text are unchanged.
+
 ## 2026-12-27: Draw the innermost column headers below a chart with a value axis on rows
 
 In some charts the kit draws the innermost column field's headers as a band of its own: where

@@ -117,6 +117,10 @@ Definitions: `GateId` in `crates/ir/src/gates/run.rs`. G3, G4a, G4b and G4c each
 - `fixture`: the app draws from Tableau's captured rows.
 - `live`: the app queries the deployed model.
 
+Where the app narrows repeated columns to fit a zone, a column header can be cut short, down to a
+single "…". The checks read the header's full text and do not report the cut, so a chart whose
+headers cannot be read can still pass.
+
 ## Why a workbook reads "failed" while its numbers are right
 
 A scorecard's `result` has one of five values (`RunResult` in `crates/ir/src/gates/run.rs`).
