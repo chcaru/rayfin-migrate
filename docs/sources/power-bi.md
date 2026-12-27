@@ -891,7 +891,7 @@ The card gives a reason for each visual, also with exit 5. If every visual that 
 
 The command uses the account already signed in to Azure CLI. Azure CLI must be the Windows installer version and on `PATH`. The command does not sign in, switch accounts, refresh, rebind, publish or change anything in the service. The capacity must be running. A trial capacity has not been tried, and this guide gives no price. Reading definitions requires read and write permission on both items. Refresh history and full model metadata need Write on the dataset. One DAX query reads the model's own state with `INFO` functions, which may need more.
 
-Without repeats, a comparison with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
+Without repeats, a comparison of the invented project with a capture is expected to send 47 requests, 13 of them DAX queries. Without a capture it is 36, with 8 DAX queries. For the Revenue Opportunities sample it is 32 with 6, and 28 with 4 without a capture. Reading the definitions can add at most 16 status and result requests. One comparison repeats at most two metadata reads (after 429, 502, 503 or 504) and at most two reads of the model's own state (after 429 or a server error). It waits as long as `Retry-After` says. Without that header it waits one second, then two if the same request fails again. It repeats only if the wait fits the time left. If the header of a metadata read cannot be read, that read is not repeated. A chart query, a count of groups and a request for a definition are never repeated. The limit is 240 seconds before the cards are written, and 30 seconds for each query. These are limits and estimates, not measured times.
 
 The command reads facts about the workspace, report and model, their definitions, the refresh history, the grouped rows of each supported chart, and counts of those groups. It reads the capture once and does not upload it. If the IDs belong to another report or model, up to 11 requests, any repeats and the status requests are sent, and its definition is read into memory, before the comparison stops. No DAX query is sent in that case. Cards can contain names from the local project and digests of the evidence, so treat them as sensitive. No raw reply is kept. Azure CLI may renew its token cache, and your tenant may log the reads.
 
@@ -900,6 +900,16 @@ The last refresh must be completed and have usable times. No two refreshes in th
 DAX queries share a quota with other runs of this tool under the same account. After a throttled query, or a run that was killed, the next comparison can stop with `query quota is paused` for up to six minutes. The comparison needs the shared quota folder. With `RFM_QUOTA_DIR=off`, or a folder that cannot be written, it also stops with this cause. A paused capacity gives `service evidence unavailable`, and so does a changed binding, a changed dataset setting or a refresh that is still running. A killed run can leave an unfinished output folder, and requests the service already accepted can keep running.
 
 ### Observed comparison results
+
+#### 2026-12-27: Published sample
+
+On 27 December 2026 we compared one Power BI report once with rayfin-migrate (commit `998c8233`). The report is "Revenue Opportunities", a Microsoft sample under the MIT licence, in the project files that the public repository [bgarcevic/ripbi](https://github.com/bgarcevic/ripbi) made from it. We had published a copy in our own workspace. For this comparison we opened its opening page once in a browser. For one bar chart, the tool wrote its own query from the report's files and sent it to the same published model. **The five values of one bar chart agree:** for each of the five groups, our query returned the number that Power BI had sent to the page. A tool outside this repository recorded what Power BI sent.
+
+**1 of 7, not fully compared.** Of the seven visuals we count, the tool cannot produce the other six yet, and one of the two pages was not captured. Two buttons, a slicer and a hidden tooltip page are not counted. This is not a pass of the report. We did not check the order of the bars, the look of the chart, the page as a whole or a migrated app.
+
+In the same session we changed one of the five captured numbers by 1. The tool reported that this chart did not agree.
+
+#### 2026-12-25: Invented project
 
 On 2026-12-25, with one account and one paid capacity, the program as published in #114
 (`c5fff86`) compared the invented project three times. With its capture, two charts matched
@@ -997,9 +1007,9 @@ using `YYYY-MM-DDTHH:MM:SS.fff` without zone conversion for the three times and 
 Dataset replica and identity settings must still agree at the close.
 Times, filters and values remain writer claims. Confirm query cache is
 off, use no bookmark or binding override, and set `persistentFiltersEnabled: false`.
-We did not confirm the query cache in our own [observed comparison](#observed-comparison-results):
+We did not confirm the query cache in either [observed comparison](#observed-comparison-results):
 we did not read the model's query-caching setting. The tool does not set it, and the service
-documents the default as off. Do not take that run as an example of this paragraph.
+documents the default as off. Do not take either run as an example of this paragraph.
 SDK filters belong to report, page or visual; ordered sort, drill and sync exposure remain unverified.
 
 ## Version 1 capture records
@@ -1343,7 +1353,7 @@ and state, each visual's data with native and formatted values, each visual's po
 and what it drew. It fails closed: what could not be read is a recorded failure, never an empty
 table.
 
-How to read a visual's data from Power BI is to be established. Candidates:
+How to read a visual's data for that full capture is to be established. Candidates:
 
 - **The Power BI JavaScript embedding client** (`powerbi-client`, public): embed the report in a
   scripted browser, list pages and visuals with their layout, set filters and slicer states, and

@@ -4,11 +4,17 @@ Entries dated before this repository's first commit describe merges in a private
 history is not published.
 
 What each merge to `main` changes for someone who runs the tool, newest first. Read the entry
-before you rerun a workbook: it says which results can move and why. Numbers are measured on
-public Tableau workbooks; the README's [Status](README.md#status) section defines each of them,
+before you rerun a workbook: it says which results can move and why. Tableau numbers are measured on
+public workbooks; the README's [Status](README.md#status) section defines each of them,
 and [reading a result](docs/user/reading-results.md) explains the terms. In every entry, a census
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
+
+## 2026-12-27: Record a Power BI comparison
+
+The tool is unchanged. The [Power BI guide](docs/sources/power-bi.md#2026-12-27-published-sample)
+records the comparison. For one bar chart, the tool's query returned the five values that Power BI
+sent to the page; 1 of 7 visuals, not fully compared.
 
 ## 2026-12-27: Size Tableau Gantt ticks to their band or cell
 

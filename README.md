@@ -57,7 +57,7 @@ means](docs/roadmap.md#what-supporting-a-source-means)).
 | Source | State |
 |---|---|
 | Tableau workbooks (`.twb`, `.twbx`) | Supported: see [Status](#status) and the [source guide]. |
-| Power BI reports | In progress: offline inventory, app input and scorecard. On Windows only, an opt-in comparison of one of two pinned projects; it refuses any other project. |
+| Power BI reports | In progress: offline inventory, app input and scorecard. On Windows only, an opt-in comparison of one of two pinned projects; it refuses any other project. [For one bar chart, the tool's query returned the five values that Power BI sent to the page; 1 of 7 visuals, not fully compared.](docs/sources/power-bi.md#2026-12-27-published-sample) |
 | Access databases | In progress: inventory, read-only forms, SQL project and an opt-in datasheet that reads exported rows, not Fabric. No deploy to Fabric. |
 
 [source guide]: docs/sources/tableau.md
@@ -152,15 +152,15 @@ for it was not captured or was empty; *held* (blocked at run) when a check on th
 stopped it during the run; and *refused* when the service refused its query. See [Reading a
 result](docs/user/reading-results.md) for the full definitions.
 
-The latest live sample run was made on 2026-12-23 on the change of pull request #79 before its last
+The latest live Tableau sample run was made on 2026-12-23 on pull request #79 before its last
 commits, built on `main` as of #74, with maps off. Its gate verdicts and worksheet results equal
 those of `main` as of #74, run the same day. No other change merged since #74 has been run live on
-the samples. In that run, 51 sample worksheets passed their available checks and 33 passed with some
-states refused. Another 5 passed with tooltips unjudged, 16 failed (10 of them do not plan) and 11
-could not be evaluated. The one sample that fails the value gate (G1) had no worksheet that could be
-judged, because Tableau's data for it was not captured; no wrong value was found in it. See
-[CHANGELOG.md](CHANGELOG.md) for what changed between runs and when completeness rules became
-stricter.
+the Tableau samples. In that run, 51 sample worksheets passed their available checks and 33 passed
+with some states refused. Another 5 passed with tooltips unjudged, 16 failed (10 of them do not
+plan) and 11 could not be evaluated. The one sample that fails the value gate (G1) had no
+worksheet that could be judged, because Tableau's data for it was not captured; no wrong value was
+found in it. See [CHANGELOG.md](CHANGELOG.md) for what changed between runs and when completeness
+rules became stricter.
 
 In one sentence: about three in five worksheets in the census are planned without the data,
 about one workbook in twelve is wholly migrated as planned, and 2,375 of the 2,395 worksheets
