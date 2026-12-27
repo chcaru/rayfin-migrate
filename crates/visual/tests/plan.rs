@@ -1428,25 +1428,7 @@ fn a_parameter_on_the_marks_card_is_written_in_its_display_format() {
                 </encodings></pane>",
         ..Sheet::default()
     };
-    let xml = sheet
-        .xml()
-        .replacen(
-            "<datasources><datasource caption='Synthetic' name='ds'>",
-            &format!(
-                "<datasources><datasource hasconnection='false' inline='true' name='Parameters' \
-                 version='18.1'>{PARAMETER}</datasource><datasource caption='Synthetic' name='ds'>"
-            ),
-            1,
-        )
-        .replacen(
-            "<datasource-dependencies datasource='ds'>",
-            &format!(
-                "<datasource-dependencies datasource='Parameters'>{PARAMETER}</datasource-dependencies>\
-                 <datasource-dependencies datasource='ds'>"
-            ),
-            1,
-        );
-    let planned = plan_xml(&xml, None);
+    let planned = plan_with_parameter(&sheet, PARAMETER);
     let formats: Vec<&str> = planned
         .layer(0)
         .value_formats
@@ -1454,6 +1436,164 @@ fn a_parameter_on_the_marks_card_is_written_in_its_display_format() {
         .map(|v| v.format.as_str())
         .collect();
     assert_eq!(formats, ["n0;-0"]);
+    assert!(planned.layer(0).channels[0].field.continuous);
+}
+
+const PARAM: &str = "[Parameters].[Parameter 1]";
+
+fn plan_with_parameter(sheet: &Sheet<'_>, parameter: &str) -> Planned {
+    let xml = sheet
+        .xml()
+        .replacen(
+            "<datasources><datasource caption='Synthetic' name='ds'>",
+            &format!(
+                "<datasources><datasource hasconnection='false' inline='true' name='Parameters' \
+                 version='18.1'>{parameter}</datasource><datasource caption='Synthetic' name='ds'>"
+            ),
+            1,
+        )
+        .replacen(
+            "<datasource-dependencies datasource='ds'>",
+            &format!(
+                "<datasource-dependencies datasource='Parameters'>{parameter}</datasource-dependencies>\
+                 <datasource-dependencies datasource='ds'>"
+            ),
+            1,
+        );
+    plan_xml(&xml, None)
+}
+
+fn parameter_column(data_type: &str, field_type: &str, value: &str) -> String {
+    format!(
+        "<column name='[Parameter 1]' datatype='{data_type}' {field_type} \
+         param-domain-type='list' role='measure' value='{value}'>\
+         <calculation class='tableau' formula='{value}'/></column>"
+    )
+}
+
+#[test]
+fn parameter_continuity_on_each_marks_card_channel_follows_its_type() {
+    let panes = format!(
+        "<pane><mark class='Bar'/><encodings><color column='{PARAM}'/>\
+         <size column='{PARAM}'/><shape column='{PARAM}'/><lod column='{PARAM}'/>\
+         <tooltip column='{PARAM}'/><text column='{PARAM}'/><path column='{PARAM}'/>\
+         <wedge-size column='{PARAM}'/><lod column='{NAMES}'/></encodings></pane>"
+    );
+    for (data_type, field_type, value, expected) in [
+        ("string", "type='nominal'", "&quot;apple&quot;", false),
+        ("boolean", "type='nominal'", "true", false),
+        ("integer", "type='ordinal'", "37", false),
+        ("integer", "", "37", false),
+        ("integer", "type='quantitative'", "37", true),
+        ("real", "type='quantitative'", "2.75", true),
+        ("date", "type='quantitative'", "#2001-02-03#", true),
+    ] {
+        let planned = plan_with_parameter(
+            &Sheet {
+                rows: REGION,
+                cols: SALES,
+                panes: &panes,
+                ..Sheet::default()
+            },
+            &parameter_column(data_type, field_type, value),
+        );
+        let channels = &planned.layer(0).channels;
+        let names = channels.iter().find(|c| planned.name(&c.field) == NAMES);
+        assert!(!names.expect("Measure Names").field.continuous);
+        let table = &planned.sheet().table;
+        assert!(!table.rows.headers[0].field.continuous);
+        assert!(table.columns.slots[0].axes[0].field.continuous);
+        for channel in [
+            Channel::Color,
+            Channel::Size,
+            Channel::Shape,
+            Channel::Detail,
+            Channel::Tooltip,
+            Channel::Label,
+            Channel::Path,
+            Channel::Angle,
+        ] {
+            let binding = channels
+                .iter()
+                .find(|c| c.channel == channel && planned.name(&c.field) == PARAM)
+                .expect("parameter binding");
+            assert_eq!(
+                binding.field.continuous, expected,
+                "{data_type}, {field_type}, {channel:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn parameter_on_a_shelf_stays_a_visible_header_but_detail_is_continuous() {
+    let style = format!(
+        "<style-rule element='axis'><format attr='display' field='{PARAM}' \
+         scope='cols' value='false'/></style-rule>"
+    );
+    let panes = format!(
+        "<pane><mark class='Automatic'/><encodings><lod column='{PARAM}'/></encodings></pane>"
+    );
+    for (rows, cols) in [("", PARAM), (PARAM, "")] {
+        let planned = plan_with_parameter(
+            &Sheet {
+                rows,
+                cols,
+                panes: &panes,
+                style: &style,
+                ..Sheet::default()
+            },
+            &parameter_column("integer", "type='quantitative'", "37"),
+        );
+        let table = &planned.sheet().table;
+        let shelf = if rows.is_empty() {
+            &table.columns
+        } else {
+            &table.rows
+        };
+        assert!(shelf.slots.is_empty());
+        assert_eq!(shelf.headers.len(), 1);
+        assert_eq!(planned.name(&shelf.headers[0].field), PARAM);
+        assert!(!shelf.headers[0].field.continuous);
+        assert!(shelf.headers[0].visible);
+        // An automatic mark reads the shelf's own entry: discrete, so Text and not Bar.
+        assert_eq!(planned.layer(0).mark, MarkType::Text);
+        assert!(planned.layer(0).channels[0].field.continuous);
+    }
+}
+
+#[test]
+fn a_folded_parameter_keeps_its_header_and_does_not_share_the_measure_axis() {
+    let cols = format!("({SALES} + {PARAM})");
+    let style = format!(
+        "<style-rule element='axis'><encoding attr='space' class='0' field='{PARAM}' \
+         field-type='quantitative' fold='true' scope='cols' synchronized='true' \
+         type='space'/></style-rule>"
+    );
+    let panes = format!(
+        "<pane><mark class='Bar'/><encodings><tooltip column='{PARAM}'/></encodings></pane>"
+    );
+    let planned = plan_with_parameter(
+        &Sheet {
+            cols: &cols,
+            panes: &panes,
+            style: &style,
+            ..Sheet::default()
+        },
+        &parameter_column("integer", "type='quantitative'", "37"),
+    );
+    let columns = &planned.sheet().table.columns;
+    assert_eq!(columns.slots.len(), 1);
+    assert_eq!(
+        planned.names(columns.slots[0].axes.iter().map(|a| &a.field)),
+        [SALES]
+    );
+    assert!(columns.slots[0].dual.is_none());
+    assert_eq!(columns.headers.len(), 1);
+    assert_eq!(planned.name(&columns.headers[0].field), PARAM);
+    assert!(!columns.headers[0].field.continuous);
+    assert!(columns.headers[0].visible);
+    assert!(planned.layer(0).channels[0].field.continuous);
 }
 
 #[test]

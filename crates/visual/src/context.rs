@@ -212,8 +212,8 @@ pub(crate) fn column_format(workbook: &Workbook, base: &Field) -> Option<String>
 }
 
 /// Whether a column instance is continuous: as the instance says, else by its field's kind and
-/// type (Measure Values and generated coordinates are continuous, Measure Names and parameters
-/// discrete).
+/// type (Measure Values and generated coordinates are continuous, Measure Names discrete; a
+/// parameter goes by its own type, as Tableau does).
 pub(crate) fn is_continuous(instance: &ColumnInstance, field: &Field) -> bool {
     if let Some(continuous) = instance.continuous {
         return continuous;
@@ -222,7 +222,7 @@ pub(crate) fn is_continuous(instance: &ColumnInstance, field: &Field) -> bool {
         FieldKind::MeasureValues | FieldKind::GeneratedLatitude | FieldKind::GeneratedLongitude => {
             true
         }
-        FieldKind::MeasureNames | FieldKind::Parameter => false,
+        FieldKind::MeasureNames => false,
         _ => field.field_type == Some(FieldType::Quantitative),
     }
 }

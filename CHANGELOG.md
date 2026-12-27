@@ -10,6 +10,20 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Use the Tableau parameter's type on marks cards
+
+On a marks card, a Tableau parameter is now continuous when its type in the workbook is
+quantitative; before, the app wrote every parameter as discrete there. Nominal and ordinal
+parameters, and parameters with no type, stay discrete. A parameter on Rows or Columns remains
+a discrete header.
+
+If you rerun a report, the drawing check (G4a), which compares continuity, can stop naming such
+a parameter; whatever else differs still fails. The worksheet's structural fingerprint changes
+when the parameter is on Label, Color, Size, Shape, Path or Angle; on Detail or Tooltip it
+usually stays. A worksheet that was drawn can now be refused, because the app draws no
+continuous color by a date, no color by several fields with a continuous one among them, and no
+treemap, packed bubbles or word cloud. No worksheet in 300 public workbooks is refused for it.
+
 ## 2026-12-26: Use the row check's number tolerance in the drawing check
 
 When the drawing check (G4a) finds different points but counts the same number on both

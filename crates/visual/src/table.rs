@@ -178,9 +178,13 @@ fn plan_shelf(cx: &mut Cx<'_>, shelf: &Shelf, kind: ShelfKind) -> (Vec<ShelfEntr
         let occurrence = *counter;
         *counter += 1;
         let node = cx.ws.id.clone();
-        let Some(field) = cx.require(reference, Feature::Table, &node) else {
+        let Some(mut field) = cx.require(reference, Feature::Table, &node) else {
             continue;
         };
+        // Parameters on a shelf keep their discrete headers.
+        if cx.kind(&field) == Some(FieldKind::Parameter) {
+            field.continuous = false;
+        }
         let mut entry = ShelfEntry {
             field: field.clone(),
             reference: xml.clone(),
