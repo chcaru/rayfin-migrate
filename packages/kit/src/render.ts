@@ -2,7 +2,7 @@
 // the interpreter (no `eval` / `new Function`, so it runs under a CSP without 'unsafe-eval').
 // `VegaChart` uses this in the browser; render tests can use it in Node with `renderer: 'none'`.
 
-import { View, parse, type LoggerInterface, type Spec as VegaSpec } from 'vega';
+import { View, parse, type LoggerInterface, type Signal, type Spec as VegaSpec } from 'vega';
 import { expressionInterpreter } from 'vega-interpreter';
 import { compile, type TopLevelSpec } from 'vega-lite';
 import {
@@ -104,12 +104,26 @@ const AUTOMATIC_LABEL = `${FORMAT_TYPE}(datum.value, ${JSON.stringify(AUTOMATIC_
 const AUTOMATIC_PERCENT_LABEL = `${FORMAT_TYPE}(datum.value, ${JSON.stringify(AUTOMATIC_PERCENT_TICKS)})`;
 const FIXED_VALUES = new RegExp(`^${TICK_VALUES_FUNCTION}\\(${TICK_DOMAIN}, ([^,]+), ([^)]+)\\)$`);
 
+/** A size alias as Vega-Lite writes it for the grid of an axis; undefined for any other signal. */
+function sizeAlias(signal: Signal): string | undefined {
+  const plain = (signal.name === 'width' || signal.name === 'height') && Object.keys(signal).length === 2;
+  return plain && 'update' in signal && typeof signal.update === 'string' ? `${signal.name}=${signal.update}` : undefined;
+}
+
+/** Two axes of one facet cell write the same size alias twice, and Vega refuses the second: keeps the first. */
+function withoutRepeatedSizes(signals: Signal[]): Signal[] {
+  return signals.filter((signal, i) => {
+    const alias = sizeAlias(signal);
+    return alias === undefined || signals.findIndex((s) => sizeAlias(s) === alias) === i;
+  });
+}
+
 /**
  * Draws the labels of axes marked with {@link AUTOMATIC_TICKS} with `rfmTickLabel`, and those marked
  * with {@link AUTOMATIC_PERCENT_TICKS} with `rfmPercentTickLabel`, which need the
  * axis's tick step: Vega-Lite knows the axis only by the format id, the compiled spec names its
  * scale and tick count. A fixed spacing (`rfmTickValues(rfmDomain, step, origin)`, see the
- * compiler) gets its scale's domain, and its labels the step.
+ * compiler) gets its scale's domain, and its labels the step. Each group also declares a size alias once.
  */
 function automaticTickLabels(spec: VegaSpec): VegaSpec {
   const visit = (node: unknown): void => {
@@ -118,7 +132,8 @@ function automaticTickLabels(spec: VegaSpec): VegaSpec {
       return;
     }
     if (typeof node !== 'object' || node === null) return;
-    const group = node as { axes?: unknown[]; marks?: unknown[] };
+    const group = node as { axes?: unknown[]; marks?: unknown[]; signals?: Signal[] };
+    if (group.signals) group.signals = withoutRepeatedSizes(group.signals);
     for (const axis of group.axes ?? []) {
       const a = axis as {
         scale?: string;

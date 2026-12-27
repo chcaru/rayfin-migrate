@@ -10,6 +10,15 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Draw faceted charts with a repeated size signal
+
+Rerunning can now draw charts that Vega refused because two axes in a cell declared the
+same `width` or `height` signal. The kit keeps one declaration and drops only exact
+repeats in that cell. Both axes remain. This only lets such a chart draw; it still has to
+meet its other checks. Different expressions under one name and other parser errors
+are still refused. Charts that did not have the duplicate receive the same
+compiled specification. No query, plan or app-input changes.
+
 ## 2026-12-26: Use the Tableau parameter's type on marks cards
 
 On a marks card, a Tableau parameter is now continuous when its type in the workbook is
