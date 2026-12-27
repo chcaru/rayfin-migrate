@@ -85,6 +85,13 @@ page-shape message, so its steps never settle and are run again on every run.
 | Domains | Each filter control's domain query, on the query lane G1 uses, against what Tableau's control lists: what its worksheet's page shows in the rendered view (rule a), else the domain Tableau's API returns (rule c); a slider over relevant values no page shows is not evaluable (rule b), and so is a control whose worksheet's filters the capture does not hold (`filtersNotCaptured`: Tableau's API reads the filters of the sheet a scenario shows). Counted in filter controls, per worksheet beside G1 and never in G1's outcome. When the rendered view arrives after the data step, the controls are judged again on its pages from the saved answers, with no query sent | A control that lists values Tableau's does not, or misses some. What the app's control draws is G4c's (`controlMembers`, `controlValue`), so one wrong domain can fail both |
 | Deployed connector | Each query's rows through the deployed app's connector route, read with the app's own decode path, against the rows the validation endpoint returned; and one query that raises `ERROR()`, which must come back as an error | A deployed data path that answers differently from the validated one, or that turns a guard's refusal into an empty result |
 
+In either mode G4a excludes a bar, a Gantt mark or a filled heat map cell with zero thickness, or
+with zero length for a nonzero value, from the rendered mark count and point comparison. The report
+counts it as hidden. A bar of value zero that has a thickness, a mark whose size value is zero and
+a card authored transparent are not failures for this reason. This is a drawing check, not part of
+the rules print. Kept query results stay valid. To refresh a drawing verdict, run the workbook
+again in the same output directory; on live data the app's pages send their queries again.
+
 With `--experimental-maps`, live data and live G4a do not compare the two generated coordinate
 numbers of a single outline-only filled layer when this run's geographic report for that query
 and state passed entirely by outline, with actual area IDs. A fill with visible mark labels is
@@ -129,6 +136,9 @@ historical worksheet from failing to not evaluated without changing its rules pr
 print does not show that affected rows have been rejudged; their number was not measured.
 The number tolerance added to the drawing check on 2026-12-26 can likewise move a worksheet out of
 failing without changing its rules print.
+The extent rule added on 2026-12-27 can move a worksheet from passing to failing without changing
+its rules print, so a kept passing row can be out of date and `fleet truth --stale` does not list it.
+Run its workbook again and take the row from the new run.
 
 On the level-of-detail sample all of these pass. Swapping the result columns of two fields of one module, with the fixtures swapped to match, leaves fixture G4a at 3 of 3 and fails live G4a and the live-data check at 2 of 3, naming both fields.
 

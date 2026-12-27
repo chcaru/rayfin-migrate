@@ -650,7 +650,9 @@ the header of `src/probe.ts`; in short:
   that paints and is not the kit's (not inside a chart or component, nor a dashboard, zone or zone
   box), else `null`. A floating kit zone over a chart is layout, not a cover; an app's own element
   drawn over a kit label is. The gates read it once, after the page settles, and do not count a
-  hidden item as drawn. A plain `snapshot()` is unchanged. See `src/seen.ts`.
+  hidden item as drawn. G4a also reads the existing item bounds: a bar or Gantt mark with no
+  thickness, or no length for a nonzero value, is not counted as drawn. This does not change
+  the `hidden` values in the probe or a plain `snapshot()`. See `src/seen.ts`.
 
 ## Not supported yet
 

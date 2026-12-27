@@ -10,6 +10,26 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Count bars and Gantt marks without extent as hidden
+
+The mark check G4a now counts a bar, a Gantt mark or a filled heat map cell as hidden, not drawn,
+when it has no thickness, or no length for a value that is not zero. A worksheet that passed can now
+fail when you rerun: its chart has not changed, but a reader could not see the mark.
+A worksheet that failed only because the app drew one such mark too many can now pass; none did in
+the runs below. A bar of value zero that has a thickness, a mark whose size value is zero and a
+card authored transparent do not fail for this.
+
+In 14 capture runs of 13 workbooks, 8 of 831 worksheet results go from pass to fail; 5 of the 8
+worksheets have a planned query. In these runs one workbook's fixture drawing check as a whole goes
+from not evaluable to fail. No worksheet goes from fail to pass. Six results that already failed
+now report hidden marks. The runs were chosen after a wider screen of kept runs, so this is not a
+rate. The same 5 worksheets passed in kept live runs and have such a mark when drawn today from
+kept rows; those live runs were not judged again.
+
+The probe, the app input, the query text and the drawing are unchanged. Kept query results stay
+valid. To see the new verdict, run the workbook again in the same output directory: the new program
+judges the drawing again without `--force`. On live data the app's pages send their queries again.
+
 ## 2026-12-27: Record a Power BI comparison
 
 The tool is unchanged. The [Power BI guide](docs/sources/power-bi.md#2026-12-27-published-sample)

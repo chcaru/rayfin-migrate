@@ -522,7 +522,8 @@ pub struct G4aLayerData {
     /// Points bound to marks.
     pub rendered: u64,
     /// Marks drawn that a viewer cannot see (the probe's `hidden`: transparent, or covered by an
-    /// element that is not the kit's), not counted in `rendered` nor as points drawn.
+    /// element that is not the kit's; or a bar or tick with no thickness, or with no length for a
+    /// value that is not zero), not counted in `rendered` nor as points drawn.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub hidden: u64,
     /// Expected points no mark carries (at most 5), each as values in `fields` order.

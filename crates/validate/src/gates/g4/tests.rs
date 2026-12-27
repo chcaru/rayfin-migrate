@@ -3763,6 +3763,298 @@ fn g4a_does_not_count_a_mark_no_viewer_sees_as_drawn() {
 }
 
 #[test]
+fn g4a_counts_only_bars_with_extent_or_an_intentionally_empty_length() {
+    let cases = [
+        ("no thickness", "rect", [50., 0.], 20., false, false, true),
+        (
+            "zero value but no thickness",
+            "rect",
+            [0., 0.],
+            0.,
+            false,
+            false,
+            true,
+        ),
+        (
+            "zero value length",
+            "rect",
+            [0., 4.],
+            0.,
+            false,
+            false,
+            false,
+        ),
+        (
+            "lost nonzero length",
+            "rect",
+            [0., 4.],
+            20.,
+            false,
+            false,
+            true,
+        ),
+        (
+            "zero Gantt duration",
+            "rect",
+            [0., 4.],
+            20.,
+            true,
+            false,
+            false,
+        ),
+        (
+            "authored transparent",
+            "rect",
+            [0., 0.],
+            20.,
+            false,
+            true,
+            false,
+        ),
+        ("symbol", "symbol", [0., 0.], 20., false, false, false),
+        ("line", "line", [0., 0.], 20., false, false, false),
+        ("text", "text", [0., 0.], 20., false, false, false),
+        (
+            "fractional extent",
+            "rect",
+            [0.01, 4.],
+            20.,
+            false,
+            false,
+            false,
+        ),
+    ];
+    for (case, mark, [width, height], value, zero_duration, transparent, hidden) in cases {
+        let (mut input, capture, mut render) = setup();
+        let fixture = input
+            .fixtures
+            .iter_mut()
+            .find(|f| f.query == "sales-by-region")
+            .unwrap();
+        let sales = fixture
+            .columns
+            .iter()
+            .position(|c| c == "[SUM(Sales)]")
+            .unwrap();
+        fixture.rows[0][sales] = json!(value);
+        // A numeric zero on the discrete axis is a category, not a length.
+        fixture.rows[0][0] = json!(0);
+        if zero_duration {
+            let query = input
+                .queries
+                .iter_mut()
+                .find(|q| q.name == fixture.query)
+                .unwrap();
+            let mut duration = query
+                .fields
+                .iter()
+                .find(|f| f.key == "sales")
+                .unwrap()
+                .clone();
+            duration.key = "duration".to_owned();
+            duration.column = "duration".to_owned();
+            query.fields.push(duration);
+            fixture.columns.push("duration".to_owned());
+            for row in &mut fixture.rows {
+                row.push(json!(0));
+            }
+        }
+        if transparent {
+            input
+                .sheets
+                .iter_mut()
+                .find(|s| s.name == "Sales by Region")
+                .unwrap()
+                .plan
+                .as_mut()
+                .unwrap()
+                .layers[0]
+                .color = Some(serde_json::from_value(json!({ "opacity": "0" })).unwrap());
+        }
+        let chart = &mut render.dashboards[0].snapshot["charts"][0];
+        let layer = &mut chart["layers"][0];
+        layer["markType"] = json!(mark);
+        layer["items"][0]["datum"]["sales"] = json!(value);
+        layer["items"][0]["datum"]["region"] = json!(0);
+        layer["items"][0]["bounds"] = json!({ "width": width, "height": height });
+        if transparent {
+            layer["items"][0]["hidden"] = json!("transparent");
+        }
+        if zero_duration {
+            for item in layer["items"].as_array_mut().unwrap() {
+                item["datum"]["duration"] = json!(0);
+            }
+            chart["grammar"]["panes"][0]["marks"][0]["encodings"]
+                .as_array_mut()
+                .unwrap()
+                .push(binding("size", "duration", "continuous"));
+        }
+        let report = g4a(&input, Some(&capture), &render);
+        let data = &worksheet(&report, "Sales by Region").data[0];
+        let count = u64::from(hidden);
+        assert_eq!(
+            (data.expected, data.rendered, data.hidden),
+            (4, 4 - count, count),
+            "{case}"
+        );
+        assert_eq!(
+            data.outcome,
+            if hidden {
+                GateOutcome::Fail
+            } else {
+                GateOutcome::Pass
+            },
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn g4a_judges_extent_on_either_axis_and_leaves_an_unjudged_layer_unjudged() {
+    // The first `lost` bars of four at `value`, with these bounds: what is drawn and hidden.
+    let count = |axis: &str,
+                 value: f64,
+                 [width, height]: [f64; 2],
+                 size: Option<f64>,
+                 lost: usize,
+                 known: bool| {
+        let (mut input, capture, mut render) = setup();
+        let fixture = input
+            .fixtures
+            .iter_mut()
+            .find(|f| f.query == "sales-by-region")
+            .unwrap();
+        let sales = "[SUM(Sales)]";
+        let column = fixture.columns.iter().position(|c| c == sales).unwrap();
+        let chart = &mut render.dashboards[0].snapshot["charts"][0];
+        for i in 0..lost {
+            fixture.rows[i][column] = json!(value);
+            let item = &mut chart["layers"][0]["items"][i];
+            item["datum"]["sales"] = json!(value);
+            item["bounds"] = json!({ "width": width, "height": height });
+        }
+        if !known {
+            fixture.missing_columns.push(sales.to_owned());
+        }
+        let encodings = &mut chart["grammar"]["panes"][0]["marks"][0]["encodings"];
+        if axis == "y" {
+            *encodings = json!([
+                binding("x", "region", "discrete"),
+                binding("y", "sales", "continuous"),
+            ]);
+        }
+        if let Some(size) = size {
+            let query = input
+                .queries
+                .iter_mut()
+                .find(|q| q.name == fixture.query)
+                .unwrap();
+            let mut field = query
+                .fields
+                .iter()
+                .find(|f| f.key == "sales")
+                .unwrap()
+                .clone();
+            field.key = "duration".to_owned();
+            field.column = "duration".to_owned();
+            query.fields.push(field);
+            fixture.columns.push("duration".to_owned());
+            for row in &mut fixture.rows {
+                row.push(json!(size));
+            }
+            encodings
+                .as_array_mut()
+                .unwrap()
+                .push(binding("size", "duration", "continuous"));
+            for item in chart["layers"][0]["items"].as_array_mut().unwrap() {
+                item["datum"]["duration"] = json!(size);
+            }
+        }
+        let report = g4a(&input, Some(&capture), &render);
+        let data = &worksheet(&report, "Sales by Region").data[0];
+        (data.rendered, data.hidden, data.outcome)
+    };
+    let (seen, hidden) = ((4, 0, GateOutcome::Pass), (3, 1, GateOutcome::Fail));
+    for (case, axis, value, bounds, size, expected) in [
+        ("a column of a zero value", "y", 0., [4., 0.], None, seen),
+        (
+            "a column that lost its length",
+            "y",
+            20.,
+            [4., 0.],
+            None,
+            hidden,
+        ),
+        (
+            "a bar below zero that lost its length",
+            "x",
+            -20.,
+            [0., 4.],
+            None,
+            hidden,
+        ),
+        (
+            "a zero column with no thickness",
+            "y",
+            0.,
+            [0., 0.],
+            None,
+            hidden,
+        ),
+        ("under half a pixel", "x", 20., [0.4, 4.], None, seen),
+        (
+            "under half a pixel by nothing",
+            "x",
+            20.,
+            [0.4, 0.],
+            None,
+            hidden,
+        ),
+        (
+            "a Gantt mark of no duration on a column",
+            "y",
+            20.,
+            [4., 0.],
+            Some(0.),
+            seen,
+        ),
+        // Its start is zero and its length is not: the start's axis alone may be empty.
+        (
+            "a Gantt mark at zero by nothing",
+            "x",
+            0.,
+            [0.4, 0.],
+            Some(0.02),
+            hidden,
+        ),
+        (
+            "a Gantt mark that lost its length",
+            "x",
+            20.,
+            [0., 4.],
+            Some(0.02),
+            hidden,
+        ),
+    ] {
+        assert_eq!(
+            count(axis, value, bounds, size, 1, true),
+            expected,
+            "{case}"
+        );
+    }
+    // No bar has thickness: none is drawn.
+    assert_eq!(
+        count("x", 20., [50., 0.], None, 4, true),
+        (0, 4, GateOutcome::Fail)
+    );
+    // The capture lacks the bars' values: a hidden bar is counted, and nothing is judged.
+    assert_eq!(
+        count("x", 20., [50., 0.], None, 1, false),
+        (3, 1, GateOutcome::NotEvaluable)
+    );
+}
+
+#[test]
 fn g4a_does_not_count_a_reference_no_viewer_sees_as_drawn() {
     let (input, capture, mut render) = setup();
     let layers = render.dashboards[0].snapshot["charts"][0]["layers"]

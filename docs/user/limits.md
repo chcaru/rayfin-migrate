@@ -49,7 +49,14 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
   are refused, each by name.
 - **Visual identity.** No sample passes every gate. The [README's Status](../../README.md#status)
   has the latest results of the strict visual comparison (G4c) and of layout (G4b). See
-  [reading-results.md](reading-results.md).
+  [reading-results.md](reading-results.md). G4a checks whether a filled bar or Gantt mark has
+  extent, not whether it has the correct dimensions. A mark a fraction of a pixel wide passes if
+  its other side is not zero. A mark whose size value is zero, and the bars and cells of a total,
+  are not checked for extent. A border gives a bar a nonzero box even when its fill has collapsed,
+  and a bar on a logarithmic axis with a fixed range can have a box and still be painted without
+  length. A bar can also have no length in Tableau and still be counted as hidden: when its value
+  is exactly where a logarithmic axis starts, or is only rounding noise beside the range of its
+  axis (1e-11 on an axis that reaches 1,000,000).
 - **Tooltips.** Tooltips are compared with Tableau's, worksheet by worksheet, on the marks
   Tableau's evidence capture hovered over, and a tooltip that differs fails the worksheet even when
   its numbers are right

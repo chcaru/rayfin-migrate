@@ -3660,7 +3660,11 @@ fn compare_data(
                     };
                     // A transparent item of a card the workbook draws transparent is drawn as
                     // written.
-                    if hidden(item).is_some_and(|kind| !(as_written && kind == "transparent")) {
+                    if hidden(item).is_some_and(|kind| !(as_written && kind == "transparent"))
+                        || (!as_written
+                            && layer["markType"] == "rect"
+                            && without_extent(item, &pane_marks))
+                    {
                         hidden_count += 1;
                         continue;
                     }
@@ -4390,6 +4394,24 @@ const fn rfm_layer_prefix() -> &'static str {
 /// it can, or when the snapshot does not say. Read as a plain string: any reason is hidden.
 pub(crate) fn hidden(item: &Value) -> Option<&str> {
     item["hidden"].as_str()
+}
+
+/// Whether a drawn bar or tick has no thickness, or no length for a value that is not zero: nothing
+/// of it can be seen, where Tableau draws it. A bar of the value zero has no length in Tableau too.
+fn without_extent(item: &Value, marks: &[&Value]) -> bool {
+    [("x", "width"), ("y", "height")]
+        .iter()
+        .any(|(axis, side)| {
+            item["bounds"][side].as_f64() == Some(0.0)
+                && !marks
+                    .iter()
+                    .flat_map(|m| m["encodings"].as_array().into_iter().flatten())
+                    .filter(|b| {
+                        (b["channel"] == *axis || b["channel"] == "size") && is_continuous(b)
+                    })
+                    .filter_map(|b| b["field"].as_str())
+                    .any(|f| item["datum"][f].as_f64() == Some(0.0))
+        })
 }
 
 /// The items of a drawn layer a viewer can see (all of them when the snapshot does not say).

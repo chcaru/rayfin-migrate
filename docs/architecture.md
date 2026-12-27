@@ -579,6 +579,9 @@ Adding a chart, changing a measure or rearranging a dashboard is then an ordinar
 - **Interactions.** Actions are declared in `state/actions.ts`. Filter text comes from templates in the query modules. Components encode literals and fill slots; they never compose DAX.
 - **Test hooks.** A probe returns, per chart, the data points bound to marks in drawing order, scale domains, axes, legends, rendered text and errors, and for a chart built with the grammar its declared rows, columns, panes and each layer's mark type and channel bindings by field name, which is what gate G4a compares with Tableau's description. It also lists legends, text blocks, images, KPI cards and controls with their zone and content, for G4b and G4c; a control reports whether it is a filter or a parameter, its title, mode, whether it takes several values, the value it shows, its members with their labels and which are selected, and a slider's readouts, in the shape of Tableau's controls in the evidence. Both lists are in document order. The snapshot shape is versioned, because the Rust gates read it. A fixture data provider (planned) lets the harness feed real query results, so the app can be rendered and checked locally before any deploy.
 
+G4a reads the settled probe's existing mark bounds when it compares drawn points. It treats a
+bar or Gantt mark with zero thickness, or zero length for a nonzero value, as hidden.
+
 ### Tests travel with the app
 
 The oracle capture becomes fixtures, and the transpiler writes render tests against them. After hand-off, whoever changes the app has a regression suite that says what the original report showed.

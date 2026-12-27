@@ -272,7 +272,7 @@ expression: "json_schema::<G4aReport>()"
           "type": "array"
         },
         "hidden": {
-          "description": "Marks drawn that a viewer cannot see (the probe's `hidden`: transparent, or covered by an\nelement that is not the kit's), not counted in `rendered` nor as points drawn.",
+          "description": "Marks drawn that a viewer cannot see (the probe's `hidden`: transparent, or covered by an\nelement that is not the kit's; or a bar or tick with no thickness, or with no length for a\nvalue that is not zero), not counted in `rendered` nor as points drawn.",
           "format": "uint64",
           "minimum": 0,
           "type": "integer"
