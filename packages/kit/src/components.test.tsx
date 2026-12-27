@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { act, useEffect, useState, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { View } from 'vega';
@@ -12,12 +13,13 @@ import { daxLiteral, defineQuery, type TabularResult } from './query.js';
 import { GUIDE_TEXT, readEvidence, richText, type ProbeEvidence } from './evidence.js';
 import { PROBE_VERSION, disableProbe, enableProbe, type ProbeChart, type ProbeComponent, type ProbeItem, type ProbeSnapshot } from './probe.js';
 import { Axis, Chart, Header, Layer, ReferenceLine, describeChart, descriptionKey, highlightRows, type ChartProps, type SelectedMark, type Selection } from './grammar/Chart.js';
-import { PLACEHOLDER_FIELD, SELECTED_SIGNAL } from './grammar/compile.js';
+import { compileGrammar, PLACEHOLDER_FIELD, SELECTED_SIGNAL } from './grammar/compile.js';
 import { average } from './grammar/reference.js';
 import { baseStyle, text, textStyle } from './grammar/template.js';
 import { ColorLegend, ShapeLegend, SizeLegend } from './grammar/legends.js';
 import { colorScale } from './grammar/scales.js';
 import { HighlightStore, defineHighlightAction, useHighlight } from './state/highlights.js';
+import { compileChart, createChartView } from './render.js';
 import { InputStore } from './state/inputs.js';
 import { defineParameterAction } from './state/parameterActions.js';
 import { enableStateProbe, type RfmStateProbe } from './state/probe.js';
@@ -1570,6 +1572,276 @@ describe('rendered-view evidence', () => {
     expect(document.querySelector('#rfm-isolate-marks')?.textContent).not.toContain('.role-axis-domain');
     globalThis.__rfmProbe?.isolateMarks(false);
     expect(document.querySelector('#rfm-isolate-marks')).toBeNull();
+  });
+
+  describe('promoted column header sides', () => {
+    const section = field('section', 'string');
+    const token = field('token', 'string');
+    const lane = field('lane', 'string');
+    const amount = field('amount', 'number');
+    const count = field('count', 'number');
+    const ragged = [
+      { section: 'Birch', token: 'Kite', lane: 'One', amount: 1, count: 3 },
+      { section: 'Cedar', token: 'Moth', lane: 'One', amount: 1, count: 7 },
+    ];
+    const inLanes = [...ragged, ...ragged.map((row) => ({ ...row, lane: 'Two' }))];
+    const chart = (children: ChartProps['children'], rows: ChartProps['rows'] = [amount.continuous], data = ragged): ReactElement<ChartProps> => (
+      <Chart id="sides" data={data} columns={[section.discrete, token.discrete]} rows={rows}>{children}</Chart>
+    );
+    const draw = async (child: ReactElement<ChartProps>): Promise<ProbeChart> => {
+      const result = await renderChart(
+        <Dashboard id="d" width={480} height={320}>
+          <Zone id="z" rect={[0, 0, 480, 320]}>{child}</Zone>
+        </Dashboard>,
+      );
+      expect(result.status).toBe('rendered');
+      return result;
+    };
+    const top = { position: 'top', labels: ['Birch', 'Cedar'] };
+    const bottom = { position: 'bottom', labels: ['Kite', 'Moth'] };
+    const centre = (item: ProbeItem, axis: 'x' | 'y'): number => item.bounds[axis] + item.bounds[axis === 'x' ? 'width' : 'height'] / 2;
+    const items = (result: ProbeChart, name: string): ProbeItem[] => result.layers.filter((layer) => layer.name?.startsWith(name)).flatMap((layer) => layer.items);
+
+    it('reports exact top and bottom lists and centres each lower label over its own cell', async () => {
+      const result = await draw(chart(<Layer mark="bar" />));
+      expect(evidence().axes[0]?.headers).toEqual([top, bottom]);
+      const labels = items(result, 'rfm_header_columns_token_marks');
+      const bars = items(result, 'rfm_layer_0_');
+      expect(labels).toHaveLength(2);
+      expect(bars).toHaveLength(2);
+      for (const label of labels) {
+        const bar = bars.find((b) => datumOf(b, 'token') === datumOf(label, 'label'));
+        if (!bar) throw new Error('lower label has no matching pane');
+        expect(Math.abs(centre(label, 'x') - centre(bar, 'x'))).toBeLessThanOrEqual(0.5);
+      }
+    });
+
+    it('draws the lower band on a dual axis with both grids', async () => {
+      const result = await draw(chart(
+        <>
+          <Axis field={amount} grid />
+          <Axis field={count} grid />
+          <Layer mark="bar" measure={amount} />
+          <Layer mark="circle" measure={count} />
+        </>,
+        [dualAxis(amount.continuous, count.continuous)],
+      ));
+      expect(evidence().axes[0]?.headers).toEqual([top, bottom]);
+      expect(items(result, 'rfm_layer_0_')).toHaveLength(2);
+      expect(items(result, 'rfm_layer_1_')).toHaveLength(2);
+    });
+
+    it('reserves a strip for the row field label when only the lower column band is visible', async () => {
+      const result = await draw(chart(
+        <>
+          <Header field={section} visible={false} />
+          <Header field={token} title={null} />
+          <Header field={lane} title="Work lane" />
+          <Layer mark="bar" />
+        </>,
+        [lane.discrete, amount.continuous],
+        inLanes,
+      ));
+      const [axes] = evidence().axes;
+      expect(axes?.headers.filter((header) => header.position !== 'left')).toEqual([bottom]);
+      expect(axes?.fieldLabels).toEqual([{ position: 'left', labels: ['Work lane'] }]);
+      const [fieldLabel] = items(result, 'rfm_header_label_rows_lane_marks');
+      const labels = items(result, 'rfm_header_rows_lane_marks');
+      const bars = items(result, 'rfm_layer_0_');
+      if (!fieldLabel) throw new Error('no row field label');
+      expect(labels).toHaveLength(2);
+      expect(bars).toHaveLength(4);
+      for (const label of labels) {
+        const bar = bars.find((b) => datumOf(b, 'lane') === datumOf(label, 'label'));
+        if (!bar) throw new Error('row label has no matching pane');
+        expect(fieldLabel.bounds.y + fieldLabel.bounds.height).toBeLessThanOrEqual(bar.bounds.y + 0.5);
+        expect(Math.abs(centre(label, 'y') - centre(bar, 'y'))).toBeLessThanOrEqual(2);
+      }
+    });
+
+    describe('three column levels of different heights', () => {
+      const region = field('region', 'string');
+      const heights = { region: 22, section: 80, token: 56 };
+      const data = [
+        { region: 'Isle', section: 'Birch', token: 'Kite', lane: 'One', amount: 1 },
+        { region: 'Isle', section: 'Cedar', token: 'Moth', lane: 'One', amount: 1 },
+        { region: 'Main', section: 'Birch', token: 'Moth', lane: 'One', amount: 1 },
+      ].flatMap((row) => [row, { ...row, lane: 'Two' }]);
+      const wide = async (labels: { column: string | null; row: string | null }): Promise<ProbeChart> => draw(
+        <Chart id="sides" data={data} columns={[region.discrete, section.discrete, token.discrete]} rows={[lane.discrete, amount.continuous]}>
+          <Header field={region} height={heights.region} title={labels.column} />
+          <Header field={section} height={heights.section} title={null} />
+          <Header field={token} height={heights.token} title={null} />
+          <Header field={lane} title={labels.row} />
+          <Layer mark="bar" />
+        </Chart>,
+      );
+      const one = (result: ProbeChart, name: string): ProbeItem => {
+        const [item] = items(result, name);
+        if (!item) throw new Error(`nothing drawn as ${name}`);
+        return item;
+      };
+
+      it('draws only the innermost level below, and every band at its own height against the panes', async () => {
+        const result = await wide({ column: null, row: null });
+        expect(evidence().axes[0]?.headers.filter((header) => header.position !== 'left')).toEqual([
+          { position: 'top', labels: ['Isle', 'Main', 'Birch', 'Cedar', 'Birch'] },
+          { position: 'bottom', labels: ['Kite', 'Moth', 'Moth'] },
+        ]);
+        const box = (name: string): ProbeItem['bounds'] => one(result, `rfm_header_columns_${name}_box`).bounds;
+        for (const [name, height] of Object.entries(heights)) expect(Math.abs(box(name).height - height)).toBeLessThanOrEqual(2);
+        const [outer, inner, lower] = [box('region'), box('section'), box('token')];
+        const bars = items(result, 'rfm_layer_0_').map((item) => item.bounds);
+        expect(bars).toHaveLength(6);
+        const [start, end] = [Math.min(...bars.map((b) => b.y)), Math.max(...bars.map((b) => b.y + b.height))];
+        expect(Math.abs(inner.y - outer.y - outer.height)).toBeLessThanOrEqual(2);
+        expect(start).toBeGreaterThanOrEqual(inner.y + inner.height - 2);
+        expect(lower.y).toBeGreaterThanOrEqual(end - 2);
+        expect(lower.y - end).toBeLessThan(15);
+        expect(lower.y + lower.height).toBeLessThanOrEqual(321);
+      });
+
+      it('draws a row field label in the row of the innermost band above', async () => {
+        const result = await wide({ column: null, row: 'Work lane' });
+        const label = centre(one(result, 'rfm_header_label_rows_lane_marks'), 'y');
+        expect(Math.abs(label - centre(one(result, 'rfm_header_columns_section_marks'), 'y'))).toBeLessThanOrEqual(3);
+      });
+
+      it('keeps no second strip for a row field label beside a column field label', async () => {
+        const result = await wide({ column: 'Region', row: 'Work lane' });
+        expect(items(result, 'rfm_header_label_columns_')).toHaveLength(1);
+        expect(evidence().axes[0]?.fieldLabels).toEqual([
+          { position: 'left', labels: ['Work lane'] },
+          { position: 'top', labels: ['Region'] },
+        ]);
+        const rows = items(result, 'rfm_header_rows_lane_box').map((item) => item.bounds.y);
+        const bars = items(result, 'rfm_layer_0_').map((item) => item.bounds.y);
+        expect(Math.min(...bars) - Math.min(...rows)).toBeLessThan(20);
+      });
+    });
+
+    it('puts only the innermost band below, with a hidden value axis, rows of panes, or three levels', async () => {
+      const result = await draw(chart(
+        <>
+          <Header field={section} title={null} height={40} />
+          <Header field={token} title={null} height={16} />
+          <Header field={lane} title="Work lane" />
+          <Axis field={amount} visible={false} />
+          <Layer mark="bar" />
+        </>,
+        [lane.discrete, amount.continuous],
+        inLanes,
+      ));
+      expect(evidence().axes[0]?.headers.filter((header) => header.position !== 'left')).toEqual([top, bottom]);
+      const [rowLabel] = items(result, 'rfm_header_label_rows_lane_marks');
+      const [outer] = items(result, 'rfm_header_columns_section_marks');
+      if (!rowLabel || !outer) throw new Error('no row field label or outer band');
+      expect(Math.abs(centre(rowLabel, 'y') - centre(outer, 'y'))).toBeLessThanOrEqual(1);
+
+      await draw(
+        <Chart id="sides" data={ragged} columns={[section.discrete, lane.discrete, token.discrete]} rows={[amount.continuous]}>
+          <Layer mark="bar" />
+        </Chart>,
+      );
+      expect(evidence().axes[0]?.headers).toEqual([{ position: 'top', labels: [...top.labels, 'One', 'One'] }, bottom]);
+
+      await draw(chart(<><Header field={section} visible={false} /><Header field={token} title="Token" /><Layer mark="bar" /></>));
+      expect(evidence().axes[0]?.headers).toEqual([bottom]);
+      expect(evidence().axes[0]?.fieldLabels).toEqual([{ position: 'top', labels: ['Token'] }]);
+    });
+
+    it('does not move the outer band when the innermost level is hidden', async () => {
+      await draw(chart(<><Header field={token} visible={false} /><Layer mark="bar" /></>));
+      expect(evidence().axes[0]?.headers).toEqual([top]);
+    });
+
+    const table = (): ReactElement<ChartProps> => chart(
+      <>
+        <Header field={section} title="Section" />
+        <Header field={token} title="Token" />
+        <Layer mark="text" label={amount.continuous} />
+      </>,
+      [lane.discrete],
+      inLanes,
+    );
+
+    it('keeps both bands above without a row value axis, with the same compiled bytes', async () => {
+      const input = table();
+      const grammar = compileGrammar(describeChart(input.props), inLanes, { width: 480, height: 320 });
+      const bytes = JSON.stringify(compileChart({ spec: grammar.spec }));
+      expect(createHash('sha256').update(bytes).digest('hex')).toMatchInlineSnapshot(`"49a996c883bbbcc5dd37ed976ed6a03666bf8aaf69a6632b9db5bb6456630896"`);
+      await draw(input);
+      expect(evidence().axes[0]?.headers.filter((header) => header.position !== 'left')).toEqual([
+        { position: 'top', labels: [...top.labels, ...bottom.labels] },
+      ]);
+    });
+
+    it('keeps the column field label above the outer band without treating its strip as a pane', async () => {
+      await draw(chart(
+        <>
+          <Header field={section} title="Section" />
+          <Header field={token} title="Token" />
+          <Layer mark="bar" />
+        </>,
+      ));
+      const [axes] = evidence().axes;
+      expect(axes?.headers).toEqual([top, bottom]);
+      expect(axes?.fieldLabels).toEqual([{ position: 'top', labels: ['Section / Token'] }]);
+    });
+
+    it('reports a column label over a data pane as unknown even when its name still matches the band', async () => {
+      interface Scene {
+        marktype?: string;
+        name?: string;
+        items?: Scene[];
+        y?: number;
+        height?: number;
+      }
+      const input = chart(<Layer mark="bar" />);
+      const grammar = compileGrammar(describeChart(input.props), ragged, { width: 480, height: 320 });
+      const { view } = await createChartView({ spec: grammar.spec, data: grammar.data });
+      try {
+        const panes: number[] = [];
+        const bands: { items: Scene[]; offset: number }[] = [];
+        const walk = (mark: Scene, dy: number): void => {
+          if (mark.name === 'rfm_header_columns_token_marks' && mark.items?.length) bands.push({ items: mark.items, offset: dy });
+          if (mark.marktype !== 'group') return;
+          for (const group of mark.items ?? []) {
+            const y = dy + (group.y ?? 0);
+            if ((group.height ?? 0) > 0 && group.items?.some((child) => child.name?.startsWith('rfm_layer_'))) {
+              panes.push(y + (group.height ?? 0) / 2);
+            }
+            for (const child of group.items ?? []) walk(child, y);
+          }
+        };
+        walk((view.scenegraph() as unknown as { root: Scene }).root, 0);
+        const [{ items: [label], offset } = { items: [], offset: 0 }] = bands;
+        if (!label || panes[0] == null) throw new Error('expected a settled header and a pane');
+        label.y = panes[0] - offset;
+        const reading = readEvidence([{ id: 'sides', zone: 'z', view, element: host, tooltips: null }], [], host);
+        expect(reading.axes[0]?.headers.find(({ position }) => position === 'unknown')?.labels).toEqual(['Kite']);
+      } finally {
+        view.finalize();
+      }
+    });
+
+    it('leaves the existing plot rectangle unchanged with top bands', async () => {
+      await draw(table());
+      expect(evidence().plots).toMatchInlineSnapshot(`
+        [
+          {
+            "chart": "sides",
+            "rect": {
+              "height": 319,
+              "width": 438,
+              "x": 41,
+              "y": 0,
+            },
+            "zone": "z",
+          },
+        ]
+      `);
+    });
   });
 
   it('reads nested row headers field labels, each above its own band and clear of the cells', async () => {

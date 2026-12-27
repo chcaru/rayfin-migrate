@@ -169,7 +169,7 @@
 //              map?: { basemap, metresPerPixel?, extent?: { west, south, east, north }, projection? } }],
 //            // one entry per axis drawn (an axis repeated per pane is several), ticks in screen order,
 //            // rect its bounds, length the extent of its scale's range; map only inside `data-rfm-map`;
-//            // position: an axis's orient; a header's side (column headers "top", row headers "left");
+//            // position: an axis's orient; a header's side (row headers "left"; column headers "top" or "bottom", as drawn, else "unknown");
 //            // each side's header labels are listed level by level, outer first, each along the side;
 //            // a scrolling table lists every row header, those outside its window too, and levels, how many
 //            // labels each level lists: Tableau lists the rows in its own view, which may be fewer

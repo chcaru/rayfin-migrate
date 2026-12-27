@@ -511,6 +511,8 @@ const HEADER_SIDE: Readonly<Record<string, string>> = {
 };
 const FIELD_LABEL_SIDE: Readonly<Record<string, string>> = { 'column-title': 'top', 'row-title': 'left' };
 const BAND = /^rfm_header_(rows|columns)_/;
+/** Everything nested headers draw beside the panes: bands, their field labels, a strip that holds labels. */
+const BESIDE_PANES = /^rfm_header_/;
 /** A nested header band's field label (only row levels draw one). */
 const BAND_FIELD_LABEL = /^rfm_header_label_(rows|columns)_/;
 
@@ -562,6 +564,9 @@ function readAxes(chart: EvidenceChart, offset: Offset): EvidenceAxes | null {
   // header after them) and place along the side.
   const headers: { side: string; level: number; text: string; at: number }[] = [];
   const bands: string[] = [];
+  const panes = dataArea(chart.view, BESIDE_PANES);
+  // A column band's side, from where its label lies; one drawn over the panes is on neither side.
+  const columnSide = (y: number): string => (panes && y <= panes.y1 ? 'top' : panes && y >= panes.y2 ? 'bottom' : 'unknown');
   const visit = (mark: SgMark, dx: number, dy: number): void => {
     const role = mark.role ?? '';
     const name = mark.name ?? '';
@@ -573,10 +578,9 @@ function readAxes(chart: EvidenceChart, offset: Offset): EvidenceAxes | null {
     const band = BAND.exec(name);
     if (band && mark.marktype === 'text') {
       if (!bands.includes(name)) bands.push(name);
-      const side = band[1] === 'rows' ? 'left' : 'top';
       for (const item of mark.items ?? []) {
-        const text = textOf(item.text).trim();
-        if (text) headers.push({ side, level: bands.indexOf(name), text, at: side === 'left' ? dy + (item.y ?? 0) : dx + (item.x ?? 0) });
+        const [text, x, y] = [textOf(item.text).trim(), dx + (item.x ?? 0), dy + (item.y ?? 0)];
+        if (text) headers.push({ level: bands.indexOf(name), text, ...(band[1] === 'rows' ? { side: 'left', at: y } : { side: columnSide(y), at: x }) });
       }
       return;
     }
@@ -718,9 +722,9 @@ function surfaceArea(view: View): { x1: number; y1: number; x2: number; y2: numb
 
 /**
  * The data area: the union of the frames of the groups that draw marks themselves (the panes), in
- * the view's coordinates; null when no group does. Header bands are marks but not panes.
+ * the view's coordinates; null when no group does. Marks named as `beside` are not panes: header bands.
  */
-function dataArea(view: View): { x1: number; y1: number; x2: number; y2: number } | null {
+function dataArea(view: View, beside = BAND): { x1: number; y1: number; x2: number; y2: number } | null {
   let area: { x1: number; y1: number; x2: number; y2: number } | null = null;
   const visit = (mark: SgMark, dx: number, dy: number): void => {
     if (mark.marktype !== 'group') return;
@@ -728,7 +732,7 @@ function dataArea(view: View): { x1: number; y1: number; x2: number; y2: number 
       const x = dx + (item.x ?? 0);
       const y = dy + (item.y ?? 0);
       const children = item.items ?? [];
-      const pane = children.some((m) => m.role === 'mark' && m.marktype !== 'group' && !BAND.test(m.name ?? ''));
+      const pane = children.some((m) => m.role === 'mark' && m.marktype !== 'group' && !beside.test(m.name ?? ''));
       const [w, h] = [item.width ?? 0, item.height ?? 0];
       if (pane && w > 0 && h > 0) {
         area = area

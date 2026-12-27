@@ -536,7 +536,7 @@ class Compiler {
     // Nested headers on either shelf: every header level of both shelves is drawn as a band beside the cells.
     this.headerBands = (rowFacet?.levels.length ?? 0) > 1 || (colFacet?.levels.length ?? 0) > 1;
     const rowBandWidths = this.headerBands ? visibleLevels(rowFacet).map(rowBandWidth) : [];
-    const colBandsHeight = this.headerBands ? bandsHeight(colFacet?.levels ?? []) + fieldLabelStrip(rowFacet, colFacet, this.columnFieldLabel(colFacet)) : 0;
+    const colBandsHeight = this.headerBands ? bandsHeight(colFacet?.levels ?? []) + fieldLabelStrip(rowFacet, this.columnBands(colFacet).above, this.columnFieldLabel(colFacet)) : 0;
     const bandsWidth = rowBandWidths.reduce((a, b) => a + b, 0);
     const cellSpacing = this.facetSpacing();
     const cell = composite
@@ -1462,24 +1462,26 @@ class Compiler {
 
   /**
    * Nested headers, as Tableau draws them: one band per header level, outer levels spanning the cells of
-   * their inner members, column headers above the cells and row headers to their left. Each band is a unit
-   * whose pixel scale is the facet's own layout (cells of a fixed size lying flush, flush bounds), so the
+   * their inner members, column headers above or below the cells (see {@link columnBands}) and row headers
+   * to their left. Each band's pixel scale is the facet's own layout (fixed-size cells and flush bounds), so the
    * bands line up with the cells exactly. Hidden levels draw no band. The column levels' field label is
-   * drawn in a strip above their bands. A row level's field label is drawn above its band, in the innermost
-   * column band's row, or in a strip of its own without column bands.
+   * drawn in a strip above the cells and the bands there. A row level's field label is drawn above its band,
+   * in the row of the innermost column band above the cells, or in a strip of its own without one.
    */
   withHeaderBands(body: Json, row: FacetInfo | null, col: FacetInfo | null, cell: { width: number; height: number }): Json {
     const inner = { ...body };
     delete inner['autosize'];
-    const colLevels = (col?.levels ?? []).filter((v) => v.visible);
+    const { above, below } = this.columnBands(col);
+    const colLevels = [...above, ...below];
     const rowLevels = visibleLevels(row);
     const colLabel = this.columnFieldLabel(col);
-    const strip = fieldLabelStrip(row, col, colLabel);
+    const strip = fieldLabelStrip(row, above, colLabel);
     const independent = { scale: { x: 'independent', y: 'independent' } };
     let out: Json = inner;
     const width = (col?.members ?? 1) * cell.width;
     if (colLevels.length > 0) {
-      const units = colLevels.map((level) => headerBandUnit('columns', level, width, level.height ?? BAND_HEIGHT, cell.width, 0));
+      const bandUnit = (level: GrammarHeaderLevel): Json => headerBandUnit('columns', level, width, level.height ?? BAND_HEIGHT, cell.width, 0);
+      const units = above.map(bandUnit);
       if (colLabel !== null) {
         units.unshift({
           name: `${HEADER_MARK}label_columns_${colLevels.map((v) => markSafe(v.field)).join('_')}`,
@@ -1491,15 +1493,16 @@ class Compiler {
           encoding: { x: { value: 4 }, y: { value: strip / 2 }, text: { field: 'label' } },
         });
       }
-      out = { vconcat: [...units, out], spacing: 0, resolve: independent };
-    } else if (strip > 0) {
+      out = { vconcat: [...units, out, ...below.map(bandUnit)], spacing: 0, resolve: independent };
+    }
+    if (colLabel === null && strip > 0) {
       out = { vconcat: [{ name: `${HEADER_MARK}strip`, data: { values: [] }, mark: 'point', width, height: strip, view: { stroke: null } }, out], spacing: 0, resolve: independent };
     }
     if (rowLevels.length > 0) {
       const height = (row?.members ?? 1) * cell.height;
-      const offset = bandsHeight(colLevels) + strip;
+      const offset = bandsHeight(above) + strip;
       const ascent = this.options.rowBandAscent ?? 0;
-      const labelRow = colLevels.at(-1)?.height ?? BAND_HEIGHT;
+      const labelRow = above.at(-1)?.height ?? BAND_HEIGHT;
       const units = rowLevels.map((band) => {
         const { level, label } = band;
         const unit = headerBandUnit('rows', level, rowBandWidth(band), height + ascent, cell.height, offset + ascent);
@@ -1515,6 +1518,16 @@ class Compiler {
       out = { hconcat: [...units, out], spacing: 0, resolve: independent };
     }
     return { ...out, autosize: { type: 'pad' } };
+  }
+
+  /**
+   * The visible column header levels, by side of the cells. Tableau draws the innermost column field below a
+   * plot whose rows have an axis, and every other one above. The innermost is a level here only when nested.
+   */
+  columnBands(col: FacetInfo | null): { above: GrammarHeaderLevel[]; below: GrammarHeaderLevel[] } {
+    const levels = col?.levels ?? [];
+    const split = this.colsShelf.nested && this.rowsShelf.continuous.length > 0 ? levels.length - 1 : levels.length;
+    return { above: levels.slice(0, split).filter((v) => v.visible), below: levels.slice(split).filter((v) => v.visible) };
   }
 
   /**
@@ -2858,13 +2871,13 @@ function visibleLevels(facet: FacetInfo | null): BandLevel[] {
 }
 
 /**
- * The height of the strip above the cells that holds the column field label above the column bands, or the
- * row field labels where no column band does.
+ * The height of the strip above the cells that holds the column field label, or the row field labels where
+ * none of the column bands is `above` the cells to hold them.
  */
-function fieldLabelStrip(row: FacetInfo | null, col: FacetInfo | null, colLabel: string | null): number {
+function fieldLabelStrip(row: FacetInfo | null, above: readonly GrammarHeaderLevel[], colLabel: string | null): number {
   if (colLabel !== null) return BAND_HEIGHT;
   const labelled = visibleLevels(row).some(({ label }) => label !== null);
-  return labelled && !(col?.levels ?? []).some((v) => v.visible) ? BAND_HEIGHT : 0;
+  return labelled && above.length === 0 ? BAND_HEIGHT : 0;
 }
 
 /** A field name as part of a mark's name. */

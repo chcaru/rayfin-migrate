@@ -10,6 +10,22 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Draw the innermost column headers below a chart with a value axis on rows
+
+In some charts the kit draws the innermost column field's headers as a band of its own: where
+some combinations of the column fields have no rows, or where that field is ordered within each
+outer member. It drew that band above the panes. If the rows have a value axis, the band is now
+below the panes, as Tableau draws it by default; the outer bands and the column field label stay
+above, and row headers stay beside their rows. With no value axis on rows, every column band
+stays above.
+The axes check now reads the side of each label in a column header band from where it lies against
+the panes, so its result can change in both directions when you rerun. No query, plan or app-input
+changes.
+Tableau's option that keeps the innermost level above such a plot (`hnaxis='false'`) is not in
+the app input and no run names it: a promoted header there was drawn above before and is drawn
+below now. The panes move up, or become shorter, to make room; chart width, tick size and header
+colours are as before.
+
 ## 2026-12-27: Draw faceted charts with a repeated size signal
 
 Rerunning can now draw charts that Vega refused because two axes in a cell declared the

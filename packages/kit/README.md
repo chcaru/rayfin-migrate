@@ -434,7 +434,7 @@ const [highlight, setHighlight] = useState<Selection>([]);
 | --- | --- | --- | --- |
 | Discrete pill on a shelf with no continuous pill (innermost) | `columns={[region.discrete]}` | band (`nominal`/`ordinal`) x or y, `sort` = explicit member list | yes |
 | Discrete pills outside an axis (one per shelf) | `rows={[region.discrete, units.continuous]}` | `facet: { row }` (or `column`) with `header` and explicit `sort` | yes |
-| Nested discrete headers (two or more outer pills on one shelf) | `rows={[half.discrete, region.discrete, ...]}` | a facet on the rank of each combination present, with its own header hidden; one header band per pill drawn beside the cells (see below) | yes, except band titles |
+| Nested discrete headers (two or more outer pills on one shelf) | `rows={[half.discrete, region.discrete, ...]}` | a facet on the rank of each combination present, with its own header hidden; one header band per pill drawn beside the cells (see below) | yes, except column band titles over a discrete axis |
 | Discrete pills on both shelves | `rows=[a.discrete] columns=[b.discrete]` | band x and y (text table, heatmap) or `facet: { row, column }` | yes |
 | Continuous pill | `rows={[units.continuous]}` | `quantitative` (or `temporal` for dates) x or y with explicit `scale` | yes |
 | Several continuous pills on one shelf | `rows={[units.continuous, revenue.continuous]}` | `vconcat` (rows) or `hconcat` (columns), other axis shared via `resolve.scale` and drawn once | yes |
@@ -463,14 +463,15 @@ faceted on the same axis). With two or more header pills on one shelf, the facet
 combination of their members, one cell per combination present in the data, in header order (the
 members' order per pill, outer pill first), and draws no header of its own. The headers are drawn
 as Tableau draws them: one band per pill, outer bands spanning the cells of their inner members,
-column bands above the cells and row bands to their left, each at the height or width its `Header`
-stores (otherwise a column band is 20 px and a row band as wide as its longest label needs, between
-80 and 160 px). When either shelf has nested headers,
+row bands to their left and column bands above. If the innermost column field is promoted from the
+column axis to a band and the rows have a value axis, that band goes below the cells. Each band has
+the height or width its `Header` stores (otherwise a column band is 20 px and a row band as wide as
+its longest label needs, between 80 and 160 px). When either shelf has nested headers,
 the headers of both shelves are drawn as bands, so that they line up. Each band is a small unit on
 a pixel scale laid out from the cells' fixed size and spacing (the facet uses `bounds: 'flush'`, so
 axis labels do not move the cells). A pill whose `Header` has `visible={false}` draws no band but
-still splits the cells. Band titles (the pills' names, which Tableau shows as a header row on the
-shelf) are not drawn. The probe reports every level with the cells each member spans
+still splits the cells. A row band's title is drawn above it; the
+column bands share one above the cells ("A / B"), but have none where the innermost field stays a discrete axis of the cells. `title={null}` leaves a field's title out. The probe reports every level with the cells each member spans
 (`grammar.headers`).
 
 ## Legends
@@ -630,7 +631,9 @@ the header of `src/probe.ts`; in short:
   do not carry these names: a chart without a dual axis keeps `x`, `y`, `color` and so on.
 - Nested header bands are marks `rfm_header_<shelf>_<field>_marks` (labels) and
   `rfm_header_<shelf>_<field>_box_marks` (boxes) (`HEADER_MARK`), one item per member; the datum
-  holds `label`, `start`, `end` (cells) and `from`, `to` (pixels along the shelf).
+  holds `label`, `start`, `end` (cells) and `from`, `to` (pixels along the shelf). The evidence
+  reports row bands on the left and reads each column label's side from its position against the
+  panes: top, bottom, or unknown when it cannot be placed on either side.
 - A `Chart`'s `window` (version 9): which of its rows it draws, `null` when all of them (see
   [Chart](#chart) for the mark budget and [ScrollingTable](#scrollingtable)).
 - `snapshot({ seen: true })` (version 12): also says of every drawn item whether a viewer can see
@@ -651,7 +654,6 @@ the header of `src/probe.ts`; in short:
   are supported.
 - Discrete pills after a continuous pill on the same shelf: compile error.
 - A dual axis on both shelves of one pane.
-- Titles of nested header bands (the pill names above or beside the bands) are not drawn.
 - Several color fields on one layer (Tableau's combined color pills): one color field per layer.
 - Aggregation, table calculations, reference-line computations (average, percentile) and
   distribution bands: the query supplies the values.
