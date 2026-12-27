@@ -244,6 +244,11 @@ expression: "json_schema::<G4aReport>()"
           "const": "rowWindow",
           "description": "A chart that draws part of its rows reports a window other than Tableau's rows make it:\na total other than Tableau's count, a first row other than the first, or (`channel`\n\"shown\") not as many rows as the zone's height holds (a scrolling table) or the mark\nbudget allows.",
           "type": "string"
+        },
+        {
+          "const": "chartOutsideZone",
+          "description": "The chart's panes reach past the left or right edge of the room inside its zone's frame, so\npart of it is cut off, drawn over a neighbour or off the page. The zone is the reference.",
+          "type": "string"
         }
       ]
     },

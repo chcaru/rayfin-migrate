@@ -439,6 +439,9 @@ pub enum G4aDisagreementKind {
     /// "shown") not as many rows as the zone's height holds (a scrolling table) or the mark
     /// budget allows.
     RowWindow,
+    /// The chart's panes reach past the left or right edge of the room inside its zone's frame, so
+    /// part of it is cut off, drawn over a neighbour or off the page. The zone is the reference.
+    ChartOutsideZone,
 }
 
 /// The values one reference line or band is drawn at: one point per table, pane or cell, made of

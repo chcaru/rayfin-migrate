@@ -3704,8 +3704,301 @@ fn g4a_holds_a_worksheet_whose_rows_g1_does_not_judge_unless_its_binding_differs
 }
 
 #[test]
+fn g4a_names_each_side_past_two_pixels_inside_the_zone_frame() {
+    let (mut input, capture, mut render) = setup();
+    let zone = input.dashboards[0]
+        .zones
+        .iter_mut()
+        .find(|z| z.dom_id == "sales-by-region")
+        .unwrap();
+    zone.frame = serde_json::from_value(json!({
+        "margin": { "left": 4, "top": 0, "right": 8, "bottom": 0 },
+        "padding": { "left": 5, "top": 0, "right": 12, "bottom": 0 },
+        "border": { "style": "solid", "width": 2 },
+    }))
+    .unwrap();
+    // Inner x=[11,318]; the pane is deliberately too tall.
+    for (x, width, expected) in [
+        (9.0, 311.0, &[][..]),
+        (8.0, 310.0, &["left"][..]),
+        (11.0, 310.0, &["right"][..]),
+        (8.0, 313.0, &["left", "right"][..]),
+    ] {
+        render.dashboards[0].evidence = json!({ "plots": [zone_plot(x, width)] });
+        let report = g4a(&input, Some(&capture), &render);
+        let sheet = worksheet(&report, "Sales by Region");
+        let found: Vec<&str> = sheet
+            .disagreements
+            .iter()
+            .map(|d| {
+                assert_eq!(d.kind, G4aDisagreementKind::ChartOutsideZone);
+                assert!(d.tableau.is_none());
+                d.rendered.as_deref().unwrap()
+            })
+            .collect();
+        assert_eq!(
+            found,
+            expected
+                .iter()
+                .map(|side| format!(
+                    "3 px past the {side} edge of zone sales-by-region (307 px inside) on Overview"
+                ))
+                .collect::<Vec<_>>()
+        );
+        let outcome = if expected.is_empty() {
+            GateOutcome::Pass
+        } else {
+            GateOutcome::Fail
+        };
+        assert_eq!(sheet.outcome, outcome);
+        assert_eq!(report.outcome, outcome);
+        assert!(sheet.not_evaluable.is_none());
+        assert_eq!(
+            (
+                sheet.data[0].outcome,
+                sheet.data[0].expected,
+                sheet.data[0].rendered
+            ),
+            (GateOutcome::Pass, 4, 4)
+        );
+    }
+}
+
+fn zone_plot(x: f64, width: f64) -> Value {
+    json!({
+        "chart": "sales-by-region",
+        "zone": "sales-by-region",
+        "rect": rect(x, 220.0, width, 600.0),
+    })
+}
+
+#[test]
+fn g4a_names_the_wide_second_placement_even_where_g1_holds() {
+    let (mut input, capture, mut render) = setup();
+    let mut second = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.dom_id == "sales-by-region")
+        .unwrap()
+        .clone();
+    second.dom_id = "narrow-placement".into();
+    second.rect.width = 100;
+    input.dashboards[1].zones.push(second);
+    let mut wide = zone_plot(0.0, 103.0);
+    wide["zone"] = json!("narrow-placement");
+    render.dashboards[0].evidence = json!({ "plots": [zone_plot(0.0, 340.0)] });
+    render.dashboards[1].evidence = json!({ "plots": [wide] });
+    let held = BTreeMap::from([(
+        "sales-by-region".to_owned(),
+        ("clockStale".to_owned(), "the plan differs".to_owned()),
+    )]);
+    let report = g4a_with(&input, Some(&capture), &render, &held);
+    let sheet = worksheet(&report, "Sales by Region");
+    assert_eq!(report.outcome, GateOutcome::Fail);
+    assert_eq!(sheet.outcome, GateOutcome::Fail);
+    assert!(sheet.not_evaluable.is_none());
+    assert_eq!(sheet.disagreements.len(), 1);
+    assert_eq!(
+        sheet.disagreements[0].kind,
+        G4aDisagreementKind::ChartOutsideZone
+    );
+    assert_eq!(
+        sheet.disagreements[0].rendered.as_deref(),
+        Some("3 px past the right edge of zone narrow-placement (100 px inside) on Details")
+    );
+}
+
+#[test]
+fn g4a_fails_a_chart_outside_its_zone_whatever_it_found_before() {
+    let (input, capture, mut render) = line_chart_not_captured();
+    let before = g4a(&input, Some(&capture), &render);
+    let lines = worksheet(&before, "Monthly Sales");
+    assert_eq!(lines.outcome, GateOutcome::NotEvaluable);
+    assert!(lines.not_evaluable.is_some());
+    // The zone's room is x=[340,840].
+    render.dashboards[0].evidence = json!({ "plots": [{
+        "chart": "monthly-sales",
+        "zone": "monthly-sales",
+        "rect": rect(340.0, 84.0, 510.0, 600.0),
+    }] });
+    let after = g4a(&input, Some(&capture), &render);
+    let lines = worksheet(&after, "Monthly Sales");
+    assert_eq!(lines.outcome, GateOutcome::Fail);
+    assert!(lines.not_evaluable.is_none());
+    assert_eq!(after.outcome, GateOutcome::Fail);
+
+    let (input, capture, mut render) = setup();
+    render.dashboards[0].snapshot["charts"][0]["grammar"]["layers"][0]["mark"] = json!("circle");
+    let before = worksheet(&g4a(&input, Some(&capture), &render), "Sales by Region").clone();
+    assert_eq!(before.outcome, GateOutcome::Fail);
+    assert!(!before.disagreements.is_empty());
+    render.dashboards[0].evidence = json!({ "plots": [zone_plot(0.0, 350.0)] });
+    let after = worksheet(&g4a(&input, Some(&capture), &render), "Sales by Region").clone();
+    assert_eq!(after.outcome, GateOutcome::Fail);
+    let (last, others) = after.disagreements.split_last().unwrap();
+    assert_eq!(others, before.disagreements);
+    assert_eq!(last.kind, G4aDisagreementKind::ChartOutsideZone);
+}
+
+#[test]
+fn g4a_measures_every_placement_in_the_zone_of_its_own_page() {
+    let (mut input, capture, mut render) = setup();
+    let mut second = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.dom_id == "sales-by-region")
+        .unwrap()
+        .clone();
+    second.rect.width = 100;
+    input.dashboards[1].zones.push(second);
+    for (first, second, expected) in [
+        (340.0, 100.0, &[][..]),
+        // Just past the tolerance; the evidence is in hundredths of a pixel.
+        (342.01, 102.0, &["Overview"][..]),
+        (342.0, 102.01, &["Details"][..]),
+        (350.0, 110.0, &["Overview", "Details"][..]),
+    ] {
+        render.dashboards[0].evidence = json!({ "plots": [zone_plot(0.0, first)] });
+        render.dashboards[1].evidence = json!({ "plots": [zone_plot(0.0, second)] });
+        let report = g4a(&input, Some(&capture), &render);
+        let found: Vec<&str> = worksheet(&report, "Sales by Region")
+            .disagreements
+            .iter()
+            .map(|d| {
+                d.rendered
+                    .as_deref()
+                    .unwrap()
+                    .rsplit_once(" on ")
+                    .unwrap()
+                    .1
+            })
+            .collect();
+        assert_eq!(found, expected, "{first} and {second}");
+    }
+}
+
+#[test]
+fn g4a_judges_a_zone_with_two_pixels_of_room_inside_its_frame() {
+    let (mut input, capture, mut render) = setup();
+    let zone = input.dashboards[0]
+        .zones
+        .iter()
+        .position(|z| z.dom_id == "sales-by-region")
+        .unwrap();
+    input.dashboards[0].zones[zone].frame = serde_json::from_value(json!({
+        "margin": { "left": 0, "top": 3, "right": 0, "bottom": 4 },
+        "padding": { "left": 0, "top": 5, "right": 0, "bottom": 6 },
+        "border": { "style": "solid", "width": 2 },
+    }))
+    .unwrap();
+    // The frame takes 22 px of the height and 4 of the width.
+    for (width, height, judged) in [
+        (340, 23, false),
+        (340, 24, true),
+        (5, 476, false),
+        (6, 476, true),
+    ] {
+        input.dashboards[0].zones[zone].rect.width = width;
+        input.dashboards[0].zones[zone].rect.height = height;
+        render.dashboards[0].evidence = json!({ "plots": [zone_plot(2.0, 400.0)] });
+        let report = g4a(&input, Some(&capture), &render);
+        let sheet = worksheet(&report, "Sales by Region");
+        let named = sheet
+            .disagreements
+            .iter()
+            .any(|d| d.kind == G4aDisagreementKind::ChartOutsideZone);
+        assert_eq!(named, judged, "{width} x {height}");
+    }
+}
+
+#[test]
+fn g4a_does_not_judge_collapsed_or_unmeasured_placements() {
+    let (mut input, capture, mut render) = setup();
+    let zone = input.dashboards[0]
+        .zones
+        .iter()
+        .position(|z| z.dom_id == "sales-by-region")
+        .unwrap();
+    let box_ = input.dashboards[0].zones[zone].rect;
+    let mut other_chart = zone_plot(-10.0, 365.0);
+    other_chart["chart"] = json!("not-this-chart");
+    let mut other_zone = zone_plot(-10.0, 365.0);
+    other_zone["zone"] = json!("not-this-zone");
+    let mut unreadable = zone_plot(-10.0, 365.0);
+    unreadable["rect"]["width"] = Value::Null;
+    for (width, height, evidence) in [
+        (
+            1,
+            box_.height,
+            json!({ "plots": [zone_plot(-10.0, 365.0)] }),
+        ),
+        (box_.width, 1, json!({ "plots": [zone_plot(-10.0, 365.0)] })),
+        (box_.width, box_.height, Value::Null),
+        (
+            box_.width,
+            box_.height,
+            json!({ "plots": [other_chart, other_zone, unreadable] }),
+        ),
+    ] {
+        input.dashboards[0].zones[zone].rect.width = width;
+        input.dashboards[0].zones[zone].rect.height = height;
+        render.dashboards[0].evidence = Value::Null;
+        let baseline = g4a(&input, Some(&capture), &render);
+        render.dashboards[0].evidence = evidence;
+        let report = g4a(&input, Some(&capture), &render);
+        let sheet = worksheet(&report, "Sales by Region");
+        let before = worksheet(&baseline, "Sales by Region");
+        assert_eq!(sheet.disagreements.len(), before.disagreements.len());
+        assert_eq!(sheet.outcome, before.outcome);
+    }
+}
+
+#[test]
+fn g4a_leaves_a_map_that_fills_its_zone_unchanged() {
+    let (mut input, capture, mut render) = setup();
+    let sheet = input
+        .sheets
+        .iter_mut()
+        .find(|s| s.dom_id == "sales-by-region")
+        .unwrap();
+    as_map(sheet);
+    let zone = input.dashboards[0]
+        .zones
+        .iter()
+        .find(|z| z.dom_id == "sales-by-region")
+        .unwrap();
+    let before = g4a(&input, Some(&capture), &render);
+    render.dashboards[0].evidence = json!({ "plots": [{
+        "chart": "sales-by-region",
+        "zone": zone.dom_id,
+        "rect": zone.rect,
+    }] });
+    let after = g4a(&input, Some(&capture), &render);
+    assert_eq!(
+        serde_json::to_value(worksheet(&after, "Sales by Region")).unwrap(),
+        serde_json::to_value(worksheet(&before, "Sales by Region")).unwrap()
+    );
+}
+
+#[test]
+fn missing_app_evidence_is_silent_in_g4a_and_named_in_g4c() {
+    let (input, capture, mut render, tableau) = evidence_setup();
+    render.dashboards[0].evidence = Value::Null;
+    let report = g4a(&input, Some(&capture), &render);
+    let sheet = worksheet(&report, "Sales by Region");
+    assert_eq!(sheet.outcome, GateOutcome::Pass);
+    assert!(sheet.disagreements.is_empty());
+
+    let report = g4c(&input, &render, &view(tableau));
+    let why = report.dashboards[0].not_evaluable.as_ref().unwrap();
+    assert_eq!(why.reason, AppNotEvaluableReason::NoRender);
+    assert_eq!(why.message, "the app's rendered-view evidence was not read");
+}
+
+#[test]
 fn g4a_does_not_count_a_mark_no_viewer_sees_as_drawn() {
     let (input, capture, mut render) = setup();
+    render.dashboards[0].evidence = json!({ "plots": [zone_plot(0.0, 340.0)] });
     let marks = &mut render.dashboards[0].snapshot["charts"][0]["layers"][0]["items"];
     marks[0]["hidden"] = Value::Null;
     marks[1]["hidden"] = Value::Null;
@@ -3722,7 +4015,9 @@ fn g4a_does_not_count_a_mark_no_viewer_sees_as_drawn() {
     marks[0]["hidden"] = json!("covered");
     marks[3]["hidden"] = json!("transparent");
     let report = g4a(&input, Some(&capture), &render);
-    let data = &worksheet(&report, "Sales by Region").data[0];
+    let sheet = worksheet(&report, "Sales by Region");
+    assert!(sheet.disagreements.is_empty());
+    let data = &sheet.data[0];
     assert_eq!(data.outcome, GateOutcome::Fail);
     assert_eq!((data.expected, data.rendered, data.hidden), (4, 2, 2));
     assert_eq!(

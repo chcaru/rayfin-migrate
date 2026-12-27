@@ -2100,6 +2100,12 @@ pub fn g4a_with_geography(
         .collect();
     let outlines = outline::Reference::new(geography);
     for (w, sheet) in worksheets.iter_mut().zip(&input.sheets) {
+        let wide = outside_zone(input, render, sheet);
+        if !wide.is_empty() {
+            w.disagreements.extend(wide);
+            w.outcome = GateOutcome::Fail;
+            w.not_evaluable = None;
+        }
         if let Some((reason, message)) = held.get(&sheet.query) {
             hold_by_g1(w, reason, message);
         }
@@ -2159,6 +2165,57 @@ pub fn g4a_with_geography(
         not_evaluable,
         worksheets,
     }
+}
+
+/// Every place where the panes of `sheet` reach more than [`TOLERANCE_PX`] past a side of the room
+/// inside its zone's frame, from the page's own evidence. A zone without room (collapsed) is not
+/// judged, nor the upper and lower edges, nor an axis or a column header. The measured rectangle
+/// takes in row header bands that show their field's name; without panes it is the whole drawing.
+#[allow(clippy::cast_precision_loss)]
+fn outside_zone(input: &AppInput, render: &Render, sheet: &SheetModule) -> Vec<G4aDisagreement> {
+    let mut found = Vec::new();
+    for shown in &render.dashboards {
+        let page = input.dashboards.iter().find(|d| d.name == shown.dashboard);
+        for plot in shown.evidence["plots"].as_array().into_iter().flatten() {
+            let zone = page.and_then(|d| d.zones.iter().find(|z| plot["zone"] == z.dom_id));
+            let (x, width) = (&plot["rect"]["x"], &plot["rect"]["width"]);
+            let (Some(zone), Some(x), Some(width)) = (zone, x.as_f64(), width.as_f64()) else {
+                continue;
+            };
+            let (frame, rect) = (&zone.frame, zone.rect);
+            let border = frame.border.as_ref().map_or(0, |b| b.width);
+            let left = rect.x + frame.margin.left + frame.padding.left + border;
+            let right = rect.x + rect.width - frame.margin.right - frame.padding.right - border;
+            let height = rect.height
+                - (frame.margin.top + frame.margin.bottom)
+                - (frame.padding.top + frame.padding.bottom)
+                - 2 * border;
+            if plot["chart"] != sheet.dom_id || right - left <= 1 || height <= 1 {
+                continue;
+            }
+            for (edge, past) in [
+                ("left", left as f64 - x),
+                ("right", x + width - right as f64),
+            ] {
+                if past > TOLERANCE_PX {
+                    found.push(G4aDisagreement {
+                        kind: G4aDisagreementKind::ChartOutsideZone,
+                        layer: None,
+                        channel: None,
+                        reference: None,
+                        tableau: None,
+                        rendered: Some(format!(
+                            "{past:.0} px past the {edge} edge of zone {} ({} px inside) on {}",
+                            zone.dom_id,
+                            right - left,
+                            shown.dashboard
+                        )),
+                    });
+                }
+            }
+        }
+    }
+    found
 }
 
 /// A worksheet of [`g4a_with`] held on G1's `reason` and `message`.

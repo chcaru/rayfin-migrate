@@ -37,8 +37,18 @@ a batch of the 8 samples, on the tree as merged), unless a line gives another da
    app draws narrower columns, also where Tableau would let you scroll sideways. Its column headers
    can then be cut short, down to a single "…". Some charts stay wider than their zone: a chart
    with one column, a chart whose long labels need more room than the zone has, and some charts
-   whose columns are still wide, which the app does not narrow. No check reports a header that is
-   cut or a chart that is wider than its zone.
+   whose columns are still wide, which the app does not narrow.
+   A table whose row headers leave too little room stays wider than its zone too, and you cannot
+   scroll it sideways where Tableau would let you. If its rows scroll, it is cut at the edge of its
+   zone; if not, it runs on past that edge, into what lies beside it or off the page. No check
+   reports a header that is cut. The drawing check (G4a) fails a chart whose plot area runs more
+   than 2 px past the left or right edge of the room inside its zone, also when its row headers
+   push it there. It does not judge column headers, axis text, or the upper and lower edges. Row
+   headers that show their field's name count with the plot area, so a table without rows can fail
+   by its row headers alone. A worksheet's own tab is drawn at the size of Tableau's window when
+   the captured view shows it as a tab, and at 1000 by 800 pixels otherwise, so a wide table can
+   fail there though it would fit in Tableau's window. A chart that stays inside its zone can still
+   be drawn wrong.
 
 ## What is not verified
 

@@ -180,7 +180,7 @@ pub fn run(request: &Request<'_>) -> Result<Run, Error> {
         input: request.input,
         app: app.clone(),
         built,
-        evidence: false,
+        evidence: true,
         screenshot: false,
     });
     let b = g4::g4b(request.input, request.capture, request.view, &render);
@@ -242,8 +242,9 @@ fn tally<T>(items: &[T], pass: impl Fn(&T) -> bool) -> Option<Tally> {
 
 /// The scorecard's summary of the gates on the landed app (G6, G4b on fixtures, G4a on
 /// fixtures, and the modules gate with the tool's output's unserved checks when it was run) with
-/// their failed checks. G4c is not among them: the landed render reads no rendered-view
-/// evidence. The G4 and modules checks an entry of `accepted` covers are marked
+/// their failed checks. G4c is not among them: it is not run on the landed app, whose render reads
+/// the evidence for G4a's check of a chart outside its zone. The G4 and modules checks an entry of
+/// `accepted` covers are marked
 /// accepted; the G6 checks never are. Which gates differ from the tool's output is decided with
 /// the scorecard, once its own deviations are settled ([`differ`]).
 pub fn summarize(

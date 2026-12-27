@@ -119,7 +119,11 @@ measured, and corrected up to three times; the result is the same on every rende
 size. A drawing with several columns that is still more than 1 px too wide at 20 px per column is
 compiled again without the spacing between columns, in whole-pixel cells, with horizontal column
 headers cut to fit; the old drawing stays if none fits. Cells that end wider than 20 px are not narrowed
-further, so such a chart can stay wider than its zone.
+further, so such a chart can stay wider than its zone. A wide table has no sideways scrolling. The
+drawing check (G4a) reads `plots` from rendered evidence and reports panes more than 2 px past the left
+or right edge of the room inside a zone's frame. It does not judge the upper or lower edges, column
+headers or axis text. The rectangle takes in row header bands that show their field's name; without
+panes it is the whole drawing.
 
 Mark budget: a chart draws at most `MARK_BUDGET` (10,000) marks. A chart whose rows would draw
 more (a mark per row per layer, times the measures when Measure Values folds a row) draws its first

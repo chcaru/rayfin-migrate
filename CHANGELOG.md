@@ -10,6 +10,31 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-27: Report chart panes drawn outside their zone
+
+The drawing check (G4a) now fails a worksheet when the plot area of its chart runs more than 2 px
+past the left or right edge of the room inside its dashboard zone (`chartOutsideZone`). A worksheet
+that passed or was not evaluable can now fail when you rerun, and with it the check for the whole
+workbook. Its chart has not changed and its marks can still agree. The same is checked on the
+landed app. The check does not judge the upper and lower edges, column headers or axis text. Row
+headers that show their field's name are measured with the panes, so a table without rows can fail
+by its row headers alone.
+
+The counts are a forecast from the newest kept run of each of 155 of the 300 public workbooks,
+3,895 worksheets in all. The other 145 were not counted, so this is not a rate. Only one of the 155
+was run again on this version. On fixtures 3 worksheets go from pass to fail (2 with a query, 1
+without), 3 go from not evaluable to fail, and 4 that already failed gain a reason; one workbook's
+fixture check as a whole goes from pass to fail. The 3 that go from not evaluable to fail are
+worksheet tabs drawn at 1000 by 800 pixels; 2 of them would fit at the size of Tableau's window.
+No live run was made. Projected from the fixture pages, on live data 2 go from pass to fail, 3
+from not evaluable to fail, and 1 gains a reason; the live check of one workbook as a whole goes
+from pass to fail and that of another from not evaluable to fail. None goes from fail to pass.
+
+No query, plan or drawing changes, and the rule print is unchanged. To see the new verdict, run the
+workbook again in the same output directory: the new program judges the drawing again without
+`--force`. On live data the app's pages send their queries again. A run with `--fixture-only` into a
+new directory sends nothing to Fabric and judges the fixtures only.
+
 ## 2026-12-27: Count bars and Gantt marks without extent as hidden
 
 The mark check G4a now counts a bar, a Gantt mark or a filled heat map cell as hidden, not drawn,
