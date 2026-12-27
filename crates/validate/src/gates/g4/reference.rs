@@ -19,7 +19,8 @@ use rfm_ir::visual::{FieldUse, ReferenceAggregate, ReferenceLinePlan, ReferenceV
 use serde_json::Value;
 
 use super::{
-    canonical, canonical_date, fixture_rows, iso_from_millis, listed, seen_as_written, tally,
+    canonical, canonical_date, fixture_rows, iso_from_millis, listed, points_pair, seen_as_written,
+    tally,
 };
 
 type Row = BTreeMap<String, Value>;
@@ -717,6 +718,18 @@ fn compare_reference(check: ReferenceCheck<'_>) -> G4aReferenceData {
                 && values.iter().map(canonical).eq(uniform.iter().cloned());
             !tolerated
         });
+    }
+    // One line per pane is expected, so what is left over holds the values themselves; they are
+    // compared as the points are, on a rounding edge too.
+    let left = |side: i64| -> Vec<Vec<Value>> {
+        let of = counts.values().filter(|(_, n)| *n == side);
+        of.map(|(point, _)| point.clone()).collect()
+    };
+    let measures: Vec<bool> = (0..key_fields.len() + check.values.len())
+        .map(|i| i >= key_fields.len())
+        .collect();
+    if counts.values().all(|(_, n)| n.abs() <= 1) && points_pair(&left(1), &left(-1), &measures) {
+        counts.clear();
     }
     out.missing = listed(&counts, |n| n > 0);
     out.extra = listed(&counts, |n| n < 0);

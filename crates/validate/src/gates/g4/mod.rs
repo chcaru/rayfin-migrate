@@ -33,24 +33,25 @@ use std::path::Path;
 
 use rfm_ir::NodeId;
 use rfm_ir::app::{
-    AppInput, DashboardModule, Fixture, LegendChannel, Paragraph, QueryField, QueryFieldType,
-    QueryModule, Run, SheetModule, ZoneModule, ZoneRender,
+    AppInput, DashboardModule, Fixture, LegendChannel, Paragraph, QueryField, QueryFieldRole,
+    QueryFieldType, QueryModule, Run, SheetModule, ZoneModule, ZoneRender,
 };
 use rfm_ir::gates::{
-    AppNotEvaluable, AppNotEvaluableReason, G4aDisagreement, G4aDisagreementKind, G4aLayerData,
-    G4aReport, G4aWorksheet, G4bCounts, G4bDashboard, G4bIssue, G4bIssueKind, G4bReport,
-    G4bUnchecked, G4bZone, GateOutcome, LibraryLayer, PixelRect, RowWindow, RowWindowBy,
-    SheetLayer,
+    AppNotEvaluable, AppNotEvaluableReason, CandidateColumn, CandidateTable, Cell, ColumnMapping,
+    ColumnRule, G4aDisagreement, G4aDisagreementKind, G4aLayerData, G4aReport, G4aWorksheet,
+    G4bCounts, G4bDashboard, G4bIssue, G4bIssueKind, G4bReport, G4bUnchecked, G4bZone, GateOutcome,
+    LibraryLayer, PixelRect, RowWindow, RowWindowBy, SheetLayer,
 };
 use rfm_ir::oracle::{
-    DashboardObject, Encoding, MarksSpecification, NativeValue, OracleCapture, SheetCapture,
-    SheetType, SpecField, VisualSpecCapture, VisualSpecification,
+    Column, DashboardObject, Encoding, MarksSpecification, NativeValue, OracleCapture,
+    SheetCapture, SheetType, SpecField, VisualSpecCapture, VisualSpecification,
 };
 use rfm_ir::visual::{
     FieldUse, HeaderLevel, LabelPlan, MarkType, ShelfPlan, TemplatePart, TextStyle, WorksheetPlan,
 };
 use serde_json::Value;
 
+use super::g1::{G1Options, OracleTable, compare_tables};
 pub use fidelity::{
     Rows, TableauView, g4c, g4c_rows, picture_path, screenshot_path, write_comparisons,
     write_screenshots,
@@ -3521,7 +3522,9 @@ fn compare_label(
 /// position on a continuous axis of that cell is null, which no mark can show. A point is a row
 /// projected onto the fields the layer uses (discrete shelf fields, then the cell's positions and
 /// the layer's channels); values are compared as JSON after normalising numbers to 10 significant
-/// digits and dates to ISO 8601 without zone.
+/// digits and dates to ISO 8601 without zone. Where that leaves as many points missing as extra,
+/// the points are paired again with fractional measures within G1's tolerance: two sums that
+/// differ in their last bits can lie on the two sides of a rounding edge.
 #[allow(
     clippy::too_many_arguments,
     reason = "one call site: the worksheet's parts, and its report's disagreements"
@@ -3600,7 +3603,9 @@ fn compare_data(
                 && union.as_ref().is_none_or(|u| u.claims(j, row))
         };
         let as_written = transparent_as_written(sheet.plan.layers.iter().find(|l| l.index == card));
-        let count = |fields: &[&str], coordinates: Option<&GeneratedCoordinates>| {
+        let tallied = |fields: &[&str],
+                       coordinates: Option<&GeneratedCoordinates>,
+                       mut points: Option<&mut [Vec<Vec<Value>>; 2]>| {
             let point = |row: &BTreeMap<String, Value>| {
                 let mut values = project(row, fields);
                 if let Some(coordinates) = coordinates {
@@ -3629,6 +3634,9 @@ fn compare_data(
                         continue;
                     }
                     tally(&mut expected, point(row), 1);
+                    if let Some([theirs, _]) = points.as_deref_mut() {
+                        theirs.push(point(row));
+                    }
                 }
             }
             let prefix = format!("{}{j}_", rfm_layer_prefix());
@@ -3660,9 +3668,31 @@ fn compare_data(
                     let row: BTreeMap<String, Value> =
                         datum.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     tally(&mut drawn, point(&row), -1);
+                    if let Some([_, ours]) = points.as_deref_mut() {
+                        ours.push(point(&row));
+                    }
                 }
             }
             (expected, drawn, rendered_count, hidden_count)
+        };
+        let count = |fields: &[&str], coordinates: Option<&GeneratedCoordinates>| {
+            let mut counted = tallied(fields, coordinates, None);
+            let surplus = || counted.1.values().map(|(_, n)| *n);
+            if surplus().any(|n| n != 0) && surplus().sum::<i64>() == 0 {
+                let mut points = [Vec::new(), Vec::new()];
+                tallied(fields, coordinates, Some(&mut points));
+                let mut measures: Vec<bool> = fields.iter().map(|f| is_measure(query, f)).collect();
+                measures.resize(
+                    fields.len() + coordinates.map_or(0, |c| c.axes.len()),
+                    false,
+                );
+                if points_pair(&points[0], &points[1], &measures) {
+                    for (_, n) in counted.1.values_mut() {
+                        *n = 0;
+                    }
+                }
+            }
+            counted
         };
         let held_axes = coordinates.filter(|axes| {
             pane_marks.iter().all(|m| m["mark"] == "map")
@@ -4491,6 +4521,51 @@ fn fixture_rows(
         })
         .collect()
 }
+
+/// Whether a point's field holds a measure's numbers.
+fn is_measure(query: &QueryModule, key: &str) -> bool {
+    let number = |f: &QueryField| {
+        f.role == QueryFieldRole::Measure && f.value_type == QueryFieldType::Number
+    };
+    key == MEASURE_VALUES || query.fields.iter().any(|f| f.key == key && number(f))
+}
+
+/// Whether two bags of drawn points are one table under G1's rule: the numbers of a `measures`
+/// column within the default tolerance where one of them has a fraction, every other cell by its
+/// [`canonical`] text.
+fn points_pair(theirs: &[Vec<Value>], ours: &[Vec<Value>], measures: &[bool]) -> bool {
+    let broken = |i: usize| {
+        let mut cells = theirs.iter().chain(ours).filter_map(|p| p[i].as_f64());
+        measures[i] && cells.any(|x| x.fract() != 0.0)
+    };
+    let near: Vec<bool> = (0..measures.len()).map(broken).collect();
+    let cell = |(cell, near): (&Value, &bool)| match cell.as_f64() {
+        Some(x) if *near => Cell::Real(x),
+        _ => Cell::Text(canonical(cell)),
+    };
+    let rows = |points: &[Vec<Value>]| -> Vec<Vec<Cell>> {
+        let row = |p: &Vec<Value>| p.iter().zip(&near).map(cell).collect();
+        points.iter().map(row).collect()
+    };
+    let column = |(i, near): (usize, &bool)| Column {
+        field_name: i.to_string(),
+        field_id: None,
+        data_type: if *near { "float" } else { "string" }.to_owned(),
+    };
+    let oracle = OracleTable {
+        columns: near.iter().enumerate().map(column).collect(),
+        rows: rows(theirs),
+    };
+    let names = || (0..near.len()).map(|i| i.to_string());
+    let candidate = CandidateTable {
+        columns: names().map(CandidateColumn::new).collect(),
+        rows: rows(ours),
+    };
+    let mapping = ColumnMapping::new(names().map(|n| ColumnRule::new(n.clone(), n)).collect());
+    let options = G1Options::default();
+    compare_tables("", "", &oracle, &candidate, &mapping, &options).outcome == GateOutcome::Pass
+}
+
 /// A value as compared: numbers to 10 significant digits, ISO dates without zone or zero
 /// fraction, everything else as JSON.
 fn canonical(value: &Value) -> String {

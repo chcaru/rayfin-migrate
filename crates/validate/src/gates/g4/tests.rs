@@ -5036,6 +5036,285 @@ fn line_data(input: &AppInput, capture: &OracleCapture, render: &Render) -> G4aL
     worksheet(&g4a(input, Some(capture), render), "Monthly Sales").data[0].clone()
 }
 
+fn rounding_line_rows(input: &mut AppInput) -> &mut Vec<Vec<Value>> {
+    &mut input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "monthly-sales")
+        .unwrap()
+        .rows
+}
+
+fn rounding_line_marks(render: &mut Render) -> &mut Vec<Value> {
+    chart(render, "monthly-sales")["layers"][0]["items"]
+        .as_array_mut()
+        .unwrap()
+}
+
+fn rounding_sales(expected: f64, drawn: f64) -> (AppInput, OracleCapture, Render) {
+    let (mut input, capture, mut render) = setup();
+    rounding_line_rows(&mut input)[0][0] = json!(expected);
+    rounding_line_marks(&mut render)[0]["datum"]["sales"] = json!(drawn);
+    (input, capture, render)
+}
+
+const ROUNDING_BELOW: f64 = 1_234_567.890_499_998;
+const ROUNDING_ABOVE: f64 = 1_234_567.890_500_002;
+
+#[test]
+fn rounding_keeps_real_value_and_whole_count_disagreements() {
+    for (want, got) in [
+        (1.234_567_891, 1.234_567_881),
+        (1_000_000_001.0, 1_000_000_002.0),
+    ] {
+        let (input, capture, render) = rounding_sales(want, got);
+        let data = line_data(&input, &capture, &render);
+        assert_eq!(data.outcome, GateOutcome::Fail, "{want} / {got}");
+        assert_eq!((data.missing.len(), data.extra.len()), (1, 1));
+    }
+}
+
+#[test]
+fn rounding_keeps_missing_extra_and_replaced_points() {
+    for operation in ["missing", "extra", "replaced"] {
+        let (mut input, capture, mut render) = rounding_sales(ROUNDING_BELOW, ROUNDING_ABOVE);
+        let rows = rounding_line_rows(&mut input);
+        rows[1][0] = json!(ROUNDING_BELOW + 1.0);
+        rows[1][1] = rows[0][1].clone();
+        rows[1][2] = rows[0][2].clone();
+        let marks = rounding_line_marks(&mut render);
+        marks[1]["datum"] = marks[0]["datum"].clone();
+        marks[1]["datum"]["sales"] = json!(ROUNDING_ABOVE + 1.0);
+        match operation {
+            "missing" => {
+                marks.remove(1);
+            }
+            "extra" => marks.push(marks[0].clone()),
+            _ => marks[1] = marks[0].clone(),
+        }
+        assert_eq!(
+            line_data(&input, &capture, &render).outcome,
+            GateOutcome::Fail,
+            "{operation}"
+        );
+    }
+}
+
+#[test]
+fn rounding_keeps_key_text_date_null_and_numeric_dimension_disagreements() {
+    for (field, got) in [
+        ("segment", json!("Another member")),
+        ("segment", json!("17")),
+        ("orderDateMonth", json!("2025-02-03T00:00:00.000Z")),
+        ("segment", Value::Null),
+        ("orderDateMonth", json!(ROUNDING_ABOVE)),
+    ] {
+        let (mut input, capture, mut render) = rounding_sales(ROUNDING_BELOW, ROUNDING_ABOVE);
+        if got.is_number() {
+            rounding_line_rows(&mut input)[0][1] = json!(ROUNDING_BELOW);
+            input
+                .queries
+                .iter_mut()
+                .find(|q| q.name == "monthly-sales")
+                .unwrap()
+                .fields
+                .iter_mut()
+                .find(|f| f.key == field)
+                .unwrap()
+                .value_type = QueryFieldType::Number;
+        }
+        rounding_line_marks(&mut render)[0]["datum"][field] = got.clone();
+        assert_eq!(
+            line_data(&input, &capture, &render).outcome,
+            GateOutcome::Fail,
+            "{field}: {got}"
+        );
+    }
+}
+
+#[test]
+fn rounding_clears_three_sum_edges() {
+    let edges = [
+        (ROUNDING_BELOW, ROUNDING_ABOVE),
+        (42_345_678.924_999_99, 42_345_678.925_000_01),
+        (274_567_890.149_999_9, 274_567_890.150_000_1),
+    ];
+    let outcomes: Vec<_> = edges
+        .map(|(want, got)| {
+            let (input, capture, render) = rounding_sales(want, got);
+            line_data(&input, &capture, &render).outcome
+        })
+        .into();
+    assert_eq!(outcomes, vec![GateOutcome::Pass; 3]);
+}
+
+#[test]
+fn rounding_clears_running_sum_without_real_and_a_sum_near_zero() {
+    let outcomes = [(ROUNDING_BELOW, ROUNDING_ABOVE), (0.0, 1e-16)].map(|(want, got)| {
+        let (mut input, capture, render) = rounding_sales(want, got);
+        let sales = input
+            .queries
+            .iter_mut()
+            .find(|q| q.name == "monthly-sales")
+            .unwrap()
+            .fields
+            .iter_mut()
+            .find(|f| f.key == "sales")
+            .unwrap();
+        sales.real = false;
+        line_data(&input, &capture, &render).outcome
+    });
+    assert_eq!(outcomes, [GateOutcome::Pass; 2]);
+}
+
+#[test]
+fn rounding_clears_derived_measure_values() {
+    let (mut input, capture, mut render) = setup();
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "segment-summary")
+        .unwrap();
+    fixture.rows[0][2] = json!(ROUNDING_BELOW);
+    segment_summary_items(&mut render)
+        .iter_mut()
+        .find(|mark| {
+            mark["datum"]["segment"] == "Consumer" && mark["datum"][MEASURE_NAMES] == "Profit"
+        })
+        .unwrap()["datum"][MEASURE_VALUES] = json!(ROUNDING_ABOVE);
+    let report = g4a(&input, Some(&capture), &render);
+    let layer = &worksheet(&report, "Segment Summary").data[0];
+    assert_eq!(layer.outcome, GateOutcome::Pass, "{layer:#?}");
+}
+
+#[test]
+fn rounding_pairs_whole_bags_without_cancelling_an_equal_point() {
+    let (mut input, capture, mut render) = setup();
+    let query = input
+        .queries
+        .iter_mut()
+        .find(|q| q.name == "monthly-sales")
+        .unwrap();
+    let mut second = query
+        .fields
+        .iter()
+        .find(|f| f.key == "sales")
+        .unwrap()
+        .clone();
+    second.key = "second".to_owned();
+    second.column = "[Second]".to_owned();
+    query.fields.push(second);
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "monthly-sales")
+        .unwrap();
+    fixture.columns.push("[Second]".to_owned());
+    for row in &mut fixture.rows {
+        row.push(json!(1));
+    }
+    fixture.rows[1][1] = fixture.rows[0][1].clone();
+    fixture.rows[1][2] = fixture.rows[0][2].clone();
+    let a = (1.0 + 7.5e-10, 1.0 + 7e-10);
+    let c = (1.0 + 1.5e-9, 1.0 + 1.4e-9);
+    (fixture.rows[0][0], fixture.rows[0][3]) = (json!(a.0), json!(a.1));
+    fixture.rows[1][0] = json!(1);
+    let encodings =
+        &mut chart(&mut render, "monthly-sales")["grammar"]["panes"][0]["marks"][0]["encodings"];
+    encodings
+        .as_array_mut()
+        .unwrap()
+        .push(binding("size", "second", "continuous"));
+    let layers = chart(&mut render, "monthly-sales")["layers"]
+        .as_array_mut()
+        .unwrap();
+    for layer in &mut *layers {
+        for item in layer["items"].as_array_mut().unwrap() {
+            item["datum"]["second"] = json!(1);
+        }
+    }
+    let marks = rounding_line_marks(&mut render);
+    marks[1]["datum"] = marks[0]["datum"].clone();
+    marks[0]["datum"]["sales"] = json!(a.0);
+    marks[0]["datum"]["second"] = json!(a.1);
+    marks[1]["datum"]["sales"] = json!(c.0);
+    marks[1]["datum"]["second"] = json!(c.1);
+    let data = line_data(&input, &capture, &render);
+    assert_eq!(data.outcome, GateOutcome::Pass, "{data:#?}");
+}
+
+#[test]
+fn rounding_preserves_passing_buckets_and_failed_samples() {
+    let (input, capture, render) = rounding_sales(1_000_000_000.1, 1_000_000_000.4);
+    assert_eq!(
+        line_data(&input, &capture, &render).outcome,
+        GateOutcome::Pass
+    );
+    let (mut input, capture, mut render) = rounding_sales(ROUNDING_BELOW, ROUNDING_ABOVE);
+    rounding_line_rows(&mut input)[1][0] = json!(7.125);
+    rounding_line_marks(&mut render)[1]["datum"]["sales"] = json!(8.125);
+    let data = line_data(&input, &capture, &render);
+    assert_eq!(data.outcome, GateOutcome::Fail);
+    for (points, values) in [
+        (data.missing, [ROUNDING_BELOW, 7.125]),
+        (data.extra, [ROUNDING_ABOVE, 8.125]),
+    ] {
+        assert_eq!(points.len(), 2);
+        assert!(
+            values
+                .iter()
+                .all(|v| points.iter().any(|p| p.contains(&json!(v))))
+        );
+    }
+}
+
+#[test]
+fn rounding_reference_values_observe_the_same_bound() {
+    let (mut input, capture, mut render) = setup();
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "sales-by-region")
+        .unwrap();
+    let sales = input
+        .queries
+        .iter()
+        .find(|q| q.name == fixture.query)
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.key == "sales")
+        .unwrap();
+    let i = fixture
+        .columns
+        .iter()
+        .position(|c| *c == sales.column)
+        .unwrap();
+    for row in &mut fixture.rows {
+        row[i] = json!(31_625.440_874_999_99);
+    }
+    let line = chart(&mut render, "sales-by-region")["layers"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|l| l["name"] == "rfm_ref_line_0_1_marks")
+        .unwrap();
+    line["items"][0]["datum"]["__rfm_ref_line_0_0"] = json!(31_625.440_875_000_01);
+    let check = |r: &Render| {
+        worksheet(&g4a(&input, Some(&capture), r), "Sales by Region").references[0].outcome
+    };
+    let near = check(&render);
+    let line = chart(&mut render, "sales-by-region")["layers"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|l| l["name"] == "rfm_ref_line_0_1_marks")
+        .unwrap();
+    line["items"][0]["datum"]["__rfm_ref_line_0_0"] = json!(31_625.440_875 * (1.0 + 1e-8));
+    assert_eq!(check(&render), GateOutcome::Fail);
+    assert_eq!(near, GateOutcome::Pass);
+}
+
 #[test]
 fn g4a_compares_a_layer_with_the_rows_of_its_grain_only() {
     let (mut input, capture, render) = setup();
@@ -7804,4 +8083,301 @@ fn g4a_expects_every_row_on_every_card_of_a_table_whose_rows_hold_several_cards_
         json!({ "customer": "d", "sales": 3, "profit": null, "flag": null }),
     ]);
     assert!(LayerUnion::of(&grammar, &data).is_none());
+}
+
+fn rounding_cell_references(input: &mut AppInput, render: &mut Render, values: [f64; 4]) {
+    let region = input
+        .queries
+        .iter()
+        .find(|q| q.name == "sales-by-region")
+        .unwrap()
+        .fields
+        .clone();
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "sales-by-region")
+        .unwrap();
+    let at = |key: &str| {
+        let column = &region.iter().find(|f| f.key == key).unwrap().column;
+        fixture.columns.iter().position(|c| c == column).unwrap()
+    };
+    let (r, s) = (at("region"), at("sales"));
+    assert_eq!(fixture.rows.len(), 4);
+    let mut items = Vec::new();
+    for (row, value) in fixture.rows.iter_mut().zip(values) {
+        row[s] = json!(value);
+        items.push(json!({
+            "datum": { "region": row[r], "__rfm_ref_line_0_0": value }, "bounds": null
+        }));
+    }
+    let sheet = chart(render, "sales-by-region");
+    sheet["grammar"]["references"][0]["scope"] = json!("cell");
+    *rounding_reference_marks(render) = items;
+}
+
+fn rounding_reference_marks(render: &mut Render) -> &mut Vec<Value> {
+    chart(render, "sales-by-region")["layers"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|l| l["name"] == "rfm_ref_line_0_1_marks")
+        .unwrap()["items"]
+        .as_array_mut()
+        .unwrap()
+}
+
+fn rounding_reference(input: &AppInput, capture: &OracleCapture, render: &Render) -> GateOutcome {
+    worksheet(&g4a(input, Some(capture), render), "Sales by Region").references[0].outcome
+}
+
+#[test]
+fn rounding_keeps_a_reference_line_drawn_again() {
+    let (mut input, capture, mut render) = setup();
+    rounding_cell_references(&mut input, &mut render, [ROUNDING_BELOW, 2.5, 3.5, 4.5]);
+    assert_eq!(
+        rounding_reference(&input, &capture, &render),
+        GateOutcome::Pass
+    );
+    rounding_reference_marks(&mut render)[0]["datum"]["__rfm_ref_line_0_0"] = json!(ROUNDING_ABOVE);
+    assert_eq!(
+        rounding_reference(&input, &capture, &render),
+        GateOutcome::Pass
+    );
+    let again = rounding_reference_marks(&mut render)[1].clone();
+    rounding_reference_marks(&mut render).extend([again.clone(), again]);
+    assert_eq!(
+        rounding_reference(&input, &capture, &render),
+        GateOutcome::Fail
+    );
+}
+
+#[test]
+fn rounding_keeps_reference_keys_exact() {
+    let (mut input, capture, mut render) = setup();
+    rounding_cell_references(&mut input, &mut render, [1.5, 2.5, 3.5, 4.5]);
+    let region = input
+        .queries
+        .iter()
+        .find(|q| q.name == "sales-by-region")
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.key == "region")
+        .unwrap()
+        .column
+        .clone();
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "sales-by-region")
+        .unwrap();
+    let r = fixture.columns.iter().position(|c| *c == region).unwrap();
+    fixture.rows[0][r] = json!(ROUNDING_BELOW);
+    rounding_reference_marks(&mut render)[0]["datum"]["region"] = json!(ROUNDING_BELOW);
+    assert_eq!(
+        rounding_reference(&input, &capture, &render),
+        GateOutcome::Pass
+    );
+    rounding_reference_marks(&mut render)[0]["datum"]["region"] = json!(ROUNDING_ABOVE);
+    assert_eq!(
+        rounding_reference(&input, &capture, &render),
+        GateOutcome::Fail
+    );
+}
+
+#[test]
+fn rounding_takes_a_fraction_on_either_side() {
+    for (want, got) in [
+        (1_000_000_001.0, 1_000_000_001.6),
+        (1_000_000_001.6, 1_000_000_001.0),
+    ] {
+        let (input, capture, render) = rounding_sales(want, got);
+        assert_eq!(
+            line_data(&input, &capture, &render).outcome,
+            GateOutcome::Pass,
+            "{want} / {got}"
+        );
+    }
+}
+
+#[test]
+fn rounding_keeps_a_numeric_dimension_by_ten_digits() {
+    let (mut input, capture, mut render) = rounding_sales(ROUNDING_BELOW, ROUNDING_ABOVE);
+    rounding_line_rows(&mut input)[0][1] = json!(0.3);
+    rounding_line_marks(&mut render)[0]["datum"]["orderDateMonth"] = json!(0.1 + 0.2);
+    assert_eq!(
+        line_data(&input, &capture, &render).outcome,
+        GateOutcome::Pass
+    );
+}
+
+fn rounding_second_measure(
+    input: &mut AppInput,
+    render: &mut Render,
+    want: &Value,
+    got: &Value,
+    rest: f64,
+) {
+    let query = input
+        .queries
+        .iter_mut()
+        .find(|q| q.name == "monthly-sales")
+        .unwrap();
+    let mut second = query
+        .fields
+        .iter()
+        .find(|f| f.key == "sales")
+        .unwrap()
+        .clone();
+    second.key = "second".to_owned();
+    second.column = "[Second]".to_owned();
+    query.fields.push(second);
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "monthly-sales")
+        .unwrap();
+    fixture.columns.push("[Second]".to_owned());
+    for (i, row) in fixture.rows.iter_mut().enumerate() {
+        row.push(if i == 0 { want.clone() } else { json!(rest) });
+    }
+    chart(render, "monthly-sales")["grammar"]["panes"][0]["marks"][0]["encodings"]
+        .as_array_mut()
+        .unwrap()
+        .push(binding("size", "second", "continuous"));
+    for layer in chart(render, "monthly-sales")["layers"]
+        .as_array_mut()
+        .unwrap()
+    {
+        for item in layer["items"].as_array_mut().unwrap() {
+            item["datum"]["second"] = json!(rest);
+        }
+    }
+    rounding_line_marks(render)[0]["datum"]["second"] = got.clone();
+}
+
+#[test]
+fn rounding_keeps_a_blank_measure_apart_from_zero() {
+    for (want, got, outcome) in [
+        (Value::Null, Value::Null, GateOutcome::Pass),
+        (Value::Null, json!(0), GateOutcome::Fail),
+        (json!(0), Value::Null, GateOutcome::Fail),
+    ] {
+        let (mut input, capture, mut render) = setup();
+        rounding_second_measure(&mut input, &mut render, &want, &got, 0.5);
+        let data = line_data(&input, &capture, &render);
+        assert_eq!(data.outcome, outcome, "{want} / {got}: {data:#?}");
+    }
+}
+
+#[test]
+fn rounding_leaves_padding_not_evaluable() {
+    let (mut input, capture, _) = setup();
+    rounding_line_rows(&mut input)[0][0] = json!(ROUNDING_BELOW);
+    let mut render = faithful(&input);
+    let fixture = input
+        .fixtures
+        .iter_mut()
+        .find(|f| f.query == "monthly-sales")
+        .unwrap();
+    for row in &mut fixture.rows {
+        row[2] = Value::Null;
+    }
+    fixture.unjudged = Some(rfm_ir::app::UnjudgedCells {
+        cause: "no hover on that layer shows what Tableau draws there".to_owned(),
+        cells: BTreeMap::from([(
+            fixture.columns[2].clone(),
+            (0..fixture.rows.len()).collect(),
+        )]),
+    });
+    assert_eq!(
+        line_data(&input, &capture, &render).outcome,
+        GateOutcome::NotEvaluable
+    );
+    rounding_line_marks(&mut render)[0]["datum"]["sales"] = json!(ROUNDING_ABOVE);
+    let data = line_data(&input, &capture, &render);
+    assert_eq!(data.outcome, GateOutcome::NotEvaluable, "{data:#?}");
+    rounding_line_marks(&mut render)[0]["datum"]["sales"] = json!(ROUNDING_ABOVE + 1.0);
+    assert_eq!(
+        line_data(&input, &capture, &render).outcome,
+        GateOutcome::Fail
+    );
+}
+
+#[test]
+fn rounding_keeps_a_second_measure_exact() {
+    for (want, got, rest) in [
+        (json!(1.5), json!(1.500_001), 1.5),
+        (Value::Null, json!(0), 1.5),
+        (json!(1_000_000_001), json!(1_000_000_002), 1.0),
+    ] {
+        let (mut input, capture, mut render) = rounding_sales(ROUNDING_BELOW, ROUNDING_ABOVE);
+        rounding_second_measure(&mut input, &mut render, &want, &got, rest);
+        let data = line_data(&input, &capture, &render);
+        assert_eq!(data.outcome, GateOutcome::Fail, "{want} / {got}");
+        assert_eq!(
+            (data.missing.len(), data.extra.len()),
+            (1, 1),
+            "{want} / {got}"
+        );
+    }
+}
+
+#[test]
+fn rounding_keeps_reference_keys_and_repeated_lines() {
+    let (below, above) = (ROUNDING_BELOW, ROUNDING_ABOVE);
+    for (rows, drawn, outcome) in [
+        (
+            vec![(json!("Central"), below)],
+            vec![(json!("Central"), above)],
+            GateOutcome::Pass,
+        ),
+        (
+            vec![(json!(below), 5.5)],
+            vec![(json!(above), 5.5)],
+            GateOutcome::Fail,
+        ),
+        (
+            vec![(json!("Central"), below)],
+            vec![
+                (json!("Central"), above),
+                (json!("Central"), 9.5),
+                (json!("Central"), 9.5),
+            ],
+            GateOutcome::Fail,
+        ),
+    ] {
+        let (mut input, capture, mut render) = setup();
+        let query = input
+            .queries
+            .iter()
+            .find(|q| q.name == "sales-by-region")
+            .unwrap();
+        let fixture = input
+            .fixtures
+            .iter_mut()
+            .find(|f| f.query == "sales-by-region")
+            .unwrap();
+        let [region, sales] = ["region", "sales"].map(|key| {
+            let column = &query.fields.iter().find(|f| f.key == key).unwrap().column;
+            fixture.columns.iter().position(|c| c == column).unwrap()
+        });
+        let first = fixture.rows[0].clone();
+        fixture.rows = vec![first; rows.len()];
+        for (row, (key, value)) in fixture.rows.iter_mut().zip(&rows) {
+            (row[region], row[sales]) = (key.clone(), json!(value));
+        }
+        chart(&mut render, "sales-by-region")["grammar"]["references"][0]["scope"] = json!("cell");
+        let marks = rounding_reference_marks(&mut render);
+        *marks = vec![marks[0].clone(); drawn.len()];
+        for (i, ((key, value), item)) in drawn.iter().zip(marks).enumerate() {
+            item["datum"]["region"] = key.clone();
+            item["datum"]["__rfm_ref_line_0_0"] = json!(value);
+            item["bounds"]["y"] = json!(100 * i);
+        }
+        let report = g4a(&input, Some(&capture), &render);
+        let data = &worksheet(&report, "Sales by Region").references[0];
+        assert_eq!(data.outcome, outcome, "{data:#?}");
+    }
 }

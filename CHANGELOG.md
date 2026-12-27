@@ -10,6 +10,27 @@ and [reading a result](docs/user/reading-results.md) explains the terms. In ever
 count of worksheets that plan or convert is of worksheets planned without the data: a run with
 the data can refuse some of them when a key repeats or text differs only in case.
 
+## 2026-12-26: Use the row check's number tolerance in the drawing check
+
+When the drawing check (G4a) finds different points but counts the same number on both
+sides, it now tries pairing the points one to one. In that pairing a measure's numbers
+agree within G1's default tolerance (1e-9, absolute or relative) if their column has a
+fraction on either side. Columns that are whole on both sides, dimensions, dates, text
+and blanks must still be equal. Reference lines and bands can agree at a rounding edge
+by the same rule. The first comparison still decides what already agrees, so no
+worksheet goes from pass to fail. A layer that still differs keeps the first comparison's
+lists, which can name rounding pairs too. No query text, plan or app changes.
+
+Rerunning with the new tool judges the app again, because the gate's cache key includes
+the program. The rule print is unchanged.
+
+In an offline comparison over 1,392 kept live reports, 44 of 536 failed data layers and
+12 of 105 failed reference lines or bands differed only by rounding and now agree; the
+other 492 layers did not. Fourteen reports lose their last failed worksheet and become
+not evaluable, not passing. In 2,730 fixture reports kept as of December 26, 2026 at
+15:43 PST, 27 of 427 failed reference lines or bands now agree, and none of 1,443 failed
+data layers. This describes the kept reports, not what today's build would draw.
+
 ## 2026-12-26: Name Tableau zones kept in their opening state
 
 The app still does not switch a dashboard zone when its Tableau visibility parameter changes.
